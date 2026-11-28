@@ -53,12 +53,7 @@ const ready = (index: RegistryIndex, refreshing = false): RegistryState => ({
   refreshFailure: null,
 });
 
-const render = (
-  state: RegistryState,
-  query = "",
-  open = { modules: true, plugins: false },
-  collapsed: ReadonlySet<string> = new Set(),
-) => {
+const render = (state: RegistryState, query = "") => {
   const index = state.status === "ready" ? state.index : null;
   const matches = index ? createRegistrySearch(index)(queryTerms(query)) : null;
   return renderToStaticMarkup(
@@ -67,10 +62,6 @@ const render = (
       now={NOW}
       query={query}
       matches={matches}
-      open={open}
-      collapsed={collapsed}
-      onToggle={noop}
-      onToggleNamespace={noop}
       onRefresh={noop}
     />,
   );
@@ -207,8 +198,10 @@ describe("registry section", () => {
           ],
         }),
       ),
+      "about",
     );
-    expect(html).toMatch(/<h4[^>]*><button[^>]*aria-expanded="true"/);
+    expect(html).toMatch(/<h4[^>]*><span[^>]*registry-group-button/);
+    expect(html).not.toContain("aria-expanded");
     expect(html.indexOf("nf-core")).toBeLessThan(html.indexOf("cellgeni"));
     expect(html).toMatch(/nf-core<\/span><span[^>]*>2<\/span>/);
     expect(html).toContain('data-name="nf-core/samtools/merge"');
@@ -231,6 +224,7 @@ describe("registry section", () => {
           ],
         }),
       ),
+      "about",
     );
     expect(html.match(/registry-badge-typed/g)?.length).toBe(1);
     expect(html).toMatch(
@@ -239,15 +233,15 @@ describe("registry section", () => {
   });
 
   it("F-503 step 2 UX-14: with 250 modules in one namespace, 100 rows render, followed by a Show 100 more (of 250) button", () => {
-    const html = render(ready(indexOf({}, 250)));
+    const html = render(ready(indexOf({}, 250)), "tool");
     expect(html.match(/data-name="nf-core\//g)?.length).toBe(100);
     expect(html).toMatch(/<button[^>]*>Show 100 more \(of 250\)<\/button>/);
   });
 
   it("F-503 UX-14: the last window's button counts what is left, with en-GB separators", () => {
-    const html = render(ready(indexOf({}, 2500)));
+    const html = render(ready(indexOf({}, 2500)), "tool");
     expect(html).toMatch(/>Show 100 more \(of 2,500\)</);
-    const last = render(ready(indexOf({}, 130)));
+    const last = render(ready(indexOf({}, 130)), "tool");
     expect(last).toMatch(/>Show 30 more \(of 130\)</);
   });
 
@@ -255,21 +249,12 @@ describe("registry section", () => {
     const index = indexOf({
       modules: [typedModule("nf-core/fastqc"), typedModule("other/hello")],
     });
-    const html = render(
-      ready(index),
-      "fastqc",
-      { modules: false, plugins: false },
-      new Set(["nf-core"]),
-    );
+    const html = render(ready(index), "fastqc");
     expect(html).toContain('data-name="nf-core/fastqc"');
     expect(html).not.toContain("other/hello");
-    expect(html).toContain('aria-disabled="true"');
     expect(html).toContain("registry.nextflow.io");
     expect(html).toContain("<span> · updated 5 hours ago</span>");
-    const plugin = render(ready(index), "schema valid", {
-      modules: false,
-      plugins: false,
-    });
+    const plugin = render(ready(index), "schema valid");
     expect(plugin).toContain('data-name="nf-schema"');
     const none = render(ready(index), "zzzz");
     expect(none).toContain("No registry modules or plugins match.");
@@ -278,13 +263,27 @@ describe("registry section", () => {
   });
 
   it("F-503 UX-14: registry rows use no palette-item class and the section has no role=status", () => {
-    const html = render(ready(indexOf({}, 300)), "", {
-      modules: true,
-      plugins: true,
-    });
-    expect(html).toContain("nf-schema");
+    expect(render(ready(indexOf({}, 300)), "schema")).toContain("nf-schema");
+    const html = render(ready(indexOf({}, 300)), "tool");
+    expect(html).toContain("registry-item");
     expect(html).not.toContain("palette-item");
     expect(html).not.toContain('role="status"');
+  });
+
+  it("F-318 UX-14: with no query the section says 'Type to search modules and plugins', links registry.nextflow.io and lists no rows", () => {
+    const html = render(ready(indexOf({}, 300)));
+    expect(html).toContain("Type to search modules and plugins");
+    expect(html).toMatch(
+      /<a[^>]*href="https:\/\/registry\.nextflow\.io"[^>]*rel="noopener noreferrer"[^>]*>Browse registry\.nextflow\.io<\/a>/,
+    );
+    expect(html).not.toContain("registry-item");
+    expect(html).not.toContain("Show 100 more");
+  });
+
+  it("F-318 UX-14: a query shows 100 results then 'Show 100 more (of 2,500)'", () => {
+    const html = render(ready(indexOf({}, 2500)), "tool");
+    expect(html.match(/data-name="nf-core\//g)?.length).toBe(100);
+    expect(html).toContain("Show 100 more (of 2,500)");
   });
 
   it("F-502 UX-14: loading and refreshing states say so", () => {
@@ -313,12 +312,8 @@ describe("F-505 registry plugin rows", () => {
       <RegistrySectionView
         state={ready(index)}
         now={NOW}
-        query=""
-        matches={createRegistrySearch(index)(queryTerms(""))}
-        open={{ modules: false, plugins: true }}
-        collapsed={new Set()}
-        onToggle={noop}
-        onToggleNamespace={noop}
+        query="schema"
+        matches={createRegistrySearch(index)(queryTerms("schema"))}
         onRefresh={noop}
         {...extra}
       />,

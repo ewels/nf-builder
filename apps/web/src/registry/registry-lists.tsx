@@ -2,7 +2,6 @@ import { type ModuleGroup, moduleMarks, shortName } from "@nf-builder/sources";
 import type { JSX } from "react";
 import { GlyphIcon, PALETTE_GLYPHS } from "../glyphs";
 import { writePaletteDrag } from "../palette/palette-drag";
-import { ChevronIcon } from "../shell/icons";
 import { REGISTRY_PAGE, useLazyWindow, windowOf } from "./lazy-window";
 
 const count = (n: number) => n.toLocaleString("en-GB");
@@ -139,117 +138,64 @@ function LazyRows<T>({
 function ListHeading({
   title,
   total,
-  controls,
-  listOpen,
-  searching,
-  onToggle,
 }: {
   readonly title: string;
   readonly total: number;
-  readonly controls: string;
-  readonly listOpen: boolean;
-  readonly searching: boolean;
-  readonly onToggle: () => void;
 }): JSX.Element {
   return (
     <h3 className="palette-category-heading">
-      <button
-        type="button"
-        className="palette-category-button"
-        aria-expanded={listOpen}
-        aria-controls={controls}
-        aria-disabled={searching ? "true" : undefined}
-        onClick={() => {
-          if (!searching) onToggle();
-        }}
-      >
-        <ChevronIcon direction={listOpen ? "down" : "right"} />
+      <span className="palette-category-button">
         {title}
         <span className="registry-count">{count(total)}</span>
-      </button>
+      </span>
     </h3>
   );
 }
 
+/** Search results only (UX-14): modules grouped by namespace, each group in 100-row windows. */
 export function RegistryModules({
   groups,
   total,
-  open,
-  searching,
-  collapsed,
-  onToggle,
-  onToggleNamespace,
 }: {
   readonly groups: readonly ModuleGroup[];
   readonly total: number;
-  readonly open: boolean;
-  readonly searching: boolean;
-  readonly collapsed: ReadonlySet<string>;
-  readonly onToggle: () => void;
-  readonly onToggleNamespace: (namespace: string) => void;
 }): JSX.Element {
-  const listOpen = searching || open;
   return (
     <div className="registry-list">
-      <ListHeading
-        title="Modules"
-        total={total}
-        controls="registry-modules"
-        listOpen={listOpen}
-        searching={searching}
-        onToggle={onToggle}
-      />
-      <div id="registry-modules" hidden={!listOpen}>
-        {listOpen
-          ? groups.map((group) => {
-              const groupId = `registry-ns-${group.namespace}`;
-              const groupOpen = searching || !collapsed.has(group.namespace);
-              return (
-                <div key={group.namespace} className="registry-group">
-                  <h4 className="registry-group-heading">
-                    <button
-                      type="button"
-                      className="palette-category-button registry-group-button"
-                      aria-expanded={groupOpen}
-                      aria-controls={groupId}
-                      aria-disabled={searching ? "true" : undefined}
-                      onClick={() => {
-                        if (!searching) onToggleNamespace(group.namespace);
-                      }}
-                    >
-                      <ChevronIcon direction={groupOpen ? "down" : "right"} />
-                      <span>{group.namespace}</span>
-                      <span className="registry-count">
-                        {count(group.modules.length)}
-                      </span>
-                    </button>
-                  </h4>
-                  <div id={groupId} hidden={!groupOpen}>
-                    {groupOpen ? (
-                      <LazyRows
-                        items={group.modules}
-                        label={group.namespace}
-                        row={(m) => {
-                          const marks = moduleMarks(m);
-                          return (
-                            <RegistryRow
-                              key={m.name}
-                              name={m.name}
-                              label={shortName(m.name)}
-                              title={`${m.name} · ${m.description}`}
-                              icon={marks.kind}
-                              typed={marks.typed}
-                              announceKind
-                            />
-                          );
-                        }}
-                      />
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })
-          : null}
+      <ListHeading title="Modules" total={total} />
+      <div id="registry-modules">
+        {groups.map((group) => (
+          <div key={group.namespace} className="registry-group">
+            <h4 className="registry-group-heading">
+              <span className="palette-category-button registry-group-button">
+                <span>{group.namespace}</span>
+                <span className="registry-count">
+                  {count(group.modules.length)}
+                </span>
+              </span>
+            </h4>
+            <div id={`registry-ns-${group.namespace}`}>
+              <LazyRows
+                items={group.modules}
+                label={group.namespace}
+                row={(m) => {
+                  const marks = moduleMarks(m);
+                  return (
+                    <RegistryRow
+                      key={m.name}
+                      name={m.name}
+                      label={shortName(m.name)}
+                      title={`${m.name} · ${m.description}`}
+                      icon={marks.kind}
+                      typed={marks.typed}
+                      announceKind
+                    />
+                  );
+                }}
+              />
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -257,50 +203,34 @@ export function RegistryModules({
 
 export function RegistryPlugins({
   plugins,
-  open,
-  searching,
   declared,
   readOnly,
-  onToggle,
   onAdd,
 }: {
   readonly plugins: readonly Plugin[];
-  readonly open: boolean;
-  readonly searching: boolean;
   /** Ids of the plugins `nextflow.config` declares. */
   readonly declared: ReadonlySet<string>;
   readonly readOnly: boolean;
-  readonly onToggle: () => void;
   readonly onAdd: (id: string) => void;
 }): JSX.Element {
-  const listOpen = searching || open;
   return (
     <div className="registry-list">
-      <ListHeading
-        title="Plugins"
-        total={plugins.length}
-        controls="registry-plugins"
-        listOpen={listOpen}
-        searching={searching}
-        onToggle={onToggle}
-      />
-      <div id="registry-plugins" hidden={!listOpen}>
-        {listOpen ? (
-          <LazyRows
-            items={plugins}
-            label="Plugins"
-            row={(p) => (
-              <RegistryPluginRow
-                key={p.id}
-                id={p.id}
-                summary={p.summary}
-                added={declared.has(p.id)}
-                readOnly={readOnly}
-                onAdd={onAdd}
-              />
-            )}
-          />
-        ) : null}
+      <ListHeading title="Plugins" total={plugins.length} />
+      <div id="registry-plugins">
+        <LazyRows
+          items={plugins}
+          label="Plugins"
+          row={(p) => (
+            <RegistryPluginRow
+              key={p.id}
+              id={p.id}
+              summary={p.summary}
+              added={declared.has(p.id)}
+              readOnly={readOnly}
+              onAdd={onAdd}
+            />
+          )}
+        />
       </div>
     </div>
   );

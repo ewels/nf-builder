@@ -28,13 +28,8 @@ interface RegistrySectionViewProps {
   readonly state: RegistryState;
   readonly now: Date;
   readonly query: string;
-  /** Null until the registry is ready; the whole index when the query is empty. */
+  /** Null until the registry is ready; ignored while the query is empty (search only, UX-14). */
   readonly matches: RegistryMatches | null;
-  readonly open: { readonly modules: boolean; readonly plugins: boolean };
-  /** Namespaces the user has collapsed. */
-  readonly collapsed: ReadonlySet<string>;
-  readonly onToggle: (list: "modules" | "plugins") => void;
-  readonly onToggleNamespace: (namespace: string) => void;
   readonly onRefresh: () => void;
   /** Ids of the plugins `nextflow.config` declares (F-505). */
   readonly declared?: ReadonlySet<string>;
@@ -50,10 +45,6 @@ export function RegistrySectionView({
   now,
   query,
   matches,
-  open,
-  collapsed,
-  onToggle,
-  onToggleNamespace,
   onRefresh,
   declared = NO_PLUGINS,
   readOnly = false,
@@ -112,35 +103,42 @@ export function RegistrySectionView({
         <p className="registry-note">Couldn't refresh the registry data.</p>
       ) : null}
       {index && matches ? (
-        searching && matches.modules.length + matches.plugins.length === 0 ? (
-          <p className="registry-note">No registry modules or plugins match.</p>
+        searching ? (
+          matches.modules.length + matches.plugins.length === 0 ? (
+            <p className="registry-note">
+              No registry modules or plugins match.
+            </p>
+          ) : (
+            <>
+              {matches.modules.length > 0 ? (
+                <RegistryModules
+                  groups={groups}
+                  total={matches.modules.length}
+                />
+              ) : null}
+              {matches.plugins.length > 0 ? (
+                <RegistryPlugins
+                  plugins={matches.plugins}
+                  declared={declared}
+                  readOnly={readOnly}
+                  onAdd={onAddPlugin}
+                />
+              ) : null}
+            </>
+          )
         ) : (
-          <>
-            {!searching || matches.modules.length > 0 ? (
-              <RegistryModules
-                groups={groups}
-                total={matches.modules.length}
-                open={open.modules}
-                searching={searching}
-                collapsed={collapsed}
-                onToggle={() => onToggle("modules")}
-                onToggleNamespace={onToggleNamespace}
-              />
-            ) : null}
-            {!searching || matches.plugins.length > 0 ? (
-              <RegistryPlugins
-                plugins={matches.plugins}
-                open={open.plugins}
-                searching={searching}
-                declared={declared}
-                readOnly={readOnly}
-                onToggle={() => onToggle("plugins")}
-                onAdd={onAddPlugin}
-              />
-            ) : null}
-          </>
+          <p className="registry-note">Type to search modules and plugins</p>
         )
       ) : null}
+      <p className="registry-note">
+        <a
+          href="https://registry.nextflow.io"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Browse registry.nextflow.io
+        </a>
+      </p>
     </section>
   );
 }
@@ -163,8 +161,6 @@ export function RegistrySection({
     [declaredPlugins],
   );
   const [now, setNow] = useState(() => new Date());
-  const [open, setOpen] = useState({ modules: true, plugins: false });
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     load();
   }, [load]);
@@ -178,16 +174,6 @@ export function RegistrySection({
       now={now}
       query={query}
       matches={matches}
-      open={open}
-      collapsed={collapsed}
-      onToggle={(list) => setOpen((o) => ({ ...o, [list]: !o[list] }))}
-      onToggleNamespace={(ns) =>
-        setCollapsed((c) => {
-          const next = new Set(c);
-          if (!next.delete(ns)) next.add(ns);
-          return next;
-        })
-      }
       onRefresh={refresh}
       declared={declared}
       readOnly={readOnly}
