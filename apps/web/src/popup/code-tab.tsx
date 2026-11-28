@@ -41,6 +41,15 @@ class LoadBoundary extends Component<
   }
 }
 
+/** The chord that opens Monaco's hover at the cursor, written for the platform (F-317, QA-11). */
+function hoverHint(): string {
+  const apple =
+    typeof navigator !== "undefined" &&
+    /Mac|iPhone|iPad/.test(navigator.platform ?? "");
+  const [k, i] = apple ? ["⌘K", "⌘I"] : ["Ctrl+K", "Ctrl+I"];
+  return `${k} then ${i} shows help for the code at the cursor.`;
+}
+
 export function CodeTab(props: CodeTabProps): JSX.Element {
   const { path, name, text, span, check, showWhole } = props;
   const [file, setFile] = useState<string | null>(null);
@@ -100,6 +109,7 @@ export function CodeTab(props: CodeTabProps): JSX.Element {
           </Suspense>
         </LoadBoundary>
       </div>
+      <p className="muted code-tab-hint">{hoverHint()}</p>
       <p role="status" className="code-tab-problem">
         {check === "invalid" ? props.message : null}
       </p>

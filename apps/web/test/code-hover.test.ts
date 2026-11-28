@@ -1,4 +1,4 @@
-import type { HoverResult } from "@nf-builder/engine";
+import type { HoverEntry, HoverResult } from "@nf-builder/engine";
 import { describe, expect, it, vi } from "vitest";
 
 const registerHoverProvider = vi.fn(() => ({ dispose: () => undefined }));
@@ -13,19 +13,15 @@ const { hoverMarkdown, hoverTarget, registerNextflowHover } = await import(
 
 const uri = (scheme: string, path: string) => ({ scheme, path });
 
-const RESULT: HoverResult = {
-  start: 4,
-  end: 7,
-  entries: [
-    {
-      title: "tag",
-      kind: "directive",
-      signatures: ["tag(value: String)", "tag(a: Map<String, ?>)"],
-      description: "Associates a tag.\n\n[Read more](https://docs.seqera.io/x)",
-      deprecated: false,
-    },
-  ],
+const ENTRY: HoverEntry = {
+  title: "tag",
+  kind: "directive",
+  signatures: ["tag(value: String)", "tag(a: Map<String, ?>)"],
+  description: "Associates a tag.\n\n[Read more](https://docs.seqera.io/x)",
+  deprecated: false,
 };
+
+const RESULT: HoverResult = { start: 4, end: 7, entries: [ENTRY] };
 
 describe("F-317 hover provider", () => {
   it("F-317: `hoverTarget` maps nf-builder, nf-builder-popup and nf-builder-popup-file URIs; other schemes give null", () => {
@@ -54,7 +50,7 @@ describe("F-317 hover provider", () => {
     expect(md?.supportHtml).toBeFalsy();
     const deprecated = hoverMarkdown({
       ...RESULT,
-      entries: [{ ...(RESULT.entries[0] as never), deprecated: true }],
+      entries: [{ ...ENTRY, deprecated: true }],
     });
     expect(deprecated[0]?.value).toContain("Deprecated.");
   });
@@ -64,12 +60,22 @@ describe("F-317 hover provider", () => {
       start: 0,
       end: 1,
       entries: [
-        { ...(RESULT.entries[0] as never), title: "Channel.collect", signatures: [] },
-        { ...(RESULT.entries[0] as never), title: "Iterable.collect", signatures: [] },
+        {
+          ...ENTRY,
+          title: "Channel.collect",
+          signatures: [],
+        },
+        {
+          ...ENTRY,
+          title: "Iterable.collect",
+          signatures: [],
+        },
       ],
     });
     expect(a?.value.startsWith("```nextflow\nChannel.collect\n```")).toBe(true);
-    expect(b?.value.startsWith("```nextflow\nIterable.collect\n```")).toBe(true);
+    expect(b?.value.startsWith("```nextflow\nIterable.collect\n```")).toBe(
+      true,
+    );
   });
 
   it("F-317: a cancelled request or a changed model version returns null", async () => {

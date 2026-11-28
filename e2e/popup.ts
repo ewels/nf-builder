@@ -137,3 +137,18 @@ export async function typeInPopupEditor(
     );
   }, text);
 }
+
+/** Moves the mouse over the first token of the popup's editor that reads exactly `word`, and returns the hover widget. */
+export async function hoverWord(
+  page: Page,
+  editor: Locator,
+  word: string,
+): Promise<Locator> {
+  await page.mouse.move(0, 0);
+  await editor
+    .locator(".view-line span")
+    .filter({ hasText: new RegExp(`^${word}$`) })
+    .first()
+    .hover();
+  return editor.locator(".monaco-hover:not(.hidden)").first();
+}
