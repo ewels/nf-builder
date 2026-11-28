@@ -202,19 +202,34 @@ export function AddScopeDialog({
 export function AddOptionDialog({
   scope,
   taken,
+  pinned = [],
   onPick,
   onClose,
 }: {
   readonly scope: ConfigSchemaNode;
   readonly taken: ReadonlySet<string>;
+  /** The pack's pinned names for the scope, listed first as suggestions (FI-02). */
+  readonly pinned?: readonly string[];
   readonly onPick: (item: PickItem) => void;
   readonly onClose: () => void;
 }): JSX.Element {
+  const items = optionItems(scope, taken);
+  const suggested = pinned.flatMap((name) => {
+    const item = items.find((i) => i.name === name);
+    return item === undefined ? [] : [item];
+  });
   return (
     <PickDialog
       title={`Add option to ${scope.name}`}
       filterLabel="Filter options"
-      groups={[{ title: null, items: optionItems(scope, taken) }]}
+      groups={
+        suggested.length === 0
+          ? [{ title: null, items }]
+          : [
+              { title: "Suggested", items: suggested },
+              { title: "All options", items },
+            ]
+      }
       onPick={onPick}
       onClose={onClose}
     />

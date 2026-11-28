@@ -2,6 +2,7 @@ import type { ConfigSchema, ConfigSchemaNode } from "@nf-builder/engine";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
+  AddOptionDialog,
   AddScopeDialog,
   firstParagraph,
   firstSentence,
@@ -108,5 +109,31 @@ describe("F-601 add scope dialog", () => {
     expect(optionItems(wave, new Set())[0]?.description).toBe("Enable Wave.");
     expect(firstSentence("One. Two.")).toBe("One.");
     expect(firstParagraph("A\nB\n\nC")).toBe("A B");
+  });
+});
+
+describe("F-318 add option suggestions", () => {
+  it("F-318 FI-02: Add option lists the pinned names first under Suggested, then All options", () => {
+    const wave = node("manifest", "scope", "Manifest.", [
+      node("author", "option", "The author.", [], ["manifest", "author"]),
+      node("name", "option", "The name.", [], ["manifest", "name"]),
+      node("version", "option", "The version.", [], ["manifest", "version"]),
+    ]);
+    const out = renderToStaticMarkup(
+      <AddOptionDialog
+        scope={wave}
+        taken={new Set(["version"])}
+        pinned={["name", "version", "description"]}
+        onPick={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    const at = (text: string) => out.indexOf(text);
+    expect(at("Suggested")).toBeGreaterThan(-1);
+    expect(at("Suggested")).toBeLessThan(at("All options"));
+    expect(out.match(/config-pick-name">name</g)).toHaveLength(2);
+    expect(at('config-pick-name">name<')).toBeLessThan(at("All options"));
+    expect(at('config-pick-name">author<')).toBeGreaterThan(at("All options"));
+    expect(out).not.toContain('config-pick-name">version<');
   });
 });

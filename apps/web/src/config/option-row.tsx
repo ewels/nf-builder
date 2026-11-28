@@ -4,12 +4,10 @@ import {
   type ConfigSchema,
   type ConfigSchemaNode,
   type ConfigValue,
-  type ConfigValueKind,
   type OptionRow,
   valueText,
 } from "@nf-builder/engine";
 import { type JSX, useId, useState } from "react";
-import { findSchemaNode } from "./config-details";
 import type { PendingRow } from "./config-store";
 import { ValueField } from "./value-field";
 
@@ -25,6 +23,8 @@ export type DialogRequest =
       readonly context: ConfigContext;
       readonly scope: ConfigSchemaNode;
       readonly taken: ReadonlySet<string>;
+      /** The pack's pinned names for the scope: suggested first (FI-02). */
+      readonly pinned: readonly string[];
     }
   | { readonly kind: "selector"; readonly profile: string | null }
   | { readonly kind: "profile" }
@@ -69,7 +69,7 @@ export interface ConfigHandlers {
 const rowText = (row: OptionRow): string =>
   row.value !== null ? valueText(row.value) : (row.code ?? "");
 
-/** The selection key of a pinned field that isn't set: its full option path. */
+/** The selection key of a row that isn't in the file yet: its full option path. */
 const unsetKey = (names: readonly string[]): string =>
   `unset:${names.join(".")}`;
 
@@ -118,13 +118,10 @@ function RowShell({
 export function OptionRowView({
   row,
   context,
-  pinned,
   handlers,
 }: {
   readonly row: OptionRow;
   readonly context: ConfigContext;
-  /** Pinned fields are cleared rather than removed (FI-02). */
-  readonly pinned: boolean;
   readonly handlers: ConfigHandlers;
 }): JSX.Element {
   const id = useId();
@@ -146,7 +143,7 @@ export function OptionRowView({
     </>
   );
   const remove =
-    edit !== undefined && ok && (!asValue || !pinned) ? (
+    edit !== undefined && ok ? (
       <button
         type="button"
         className="config-action"
@@ -222,46 +219,6 @@ export function OptionRowView({
         </>
       )}
       {remove}
-    </RowShell>
-  );
-}
-
-/** A pinned field the file doesn't set (FI-02). */
-export function UnsetRowView({
-  label,
-  names,
-  context,
-  handlers,
-}: {
-  readonly label: string;
-  /** The full option path. */
-  readonly names: readonly string[];
-  readonly context: ConfigContext;
-  readonly handlers: ConfigHandlers;
-}): JSX.Element {
-  const id = useId();
-  const edit = handlers.edit;
-  return (
-    <RowShell
-      selectKey={unsetKey(names)}
-      label={label}
-      id={id}
-      option={label}
-      className="config-row is-unset"
-      handlers={handlers}
-      note={null}
-    >
-      <ValueField
-        kind={
-          findSchemaNode(edit?.schema?.scopes ?? [], names)?.valueKind ??
-          "string"
-        }
-        value={null}
-        id={id}
-        disabled={!canEdit(handlers)}
-        onCommit={(v) => edit?.onSet(context, names, v) ?? Promise.resolve()}
-        onClear={async () => undefined}
-      />
     </RowShell>
   );
 }

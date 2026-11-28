@@ -296,3 +296,9 @@
   border: 1px solid var(--color-border);
   border-radius: 4px;
 }
+
+.config-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-muted);
+}

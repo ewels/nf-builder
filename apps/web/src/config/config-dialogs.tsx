@@ -77,6 +77,7 @@ export function ConfigDialogs({
         <AddOptionDialog
           scope={request.scope}
           taken={request.taken}
+          pinned={request.pinned}
           onClose={onClose}
           onPick={(item) => pend(request.context, item)}
         />
