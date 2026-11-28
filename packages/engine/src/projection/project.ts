@@ -1301,8 +1301,7 @@ class Projecting {
     // an argument that reads a graph value gets an input port; a literal stays in the popup (ADR 0070)
     const names = this.library.factoryParameterNames(
       name,
-      positional.length,
-      named,
+      positional.filter((a) => a.kind !== "Closure").length,
     );
     let positionalSeen = 0;
     const pending: { port: Port; feed: Feed }[] = [];
@@ -1312,13 +1311,11 @@ class Projecting {
       const feed = this.#feed(argumentValue(argument));
       if (feed.edges.length === 0) return;
       // a variadic parameter covers the arguments after it
-      const parameter =
-        names?.[
-          Math.min(
-            isNamed ? 0 : positionalSeen - 1 + (named ? 1 : 0),
-            names.length - 1,
-          )
-        ];
+      const parameter = isNamed
+        ? names?.options
+        : names?.positional[
+            Math.min(positionalSeen - 1, names.positional.length - 1)
+          ];
       pending.push({
         port: port(
           {

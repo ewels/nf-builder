@@ -32,12 +32,18 @@ export interface DataflowLibrary {
     args: readonly (TypeExpr | null)[],
     named: boolean,
   ): FlowType;
-  /** The parameter names of the first overload a factory call fits (for port labels); null when none fits. */
+  /**
+   * The parameters of the first overload a factory call fits (for port labels); null when none fits. `argumentCount`
+   * counts positional arguments other than closures. A leading `Map` parameter (options) is optional and is the
+   * target of named arguments; a closure parameter takes no positional argument.
+   */
   factoryParameterNames(
     name: string,
     argumentCount: number,
-    named: boolean,
-  ): readonly string[] | null;
+  ): {
+    readonly options: string | null;
+    readonly positional: readonly string[];
+  } | null;
   operatorType(
     name: string,
     receiver: FlowType,
@@ -219,16 +225,26 @@ function makeLibrary(
         }),
       ) as FlowType;
     },
-    factoryParameterNames(name, argumentCount, named) {
+    factoryParameterNames(name, argumentCount) {
       const entry = factories.get(name);
       if (entry === undefined) return null;
-      const total = argumentCount + (named ? 1 : 0);
-      const first = entry.signatures.find((s) =>
-        s.varargs
-          ? total >= s.parameters.length - 1
-          : s.parameters.length === total,
-      );
-      return first === undefined ? null : first.parameters.map((p) => p.name);
+      const split = (s: Signature) => {
+        const [head] = s.parameters;
+        const options = head?.type.startsWith("Map") ? head : undefined;
+        return {
+          options: options?.name ?? null,
+          positional: s.parameters
+            .filter((p) => p !== options && p.type !== "Closure")
+            .map((p) => p.name),
+        };
+      };
+      for (const s of entry.signatures) {
+        const parts = split(s);
+        const count = parts.positional.length;
+        if (s.varargs ? argumentCount >= count - 1 : count === argumentCount)
+          return parts;
+      }
+      return null;
     },
     operatorType(name, receiver, args) {
       const entries = operatorsFor(name, receiver.dataflow);
