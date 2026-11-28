@@ -27,8 +27,8 @@
 | LA-21 | **Legacy process:** one input port per input line. A `tuple` is one port whose label lists its components. One output port per output line, named by `emit:`, else `out` when it is the only output, else by index (ADR 0038). |
 | LA-22 | **Workflow (either style):** ports from `take:` and `emit:`. Typed workflows carry declared types. |
 | LA-23 | **Registry module not yet in the project:** ports from `meta.yml` until inserted. After insertion, from its parsed source. |
-| LA-24 | **Operator chain:** input ports for the receiver and each channel argument. One output. |
-| LA-25 | **Channel factory:** no inputs (arguments live in the popup). One output. |
+| LA-24 | **Operator chain:** input ports for the receiver and each channel argument, and one for each `params.x` its closures read (a dashed read edge, ADR 0070). One output. |
+| LA-25 | **Channel factory:** one input per argument that reads a graph value (`params.x`, a channel or variable); literal arguments live in the popup and get no port. One output (ADR 0070). |
 | LA-26 | **`params` block:** one output per parameter. **`output` block:** one input per declared output. |
 | LA-27 | **Code node:** inputs are free variables it reads that resolve to graph values; outputs are variables it assigns. |
 | LA-28 | Edges carry `Channel<T>` or `Value<T>` where known. For legacy code, queue vs value is inferred where possible and `T` may be unknown. |

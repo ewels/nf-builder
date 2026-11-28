@@ -950,3 +950,9 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Next: F-305, F-306 and F-311 (after F-303/F-304), F-308, F-313 to F-317, F-406 and F-504 (plans ready), F-506, then M6 and M7.
 - Decisions: ADRs 0055 to 0069 (one per feature; see each PR). Spec-driven updates to two existing e2e assertions (F-206 details Edit/Code buttons, F-303 popup Code tab) as ADR 0049 and F-303's notes anticipated. New features F-313 to F-317 (`scope-change`).
 - Blockers: none. Open maintainer issues #6 (Renovate) and #7 (required checks) unchanged.
+
+## 2026-11-28 · Factory inputs and closure reads · Claude (autonomous)
+- Did: maintainer feedback on the Hello world template (`channel.of(params.greeting)` showed `params` and `channel.of` unconnected). Factories now get an input port and edge per argument that reads a graph value; chains get a port and indirect edge per `params.x` their closures read. `DataflowLibrary.factoryParameterNames` labels factory ports. Replaced the "a factory has no inputs" test, added closure-read and Connect/Disconnect tests, regenerated the two affected projection snapshots with `vitest -u`.
+- State: branch `fix/factory-inputs`; @visual canvas baselines with factories or params closures will change in CI (not updated locally).
+- Decisions: [ADR 0070](../adr/0070-factory-inputs-and-closure-reads.md) supersedes ADR 0036's "closures and factory arguments never wire"; amends LA-24, LA-25 and AR-10. Only `params` closure reads are wired, not other variables (F-108's chain assertion stands).
+- Blockers: none.
