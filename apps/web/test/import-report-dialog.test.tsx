@@ -52,11 +52,25 @@ describe("F-401 import report dialog", () => {
     expect(html).toContain("Close");
   });
 
+  it("F-319 UX-61: a zip import's report names the zip", () => {
+    const html = render({
+      ...report(),
+      source: { kind: "zip", name: "rnaseq-nf-main.zip" },
+    });
+    expect(html).toContain("Imported rnaseq-nf-main.zip as fetchngs");
+    expect(html).not.toContain("the default branch");
+  });
+
   it("F-401 UX-61: no failures say None, no ref says the default branch, and a failed report says so", () => {
     const ok = report();
     const clean = render({
       ...ok,
-      source: { ...ok.source, ref: null },
+      source: {
+        kind: "github",
+        repo: "nf-core/fetchngs",
+        ref: null,
+        sha: "955c892d80927cee633765e6e390f9cc6b7235c9",
+      },
       project:
         "error" in ok.project
           ? ok.project

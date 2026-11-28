@@ -30,6 +30,7 @@ import {
 import { PREVIEW_URL } from "./urls.ts";
 import {
   chooseZip,
+  closeImportReport,
   corpusDir,
   gitArchiveZip,
   pinnedSha,
@@ -55,6 +56,7 @@ async function importZip(
   await dialog.getByLabel("Name").fill(name);
   await dialog.getByRole("button", { name: "Create" }).click();
   await dialog.waitFor({ state: "hidden" });
+  await closeImportReport(page);
   await page
     .getByRole("banner")
     .getByRole("button", { name, exact: true })

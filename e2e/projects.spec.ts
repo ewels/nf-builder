@@ -254,14 +254,20 @@ test("F-202 QA-10: focus returns to the switcher after Escape, Cancel, Create an
   await expect(switcher(page)).toBeFocused();
 
   await switcher(page).click();
-  await page.getByRole("button", { name: "New project…" }).click();
+  await page
+    .locator(".project-panel")
+    .getByRole("button", { name: "New project…" })
+    .click();
   const dialog = page.getByRole("dialog", { name: "New project" });
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
   await expect(switcher(page)).toBeFocused();
 
   await switcher(page).click();
-  await page.getByRole("button", { name: "New project…" }).click();
+  await page
+    .locator(".project-panel")
+    .getByRole("button", { name: "New project…" })
+    .click();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(switcher(page)).toBeFocused();
@@ -306,7 +312,10 @@ test("F-202 IO-01 ADR-0044: inside a cross-origin iframe a project can be create
   const button = frame.getByRole("banner").locator(".project-switcher-button");
   await expect(button).toBeEnabled();
   await button.click();
-  await frame.getByRole("button", { name: "New project…" }).click();
+  await frame
+    .locator(".project-panel")
+    .getByRole("button", { name: "New project…" })
+    .click();
   const dialog = frame.getByRole("dialog", { name: "New project" });
   await dialog.getByLabel("Name").fill("Framed");
   await dialog.getByRole("button", { name: "Create" }).click();

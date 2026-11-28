@@ -9,13 +9,26 @@ import {
 } from "@nf-builder/sources";
 import { type JSX, useId } from "react";
 
+/** Plain words for why files are left out (F-319, UX-61). */
 export const SKIP_LABELS: Record<SkipReason, string> = {
-  ignored: "Ignored by the list",
-  "too-large": "Over 1 MB",
-  binary: "Binary or non-UTF-8 files",
-  "unsafe-path": "Unsafe paths",
-  duplicate: "Duplicate paths",
-  unsupported: "Unsupported compression",
+  ignored: "Matched the ignore list",
+  "too-large": "Larger than 1 MB, too big to edit here",
+  binary: "Images and other binary files aren't imported yet",
+  "unsafe-path": "Paths that aren't safe to write",
+  duplicate: "Same path twice",
+  unsupported: "Compressed in a way the browser can't read",
+};
+
+/** One sentence of help under each reason. */
+export const SKIP_HELP: Record<SkipReason, string> = {
+  ignored: "Remove the matching line from the ignore list to import them.",
+  "too-large": "Large files are left out to keep the project fast to edit.",
+  binary: "Only text files are imported in this version.",
+  "unsafe-path":
+    "These paths would write outside the project, so they are left out.",
+  duplicate: "The archive lists the same path more than once.",
+  unsupported:
+    "These entries use a compression method that can't be read here.",
 };
 
 export const plural = (n: number, one: string, many: string): string =>
@@ -41,6 +54,7 @@ export function SkippedList(props: {
             {SKIP_LABELS[group.reason]}: {plural(group.count, "file", "files")},{" "}
             {formatBytes(group.bytes)}
           </h4>
+          <p className="muted">{SKIP_HELP[group.reason]}</p>
           <ul className="import-paths">
             {group.paths.map((path, index) => (
               // the same path can be listed twice (duplicate entries)
@@ -110,8 +124,8 @@ export function ImportSummaryView(props: {
       />
       <p className="muted" id={helpId}>
         One pattern per line, as in .gitignore. A trailing / matches a folder
-        and a leading / anchors to the top. Binary or non-UTF-8 files and files
-        over 1 MB are always skipped.
+        and a leading / anchors to the top. Images and other binary files, and
+        files over 1 MB, are always skipped.
       </p>
       {summary.ignoreProblems.length > 0 ? (
         <ul className="dialog-error" id={problemsId}>

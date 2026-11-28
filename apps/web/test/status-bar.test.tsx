@@ -104,6 +104,18 @@ describe("status bar", () => {
     expect(html).toMatch(/▲[\s\S]*1 problem/);
   });
 
+  it("F-319 UX-03 QA-12: with errors the problems count is marked data-severity=error and keeps its glyph and words; warnings alone don't", () => {
+    const withErrors = render(
+      diagnostics({
+        counts: { errors: 1, warnings: 1, suggestions: 0, problems: 2 },
+      }),
+    );
+    expect(withErrors).toMatch(
+      /<button[^>]*data-severity="error"[^>]*>[\s\S]*✕[\s\S]*2 problems<\/button>/,
+    );
+    expect(render(diagnostics())).not.toContain("data-severity");
+  });
+
   it('F-309 UX-03: before the first result the bar reads "Checking for problems…"; node and channel counts are hidden for a file tab', () => {
     const loading = render(diagnostics({ status: "loading" }));
     expect(loading).toContain("Checking for problems…");

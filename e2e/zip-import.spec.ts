@@ -12,6 +12,7 @@ import { templateFilesOnDisk } from "./templates.ts";
 import { PREVIEW_URL } from "./urls.ts";
 import {
   chooseZip,
+  closeImportReport,
   corpusDir,
   gitArchiveZip,
   pinnedSha,
@@ -69,11 +70,14 @@ test("F-403 step 1 IO-11 IO-12 QA-30: a GitHub archive zip of rnaseq-nf imports 
   await expect(summary).toContainText(`Removed the top-level folder ${top}/.`);
   await expect(dialog.getByLabel("Name")).toHaveValue(top);
   await summary.getByText("Skipped files (13)").click();
-  await expect(summary).toContainText("Ignored by the list: 12 files");
-  await expect(summary).toContainText("Binary or non-UTF-8 files: 1 file");
+  await expect(summary).toContainText("Matched the ignore list: 12 files");
+  await expect(summary).toContainText(
+    "Images and other binary files aren't imported yet: 1 file",
+  );
   await expect(summary).toContainText("multiqc/nextflow_logo.png");
   await dialog.getByRole("button", { name: "Create" }).click();
   await dialog.waitFor({ state: "hidden" });
+  await closeImportReport(page);
   await page
     .getByRole("banner")
     .getByRole("button", { name: top, exact: true })
@@ -109,6 +113,7 @@ test("F-403 IO-12: removing /data/ from the ignore list before confirming update
   );
   await dialog.getByRole("button", { name: "Create" }).click();
   await dialog.waitFor({ state: "hidden" });
+  await closeImportReport(page);
   const { projects, files } = await stored(page);
   const expected = readProject(dir)
     .filter((f) => f.path !== "multiqc/nextflow_logo.png")
@@ -131,7 +136,7 @@ test("F-403 step 2 IO-12 QA-32: a zip with more than 20,000 entries is refused w
   await expect(dialog.getByRole("alert")).toHaveText(
     "This zip has more than 20,000 files and folders. Imports take up to 20,000.",
   );
-  await dialog.getByRole("button", { name: "Create" }).click();
+  await dialog.getByRole("button", { name: "Review" }).click();
   await expect(
     dialog.getByRole("alert").filter({ hasText: "Choose a zip file" }),
   ).toBeVisible();
@@ -169,6 +174,7 @@ test("F-403 IO-11 IO-12: a zip with no top-level folder keeps its paths, a file 
   await expect(dialog.locator(".import-summary")).not.toContainText(
     "Removed the top-level folder",
   );
+  await dialog.getByRole("button", { name: "Back" }).click();
   await dialog.getByLabel("Zip file to import").setInputFiles(notZip);
   await expect(dialog.getByRole("alert")).toHaveText(
     "This file isn't a zip archive, or it is damaged.",
@@ -197,6 +203,7 @@ test(
     );
     await dialog.getByRole("button", { name: "Create" }).click();
     await dialog.waitFor({ state: "hidden" });
+    await closeImportReport(page);
     await page
       .getByRole("banner")
       .getByRole("button", { name: "hello-world-main", exact: true })

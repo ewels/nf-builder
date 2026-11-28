@@ -41,6 +41,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { getEngine, onEngineChange } from "../engine/engine-client";
 import { fileEditorOf, openTargetOf } from "../files/file-kinds";
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
+import { toast } from "../ui/toast-store";
 import { modesFor, type ViewMode } from "../views/view-mode";
 
 /** One ancestor in a workflow tab's breadcrumb (F-307, UX-50): where it opens, and what it is called. */
@@ -105,6 +106,14 @@ export type DetailsContent =
 /** Who opened the project on show: a stored project (F-202) or a raw `open` of the test hook, which is never stored. */
 export type CanvasSource = "project" | "unsaved";
 
+/** Where a tab's canvas was left, for the session: `user` is true once the user panned or zoomed it (F-319, UX-27). */
+export interface TabViewport {
+  readonly x: number;
+  readonly y: number;
+  readonly zoom: number;
+  readonly user: boolean;
+}
+
 export interface WorkspaceState {
   readonly source: CanvasSource | null;
   /** Counts the projects shown; a command sent from an older session never reaches the engine (ADR 0004, IO-01). */
@@ -143,10 +152,8 @@ export interface WorkspaceState {
   } | null;
   /** The last request to centre a node of the active tab's canvas (F-309). */
   readonly focusNode: { readonly id: string; readonly seq: number } | null;
-  /** Why the last connect or disconnect was refused; the next change to the project clears it (F-302). */
-  readonly canvasNotice: string | null;
-  /** Why the last attempt to open a workflow from a call node was refused; the next load clears it (F-307). */
-  readonly navigationNotice: string | null;
+  /** The viewport of each tab's canvas, kept while the project is open; cleared on project open and close and on tab close (F-319, UX-27). */
+  readonly viewports: ReadonlyMap<string, TabViewport>;
   /** What the engine's clipboard holds, as a summary: never the copied text (AR-30, F-310). */
   readonly clipboard: ClipboardSummary | null;
   /** A paste that needs new names, waiting for the user to confirm them (F-310, ADR 0039). */
@@ -154,8 +161,6 @@ export interface WorkspaceState {
     readonly aliases: readonly PasteAlias[];
     readonly at: Point | null;
   } | null;
-  /** What the last copy, paste or delete did, for the live region (F-310). */
-  readonly clipboardNotice: string | null;
 }
 
 /** The result of a copy, paste or delete (F-310). */
@@ -179,7 +184,7 @@ export interface WorkspaceActions {
   openWorkflow(path: string, workflow: string | null): Promise<void>;
   /**
    * Opens the definition of the call node `node` of the active workflow tab, or focuses it. The new tab's breadcrumb is
-   * the active tab's plus the active tab. A refusal sets `navigationNotice` (F-307, UX-50). Works read-only.
+   * the active tab's plus the active tab. A refusal raises a toast (F-307, UX-50). Works read-only.
    */
   openCallee(node: string): Promise<OpenCalleeOutcome>;
   /**
@@ -197,6 +202,12 @@ export interface WorkspaceActions {
    * since the breadcrumb leads back to it (F-307, ADR 0055).
    */
   closeTab(id: string): Promise<void>;
+  /** Records where a tab's canvas stands after a pan, a zoom or a fit; `user` is true for the user's own (F-319, UX-27). */
+  setViewport(
+    tab: string,
+    viewport: { readonly x: number; readonly y: number; readonly zoom: number },
+    user: boolean,
+  ): void;
   /** Asks the file's code editor to select and scroll to a range; the editor shows it when it is mounted (F-309). */
   revealCode(path: string, range: { start: number; end: number }): void;
   /** Asks the active canvas to centre a node at its current zoom (F-309). */
@@ -297,7 +308,7 @@ export interface WorkspaceActions {
   addPlugin(request: PluginAdd, session?: number): Promise<PluginAddOutcome>;
   /**
    * Feeds the `from` output port into the `to` input port of the active workflow tab as one undo step (F-302, UX-25).
-   * A refusal sets `canvasNotice`. The view that follows keeps the viewport (ADR 0052).
+   * A refusal raises a toast. The view that follows keeps the viewport (ADR 0052).
    */
   connect(from: PortRef, to: PortRef, session?: number): Promise<ApplyOutcome>;
   /** Removes the argument that feeds `port` in the active workflow tab (F-302, UX-70). Refusals as `connect`. */
@@ -664,7 +675,11 @@ export function createCanvasStore(
           afterApply,
         );
         if (!outcome.ok && outcome.code !== "read-only")
-          set({ canvasNotice: `Couldn't ${verb}: ${outcome.message}` });
+          toast({
+            text: `Couldn't ${verb}: ${outcome.message}`,
+            tone: "error",
+            key: "canvas",
+          });
         return outcome;
       } finally {
         addsPending--;
@@ -681,18 +696,17 @@ export function createCanvasStore(
       // a file tab has no projection: its code pane reads the file itself
       if (isFileLike(tab)) {
         clearSelection();
-        set({ activeTab: tab.id, content: EMPTY, navigationNotice: null });
+        set({ activeTab: tab.id, content: EMPTY });
         return;
       }
       if (!quiet) clearSelection();
       // a refresh keeps the canvas on screen (and its viewport) until the new projection arrives
       set(
         quiet
-          ? { activeTab: tab.id, navigationNotice: null }
+          ? { activeTab: tab.id }
           : {
               activeTab: tab.id,
               content: { status: "loading" },
-              navigationNotice: null,
             },
       );
       let content: CanvasContent;
@@ -1189,12 +1203,9 @@ export function createCanvasStore(
       );
     }
 
-    // the live message of the last copy, paste or delete; the same text again alternates a no-break space so it is announced
-    function say(message: string): void {
-      const now = get().clipboardNotice;
-      set({
-        clipboardNotice: now === message ? `${message}\u00A0` : message,
-      });
+    // what the last copy, paste or delete did: a toast, which replaces the one before it (F-319, UX-05)
+    function say(message: string, tone: "success" | "error" = "success"): void {
+      toast({ text: message, tone, key: "clipboard" });
     }
 
     /** A selection of several nodes keeps the ids the view still has. */
@@ -1241,7 +1252,7 @@ export function createCanvasStore(
           afterApply,
         );
         if (!outcome.ok) {
-          if (outcome.code !== "read-only") say(outcome.message);
+          if (outcome.code !== "read-only") say(outcome.message, "error");
           return failed(outcome.message);
         }
         const { pasted } = outcome;
@@ -1275,11 +1286,9 @@ export function createCanvasStore(
       historyNotice: null,
       reveal: null,
       focusNode: null,
-      canvasNotice: null,
-      navigationNotice: null,
       clipboard: null,
+      viewports: new Map(),
       pendingPaste: null,
-      clipboardNotice: null,
 
       async open(request) {
         generation++;
@@ -1310,10 +1319,8 @@ export function createCanvasStore(
           historyNotice: null,
           reveal: null,
           focusNode: null,
-          canvasNotice: null,
-          navigationNotice: null,
           pendingPaste: null,
-          clipboardNotice: null,
+          viewports: new Map(),
         });
         if (tab !== null) await load(tab);
       },
@@ -1336,10 +1343,8 @@ export function createCanvasStore(
           historyNotice: null,
           reveal: null,
           focusNode: null,
-          canvasNotice: null,
-          navigationNotice: null,
           pendingPaste: null,
-          clipboardNotice: null,
+          viewports: new Map(),
         });
       },
 
@@ -1406,7 +1411,6 @@ export function createCanvasStore(
           activeTab,
           history: change.history,
           historyNotice: null,
-          canvasNotice: null,
           summary: {
             ...summary,
             revision: change.revision,
@@ -1463,7 +1467,7 @@ export function createCanvasStore(
         if (get().session !== session)
           return { ok: false, message: "The project changed." };
         if ("ok" in result) {
-          set({ navigationNotice: result.message });
+          toast({ text: result.message, tone: "error", key: "navigation" });
           return { ok: false, message: result.message };
         }
         // the path the user took replaces whatever trail an open tab had
@@ -1524,7 +1528,9 @@ export function createCanvasStore(
         if (tab === undefined) return;
         if (!closesTab(tab, summary?.workflows ?? [])) return;
         const rest = tabs.filter((t) => t.id !== id);
-        set({ tabs: rest });
+        const viewports = new Map(get().viewports);
+        viewports.delete(id);
+        set({ tabs: rest, viewports });
         if (activeTab !== id) return;
         const next = rest[at - 1] ?? rest[at];
         if (next !== undefined) {
@@ -1534,6 +1540,13 @@ export function createCanvasStore(
         generation++;
         clearSelection();
         set({ activeTab: null, content: EMPTY });
+      },
+
+      setViewport(tab, viewport, user) {
+        const viewports = new Map(get().viewports);
+        // a fit (the button, a refit) is not the user's own: it lets the next resize refit again
+        viewports.set(tab, { ...viewport, user });
+        set({ viewports });
       },
 
       revealCode(path, range) {
@@ -1660,14 +1673,14 @@ export function createCanvasStore(
               positions,
             });
             if ("ok" in result) {
-              say(`Couldn't copy: ${result.message}`);
+              say(`Couldn't copy: ${result.message}`, "error");
               return failed(result.message);
             }
             set({ clipboard: result.summary });
             say(`Copied ${nodesOf(result.summary.nodes)}.`);
             return { ok: true } as const;
           } catch (error) {
-            say(`Couldn't copy: ${messageOf(error)}`);
+            say(`Couldn't copy: ${messageOf(error)}`, "error");
             return failed(messageOf(error));
           }
         });
@@ -1689,11 +1702,11 @@ export function createCanvasStore(
               target: { path: tab.path, workflow: tab.workflow },
             });
           } catch (error) {
-            say(`Couldn't paste: ${messageOf(error)}`);
+            say(`Couldn't paste: ${messageOf(error)}`, "error");
             return failed(messageOf(error));
           }
           if ("ok" in plan) {
-            say(plan.message);
+            say(plan.message, "error");
             return failed(plan.message);
           }
           if (plan.aliases.length > 0) {

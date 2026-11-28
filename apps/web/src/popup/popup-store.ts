@@ -18,6 +18,7 @@ import {
 } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
 import { isReadOnly } from "../read-only/read-only-store";
+import { toast } from "../ui/toast-store";
 
 export interface PopupRequest {
   /** The workflow tab the node is on. */
@@ -80,7 +81,7 @@ export type PopupData =
   | ({ readonly status: "editing" | "applying" } & Opened);
 
 export interface PopupActions {
-  /** Reads the form of a node and shows the popup; nothing in read-only (F-703), and a refusal leaves it closed with `refusal` set. */
+  /** Reads the form of a node and shows the popup; nothing in read-only (F-703), and a refusal leaves it closed and raises a toast. */
   openPopup(request: PopupRequest): Promise<void>;
   updateDraft(change: (draft: TypedProcessForm) => TypedProcessForm): void;
   /** Validates the draft and applies it; no change closes without a step. A refusal keeps the popup open. */
@@ -100,11 +101,7 @@ export interface PopupActions {
   flushCode(): Promise<void>;
 }
 
-export type PopupStore = PopupData &
-  PopupActions & {
-    /** Why the last open was refused; the next open or close clears it. */
-    readonly refusal: string | null;
-  };
+export type PopupStore = PopupData & PopupActions;
 
 /** Whether the code on show was edited and doesn't parse: Apply and the Configure tab are off (UX-44). */
 export function isCodeBlocked(s: PopupData): boolean {
@@ -326,7 +323,6 @@ export function createPopupStore(deps: {
     };
     return {
       status: "closed",
-      refusal: null,
 
       async openPopup(request) {
         if (deps.readOnly()) return;
@@ -336,7 +332,6 @@ export function createPopupStore(deps: {
         if (tab === undefined || tab.kind !== "workflow") return;
         set({
           status: "loading",
-          refusal: null,
           opener: request.opener,
           tab: request.tab,
           node: request.node,
@@ -358,12 +353,13 @@ export function createPopupStore(deps: {
         }
         if (mine !== generation) return;
         if ("ok" in result) {
-          set({ status: "closed", refusal: result.message });
+          set({ status: "closed" });
+          // a refusal is a toast, not a notice that outlives the node (F-319, B7)
+          toast({ text: result.message, key: "popup" });
           return;
         }
         set({
           status: "editing",
-          refusal: null,
           opener: request.opener,
           tab: request.tab,
           node: request.node,
@@ -438,7 +434,7 @@ export function createPopupStore(deps: {
       closePopup() {
         generation++;
         stopTimer();
-        set({ status: "closed", refusal: null });
+        set({ status: "closed" });
       },
 
       requestClose() {

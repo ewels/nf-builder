@@ -29,7 +29,7 @@ describe("F-303 popup target", () => {
     );
     expect(popupTarget(call("a", { kind: "agent", typed: true }))).toEqual({
       kind: "unavailable",
-      reason: "Configure isn't available for agent nodes yet.",
+      reason: "Agent nodes have no Configure form yet.",
     });
     expect(
       popupTarget({
@@ -40,7 +40,7 @@ describe("F-303 popup target", () => {
       }),
     ).toEqual({
       kind: "unavailable",
-      reason: "Configure isn't available for factory nodes yet.",
+      reason: "Factory nodes have no Configure form yet.",
     });
   });
 });

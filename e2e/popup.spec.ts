@@ -238,9 +238,12 @@ test("F-303 UX-44: a refused value keeps the popup open, marks the field and say
   await expect(
     dialog.locator('[data-field="outputs.0.value"]'),
   ).toHaveAttribute("aria-invalid", "true");
-  await expect(dialog.getByRole("status").last()).toContainText(
-    "Couldn't apply",
-  );
+  await expect(
+    dialog
+      .getByRole("status")
+      .and(page.locator(":not(.toast-region *)"))
+      .last(),
+  ).toContainText("Couldn't apply");
   expect(await historyStatus(page)).toEqual(before);
 });
 
