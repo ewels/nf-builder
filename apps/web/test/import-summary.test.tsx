@@ -58,7 +58,7 @@ describe("F-401 import summary", () => {
     expect(Object.fromEntries(labels)).toEqual({
       ignored: "Matched the ignore list",
       "too-large": "Larger than 1 MB, too big to edit here",
-      binary: "Images and other binary files aren't imported yet.",
+      binary: "Images and other binary files aren't imported yet",
       "unsafe-path": "Paths that aren't safe to write",
       duplicate: "Same path twice",
       unsupported: "Compressed in a way the browser can't read",
@@ -69,7 +69,7 @@ describe("F-401 import summary", () => {
       );
     const html = render(plan());
     expect(html).toContain(
-      "Images and other binary files aren&#x27;t imported yet.: 4 files",
+      "Images and other binary files aren&#x27;t imported yet: 4 files",
     );
     expect(html).not.toContain("Binary or non-UTF-8");
   });

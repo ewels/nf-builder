@@ -71,7 +71,7 @@ test("F-403 step 1 IO-11 IO-12 QA-30: a GitHub archive zip of rnaseq-nf imports 
   await summary.getByText("Skipped files (13)").click();
   await expect(summary).toContainText("Matched the ignore list: 12 files");
   await expect(summary).toContainText(
-    "Images and other binary files aren't imported yet.: 1 file",
+    "Images and other binary files aren't imported yet: 1 file",
   );
   await expect(summary).toContainText("multiqc/nextflow_logo.png");
   await dialog.getByRole("button", { name: "Create" }).click();

@@ -106,29 +106,27 @@ export function ImportSection(props: {
     </>
   );
   return (
-    <>
-      <fieldset className="dialog-group">
-        <legend>Import from</legend>
-        <label className="dialog-choice">
-          <input
-            type="radio"
-            name={`${ids}-source`}
-            checked={props.source === "zip"}
-            onChange={() => props.onSource("zip")}
-          />
-          <span>Zip file</span>
-        </label>
-        <label className="dialog-choice">
-          <input
-            type="radio"
-            name={`${ids}-source`}
-            checked={props.source === "github"}
-            onChange={() => props.onSource("github")}
-          />
-          <span>GitHub repository</span>
-        </label>
-        {props.source === "zip" ? input : repository}
-      </fieldset>
-    </>
+    <fieldset className="dialog-group">
+      <legend>Import from</legend>
+      <label className="dialog-choice">
+        <input
+          type="radio"
+          name={`${ids}-source`}
+          checked={props.source === "zip"}
+          onChange={() => props.onSource("zip")}
+        />
+        <span>Zip file</span>
+      </label>
+      <label className="dialog-choice">
+        <input
+          type="radio"
+          name={`${ids}-source`}
+          checked={props.source === "github"}
+          onChange={() => props.onSource("github")}
+        />
+        <span>GitHub repository</span>
+      </label>
+      {props.source === "zip" ? input : repository}
+    </fieldset>
   );
 }

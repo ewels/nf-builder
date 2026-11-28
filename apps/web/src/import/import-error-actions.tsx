@@ -19,61 +19,37 @@ export function ImportErrorActions({
   onChangeRef,
   onAddIgnore,
 }: ImportErrorActionsProps): JSX.Element | null {
-  const github = repoUrl(repo);
-  const shown = actions.filter((action) => {
-    if (action === "retry") return onRetry !== undefined;
-    if (action === "change-ref") return onChangeRef !== undefined;
-    if (action === "add-ignore") return onAddIgnore !== undefined;
-    if (action === "open-on-github") return github !== null;
-    return true;
+  // one row per action: its label and what it does, a handler (a button) or a link; absent when there is nothing to act on
+  const table: Record<
+    ImportErrorAction,
+    { label: string; run?: () => void; href?: string | null }
+  > = {
+    retry: { label: "Try again", run: onRetry },
+    "change-ref": { label: "Change branch or tag", run: onChangeRef },
+    "add-ignore": { label: "Add ignore patterns", run: onAddIgnore },
+    "open-on-github": { label: "Open on GitHub", href: repoUrl(repo) },
+    report: { label: "Report a problem", href: REPORT_URL },
+  };
+  const shown = actions.flatMap((action) => {
+    const row = table[action];
+    return row.run === undefined && (row.href ?? null) === null
+      ? []
+      : [{ action, ...row }];
   });
   if (shown.length === 0) return null;
   return (
     <div className="import-error-actions">
-      {shown.map((action) => {
-        switch (action) {
-          case "retry":
-            return (
-              <button key={action} type="button" onClick={onRetry}>
-                Try again
-              </button>
-            );
-          case "change-ref":
-            return (
-              <button key={action} type="button" onClick={onChangeRef}>
-                Change branch or tag
-              </button>
-            );
-          case "add-ignore":
-            return (
-              <button key={action} type="button" onClick={onAddIgnore}>
-                Add ignore patterns
-              </button>
-            );
-          case "open-on-github":
-            return (
-              <a
-                key={action}
-                href={github ?? ""}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open on GitHub
-              </a>
-            );
-          default:
-            return (
-              <a
-                key={action}
-                href={REPORT_URL}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Report a problem
-              </a>
-            );
-        }
-      })}
+      {shown.map(({ action, label, run, href }) =>
+        run === undefined ? (
+          <a key={action} href={href ?? ""} target="_blank" rel="noreferrer">
+            {label}
+          </a>
+        ) : (
+          <button key={action} type="button" onClick={run}>
+            {label}
+          </button>
+        ),
+      )}
     </div>
   );
 }

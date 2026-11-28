@@ -10,7 +10,15 @@ import { historyStatus, openStoredFixture, pressUndo } from "./history.ts";
 import { dragNode } from "./layout.ts";
 import { createProjectInUi, switcher } from "./projects.ts";
 import { openNewProjectDialog } from "./templates.ts";
+import {
+  ALIGN_PATH,
+  ALIGNED,
+  openAlignFixture,
+  tabNamed,
+} from "./workflow-tabs.ts";
 import { writeZip } from "./zips.ts";
+
+const TAKE = `${ALIGN_PATH}#ALIGN/:take:reads`;
 
 const toasts = (page: Page) => page.locator("[data-toast]");
 
@@ -132,18 +140,28 @@ test("F-319 QA-13: under prefers-reduced-motion a toast has no transition", asyn
   expect(duration).toBe("0s");
 });
 
-test("F-319 step 2 UX-27: pan and zoom in a tab, switch to another tab and back, and the viewport is unchanged; a resize keeps it", async ({
+test("F-319 step 2 UX-27: pan and zoom in workflow tab A, switch to workflow tab B and back, and the viewport is unchanged; a resize keeps it", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
-  await blankProject(page, "viewport-tabs");
+  await page.goto("./");
+  await expect(switcher(page)).toBeEnabled();
+  await openAlignFixture(page, "viewport-tabs");
+  // tab B: the ALIGN subworkflow, opened from its call in the entry workflow (tab A)
+  await node(page, ALIGNED).locator(".canvas-node-title").first().dblclick();
+  await expect(tabNamed(page, "ALIGN")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await canvasReady(page);
+  await tabNamed(page, "main.nf").click();
+  await canvasReady(page);
   const transform = () =>
     page
       .locator(".react-flow__viewport")
       .evaluate((el) => getComputedStyle(el).transform);
   const fitted = await transform();
-  const canvas = page.locator(".react-flow__pane");
-  const box = await canvas.boundingBox();
+  const box = await page.locator(".react-flow__pane").boundingBox();
   if (box === null) throw new Error("no canvas");
   // zoom with the wheel at the centre, then pan by dragging empty pane (a drag from a node would move the node)
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -154,15 +172,10 @@ test("F-319 step 2 UX-27: pan and zoom in a tab, switch to another tab and back,
   await page.mouse.up();
   await expect.poll(transform).not.toBe(fitted);
   const before = await transform();
-  await page.evaluate(() =>
-    (
-      window as unknown as {
-        nfBuilderWorkspace: { openFile(path: string): Promise<void> };
-      }
-    ).nfBuilderWorkspace.openFile("README.md"),
-  );
-  await expect(page.locator(".react-flow__viewport")).toHaveCount(0);
-  await page.getByRole("tab", { name: /main\.nf/ }).click();
+  await tabNamed(page, "ALIGN").click();
+  await canvasReady(page);
+  await expect(node(page, TAKE)).toBeVisible();
+  await tabNamed(page, "main.nf").click();
   await canvasReady(page);
   expect(await transform()).toBe(before);
   // the user's own viewport is not refitted when the window resizes
@@ -345,7 +358,7 @@ test("F-319 step 5 UX-61: a zip import goes Source, Review with Back, and Create
   ).toBeVisible();
   await dialog.getByText(/^Skipped files/).click();
   await expect(dialog).toContainText(
-    "Images and other binary files aren't imported yet.",
+    "Images and other binary files aren't imported yet",
   );
   await dialog.getByRole("button", { name: "Back" }).click();
   await expect(dialog.getByLabel("Zip file to import")).toBeVisible();
@@ -353,6 +366,13 @@ test("F-319 step 5 UX-61: a zip import goes Source, Review with Back, and Create
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(switcher(page)).toContainText("review");
+  // a zip import ends with the import report, as a GitHub one does (UX-61)
+  const report = page.getByRole("dialog", { name: "Import report" });
+  await expect(report).toBeVisible();
+  await expect(report).toContainText("Imported review.zip as review");
+  await expect(report).toContainText("1 imported, 1 skipped");
+  await report.getByRole("button", { name: "Close" }).click();
+  await expect(report).toBeHidden();
 });
 
 test("F-319 step 5 UX-61 IO-14: a missing GitHub repository offers Open on GitHub and Change branch or tag, and no Report link", async ({

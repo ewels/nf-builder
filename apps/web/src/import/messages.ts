@@ -47,10 +47,9 @@ export function importErrorView(
     case "not-found":
     case "no-such-ref":
       return { message, actions: ["open-on-github", "change-ref"] };
-    case "truncated":
-      return { message, actions: ["add-ignore"] };
     case "invalid-input":
     case "empty":
+    case "truncated":
     case "aborted":
       return { message, actions: [] };
     default:

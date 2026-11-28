@@ -2,7 +2,7 @@
 // projects stored in this browser. A native <dialog> opened modally; native controls only, so it works by keyboard
 // (QA-10, QA-11) and inside a cross-origin frame (ADR 0044). An error shows inline and the dialog stays open.
 import { BLANK_TEMPLATE, type TemplateList } from "@nf-builder/engine";
-import { importProblem } from "@nf-builder/sources";
+import { type ImportSummary, importProblem } from "@nf-builder/sources";
 import { repoSlug } from "@nf-builder/sources/github";
 import {
   type FormEvent,
@@ -45,6 +45,8 @@ export interface NewProjectRequest {
   readonly template?: string;
   /** The staged zip and the ignore list to select its files with (F-403). */
   readonly import?: ImportChoice;
+  /** What the Review step showed, for the import report once the project is open (session-only, F-319). */
+  readonly importSummary?: ImportSummary;
   /** Carried with the request; it has no effect until F-606. */
   readonly publishDocs: boolean;
 }
@@ -82,6 +84,7 @@ export function newProjectRequest(
       languageVersion: form.languageVersion,
       publishDocs: false, // hidden on the Import route (UX-60)
       import: { id: zip.id, ignore: zip.ignore },
+      importSummary: zip.summary,
     };
   }
   let template: string | null = BLANK_TEMPLATE;
@@ -256,6 +259,8 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
     }
     const problem = githubImportProblem(state.plan);
     if (problem !== null) {
+      // a limit breached: the ignore list on this Review step is the way out
+      setFailure(["add-ignore"]);
       modal.setError(problem);
       return;
     }
@@ -501,11 +506,8 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
         {modal.error && failure !== null && githubSelected ? (
           <ImportErrorActions
             actions={failure}
-            repo={
-              github.state.status === "ready"
-                ? repoSlug(github.state.review.input.repo)
-                : ""
-            }
+            // a download or limit failure has no Open on GitHub action
+            repo=""
             onRetry={() => void submitGithub()}
             onChangeRef={() => goTo("source", '[data-field="ref"]')}
             onAddIgnore={() => goTo("review", ".import-ignore")}

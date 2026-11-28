@@ -83,7 +83,7 @@ test.describe("F-401", () => {
     await expect(summary).toContainText("155 files, 2.3 MB");
     await summary.getByText(/^Skipped files/).click();
     await expect(summary).toContainText(
-      "Images and other binary files aren't imported yet.: 4 files",
+      "Images and other binary files aren't imported yet: 4 files",
     );
     await startImport(dialog);
     await dialog.waitFor({ state: "hidden" });

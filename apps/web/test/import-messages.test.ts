@@ -85,12 +85,13 @@ describe("F-319 import error actions", () => {
       expect(actions(kind(k)), k).toEqual(["retry"]);
     for (const k of ["not-found", "no-such-ref"] as const)
       expect(actions(kind(k)), k).toEqual(["open-on-github", "change-ref"]);
-    expect(actions(kind("truncated"))).toEqual(["add-ignore"]);
+    // an ignore list can't fix a tree GitHub cut off while listing
+    expect(actions(kind("truncated"))).toEqual([]);
     // an unknown answer, or an error that isn't GitHub's, can be reported
     expect(actions(kind("unknown" as never))).toEqual(["report"]);
     expect(actions(new Error("boom"))).toEqual(["report"]);
     // nothing to do about these
-    for (const k of ["invalid-input", "empty", "aborted"] as const)
+    for (const k of ["invalid-input", "empty", "aborted", "truncated"] as const)
       expect(actions(kind(k)), k).toEqual([]);
   });
 

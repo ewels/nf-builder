@@ -119,4 +119,52 @@ describe("F-319 import review", () => {
     expect(host.textContent).not.toContain("Import summary");
     expect(buttons()).toContain("Review");
   });
+
+  it("F-319 UX-61 IO-12: Create with a limit breached says so and offers Add ignore patterns, which focuses the ignore list", async () => {
+    const ghReady: GithubImportView = {
+      ...github,
+      repo: "nf-core/big",
+      state: {
+        status: "ready",
+        review: {} as never,
+        ignore: "work/\n",
+        plan: {
+          files: [],
+          summary,
+          breaches: [{ limit: "files", actual: 25_000, max: 20_000 }],
+          hasNextflow: true,
+        },
+      },
+    };
+    const host = mount(
+      <NewProjectDialog
+        languageVersions={["26.10"]}
+        useTemplates={() => ({
+          state: { status: "loading" },
+          reload: () => {},
+        })}
+        useZipImport={() => zipView({ status: "empty" })}
+        useGithubImport={() => ghReady}
+        onImportGithub={async () => undefined}
+        projects={[]}
+        currentId={null}
+        initialRoute="import"
+        initialSource="github"
+        initialStep="review"
+        onCreate={async () => undefined}
+        onOpen={async () => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    const create = [...host.querySelectorAll("button")].find(
+      (b) => b.textContent === "Create",
+    ) as HTMLButtonElement;
+    await act(async () => create.click());
+    const add = [...host.querySelectorAll("button")].find(
+      (b) => b.textContent === "Add ignore patterns",
+    ) as HTMLButtonElement;
+    expect(add).toBeDefined();
+    await act(async () => add.click());
+    expect(document.activeElement).toBe(host.querySelector(".import-ignore"));
+  });
 });

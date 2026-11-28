@@ -347,7 +347,7 @@ describe("F-203 new project dialog", () => {
     expect(html).toContain("22 files, 31 kB");
     expect(html).toContain("Removed the top-level folder rnaseq-nf-main/.");
     expect(html).toContain("Skipped files (13)");
-    expect(html).toContain("aren&#x27;t imported yet.");
+    expect(html).toContain("aren&#x27;t imported yet");
     expect(html).toContain("multiqc/nextflow_logo.png");
     expect(html).toMatch(/<textarea[^>]*>data\/\n?<\/textarea>/);
     const labelled = /<label[^>]*for="([^"]+)"[^>]*>Ignore list<\/label>/.exec(
@@ -406,11 +406,13 @@ describe("F-203 new project dialog", () => {
       publishDocs: true,
       zip,
     });
-    expect(newProjectRequest(form(readyZip()), null)).toEqual({
+    const ready = readyZip();
+    expect(newProjectRequest(form(ready), null)).toEqual({
       name: "RNA",
       languageVersion: "26.10",
       publishDocs: false,
       import: { id: "stage-1", ignore: "data/\n" },
+      importSummary: ready.status === "ready" ? ready.summary : undefined,
     });
     expect(newProjectRequest(form(EMPTY_ZIP), null)).toEqual({
       error: "Choose a zip file to import.",

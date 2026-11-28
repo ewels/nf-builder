@@ -13,7 +13,7 @@ import { type JSX, useId } from "react";
 export const SKIP_LABELS: Record<SkipReason, string> = {
   ignored: "Matched the ignore list",
   "too-large": "Larger than 1 MB, too big to edit here",
-  binary: "Images and other binary files aren't imported yet.",
+  binary: "Images and other binary files aren't imported yet",
   "unsafe-path": "Paths that aren't safe to write",
   duplicate: "Same path twice",
   unsupported: "Compressed in a way the browser can't read",
