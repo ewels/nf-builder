@@ -13,9 +13,9 @@ import { E2E_BASE_PATH } from "./urls.ts";
 const CATEGORIES = [
   "Processes",
   "Workflows",
+  "Params & outputs",
   "Channel factories",
   "Operators",
-  "Params & outputs",
   "Types, functions & includes",
   "Plugins & config",
 ];
