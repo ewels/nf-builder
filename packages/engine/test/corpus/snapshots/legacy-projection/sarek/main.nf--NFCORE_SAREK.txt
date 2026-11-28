@@ -228,6 +228,8 @@ main.nf#NFCORE_SAREK/intervals_bed_gz_tbi_and_num_intervals chain ".map" steps=m
   out out (out): ?
 main.nf#NFCORE_SAREK/channel.fromPath@1 factory "channel.fromPath" factory=channel.fromPath @164:32
   guards then of params.tools && params.tools.split(',').contains('cnvkit'); then of params.cnvkit_reference
+  in 1 (pattern): -
+    <- main.nf#NFCORE_SAREK/:params[cnvkit_reference] ? via params.cnvkit_reference
   out out (out): Channel<Path>
 main.nf#NFCORE_SAREK/cnvkit_reference chain ".collect" steps=collect @164:32
   guards then of params.tools && params.tools.split(',').contains('cnvkit'); then of params.cnvkit_reference
@@ -252,9 +254,15 @@ main.nf#NFCORE_SAREK/:code@1 code "if (params.snv_consensus_calling && !params.n
     <- main.nf#NFCORE_SAREK/:params[normalize_vcfs] ? via params.normalize_vcfs indirect
 main.nf#NFCORE_SAREK/ensemblvep_info factory "channel.of" factory=channel.of @184:27
   guards then of params.download_cache
+  in 1 (values): -
+    <- main.nf#NFCORE_SAREK/:params[vep_cache_version] ? via params.vep_cache_version indirect
+    <- main.nf#NFCORE_SAREK/:params[vep_genome] ? via params.vep_genome indirect
+    <- main.nf#NFCORE_SAREK/:params[vep_species] ? via params.vep_species indirect
   out out (out): Channel<List>
 main.nf#NFCORE_SAREK/snpeff_info factory "channel.of" factory=channel.of @185:23
   guards then of params.download_cache
+  in 1 (values): -
+    <- main.nf#NFCORE_SAREK/:params[snpeff_db] ? via params.snpeff_db indirect
   out out (out): Channel<List>
 main.nf#NFCORE_SAREK/CACHE_DOWNLOAD_ENSEMBLVEP_SNPEFF@1 call "CACHE_DOWNLOAD_ENSEMBLVEP_SNPEFF" callee=CACHE_DOWNLOAD_ENSEMBLVEP_SNPEFF:workflow:modelled:legacy @186:9
   guards then of params.download_cache

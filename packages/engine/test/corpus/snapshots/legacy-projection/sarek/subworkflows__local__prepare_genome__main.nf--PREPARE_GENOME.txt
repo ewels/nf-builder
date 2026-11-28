@@ -72,6 +72,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:vep_include_fasta
   out out (out): -
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@1 factory "channel.fromPath" factory=channel.fromPath @64:24
   guards then of fasta_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:fasta_in[out] ? via fasta_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/fasta chain ".map.collect" steps=map,collect @64:24
   guards then of fasta_in
@@ -95,6 +97,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/index_alignment chain "
   out out (out): Value<Bag<Tuple>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@2 factory "channel.fromPath" factory=channel.fromPath @73:31
   guards then of step == 'mapping'; else of !bwa_in && (aligner == "bwa-mem" || aligner == "sentieon-bwamem" || aligner == "parabricks"); then of aligner == "bwa-mem" || aligner == "sentieon-bwamem" || aligner == "parabricks"
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:bwa_in[out] ? via bwa_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/index_alignment~2 chain ".map.collect" steps=map,collect @73:31
   guards then of step == 'mapping'; else of !bwa_in && (aligner == "bwa-mem" || aligner == "sentieon-bwamem" || aligner == "parabricks"); then of aligner == "bwa-mem" || aligner == "sentieon-bwamem" || aligner == "parabricks"
@@ -115,6 +119,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/index_alignment~3 chain
   out out (out): Value<Bag<Tuple>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@3 factory "channel.fromPath" factory=channel.fromPath @80:31
   guards then of step == 'mapping'; else of !bwa_in && (aligner == "bwa-mem" || aligner == "sentieon-bwamem" || aligner == "parabricks"); else of aligner == "bwa-mem" || aligner == "sentieon-bwamem" || aligner == "parabricks"; else of !bwamem2_in && aligner == 'bwa-mem2'; then of aligner == 'bwa-mem2'
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:bwamem2_in[out] ? via bwamem2_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/index_alignment~4 chain ".map.collect" steps=map,collect @80:31
   guards then of step == 'mapping'; else of !bwa_in && (aligner == "bwa-mem" || aligner == "sentieon-bwamem" || aligner == "parabricks"); else of aligner == "bwa-mem" || aligner == "sentieon-bwamem" || aligner == "parabricks"; else of !bwamem2_in && aligner == 'bwa-mem2'; then of aligner == 'bwa-mem2'
@@ -135,6 +141,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/index_alignment~5 chain
   out out (out): Value<Bag<Tuple>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@4 factory "channel.fromPath" factory=channel.fromPath @87:31
   guards then of step == 'mapping'; else of !bwa_in && (aligner == "bwa-mem" || aligner == "sentieon-bwamem" || aligner == "parabricks"); else of aligner == "bwa-mem" || aligner == "sentieon-bwamem" || aligner == "parabricks"; else of !bwamem2_in && aligner == 'bwa-mem2'; else of aligner == 'bwa-mem2'; else of !dragmap_in && aligner == 'dragmap'; then of aligner == 'dragmap'
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:dragmap_in[out] ? via dragmap_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/index_alignment~6 chain ".map.collect" steps=map,collect @87:31
   guards then of step == 'mapping'; else of !bwa_in && (aligner == "bwa-mem" || aligner == "sentieon-bwamem" || aligner == "parabricks"); else of aligner == "bwa-mem" || aligner == "sentieon-bwamem" || aligner == "parabricks"; else of !bwamem2_in && aligner == 'bwa-mem2'; else of aligner == 'bwa-mem2'; else of !dragmap_in && aligner == 'dragmap'; then of aligner == 'dragmap'
@@ -158,6 +166,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/dict chain ".collect" s
   out out (out): Value<Bag<Tuple>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@5 factory "channel.fromPath" factory=channel.fromPath @99:16
   guards else of !dict_in && step != "annotate"; then of dict_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:dict_in[out] ? via dict_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/dict~2 chain ".map.collect" steps=map,collect @99:16
   guards else of !dict_in && step != "annotate"; then of dict_in
@@ -191,6 +201,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/fasta_fai chain ".colle
   out out (out): Value<Bag<Tuple>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@6 factory "channel.fromPath" factory=channel.fromPath @110:21
   guards else of !fasta_fai_in && step != "annotate"; then of fasta_fai_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:fasta_fai_in[out] ? via fasta_fai_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/fasta_fai~2 chain ".map.collect" steps=map,collect @110:21
   guards else of !fasta_fai_in && step != "annotate"; then of fasta_fai_in
@@ -215,9 +227,13 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/bbsplit_index~2 chain "
   out out (out): Value<?>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/bbsplit_index~3 factory "channel.value" factory=channel.value @125:33
   guards then of tools && tools.split(',').contains('bbsplit'); then of bbsplit_index_in; else of bbsplit_index_in.endsWith('.tar.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:bbsplit_index_in[out] ? via bbsplit_index_in indirect
   out out (out): Value<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.of@1 factory "channel.of" factory=channel.of @130:37
   guards then of tools && tools.split(',').contains('bbsplit'); else of bbsplit_index_in; then of bbsplit_fasta_list_in
+  in 1 (values): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:bbsplit_fasta_list_in[out] ? via bbsplit_fasta_list_in indirect
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/ch_bbsplit_fasta_list chain ".splitCsv.flatMap.groupTuple.map.collect" steps=splitCsv,flatMap,groupTuple,map,collect @130:37
   guards then of tools && tools.split(',').contains('bbsplit'); else of bbsplit_index_in; then of bbsplit_fasta_list_in
@@ -250,6 +266,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/BBMAP_INDEX@1 call "BBM
   out versions_bbmap (versions_bbmap): Channel<Tuple>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@7 factory "channel.fromPath" factory=channel.fromPath @147:54
   guards then of bcftools_annotations_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:bcftools_annotations_in[out] ? via bcftools_annotations_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/bcftools_annotations chain ".collect" steps=collect @147:54
   guards then of bcftools_annotations_in
@@ -261,6 +279,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/bcftools_annotations~2 
   out out (out): Value<List>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@8 factory "channel.fromPath" factory=channel.fromPath @148:62
   guards then of bcftools_annotations_tbi_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:bcftools_annotations_tbi_in[out] ? via bcftools_annotations_tbi_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/bcftools_annotations_tbi chain ".collect" steps=collect @148:62
   guards then of bcftools_annotations_tbi_in
@@ -297,6 +317,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/bcftools_annotations_tb
   out out (out): Value<Bag<?>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@9 factory "channel.fromPath" factory=channel.fromPath @156:24
   guards then of dbsnp_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:dbsnp_in[out] ? via dbsnp_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/dbsnp chain ".collect" steps=collect @156:24
   guards then of dbsnp_in
@@ -308,6 +330,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/dbsnp~2 factory "channe
   out out (out): Value<List>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@10 factory "channel.fromPath" factory=channel.fromPath @157:32
   guards then of dbsnp_tbi_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:dbsnp_tbi_in[out] ? via dbsnp_tbi_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/dbsnp_tbi chain ".collect" steps=collect @157:32
   guards then of dbsnp_tbi_in
@@ -348,6 +372,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/run_mutect2 code "def r
   out run_mutect2 (run_mutect2): -
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@11 factory "channel.fromPath" factory=channel.fromPath @167:48
   guards then of germline_resource_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:germline_resource_in[out] ? via germline_resource_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/germline_resource chain ".collect" steps=collect @167:48
   guards then of germline_resource_in
@@ -359,6 +385,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/germline_resource~2 fac
   out out (out): Value<List>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@12 factory "channel.fromPath" factory=channel.fromPath @168:56
   guards then of germline_resource_tbi_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:germline_resource_tbi_in[out] ? via germline_resource_tbi_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/germline_resource_tbi chain ".collect" steps=collect @168:56
   guards then of germline_resource_tbi_in
@@ -395,6 +423,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/germline_resource_tbi~3
   out out (out): Value<Bag<?>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@13 factory "channel.fromPath" factory=channel.fromPath @176:58
   guards then of contamination_resource_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:contamination_resource_in[out] ? via contamination_resource_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/contamination_resource chain ".collect" steps=collect @176:58
   guards then of contamination_resource_in
@@ -439,6 +469,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/contamination_resource_
   out out (out): Value<Bag<?>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@14 factory "channel.fromPath" factory=channel.fromPath @184:38
   guards then of known_indels_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:known_indels_in[out] ? via known_indels_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/known_indels chain ".collect" steps=collect @184:38
   guards then of known_indels_in
@@ -450,6 +482,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/known_indels~2 factory 
   out out (out): Value<List>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@15 factory "channel.fromPath" factory=channel.fromPath @185:46
   guards then of known_indels_tbi_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:known_indels_tbi_in[out] ? via known_indels_tbi_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/known_indels_tbi chain ".collect" steps=collect @185:46
   guards then of known_indels_tbi_in
@@ -486,6 +520,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/known_indels_tbi~3 chai
   out out (out): Value<Bag<?>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@16 factory "channel.fromPath" factory=channel.fromPath @192:34
   guards then of known_snps_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:known_snps_in[out] ? via known_snps_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/known_snps chain ".collect" steps=collect @192:34
   guards then of known_snps_in
@@ -497,6 +533,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/known_snps~2 factory "c
   out out (out): Value<List>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@17 factory "channel.fromPath" factory=channel.fromPath @193:42
   guards then of known_snps_tbi_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:known_snps_tbi_in[out] ? via known_snps_tbi_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/known_snps_tbi chain ".collect" steps=collect @193:42
   guards then of known_snps_tbi_in
@@ -533,6 +571,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/known_snps_tbi~3 chain 
   out out (out): Value<Bag<?>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@18 factory "channel.fromPath" factory=channel.fromPath @200:50
   guards then of force_call_alleles_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:force_call_alleles_in[out] ? via force_call_alleles_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/force_call_alleles chain ".collect" steps=collect @200:50
   guards then of force_call_alleles_in
@@ -544,6 +584,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/force_call_alleles~2 fa
   out out (out): Value<List>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@19 factory "channel.fromPath" factory=channel.fromPath @201:58
   guards then of force_call_alleles_tbi_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:force_call_alleles_tbi_in[out] ? via force_call_alleles_tbi_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/force_call_alleles_tbi chain ".collect" steps=collect @201:58
   guards then of force_call_alleles_tbi_in
@@ -580,6 +622,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/force_call_alleles_tbi~
   out out (out): Value<Bag<?>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@20 factory "channel.fromPath" factory=channel.fromPath @208:20
   guards then of pon_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:pon_in[out] ? via pon_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/pon chain ".collect" steps=collect @208:20
   guards then of pon_in
@@ -591,6 +635,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/pon~2 factory "channel.
   out out (out): Value<List>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@21 factory "channel.fromPath" factory=channel.fromPath @209:28
   guards then of pon_tbi_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:pon_tbi_in[out] ? via pon_tbi_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/pon_tbi chain ".collect" steps=collect @209:28
   guards then of pon_tbi_in
@@ -663,6 +709,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/known_sites_snps_tbi ch
   out out (out): Value<Bag<?>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@22 factory "channel.fromPath" factory=channel.fromPath @225:33
   guards then of msisensor2_models_in && msisensor2_models_in.endsWith(".tar.gz") && tools.split(',').contains('msisensor2')
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:msisensor2_models_in[out] ? via msisensor2_models_in indirect
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/.map@3 chain ".map" steps=map @225:33
   guards then of msisensor2_models_in && msisensor2_models_in.endsWith(".tar.gz") && tools.split(',').contains('msisensor2')
@@ -682,6 +730,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/msisensor2_models chain
   out out (out): Value<Bag<Tuple>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@23 factory "channel.fromPath" factory=channel.fromPath @229:29
   guards else of msisensor2_models_in && msisensor2_models_in.endsWith(".tar.gz") && tools.split(',').contains('msisensor2'); then of msisensor2_models_in && tools.split(',').contains('msisensor2')
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:msisensor2_models_in[out] ? via msisensor2_models_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/msisensor2_models~2 chain ".map.collect" steps=map,collect @229:29
   guards else of msisensor2_models_in && msisensor2_models_in.endsWith(".tar.gz") && tools.split(',').contains('msisensor2'); then of msisensor2_models_in && tools.split(',').contains('msisensor2')
@@ -693,6 +743,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/msisensor2_models~3 fac
   out out (out): Value<List>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@24 factory "channel.fromPath" factory=channel.fromPath @236:29
   guards then of msisensorpro_scan_in
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:msisensorpro_scan_in[out] ? via msisensorpro_scan_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/msisensorpro_scan chain ".collect" steps=collect @236:29
   guards then of msisensorpro_scan_in
@@ -719,6 +771,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/ascat_alleles factory "
   out out (out): Channel<?>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@25 factory "channel.fromPath" factory=channel.fromPath @251:23
   guards else of !ascat_alleles_in; then of ascat_alleles_in.endsWith(".zip") && tools.split(',').contains('ascat')
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:ascat_alleles_in[out] ? via ascat_alleles_in indirect
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/.map@4 chain ".map" steps=map @251:23
   guards else of !ascat_alleles_in; then of ascat_alleles_in.endsWith(".zip") && tools.split(',').contains('ascat')
@@ -738,6 +792,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/ascat_alleles~2 chain "
   out out (out): Value<Bag<?>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@26 factory "channel.fromPath" factory=channel.fromPath @255:25
   guards else of !ascat_alleles_in; else of ascat_alleles_in.endsWith(".zip") && tools.split(',').contains('ascat')
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:ascat_alleles_in[out] ? via ascat_alleles_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/ascat_alleles~3 chain ".collect" steps=collect @255:25
   guards else of !ascat_alleles_in; else of ascat_alleles_in.endsWith(".zip") && tools.split(',').contains('ascat')
@@ -749,6 +805,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/ascat_loci factory "cha
   out out (out): Channel<?>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@27 factory "channel.fromPath" factory=channel.fromPath @262:20
   guards else of !ascat_loci_in; then of ascat_loci_in.endsWith(".zip") && tools.split(',').contains('ascat')
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:ascat_loci_in[out] ? via ascat_loci_in indirect
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/.map@5 chain ".map" steps=map @262:20
   guards else of !ascat_loci_in; then of ascat_loci_in.endsWith(".zip") && tools.split(',').contains('ascat')
@@ -768,6 +826,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/ascat_loci~2 chain ".ma
   out out (out): Value<Bag<?>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@28 factory "channel.fromPath" factory=channel.fromPath @266:22
   guards else of !ascat_loci_in; else of ascat_loci_in.endsWith(".zip") && tools.split(',').contains('ascat')
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:ascat_loci_in[out] ? via ascat_loci_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/ascat_loci~3 chain ".collect" steps=collect @266:22
   guards else of !ascat_loci_in; else of ascat_loci_in.endsWith(".zip") && tools.split(',').contains('ascat')
@@ -779,6 +839,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/ascat_loci_gc factory "
   out out (out): Value<List>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@29 factory "channel.fromPath" factory=channel.fromPath @273:18
   guards else of !ascat_loci_gc_in; then of ascat_loci_gc_in.endsWith(".zip") && tools.split(',').contains('ascat')
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:ascat_loci_gc_in[out] ? via ascat_loci_gc_in indirect
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/.map@6 chain ".map" steps=map @273:18
   guards else of !ascat_loci_gc_in; then of ascat_loci_gc_in.endsWith(".zip") && tools.split(',').contains('ascat')
@@ -798,6 +860,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/ascat_loci_gc~2 chain "
   out out (out): Value<Bag<?>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@30 factory "channel.fromPath" factory=channel.fromPath @277:25
   guards else of !ascat_loci_gc_in; else of ascat_loci_gc_in.endsWith(".zip") && tools.split(',').contains('ascat')
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:ascat_loci_gc_in[out] ? via ascat_loci_gc_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/ascat_loci_gc~3 chain ".collect" steps=collect @277:25
   guards else of !ascat_loci_gc_in; else of ascat_loci_gc_in.endsWith(".zip") && tools.split(',').contains('ascat')
@@ -809,6 +873,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/ascat_loci_rt factory "
   out out (out): Value<List>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@31 factory "channel.fromPath" factory=channel.fromPath @284:18
   guards else of !ascat_loci_rt_in; then of ascat_loci_rt_in.endsWith(".zip") && tools.split(',').contains('ascat')
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:ascat_loci_rt_in[out] ? via ascat_loci_rt_in indirect
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/.map@7 chain ".map" steps=map @284:18
   guards else of !ascat_loci_rt_in; then of ascat_loci_rt_in.endsWith(".zip") && tools.split(',').contains('ascat')
@@ -828,6 +894,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/ascat_loci_rt~2 chain "
   out out (out): Value<Bag<?>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@32 factory "channel.fromPath" factory=channel.fromPath @288:25
   guards else of !ascat_loci_rt_in; else of ascat_loci_rt_in.endsWith(".zip") && tools.split(',').contains('ascat')
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:ascat_loci_rt_in[out] ? via ascat_loci_rt_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/ascat_loci_rt~3 chain ".collect" steps=collect @288:25
   guards else of !ascat_loci_rt_in; else of ascat_loci_rt_in.endsWith(".zip") && tools.split(',').contains('ascat')
@@ -839,6 +907,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/chr_dir factory "channe
   out out (out): Value<List>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@33 factory "channel.fromPath" factory=channel.fromPath @295:23
   guards else of !chr_dir_in; then of chr_dir_in.endsWith(".tar.gz") && tools.split(',').contains('controlfreec')
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:chr_dir_in[out] ? via chr_dir_in indirect
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/.map@8 chain ".map" steps=map @295:23
   guards else of !chr_dir_in; then of chr_dir_in.endsWith(".tar.gz") && tools.split(',').contains('controlfreec')
@@ -858,6 +928,8 @@ subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/chr_dir~2 chain ".map.c
   out out (out): Value<Bag<?>>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/channel.fromPath@34 factory "channel.fromPath" factory=channel.fromPath @299:19
   guards else of !chr_dir_in; else of chr_dir_in.endsWith(".tar.gz") && tools.split(',').contains('controlfreec')
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/:take:chr_dir_in[out] ? via chr_dir_in
   out out (out): Channel<Path>
 subworkflows/local/prepare_genome/main.nf#PREPARE_GENOME/chr_dir~3 chain ".collect" steps=collect @299:19
   guards else of !chr_dir_in; else of chr_dir_in.endsWith(".tar.gz") && tools.split(',').contains('controlfreec')

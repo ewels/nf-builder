@@ -319,6 +319,32 @@ describe("F-111 Connect", () => {
   });
 });
 
+describe("F-111 ADR-0070 factory ports", () => {
+  it("F-111 ADR-0070: Connect replaces and Disconnect clears a factory argument that reads a graph value; a factory with no such argument takes no connection", async () => {
+    const state = await open([
+      "reads = channel.of('a')",
+      "names = channel.fromList(reads)",
+      "fixed = channel.of('x')",
+    ]);
+    const replaced = accepted(
+      state,
+      connect(state, ["reads", "out"], ["names", "1"]),
+    );
+    expect(main(replaced)).toContain("names = channel.fromList(reads)");
+    const cleared = accepted(state, {
+      kind: "disconnect",
+      target,
+      port: port(state, "names", "1"),
+    });
+    expect(main(cleared)).toContain("names = channel.fromList()");
+    // `fixed` has only a literal, so it has no input port to connect to
+    expect(node(state, "fixed").inputs).toEqual([]);
+    expect(
+      refused(state, connect(state, ["reads", "out"], ["fixed", "1"])).code,
+    ).toBe("not-found");
+  });
+});
+
 describe("F-302 planConnect", () => {
   it("F-302 UX-25 AR-21: planConnect refuses exactly what connect refuses, with the same message", async () => {
     for (const start of ["f111-start-typed", "f111-start-legacy"]) {

@@ -46,7 +46,7 @@ export const DETAILS_EXPECTED: Record<string, ExpectedDetails> = {
         `to log.info "greeting: \${params.greeting}"`,
         "to GREET.greeting",
       ),
-      port("words", "Path", "to SHOUT.words"),
+      port("words", "Path", "to map.params.words", "to SHOUT.words"),
     ],
   },
   [NODE.code]: {
@@ -61,7 +61,7 @@ export const DETAILS_EXPECTED: Record<string, ExpectedDetails> = {
     kind: "Channel factory",
     file: "main.nf",
     inputs: [],
-    outputs: [port("out", "Channel<String>", "to GREET.name", "to map")],
+    outputs: [port("out", "Channel<String>", "to GREET.name", "to map.in")],
   },
   [NODE.greeted]: {
     name: "GREET",
@@ -85,7 +85,10 @@ export const DETAILS_EXPECTED: Record<string, ExpectedDetails> = {
     name: "map",
     kind: "Operator chain",
     file: "main.nf",
-    inputs: [port("in", "Unknown type", "from ch_names")],
+    inputs: [
+      port("in", "Unknown type", "from ch_names"),
+      port("params.words", "Unknown type", "from params.words"),
+    ],
     outputs: [port("out", "Channel<?>", "to LEGACY_COUNT", "to WORDCOUNT")],
   },
   [NODE.counted]: {

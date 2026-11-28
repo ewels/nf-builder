@@ -66,6 +66,23 @@ describe("F-310 DeleteNodes", () => {
     expect(text).not.toContain("B(b, 1)");
   });
 
+  it("F-310 ADR-0070: deleting the node a factory argument reads clears that argument", async () => {
+    const state = await open([
+      "a = channel.of(1)",
+      "d = channel.fromList(a)",
+      "B(d, 1)",
+    ]);
+    const r = accepted(state, {
+      kind: "deleteNodes",
+      target,
+      nodes: [node(state, "a").id],
+    });
+    const text = main(r) as string;
+    expect(text).not.toContain("channel.of(1)");
+    expect(text).toContain("d = channel.fromList()");
+    expect(text).not.toContain("fromList(a)");
+  });
+
   it("F-310: an interface node in the selection refuses the whole command, naming it", async () => {
     const state = await stateFor({
       "b.nf": B,
