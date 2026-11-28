@@ -54,6 +54,7 @@ import type { RegistryFolder } from "../files/types";
 import {
   DECLARATION_PATH,
   declarationSource,
+  filePrefix,
   flagPrefix,
   formatDeclarationText,
   parseDeclarationText,
@@ -64,6 +65,7 @@ import { popupTarget } from "../form/popup-target";
 import { formChoices, processForm } from "../form/read-process";
 import { EMPTY_HISTORY, History, type HistoryLimits } from "../history/history";
 import { commandLabel } from "../history/labels";
+import { hoverAt, lexicalHover } from "../hover/hover";
 import {
   type CarryHints,
   carryHints,
@@ -98,6 +100,7 @@ import {
 import { declaredPlugins } from "../plugins/declared";
 import { createProjector, type Projector } from "../projection/project";
 import { type ProjectReport, projectReport } from "../report/report";
+import { createSourceFile } from "../source/source-file";
 import { templateList } from "../templates";
 import type {
   ApplyOptions,
@@ -1220,6 +1223,39 @@ export function createEngineService(
           open.diagnoser = undefined;
         }
         return { pluginsKey: pluginsKey(scopes) };
+      }),
+
+    hover: (request) =>
+      serial(() => {
+        const open = current;
+        if (!open) return null;
+        try {
+          const script = open.state.catalogue;
+          const known = open.state.model.file(request.path);
+          const head =
+            request.scope === "declaration" &&
+            known?.source.language === "nextflow"
+              ? withPrefix(filePrefix(known.source), "")
+              : "";
+          const file = createSourceFile(
+            request.scope === "declaration" ? DECLARATION_PATH : request.path,
+            head + request.text,
+            open.state.parser,
+          );
+          if (file.language !== "nextflow") return null;
+          const found = hoverAt(file, script, head.length + request.offset);
+          if (found && found.start >= head.length)
+            return {
+              ...found,
+              start: found.start - head.length,
+              end: found.end - head.length,
+            };
+          return file.problems.length > 0
+            ? lexicalHover(request.text, script, request.offset)
+            : null;
+        } catch {
+          return null;
+        }
       }),
 
     outline: (path) =>

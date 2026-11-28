@@ -31,6 +31,17 @@ export function flagPrefix(file: ScriptSourceFile, d: Declaration): string {
     .join("\n");
 }
 
+/** Every feature-flag statement of the file, one per line: what a declaration of it needs in front of it to parse as written (F-317). */
+export function filePrefix(file: ScriptSourceFile): string {
+  return (file.ast?.body ?? [])
+    .filter((i) => i.kind === "FeatureFlag")
+    .map((i) => {
+      const { start, end } = itemSpan(i);
+      return file.text.slice(start, end);
+    })
+    .join("\n");
+}
+
 export type ParsedDeclaration =
   | {
       readonly ok: true;
