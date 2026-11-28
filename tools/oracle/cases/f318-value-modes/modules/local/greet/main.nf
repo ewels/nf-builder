@@ -12,10 +12,7 @@ process GREET {
     name: String
 
     output:
-    text: Path = file('greeting.txt')
-    html: Path = file('report.html')
-    archives: Set<Path> = files('*.{zip,tar}')
-    label: String = 'done'
+    html: Path = file('*.html')
 
     topic:
     'greeting' >> 'words'
@@ -27,6 +24,6 @@ process GREET {
 
     stub:
     """
-    touch greeting.txt report.html a.zip
+    touch report.html
     """
 }

@@ -292,7 +292,7 @@ const goldens = {
     ],
   },
   // F-303 point 5: the rename and the move of its folder, as the popup applies them
-  // F-318 step 1: string, file and files values and a string topic, as the Configure form writes them
+  // F-318 step 1: string and file values, one output, and a string topic, as the Configure form writes them
   "f303-configure-start -> f318-value-modes": {
     start: {
       ...tree("f303-configure-start"),
@@ -302,7 +302,7 @@ include { GREET } from './modules/local/greet/main.nf'
 
 workflow {
     greet = GREET('world')
-    greet.text.view()
+    greet.view()
 }
 `,
     },
@@ -325,28 +325,14 @@ workflow {
             known: true,
           })),
         ],
+        // the process's one output becomes a file pattern, so it keeps a single output
         outputs: [
-          ...form.outputs,
           {
             origin: null,
             name: "html",
             type: "Path",
             mode: "file",
-            value: "report.html",
-          },
-          {
-            origin: null,
-            name: "archives",
-            type: "Set<Path>",
-            mode: "files",
-            value: "*.{zip,tar}",
-          },
-          {
-            origin: null,
-            name: "label",
-            type: "String",
-            mode: "string",
-            value: "done",
+            value: "*.html",
           },
         ],
         topics: [
@@ -358,7 +344,7 @@ workflow {
             topic: "words",
           },
         ],
-        stub: '"""\ntouch greeting.txt report.html a.zip\n"""',
+        stub: '"""\ntouch report.html\n"""',
       })),
     ],
   },

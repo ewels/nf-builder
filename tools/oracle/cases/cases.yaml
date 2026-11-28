@@ -543,11 +543,11 @@ cases:
       tools: [tool]
   # F-318: value modes of the Configure form.
   - id: f318-value-modes
-    about: The f303-configure-start tree after one Configure edit with container, publishDir and tag in string mode (the tag holds an apostrophe), a file and a files output (typed Set<Path>), a string output and a string topic; the stub creates the files the outputs expect. Lint warns that the process has several outputs.
+    about: The f303-configure-start tree after one Configure edit with container, publishDir and tag in string mode (the tag holds an apostrophe), the process's one output changed to a file pattern (File mode, file('*.html')) and a string topic; the stub creates the file the output expects. Lints clean.
     spec: [F-318, UX-41, UX-44, AR-31]
     sources:
       - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
-    lint: { expect: ok }
+    lint: { expect: ok, clean: true }
     run: { expect: ok }
   # F-304: the Code tab of the edit popup: Format's input, and the end-to-end edit.
   - id: f304-format-start

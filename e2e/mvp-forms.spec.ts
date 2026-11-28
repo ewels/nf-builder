@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { canvasReady, layoutSettled, node } from "./canvas.ts";
 import { configCard, configReady } from "./config.ts";
 import { watchForCspViolations } from "./csp.ts";
+import { filesPanel, showFiles } from "./files.ts";
 import { historyStatus, openStoredFixture, storedFiles } from "./history.ts";
 import {
   addDirective,
@@ -19,7 +20,7 @@ const GREET_FILE = "modules/local/greet/main.nf";
 const palette = (page: Page) =>
   page.getByRole("tabpanel", { name: "Components" });
 
-test("F-318 step 1 UX-41 UX-44 AR-31: a container typed unquoted, an output *.html and a topic hello are written single-quoted, and the project has no errors", async ({
+test("F-318 step 1 UX-41 UX-44 AR-31: a container typed unquoted, its one output as the file pattern *.html and a topic hello are written single-quoted, and the project has no problems", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -33,10 +34,9 @@ test("F-318 step 1 UX-41 UX-44 AR-31: a container typed unquoted, an output *.ht
     .locator('[data-field="directives.0.args"]')
     .fill("quay.io/biocontainers/fastqc:0.12.1--hdfd78af_0");
 
-  await dialog.getByRole("button", { name: "Add output", exact: true }).click();
-  await dialog.locator('[data-field="outputs.1.name"]').fill("html");
-  await dialog.locator('[data-field="outputs.1.type"]').fill("Path");
-  await dialog.locator('[data-field="outputs.1.value"]').fill("*.html");
+  // The process keeps its one output: it becomes a file pattern (File mode).
+  await dialog.locator('[data-field="outputs.0.name"]').fill("html");
+  await dialog.locator('[data-field="outputs.0.value"]').fill("*.html");
 
   await dialog.getByRole("button", { name: "Add topic", exact: true }).click();
   await dialog.locator('[data-field="topics.0.value"]').fill("greeting");
@@ -52,10 +52,7 @@ test("F-318 step 1 UX-41 UX-44 AR-31: a container typed unquoted, an output *.ht
   );
   expect(text).toContain("html: Path = file('*.html')");
   expect(text).toContain("'greeting' >> 'hello'");
-  // The only finding is nextflow lint's own advice about several outputs, which the edit made on purpose.
-  expect(
-    (await engineDiagnostics(page)).map((d) => `${d.severity} ${d.code}`),
-  ).toEqual(["warning typed-process-outputs"]);
+  expect(await engineDiagnostics(page)).toEqual([]);
 });
 
 test("F-318 step 2 FI-02: a Hello world manifest card shows only the set options, and each can be removed in one undo step", async ({
@@ -65,7 +62,9 @@ test("F-318 step 2 FI-02: a Hello world manifest card shows only the set options
   await expect(switcher(page)).toBeEnabled();
   await createFromTemplate(page, "Hello world", "Forms config");
   await canvasReady(page);
-  await page.getByRole("button", { name: "Open nextflow.config" }).click();
+  // The Files view's Configuration button opens the config tab.
+  await showFiles(page);
+  await filesPanel(page).getByRole("button", { name: "Configuration" }).click();
   await configReady(page);
 
   const card = configCard(page, "manifest");
