@@ -10,6 +10,8 @@ main.nf#/:code@1 code "log.info """\" @26:5
   in params.reads (params.reads): -
     <- main.nf#/:params[reads] ? via params.reads indirect
 main.nf#/read_pairs_ch factory "channel.fromFilePairs" factory=channel.fromFilePairs @38:21
+  in 1 (pattern): -
+    <- main.nf#/:params[reads] ? via params.reads
   out out (out): Channel<?>
 main.nf#/samples_ch call "RNASEQ" callee=RNASEQ:workflow:modelled:legacy @45:18
   in read_pairs_ch (read_pairs_ch): -

@@ -32,6 +32,18 @@ export interface DataflowLibrary {
     args: readonly (TypeExpr | null)[],
     named: boolean,
   ): FlowType;
+  /**
+   * The parameters of the first overload a factory call fits (for port labels); null when none fits. `argumentCount`
+   * counts positional arguments other than closures. A leading `Map` parameter (options) is optional and is the
+   * target of named arguments; a closure parameter takes no positional argument.
+   */
+  factoryParameterNames(
+    name: string,
+    argumentCount: number,
+  ): {
+    readonly options: string | null;
+    readonly positional: readonly string[];
+  } | null;
   operatorType(
     name: string,
     receiver: FlowType,
@@ -212,6 +224,27 @@ function makeLibrary(
           return flowOf(s.returns, element);
         }),
       ) as FlowType;
+    },
+    factoryParameterNames(name, argumentCount) {
+      const entry = factories.get(name);
+      if (entry === undefined) return null;
+      const split = (s: Signature) => {
+        const [head] = s.parameters;
+        const options = head?.type.startsWith("Map") ? head : undefined;
+        return {
+          options: options?.name ?? null,
+          positional: s.parameters
+            .filter((p) => p !== options && p.type !== "Closure")
+            .map((p) => p.name),
+        };
+      };
+      for (const s of entry.signatures) {
+        const parts = split(s);
+        const count = parts.positional.length;
+        if (s.varargs ? argumentCount >= count - 1 : count === argumentCount)
+          return parts;
+      }
+      return null;
     },
     operatorType(name, receiver, args) {
       const entries = operatorsFor(name, receiver.dataflow);

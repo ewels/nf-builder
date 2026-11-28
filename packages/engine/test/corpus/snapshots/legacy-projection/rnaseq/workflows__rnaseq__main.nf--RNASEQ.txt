@@ -142,10 +142,14 @@ workflows/rnaseq/main.nf#RNASEQ/ch_mqc_per_sample_bundle factory "channel.empty"
 workflows/rnaseq/main.nf#RNASEQ/collapseAgg code "def collapseAgg = { row -> [row[0].id, row.drop(1).findAll …" @137:5
   out collapseAgg (collapseAgg): -
 workflows/rnaseq/main.nf#RNASEQ/channel.fromList@1 factory "channel.fromList" factory=channel.fromList @142:5
+  in 1 (values): -
+    <- workflows/rnaseq/main.nf#RNASEQ/:params[input] ? via params.input indirect
   out out (out): Channel<?>
 workflows/rnaseq/main.nf#RNASEQ/ch_input_branched chain ".map.groupTuple.map.branch" steps=map,groupTuple,map,branch @142:5
   in in (in): -
     <- workflows/rnaseq/main.nf#RNASEQ/channel.fromList@1[out] Channel<?>
+  in params.skip_alignment (params.skip_alignment): -
+    <- workflows/rnaseq/main.nf#RNASEQ/:params[skip_alignment] ? via params.skip_alignment indirect
   out out (out): Record
 workflows/rnaseq/main.nf#RNASEQ/ch_fastq code "ch_fastq = ch_input_branched.fastq" @168:5
   in ch_input_branched (ch_input_branched): -
@@ -294,10 +298,14 @@ workflows/rnaseq/main.nf#RNASEQ/ch_strand_inferred_filtered_fastq chain ".filter
 workflows/rnaseq/main.nf#RNASEQ/ch_trim_status~2 chain ".map" steps=map @234:22
   in in (in): -
     <- workflows/rnaseq/main.nf#RNASEQ/FASTQ_QC_TRIM_FILTER_SETSTRANDEDNESS@1[trim_read_count] ? via ch_trim_read_count
+  in params.min_trimmed_reads (params.min_trimmed_reads): -
+    <- workflows/rnaseq/main.nf#RNASEQ/:params[min_trimmed_reads] ? via params.min_trimmed_reads indirect
   out out (out): ?
 workflows/rnaseq/main.nf#RNASEQ/ch_failed_on_low_trimmed_reads chain ".filter.map" steps=filter,map @240:38
   in in (in): -
     <- workflows/rnaseq/main.nf#RNASEQ/FASTQ_QC_TRIM_FILTER_SETSTRANDEDNESS@1[trim_read_count] ? via ch_trim_read_count
+  in params.min_trimmed_reads (params.min_trimmed_reads): -
+    <- workflows/rnaseq/main.nf#RNASEQ/:params[min_trimmed_reads] ? via params.min_trimmed_reads indirect
   out out (out): Channel<?>
 workflows/rnaseq/main.nf#RNASEQ/ch_failed_checks~3 chain ".mix" steps=mix @243:24
   in in (in): -
@@ -785,6 +793,8 @@ workflows/rnaseq/main.nf#RNASEQ/ch_genome_bam_bai_mapping chain ".join.join.map.
     <- workflows/rnaseq/main.nf#RNASEQ/ch_percent_mapped~3[out] Channel<?> via ch_percent_mapped indirect
     <- workflows/rnaseq/main.nf#RNASEQ/ch_percent_mapped~4[out] Channel<?> via ch_percent_mapped indirect
     <- workflows/rnaseq/main.nf#RNASEQ/ch_percent_mapped~5[out] Channel<?> via ch_percent_mapped indirect
+  in params.min_mapped_reads (params.min_mapped_reads): -
+    <- workflows/rnaseq/main.nf#RNASEQ/:params[min_mapped_reads] ? via params.min_mapped_reads indirect
   out out (out): Record
 workflows/rnaseq/main.nf#RNASEQ/ch_percent_mapped~6 code "ch_percent_mapped = ch_genome_bam_bai_mapping.percent_mapped" @433:5
   in ch_genome_bam_bai_mapping (ch_genome_bam_bai_mapping): -
@@ -797,6 +807,8 @@ workflows/rnaseq/main.nf#RNASEQ/ch_map_status~2 chain ".filter" steps=filter @43
 workflows/rnaseq/main.nf#RNASEQ/ch_failed_on_low_mapped_reads chain ".filter.map" steps=filter,map @440:37
   in in (in): -
     <- workflows/rnaseq/main.nf#RNASEQ/ch_genome_bam_bai_mapping[out] Record via ch_genome_bam_bai_mapping indirect
+  in params.min_mapped_reads (params.min_mapped_reads): -
+    <- workflows/rnaseq/main.nf#RNASEQ/:params[min_mapped_reads] ? via params.min_mapped_reads indirect
   out out (out): Channel<?>
 workflows/rnaseq/main.nf#RNASEQ/ch_failed_checks~4 chain ".mix" steps=mix @443:24
   in in (in): -
@@ -956,6 +968,8 @@ workflows/rnaseq/main.nf#RNASEQ/.map@14 chain ".map" steps=map @508:13
   out out (out): ?
 workflows/rnaseq/main.nf#RNASEQ/channel.value@1 factory "channel.value" factory=channel.value @510:13
   guards else of params.aligner == 'star_rsem'; then of params.aligner in ['star_salmon', 'bowtie2_salmon']
+  in 1 (value): -
+    <- workflows/rnaseq/main.nf#RNASEQ/ch_pca_header_multiqc[ch_pca_header_multiqc] Path via ch_transcript_fasta_placeholder indirect
   out out (out): Value<List>
 workflows/rnaseq/main.nf#RNASEQ/QUANTIFY_BAM_SALMON@1 call "QUANTIFY_BAM_SALMON" callee=QUANTIFY_BAM_SALMON:workflow:modelled:legacy @507:9
   guards else of params.aligner == 'star_rsem'; then of params.aligner in ['star_salmon', 'bowtie2_salmon']
@@ -1348,6 +1362,8 @@ workflows/rnaseq/main.nf#RNASEQ/.map@20 chain ".map" steps=map @642:17
   out out (out): ?
 workflows/rnaseq/main.nf#RNASEQ/channel.value@4 factory "channel.value" factory=channel.value @645:17
   guards then of !params.skip_qc; else of params.use_rustqc
+  in 1 (value): -
+    <- workflows/rnaseq/main.nf#RNASEQ/ch_biotypes_header_multiqc[ch_biotypes_header_multiqc] Path via ch_biotypes_header_multiqc indirect
   out out (out): Value<List>
 workflows/rnaseq/main.nf#RNASEQ/BAM_QC_RNASEQ@1 call "BAM_QC_RNASEQ" callee=BAM_QC_RNASEQ:workflow:modelled:legacy @640:13
   guards then of !params.skip_qc; else of params.use_rustqc
@@ -1464,6 +1480,10 @@ workflows/rnaseq/main.nf#RNASEQ/ch_strand_data~2 chain ".map" steps=map @675:26
     <- workflows/rnaseq/main.nf#RNASEQ/ch_inferexperiment_txt[out] Channel<?> via ch_inferexperiment_txt indirect
     <- workflows/rnaseq/main.nf#RNASEQ/ch_inferexperiment_txt~2[out] Channel<?> via ch_inferexperiment_txt indirect
     <- workflows/rnaseq/main.nf#RNASEQ/BAM_QC_RNASEQ@1[inferexperiment_txt] ? via ch_inferexperiment_txt indirect
+  in params.stranded_threshold (params.stranded_threshold): -
+    <- workflows/rnaseq/main.nf#RNASEQ/:params[stranded_threshold] ? via params.stranded_threshold indirect
+  in params.unstranded_threshold (params.unstranded_threshold): -
+    <- workflows/rnaseq/main.nf#RNASEQ/:params[unstranded_threshold] ? via params.unstranded_threshold indirect
   out out (out): ?
 workflows/rnaseq/main.nf#RNASEQ/ch_strand_status~2 chain ".map" steps=map @678:28
   guards then of run_infer_experiment
@@ -1679,6 +1699,8 @@ workflows/rnaseq/main.nf#RNASEQ/sylph_databases code "def sylph_databases = para
   out sylph_databases (sylph_databases): -
 workflows/rnaseq/main.nf#RNASEQ/ch_sylph_databases factory "channel.value" factory=channel.value @770:34
   guards then of !params.skip_qc; else of params.contaminant_screening in ['kraken2', 'kraken2_bracken']; then of params.contaminant_screening == 'sylph'
+  in 1 (value): -
+    <- workflows/rnaseq/main.nf#RNASEQ/sylph_databases[sylph_databases] ? via sylph_databases
   out out (out): Value<?>
 workflows/rnaseq/main.nf#RNASEQ/SYLPH_PROFILE@1 call "SYLPH_PROFILE" callee=SYLPH_PROFILE:process:modelled:legacy @771:13
   guards then of !params.skip_qc; else of params.contaminant_screening in ['kraken2', 'kraken2_bracken']; then of params.contaminant_screening == 'sylph'
@@ -1700,6 +1722,8 @@ workflows/rnaseq/main.nf#RNASEQ/sylph_taxonomies code "def sylph_taxonomies = pa
   out sylph_taxonomies (sylph_taxonomies): -
 workflows/rnaseq/main.nf#RNASEQ/ch_sylph_taxonomies factory "channel.value" factory=channel.value @778:35
   guards then of !params.skip_qc; else of params.contaminant_screening in ['kraken2', 'kraken2_bracken']; then of params.contaminant_screening == 'sylph'
+  in 1 (value): -
+    <- workflows/rnaseq/main.nf#RNASEQ/sylph_taxonomies[sylph_taxonomies] ? via sylph_taxonomies
   out out (out): Value<?>
 workflows/rnaseq/main.nf#RNASEQ/SYLPHTAX_TAXPROF@1 call "SYLPHTAX_TAXPROF" callee=SYLPHTAX_TAXPROF:process:modelled:legacy @779:13
   guards then of !params.skip_qc; else of params.contaminant_screening in ['kraken2', 'kraken2_bracken']; then of params.contaminant_screening == 'sylph'
@@ -1759,6 +1783,8 @@ workflows/rnaseq/main.nf#RNASEQ/.map@24 chain ".map" steps=map @801:13
   out out (out): ?
 workflows/rnaseq/main.nf#RNASEQ/channel.value@5 factory "channel.value" factory=channel.value @804:13
   guards then of !params.skip_pseudo_alignment && params.pseudo_aligner
+  in 1 (value): -
+    <- workflows/rnaseq/main.nf#RNASEQ/ch_pca_header_multiqc[ch_pca_header_multiqc] Path via ch_transcript_fasta_placeholder
   out out (out): Value<?>
 workflows/rnaseq/main.nf#RNASEQ/QUANTIFY_PSEUDO_ALIGNMENT@1 call "QUANTIFY_PSEUDO_ALIGNMENT" callee=QUANTIFY_PSEUDO_ALIGNMENT:workflow:modelled:legacy @800:9
   guards then of !params.skip_pseudo_alignment && params.pseudo_aligner
@@ -1997,6 +2023,14 @@ workflows/rnaseq/main.nf#RNASEQ/.map@28 chain ".map.join.join.transpose.map.coll
     <- workflows/rnaseq/main.nf#RNASEQ/ch_percent_mapped~6[ch_percent_mapped] ? via ch_percent_mapped
   in 6:2 (collectFile(opts)): -
     <- workflows/rnaseq/main.nf#RNASEQ/:params[outdir] ? via params.outdir indirect
+  in params.aligner (params.aligner): -
+    <- workflows/rnaseq/main.nf#RNASEQ/:params[aligner] ? via params.aligner indirect
+  in params.outdir (params.outdir): -
+    <- workflows/rnaseq/main.nf#RNASEQ/:params[outdir] ? via params.outdir indirect
+  in params.seq_platform (params.seq_platform): -
+    <- workflows/rnaseq/main.nf#RNASEQ/:params[seq_platform] ? via params.seq_platform indirect
+  in params.seq_center (params.seq_center): -
+    <- workflows/rnaseq/main.nf#RNASEQ/:params[seq_center] ? via params.seq_center indirect
   out out (out): Channel<?>
 workflows/rnaseq/main.nf#RNASEQ/:emit:trim_status emit "trim_status" @910:5
   in in (in): -

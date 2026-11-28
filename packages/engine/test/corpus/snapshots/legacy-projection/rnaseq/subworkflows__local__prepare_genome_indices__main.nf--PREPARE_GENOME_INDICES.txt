@@ -111,9 +111,13 @@ subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_bbsp
   out out (out): Value<?>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_bbsplit_index~3 factory "channel.value" factory=channel.value @84:36
   guards then of 'bbsplit' in prepare_tool_indices; then of bbsplit_index; else of bbsplit_index.endsWith('.tar.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/:take:bbsplit_index[out] ? via bbsplit_index indirect
   out out (out): Value<Path>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/channel.from@1 factory "channel.from" factory=channel.from @89:13
   guards then of 'bbsplit' in prepare_tool_indices; else of bbsplit_index; then of fasta_provided
+  in 1 (1): -
+    <- subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/:take:bbsplit_fasta_list[out] ? via bbsplit_fasta_list indirect
   out out (out): ?
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_bbsplit_fasta_list chain ".splitCsv.flatMap.groupTuple.map.collect" steps=splitCsv,flatMap,groupTuple,map,collect @89:13
   guards then of 'bbsplit' in prepare_tool_indices; else of bbsplit_index; then of fasta_provided
@@ -153,6 +157,8 @@ subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_sort
   out out (out): Value<?>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_sortmerna_index~3 factory "channel.value" factory=channel.value @120:38
   guards then of 'sortmerna' in prepare_tool_indices; then of sortmerna_index; else of sortmerna_index.endsWith('.tar.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/:take:sortmerna_index[out] ? via sortmerna_index indirect
   out out (out): Value<List>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/channel.of@1 factory "channel.of" factory=channel.of @125:17
   guards then of 'sortmerna' in prepare_tool_indices; else of sortmerna_index
@@ -197,6 +203,8 @@ subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_bowt
   out out (out): Value<Tuple>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_bowtie2_rrna_index~3 factory "channel.value" factory=channel.value @141:37
   guards then of 'bowtie2_rrna' in prepare_tool_indices; else of bowtie2_rrna_index.endsWith('.tar.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/:take:bowtie2_rrna_index[out] ? via bowtie2_rrna_index indirect
   out out (out): Value<List>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_star_index factory "channel.empty" factory=channel.empty @149:21
   out out (out): Channel<?>
@@ -233,6 +241,8 @@ subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/UNTAR_S
   out versions_untar (versions_untar): Value<Tuple>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_star_raw factory "channel.value" factory=channel.value @165:19
   guards then of prepare_tool_indices.intersect(['star_salmon', 'star_rsem']); else of use_parabricks_star && fasta_provided; then of star_index; else of star_index.endsWith('.tar.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/:take:star_index[out] ? via star_index indirect
   out out (out): Value<List>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/STAR_GENOMEPARAMS_UPGRADE@1 call "STAR_GENOMEPARAMS_UPGRADE" callee=STAR_GENOMEPARAMS_UPGRADE:process:modelled:legacy @167:19
   guards then of prepare_tool_indices.intersect(['star_salmon', 'star_rsem']); else of use_parabricks_star && fasta_provided; then of star_index; then of star_index_legacy
@@ -292,6 +302,8 @@ subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_rsem
   out out (out): Value<?>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_rsem_index~3 factory "channel.value" factory=channel.value @187:33
   guards then of 'star_rsem' in prepare_tool_indices; then of rsem_index; else of rsem_index.endsWith('.tar.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/:take:rsem_index[out] ? via rsem_index indirect
   out out (out): Value<Path>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/SENTIEON_RSEM_PREPAREREFERENCE_GENOME@1 call "SENTIEON_RSEM_PREPAREREFERENCE_GENOME" callee=SENTIEON_RSEM_PREPAREREFERENCE_GENOME:process:modelled:legacy @193:33
   guards then of 'star_rsem' in prepare_tool_indices; else of rsem_index; then of fasta_provided; then of use_sentieon_star
@@ -319,6 +331,8 @@ subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_hisa
   out out (out): Channel<?>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_splicesites~2 factory "channel.value" factory=channel.value @209:30
   guards then of 'hisat2' in prepare_tool_indices; then of splicesites
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/:take:splicesites[out] ? via splicesites indirect
   out out (out): Value<Path>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/.map@5 chain ".map" steps=map @212:56
   guards then of 'hisat2' in prepare_tool_indices; else of splicesites; then of fasta_provided
@@ -350,6 +364,8 @@ subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_hisa
   out out (out): Value<?>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_hisat2_index~3 factory "channel.value" factory=channel.value @219:35
   guards then of 'hisat2' in prepare_tool_indices; then of hisat2_index; else of hisat2_index.endsWith('.tar.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/:take:hisat2_index[out] ? via hisat2_index indirect
   out out (out): Value<Path>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/.combine@1 chain ".combine.combine.map" steps=combine,combine,map @224:17
   guards then of 'hisat2' in prepare_tool_indices; else of hisat2_index; then of fasta_provided
@@ -390,6 +406,8 @@ subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_bowt
   out out (out): Value<?>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_bowtie2_index~3 factory "channel.value" factory=channel.value @242:36
   guards then of 'bowtie2_salmon' in prepare_tool_indices; then of bowtie2_index; else of bowtie2_index.endsWith('.tar.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/:take:bowtie2_index[out] ? via bowtie2_index indirect
   out out (out): Value<Path>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/.map@6 chain ".map" steps=map @248:17
   guards then of 'bowtie2_salmon' in prepare_tool_indices; else of bowtie2_index; then of ch_transcript_fasta
@@ -422,6 +440,8 @@ subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_salm
   out out (out): Value<Tuple>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_salmon_index~3 factory "channel.value" factory=channel.value @263:31
   guards then of salmon_index; else of salmon_index.endsWith('.tar.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/:take:salmon_index[out] ? via salmon_index indirect
   out out (out): Value<List>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/.map@7 chain ".map" steps=map @271:30
   guards else of salmon_index; then of 'salmon' in prepare_tool_indices; then of ch_transcript_fasta && fasta_provided
@@ -477,6 +497,8 @@ subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_kall
   out out (out): Value<Tuple>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/ch_kallisto_index~3 factory "channel.value" factory=channel.value @290:33
   guards then of kallisto_index; else of kallisto_index.endsWith('.tar.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/:take:kallisto_index[out] ? via kallisto_index indirect
   out out (out): Value<List>
 subworkflows/local/prepare_genome_indices/main.nf#PREPARE_GENOME_INDICES/.map@9 chain ".map" steps=map @294:50
   guards else of kallisto_index; then of 'kallisto' in prepare_tool_indices

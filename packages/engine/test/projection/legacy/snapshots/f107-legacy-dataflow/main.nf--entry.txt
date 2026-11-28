@@ -4,6 +4,8 @@ main.nf#/:params params "params" @14:1
   out flag (flag): -
   out greeting (greeting): -
 main.nf#/channel.of@1 factory "channel.of" factory=channel.of @16:5
+  in 1 (values): -
+    <- main.nf#/:params[greeting] ? via params.greeting
   out out (out): Channel<?>
 main.nf#/.map@1 chain ".map" steps=map @16:46
   in in (in): -

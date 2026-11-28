@@ -53,6 +53,29 @@ describe("F-203 engine templates", () => {
     }
   });
 
+  it("F-203 F-106 ADR-0070: Hello world's greetings factory reads params.greeting through an input port", async () => {
+    const pack = installedPacks[0];
+    if (!pack) throw new Error("no pack");
+    const catalogue = await pack.loadCatalogue();
+    const { model } = await diagnoseFiles(
+      await templateFiles(version, "hello-world"),
+    );
+    const projection = createProjector(model, catalogue.script, {
+      legacyOperators: pack.legacyOperators,
+    }).project("main.nf", null);
+    const greetings = projection?.nodes.find(
+      (n) => n.id === "main.nf#/greetings",
+    );
+    expect(greetings?.inputs.map((i) => [i.id, i.label])).toEqual([
+      ["1", "values"],
+    ]);
+    expect(
+      projection?.edges
+        .filter((e) => e.to.node === "main.nf#/greetings")
+        .map((e) => [e.from.node, e.from.port, e.direct]),
+    ).toEqual([["main.nf#/:params", "greeting", true]]);
+  });
+
   it("F-203 step 1 LA-11 UX-23: each template's entry workflow projects the expected nodes, and every call's callee is typed", async () => {
     const pack = installedPacks[0];
     if (!pack) throw new Error("no pack");

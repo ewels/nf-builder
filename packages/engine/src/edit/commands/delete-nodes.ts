@@ -67,7 +67,11 @@ export function deleteNodes(
         if (edge.from.node !== node.id || !edge.direct || ids.has(edge.to.node))
           continue;
         const to = projection.nodes.find((n) => n.id === edge.to.node);
-        if (!to || (to.kind !== "call" && to.kind !== "chain")) continue;
+        if (
+          !to ||
+          (to.kind !== "call" && to.kind !== "chain" && to.kind !== "factory")
+        )
+          continue;
         if (to.kind === "chain" && edge.to.port === "in") continue;
         if (gone.has(topStatement(def, to.range))) continue;
         const argument = to.inputs.find((p) => p.id === edge.to.port)?.argument;
