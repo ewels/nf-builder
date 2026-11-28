@@ -54,7 +54,6 @@ import type { RegistryFolder } from "../files/types";
 import {
   DECLARATION_PATH,
   declarationSource,
-  filePrefix,
   flagPrefix,
   formatDeclarationText,
   parseDeclarationText,
@@ -1235,7 +1234,7 @@ export function createEngineService(
           const head =
             request.scope === "declaration" &&
             known?.source.language === "nextflow"
-              ? withPrefix(filePrefix(known.source), "")
+              ? withPrefix(flagPrefix(known.source), "")
               : "";
           const file = createSourceFile(
             request.scope === "declaration" ? DECLARATION_PATH : request.path,

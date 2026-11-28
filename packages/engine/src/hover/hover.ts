@@ -94,17 +94,51 @@ const find = (list: readonly CatalogueEntry[], name: string) =>
 const typeGroups = (c: ScriptCatalogue, name: string) =>
   c.types.filter((t) => base(t.name) === name);
 
-/** What a member of `type` is called, from the type's own group: `String.contains`. */
-function typeMembers(
+/** The types whose members the catalogue gives under `Iterable`. */
+const ITERABLE_TYPES = new Set(["Bag", "List", "Set"]);
+
+const ownMembers = (c: ScriptCatalogue, type: string, name: string) =>
+  typeGroups(c, type).flatMap((g) =>
+    find(g.members, name).map((entry) => ({
+      entry,
+      title: `${base(g.name)}.${name}`,
+    })),
+  );
+
+/** The members called `name` of `type`: its own group's, and for a Bag, List or Set without one, Iterable's. */
+function memberDefs(c: ScriptCatalogue, type: string, name: string) {
+  const own = ownMembers(c, type, name);
+  return own.length === 0 && ITERABLE_TYPES.has(type)
+    ? ownMembers(c, "Iterable", name)
+    : own;
+}
+
+/** What a member of `type` is called, as hover entries: `String.contains`. */
+const typeMembers = (c: ScriptCatalogue, type: string, name: string) =>
+  memberDefs(c, type, name).map((m) =>
+    entryOf("member", m.title, name, m.entry),
+  );
+
+/** The first entry of each kind and title: `Duration` and `shim.Duration` are one. */
+function unique(entries: readonly HoverEntry[]): HoverEntry[] {
+  const seen = new Set<string>();
+  return entries.filter((e) => {
+    const key = `${e.kind}:${e.title}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Every entry that could be meant by `.name` on a receiver of unknown type: operators and the members of every other type. */
+function unknownReceiverEntries(
   c: ScriptCatalogue,
-  type: string,
   name: string,
 ): HoverEntry[] {
-  return typeGroups(c, type).flatMap((g) =>
-    find(g.members, name).map((m) =>
-      entryOf("member", `${base(g.name)}.${name}`, name, m),
-    ),
-  );
+  const others = c.types
+    .filter((t) => base(t.name) !== "Channel" && base(t.name) !== "Value")
+    .flatMap((t) => typeMembers(c, base(t.name), name));
+  return unique([...operatorEntries(c, name), ...others]);
 }
 
 function operatorEntries(
@@ -155,7 +189,7 @@ function bindingsOf(root: ScriptNode): Bindings {
   return out;
 }
 
-const isChannelName = (e: Expression | null) =>
+const isChannelName = (e: Expression | null): boolean =>
   e?.kind === "Variable" && (e.name === "channel" || e.name === "Channel");
 
 /** The base name of the type `e` has, as far as the text shows it; undefined when unknown. */
@@ -176,6 +210,8 @@ function inferType(
       return "List";
     case "Map":
       return "Map";
+    case "Number":
+      return e.integer ? "Integer" : "Float";
     case "Variable": {
       const bound = bindings.get(e.name);
       if (typeof bound === "string") return bound;
@@ -207,12 +243,9 @@ function inferType(
         const [only] = results;
         return results.size === 1 ? only : undefined;
       }
-      const member = typeGroups(c, owner)
-        .flatMap((g) => find(g.members, name))
-        .at(0);
-      return member?.signatures[0]
-        ? base(member.signatures[0].returns)
-        : undefined;
+      const returns = memberDefs(c, owner, name)[0]?.entry.signatures[0]
+        ?.returns;
+      return returns === undefined ? undefined : base(returns);
     }
     default:
       return undefined;
@@ -228,7 +261,7 @@ function memberEntries(
   call: boolean,
 ): HoverEntry[] {
   if (receiver.kind === "Variable") {
-    if (receiver.name === "channel" || receiver.name === "Channel")
+    if (isChannelName(receiver))
       return find(c.factories, name).map((f) =>
         entryOf("factory", `channel.${name}`, name, f),
       );
@@ -241,20 +274,16 @@ function memberEntries(
   const type = inferType(receiver, c, bindings);
   if (type === "Channel" || type === "Value")
     return call ? operatorEntries(c, name, type) : [];
-  if (type) return typeMembers(c, type, name).slice(0, MAX_ENTRIES);
-  if (!call) return [];
-  // unknown receiver: every entry that could be meant
-  const others = c.types
-    .filter((t) => base(t.name) !== "Channel" && base(t.name) !== "Value")
-    .flatMap((t) => typeMembers(c, base(t.name), name));
-  const seen = new Set<string>();
-  return [...operatorEntries(c, name), ...others]
-    .filter((e) => (seen.has(e.title) ? false : !!seen.add(e.title)))
-    .slice(0, MAX_ENTRIES);
+  if (type) {
+    const known = typeMembers(c, type, name);
+    if (known.length > 0) return unique(known).slice(0, MAX_ENTRIES);
+  }
+  // an unknown receiver, or a type the catalogue has no such member for: every entry that could be meant
+  return call ? unknownReceiverEntries(c, name).slice(0, MAX_ENTRIES) : [];
 }
 
 type SectionOwner = {
-  section: "directives" | "inputs" | "outputs" | "stage";
+  section: "directives" | "inputs" | "outputs" | "stage" | "topics";
   legacy: boolean;
   agent: boolean;
 };
@@ -271,9 +300,9 @@ function sectionOf(
     if (n.kind !== "Section") continue;
     const owner = path[i - 1];
     if (owner?.kind !== "Process" && owner?.kind !== "Agent") return null;
-    const key = (["directives", "inputs", "outputs", "stage"] as const).find(
-      (k) => (owner as unknown as Record<string, unknown>)[k] === n,
-    );
+    const key = (
+      ["directives", "inputs", "outputs", "stage", "topics"] as const
+    ).find((k) => (owner as unknown as Record<string, unknown>)[k] === n);
     if (!key) return null;
     return {
       section: key,
@@ -291,8 +320,8 @@ function callEntries(
   c: ScriptCatalogue,
   bindings: Bindings,
 ): HoverEntry[] {
-  const name = (call.method as { name?: string }).name;
-  if (call.method.kind !== "Identifier" || name === undefined) return [];
+  if (call.method.kind !== "Identifier") return [];
+  const name = call.method.name;
   if (call.receiver)
     return memberEntries(call.receiver, name, c, bindings, true);
   const owner = sectionOf(path, index - 1);
@@ -300,10 +329,16 @@ function callEntries(
     const parent = path[index - 1];
     const direct = parent?.kind === "ExpressionStatement";
     if (owner.section === "directives") {
-      if (!direct) return [];
-      const list = owner.agent ? c.agentDirectives : c.directives;
-      const found = find(list, name);
-      return found.map((e) => entryOf("directive", name, name, e));
+      // a directive is the statement's own call; a call inside its arguments is a function
+      if (direct) {
+        const list = owner.agent ? c.agentDirectives : c.directives;
+        const found = find(list, name);
+        if (found.length > 0)
+          return found.map((e) => entryOf("directive", name, name, e));
+      }
+      return find(c.functions, name).map((f) =>
+        entryOf("function", name, name, f),
+      );
     }
     const lists = c.processSections;
     const list =
@@ -313,7 +348,7 @@ function callEntries(
           ? lists.stage
           : owner.legacy
             ? lists.outputs
-            : lists.typedOutputs;
+            : lists.typedOutputs; // typed outputs and topics
     const found = find(list, name);
     if (found.length > 0)
       return found.map((e) => entryOf("qualifier", name, name, e));
@@ -352,7 +387,7 @@ export function hoverAt(
       : {
           start: range.start,
           end: length === undefined ? range.end : range.start + length,
-          entries,
+          entries: unique(entries),
         };
   switch (node.kind) {
     case "Identifier": {
@@ -404,6 +439,9 @@ export function hoverAt(
   }
 }
 
+const isChannelWord = (w: string | undefined) =>
+  w === "channel" || w === "Channel";
+
 /**
  * The same help for text that doesn't parse: the word at `offset` (and the word before a `.`), answered only when the
  * catalogue has exactly one entry for it.
@@ -421,6 +459,17 @@ export function lexicalHover(
   while (isWord(text[end])) end++;
   const word = text.slice(start, end);
   if (/^\d/.test(word)) return null;
+  // a feature flag is a dotted name
+  const dotted = (ch: string | undefined) => isWord(ch) || ch === ".";
+  let flagStart = start;
+  while (dotted(text[flagStart - 1])) flagStart--;
+  let flagEnd = end;
+  while (dotted(text[flagEnd])) flagEnd++;
+  const flag = catalogue.featureFlags.find(
+    (f) => f.name === text.slice(flagStart, flagEnd),
+  );
+  if (flag)
+    return { start: flagStart, end: flagEnd, entries: [flagEntry(flag)] };
   let receiver: string | undefined;
   if (text[start - 1] === ".") {
     let r = start - 1;
@@ -429,30 +478,39 @@ export function lexicalHover(
   }
   const c = catalogue;
   let entries: HoverEntry[];
-  if (receiver === "channel" || receiver === "Channel")
+  if (isChannelWord(receiver))
     entries = find(c.factories, word).map((f) =>
       entryOf("factory", `channel.${word}`, word, f),
     );
-  else if (receiver !== undefined)
-    entries = [
-      ...operatorEntries(c, word),
-      ...typeMembers(c, receiver, word),
-      ...c.namespaces
-        .filter((n) => n.name === receiver)
-        .flatMap((n) =>
-          find(n.members, word).map((m) =>
-            entryOf("member", `${n.name}.${word}`, word, m),
-          ),
-        ),
-    ];
-  else
+  else if (receiver !== undefined) {
+    const ns = c.namespaces.find((n) => n.name === receiver);
+    entries = ns
+      ? find(ns.members, word).map((m) =>
+          entryOf("member", `${ns.name}.${word}`, word, m),
+        )
+      : unknownReceiverEntries(c, word);
+  } else {
+    const sections = c.processSections;
     entries = [
       ...find(c.directives, word).map((e) =>
         entryOf("directive", word, word, e),
       ),
+      ...find(c.agentDirectives, word).map((e) =>
+        entryOf("directive", word, word, e),
+      ),
+      ...[
+        ...sections.inputs,
+        ...sections.outputs,
+        ...sections.typedOutputs,
+        ...sections.stage,
+      ]
+        .filter((e) => e.name === word)
+        .map((e) => entryOf("qualifier", word, word, e)),
       ...find(c.functions, word).map((e) => entryOf("function", word, word, e)),
       ...find(c.constants, word).map((e) => entryOf("constant", word, word, e)),
       ...typeEntries(word, c),
     ];
-  return entries.length === 1 ? { start, end, entries } : null;
+  }
+  const found = unique(entries);
+  return found.length === 1 ? { start, end, entries: found } : null;
 }

@@ -164,6 +164,74 @@ describe("F-317 hover resolver", () => {
     expect(lexicalHover(draft, catalogue, 0)).toBeNull();
   });
 
+  it("F-317: a Bag, List or Set with no member of its own gets Iterable's, and a number literal is an Integer", () => {
+    const bag = `nextflow.enable.types = true
+
+process P {
+    input:
+    reports: Bag<Path>
+
+    exec:
+    reports.size()
+}
+`;
+    expect(titles(hover(bag, "size"))).toEqual(["Iterable.size"]);
+    const list = "x = [1].collect { it }\n";
+    expect(titles(hover(list, "collect"))).toEqual(["Iterable.collect"]);
+    const num = "x = 2.GB\n";
+    expect(titles(hover(num, "GB"))).toEqual(["Integer.GB"]);
+  });
+
+  it("F-317: entries are unique by title, so Duration's members show once", () => {
+    const r = hover("x = unknown.toDays()\n", "toDays");
+    expect(titles(r)).toEqual(["Duration.toDays"]);
+  });
+
+  it("F-317: `eval` in a topic and `env` in an unnamed typed output are qualifiers; a call nested in a directive is a function", () => {
+    const typed = `nextflow.enable.types = true
+
+process P {
+    publishDir file('out')
+    input:
+    x: String
+
+    output:
+    env('X')
+
+    topic:
+    tuple('a', eval('b')) >> 'versions'
+
+    script:
+    "true"
+}
+`;
+    expect(hover(typed, "env(")?.entries.map((e) => e.kind)).toEqual([
+      "qualifier",
+    ]);
+    expect(hover(typed, "eval")?.entries.map((e) => e.kind)).toEqual([
+      "qualifier",
+    ]);
+    expect(hover(typed, "file(")?.entries.map((e) => e.kind)).toEqual([
+      "function",
+    ]);
+  });
+
+  it("F-317: the lexical fallback counts every kind of entry and every type", () => {
+    const at = (text: string, word: string) =>
+      lexicalHover(text, catalogue, inside(text, word));
+    // `file` is a function and a qualifier; `collect` is on Channel and Iterable; `env` too
+    expect(at("file('x'", "file")).toBeNull();
+    expect(at("x.collect {", "collect")).toBeNull();
+    expect(at("env 'X'", "env")).toBeNull();
+    // `intValue` is only Float's
+    expect(at("x.intValue(", "intValue")?.entries.map((e) => e.title)).toEqual([
+      "Float.intValue",
+    ]);
+    expect(
+      at("nextflow.enable.types =", "types")?.entries.map((e) => e.kind),
+    ).toEqual(["featureFlag"]);
+  });
+
   it("F-317: formatSignature prints parameters and a non-void result", () => {
     expect(
       formatSignature("cpus", {

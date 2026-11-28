@@ -31,24 +31,28 @@ describe("F-317 engine service hover", () => {
     ).toBeNull();
 
     const { service } = await opened();
-    // a typed process only parses as typed after the file's flags: `tag` in the typed outputs resolves as a function
-    const draft =
-      "process P {\n    cpus 2\n\n    output:\n    r: Path = file('x')\n}";
-    const decl = (await service.hover({
-      path: MODULE,
-      text: draft,
-      offset: at(draft, "cpus"),
-      scope: "declaration",
-    })) as HoverResult;
-    expect(draft.slice(decl.start, decl.end)).toBe("cpus");
+    // a typed process only parses as typed after the file's flags; parsed, `env` is the qualifier and `file` the function
+    // (the word alone is ambiguous for both, so the lexical fallback couldn't answer)
+    const draft = (output: string) =>
+      `process P {\n    cpus 2\n\n    input:\n    x: String\n\n    output:\n    ${output}\n\n    script:\n    "true"\n}`;
+    const ask = async (text: string, word: string) =>
+      (await service.hover({
+        path: MODULE,
+        text,
+        offset: at(text, word),
+        scope: "declaration",
+      })) as HoverResult;
+    const env = draft("env('X')");
+    const decl = await ask(env, "cpus");
+    expect(env.slice(decl.start, decl.end)).toBe("cpus");
     expect(decl.entries[0]?.kind).toBe("directive");
-    const fn = (await service.hover({
-      path: MODULE,
-      text: draft,
-      offset: at(draft, "file("),
-      scope: "declaration",
-    })) as HoverResult;
-    expect(fn.entries.map((e) => e.kind)).toEqual(["function"]);
+    expect((await ask(env, "env(")).entries.map((e) => e.kind)).toEqual([
+      "qualifier",
+    ]);
+    const named = draft("r: Path = file('x')");
+    expect((await ask(named, "file(")).entries.map((e) => e.kind)).toEqual([
+      "function",
+    ]);
 
     const whole = (await service.hover({
       path: "other.nf",
