@@ -14,18 +14,21 @@ const choices: DirectiveChoice[] = [
     name: "cpus",
     summary: "The number of CPUs.",
     kind: "integer",
+    mode: "expression",
     defaultArgs: "1",
   },
   {
     name: "memory",
     summary: "The memory a task may use.",
     kind: "memory",
+    mode: "expression",
     defaultArgs: "1.GB",
   },
   {
     name: "container",
     summary: "The image to run in.",
     kind: "string",
+    mode: "string",
     defaultArgs: "",
   },
 ];

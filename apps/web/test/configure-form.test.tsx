@@ -24,13 +24,30 @@ const form: TypedProcessForm = {
     { origin: 1, kind: "code", text: "record(id: String)" },
   ],
   stage: [{ origin: 0, directive: "stageAs", args: "'x'" }],
-  outputs: [{ origin: 0, name: "text", type: "Path", value: "file('a.txt')" }],
-  topics: [{ origin: 0, kind: "emit", value: "'v1'", topic: "versions" }],
+  outputs: [
+    {
+      origin: 0,
+      name: "text",
+      type: "Path",
+      mode: "expression",
+      value: "file('a.txt')",
+    },
+  ],
+  topics: [
+    {
+      origin: 0,
+      kind: "emit",
+      mode: "expression",
+      value: "'v1'",
+      topic: "versions",
+    },
+  ],
   directives: [
     {
       origin: 0,
       kind: "named",
       name: "cpus",
+      mode: "expression",
       args: "1",
       deprecated: false,
       known: true,
@@ -39,6 +56,7 @@ const form: TypedProcessForm = {
       origin: 1,
       kind: "named",
       name: "storeDir",
+      mode: "expression",
       args: "'x'",
       deprecated: true,
       known: true,
@@ -50,7 +68,13 @@ const form: TypedProcessForm = {
 };
 const choices: FormChoices = {
   directives: [
-    { name: "cpus", summary: "CPUs.", kind: "integer", defaultArgs: "1" },
+    {
+      name: "cpus",
+      summary: "CPUs.",
+      kind: "integer",
+      mode: "expression",
+      defaultArgs: "1",
+    },
   ],
   stage: [{ name: "stageAs", hint: "stageAs(pattern)" }],
   types: ["Path", "String"],
@@ -211,14 +235,15 @@ describe("F-303 draft problems", () => {
         },
       ],
       outputs: [
-        { origin: null, name: "o", type: "", value: "x" },
-        { origin: null, name: "o", type: "", value: "y" },
+        { origin: null, name: "o", type: "", mode: "expression", value: "x" },
+        { origin: null, name: "o", type: "", mode: "expression", value: "y" },
       ],
       directives: [
         {
           origin: null,
           kind: "named",
           name: "container",
+          mode: "expression",
           args: " ",
           deprecated: false,
           known: true,

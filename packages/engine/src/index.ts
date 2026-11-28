@@ -83,6 +83,7 @@ export type {
   TypedProcessForm,
   TypeExpr,
   UpdateDeclaration,
+  ValueMode,
   WorkflowRef,
   WorkflowTarget,
 } from "@nf-builder/lang-core";
@@ -164,6 +165,11 @@ export type {
 } from "./files/types";
 export { formChanged } from "./form/form-diff";
 export { type PopupTarget, popupTarget } from "./form/popup-target";
+export {
+  stringHint,
+  switchMode,
+  valueSource,
+} from "./form/value-mode";
 export {
   EMPTY_HISTORY,
   type HistoryLimits,

@@ -318,7 +318,13 @@ export function ConfigureForm({
           label={(row, i) => row.name || `${i + 1}`}
           code={() => null}
           onAdd={() =>
-            append("outputs", { origin: null, name: "", type: "", value: "" })
+            append("outputs", {
+              origin: null,
+              name: "",
+              type: "",
+              mode: "file",
+              value: "",
+            })
           }
           onRemove={(i) => set("outputs", withoutAt(draft.outputs, i))}
           onMove={(i, by) => set("outputs", moved(draft.outputs, i, by))}
@@ -360,6 +366,7 @@ export function ConfigureForm({
             append("topics", {
               origin: null,
               kind: "emit",
+              mode: "string",
               value: "",
               topic: "",
             })
@@ -431,6 +438,7 @@ export function ConfigureForm({
                   origin: null,
                   kind: "named",
                   name: choice.name,
+                  mode: choice.mode,
                   args: choice.defaultArgs,
                   deprecated: false,
                   known: true,

@@ -44,6 +44,12 @@ export type InputRow =
     }
   | CodeRow;
 
+/**
+ * How a value is written (F-318, UX-41). In every mode but `expression` the row's text is the unquoted content:
+ * `string` is `'text'`, `file` is `file('text')`, `files` is `files('text')`.
+ */
+export type ValueMode = "string" | "file" | "files" | "expression";
+
 export interface StageRow {
   readonly origin: number | null;
   readonly directive: string;
@@ -56,6 +62,7 @@ export interface OutputRow {
   readonly name: string;
   /** Empty when the output has no type. */
   readonly type: string;
+  readonly mode: ValueMode;
   readonly value: string;
 }
 
@@ -63,6 +70,7 @@ export type TopicRow =
   | {
       readonly origin: number | null;
       readonly kind: "emit";
+      readonly mode: "string" | "expression";
       readonly value: string;
       readonly topic: string;
     }
@@ -73,6 +81,7 @@ export type DirectiveRow =
       readonly origin: number | null;
       readonly kind: "named";
       readonly name: string;
+      readonly mode: "string" | "expression";
       readonly args: string;
       readonly deprecated: boolean;
       readonly known: boolean;
@@ -108,6 +117,8 @@ export interface DirectiveChoice {
   readonly name: string;
   readonly summary: string;
   readonly kind: ConfigValueKind;
+  /** How a new row starts: `string` for string directives, else `expression`. */
+  readonly mode: "string" | "expression";
   /** What a new row starts with; empty when the user has to enter a value. */
   readonly defaultArgs: string;
 }

@@ -7,6 +7,7 @@ import type {
   ConfigValueKind,
   DirectiveChoice,
   DirectiveRow,
+  Expression,
   ExpressionStatement,
   FormChoices,
   InputRow,
@@ -21,8 +22,10 @@ import type {
   TypedName,
   TypedProcess,
   TypedProcessForm,
+  ValueMode,
 } from "@nf-builder/lang-core";
 import { firstParagraph, plainText } from "../palette-view";
+import { readValueMode } from "./value-mode";
 
 const slice = (file: ScriptSourceFile, node: AstNode): string =>
   file.text.slice(node.range.start, node.range.end);
@@ -58,11 +61,11 @@ export function docParts(comment: Comment | null): {
   return { description: before.join("\n"), tags: lines.slice(at).join("\n") };
 }
 
-/** `name args` of a statement that is a plain directive-style call; null for anything else. */
+/** `name args` of a statement that is a plain directive-style call (`only`: its one plain argument, if it has just one); null for anything else. */
 export function callParts(
   file: ScriptSourceFile,
   statement: ExpressionStatement,
-): { name: string; args: string } | null {
+): { name: string; args: string; only: Expression | null } | null {
   const e = statement.expression;
   if (e.kind !== "MethodCall" || e.receiver !== null) return null;
   if (e.method.kind !== "Identifier") return null;
@@ -71,19 +74,33 @@ export function callParts(
     if (e.closures.length > 0) return null;
     args = args.slice(1, -1).trim();
   }
-  return { name: e.method.name, args };
+  const [first] = e.args;
+  const only =
+    e.args.length === 1 && first !== undefined && first.kind !== "NamedArgument"
+      ? first
+      : null;
+  return { name: e.method.name, args, only };
 }
 
 /** The `value >> 'topic'` parts of a topic statement; null for anything else. */
 export function emitParts(
   file: ScriptSourceFile,
   statement: ExpressionStatement,
-): { value: string; topic: string } | null {
+): { value: string; topic: string; left: Expression } | null {
   const e = statement.expression;
   if (e.kind !== "Binary" || e.operator !== ">>" || e.right.kind !== "String")
     return null;
-  return { value: slice(file, e.left), topic: e.right.value };
+  return { value: slice(file, e.left), topic: e.right.value, left: e.left };
 }
+
+/** A read value as the output row's `mode` and `value`. */
+const mode = (read: {
+  mode: ValueMode;
+  text: string;
+}): { mode: ValueMode; value: string } => ({
+  mode: read.mode,
+  value: read.text,
+});
 
 const noQuestion = (text: string): string => text.replace(/\?$/, "");
 
@@ -139,6 +156,12 @@ export function processForm(
       return parts ? [{ origin, directive: parts.name, args: parts.args }] : [];
     },
   );
+  const outputModes: readonly ValueMode[] = [
+    "string",
+    "file",
+    "files",
+    "expression",
+  ];
   const outputs = (process.outputs?.items ?? []).map(
     (item, origin): OutputRow =>
       item.kind === "NamedOutput"
@@ -146,21 +169,29 @@ export function processForm(
             origin,
             name: item.name.name,
             type: item.type ? slice(file, item.type) : "",
-            value: item.value ? slice(file, item.value) : "",
+            ...(item.value
+              ? mode(readValueMode(item.value, file, outputModes))
+              : { mode: "expression", value: "" }),
           }
         : {
             origin,
             name: "",
             type: "",
-            value: slice(file, item.expression),
+            ...mode(readValueMode(item.expression, file, outputModes)),
           },
   );
   const topics = (process.topics?.items ?? []).map(
     (statement, origin): TopicRow => {
       const parts = emitParts(file, statement);
-      return parts
-        ? { origin, kind: "emit", ...parts }
-        : { origin, kind: "code", text: slice(file, statement) };
+      if (!parts) return { origin, kind: "code", text: slice(file, statement) };
+      const value = readValueMode(parts.left, file, ["string", "expression"]);
+      return {
+        origin,
+        kind: "emit",
+        mode: value.mode as "string" | "expression",
+        value: value.text,
+        topic: parts.topic,
+      };
     },
   );
   const directives = (process.directives?.items ?? []).map(
@@ -169,11 +200,16 @@ export function processForm(
       if (parts === null)
         return { origin, kind: "code", text: slice(file, statement) };
       const entry = known.get(parts.name);
+      const value =
+        parts.only === null
+          ? { mode: "expression" as const, text: parts.args }
+          : readValueMode(parts.only, file, ["string", "expression"]);
       return {
         origin,
         kind: "named",
         name: parts.name,
-        args: parts.args,
+        mode: value.mode as "string" | "expression",
+        args: value.mode === "expression" ? parts.args : value.text,
         deprecated: entry?.deprecated ?? false,
         known: entry !== undefined,
       };
@@ -224,6 +260,7 @@ const directiveChoice = (
     name: entry.name,
     summary: firstParagraph(plainText(entry.description)),
     kind,
+    mode: kind === "string" ? "string" : "expression",
     defaultArgs: DEFAULTS[kind] ?? "",
   };
 };

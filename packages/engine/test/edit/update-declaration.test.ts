@@ -69,6 +69,7 @@ describe("F-303 UpdateDeclaration", () => {
           origin: null,
           kind: "named",
           name: "cpus",
+          mode: "expression",
           args: "1",
           deprecated: false,
           known: true,
@@ -135,7 +136,11 @@ process P {
       state,
       update(MODULE, "GREET", {
         ...form,
-        outputs: form.outputs.map((o) => ({ ...o, value: "file(" })),
+        outputs: form.outputs.map((o) => ({
+          ...o,
+          mode: "expression",
+          value: "file(",
+        })),
       }),
     );
     expect(r.fields?.[0]?.field).toEqual({
@@ -183,6 +188,7 @@ process P {
             origin: null,
             kind: "named",
             name: "container",
+            mode: "expression",
             args: "",
             deprecated: false,
             known: true,
