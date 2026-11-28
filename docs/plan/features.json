@@ -1057,8 +1057,8 @@
         "Hover an operator, a standard-library function and a type: each shows its catalogue entry",
         "Hover help works with the keyboard and inside the modal dialog"
       ],
-      "passes": false,
-      "notes": "Split from F-304 (ADR 0069), which built the Code tab without UX-43's hover help. The popup's Monaco model is `nf-builder-popup:` and lives in `apps/web/src/popup/declaration-editor.tsx`; the page can't import the pack, so resolve hovers in the worker from the pack's `catalogue/*.json` and send only the text. Hover widgets must render in the editor's own DOM to work inside the modal `<dialog>` (no `overflowWidgetsDomNode`). Consider the Code view (F-208) too, so both editors share one hover provider. Lints of the unapplied draft were also deferred by F-304; they need a what-if model in the worker and can be planned with this feature or separately."
+      "passes": true,
+      "notes": "Split from F-304 (ADR 0069), which built the Code tab without UX-43's hover help. The popup's Monaco model is `nf-builder-popup:` and lives in `apps/web/src/popup/declaration-editor.tsx`; the page can't import the pack, so resolve hovers in the worker from the pack's `catalogue/*.json` and send only the text. Hover widgets must render in the editor's own DOM to work inside the modal `<dialog>` (no `overflowWidgetsDomNode`). Consider the Code view (F-208) too, so both editors share one hover provider. Lints of the unapplied draft were also deferred by F-304; they need a what-if model in the worker and can be planned with this feature or separately. Verified 2026-11-28 (ADR 0073): step 1 by \"F-317 step 1\" in `e2e/popup-hover.spec.ts` (on the samplesheet-multiqc template, hovering `tag` in FASTQC's Code tab shows `tag(value: String)` and the catalogue description) and `packages/engine/test/hover/hover.test.ts`. Step 2 by \"F-317 step 2\" (`file` and `Path` in MULTIQC's Code tab, `flatMap` in main.nf's Code view) and the resolver's tests (operator by receiver type, `file` as function or qualifier, `shim.` types shortened, factory, namespace member, constant, feature flag, ambiguous receivers capped at three, null for keywords, strings, comments and local names). Step 3 by \"F-317 step 3\" (Ctrl+K Ctrl+I shows the hover on top of the modal, the first Escape hides it and keeps the popup open, the second closes it) and \"F-317 QA-30\" (no CSP violation or console error). Unit tests: `packages/engine/test/service/hover.test.ts` (flags, scope, no project, unparseable text) and `apps/web/test/code-hover.test.ts`. Plain syntax keywords show no hover (ADR 0073). Lints of the unapplied draft moved to F-321."
     },
     {
       "id": "F-318",
@@ -1152,6 +1152,25 @@
       ],
       "passes": false,
       "notes": "Added by the maintainer on 2026-11-28 after MVP testing (ADR 0071; `docs/plan/handoff/README.md`, \"Maintainer decisions, 2026-11-28\"). Needs its own ADR when built. Builds on F-302's connect drag (ADR 0064), F-303's `UpdateDeclaration` (ADR 0066) and F-307's `AddTake` (ADR 0068); the add and the connect are one undo group. A name already used by an input or take needs a rule (fresh suffix or refusal); decide it in the plan."
+    },
+    {
+      "id": "F-321",
+      "milestone": "M3",
+      "description": "Draft lints in the edit popup's Code tab: the unapplied code is checked against the project in a what-if model in the worker, and the problems it would cause (unknown names, wrong argument types, a call site it would break) show inline and as one line in the tab before Apply.",
+      "spec": [
+        "UX-43",
+        "UX-44"
+      ],
+      "depends_on": [
+        "F-304"
+      ],
+      "steps": [
+        "Type a reference to an unknown name in the Code tab: an inline marker and the problem line appear without applying, and the project's files and history are unchanged",
+        "Change an input's name or type so that a call site in the project would stop type-checking: the Code tab names the call site and file before Apply, and Apply still applies the edit as written (ADR 0069)",
+        "Undo in the editor back to valid code: the markers clear; the checks run in the worker off the typing path, and the page never loads the pack (ADR 0043)"
+      ],
+      "passes": false,
+      "notes": "Split from F-317 (ADR 0069 deferred lints of the unapplied draft; ADR 0073 keeps them out of the hover feature). Needs a what-if model in the worker: the project's files with the declaration's span replaced by the draft, diagnosed with the pack's lints, shown only where the diagnostics fall in the draft or on its call sites. Reuse `parseDeclaration`'s problem channel for the syntax errors F-304 already shows, and the engine's `diagnostics()` service. Needs its own ADR when built (a new engine API method amends ADR 0043's list)."
     },
     {
       "id": "F-401",
