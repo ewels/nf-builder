@@ -108,6 +108,20 @@ export default function DeclarationEditor(
           host.current.dataset.selection = `${r.startLineNumber}:${r.startColumn}-${r.endLineNumber}:${r.endColumn}`;
       };
       publishSelection();
+      // Escape hides an open hover and must not also close the dialog (the browser closes a modal dialog on an
+      // Escape keydown nobody cancelled); the capture phase sees the hover still shown, before Monaco hides it (F-317, QA-11)
+      const hoverOpen = (el: HTMLElement) =>
+        [...el.querySelectorAll<HTMLElement>(".monaco-hover")].some(
+          (h) =>
+            h.getClientRects().length > 0 &&
+            getComputedStyle(h).visibility !== "hidden",
+        );
+      const hostEl = host.current;
+      const onEscape = (event: KeyboardEvent) => {
+        if (event.key === "Escape" && hoverOpen(hostEl)) event.preventDefault();
+      };
+      hostEl.addEventListener("keydown", onEscape, true);
+      cleanup.push(() => hostEl.removeEventListener("keydown", onEscape, true));
       const onSelection = editor.onDidChangeCursorSelection(publishSelection);
       const onContent = declaration.onDidChangeContent(() =>
         latest.current.onChange(declaration.getValue()),

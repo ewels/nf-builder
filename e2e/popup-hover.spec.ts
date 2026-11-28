@@ -10,6 +10,7 @@ import {
   openCodeTab,
   openPopupByDoubleClick,
   popup,
+  wordPoint,
 } from "./popup.ts";
 
 const TEMPLATE = join(
@@ -28,7 +29,7 @@ test("F-317 step 1 UX-43: hovering `tag` in FASTQC's Code tab shows its descript
   await openCodeTab(page);
   const hover = await hoverWord(page, popup(page), "tag");
   await expect(hover).toContainText("tag(");
-  await expect(hover).toContainText("The `tag` directive");
+  await expect(hover).toContainText("tag directive allows you to associate");
 });
 
 test("F-317 step 2 UX-43: `file` and `Path` in MULTIQC's Code tab, and `flatMap` in main.nf's Code view, show their entries", async ({
@@ -61,11 +62,8 @@ test("F-317 step 3 QA-11 UX-43: with the cursor on `tag`, Ctrl+K Ctrl+I shows th
   await openPopupByDoubleClick(page, FASTQC_NODE);
   await openCodeTab(page);
   const dialog = popup(page);
-  const word = dialog
-    .locator(".monaco-editor .view-line span")
-    .filter({ hasText: /^tag$/ })
-    .first();
-  await word.click();
+  const { x, y } = await wordPoint(dialog, "tag");
+  await page.mouse.click(x, y);
   await page.mouse.move(0, 0);
   const hover = dialog.locator(".monaco-hover:not(.hidden)").first();
   await expect(hover).toBeHidden();
