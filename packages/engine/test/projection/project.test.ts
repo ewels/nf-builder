@@ -213,7 +213,7 @@ describe("F-106 AR-10 LA-20 projector", () => {
     expect(ports(view, "outputs")).toEqual(["out"]);
   });
 
-  it("F-106 LA-25 LA-28: a factory has no inputs and one output typed from the catalogue", async () => {
+  it("F-106 LA-25 LA-28: a factory with literal arguments has no inputs and one output typed from the catalogue", async () => {
     const p = must(
       await projectorForFiles({
         "main.nf":
@@ -237,6 +237,55 @@ describe("F-106 AR-10 LA-20 projector", () => {
       namespace: "Channel",
       factory: "of",
     });
+  });
+
+  it("F-106 LA-25 ADR-0070: a factory gets an input per argument that reads a graph value; literal arguments get none", async () => {
+    const p = must(
+      await projectorForFiles({
+        "main.nf":
+          "params.greeting = 'hi'\nworkflow {\n    a = channel.of(params.greeting)\n    b = channel.of('x', params.greeting)\n    c = channel.of('x', 'y')\n    d = channel.fromList(a)\n}\n",
+      }),
+      "main.nf",
+      null,
+    );
+    expect(ports(node(p, "main.nf#/a"), "inputs")).toEqual(["1"]);
+    expect(into(p, "main.nf#/a", "1")).toMatchObject([
+      {
+        from: { node: "main.nf#/:params", port: "greeting" },
+        variable: "params.greeting",
+        direct: true,
+      },
+    ]);
+    // the literal stays in the popup; the port keeps the argument's own position
+    expect(ports(node(p, "main.nf#/b"), "inputs")).toEqual(["2"]);
+    expect(node(p, "main.nf#/b").inputs[0]).toMatchObject({
+      label: "values",
+      type: null,
+    });
+    expect(node(p, "main.nf#/c").inputs).toEqual([]);
+    expect(into(p, "main.nf#/d", "1")).toMatchObject([
+      { from: { node: "main.nf#/a", port: "out" } },
+    ]);
+  });
+
+  it("F-106 AR-10 ADR-0070: a closure that reads a parameter is wired to its chain node by an indirect edge", async () => {
+    const p = must(
+      await projectorForFiles({
+        "main.nf":
+          "params.x = 1\nworkflow {\n    ch = channel.of(1)\n    a = ch.map { it + params.x }\n    b = ch.map { it * 2 }\n}\n",
+      }),
+      "main.nf",
+      null,
+    );
+    expect(ports(node(p, "main.nf#/a"), "inputs")).toEqual(["in", "params.x"]);
+    expect(into(p, "main.nf#/a", "params.x")).toMatchObject([
+      {
+        from: { node: "main.nf#/:params", port: "x" },
+        variable: "params.x",
+        direct: false,
+      },
+    ]);
+    expect(ports(node(p, "main.nf#/b"), "inputs")).toEqual(["in"]);
   });
 
   it("F-106 LA-26: the params node has one output per declared parameter, and undeclared reads add ports", () => {

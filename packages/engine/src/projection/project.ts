@@ -6,6 +6,7 @@ import type {
   Argument,
   Callee,
   ChainStep,
+  Closure,
   Expression,
   FlowType,
   GraphEdge,
@@ -158,7 +159,14 @@ interface StepCall {
   readonly range: Range;
   readonly args: readonly Argument[];
   readonly closures: number;
+  /** The closures' bodies: what they read from the graph is wired like a code node's reads (ADR 0070). */
+  readonly closureNodes: readonly Closure[];
 }
+
+const closuresOf = (call: MethodCall | null): Closure[] => [
+  ...(call?.closures ?? []),
+  ...((call?.args.filter((a) => a.kind === "Closure") ?? []) as Closure[]),
+];
 
 const stepCall = (
   operator: string,
@@ -168,9 +176,8 @@ const stepCall = (
   operator,
   range,
   args: call?.args ?? [],
-  closures:
-    (call?.closures.length ?? 0) +
-    (call?.args.filter((a) => a.kind === "Closure").length ?? 0),
+  closures: closuresOf(call).length,
+  closureNodes: closuresOf(call),
 });
 
 /** A pipe: its source, its steps, and the variable of a final `set { v }`. */
@@ -1291,16 +1298,51 @@ class Projecting {
       assigned === null
         ? this.#keys.unassigned(label)
         : this.#keys.assigned(assigned);
+    // an argument that reads a graph value gets an input port; a literal stays in the popup (ADR 0070)
+    const names = this.library.factoryParameterNames(
+      name,
+      positional.length,
+      named,
+    );
+    let positionalSeen = 0;
+    const pending: { port: Port; feed: Feed }[] = [];
+    call.args.forEach((argument, index) => {
+      const isNamed = argument.kind === "NamedArgument";
+      if (!isNamed) positionalSeen += 1;
+      const feed = this.#feed(argumentValue(argument));
+      if (feed.edges.length === 0) return;
+      // a variadic parameter covers the arguments after it
+      const parameter =
+        names?.[
+          Math.min(
+            isNamed ? 0 : positionalSeen - 1 + (named ? 1 : 0),
+            names.length - 1,
+          )
+        ];
+      pending.push({
+        port: port(
+          {
+            id: `${index + 1}`,
+            label: parameter ?? `${index + 1}`,
+            type: null,
+          },
+          feed,
+        ),
+        feed,
+      });
+    });
     this.#add({
       id,
       kind: "factory",
       label,
-      inputs: [],
+      inputs: pending.map((p) => p.port),
       outputs: [port(spec(OUT, type))],
       range: call.range,
       namespace: receiver.name,
       factory: name,
     });
+    for (const p of pending)
+      this.#connect(p.feed, { node: id, port: p.port.id });
     return { node: id, ports: [spec(OUT, type)] };
   }
 
@@ -1417,12 +1459,17 @@ class Projecting {
       assigned === null
         ? this.#keys.unassigned(`.${first}`)
         : this.#keys.assigned(assigned);
+    const reads = this.#closureReads(calls);
     const outputs = voidEnd ? [] : [spec(OUT, declared ?? current)];
     this.#add({
       id,
       kind: "chain",
       label: steps.map((s) => `.${s.operator}`).join(""),
-      inputs: [port(spec("in", null), base), ...pending.map((p) => p.port)],
+      inputs: [
+        port(spec("in", null), base),
+        ...pending.map((p) => p.port),
+        ...reads.map((r) => port(spec(r.port, null))),
+      ],
       outputs: outputs.map((s) => port(s)),
       range,
       steps,
@@ -1430,7 +1477,31 @@ class Projecting {
     this.#connect(base, { node: id, port: "in" });
     for (const p of pending)
       this.#connect(p.feed, { node: id, port: p.port.id });
+    for (const r of reads) this.#connect(r.feed, { node: id, port: r.port });
     return { node: id, ports: outputs };
+  }
+
+  /**
+   * What the closures of `calls` read from `params`, one port per variable, wired as a code node's reads are: indirect
+   * edges named for the variable (ADR 0070).
+   */
+  #closureReads(calls: readonly StepCall[]): { port: string; feed: Feed }[] {
+    const found = new Map<string, { port: string; feed: Feed }>();
+    for (const call of calls)
+      for (const closure of call.closureNodes)
+        for (const read of variablesRead(closure)) {
+          // only `params.x`: other variables a closure reads are not wired (F-108)
+          if (read.name !== "params" || read.properties.length === 0) continue;
+          const resolved = this.#scope.resolveRead(read);
+          if (resolved === null) continue;
+          const key = resolved.variable;
+          if (found.has(key)) continue;
+          found.set(key, {
+            port: key,
+            feed: { range: null, edges: edgesOf(resolved, false), type: null },
+          });
+        }
+    return [...found.values()];
   }
 
   #sortedEdges(): GraphEdge[] {

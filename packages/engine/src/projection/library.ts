@@ -32,6 +32,12 @@ export interface DataflowLibrary {
     args: readonly (TypeExpr | null)[],
     named: boolean,
   ): FlowType;
+  /** The parameter names of the first overload a factory call fits (for port labels); null when none fits. */
+  factoryParameterNames(
+    name: string,
+    argumentCount: number,
+    named: boolean,
+  ): readonly string[] | null;
   operatorType(
     name: string,
     receiver: FlowType,
@@ -212,6 +218,17 @@ function makeLibrary(
           return flowOf(s.returns, element);
         }),
       ) as FlowType;
+    },
+    factoryParameterNames(name, argumentCount, named) {
+      const entry = factories.get(name);
+      if (entry === undefined) return null;
+      const total = argumentCount + (named ? 1 : 0);
+      const first = entry.signatures.find((s) =>
+        s.varargs
+          ? total >= s.parameters.length - 1
+          : s.parameters.length === total,
+      );
+      return first === undefined ? null : first.parameters.map((p) => p.name);
     },
     operatorType(name, receiver, args) {
       const entries = operatorsFor(name, receiver.dataflow);
