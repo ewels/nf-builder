@@ -1,14 +1,19 @@
 // The toast store (F-319, UX-05, QA-10): transient messages for explicit outcomes. Persistent states stay in place.
 import { createStore } from "zustand/vanilla";
 
-export type ToastTone = "info" | "success" | "error";
+type ToastTone = "info" | "success" | "error";
+
+interface ToastAction {
+  readonly label: string;
+  run(): void;
+}
 
 export interface ToastInput {
   readonly text: string;
   readonly tone?: ToastTone;
   /** A repeat of the same key replaces the toast and is announced again. */
   readonly key?: string;
-  readonly action?: { readonly label: string; run(): void };
+  readonly action?: ToastAction;
 }
 
 export interface Toast {
@@ -16,10 +21,10 @@ export interface Toast {
   readonly key: string | null;
   readonly text: string;
   readonly tone: ToastTone;
-  readonly action?: { readonly label: string; run(): void };
+  readonly action?: ToastAction;
 }
 
-export const MAX_TOASTS = 3;
+const MAX_TOASTS = 3;
 const DURATION_MS: Record<ToastTone, number> = {
   info: 6000,
   success: 6000,
@@ -69,8 +74,7 @@ export function toast(input: ToastInput): string {
   const next: Toast = { id, key, text, tone, action: input.action };
   const kept = before.filter((t) => t !== same);
   const all = [...kept, next];
-  for (const dropped of all.slice(0, Math.max(0, all.length - MAX_TOASTS)))
-    stop(dropped.id);
+  for (const dropped of all.slice(0, -MAX_TOASTS)) stop(dropped.id);
   toastStore.setState({ toasts: all.slice(-MAX_TOASTS) });
   start(id, DURATION_MS[tone]);
   return id;

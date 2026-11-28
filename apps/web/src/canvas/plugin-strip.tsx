@@ -24,6 +24,9 @@ export function flashPlugin(id: string): void {
   }, FLASH_MS);
 }
 
+const chipLabel = (p: DeclaredPlugin): string =>
+  p.version === null ? p.id : `${p.id}@${p.version}`;
+
 export function PluginStrip({
   declared,
   fresh,
@@ -45,9 +48,10 @@ export function PluginStrip({
           className="plugin-chip"
           data-new={p.id === fresh ? "" : undefined}
           title="Open nextflow.config"
+          aria-label={`${chipLabel(p)}, opens the configuration`}
           onClick={onOpen}
         >
-          {p.version === null ? p.id : `${p.id}@${p.version}`}
+          {chipLabel(p)}
         </button>
       ))}
     </section>

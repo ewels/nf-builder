@@ -19,7 +19,9 @@ const say = (
   text: string,
   tone: "success" | "error" = "success",
   action?: { label: string; run(): void },
-): string => toast({ text, tone, key: "palette-add", action });
+): void => {
+  toast({ text, tone, key: "palette-add", action });
+};
 
 /** Adds a registry plugin to `nextflow.config` at the snapshot's release, and says so (F-505, IO-33, UX-15, QA-11). */
 export async function addRegistryPlugin(id: string): Promise<void> {
@@ -85,8 +87,4 @@ export async function paletteAdd(
   const where =
     tab?.workflow == null ? "the entry workflow" : `workflow ${tab.workflow}`;
   say(`Added ${item.key} ${outcome.name} to ${where}.`);
-}
-
-export function usePaletteAdd(): { add: typeof paletteAdd } {
-  return { add: paletteAdd };
 }

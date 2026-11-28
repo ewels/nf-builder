@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 describe("F-319 toast region", () => {
-  it("F-319 QA-10: one polite role=status region holds every toast; an error is announced assertively", () => {
+  it("F-319 QA-10: one polite role=status region holds every toast, errors included (UX-05)", () => {
     const { host } = mount();
     act(() => {
       toast({ text: "One" });
@@ -39,8 +39,8 @@ describe("F-319 toast region", () => {
     expect(regions[0]?.getAttribute("aria-live")).toBe("polite");
     expect(regions[0]?.textContent).toContain("One");
     expect(regions[0]?.textContent).toContain("Two");
-    const alert = host.querySelector('[aria-live="assertive"]');
-    expect(alert?.textContent).toContain("Bad");
+    expect(regions[0]?.textContent).toContain("Bad");
+    expect(host.querySelector('[aria-live="assertive"]')).toBeNull();
   });
 
   it("F-319 QA-11: a dismiss button removes the toast, and Escape on a focused toast does too", () => {
@@ -61,6 +61,22 @@ describe("F-319 toast region", () => {
       );
     });
     expect(toastStore.getState().toasts).toHaveLength(0);
+  });
+
+  it("F-319 QA-11: Escape on a toast is handled, so a dialog around it doesn't close", () => {
+    const { host } = mount();
+    act(() => {
+      toast({ text: "One" });
+    });
+    const event = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      host.querySelector("[data-toast]")?.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(true);
   });
 
   it("F-319 UX-15: the action button runs its action", () => {

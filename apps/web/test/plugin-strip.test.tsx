@@ -58,6 +58,10 @@ describe("F-319 plugin strip", () => {
     );
     const chip = host.querySelector("button");
     expect(chip?.textContent).toBe("nf-schema@3.1.0");
+    // F-319 UX-21: the name says what it does and still contains the visible text
+    expect(chip?.getAttribute("aria-label")).toBe(
+      "nf-schema@3.1.0, opens the configuration",
+    );
     act(() => chip?.click());
     expect(opened).toBe(1);
   });

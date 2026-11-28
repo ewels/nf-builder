@@ -112,4 +112,30 @@ describe("F-319 tooltip", () => {
     });
     expect(tip(host)).toBeNull();
   });
+
+  it("F-319 WCAG 1.4.13: Escape anywhere dismisses a tooltip shown by hover, while focus is elsewhere", () => {
+    vi.useFakeTimers();
+    const host = mount(
+      <Tooltip text="Port labels">
+        <button type="button">Labels</button>
+      </Tooltip>,
+    );
+    const anchor = host.querySelector(".tooltip-anchor") as HTMLElement;
+    act(() => {
+      anchor.dispatchEvent(
+        new MouseEvent("mouseover", {
+          bubbles: true,
+          relatedTarget: document.body,
+        }),
+      );
+      vi.advanceTimersByTime(500);
+    });
+    expect(tip(host)).not.toBeNull();
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    expect(tip(host)).toBeNull();
+  });
 });

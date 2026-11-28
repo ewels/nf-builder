@@ -109,4 +109,49 @@ describe("F-319 context menu", () => {
     act(() => beta.click());
     expect(run[1]).not.toHaveBeenCalled();
   });
+
+  it("F-319 UX-70: the menu is named, stays inside the viewport, and an item that removes its target returns focus to the fallback", () => {
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({
+        width: 200,
+        height: 100,
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        right: 200,
+        bottom: 100,
+        toJSON: () => ({}),
+      });
+    const fallback = document.createElement("div");
+    fallback.tabIndex = -1;
+    document.body.append(fallback);
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    const onClose = vi.fn();
+    mount(
+      <ContextMenu
+        label="Canvas actions"
+        items={[{ id: "d", label: "Delete", removes: true, run: () => {} }]}
+        at={{ x: window.innerWidth - 10, y: window.innerHeight - 10 }}
+        onClose={onClose}
+        fallbackFocus={() => fallback}
+      />,
+    );
+    expect(menu().getAttribute("aria-label")).toBe("Canvas actions");
+    expect(Number.parseInt(menu().style.left, 10)).toBe(
+      window.innerWidth - 208,
+    );
+    expect(Number.parseInt(menu().style.top, 10)).toBe(
+      window.innerHeight - 108,
+    );
+    key(menu(), "Enter");
+    // the opener goes with the target: focus must not fall to the body
+    opener.remove();
+    for (const unmount of mounted.splice(0)) unmount();
+    expect(document.activeElement).toBe(fallback);
+    rect.mockRestore();
+  });
 });

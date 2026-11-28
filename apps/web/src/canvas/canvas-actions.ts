@@ -9,14 +9,14 @@ export type ActionTarget =
   | { readonly kind: "pane" };
 
 /** What the menu needs to know about one node. */
-export interface NodeFacts {
+interface NodeFacts {
   /** A workflow call: it has a canvas tab of its own (F-307). */
   readonly opens: boolean;
   /** Why the edit popup can't open for it; null when it can. */
   readonly editReason: string | null;
 }
 
-export interface CanvasActionHandlers {
+interface CanvasActionHandlers {
   edit(id: string): void;
   code(id: string): void;
   openCallee(id: string): void;
@@ -61,6 +61,7 @@ export function actionsFor(
             id: "disconnect",
             label: "Disconnect",
             shortcut: "Delete",
+            removes: true,
             run: () => run.disconnect(target.id),
           },
         ];
@@ -113,6 +114,7 @@ export function actionsFor(
       id: "delete",
       label: "Delete",
       shortcut: "Delete",
+      removes: true,
       run: run.remove,
     },
     {

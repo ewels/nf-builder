@@ -660,8 +660,7 @@ function CanvasInner({
               setSelectedEdge(null);
               onDisconnect({ node: found.target, port: found.targetPort });
             },
-            paste: () =>
-              onPaste(screenToFlowPosition(menu?.at ?? { x: 0, y: 0 })),
+            paste: () => onPaste(screenToFlowPosition(menu.at)),
             layoutAll: () => void runAutoLayout([]),
             fit: () => void fit(),
           },
@@ -671,6 +670,7 @@ function CanvasInner({
     <div
       ref={host}
       className="workflow-canvas"
+      tabIndex={-1}
       onDragOver={onDragOver}
       onDrop={onDrop}
       onKeyDown={onKeyDown}
@@ -824,7 +824,9 @@ function CanvasInner({
       {menu === null || menuActions.length === 0 ? null : (
         <ContextMenu
           items={menuActions}
+          label="Canvas actions"
           at={menu.at}
+          fallbackFocus={() => host.current}
           onClose={() => setMenu(null)}
         />
       )}

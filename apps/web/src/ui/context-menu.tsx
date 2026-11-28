@@ -1,6 +1,13 @@
 // A popup menu (F-319, UX-70, QA-11): role=menu, Arrow keys, Home and End, Enter or Space, Escape. Disabled items stay
 // focusable and say why. Focus returns to whatever opened it, and a click outside closes it.
-import { type JSX, useEffect, useId, useRef } from "react";
+import {
+  type JSX,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import "./ui.css";
 
@@ -10,15 +17,23 @@ export interface MenuAction {
   readonly shortcut?: string;
   /** The reason the item can't run now; null or absent when it can. */
   readonly disabled?: string | null;
+  /** Running it removes the thing the menu was opened on, so focus goes to `fallbackFocus`, not the opener. */
+  readonly removes?: boolean;
   run(): void;
 }
 
 interface ContextMenuProps {
   readonly items: readonly MenuAction[];
-  /** Where to open it, in viewport pixels. */
+  /** Where to open it, in viewport pixels; moved in if it would run off the screen. */
   readonly at: { readonly x: number; readonly y: number };
+  /** The menu's accessible name. */
+  readonly label?: string;
   readonly onClose: () => void;
+  /** Where focus goes when the opener is gone, or an item removed it. */
+  readonly fallbackFocus?: () => HTMLElement | null;
 }
+
+const MARGIN = 8;
 
 const itemsOf = (root: HTMLElement | null): HTMLElement[] => [
   ...(root?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []),
@@ -27,35 +42,58 @@ const itemsOf = (root: HTMLElement | null): HTMLElement[] => [
 export function ContextMenu({
   items,
   at,
+  label = "Actions",
   onClose,
+  fallbackFocus,
 }: ContextMenuProps): JSX.Element {
   const base = useId();
   const root = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(
     document.activeElement as HTMLElement | null,
   );
+  const removed = useRef(false);
   const close = useRef(onClose);
   close.current = onClose;
-  const buttons = () => itemsOf(root.current);
+  const fallback = useRef(fallbackFocus);
+  fallback.current = fallbackFocus;
+  const [position, setPosition] = useState(at);
+  // kept inside the viewport once its size is known
+  useLayoutEffect(() => {
+    const box = root.current?.getBoundingClientRect();
+    if (box === undefined) return;
+    setPosition({
+      x: Math.max(
+        MARGIN,
+        Math.min(at.x, window.innerWidth - box.width - MARGIN),
+      ),
+      y: Math.max(
+        MARGIN,
+        Math.min(at.y, window.innerHeight - box.height - MARGIN),
+      ),
+    });
+  }, [at]);
   useEffect(() => {
     itemsOf(root.current)[0]?.focus();
     const away = (event: Event) => {
       if (!root.current?.contains(event.target as Node | null)) close.current();
     };
     document.addEventListener("pointerdown", away);
-    const back = opener.current;
     return () => {
       document.removeEventListener("pointerdown", away);
-      if (back?.isConnected) back.focus();
+      const back = opener.current;
+      const target =
+        !removed.current && back?.isConnected ? back : fallback.current?.();
+      target?.focus();
     };
   }, []);
   const move = (to: (index: number, count: number) => number) => {
-    const all = buttons();
-    const at = all.indexOf(document.activeElement as HTMLElement);
-    all[to(at, all.length)]?.focus();
+    const all = itemsOf(root.current);
+    const index = all.indexOf(document.activeElement as HTMLElement);
+    all[to(index, all.length)]?.focus();
   };
   const choose = (item: MenuAction) => {
     if (item.disabled != null) return;
+    removed.current = item.removes === true;
     item.run();
     close.current();
   };
@@ -67,22 +105,23 @@ export function ContextMenu({
     else if (k === "ArrowUp") move((i, n) => (i <= 0 ? n - 1 : i - 1));
     else if (k === "Home") move(() => 0);
     else if (k === "End") move((_, n) => n - 1);
-    else if (k === "Escape") close.current();
-    else if (k === "Tab") close.current();
+    else if (k === "Escape" || k === "Tab") close.current();
     else if (k === "Enter" || k === " ") {
-      const index = buttons().indexOf(document.activeElement as HTMLElement);
+      const index = itemsOf(root.current).indexOf(
+        document.activeElement as HTMLElement,
+      );
       const item = items[index];
       if (item !== undefined) choose(item);
     } else return;
     event.preventDefault();
   };
   return createPortal(
-    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the menu role is interactive; keys are handled on the container
     <div
       ref={root}
       role="menu"
+      aria-label={label}
       className="context-menu"
-      style={{ left: at.x, top: at.y }}
+      style={{ left: position.x, top: position.y }}
       onKeyDown={onKeyDown}
     >
       {items.map((item, i) => {

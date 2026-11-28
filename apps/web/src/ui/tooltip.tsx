@@ -47,6 +47,15 @@ export function Tooltip({
     },
     [],
   );
+  // Escape dismisses it wherever focus is, as a pointer-shown tooltip's focus is elsewhere (WCAG 1.4.13)
+  useEffect(() => {
+    if (!shown) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShown(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [shown]);
   const label = shortcut === undefined ? text : `${text} (${shortcut})`;
   const named = children.props["aria-label"] === label;
   const enter = () => {
@@ -79,6 +88,7 @@ export function Tooltip({
         if (!hovered.current) setShown(false);
       }}
       onKeyDown={(event) => {
+        // the tooltip took the key, so a popup or dialog around it doesn't close too
         if (event.key === "Escape" && shown) {
           setShown(false);
           event.stopPropagation();
