@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { SMOKE_TAG, VISUAL_TAG } from "./browsers.ts";
 import { watchForCspViolations } from "./csp.ts";
+import { createProjectInUi, switcher } from "./projects.ts";
 
 const BASELINE = "app-shell-default.png";
 
@@ -178,6 +179,9 @@ test("F-201 UX-02: the centre column shows a tab strip above the canvas area", a
   page,
 }) => {
   await page.goto("./");
+  // with no project the centre shows the welcome screen (F-319); the strip belongs to an open project
+  await expect(switcher(page)).toBeEnabled();
+  await createProjectInUi(page, "Strip");
   const strip = centre(page).locator(".tab-strip");
   await expect(strip).toBeVisible();
   const s = await strip.boundingBox();
