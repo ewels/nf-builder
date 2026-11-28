@@ -1,6 +1,10 @@
 import { GithubError, type GithubErrorKind } from "@nf-builder/sources/github";
 import { describe, expect, it } from "vitest";
-import { importErrorMessage } from "../src/import/messages";
+import {
+  importErrorMessage,
+  importErrorView,
+  repoUrl,
+} from "../src/import/messages";
 
 const ctx = { repo: "nf-core/fetchngs", ref: "1.99.0" };
 const msg = (e: unknown, over: Partial<typeof ctx> = {}) =>
@@ -65,5 +69,41 @@ describe("F-401 import messages", () => {
       `GitHub's limit of 60 requests an hour without signing in is used up for this network. Try again after ${local}.`,
     );
     expect(msg(kind("rate-limited"))).toContain("Try again in a few minutes.");
+  });
+});
+
+describe("F-319 import error actions", () => {
+  const actions = (e: unknown) => importErrorView(e, ctx).actions;
+  it("F-319 UX-61 IO-14: each GitHub error kind maps to its actions", () => {
+    for (const k of [
+      "network",
+      "rate-limited",
+      "refused",
+      "download",
+      "incomplete",
+    ] as const)
+      expect(actions(kind(k)), k).toEqual(["retry"]);
+    for (const k of ["not-found", "no-such-ref"] as const)
+      expect(actions(kind(k)), k).toEqual(["open-on-github", "change-ref"]);
+    expect(actions(kind("truncated"))).toEqual(["add-ignore"]);
+    // an unknown answer, or an error that isn't GitHub's, can be reported
+    expect(actions(kind("unknown" as never))).toEqual(["report"]);
+    expect(actions(new Error("boom"))).toEqual(["report"]);
+    // nothing to do about these
+    for (const k of ["invalid-input", "empty", "aborted"] as const)
+      expect(actions(kind(k)), k).toEqual([]);
+  });
+
+  it("F-319 UX-61: the view carries the same message as importErrorMessage", () => {
+    const e = kind("not-found");
+    expect(importErrorView(e, ctx).message).toBe(importErrorMessage(e, ctx));
+  });
+
+  it("F-319 UX-61 IO-40: Open on GitHub links the repository only when it is a plain owner/name", () => {
+    expect(repoUrl("nf-core/fetchngs")).toBe(
+      "https://github.com/nf-core/fetchngs",
+    );
+    expect(repoUrl("not a repo")).toBeNull();
+    expect(repoUrl("a/b/c")).toBeNull();
   });
 });

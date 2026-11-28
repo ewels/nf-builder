@@ -1,7 +1,11 @@
 import type { ImportPlan } from "@nf-builder/sources";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ImportSummaryView } from "../src/import/import-summary";
+import {
+  ImportSummaryView,
+  SKIP_HELP,
+  SKIP_LABELS,
+} from "../src/import/import-summary";
 
 const plan = (over: Partial<ImportPlan> = {}): ImportPlan => ({
   files: [],
@@ -47,5 +51,26 @@ describe("F-401 import summary", () => {
     );
     expect(bad).toContain("No Nextflow scripts (.nf) found.");
     expect(bad).toContain("25,000 files is over the limit of 20,000");
+  });
+
+  it("F-319 UX-61: skip labels are in plain words, each with a sentence of help", () => {
+    const labels = Object.entries(SKIP_LABELS);
+    expect(Object.fromEntries(labels)).toEqual({
+      ignored: "Matched the ignore list",
+      "too-large": "Larger than 1 MB, too big to edit here",
+      binary: "Images and other binary files aren't imported yet.",
+      "unsafe-path": "Paths that aren't safe to write",
+      duplicate: "Same path twice",
+      unsupported: "Compressed in a way the browser can't read",
+    });
+    for (const reason of Object.keys(SKIP_LABELS))
+      expect(SKIP_HELP[reason as keyof typeof SKIP_HELP], reason).toMatch(
+        /^[A-Z].*\.$/,
+      );
+    const html = render(plan());
+    expect(html).toContain(
+      "Images and other binary files aren&#x27;t imported yet.: 4 files",
+    );
+    expect(html).not.toContain("Binary or non-UTF-8");
   });
 });

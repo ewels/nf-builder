@@ -1,0 +1,122 @@
+// @vitest-environment jsdom
+import type { ImportSummary } from "@nf-builder/sources";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { GithubImportView } from "../src/import/use-github-import";
+import { ImportReview } from "../src/project/import-review";
+import { NewProjectDialog } from "../src/project/new-project-dialog";
+import type { ZipImportState, ZipImportView } from "../src/project/zip-import";
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+beforeAll(() => {
+  // jsdom has no modal dialog
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute("open");
+  };
+});
+
+const mounted: (() => void)[] = [];
+function mount(ui: React.ReactElement) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  act(() => root.render(ui));
+  mounted.push(() => act(() => root.unmount()));
+  return host;
+}
+afterEach(() => {
+  for (const unmount of mounted.splice(0)) unmount();
+  document.body.replaceChildren();
+});
+
+const summary: ImportSummary = {
+  source: "x.zip",
+  stripped: null,
+  files: 22,
+  bytes: 30562,
+  skipped: [
+    { reason: "ignored", count: 12, bytes: 6083492, paths: ["data/a.fq"] },
+  ],
+  ignore: "data/\n",
+  ignoreProblems: [],
+};
+const ready: ZipImportState = {
+  status: "ready",
+  name: "x.zip",
+  id: "s1",
+  ignore: "data/\n",
+  updating: false,
+  summary,
+};
+const zipView = (state: ZipImportState): ZipImportView => ({
+  state,
+  choose: () => undefined,
+  setIgnore: () => undefined,
+  reset: () => undefined,
+});
+const github: GithubImportView = {
+  state: { status: "idle" },
+  repo: "",
+  ref: "",
+  setRepo: () => undefined,
+  setRef: () => undefined,
+  setIgnore: () => undefined,
+  review: async () => undefined,
+  reset: () => undefined,
+};
+
+describe("F-319 import review", () => {
+  it("F-319 UX-61 IO-12: the Review page holds the summary, the skipped files and the ignore list", () => {
+    const host = mount(
+      <ImportReview source="zip" zip={zipView(ready)} github={github} />,
+    );
+    expect(host.textContent).toContain("22 files, 31 kB");
+    expect(host.textContent).toContain("Matched the ignore list");
+    expect(host.querySelector("textarea")?.value).toBe("data/\n");
+  });
+
+  it("F-319 UX-61: the dialog goes Source, Review (with Back and Create), and Back returns to Source", () => {
+    const host = mount(
+      <NewProjectDialog
+        languageVersions={["26.10"]}
+        useTemplates={() => ({
+          state: { status: "loading" },
+          reload: () => {},
+        })}
+        useZipImport={() => zipView(ready)}
+        useGithubImport={() => github}
+        onImportGithub={async () => undefined}
+        projects={[]}
+        currentId={null}
+        initialRoute="import"
+        onCreate={vi.fn(async () => undefined)}
+        onOpen={async () => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    const buttons = () =>
+      [...host.querySelectorAll("button")].map((b) => b.textContent);
+    expect(buttons()).toContain("Review");
+    expect(host.textContent).not.toContain("Import summary");
+    const review = [...host.querySelectorAll("button")].find(
+      (b) => b.textContent === "Review",
+    ) as HTMLButtonElement;
+    act(() => review.click());
+    expect(host.textContent).toContain("Import summary");
+    expect(buttons()).toContain("Back");
+    expect(buttons()).toContain("Create");
+    const back = [...host.querySelectorAll("button")].find(
+      (b) => b.textContent === "Back",
+    ) as HTMLButtonElement;
+    act(() => back.click());
+    expect(host.textContent).not.toContain("Import summary");
+    expect(buttons()).toContain("Review");
+  });
+});

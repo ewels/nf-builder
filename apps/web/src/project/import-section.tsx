@@ -1,8 +1,8 @@
-// The Import route of the New project dialog (F-403, F-401; IO-10, IO-12, UX-61): a source (Zip file or GitHub repository), its
-// inputs and the summary of what would be imported before anything is. Presentational; the state is in `zip-import.ts` and
+// The Import route of the New project dialog (F-403, F-401; IO-10, IO-12, UX-61): a source (Zip file or GitHub repository) and its
+// inputs; the summary is the Review step (`import-review.tsx`, F-319). Presentational; the state is in `zip-import.ts` and
 // `use-github-import.ts` (AR-31).
-import { type JSX, useId } from "react";
-import { ImportSummaryView } from "../import/import-summary";
+import { type JSX, useId, useRef } from "react";
+import { ImportErrorActions } from "../import/import-error-actions";
 import type { GithubImportView } from "../import/use-github-import";
 import type { ZipImportView } from "./zip-import";
 
@@ -28,6 +28,7 @@ export function ImportSection(props: {
   const ids = useId();
   const { state } = props.view;
   const gh = props.github;
+  const refInput = useRef<HTMLInputElement>(null);
   const input = (
     <>
       <label className="dialog-field">
@@ -42,7 +43,11 @@ export function ImportSection(props: {
       {/* one live region that stays in the page, so its changes are announced */}
       <p className="muted" role="status">
         {state.status === "reading" ? `Reading ${state.name}…` : null}
-        {state.status === "ready" && state.updating ? "Updating…" : null}
+        {state.status === "ready"
+          ? state.updating
+            ? "Updating…"
+            : `Ready to review ${state.name}.`
+          : null}
       </p>
       {state.status === "refused" ? (
         <p className="dialog-error" role="alert">
@@ -68,6 +73,8 @@ export function ImportSection(props: {
       <label className="dialog-field">
         <span>Branch, tag or commit</span>
         <input
+          ref={refInput}
+          data-field="ref"
           type="text"
           value={gh.ref}
           disabled={props.busy}
@@ -84,9 +91,17 @@ export function ImportSection(props: {
         {gh.state.status === "checking" ? `Checking ${gh.state.slug}…` : null}
       </p>
       {gh.state.status === "failed" ? (
-        <p className="dialog-error" role="alert">
-          {gh.state.message}
-        </p>
+        <>
+          <p className="dialog-error" role="alert">
+            {gh.state.message}
+          </p>
+          <ImportErrorActions
+            actions={gh.state.actions}
+            repo={gh.state.repo}
+            onRetry={() => void gh.review()}
+            onChangeRef={() => refInput.current?.focus()}
+          />
+        </>
       ) : null}
     </>
   );
@@ -114,22 +129,6 @@ export function ImportSection(props: {
         </label>
         {props.source === "zip" ? input : repository}
       </fieldset>
-      {props.source === "zip" && state.status === "ready" ? (
-        <ImportSummaryView
-          summary={state.summary}
-          ignore={state.ignore}
-          onIgnoreChange={props.view.setIgnore}
-        />
-      ) : null}
-      {props.source === "github" && gh.state.status === "ready" ? (
-        <ImportSummaryView
-          summary={gh.state.plan.summary}
-          ignore={gh.state.ignore}
-          onIgnoreChange={gh.setIgnore}
-          breaches={gh.state.plan.breaches}
-          hasNextflow={gh.state.plan.hasNextflow}
-        />
-      ) : null}
     </>
   );
 }

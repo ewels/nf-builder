@@ -1,7 +1,64 @@
 // What the user reads when a GitHub import fails (F-401, IO-14). British English, sentence case.
 import { GithubError } from "@nf-builder/sources/github";
 
+/** What the user can do about a failed import, beside reading the message (F-319, UX-61). */
+export type ImportErrorAction =
+  | "retry"
+  | "open-on-github"
+  | "change-ref"
+  | "add-ignore"
+  | "report";
+
+export interface ImportErrorView {
+  readonly message: string;
+  readonly actions: readonly ImportErrorAction[];
+}
+
+/** The project's issues page. Nothing about the project or the import is put in it (IO-40). */
+const PROJECT_REPO = "ewels/nf-builder";
+export const REPORT_URL = `https://github.com/${PROJECT_REPO}/issues`;
+
+/** The repository's page on GitHub, or null when `repo` isn't a plain owner/name (it may be the text the user typed). */
+export function repoUrl(repo: string): string | null {
+  return /^[\w.-]+\/[\w.-]+$/.test(repo) ? `https://github.com/${repo}` : null;
+}
+
 export function importErrorMessage(
+  error: unknown,
+  ctx: { repo: string; ref: string | null },
+): string {
+  return importErrorView(error, ctx).message;
+}
+
+/** The message and the actions that fit the failure: retry what may pass, fix what the user typed, or report the unknown. */
+export function importErrorView(
+  error: unknown,
+  ctx: { repo: string; ref: string | null },
+): ImportErrorView {
+  const message = messageOf(error, ctx);
+  if (!(error instanceof GithubError)) return { message, actions: ["report"] };
+  switch (error.kind) {
+    case "network":
+    case "rate-limited":
+    case "refused":
+    case "download":
+    case "incomplete":
+      return { message, actions: ["retry"] };
+    case "not-found":
+    case "no-such-ref":
+      return { message, actions: ["open-on-github", "change-ref"] };
+    case "truncated":
+      return { message, actions: ["add-ignore"] };
+    case "invalid-input":
+    case "empty":
+    case "aborted":
+      return { message, actions: [] };
+    default:
+      return { message, actions: ["report"] };
+  }
+}
+
+function messageOf(
   error: unknown,
   ctx: { repo: string; ref: string | null },
 ): string {

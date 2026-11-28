@@ -21,9 +21,9 @@ export async function reviewGithub(
   return dialog;
 }
 
-/** Presses the Import button of a reviewed repository. */
+/** Presses Create on the Review step of a reviewed repository. */
 export const startImport = (dialog: Locator): Promise<void> =>
-  dialog.getByRole("button", { name: /^Import \d+ files?$/ }).click();
+  dialog.getByRole("button", { name: "Create", exact: true }).click();
 
 /** Reviews and imports; returns the dialog (hidden once the import has finished). */
 export async function importFromGithub(

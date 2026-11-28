@@ -60,7 +60,7 @@ describe("F-210 add files dialog", () => {
     expect(zip).toContain("4 files, ");
     expect(zip).toContain("Removed the top-level folder extra-main/.");
     expect(zip).toContain("Keep the folder extra-main/");
-    expect(zip).toContain("Binary or non-UTF-8 files");
+    expect(zip).toContain("aren&#x27;t imported yet.");
     expect(zip).toContain("Replaces 1 existing file");
     expect(zip).toContain("assets/a.csv");
     expect(zip).toContain("Not added (3)");

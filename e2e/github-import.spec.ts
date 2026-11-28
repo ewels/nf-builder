@@ -82,7 +82,9 @@ test.describe("F-401", () => {
     const summary = dialog.locator(".import-summary");
     await expect(summary).toContainText("155 files, 2.3 MB");
     await summary.getByText(/^Skipped files/).click();
-    await expect(summary).toContainText("Binary or non-UTF-8 files: 4 files");
+    await expect(summary).toContainText(
+      "Images and other binary files aren't imported yet.: 4 files",
+    );
     await startImport(dialog);
     await dialog.waitFor({ state: "hidden" });
     await expect(reportDialog(page)).toBeVisible();
@@ -185,8 +187,9 @@ test.describe("F-401", () => {
     const summary = dialog.locator(".import-summary");
     // the shared default list leaves out /data/ and work/, so four files are left
     await expect(summary).toContainText("4 files");
+    await expect(dialog.getByRole("button", { name: "Back" })).toBeVisible();
     await expect(
-      dialog.getByRole("button", { name: "Import 4 files" }),
+      dialog.getByRole("button", { name: "Create", exact: true }),
     ).toBeVisible();
     const before = [log.api.length, log.raw.length];
     const list = dialog.getByLabel("Ignore list");
@@ -194,9 +197,6 @@ test.describe("F-401", () => {
     expect(lines).toContain("/data/");
     await list.fill(lines.filter((line) => line !== "/data/").join("\n"));
     await expect(summary).toContainText("5 files");
-    await expect(
-      dialog.getByRole("button", { name: "Import 5 files" }),
-    ).toBeVisible();
     expect([log.api.length, log.raw.length]).toEqual(before);
     expect(log.raw).toEqual([]);
   });

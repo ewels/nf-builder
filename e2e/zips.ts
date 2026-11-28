@@ -85,7 +85,7 @@ export function writeZip(
   writeFileSync(out, zipSync(entries, { level }));
 }
 
-/** The Import route of the New project dialog with `path` chosen; waits for the summary or the alert. */
+/** The Import route of the New project dialog with `path` chosen and Review pressed; waits for the summary or the alert. */
 export async function chooseZip(
   root: Page | FrameLocator,
   path: string,
@@ -94,9 +94,14 @@ export async function chooseZip(
   await dialog.getByRole("radio", { name: "Import" }).check();
   await dialog.getByRole("radio", { name: "Zip file" }).check();
   await dialog.getByLabel("Zip file to import").setInputFiles(path);
-  await dialog
-    .getByRole("heading", { name: "Import summary" })
-    .or(dialog.getByRole("alert"))
-    .waitFor({ timeout: 30_000 });
+  const ready = dialog.getByText(/^Ready to review /);
+  await ready.or(dialog.getByRole("alert")).waitFor({ timeout: 30_000 });
+  if (await ready.isVisible()) {
+    await dialog.getByRole("button", { name: "Review" }).click();
+    await dialog
+      .getByRole("heading", { name: "Import summary" })
+      .or(dialog.getByRole("alert"))
+      .waitFor({ timeout: 30_000 });
+  }
   return dialog;
 }
