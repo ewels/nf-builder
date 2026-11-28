@@ -65,7 +65,7 @@ import {
 } from "./flow-elements";
 import { openNode, opensPopup } from "./node-keys";
 import { useRefitOnResize } from "./use-refit-on-resize";
-import { registerViewport } from "./viewport";
+import { registerViewport, sameStructure } from "./viewport";
 
 const NODE_DESCRIPTION =
   "Press enter or space to select this node, then use the arrow keys to move it.";
@@ -499,7 +499,9 @@ function CanvasInner({
   // (React Flow measures the nodes again at mount, so "first" means: until the projection changes)
   const restored = useRef(viewport !== undefined);
   const mountedProjection = useRef(projection);
-  if (projection !== mountedProjection.current) restored.current = false;
+  // only a change to the nodes or edges ends it: a node that was moved arrives as a new projection too
+  if (!sameStructure(projection, mountedProjection.current))
+    restored.current = false;
   // true while the viewport is the user's own: a resize doesn't refit it, and any fit clears it
   const userSet = useRef(viewport?.user === true);
   const fit = () => {

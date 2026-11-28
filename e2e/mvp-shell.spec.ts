@@ -1,8 +1,16 @@
-// MVP feedback, shell (F-319): toasts, the plugin strip, viewport per tab, tooltips and the status colour.
+// MVP feedback, shell (F-319): toasts, the plugin strip, viewport per tab, tooltips, the status colour, the context menu,
+// the welcome screen and the import Review step.
 import { expect, type Page, test } from "@playwright/test";
-import { canvasReady, layoutSettled, node } from "./canvas.ts";
+import { canvasReady, layoutSettled, node, selectNode } from "./canvas.ts";
+import { F310_DELETE_START, STAMP } from "./clipboard.ts";
 import { watchForCspViolations } from "./csp.ts";
+import { reviewGithub } from "./github-import.ts";
+import { mockGithub, reportRepo } from "./github-mock.ts";
+import { historyStatus, openStoredFixture, pressUndo } from "./history.ts";
+import { dragNode } from "./layout.ts";
 import { createProjectInUi, switcher } from "./projects.ts";
+import { openNewProjectDialog } from "./templates.ts";
+import { writeZip } from "./zips.ts";
 
 const toasts = (page: Page) => page.locator("[data-toast]");
 
@@ -81,7 +89,10 @@ test("F-319 QA-12 QA-10: a toast raised while a modal dialog is open shows above
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await blankProject(page, "toast-dialog");
   await switcher(page).click();
-  await page.getByRole("button", { name: "New project…" }).click();
+  await page
+    .locator(".project-panel")
+    .getByRole("button", { name: "New project…" })
+    .click();
   const dialog = page.getByRole("dialog", { name: "New project" });
   await expect(dialog).toBeVisible();
   await page.evaluate(() =>
@@ -208,4 +219,163 @@ test("F-319 step 3 UX-03 QA-12: with an error in the project the status bar's pr
   await expect(problems).toContainText("✕");
   const colour = await problems.evaluate((el) => getComputedStyle(el).color);
   expect(colour).toBe("rgb(155, 28, 28)");
+});
+
+test("F-319 step 2 UX-27: a node dragged in a tab doesn't make the tab refit when it is shown again", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await blankProject(page, "viewport-drag");
+  const transform = () =>
+    page
+      .locator(".react-flow__viewport")
+      .evaluate((el) => getComputedStyle(el).transform);
+  const fitted = await transform();
+  const box = await page.locator(".react-flow__pane").boundingBox();
+  if (box === null) throw new Error("no canvas");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(transform).not.toBe(fitted);
+  await dragNode(page, "main.nf#/:params", 60, 40);
+  // leave at once: the move is saved, and the projection refreshed, while the tab is away or just after it is shown again
+  const before = await transform();
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        nfBuilderWorkspace: { openFile(path: string): Promise<void> };
+      }
+    ).nfBuilderWorkspace.openFile("README.md"),
+  );
+  await expect(page.locator(".react-flow__viewport")).toHaveCount(0);
+  await page.getByRole("tab", { name: /main\.nf/ }).click();
+  await canvasReady(page);
+  await page.waitForTimeout(600);
+  expect(await transform()).toBe(before);
+});
+
+test("F-319 step 3 UX-26 UX-70: Shift+F10 on a node opens the context menu; Delete removes it in one undo step and Escape returns focus", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await page.goto("./");
+  await expect(switcher(page)).toBeEnabled();
+  await openStoredFixture(page, "Menu", F310_DELETE_START);
+  await selectNode(page, STAMP);
+  await node(page, STAMP).focus();
+  await page.keyboard.press("Shift+F10");
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /^Copy/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(node(page, STAMP)).toBeFocused();
+  await page.keyboard.press("Shift+F10");
+  await menu.getByRole("menuitem", { name: /^Delete/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(node(page, STAMP)).toHaveCount(0);
+  await expect.poll(async () => (await historyStatus(page)).undoCount).toBe(1);
+  await pressUndo(page);
+  await expect(node(page, STAMP)).toHaveCount(1);
+});
+
+test("F-319 step 3 UX-26: right-click on the empty canvas offers Fit view, and the menu closes on a click outside", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await blankProject(page, "pane-menu");
+  await page.locator(".react-flow__pane").click({
+    button: "right",
+    position: { x: 20, y: 20 },
+  });
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem", { name: /^Paste/ })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await expect(menu.getByRole("menuitem", { name: "Fit view" })).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(menu).toHaveCount(0);
+});
+
+test("F-319 step 4 UX-60: deleting the last project shows the welcome screen, and From template creates a project", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await blankProject(page, "last-project");
+  await switcher(page).click();
+  await page.getByRole("button", { name: "Delete project…" }).click();
+  const confirm = page.getByRole("dialog", { name: "Delete project" });
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(confirm).toBeHidden();
+  const welcome = page.getByRole("heading", { name: "Welcome to NF Builder" });
+  await expect(welcome).toBeVisible();
+  await expect(page.getByText("Projects in this browser")).toHaveCount(0);
+  await page.getByRole("button", { name: "From template" }).click();
+  const dialog = page.getByRole("dialog", { name: "New project" });
+  await expect(
+    dialog.getByRole("radio", { name: "From a template" }),
+  ).toBeChecked();
+  await dialog.getByLabel("Name").fill("From welcome");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(switcher(page)).toContainText("From welcome");
+  await canvasReady(page);
+  await expect(welcome).toHaveCount(0);
+});
+
+test("F-319 step 5 UX-61: a zip import goes Source, Review with Back, and Create", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  const zip = testInfo.outputPath("review.zip");
+  writeZip({ "main.nf": "workflow {}\n", "logo.png": new Uint8Array(8) }, zip);
+  await page.goto("./");
+  await expect(switcher(page)).toBeEnabled();
+  const dialog = await openNewProjectDialog(page);
+  await dialog.getByRole("radio", { name: "Import" }).check();
+  await dialog.getByRole("radio", { name: "Zip file" }).check();
+  await dialog.getByLabel("Zip file to import").setInputFiles(zip);
+  await expect(dialog.getByText(/^Ready to review /)).toBeVisible();
+  await expect(
+    dialog.getByRole("heading", { name: "Import summary" }),
+  ).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Review" }).click();
+  await expect(
+    dialog.getByRole("heading", { name: "Import summary" }),
+  ).toBeVisible();
+  await dialog.getByText(/^Skipped files/).click();
+  await expect(dialog).toContainText(
+    "Images and other binary files aren't imported yet.",
+  );
+  await dialog.getByRole("button", { name: "Back" }).click();
+  await expect(dialog.getByLabel("Zip file to import")).toBeVisible();
+  await dialog.getByRole("button", { name: "Review" }).click();
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(switcher(page)).toContainText("review");
+});
+
+test("F-319 step 5 UX-61 IO-14: a missing GitHub repository offers Open on GitHub and Change branch or tag, and no Report link", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await mockGithub(page, [reportRepo()], {
+    api: () => ({
+      status: 404,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ message: "Not Found" }),
+    }),
+  });
+  await page.goto("./");
+  await expect(switcher(page)).toBeEnabled();
+  const dialog = await reviewGithub(page, "ewels/missing-demo", "");
+  await expect(dialog.getByRole("alert")).toContainText("wasn't found");
+  await expect(
+    dialog.getByRole("link", { name: "Open on GitHub" }),
+  ).toHaveAttribute("href", "https://github.com/ewels/missing-demo");
+  await dialog.getByRole("button", { name: "Change branch or tag" }).click();
+  await expect(dialog.getByLabel("Branch, tag or commit")).toBeFocused();
+  await expect(
+    dialog.getByRole("link", { name: "Report a problem" }),
+  ).toHaveCount(0);
 });
