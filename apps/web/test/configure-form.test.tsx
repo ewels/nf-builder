@@ -121,7 +121,7 @@ describe("F-303 configure form", () => {
       "Script",
       "Stub",
     ]);
-    expect(host.querySelector("select")).toBeNull();
+    expect(host.querySelector('select:not([data-field$=".mode"])')).toBeNull();
     expect(host.querySelector('input[type="radio"]')).toBeNull();
     expect(host.querySelector('[role="radiogroup"]')).toBeNull();
     const labels = [...host.querySelectorAll("label, legend")].map(
@@ -203,6 +203,88 @@ describe("F-303 configure form", () => {
   it("F-303 UX-44: a disabled form (while applying) disables its fields and buttons", async () => {
     await render({ disabled: true });
     expect(host.querySelector("fieldset")?.hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("F-318 configure form value modes", () => {
+  const button = (label: string) =>
+    [...host.querySelectorAll("button")].find(
+      (b) => b.textContent === label,
+    ) as HTMLButtonElement;
+  const last = (onChange: ReturnType<typeof vi.fn>): TypedProcessForm =>
+    onChange.mock.calls.at(-1)?.[0](form) as TypedProcessForm;
+
+  it("F-318 UX-41: a new input's type is empty", async () => {
+    const onChange = vi.fn();
+    await render({ onChange });
+    await act(async () => button("Add input").click());
+    expect(last(onChange).inputs[2]).toMatchObject({ type: "" });
+    expect(host.querySelector("[placeholder*='Path']")).toBeNull();
+  });
+
+  it("F-318 UX-41: a new output starts in file mode and a new topic in string mode", async () => {
+    const onChange = vi.fn();
+    await render({ onChange });
+    await act(async () => button("Add output").click());
+    expect(last(onChange).outputs[1]).toMatchObject({
+      mode: "file",
+      value: "",
+    });
+    await act(async () => button("Add topic").click());
+    expect(last(onChange).topics[1]).toMatchObject({
+      mode: "string",
+      value: "",
+    });
+  });
+
+  it("F-318 UX-41: typing in a string-mode directive keeps the mode and shows the $ hint", async () => {
+    const onChange = vi.fn();
+    const named = {
+      ...form,
+      directives: [
+        {
+          origin: 0,
+          kind: "named" as const,
+          name: "container",
+          mode: "string" as const,
+          args: "a-$id",
+          deprecated: false,
+          known: true,
+        },
+      ],
+    };
+    await render({ draft: named, onChange });
+    expect(host.textContent).toContain("$ isn't replaced");
+    const input = host.querySelector(
+      '[data-field="directives.0.args"]',
+    ) as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set?.call(input, "plain");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(last(onChange).directives[0]).toMatchObject({
+      mode: "string",
+      args: "plain",
+    });
+  });
+
+  it("F-318 UX-41: switching an output to files turns Path into Set<Path>", async () => {
+    const onChange = vi.fn();
+    await render({ onChange });
+    const select = host.querySelector(
+      '[data-field="outputs.0.value.mode"]',
+    ) as HTMLSelectElement;
+    await act(async () => {
+      select.value = "files";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(last(onChange).outputs[0]).toMatchObject({
+      mode: "files",
+      type: "Set<Path>",
+    });
   });
 });
 

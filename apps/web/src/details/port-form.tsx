@@ -1,5 +1,5 @@
 import type { JSX, KeyboardEvent } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 /**
  * The inline form that adds a take or an emit to a workflow (F-307, UX-51). Enter submits, Escape cancels; focus goes to
@@ -20,6 +20,7 @@ export function PortForm({
   ) => Promise<string | null>;
   readonly onCancel: () => void;
 }): JSX.Element {
+  const hintId = useId();
   const [name, setName] = useState("");
   const [type, setType] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -62,12 +63,17 @@ export function PortForm({
           <input
             type="text"
             value={type}
-            placeholder="Channel<Path>"
+            aria-describedby={hintId}
             autoComplete="off"
             spellCheck={false}
             onChange={(e) => setType(e.target.value)}
           />
         </label>
+      ) : null}
+      {typed ? (
+        <span id={hintId} className="port-form-hint">
+          For example Channel&lt;Path&gt;
+        </span>
       ) : null}
       <div className="port-form-actions">
         <button type="submit">Add</button>

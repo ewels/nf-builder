@@ -102,6 +102,6 @@ export function switchMode(
 /** A warning for text with `$id` or `${id}` written in a literal mode, where nothing is replaced; null otherwise. */
 export function stringHint(text: string): string | null {
   return /\$\{|\$[A-Za-z_]/.test(text)
-    ? "Written as plain text: `$` isn't replaced. Switch to Expression to insert a value."
+    ? "Written as plain text: $ isn't replaced. Switch to Expression to insert a value."
     : null;
 }

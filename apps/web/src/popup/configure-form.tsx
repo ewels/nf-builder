@@ -1,12 +1,15 @@
 // The Configure tab of the edit popup for a typed process (F-303, UX-41, UX-42): name, description, inputs, stage,
 // outputs, topics, directives, script and stub, in that order. There is no kind control: node kinds are fixed (ADR 0008).
 // Presentational: it edits the draft through `onChange` and knows nothing of the engine (AR-31).
-import type {
-  FieldProblem,
-  FormChoices,
-  TypedProcessForm,
+import {
+  type FieldProblem,
+  type FormChoices,
+  stringHint,
+  type TypedProcessForm,
+  type ValueMode,
 } from "@nf-builder/engine";
 import { type JSX, type ReactNode, useEffect, useId, useRef } from "react";
+import { ValueModeField } from "../ui/value-mode-field";
 import { DirectivePicker } from "./directive-picker";
 import { RowList } from "./row-list";
 
@@ -20,6 +23,21 @@ const fieldName = (
   part: string | null,
 ): string =>
   [section, row, part].filter((p) => p !== null && p !== "").join(".");
+
+const OUTPUT_MODES: readonly ValueMode[] = [
+  "file",
+  "files",
+  "string",
+  "expression",
+];
+const STRING_MODES: readonly ValueMode[] = ["string", "expression"];
+
+/** `files(...)` gives a set of paths: the type follows when it was the plain Path (or Set<Path>) of the other mode. */
+const retype = (type: string, from: ValueMode, to: ValueMode): string => {
+  if (to === "files" && from !== "files" && type === "Path") return "Set<Path>";
+  if (from === "files" && to !== "files" && type === "Set<Path>") return "Path";
+  return type;
+};
 
 const withoutAt = <T,>(rows: readonly T[], i: number): T[] =>
   rows.filter((_, j) => j !== i);
@@ -162,6 +180,30 @@ export function ConfigureForm({
       />,
     );
   };
+  /** A value that can be plain text, a file or an expression (F-318). */
+  const valued = (
+    section: string,
+    row: number,
+    part: string,
+    label: string,
+    value: { mode: ValueMode; text: string },
+    modes: readonly ValueMode[],
+    update: (next: { mode: ValueMode; text: string }) => void,
+  ) => {
+    const name = fieldName(section, row, part);
+    return (
+      <ValueModeField
+        label={label}
+        field={name}
+        value={value.text}
+        mode={value.mode}
+        modes={modes}
+        problem={problems.get(name)}
+        hint={value.mode === "expression" ? null : stringHint(value.text)}
+        onChange={update}
+      />
+    );
+  };
   const area = (
     section: string,
     label: string,
@@ -236,7 +278,7 @@ export function ConfigureForm({
               origin: null,
               kind: "named",
               name: "",
-              type: "String",
+              type: "",
               nullable: false,
             })
           }
@@ -342,14 +384,20 @@ export function ConfigureForm({
                 (v) => setRow("outputs", i, { ...row, type: v }),
                 { list: typesId },
               )}
-              {text(
+              {valued(
                 "outputs",
                 i,
                 "value",
                 "Output value",
-                row.value,
-                (v) => setRow("outputs", i, { ...row, value: v }),
-                { mono: true },
+                { mode: row.mode, text: row.value },
+                OUTPUT_MODES,
+                (next) =>
+                  setRow("outputs", i, {
+                    ...row,
+                    mode: next.mode,
+                    value: next.text,
+                    type: retype(row.type, row.mode, next.mode),
+                  }),
               )}
             </>
           )}
@@ -375,14 +423,19 @@ export function ConfigureForm({
           render={(row, i) =>
             row.kind !== "emit" ? null : (
               <>
-                {text(
+                {valued(
                   "topics",
                   i,
                   "value",
                   "Topic value",
-                  row.value,
-                  (v) => setRow("topics", i, { ...row, value: v }),
-                  { mono: true },
+                  { mode: row.mode, text: row.value },
+                  STRING_MODES,
+                  (next) =>
+                    setRow("topics", i, {
+                      ...row,
+                      mode: next.mode as "string" | "expression",
+                      value: next.text,
+                    }),
                 )}
                 {text("topics", i, "topic", "Topic name", row.topic, (v) =>
                   setRow("topics", i, { ...row, topic: v }),
@@ -412,14 +465,19 @@ export function ConfigureForm({
                     <span className="popup-badge">Deprecated</span>
                   ) : null}
                 </span>
-                {text(
+                {valued(
                   "directives",
                   i,
                   "args",
                   `Value of ${row.name}`,
-                  row.args,
-                  (v) => setRow("directives", i, { ...row, args: v }),
-                  { mono: true },
+                  { mode: row.mode, text: row.args },
+                  STRING_MODES,
+                  (next) =>
+                    setRow("directives", i, {
+                      ...row,
+                      mode: next.mode as "string" | "expression",
+                      args: next.text,
+                    }),
                 )}
               </>
             )
