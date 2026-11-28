@@ -21,7 +21,7 @@ import { LeftColumn } from "./shell/left-column";
 import { SideColumn } from "./shell/side-column";
 import { StatusBar, type StatusProblems } from "./shell/status-bar";
 import { TabStrip } from "./shell/tab-strip";
-import { WelcomeScreen } from "./shell/welcome-screen";
+import { showWelcome, WelcomeScreen } from "./shell/welcome-screen";
 import { ToastRegion } from "./ui/toast";
 import { TabPanel } from "./views/tab-panel";
 import { useViewModeKeys } from "./views/use-view-mode-keys";
@@ -91,14 +91,14 @@ export function AppShell(): JSX.Element {
   const showDialog = useProjects((s) => s.showDialog);
   const newRoute = useProjects((s) => s.newRoute);
   const openProject = useProjects((s) => s.open);
-  // no project open or opening, once storage has answered: the welcome screen fills the centre (F-319, UX-60)
-  const welcome =
-    !readOnly &&
-    !hasProject &&
-    projects.storage === "ready" &&
-    projects.current === null &&
-    projects.opening === null &&
-    projects.openError === null;
+  const started = useProjects((s) => s.started);
+  // no project open or opening, once the stored projects are loaded: the welcome screen fills the centre (F-319, UX-60)
+  const welcome = showWelcome({
+    readOnly,
+    hasProject,
+    started,
+    status: projects,
+  });
   const rightWidth = right.collapsed ? COLLAPSED_WIDTH : right.width;
   return (
     <div className={readOnly ? "app-shell is-read-only" : "app-shell"}>
@@ -113,6 +113,7 @@ export function AppShell(): JSX.Element {
         storageWarning={storageWarning}
         storageNote={persisted === false}
         onNewProject={() => showDialog({ kind: "new", route: newRoute })}
+        onImport={() => showDialog({ kind: "new", route: "import" })}
         onExport={() => showDialog({ kind: "export" })}
         canExport={projects.current !== null && projects.opening === null}
       />

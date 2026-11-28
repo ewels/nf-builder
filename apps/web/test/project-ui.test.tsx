@@ -202,6 +202,7 @@ describe("F-202 project UI", () => {
         storageWarning={null}
         storageNote={false}
         onNewProject={noop}
+        onImport={noop}
         onExport={noop}
         canExport={false}
       />,

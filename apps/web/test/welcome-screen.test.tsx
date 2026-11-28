@@ -2,8 +2,9 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { WelcomeScreen } from "../src/shell/welcome-screen";
+import { showWelcome, WelcomeScreen } from "../src/shell/welcome-screen";
 import type { ProjectMeta } from "../src/workspace/types";
+import { INITIAL_STATUS, type WorkspaceStatus } from "../src/workspace/types";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -76,5 +77,60 @@ describe("F-319 welcome screen", () => {
     ) as HTMLButtonElement;
     act(() => open.click());
     expect(onOpen).toHaveBeenCalledWith("b");
+  });
+});
+
+describe("F-319 when the welcome screen shows", () => {
+  const ready: WorkspaceStatus = { ...INITIAL_STATUS, storage: "ready" };
+  const base = {
+    readOnly: false,
+    hasProject: false,
+    started: true,
+    status: ready,
+  };
+  const project = meta("a", "A", 1);
+
+  it("F-319 UX-60: it shows once the app has started and nothing is open, opening or about to open", () => {
+    expect(showWelcome(base)).toBe(true);
+    expect(
+      showWelcome({ ...base, status: { ...ready, projects: [project] } }),
+    ).toBe(true);
+  });
+
+  it("F-319 UX-60: it doesn't flash before the stored projects are loaded and the first open has been tried", () => {
+    expect(showWelcome({ ...base, started: false })).toBe(false);
+    expect(
+      showWelcome({ ...base, started: false, status: INITIAL_STATUS }),
+    ).toBe(false);
+    expect(showWelcome({ ...base, status: INITIAL_STATUS })).toBe(false);
+    expect(
+      showWelcome({
+        ...base,
+        status: { ...ready, storage: "unavailable", storageError: "no" },
+      }),
+    ).toBe(false);
+  });
+
+  it("F-319 UX-60: it doesn't show while a project is open or opening, or after an open failed", () => {
+    expect(showWelcome({ ...base, hasProject: true })).toBe(false);
+    expect(
+      showWelcome({ ...base, status: { ...ready, current: project } }),
+    ).toBe(false);
+    expect(
+      showWelcome({
+        ...base,
+        status: { ...ready, opening: { project, progress: null } },
+      }),
+    ).toBe(false);
+    expect(
+      showWelcome({
+        ...base,
+        status: { ...ready, openError: { project, message: "gone" } },
+      }),
+    ).toBe(false);
+  });
+
+  it("F-319 UX-60 UX-04: it doesn't show read-only, where New project, Import and opening dialogs are unavailable", () => {
+    expect(showWelcome({ ...base, readOnly: true })).toBe(false);
   });
 });

@@ -163,6 +163,36 @@ describe("F-202 F-205 project store and canvas", () => {
     expect(f.calls).toContain("openProject:new");
   });
 
+  it("F-319 UX-61: a zip import sets the import report after the project opens, and the toast reads 'Imported <name>: N files.'", async () => {
+    const f = fixture(ready());
+    const summary = {
+      source: "rnaseq-nf-main.zip",
+      stripped: null,
+      files: 22,
+      bytes: 100,
+      skipped: [{ reason: "binary", count: 1, bytes: 5, paths: ["logo.png"] }],
+      ignore: "data/\n",
+      ignoreProblems: [],
+    } as const;
+    await f.store.getState().create({
+      name: "Zip",
+      languageVersion: "26.10",
+      publishDocs: false,
+      import: { id: "stage-1", ignore: "data/\n" },
+      importSummary: summary,
+    });
+    expect(f.calls.slice(-2)).toEqual(["openProject:new", "report"]);
+    expect(f.store.getState().importReport).toMatchObject({
+      source: { kind: "zip", name: "rnaseq-nf-main.zip" },
+      projectName: "Zip",
+      imported: 22,
+      skipped: summary.skipped,
+    });
+    expect(toastStore.getState().toasts.map((t) => t.text)).toContain(
+      "Imported Zip: 22 files.",
+    );
+  });
+
   it("F-202 F-205 UX-20: a failed open shows nothing", async () => {
     const f = fixture(ready());
     (f.workspace.openProject as ReturnType<typeof vi.fn>).mockRejectedValue(
@@ -309,6 +339,19 @@ describe("F-202 project store", () => {
     expect(f.store.getState().dialog).toEqual({ kind: "rename" });
     closeDialog();
     expect(f.store.getState().dialog).toBeNull();
+  });
+
+  it("F-319 UX-60: started turns true only after the first open was tried, so the welcome screen doesn't flash on reload", async () => {
+    const f = fixture(ready({ projects: [meta("p")] }));
+    expect(f.store.getState().started).toBe(false);
+    const starting = f.store.getState().start();
+    expect(f.store.getState().started).toBe(false);
+    await starting;
+    expect(f.calls).toContain("openProject:p");
+    expect(f.store.getState().started).toBe(true);
+    const none = fixture(ready());
+    await none.store.getState().start();
+    expect(none.store.getState().started).toBe(true);
   });
 
   it("F-319 UX-01 UX-60: the New project dialog remembers its last route for the header and the switcher", () => {

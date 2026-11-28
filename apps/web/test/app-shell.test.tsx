@@ -38,11 +38,9 @@ describe("@nf-builder/web", () => {
     expect(header).toMatch(
       /<button(?![^>]*disabled)[^>]*>New project…<\/button>/,
     );
-    // Export is disabled with no project (F-404); Import stays disabled until F-406
-    for (const name of ["Import", "Export"])
-      expect(header).toMatch(
-        new RegExp(`<button[^>]*disabled[^>]*>${name}</button>`),
-      );
+    // Export is disabled with no project (F-404); Import opens the dialog on its Import route (F-319, UX-01)
+    expect(header).toMatch(/<button(?![^>]*disabled)[^>]*>Import<\/button>/);
+    expect(header).toMatch(/<button[^>]*disabled[^>]*>Export<\/button>/);
     expect(header).toContain('aria-label="Nextflow version"');
     const options = [...header.matchAll(/<option value="([^"]+)"/g)].map(
       (m) => m[1],
@@ -61,6 +59,7 @@ describe("@nf-builder/web", () => {
       storageWarning: null,
       storageNote: false,
       onNewProject,
+      onImport: () => undefined,
       onExport: () => undefined,
       canExport: false,
     });
@@ -82,6 +81,40 @@ describe("@nf-builder/web", () => {
     expect(found[0]?.disabled).toBeFalsy();
     found[0]?.onClick?.();
     expect(onNewProject).toHaveBeenCalledTimes(1);
+  });
+
+  it("F-319 UX-01: Import is enabled and opens the New project dialog on its Import route", () => {
+    const onImport = vi.fn();
+    const tree = AppHeader({
+      languageVersions: ["26.10"],
+      projectControls: null,
+      saveLabel: "Saved",
+      saveFailed: null,
+      storageWarning: null,
+      storageNote: false,
+      onNewProject: () => undefined,
+      onImport,
+      onExport: () => undefined,
+      canExport: false,
+    });
+    const found: { disabled?: boolean; onClick?: () => void }[] = [];
+    const walk = (node: unknown): void => {
+      if (Array.isArray(node)) {
+        node.forEach(walk);
+        return;
+      }
+      if (typeof node !== "object" || node === null) return;
+      const props = (node as { props?: Record<string, unknown> }).props;
+      if (!props) return;
+      if (props.children === "Import")
+        found.push(props as { onClick?: () => void });
+      walk(props.children);
+    };
+    walk(tree);
+    expect(found).toHaveLength(1);
+    expect(found[0]?.disabled).toBeFalsy();
+    found[0]?.onClick?.();
+    expect(onImport).toHaveBeenCalledTimes(1);
   });
 
   it("UX-02: each side column has a vertical separator with its value, limits and aria-controls naming the column", () => {
@@ -215,6 +248,7 @@ describe("F-703 shell", () => {
         storageWarning: null,
         storageNote: false,
         onNewProject: () => undefined,
+        onImport: () => undefined,
         onExport: () => undefined,
         canExport: false,
         readOnly: true,
@@ -258,6 +292,7 @@ describe("F-404 header Export", () => {
     storageWarning: null,
     storageNote: false,
     onNewProject: () => undefined,
+    onImport: () => undefined,
   };
   it("F-404 UX-62: Export is disabled with no project and enabled with one; read-only renders no Export (ADR 0056)", () => {
     const off = renderToStaticMarkup(

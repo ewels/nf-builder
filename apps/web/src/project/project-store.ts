@@ -42,6 +42,8 @@ export type ProjectDialog =
 
 interface ProjectUiState {
   readonly dialog: ProjectDialog | null;
+  /** True once `start` has loaded the stored projects and tried to reopen the last one; before it the shell shows no welcome (F-319). */
+  readonly started: boolean;
   /** The route the New project dialog was last on, for the header and the switcher to open it on again (F-319, UX-01). */
   readonly newRoute: NewProjectRoute;
   /** The element that had focus when the dialog was requested; focus returns to it on close (QA-10, WCAG 2.4.3). */
@@ -102,6 +104,20 @@ export interface ProjectStoreDeps {
     show(summary: ProjectSummary): Promise<void>;
     projectGone(): void;
   };
+}
+
+/** The open project's report, or the reason it couldn't be made (F-401, UX-61). */
+async function projectReport(
+  workspace: WorkspaceApi,
+): Promise<ImportReport["project"]> {
+  try {
+    const report = await workspace.report();
+    return "ok" in report ? { error: report.message } : report;
+  } catch (failure) {
+    return {
+      error: failure instanceof Error ? failure.message : String(failure),
+    };
+  }
 }
 
 export function createProjectStore(
@@ -167,6 +183,7 @@ export function createProjectStore(
 
     return {
       dialog: null,
+      started: false,
       newRoute: "blank",
       opener: null,
       status: INITIAL_STATUS,
@@ -200,6 +217,8 @@ export function createProjectStore(
                 error instanceof Error ? error.message : String(error),
             },
           });
+        } finally {
+          set({ started: true });
         }
       },
 
@@ -239,11 +258,26 @@ export function createProjectStore(
         void askPersistence();
         void checkUsage();
         await openAndShow(meta.id);
-        if (request.import !== undefined)
-          toast({
-            text: `Imported ${meta.name}.`,
-            tone: "success",
-            key: "import",
+        const summary = request.importSummary;
+        if (request.import === undefined) return;
+        const count = summary?.files;
+        toast({
+          text:
+            count === undefined
+              ? `Imported ${meta.name}.`
+              : `Imported ${meta.name}: ${count} ${count === 1 ? "file" : "files"}.`,
+          tone: "success",
+          key: "import",
+        });
+        if (summary !== undefined)
+          set({
+            importReport: {
+              source: { kind: "zip", name: summary.source },
+              projectName: meta.name,
+              imported: summary.files,
+              skipped: summary.skipped,
+              project: await projectReport(deps.workspace()),
+            },
           });
       },
 
@@ -271,15 +305,7 @@ export function createProjectStore(
         void askPersistence();
         void checkUsage();
         await openAndShow(meta.id);
-        let project: ImportReport["project"];
-        try {
-          const report = await workspace.report();
-          project = "ok" in report ? { error: report.message } : report;
-        } catch (failure) {
-          project = {
-            error: failure instanceof Error ? failure.message : String(failure),
-          };
-        }
+        const project = await projectReport(workspace);
         set({
           importReport: {
             source,

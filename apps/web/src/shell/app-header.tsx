@@ -18,6 +18,8 @@ interface AppHeaderProps {
   readonly storageNote: boolean;
   /** Opens the New project dialog on its last route (UX-01, UX-60). */
   readonly onNewProject: () => void;
+  /** Opens the New project dialog on its Import route: the one Import (UX-01, ADR 0071). */
+  readonly onImport: () => void;
   /** Opens the Export dialog (F-404, UX-62). */
   readonly onExport: () => void;
   /** A project is open (F-404). */
@@ -34,6 +36,7 @@ export function AppHeader({
   storageWarning,
   storageNote,
   onNewProject,
+  onImport,
   onExport,
   canExport,
   readOnly = false,
@@ -63,7 +66,7 @@ export function AppHeader({
           >
             New project…
           </button>
-          <button type="button" className="header-button" disabled>
+          <button type="button" className="header-button" onClick={onImport}>
             Import
           </button>
           <button

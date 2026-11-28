@@ -129,16 +129,24 @@ test("F-201 UX-01: the header shows the project switcher, save state, New projec
 }) => {
   await page.goto("./");
   const header = page.getByRole("banner");
-  // F-202: the switcher is a live disclosure button once storage is ready. F-203: New project… is enabled; Import and
-  // Export stay disabled.
+  // F-202: the switcher is a live disclosure button once storage is ready. F-203: New project… is enabled; Export
+  // stays disabled.
   const switcher = header.getByRole("button", { name: "No project" });
   await expect(switcher).toBeEnabled();
   await expect(switcher).toHaveAttribute("aria-expanded", "false");
   await expect(
     header.getByRole("button", { name: "New project…" }),
   ).toBeEnabled();
-  for (const name of ["Import", "Export"])
-    await expect(header.getByRole("button", { name })).toBeDisabled();
+  await expect(header.getByRole("button", { name: "Export" })).toBeDisabled();
+  // F-319: Import opens the New project dialog on its Import route
+  const importButton = header.getByRole("button", { name: "Import" });
+  await expect(importButton).toBeEnabled();
+  await importButton.click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "New project" })
+      .getByRole("radio", { name: "Import" }),
+  ).toBeChecked();
   await expect(header.getByText("Nothing to save")).toBeVisible();
   const select = header.getByRole("combobox", { name: "Nextflow version" });
   const values = await select
