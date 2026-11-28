@@ -8,6 +8,7 @@ import { canvasStore } from "../canvas/canvas-store";
 import { NEXTFLOW_THEME, registerLanguage } from "../code/languages";
 import { problemsToMarkers } from "../code/markers";
 import { monaco } from "../code/monaco";
+import { currentHoverHint } from "./hover-hint";
 import { popupStore } from "./popup-store";
 
 const MARKER_OWNER = "nf-builder-popup";
@@ -93,7 +94,7 @@ export default function DeclarationEditor(
         fixedOverflowWidgets: true,
         minimap: { enabled: false },
         renderLineHighlightOnlyWhenFocus: true,
-        ariaLabel: `Code of ${name}`,
+        ariaLabel: `Code of ${name}. ${currentHoverHint()}`,
         cursorBlinking: reduced ? "solid" : "blink",
         smoothScrolling: !reduced,
         scrollBeyondLastLine: false,

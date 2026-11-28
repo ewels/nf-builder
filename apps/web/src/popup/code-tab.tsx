@@ -5,6 +5,7 @@ import type { JSX } from "react";
 import { Component, lazy, Suspense, useEffect, useState } from "react";
 import { getEngine } from "../engine/engine-client";
 import type { WholeFile } from "./declaration-editor";
+import { currentHoverHint } from "./hover-hint";
 
 const DeclarationEditor = lazy(() => import("./declaration-editor"));
 
@@ -39,15 +40,6 @@ class LoadBoundary extends Component<
       this.props.children
     );
   }
-}
-
-/** The chord that opens Monaco's hover at the cursor, written for the platform (F-317, QA-11). */
-function hoverHint(): string {
-  const apple =
-    typeof navigator !== "undefined" &&
-    /Mac|iPhone|iPad/.test(navigator.platform ?? "");
-  const [k, i] = apple ? ["⌘K", "⌘I"] : ["Ctrl+K", "Ctrl+I"];
-  return `${k} then ${i} shows help for the code at the cursor.`;
 }
 
 export function CodeTab(props: CodeTabProps): JSX.Element {
@@ -109,7 +101,7 @@ export function CodeTab(props: CodeTabProps): JSX.Element {
           </Suspense>
         </LoadBoundary>
       </div>
-      <p className="muted code-tab-hint">{hoverHint()}</p>
+      <p className="muted code-tab-hint">{currentHoverHint()}</p>
       <p role="status" className="code-tab-problem">
         {check === "invalid" ? props.message : null}
       </p>

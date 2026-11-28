@@ -41,7 +41,9 @@ test("F-317 step 2 UX-43: `file` and `Path` in MULTIQC's Code tab, and `flatMap`
   await openCodeTab(page);
   const dialog = popup(page);
   await expect(await hoverWord(page, dialog, "file")).toContainText("file(");
-  await expect(await hoverWord(page, dialog, "Path")).toContainText(/path/i);
+  await expect(await hoverWord(page, dialog, "Path")).toContainText(
+    "A Path is a handle for hierarchical paths",
+  );
   // the first Escape hides the hover, the next closes the unedited popup
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
