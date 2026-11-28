@@ -155,6 +155,7 @@ test("F-601 step 1 FI-02 FI-06 AR-23: set process memory and a withLabel selecto
   await openConfigTab(page, F601_CONFIG);
   await addScope(page, "process");
   const process = configCard(page, "process");
+  await addOption(page, process, "process", "memory");
   const memory = optionField(process, "memory");
   await memory.fill("2.GB");
   await memory.press("Enter");
@@ -166,6 +167,7 @@ test("F-601 step 1 FI-02 FI-06 AR-23: set process memory and a withLabel selecto
   await expect(selector.locator(".config-card-summary")).toHaveText(
     "used by 1 process",
   );
+  await addOption(page, selector, "process", "memory");
   const inner = selector.locator('[data-option="memory"] input');
   await inner.fill("8.GB");
   await inner.press("Enter");
