@@ -9,7 +9,7 @@ Maintainer feedback after MVP testing: in the Hello world template, `greetings =
 
 ## Decision
 
-- **Supersedes** the clause of [ADR 0036](0036-projection-node-keys-and-types.md) "closures and factory arguments never wire" (the rest of ADR 0036 stands) and **amends LA-25**.
+- **Supersedes** the clause of [ADR 0036](0036-projection-node-keys-and-types.md) "closures and factory arguments never wire" (the rest of ADR 0036 stands), **amends LA-24 and LA-25**, and amends AR-10.
 - **Factory arguments:** each argument of a channel factory whose value reads a graph value (`params.x`, a variable bound to a node) gets an input port and edge, as a chain argument does: id is the argument's 1-based position (`1`, `2`, ...), label is the catalogue parameter name (a variadic parameter covers the arguments after it), type null, solid edges carrying the source type. Literal-only arguments stay in the popup and get no port. Connect replaces an existing argument port's argument; a factory with no such argument has no port to connect to, and Disconnect clears the argument, as for chains.
 - **Closure reads:** a chain node gets one input port per `params.x` its operators' closures read (id and label `params.x`, type null) and an indirect edge (`direct: false`, variable `params.x`) from the `params` port, as a code node's closure reads are wired. Closure reads of other variables are not wired, as before (F-108).
 - Node keys, layout keys and the projection's shape do not change; only the ports and edges of factories and chains do.
