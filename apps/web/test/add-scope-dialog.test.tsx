@@ -137,3 +137,45 @@ describe("F-318 add option suggestions", () => {
     expect(out).not.toContain('config-pick-name">version<');
   });
 });
+
+describe("F-318 markdown in the pick lists", () => {
+  it("F-318 FI-03: descriptions render inline code and https links, and no HTML from the catalogue", () => {
+    const wave = node(
+      "docker",
+      "scope",
+      "Controls `docker` runs, see [the docs](https://docs.seqera.io/x). <img src=x onerror=alert(1)> and [bad](javascript:alert(1)).",
+    );
+    const out = renderToStaticMarkup(
+      <AddScopeDialog
+        schema={{ ...schema, scopes: [wave] }}
+        inUse={new Set()}
+        onPick={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    expect(out).toContain("<code>docker</code>");
+    expect(out).toContain(
+      '<a href="https://docs.seqera.io/x" target="_blank" rel="noopener noreferrer">the docs</a>',
+    );
+    expect(out).not.toContain("<img");
+    expect(out).toContain("&lt;img");
+    expect(out).not.toContain('href="javascript');
+    const option = node(
+      "name",
+      "option",
+      "The `name` of it. More.",
+      [],
+      ["manifest", "name"],
+    );
+    const dialog = renderToStaticMarkup(
+      <AddOptionDialog
+        scope={node("manifest", "scope", "M.", [option])}
+        taken={new Set()}
+        onPick={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    expect(dialog).toContain("<code>name</code>");
+    expect(dialog).not.toContain("`name`");
+  });
+});

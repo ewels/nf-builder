@@ -2,7 +2,7 @@ import type { FileTreeRow } from "@nf-builder/engine";
 import { fileTreeRows } from "@nf-builder/engine";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { FilesPanelView } from "../src/files/files-panel";
+import { FilesPanelView, hasRootConfig } from "../src/files/files-panel";
 
 const noop = () => undefined;
 const html = (
@@ -111,5 +111,34 @@ describe("F-210 files panel", () => {
     expect(markup).toContain("file-badge");
     expect(markup).not.toContain("0 parse errors");
     expect(markup).toContain("Not fully parsed");
+  });
+});
+
+describe("F-318 files configuration button", () => {
+  const view = (onOpenConfig?: () => void) =>
+    renderToStaticMarkup(
+      <FilesPanelView
+        status="ready"
+        message={null}
+        projectName="Demo"
+        rows={rows}
+        selected={null}
+        onSelect={noop}
+        onActivate={noop}
+        onOpenConfig={onOpenConfig}
+      />,
+    );
+
+  it("F-318 UX-16 FI-01: Configuration shows above the tree when nextflow.config exists, and not otherwise", () => {
+    const out = view(noop);
+    expect(out).toContain(">Configuration<");
+    expect(out.indexOf(">Configuration<")).toBeLessThan(
+      out.indexOf('role="tree"'),
+    );
+    expect(view()).not.toContain("Configuration");
+    expect(
+      hasRootConfig([{ path: "nextflow.config" }, { path: "main.nf" }]),
+    ).toBe(true);
+    expect(hasRootConfig([{ path: "conf/nextflow.config" }])).toBe(false);
   });
 });
