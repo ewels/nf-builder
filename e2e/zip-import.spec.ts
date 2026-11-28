@@ -12,6 +12,7 @@ import { templateFilesOnDisk } from "./templates.ts";
 import { PREVIEW_URL } from "./urls.ts";
 import {
   chooseZip,
+  closeImportReport,
   corpusDir,
   gitArchiveZip,
   pinnedSha,
@@ -76,6 +77,7 @@ test("F-403 step 1 IO-11 IO-12 QA-30: a GitHub archive zip of rnaseq-nf imports 
   await expect(summary).toContainText("multiqc/nextflow_logo.png");
   await dialog.getByRole("button", { name: "Create" }).click();
   await dialog.waitFor({ state: "hidden" });
+  await closeImportReport(page);
   await page
     .getByRole("banner")
     .getByRole("button", { name: top, exact: true })
@@ -111,6 +113,7 @@ test("F-403 IO-12: removing /data/ from the ignore list before confirming update
   );
   await dialog.getByRole("button", { name: "Create" }).click();
   await dialog.waitFor({ state: "hidden" });
+  await closeImportReport(page);
   const { projects, files } = await stored(page);
   const expected = readProject(dir)
     .filter((f) => f.path !== "multiqc/nextflow_logo.png")
@@ -200,6 +203,7 @@ test(
     );
     await dialog.getByRole("button", { name: "Create" }).click();
     await dialog.waitFor({ state: "hidden" });
+    await closeImportReport(page);
     await page
       .getByRole("banner")
       .getByRole("button", { name: "hello-world-main", exact: true })
