@@ -21,6 +21,7 @@ import { LeftColumn } from "./shell/left-column";
 import { SideColumn } from "./shell/side-column";
 import { StatusBar, type StatusProblems } from "./shell/status-bar";
 import { TabStrip } from "./shell/tab-strip";
+import { ToastRegion } from "./ui/toast";
 import { TabPanel } from "./views/tab-panel";
 import { useViewModeKeys } from "./views/use-view-mode-keys";
 
@@ -137,6 +138,7 @@ export function AppShell(): JSX.Element {
         </SideColumn>
       </div>
       <PopupHost />
+      <ToastRegion />
       <StatusBar
         diagnostics={diagnostics}
         nodes={counts?.nodes ?? null}
