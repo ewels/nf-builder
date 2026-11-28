@@ -8,6 +8,7 @@ import {
   type ProjectStoreDeps,
 } from "../src/project/project-store";
 import { resetPersistenceRequest } from "../src/project/storage-health";
+import { clearToasts, toastStore } from "../src/ui/toast-store";
 import {
   INITIAL_STATUS,
   type ProjectMeta,
@@ -532,6 +533,31 @@ describe("F-404 project store export", () => {
     );
     await f.store.getState().exportProject(false);
     expect(order).toEqual(["flush", "export:false", "download:P.zip:1"]);
+  });
+
+  it("F-319 UX-05: a finished export raises a success toast; a save failure raises an error toast and a save does not", async () => {
+    clearToasts();
+    const f = fixture(ready(), undefined, undefined, {
+      flushEdits: async () => undefined,
+      download: () => undefined,
+    });
+    (f.workspace as unknown as Record<string, unknown>).exportProject = vi.fn(
+      async () => zip,
+    );
+    await f.store.getState().exportProject(false);
+    expect(toastStore.getState().toasts.map((t) => t.text)).toEqual([
+      "Exported P.zip.",
+    ]);
+    clearToasts();
+    await f.store.getState().start();
+    f.push(ready({ save: { status: "saving", error: null } }));
+    f.push(ready({ save: { status: "saved", error: null } }));
+    expect(toastStore.getState().toasts).toEqual([]);
+    f.push(ready({ save: { status: "failed", error: "Disk full." } }));
+    const [t] = toastStore.getState().toasts;
+    expect(t?.tone).toBe("error");
+    expect(t?.text).toBe("Couldn't save the project: Disk full.");
+    clearToasts();
   });
 
   it("F-404: a refused export throws its message and downloads nothing", async () => {

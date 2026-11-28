@@ -91,7 +91,7 @@ export function ToastRegion(): JSX.Element {
             <ToastItem key={t.id} toast={t} />
           ))}
       </div>
-      <div role="alert">
+      <div aria-live="assertive">
         {toasts
           .filter((t) => t.tone === "error")
           .map((t) => (

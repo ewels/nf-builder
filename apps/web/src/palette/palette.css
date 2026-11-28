@@ -149,12 +149,6 @@
   outline-offset: -2px;
 }
 
-.palette-add-status:not(:empty) {
-  padding: 4px 6px;
-  color: var(--color-muted);
-  font-size: 12px;
-}
-
 .palette-item-label {
   overflow: hidden;
   text-overflow: ellipsis;

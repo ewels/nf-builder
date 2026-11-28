@@ -17,6 +17,7 @@ import {
 import type { ImportReport } from "../import/import-report-dialog";
 import { requestPaletteView } from "../palette/use-palette-view";
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
+import { toast } from "../ui/toast-store";
 import {
   INITIAL_STATUS,
   type WorkspaceApi,
@@ -132,7 +133,17 @@ export function createProjectStore(
       newest = status.seq;
       const savedNow =
         get().status.save.status === "saving" && status.save.status === "saved";
+      const failedNow =
+        get().status.save.status !== "failed" &&
+        status.save.status === "failed";
       set({ status });
+      // autosave says nothing when it works (the header does); a failure is an error toast (F-319, UX-05)
+      if (failedNow)
+        toast({
+          text: `Couldn't save the project${status.save.error ? `: ${status.save.error}` : "."}`,
+          tone: "error",
+          key: "save-failed",
+        });
       // a status sent while a project opens can arrive after that open's summary; it must not clear the canvas
       if (status.current === null && status.opening === null)
         deps.canvas.projectGone();
@@ -218,6 +229,12 @@ export function createProjectStore(
         void askPersistence();
         void checkUsage();
         await openAndShow(meta.id);
+        if (request.import !== undefined)
+          toast({
+            text: `Imported ${meta.name}.`,
+            tone: "success",
+            key: "import",
+          });
       },
 
       async open(id) {
@@ -278,6 +295,11 @@ export function createProjectStore(
         const result = await deps.workspace().exportProject({ layout });
         if (!result.ok) throw new Error(result.message);
         (deps.download ?? downloadBytes)(result.bytes, result.fileName);
+        toast({
+          text: `Exported ${result.fileName}.`,
+          tone: "success",
+          key: "export",
+        });
       },
 
       async rename(id, name) {

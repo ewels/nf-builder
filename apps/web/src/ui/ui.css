@@ -66,3 +66,31 @@
     transition: none;
   }
 }
+
+.tooltip-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 1000;
+  padding: var(--space-1) var(--space-2);
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--color-header-text);
+  background: var(--color-header);
+  border-radius: var(--radius-1);
+}
+
+.tooltip[data-side="top"] {
+  bottom: calc(100% + var(--space-1));
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.tooltip[data-side="right"] {
+  left: calc(100% + var(--space-1));
+  top: 50%;
+  transform: translateY(-50%);
+}

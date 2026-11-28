@@ -8,7 +8,7 @@ import { CanvasPlaceholder } from "../project/project-status";
 import { useProjects } from "../project/project-store";
 import { useReadOnly } from "../read-only/read-only-store";
 import { CanvasErrorBoundary } from "./canvas-error-boundary";
-import { useWorkspace } from "./canvas-store";
+import { canvasStore, useWorkspace } from "./canvas-store";
 import { PasteAliasDialog } from "./paste-dialog";
 
 // React Flow is in this chunk only (QA-01, ADR 0003).
@@ -28,7 +28,6 @@ export function CanvasHost(): JSX.Element {
   const pendingPaste = useWorkspace((s) => s.pendingPaste);
   const confirmPaste = useWorkspace((s) => s.confirmPaste);
   const cancelPaste = useWorkspace((s) => s.cancelPaste);
-  const clipboardNotice = useWorkspace((s) => s.clipboardNotice);
   const focus = useWorkspace((s) => s.focusNode);
   const layoutNotice = useWorkspace((s) => s.layoutNotice);
   const readOnly = useReadOnly();
@@ -37,9 +36,8 @@ export function CanvasHost(): JSX.Element {
   const connect = useWorkspace((s) => s.connect);
   const disconnect = useWorkspace((s) => s.disconnect);
   const connectionTargets = useWorkspace((s) => s.connectionTargets);
-  const canvasNotice = useWorkspace((s) => s.canvasNotice);
-  const navigationNotice = useWorkspace((s) => s.navigationNotice);
   const openCallee = useWorkspace((s) => s.openCallee);
+  const setViewport = useWorkspace((s) => s.setViewport);
   const diagnostics = useProblems((s) => s.diagnostics);
   const diagnosedAt = useProblems((s) => s.revision);
   const shownRevision = content.status === "ready" ? content.revision : null;
@@ -75,6 +73,11 @@ export function CanvasHost(): JSX.Element {
             onPortLabelsChange={setPortLabels}
             selected={selected}
             focus={focus}
+            // read once, at mount: later pans only write, so the host doesn't re-render on each
+            viewport={canvasStore.getState().viewports.get(activeTab ?? "")}
+            onViewportChange={(v, user) =>
+              setViewport(activeTab ?? "", v, user)
+            }
             onSelect={(id) => void select(id)}
             selection={selection}
             onSelectNodes={(ids) => void selectNodes(ids)}
@@ -90,13 +93,9 @@ export function CanvasHost(): JSX.Element {
                 : (node, opener) =>
                     void openPopup({ tab: activeTab ?? "", node, opener })
             }
-            notices={[
-              layoutNotice,
-              content.notice,
-              canvasNotice,
-              navigationNotice,
-              clipboardNotice?.startsWith("Couldn't") ? clipboardNotice : null,
-            ].filter((m): m is string => m !== null)}
+            notices={[layoutNotice, content.notice].filter(
+              (m): m is string => m !== null,
+            )}
             onMove={(moves) => void moveNodes(moves)}
             onPlace={(placement) =>
               void placeNodes(
@@ -116,9 +115,6 @@ export function CanvasHost(): JSX.Element {
   return (
     <div className="canvas-area">
       {body}
-      <p role="status" className="visually-hidden" data-clipboard-notice>
-        {clipboardNotice}
-      </p>
       {pendingPaste === null ? null : (
         <PasteAliasDialog
           aliases={pendingPaste.aliases}

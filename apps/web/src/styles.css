@@ -420,6 +420,12 @@ html.is-resizing body * {
   gap: var(--space-1);
 }
 
+/* the error colour is never the only signal: the glyph and the count stay (QA-12); 7.5:1 on the status bar (QA-13) */
+.status-link[data-severity="error"] {
+  color: var(--color-error);
+  font-weight: 600;
+}
+
 .status-item svg {
   color: var(--color-ok);
 }

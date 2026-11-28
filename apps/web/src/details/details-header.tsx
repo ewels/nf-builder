@@ -1,7 +1,7 @@
 import { popupTarget } from "@nf-builder/engine";
 import { type JSX, useMemo } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
-import { openPopup, usePopup } from "../popup/popup-store";
+import { openPopup } from "../popup/popup-store";
 import { useReadOnly } from "../read-only/read-only-store";
 
 /** What the Edit button does: `reason` is null when it opens the popup, else why it can't (UX-32, F-303). */
@@ -70,7 +70,6 @@ export function DetailsHeader(): JSX.Element {
   const content = useWorkspace((s) => s.content);
   const tab = useWorkspace((s) => s.activeTab);
   const readOnly = useReadOnly();
-  const refusal = usePopup((s) => s.refusal);
   const edit = useMemo((): EditAction | undefined => {
     if (selected === null || tab === null || content.status !== "ready")
       return undefined;
@@ -106,9 +105,6 @@ export function DetailsHeader(): JSX.Element {
         readOnly={readOnly}
         edit={edit}
       />
-      <p role="status" className="popup-notice">
-        {refusal}
-      </p>
     </>
   );
 }

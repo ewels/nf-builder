@@ -1,31 +1,25 @@
 // Adding a palette item to the canvas, and what to tell the user about it (F-301, UX-15, QA-11). The message is shared,
-// so a drop on the canvas and a key press on a palette item reach the same live region.
+// so a drop on the canvas and a key press on a palette item reach the same toast.
 import { type Point, paletteAction } from "@nf-builder/engine";
-import { useStore } from "zustand";
-import { createStore } from "zustand/vanilla";
 import { canvasStore } from "../canvas/canvas-store";
+import { flashPlugin } from "../canvas/plugin-strip";
 import { filesStore } from "../files/files-store";
 import { pluginStore } from "../registry/plugin-store";
 import { REGISTRY_PLUGIN_KEY } from "../registry/registry-lists";
 import { registryStore } from "../registry/registry-store";
+import { toast } from "../ui/toast-store";
 
 interface AddedItem {
   readonly key: string;
   readonly label?: string;
 }
 
-const messages = createStore<{ message: string | null }>()(() => ({
-  message: null,
-}));
-// the same text again is a change a screen reader announces only when it differs, so a trailing no-break space alternates
-const say = (message: string): void =>
-  messages.setState((s) => ({
-    message: s.message === message ? `${message}\u00A0` : message,
-  }));
-
-/** What the live region says now. */
-export const paletteAddMessage = (): string | null =>
-  messages.getState().message;
+// what an add did is a toast; the same key replaces the last one, which is announced again (F-319, UX-15, QA-11)
+const say = (
+  text: string,
+  tone: "success" | "error" = "success",
+  action?: { label: string; run(): void },
+): string => toast({ text, tone, key: "palette-add", action });
 
 /** Adds a registry plugin to `nextflow.config` at the snapshot's release, and says so (F-505, IO-33, UX-15, QA-11). */
 export async function addRegistryPlugin(id: string): Promise<void> {
@@ -35,7 +29,10 @@ export async function addRegistryPlugin(id: string): Promise<void> {
       ? registry.index.plugins.find((p) => p.id === id)
       : undefined;
   if (listed === undefined) {
-    say(`Couldn't add ${id}: the registry isn't loaded. Nothing was changed.`);
+    say(
+      `Couldn't add ${id}: the registry isn't loaded. Nothing was changed.`,
+      "error",
+    );
     return;
   }
   if (pluginStore.getState().declared.some((p) => p.id === id)) {
@@ -45,11 +42,16 @@ export async function addRegistryPlugin(id: string): Promise<void> {
   const outcome = await canvasStore
     .getState()
     .addPlugin({ id, version: listed.version });
-  say(
-    outcome.ok
-      ? `Added plugin ${id}@${outcome.version} to nextflow.config.`
-      : outcome.message,
-  );
+  if (!outcome.ok) {
+    say(outcome.message, "error");
+    return;
+  }
+  // no tab switch: the toast offers the config, and the plugin's chip stands out on the canvas (UX-15, ADR 0065)
+  flashPlugin(id);
+  say(`Added plugin ${id}@${outcome.version} to nextflow.config.`, "success", {
+    label: "Open configuration",
+    run: () => void canvasStore.getState().openFile("nextflow.config"),
+  });
 }
 
 /** Adds `item` to the active workflow tab with its centre at `at` (a flow point), or lets the layout place it. */
@@ -62,7 +64,10 @@ export async function paletteAdd(
     return;
   }
   if (paletteAction(item) === null) {
-    say(`${item.label ?? item.key} can't be added from the palette yet.`);
+    say(
+      `${item.label ?? item.key} can't be added from the palette yet.`,
+      "error",
+    );
     return;
   }
   const state = canvasStore.getState();
@@ -73,7 +78,7 @@ export async function paletteAdd(
     at,
   });
   if (!outcome.ok) {
-    say(outcome.message);
+    say(outcome.message, "error");
     return;
   }
   filesStore.getState().reveal(outcome.path);
@@ -82,12 +87,6 @@ export async function paletteAdd(
   say(`Added ${item.key} ${outcome.name} to ${where}.`);
 }
 
-export function usePaletteAdd(): {
-  add: typeof paletteAdd;
-  message: string | null;
-} {
-  return {
-    add: paletteAdd,
-    message: useStore(messages, (s) => s.message),
-  };
+export function usePaletteAdd(): { add: typeof paletteAdd } {
+  return { add: paletteAdd };
 }

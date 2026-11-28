@@ -9,21 +9,19 @@ import { clearToasts, toast, toastStore } from "../src/ui/toast-store";
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
+const mounted: (() => void)[] = [];
+
 function mount() {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   act(() => root.render(<ToastRegion />));
-  return {
-    host,
-    unmount: () => {
-      act(() => root.unmount());
-      host.remove();
-    },
-  };
+  mounted.push(() => act(() => root.unmount()));
+  return { host };
 }
 
 afterEach(() => {
+  for (const unmount of mounted.splice(0)) unmount();
   act(() => clearToasts());
   document.body.replaceChildren();
 });
@@ -41,7 +39,7 @@ describe("F-319 toast region", () => {
     expect(regions[0]?.getAttribute("aria-live")).toBe("polite");
     expect(regions[0]?.textContent).toContain("One");
     expect(regions[0]?.textContent).toContain("Two");
-    const alert = host.querySelector('[role="alert"]');
+    const alert = host.querySelector('[aria-live="assertive"]');
     expect(alert?.textContent).toContain("Bad");
   });
 
