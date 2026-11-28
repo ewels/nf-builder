@@ -68,6 +68,12 @@ export const NON_FETCHED_URLS: readonly NonFetchedUrl[] = [
       "Documentation links kept in the palette data (palette.json `docs`); and the config editor's docs links (F-601); the app does not fetch them",
   },
   {
+    match: "prefix",
+    url: "https://github.com/",
+    reason:
+      "Links the user opens in a new tab: the nf-docs link beside Publish docs in the New project dialog, and, from an import error, Open on GitHub (the repository they typed) and Report a problem (the project's issues page, no project data in it, IO-40, F-319, UX-61); never fetched",
+  },
+  {
     match: "exact",
     url: "https://code.visualstudio.com/docs/editor/codebasics#_multicursor-modifier",
     reason:

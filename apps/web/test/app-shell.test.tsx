@@ -30,12 +30,14 @@ describe("@nf-builder/web", () => {
     ]);
     expect(html.indexOf("</header>")).toBeLessThan(html.indexOf("<aside"));
   });
-  it("UX-01 LA-02: the header has the project switcher, save state, Templates, Import and Export, and a Nextflow version selector listing exactly the engine's installed packs", () => {
+  it("UX-01 LA-02: the header has the project switcher, save state, New project…, Import and Export, and a Nextflow version selector listing exactly the engine's installed packs", () => {
     const html = renderToStaticMarkup(<AppShell />);
     const header = /<header[\s\S]*<\/header>/.exec(html)?.[0] ?? "";
     expect(header).toContain("No project");
     expect(header).toMatch(/<p[^>]*role="status"[^>]*>Nothing to save<\/p>/);
-    expect(header).toMatch(/<button(?![^>]*disabled)[^>]*>Templates<\/button>/);
+    expect(header).toMatch(
+      /<button(?![^>]*disabled)[^>]*>New project…<\/button>/,
+    );
     // Export is disabled with no project (F-404); Import stays disabled until F-406
     for (const name of ["Import", "Export"])
       expect(header).toMatch(
@@ -49,8 +51,8 @@ describe("@nf-builder/web", () => {
     expect(options.length).toBeGreaterThan(0);
   });
 
-  it("F-203 UX-01: Templates is enabled and opens the dialog on From a template", () => {
-    const onTemplates = vi.fn();
+  it("F-203 F-319 UX-01: New project… is enabled and opens the dialog on its last route", () => {
+    const onNewProject = vi.fn();
     const tree = AppHeader({
       languageVersions: ["26.10"],
       projectControls: null,
@@ -58,7 +60,7 @@ describe("@nf-builder/web", () => {
       saveFailed: null,
       storageWarning: null,
       storageNote: false,
-      onTemplates,
+      onNewProject,
       onExport: () => undefined,
       canExport: false,
     });
@@ -71,7 +73,7 @@ describe("@nf-builder/web", () => {
       if (typeof node !== "object" || node === null) return;
       const props = (node as { props?: Record<string, unknown> }).props;
       if (!props) return;
-      if (props.children === "Templates")
+      if (props.children === "New project…")
         found.push(props as { onClick?: () => void });
       walk(props.children);
     };
@@ -79,7 +81,7 @@ describe("@nf-builder/web", () => {
     expect(found).toHaveLength(1);
     expect(found[0]?.disabled).toBeFalsy();
     found[0]?.onClick?.();
-    expect(onTemplates).toHaveBeenCalledTimes(1);
+    expect(onNewProject).toHaveBeenCalledTimes(1);
   });
 
   it("UX-02: each side column has a vertical separator with its value, limits and aria-controls naming the column", () => {
@@ -203,7 +205,7 @@ describe("@nf-builder/web", () => {
 });
 
 describe("F-703 shell", () => {
-  it("F-703 UX-04 UX-01: the read-only header shows the app name, project switcher and save state, with no Templates, Import, Export or version selector", () => {
+  it("F-703 UX-04 UX-01: the read-only header shows the app name, project switcher and save state, with no New project…, Import, Export or version selector", () => {
     const html = renderToStaticMarkup(
       AppHeader({
         languageVersions: ["26.10"],
@@ -212,7 +214,7 @@ describe("F-703 shell", () => {
         saveFailed: null,
         storageWarning: null,
         storageNote: false,
-        onTemplates: () => undefined,
+        onNewProject: () => undefined,
         onExport: () => undefined,
         canExport: false,
         readOnly: true,
@@ -221,7 +223,7 @@ describe("F-703 shell", () => {
     expect(html).toContain("nf-builder");
     expect(html).toContain("switcher");
     expect(html).toContain("Saved");
-    for (const gone of ["Templates", "Import", "Export", "Nextflow version"])
+    for (const gone of ["New project", "Import", "Export", "Nextflow version"])
       expect(html).not.toContain(gone);
     expect(html).not.toContain("header-actions");
   });
@@ -255,7 +257,7 @@ describe("F-404 header Export", () => {
     saveFailed: null,
     storageWarning: null,
     storageNote: false,
-    onTemplates: () => undefined,
+    onNewProject: () => undefined,
   };
   it("F-404 UX-62: Export is disabled with no project and enabled with one; read-only renders no Export (ADR 0056)", () => {
     const off = renderToStaticMarkup(

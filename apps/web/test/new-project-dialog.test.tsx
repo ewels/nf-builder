@@ -103,6 +103,20 @@ const dialog = (
     />,
   );
 
+describe("F-319 Publish docs", () => {
+  it("F-319 UX-60: Publish docs has its description, a link to nf-docs and says it takes effect later; the Import route hides it", () => {
+    const html = dialog();
+    expect(html).toContain(
+      "Adds docs/usage.md, docs/output.md and a GitHub Actions workflow that builds documentation with nf-docs and publishes it to GitHub Pages.",
+    );
+    expect(html).toMatch(/<a[^>]*href="https:\/\/github.com\/ewels\/nf-docs"/);
+    expect(html).toContain("Takes effect in a later version");
+    expect(dialog({ initialRoute: "import" })).not.toContain(
+      "Takes effect in a later version",
+    );
+  });
+});
+
 describe("F-203 new project dialog", () => {
   it("F-203 UX-60 LA-01: name (Untitled project), a version select of installed packs only, and the Start blank and From a template routes", () => {
     const html = dialog();
@@ -191,7 +205,8 @@ describe("F-203 new project dialog", () => {
     const described = [...html.matchAll(/aria-describedby="([^"]+)"/g)].map(
       (m) => m[1],
     );
-    expect(described).toHaveLength(2);
+    // the two templates and the Publish docs checkbox (F-319)
+    expect(described).toHaveLength(3);
     for (const id of described) expect(html).toMatch(new RegExp(`id="${id}"`));
     expect(html).not.toContain("tabindex");
   });

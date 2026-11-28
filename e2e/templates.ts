@@ -63,7 +63,10 @@ export async function openNewProjectDialog(
   root: Page | FrameLocator,
 ): Promise<Locator> {
   await switcher(root).click();
-  await root.getByRole("button", { name: "New project…" }).click();
+  await root
+    .locator(".project-panel")
+    .getByRole("button", { name: "New project…" })
+    .click();
   const dialog = newProjectDialog(root);
   await dialog.waitFor();
   return dialog;

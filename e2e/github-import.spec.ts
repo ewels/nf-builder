@@ -162,7 +162,10 @@ test.describe("F-401", () => {
     await report.waitFor({ state: "hidden" });
     // the report repository: one parse failure, a typed process, a file that isn't text
     await switcher(page).click();
-    await page.getByRole("button", { name: "New project…" }).click();
+    await page
+      .locator(".project-panel")
+      .getByRole("button", { name: "New project…" })
+      .click();
     await page.getByRole("button", { name: "Cancel" }).click();
     const dialog = await importFromGithub(page, "ewels/report-demo", "");
     await dialog.waitFor({ state: "hidden" });

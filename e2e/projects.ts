@@ -38,7 +38,10 @@ export async function createProjectInUi(
   name: string,
 ): Promise<void> {
   await switcher(page).click();
-  await page.getByRole("button", { name: "New project…" }).click();
+  await page
+    .locator(".project-panel")
+    .getByRole("button", { name: "New project…" })
+    .click();
   const dialog = page.getByRole("dialog", { name: "New project" });
   await dialog.getByLabel("Name").fill(name);
   await dialog.getByRole("radio", { name: "Start blank" }).check();

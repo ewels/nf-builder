@@ -42,6 +42,8 @@ export type ProjectDialog =
 
 interface ProjectUiState {
   readonly dialog: ProjectDialog | null;
+  /** The route the New project dialog was last on, for the header and the switcher to open it on again (F-319, UX-01). */
+  readonly newRoute: NewProjectRoute;
   /** The element that had focus when the dialog was requested; focus returns to it on close (QA-10, WCAG 2.4.3). */
   readonly opener: HTMLElement | null;
   readonly status: WorkspaceStatus;
@@ -65,6 +67,8 @@ interface ProjectActions {
   start(): Promise<void>;
   create(request: NewProjectRequest): Promise<void>;
   showDialog(dialog: ProjectDialog): void;
+  /** The New project dialog moved to this route. */
+  setNewRoute(route: NewProjectRoute): void;
   closeDialog(): void;
   open(id: string): Promise<void>;
   rename(id: string, name: string): Promise<void>;
@@ -163,6 +167,7 @@ export function createProjectStore(
 
     return {
       dialog: null,
+      newRoute: "blank",
       opener: null,
       status: INITIAL_STATUS,
       storageWarning: null,
@@ -204,11 +209,16 @@ export function createProjectStore(
           typeof document === "undefined" ? null : document.activeElement;
         set({
           dialog,
+          newRoute: dialog.kind === "new" ? dialog.route : get().newRoute,
           opener:
             typeof HTMLElement !== "undefined" && active instanceof HTMLElement
               ? active
               : null,
         });
+      },
+
+      setNewRoute(route) {
+        set({ newRoute: route });
       },
 
       closeDialog() {

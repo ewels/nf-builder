@@ -124,17 +124,19 @@ test("F-201 step 1 UX-02 UX-70: Enter on a separator collapses its column and mo
   ).toHaveAttribute("aria-expanded", "true");
 });
 
-test("F-201 UX-01: the header shows the project switcher, save state, Templates, Import, Export and a Nextflow version selector listing the installed packs", async ({
+test("F-201 UX-01: the header shows the project switcher, save state, New project…, Import, Export and a Nextflow version selector listing the installed packs", async ({
   page,
 }) => {
   await page.goto("./");
   const header = page.getByRole("banner");
-  // F-202: the switcher is a live disclosure button once storage is ready. F-203: Templates is enabled; Import and
+  // F-202: the switcher is a live disclosure button once storage is ready. F-203: New project… is enabled; Import and
   // Export stay disabled.
   const switcher = header.getByRole("button", { name: "No project" });
   await expect(switcher).toBeEnabled();
   await expect(switcher).toHaveAttribute("aria-expanded", "false");
-  await expect(header.getByRole("button", { name: "Templates" })).toBeEnabled();
+  await expect(
+    header.getByRole("button", { name: "New project…" }),
+  ).toBeEnabled();
   for (const name of ["Import", "Export"])
     await expect(header.getByRole("button", { name })).toBeDisabled();
   await expect(header.getByText("Nothing to save")).toBeVisible();

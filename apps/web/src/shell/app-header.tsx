@@ -16,13 +16,13 @@ interface AppHeaderProps {
   readonly storageWarning: StorageUsage | null;
   /** True when the browser refused persistent storage. */
   readonly storageNote: boolean;
-  /** Opens the New project dialog on From a template (UX-60). */
-  readonly onTemplates: () => void;
+  /** Opens the New project dialog on its last route (UX-01, UX-60). */
+  readonly onNewProject: () => void;
   /** Opens the Export dialog (F-404, UX-62). */
   readonly onExport: () => void;
   /** A project is open (F-404). */
   readonly canExport: boolean;
-  /** Below 1024 px (F-703, UX-04): no Templates, Import, Export or version selector. */
+  /** Below 1024 px (F-703, UX-04): no New project…, Import, Export or version selector. */
   readonly readOnly?: boolean;
 }
 
@@ -33,7 +33,7 @@ export function AppHeader({
   saveFailed,
   storageWarning,
   storageNote,
-  onTemplates,
+  onNewProject,
   onExport,
   canExport,
   readOnly = false,
@@ -56,8 +56,12 @@ export function AppHeader({
       {storageNote ? <PersistenceNote framed={isFramed()} /> : null}
       {readOnly ? null : (
         <div className="header-actions">
-          <button type="button" className="header-button" onClick={onTemplates}>
-            Templates
+          <button
+            type="button"
+            className="header-button"
+            onClick={onNewProject}
+          >
+            New project…
           </button>
           <button type="button" className="header-button" disabled>
             Import

@@ -126,6 +126,8 @@ export interface NewProjectDialogProps {
   readonly projects: readonly ProjectMeta[];
   readonly currentId: string | null;
   readonly initialRoute: NewProjectRoute;
+  /** The route chosen in the dialog, remembered for the next time it opens (F-319, UX-01). */
+  readonly onRouteChange?: (route: NewProjectRoute) => void;
   /** The Import route's source when the dialog opens; Zip file when not given. */
   readonly initialSource?: ImportSource;
   /** The zip import hook (`useZipImport`): its stage is discarded when the dialog closes. */
@@ -194,6 +196,7 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
       github.reset();
     }
     setRoute(next);
+    props.onRouteChange?.(next);
   };
   const chooseSource = (next: ImportSource) => {
     if (next === "github") zipView.reset();
@@ -376,14 +379,32 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
           </fieldset>
         ) : null}
         {route === "import" ? null : (
-          <label className="dialog-choice">
+          <div className="dialog-choice">
             <input
               type="checkbox"
+              id={`${ids}-docs`}
               checked={publishDocs}
               onChange={(event) => setPublishDocs(event.target.checked)}
+              aria-describedby={`${ids}-docs-description`}
             />
-            <span>Publish docs to GitHub Pages</span>
-          </label>
+            <label htmlFor={`${ids}-docs`}>Publish docs to GitHub Pages</label>
+            <span
+              className="muted dialog-description"
+              id={`${ids}-docs-description`}
+            >
+              Adds docs/usage.md, docs/output.md and a GitHub Actions workflow
+              that builds documentation with nf-docs and publishes it to GitHub
+              Pages.{" "}
+              <a
+                href="https://github.com/ewels/nf-docs"
+                target="_blank"
+                rel="noreferrer"
+              >
+                About nf-docs
+              </a>
+              . Takes effect in a later version.
+            </span>
+          </div>
         )}
         <section className="dialog-projects" aria-labelledby={projectsId}>
           <h3 id={projectsId}>Projects in this browser</h3>

@@ -311,6 +311,18 @@ describe("F-202 project store", () => {
     expect(f.store.getState().dialog).toBeNull();
   });
 
+  it("F-319 UX-01 UX-60: the New project dialog remembers its last route for the header and the switcher", () => {
+    const f = fixture(ready());
+    const { showDialog, setNewRoute } = f.store.getState();
+    expect(f.store.getState().newRoute).toBe("blank");
+    showDialog({ kind: "new", route: "import" });
+    expect(f.store.getState().newRoute).toBe("import");
+    setNewRoute("template");
+    expect(f.store.getState().newRoute).toBe("template");
+    showDialog({ kind: "rename" });
+    expect(f.store.getState().newRoute).toBe("template");
+  });
+
   it("F-202 IO-03: create requests persistence and checks the quota; each saved push and each delete checks it again", async () => {
     const persist = vi.fn(async () => true);
     let fraction = 0.5;

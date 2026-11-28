@@ -64,7 +64,9 @@ test("F-703 UX-04: at 390 px the app starts read-only with the note and without 
   await expect(palette(page)).toHaveCount(0);
   await expect(page.locator('[role="separator"]')).toHaveCount(0);
   await expect(page.getByLabel("Nextflow version")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Templates" })).toHaveCount(0);
+  await expect(
+    page.getByRole("banner").getByRole("button", { name: "New project…" }),
+  ).toHaveCount(0);
   await expect(details(page)).toBeVisible();
   await switcher(page).click();
   await expect(page.getByText("No projects in this browser.")).toBeVisible();
@@ -158,7 +160,10 @@ test("F-703 UX-04: entering read-only closes an open dialog and leaves only the 
   page,
 }) => {
   await openStoredCanvas(page, "Dialog project");
-  await page.getByRole("button", { name: "Templates" }).click();
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: "New project…" })
+    .click();
   const dialog = page.getByRole("dialog", { name: "New project" });
   await expect(dialog).toBeVisible();
   await resize(page, PHONE);

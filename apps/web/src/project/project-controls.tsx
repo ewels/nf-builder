@@ -31,6 +31,8 @@ export function ProjectControls(): JSX.Element {
   const remove = useProjects((s) => s.remove);
   const exportProject = useProjects((s) => s.exportProject);
   const showDialog = useProjects((s) => s.showDialog);
+  const newRoute = useProjects((s) => s.newRoute);
+  const setNewRoute = useProjects((s) => s.setNewRoute);
   const closeDialog = useProjects((s) => s.closeDialog);
   // a dialog's own unmount can't restore focus, so put it back on the element that opened it once the dialog has gone
   // (WCAG 2.4.3). The store recorded that element when the dialog was requested, before the dialog took focus; if it has
@@ -53,7 +55,7 @@ export function ProjectControls(): JSX.Element {
         readOnly={readOnly}
         disabled={status.storage !== "ready"}
         onOpen={(id) => void open(id).catch(() => undefined)} // the status carries `openError`
-        onNew={() => showDialog({ kind: "new", route: "blank" })}
+        onNew={() => showDialog({ kind: "new", route: newRoute })}
         onRename={() => showDialog({ kind: "rename" })}
         onDelete={() => showDialog({ kind: "delete" })}
       />
@@ -67,6 +69,7 @@ export function ProjectControls(): JSX.Element {
           projects={status.projects}
           currentId={current?.id ?? null}
           initialRoute={dialog.route}
+          onRouteChange={setNewRoute}
           onCreate={create}
           onOpen={open}
           onClose={closeDialog}
