@@ -1,14 +1,14 @@
-// The Import report (F-401, UX-61): what a GitHub import brought in, what it left out, what the parser kept as text and how
+// The Import report (F-401, F-319, UX-61): what a GitHub or zip import brought in, what it left out, what the parser kept as text and how
 // much of the code uses legacy syntax. Session-only; presentational (AR-31).
 import { legacyShare, type ProjectReport } from "@nf-builder/engine";
 import { formatCount, type SkipGroup } from "@nf-builder/sources";
 import { type JSX, useEffect, useId, useRef } from "react";
 import { showModalOnce } from "../project/project-dialogs";
-import type { GithubSource } from "../workspace/types";
+import type { ProjectSource } from "../workspace/types";
 import { plural, SkippedList } from "./import-summary";
 
 export interface ImportReport {
-  readonly source: GithubSource;
+  readonly source: ProjectSource;
   readonly projectName: string;
   readonly imported: number;
   readonly skipped: readonly SkipGroup[];
@@ -74,7 +74,11 @@ export function ImportReportDialog(props: {
       onClose={props.onClose}
     >
       <h2 id={titleId}>Import report</h2>
-      <p>{`Imported ${source.repo} at ${source.ref ?? "the default branch"} (${source.sha.slice(0, 7)}) as ${report.projectName}`}</p>
+      <p>
+        {source.kind === "github"
+          ? `Imported ${source.repo} at ${source.ref ?? "the default branch"} (${source.sha.slice(0, 7)}) as ${report.projectName}`
+          : `Imported ${source.name} as ${report.projectName}`}
+      </p>
       <h3>Files</h3>
       <p>{`${formatCount(report.imported)} imported, ${formatCount(skipped)} skipped`}</p>
       <SkippedList groups={report.skipped} />

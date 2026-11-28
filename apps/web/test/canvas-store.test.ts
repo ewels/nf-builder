@@ -19,6 +19,11 @@ import {
   fileTabFor,
   tabFor,
 } from "../src/canvas/canvas-store";
+import { toastStore } from "../src/ui/toast-store";
+
+/** The text of the newest toast (F-319): what used to be a notice in the store. */
+const lastToast = (): string | undefined =>
+  toastStore.getState().toasts.at(-1)?.text.trim();
 
 const range = {
   start: 0,
@@ -1462,6 +1467,31 @@ describe("F-209 history", () => {
     expect(calls.length).toBeGreaterThan(0);
   });
 
+  it("F-319 UX-27: a viewport is kept per tab for the session, and cleared when a tab closes and when a project opens or closes", async () => {
+    const wf = [ref("main.nf", null)];
+    const store = createCanvasStore(() => fake(wf).engine);
+    await store.getState().open(request);
+    await store.getState().openFile("a.txt");
+    store.getState().setViewport("main.nf#", { x: 10, y: 20, zoom: 0.5 }, true);
+    store.getState().setViewport("file:a.txt", { x: 1, y: 2, zoom: 1 }, false);
+    expect(store.getState().viewports.get("main.nf#")).toEqual({
+      x: 10,
+      y: 20,
+      zoom: 0.5,
+      user: true,
+    });
+    // switching away and back keeps it
+    await store.getState().selectTab("file:a.txt");
+    await store.getState().selectTab("main.nf#");
+    expect(store.getState().viewports.get("main.nf#")?.zoom).toBe(0.5);
+    await store.getState().closeTab("file:a.txt");
+    expect(store.getState().viewports.has("file:a.txt")).toBe(false);
+    expect(store.getState().viewports.has("main.nf#")).toBe(true);
+    store.getState().projectGone();
+    await store.getState().open(request);
+    expect(store.getState().viewports.size).toBe(0);
+  });
+
   it("F-601 UX-20: openFile opens a .config file once as a config tab in Form mode, and other files as file tabs", async () => {
     const wf = [ref("main.nf", null)];
     const { engine, calls } = fake(wf);
@@ -2142,20 +2172,15 @@ describe("F-302 connect and disconnect", () => {
     expect(applied.map((a) => a.revision)).toEqual([1, 2]);
   });
 
-  it("F-302 UX-25: a refused connect sets canvasNotice with the engine message; the next change clears it", async () => {
+  it("F-302 UX-25 F-319: a refused connect or disconnect raises an error toast with the engine message", async () => {
     const { engine } = wiring({ refuse: "A can't feed B." });
     const store = createCanvasStore(() => engine);
     await store.getState().open(request);
     expect((await store.getState().connect(from, to)).ok).toBe(false);
-    expect(store.getState().canvasNotice).toBe(
-      "Couldn't connect: A can't feed B.",
-    );
+    expect(lastToast()).toBe("Couldn't connect: A can't feed B.");
+    expect(toastStore.getState().toasts.at(-1)?.tone).toBe("error");
     await store.getState().disconnect(to);
-    expect(store.getState().canvasNotice).toBe(
-      "Couldn't disconnect: A can't feed B.",
-    );
-    await store.getState().changed(changeAt(5, wf) as never);
-    expect(store.getState().canvasNotice).toBeNull();
+    expect(lastToast()).toBe("Couldn't disconnect: A can't feed B.");
   });
 
   it("F-302: connectionTargets drops a result for an older session or revision", async () => {
@@ -2461,7 +2486,7 @@ describe("F-307 workflow tabs", () => {
     expect(trailOf(plain, "lib.nf#ALIGN")).toEqual([]);
   });
 
-  it("F-307 UX-50: a refused openCallee sets navigationNotice and opens nothing; the next load clears it", async () => {
+  it("F-307 UX-50 F-319: a refused openCallee raises a toast and opens nothing", async () => {
     const store = createCanvasStore(() =>
       navigating(all, { p: "P is a process." }),
     );
@@ -2470,10 +2495,8 @@ describe("F-307 workflow tabs", () => {
       ok: false,
       message: "P is a process.",
     });
-    expect(store.getState().navigationNotice).toBe("P is a process.");
+    expect(lastToast()).toBe("P is a process.");
     expect(store.getState().tabs.map((t) => t.id)).toEqual(["main.nf#"]);
-    await store.getState().selectTab("main.nf#");
-    expect(store.getState().navigationNotice).toBeNull();
   });
 
   it("F-307 F-209: a rename keeps the tab's trail and renames crumbs; a deleted ancestor's crumb is dropped", async () => {

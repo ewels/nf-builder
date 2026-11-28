@@ -278,3 +278,38 @@
   color: var(--color-text);
   font-size: 12px;
 }
+
+.plugin-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  font-size: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.plugin-strip-title {
+  color: var(--color-muted);
+}
+
+.plugin-chip {
+  font: inherit;
+  cursor: pointer;
+  color: var(--color-text);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 0 var(--space-2);
+}
+
+.plugin-chip:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* the plugin just added: an outline, not an animation, so reduced motion needs nothing */
+.plugin-chip[data-new] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}

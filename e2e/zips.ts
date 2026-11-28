@@ -12,7 +12,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { FrameLocator, Locator, Page } from "@playwright/test";
+import {
+  expect,
+  type FrameLocator,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { zipSync } from "fflate";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { openNewProjectDialog } from "./templates.ts";
@@ -85,7 +90,7 @@ export function writeZip(
   writeFileSync(out, zipSync(entries, { level }));
 }
 
-/** The Import route of the New project dialog with `path` chosen; waits for the summary or the alert. */
+/** The Import route of the New project dialog with `path` chosen and Review pressed; waits for the summary or the alert. */
 export async function chooseZip(
   root: Page | FrameLocator,
   path: string,
@@ -94,9 +99,24 @@ export async function chooseZip(
   await dialog.getByRole("radio", { name: "Import" }).check();
   await dialog.getByRole("radio", { name: "Zip file" }).check();
   await dialog.getByLabel("Zip file to import").setInputFiles(path);
-  await dialog
-    .getByRole("heading", { name: "Import summary" })
-    .or(dialog.getByRole("alert"))
-    .waitFor({ timeout: 30_000 });
+  const ready = dialog.getByText(/^Ready to review /);
+  await ready.or(dialog.getByRole("alert")).waitFor({ timeout: 30_000 });
+  if (await ready.isVisible()) {
+    await dialog.getByRole("button", { name: "Review" }).click();
+    await dialog
+      .getByRole("heading", { name: "Import summary" })
+      .or(dialog.getByRole("alert"))
+      .waitFor({ timeout: 30_000 });
+  }
   return dialog;
+}
+
+/** A zip import ends with the import report (UX-61): asserts it is shown, then closes it so the page can be used. */
+export async function closeImportReport(
+  page: Page | FrameLocator,
+): Promise<void> {
+  const report = page.getByRole("dialog", { name: "Import report" });
+  await expect(report).toBeVisible();
+  await report.getByRole("button", { name: "Close" }).click();
+  await expect(report).toBeHidden();
 }

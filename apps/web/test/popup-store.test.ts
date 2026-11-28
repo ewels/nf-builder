@@ -11,6 +11,7 @@ import { EMPTY_HISTORY } from "@nf-builder/engine";
 import { describe, expect, it } from "vitest";
 import { createCanvasStore } from "../src/canvas/canvas-store";
 import { canApply, createPopupStore } from "../src/popup/popup-store";
+import { toastStore } from "../src/ui/toast-store";
 
 const range = {
   start: 0,
@@ -401,7 +402,9 @@ describe("F-303 popup store", () => {
       .getState()
       .openPopup({ tab: "main.nf#", node: NODE, opener: null });
     expect(popup.getState().status).toBe("closed");
-    expect(popup.getState().refusal).toBe("GREET has code that doesn't parse.");
+    expect(toastStore.getState().toasts.at(-1)?.text).toBe(
+      "GREET has code that doesn't parse.",
+    );
   });
 });
 

@@ -8,6 +8,7 @@ import { closePopup } from "./popup/popup-store";
 import { closeProjectDialog, startProjects } from "./project/project-store";
 import { readOnlyStore } from "./read-only/read-only-store";
 import { registryStore } from "./registry/registry-store";
+import { toast } from "./ui/toast-store";
 import "./styles.css";
 
 const root = document.getElementById("root");
@@ -41,6 +42,9 @@ Object.defineProperty(window, "nfBuilderRegistry", {
       registryStore.getState().reload(options),
   }),
 });
+
+// Test hook (F-319): raises a toast, to check one shows above an open modal dialog. Same rationale.
+Object.defineProperty(window, "nfBuilderToast", { get: () => toast });
 
 // Below 1024 px the app is read-only (F-703, UX-04): pending code edits are sent first, then edits are refused.
 readOnlyStore.getState().start({

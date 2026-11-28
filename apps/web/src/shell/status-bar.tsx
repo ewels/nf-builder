@@ -84,6 +84,7 @@ function ProblemCounters({
           `${formatCount(counts.errors, "error", "errors")}, ${formatCount(counts.warnings, "warning", "warnings")}`,
         )}
         data-count={counts.problems}
+        data-severity={counts.errors > 0 ? "error" : undefined}
       >
         <ProblemsGlyph counts={counts} />
         {formatCount(counts.problems, "problem", "problems", "No problems")}

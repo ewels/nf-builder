@@ -103,6 +103,20 @@ const dialog = (
     />,
   );
 
+describe("F-319 Publish docs", () => {
+  it("F-319 UX-60: Publish docs has its description, a link to nf-docs and says it takes effect later; the Import route hides it", () => {
+    const html = dialog();
+    expect(html).toContain(
+      "Adds docs/usage.md, docs/output.md and a GitHub Actions workflow that builds documentation with nf-docs and publishes it to GitHub Pages.",
+    );
+    expect(html).toMatch(/<a[^>]*href="https:\/\/github.com\/ewels\/nf-docs"/);
+    expect(html).toContain("Takes effect in a later version");
+    expect(dialog({ initialRoute: "import" })).not.toContain(
+      "Takes effect in a later version",
+    );
+  });
+});
+
 describe("F-203 new project dialog", () => {
   it("F-203 UX-60 LA-01: name (Untitled project), a version select of installed packs only, and the Start blank and From a template routes", () => {
     const html = dialog();
@@ -191,7 +205,8 @@ describe("F-203 new project dialog", () => {
     const described = [...html.matchAll(/aria-describedby="([^"]+)"/g)].map(
       (m) => m[1],
     );
-    expect(described).toHaveLength(2);
+    // the two templates and the Publish docs checkbox (F-319)
+    expect(described).toHaveLength(3);
     for (const id of described) expect(html).toMatch(new RegExp(`id="${id}"`));
     expect(html).not.toContain("tabindex");
   });
@@ -324,12 +339,15 @@ describe("F-203 new project dialog", () => {
   });
 
   it("F-403 IO-12 UX-61 QA-10: a staged zip shows files and size, the removed folder, skipped groups and the labelled ignore list; a refusal is an alert", () => {
-    const html = dialog({ initialRoute: "import" }, readyZip());
+    const html = dialog(
+      { initialRoute: "import", initialStep: "review" },
+      readyZip(),
+    );
     expect(html).toContain("Import summary");
     expect(html).toContain("22 files, 31 kB");
     expect(html).toContain("Removed the top-level folder rnaseq-nf-main/.");
     expect(html).toContain("Skipped files (13)");
-    expect(html).toContain("Binary or non-UTF-8 files");
+    expect(html).toContain("aren&#x27;t imported yet");
     expect(html).toContain("multiqc/nextflow_logo.png");
     expect(html).toMatch(/<textarea[^>]*>data\/\n?<\/textarea>/);
     const labelled = /<label[^>]*for="([^"]+)"[^>]*>Ignore list<\/label>/.exec(
@@ -339,10 +357,13 @@ describe("F-203 new project dialog", () => {
     expect(html).toMatch(new RegExp(`<textarea[^>]*id="${labelled}"`));
     expect(html).toContain("One pattern per line, as in .gitignore.");
     expect(
-      dialog({ initialRoute: "import" }, readyZip({ files: 1 })),
+      dialog(
+        { initialRoute: "import", initialStep: "review" },
+        readyZip({ files: 1 }),
+      ),
     ).toContain("1 file, 31 kB");
     const problem = dialog(
-      { initialRoute: "import" },
+      { initialRoute: "import", initialStep: "review" },
       readyZip({
         ignoreProblems: [{ line: 2, text: "!x", message: "Not supported." }],
       }),
@@ -385,11 +406,13 @@ describe("F-203 new project dialog", () => {
       publishDocs: true,
       zip,
     });
-    expect(newProjectRequest(form(readyZip()), null)).toEqual({
+    const ready = readyZip();
+    expect(newProjectRequest(form(ready), null)).toEqual({
       name: "RNA",
       languageVersion: "26.10",
       publishDocs: false,
       import: { id: "stage-1", ignore: "data/\n" },
+      importSummary: ready.status === "ready" ? ready.summary : undefined,
     });
     expect(newProjectRequest(form(EMPTY_ZIP), null)).toEqual({
       error: "Choose a zip file to import.",
@@ -447,7 +470,7 @@ describe("F-203 new project dialog", () => {
       .mockImplementation(() => undefined);
     try {
       const html = dialog(
-        { initialRoute: "import" },
+        { initialRoute: "import", initialStep: "review" },
         readyZip({
           skipped: [
             {
@@ -464,6 +487,16 @@ describe("F-203 new project dialog", () => {
     } finally {
       error.mockRestore();
     }
+  });
+});
+
+describe("F-319 import steps", () => {
+  it("F-319 UX-61: the Import route starts on Source with a Review button, and shows no summary yet", () => {
+    const html = dialog({ initialRoute: "import" }, readyZip());
+    expect(html).toContain(">Review</button>");
+    expect(html).not.toContain("Import summary");
+    expect(html).not.toContain(">Back</button>");
+    expect(html).toContain("Zip file to import");
   });
 });
 
@@ -497,7 +530,7 @@ describe("F-401 new project dialog, GitHub source", () => {
     expect(githubProjectName("nonsense")).toBeNull();
   });
 
-  it("F-401 UX-61: a reviewed repository shows the summary and an Import button with the file count", () => {
+  it("F-401 UX-61: a reviewed repository shows the summary on the Review step, with Back and Create", () => {
     const summary = {
       source: "nf-core/fetchngs",
       stripped: null,
@@ -510,6 +543,7 @@ describe("F-401 new project dialog, GitHub source", () => {
     const html = dialog({
       initialRoute: "import",
       initialSource: "github",
+      initialStep: "review",
       useGithubImport: () =>
         githubView({
           repo: "nf-core/fetchngs",
@@ -522,6 +556,7 @@ describe("F-401 new project dialog, GitHub source", () => {
         }),
     });
     expect(html).toContain("155 files, 2.3 MB");
-    expect(html).toContain(">Import 155 files</button>");
+    expect(html).toContain(">Create</button>");
+    expect(html).toContain(">Back</button>");
   });
 });

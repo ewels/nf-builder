@@ -9,7 +9,7 @@ import { historyStatus } from "./history.ts";
 import { addStatus } from "./palette-add.ts";
 import { engineDiagnostics } from "./problems.ts";
 import { createProjectInUi, readFile, switcher } from "./projects.ts";
-import { chooseZip, writeZip } from "./zips.ts";
+import { chooseZip, closeImportReport, writeZip } from "./zips.ts";
 
 /** The oracle case the blank template plus the nf-schema plugin must equal (CI lints it). */
 const CASE = join(REPO_ROOT, "tools/oracle/cases/f505-plugin");
@@ -121,6 +121,7 @@ test("F-505 IO-33 AR-23: a project with no nextflow.config gets one with the plu
   await dialog.getByLabel("Name").fill("plugin-no-config");
   await dialog.getByRole("button", { name: "Create" }).click();
   await dialog.waitFor({ state: "hidden" });
+  await closeImportReport(page);
   await canvasReady(page);
   await layoutSettled(page);
   expect(await readFile(page, "nextflow.config")).toBeNull();

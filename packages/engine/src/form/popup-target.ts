@@ -16,10 +16,13 @@ const unavailable = (reason: string): PopupTarget => ({
   reason,
 });
 
+/** Short enough for a tooltip and a toast (F-319): "Params nodes have no Configure form yet." */
+const noForm = (kind: string): string =>
+  `${kind.charAt(0).toUpperCase()}${kind.slice(1)} nodes have no Configure form yet.`;
+
 /** The popup a node opens: Configure for a call of a modelled typed process, else nothing, with the reason why. */
 export function popupTarget(node: GraphNode): PopupTarget {
-  if (node.kind !== "call")
-    return unavailable(`Configure isn't available for ${node.kind} nodes yet.`);
+  if (node.kind !== "call") return unavailable(noForm(node.kind));
   const { callee } = node;
   if (callee.status === "unresolved" || callee.path === null)
     return unavailable(`${callee.name} isn't found in the project.`);
@@ -34,7 +37,5 @@ export function popupTarget(node: GraphNode): PopupTarget {
     );
   if (callee.kind === "process" && callee.typed === true)
     return { kind: "typedProcess", path: callee.path, name: callee.name };
-  return unavailable(
-    `Configure isn't available for ${callee.kind ?? "unknown"} nodes yet.`,
-  );
+  return unavailable(noForm(callee.kind ?? "unknown"));
 }

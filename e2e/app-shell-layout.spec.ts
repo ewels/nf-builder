@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { SMOKE_TAG, VISUAL_TAG } from "./browsers.ts";
 import { watchForCspViolations } from "./csp.ts";
+import { createProjectInUi, switcher } from "./projects.ts";
 
 const BASELINE = "app-shell-default.png";
 
@@ -124,19 +125,29 @@ test("F-201 step 1 UX-02 UX-70: Enter on a separator collapses its column and mo
   ).toHaveAttribute("aria-expanded", "true");
 });
 
-test("F-201 UX-01: the header shows the project switcher, save state, Templates, Import, Export and a Nextflow version selector listing the installed packs", async ({
+test("F-201 UX-01: the header shows the project switcher, save state, New project…, Import, Export and a Nextflow version selector listing the installed packs", async ({
   page,
 }) => {
   await page.goto("./");
   const header = page.getByRole("banner");
-  // F-202: the switcher is a live disclosure button once storage is ready. F-203: Templates is enabled; Import and
-  // Export stay disabled.
+  // F-202: the switcher is a live disclosure button once storage is ready. F-203: New project… is enabled; Export
+  // stays disabled.
   const switcher = header.getByRole("button", { name: "No project" });
   await expect(switcher).toBeEnabled();
   await expect(switcher).toHaveAttribute("aria-expanded", "false");
-  await expect(header.getByRole("button", { name: "Templates" })).toBeEnabled();
-  for (const name of ["Import", "Export"])
-    await expect(header.getByRole("button", { name })).toBeDisabled();
+  await expect(
+    header.getByRole("button", { name: "New project…" }),
+  ).toBeEnabled();
+  await expect(header.getByRole("button", { name: "Export" })).toBeDisabled();
+  // F-319: Import opens the New project dialog on its Import route
+  const importButton = header.getByRole("button", { name: "Import" });
+  await expect(importButton).toBeEnabled();
+  await importButton.click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "New project" })
+      .getByRole("radio", { name: "Import" }),
+  ).toBeChecked();
   await expect(header.getByText("Nothing to save")).toBeVisible();
   const select = header.getByRole("combobox", { name: "Nextflow version" });
   const values = await select
@@ -168,6 +179,9 @@ test("F-201 UX-02: the centre column shows a tab strip above the canvas area", a
   page,
 }) => {
   await page.goto("./");
+  // with no project the centre shows the welcome screen (F-319); the strip belongs to an open project
+  await expect(switcher(page)).toBeEnabled();
+  await createProjectInUi(page, "Strip");
   const strip = centre(page).locator(".tab-strip");
   await expect(strip).toBeVisible();
   const s = await strip.boundingBox();

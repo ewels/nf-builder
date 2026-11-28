@@ -20,9 +20,9 @@ const PALETTE_ADDS_CASE = join(
 const palettePanel = (page: Page): Locator =>
   page.getByRole("tabpanel", { name: "Components" });
 
-/** The live region that says what an add did. */
+/** The toast that says what an add did (F-319). */
 export const addStatus = (page: Page): Locator =>
-  palettePanel(page).locator(".palette-add-status");
+  page.locator("[data-toast] .toast-text").last();
 
 export const paletteItem = (page: Page, label: string): Locator =>
   palettePanel(page).getByRole("button", { name: label, exact: true });

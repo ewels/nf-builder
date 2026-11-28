@@ -133,7 +133,10 @@ test("F-208 UX-70 QA-11: G, S and C do nothing while the New project dialog is o
   await canvasReady(page);
   await expect(mode(page)).toHaveAttribute("data-view-mode", "graph");
   await switcher(page).click();
-  await page.getByRole("button", { name: "New project…" }).click();
+  await page
+    .locator(".project-panel")
+    .getByRole("button", { name: "New project…" })
+    .click();
   const dialog = page.getByRole("dialog", { name: "New project" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).focus();

@@ -111,7 +111,10 @@ test("F-203 UX-60 UX-70 QA-11: the dialog works by keyboard alone; Escape cancel
   await expect(switcher(page)).toBeEnabled();
   await switcher(page).focus();
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "New project…" }).focus();
+  await page
+    .locator(".project-panel")
+    .getByRole("button", { name: "New project…" })
+    .focus();
   await page.keyboard.press("Enter");
   const dialog = newProjectDialog(page);
   await expect(dialog).toBeVisible();
@@ -128,7 +131,10 @@ test("F-203 UX-60 UX-70 QA-11: the dialog works by keyboard alone; Escape cancel
   await expect(switcher(page)).toBeFocused();
 
   await switcher(page).click();
-  await page.getByRole("button", { name: "New project…" }).click();
+  await page
+    .locator(".project-panel")
+    .getByRole("button", { name: "New project…" })
+    .click();
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -179,24 +185,30 @@ test("F-203 UX-60: an empty name shows an error and creates nothing", async ({
   expect(db.stores.projects?.records ?? []).toHaveLength(0);
 });
 
-test("F-203 UX-01 UX-60: the header's Templates button opens the dialog on From a template", async ({
+test("F-203 F-319 UX-01 UX-60: the header's New project… button opens the dialog on its last route", async ({
   page,
 }) => {
   await page.goto("./");
   await expect(switcher(page)).toBeEnabled();
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "Templates" })
-    .click();
+  const header = page.getByRole("banner").getByRole("button", {
+    name: "New project…",
+  });
+  await header.click();
   const dialog = newProjectDialog(page);
-  await expect(dialog).toBeVisible();
   await expect(
-    dialog.getByRole("radio", { name: "From a template" }),
+    dialog.getByRole("radio", { name: "Start blank" }),
   ).toBeChecked();
+  await dialog.getByRole("radio", { name: "From a template" }).check();
   await expect(
     dialog.getByRole("radio", { name: "Hello world" }),
   ).toBeChecked();
   await expect(dialog.getByText("Samplesheet to MultiQC")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await header.click();
+  await expect(
+    dialog.getByRole("radio", { name: "From a template" }),
+  ).toBeChecked();
 });
 
 test("F-203 QA-30: creating from each template raises no CSP violation or console error", async ({
@@ -214,14 +226,14 @@ test("F-203 QA-30: creating from each template raises no CSP violation or consol
   expect(watch.consoleErrors).toEqual([]);
 });
 
-test("F-203 QA-10 UX-01: Escape on the dialog opened from the header's Templates button returns focus to it", async ({
+test("F-203 QA-10 UX-01: Escape on the dialog opened from the header's New project… button returns focus to it", async ({
   page,
 }) => {
   await page.goto("./");
   await expect(switcher(page)).toBeEnabled();
   const templates = page
     .getByRole("banner")
-    .getByRole("button", { name: "Templates" });
+    .getByRole("button", { name: "New project…" });
   await templates.focus();
   await page.keyboard.press("Enter");
   const dialog = newProjectDialog(page);
