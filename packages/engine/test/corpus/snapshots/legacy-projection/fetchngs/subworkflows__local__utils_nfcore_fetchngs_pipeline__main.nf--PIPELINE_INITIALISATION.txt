@@ -75,6 +75,8 @@ subworkflows/local/utils_nfcore_fetchngs_pipeline/main.nf#PIPELINE_INITIALISATIO
   in ena_metadata_fields (ena_metadata_fields): -
     <- subworkflows/local/utils_nfcore_fetchngs_pipeline/main.nf#PIPELINE_INITIALISATION/:take:ena_metadata_fields[out] ? via ena_metadata_fields indirect
 subworkflows/local/utils_nfcore_fetchngs_pipeline/main.nf#PIPELINE_INITIALISATION/channel.fromList@1 factory "channel.fromList" factory=channel.fromList @129:14
+  in 1 (values): -
+    <- subworkflows/local/utils_nfcore_fetchngs_pipeline/main.nf#PIPELINE_INITIALISATION/:take:input[out] ? via input indirect
   out out (out): Channel<?>
 subworkflows/local/utils_nfcore_fetchngs_pipeline/main.nf#PIPELINE_INITIALISATION/ch_ids chain ".unique" steps=unique @129:14
   in in (in): -

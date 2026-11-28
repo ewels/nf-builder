@@ -161,6 +161,8 @@ main.nf#NFCORE_RNASEQ/.map@1 chain ".map" steps=map @125:9
     <- main.nf#NFCORE_RNASEQ/PREPARE_GENOME_REFERENCES@1[fasta_fai] ? via PREPARE_GENOME_REFERENCES.out.fasta_fai
   out out (out): ?
 main.nf#NFCORE_RNASEQ/ch_samplesheet factory "channel.value" factory=channel.value @134:22
+  in 1 (value): -
+    <- main.nf#NFCORE_RNASEQ/:params[input] ? via params.input indirect
   out out (out): Value<Path>
 main.nf#NFCORE_RNASEQ/qc_tools code "def qc_tools = defineQcTools(params)" @135:5
   out qc_tools (qc_tools): -

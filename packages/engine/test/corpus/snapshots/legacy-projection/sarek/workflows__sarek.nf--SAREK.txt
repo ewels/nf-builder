@@ -1082,12 +1082,16 @@ workflows/sarek.nf#SAREK/ch_multiqc_files~4 chain ".mix" steps=mix @619:24
 workflows/sarek.nf#SAREK/summary_params code "def summary_params = paramsSummaryMap(workflow, parameters_…" @621:5
   out summary_params (summary_params): -
 workflows/sarek.nf#SAREK/workflow_summary factory "channel.value" factory=channel.value @622:28
+  in 1 (value): -
+    <- workflows/sarek.nf#SAREK/summary_params[summary_params] ? via summary_params indirect
   out out (out): Value<?>
 workflows/sarek.nf#SAREK/multiqc_custom_methods_description code "def multiqc_custom_methods_description = params.multiqc_met…" @623:5
   in params.multiqc_methods_description (params.multiqc_methods_description): -
     <- workflows/sarek.nf#SAREK/:params[multiqc_methods_description] ? via params.multiqc_methods_description indirect
   out multiqc_custom_methods_description (multiqc_custom_methods_description): -
 workflows/sarek.nf#SAREK/methods_description factory "channel.value" factory=channel.value @624:31
+  in 1 (value): -
+    <- workflows/sarek.nf#SAREK/multiqc_custom_methods_description[multiqc_custom_methods_description] ? via multiqc_custom_methods_description indirect
   out out (out): Value<?>
 workflows/sarek.nf#SAREK/ch_multiqc_files~5 chain ".mix" steps=mix @626:24
   in in (in): -
@@ -1104,6 +1108,10 @@ workflows/sarek.nf#SAREK/ch_multiqc_files~6 chain ".mix" steps=mix @627:24
 workflows/sarek.nf#SAREK/.flatten@1 chain ".flatten.collect.map.filter" steps=flatten,collect,map,filter @630:9
   in in (in): -
     <- workflows/sarek.nf#SAREK/ch_multiqc_files~6[out] Channel<?> via ch_multiqc_files
+  in params.multiqc_config (params.multiqc_config): -
+    <- workflows/sarek.nf#SAREK/:params[multiqc_config] ? via params.multiqc_config indirect
+  in params.multiqc_logo (params.multiqc_logo): -
+    <- workflows/sarek.nf#SAREK/:params[multiqc_logo] ? via params.multiqc_logo indirect
   out out (out): ?
 workflows/sarek.nf#SAREK/MULTIQC@1 call "MULTIQC" callee=MULTIQC:process:modelled:legacy @629:5
   in $1 (tuple(meta, multiqc_files, multiqc_config, multiqc_logo, replace_names, sample_names)): Tuple
