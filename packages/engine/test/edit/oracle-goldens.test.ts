@@ -294,18 +294,7 @@ const goldens = {
   // F-303 point 5: the rename and the move of its folder, as the popup applies them
   // F-318 step 1: string and file values, one output, and a string topic, as the Configure form writes them
   "f303-configure-start -> f318-value-modes": {
-    start: {
-      ...tree("f303-configure-start"),
-      "main.nf": `nextflow.enable.types = true
-
-include { GREET } from './modules/local/greet/main.nf'
-
-workflow {
-    greet = GREET('world')
-    greet.view()
-}
-`,
-    },
+    start: "f303-configure-start",
     expected: "f318-value-modes",
     steps: [
       update("modules/local/greet/main.nf", "GREET", (form) => ({
@@ -313,7 +302,7 @@ workflow {
         directives: [
           ...[
             "container:quay.io/biocontainers/fastqc:0.12.1--hdfd78af_0",
-            "publishDir:results",
+            "label:small",
             "tag:it's greeting",
           ].map((d): TypedProcessForm["directives"][number] => ({
             origin: null,
@@ -326,15 +315,12 @@ workflow {
           })),
         ],
         // the process's one output becomes a file pattern, so it keeps a single output
-        outputs: [
-          {
-            origin: null,
-            name: "html",
-            type: "Path",
-            mode: "file",
-            value: "*.html",
-          },
-        ],
+        outputs: form.outputs.map((o) => ({
+          ...o,
+          name: "html",
+          mode: "file",
+          value: "*.html",
+        })),
         topics: [
           {
             origin: null,
@@ -344,7 +330,33 @@ workflow {
             topic: "words",
           },
         ],
-        stub: '"""\ntouch report.html\n"""',
+        script: {
+          ...form.script,
+          text: '"""\necho \'Hello ${name}\' > greeting.html\n"""',
+        },
+        stub: '"""\ntouch greeting.html\n"""',
+      })),
+    ],
+  },
+  // F-318 step 1: a files output, typed Set<Path> by the engine from the plain Path the form holds
+  "f318-value-modes -> f318-files-output": {
+    start: "f318-value-modes",
+    expected: "f318-files-output",
+    steps: [
+      update("modules/local/greet/main.nf", "GREET", (form) => ({
+        ...form,
+        outputs: form.outputs.map((o) => ({
+          ...o,
+          name: "archives",
+          type: "Path",
+          mode: "files",
+          value: "*.{html,zip}",
+        })),
+        script: {
+          ...form.script,
+          text: '"""\necho \'Hello ${name}\' > greeting.html\ntouch greeting.zip\n"""',
+        },
+        stub: '"""\ntouch greeting.html greeting.zip\n"""',
       })),
     ],
   },

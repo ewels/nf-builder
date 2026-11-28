@@ -549,6 +549,13 @@ cases:
       - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
     lint: { expect: ok, clean: true }
     run: { expect: ok }
+  - id: f318-files-output
+    about: The f318-value-modes tree with its output changed to files('*.{html,zip}') typed Set<Path>, and the script and stub creating both files. Lints clean.
+    spec: [F-318, UX-41, UX-44, AR-31]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
   # F-304: the Code tab of the edit popup: Format's input, and the end-to-end edit.
   - id: f304-format-start
     about: A typed entry workflow that calls a process written with irregular indentation and spacing; the process file is the start of the Code tab's Format step and also a printer input.

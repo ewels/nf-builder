@@ -165,11 +165,7 @@ export type {
 } from "./files/types";
 export { formChanged } from "./form/form-diff";
 export { type PopupTarget, popupTarget } from "./form/popup-target";
-export {
-  stringHint,
-  switchMode,
-  valueSource,
-} from "./form/value-mode";
+export { retypeOutput, stringHint, switchMode } from "./form/value-mode";
 export {
   EMPTY_HISTORY,
   type HistoryLimits,

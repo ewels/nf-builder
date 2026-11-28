@@ -84,23 +84,13 @@ export function callParts(
 
 /** The `value >> 'topic'` parts of a topic statement; null for anything else. */
 export function emitParts(
-  file: ScriptSourceFile,
   statement: ExpressionStatement,
-): { value: string; topic: string; left: Expression } | null {
+): { topic: string; left: Expression } | null {
   const e = statement.expression;
   if (e.kind !== "Binary" || e.operator !== ">>" || e.right.kind !== "String")
     return null;
-  return { value: slice(file, e.left), topic: e.right.value, left: e.left };
+  return { topic: e.right.value, left: e.left };
 }
-
-/** A read value as the output row's `mode` and `value`. */
-const mode = (read: {
-  mode: ValueMode;
-  text: string;
-}): { mode: ValueMode; value: string } => ({
-  mode: read.mode,
-  value: read.text,
-});
 
 const noQuestion = (text: string): string => text.replace(/\?$/, "");
 
@@ -156,39 +146,33 @@ export function processForm(
       return parts ? [{ origin, directive: parts.name, args: parts.args }] : [];
     },
   );
-  const outputModes: readonly ValueMode[] = [
-    "string",
-    "file",
-    "files",
-    "expression",
-  ];
   const outputs = (process.outputs?.items ?? []).map(
-    (item, origin): OutputRow =>
-      item.kind === "NamedOutput"
-        ? {
-            origin,
-            name: item.name.name,
-            type: item.type ? slice(file, item.type) : "",
-            ...(item.value
-              ? mode(readValueMode(item.value, file, outputModes))
-              : { mode: "expression", value: "" }),
-          }
-        : {
-            origin,
-            name: "",
-            type: "",
-            ...mode(readValueMode(item.expression, file, outputModes)),
-          },
+    (item, origin): OutputRow => {
+      if (item.kind === "NamedOutput") {
+        const read = item.value
+          ? readValueMode(item.value, file, true)
+          : { mode: "expression" as const, text: "" };
+        return {
+          origin,
+          name: item.name.name,
+          type: item.type ? slice(file, item.type) : "",
+          mode: read.mode,
+          value: read.text,
+        };
+      }
+      const read = readValueMode(item.expression, file, true);
+      return { origin, name: "", type: "", mode: read.mode, value: read.text };
+    },
   );
   const topics = (process.topics?.items ?? []).map(
     (statement, origin): TopicRow => {
-      const parts = emitParts(file, statement);
+      const parts = emitParts(statement);
       if (!parts) return { origin, kind: "code", text: slice(file, statement) };
-      const value = readValueMode(parts.left, file, ["string", "expression"]);
+      const value = readValueMode(parts.left, file, false);
       return {
         origin,
         kind: "emit",
-        mode: value.mode as "string" | "expression",
+        mode: value.mode,
         value: value.text,
         topic: parts.topic,
       };
@@ -203,12 +187,12 @@ export function processForm(
       const value =
         parts.only === null
           ? { mode: "expression" as const, text: parts.args }
-          : readValueMode(parts.only, file, ["string", "expression"]);
+          : readValueMode(parts.only, file, false);
       return {
         origin,
         kind: "named",
         name: parts.name,
-        mode: value.mode as "string" | "expression",
+        mode: value.mode,
         args: value.mode === "expression" ? parts.args : value.text,
         deprecated: entry?.deprecated ?? false,
         known: entry !== undefined,

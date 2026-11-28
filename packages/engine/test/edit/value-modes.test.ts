@@ -74,7 +74,7 @@ describe("F-318 UpdateDeclaration value modes", () => {
     expect(state.model.diagnostics()).toEqual([]);
   });
 
-  it("F-318 UX-41: an output *.html in file mode writes file('*.html'); files and a string topic too", async () => {
+  it("F-318 UX-41: an output *.html in file mode writes file('*.html'), with a string topic", async () => {
     const state = await stateFor({ "p.nf": SOURCE });
     const form = formOf(state);
     const r = accepted(
@@ -82,20 +82,12 @@ describe("F-318 UpdateDeclaration value modes", () => {
       update({
         ...form,
         outputs: [
-          ...form.outputs,
           {
             origin: null,
             name: "html",
             type: "Path",
             mode: "file",
             value: "*.html",
-          },
-          {
-            origin: null,
-            name: "all",
-            type: "Path",
-            mode: "files",
-            value: "*.{html,zip}",
           },
         ],
         topics: [
@@ -111,8 +103,32 @@ describe("F-318 UpdateDeclaration value modes", () => {
     );
     const text = r.files[0]?.text ?? "";
     expect(text).toContain("html: Path = file('*.html')");
-    expect(text).toContain("all: Path = files('*.{html,zip}')");
     expect(text).toContain("'hello' >> 'versions'");
+    commit(state, r);
+    expect(state.model.diagnostics()).toEqual([]);
+  });
+
+  it("F-318 AR-31 UX-41: an output switched to files mode with the type Path is written Set<Path>", async () => {
+    const state = await stateFor({ "p.nf": SOURCE });
+    const form = formOf(state);
+    const r = accepted(
+      state,
+      update({
+        ...form,
+        outputs: [
+          {
+            origin: null,
+            name: "all",
+            type: "Path",
+            mode: "files",
+            value: "*.{html,zip}",
+          },
+        ],
+      }),
+    );
+    expect(r.files[0]?.text).toContain(
+      "all: Set<Path> = files('*.{html,zip}')",
+    );
     commit(state, r);
     expect(state.model.diagnostics()).toEqual([]);
   });

@@ -2,7 +2,12 @@ import type { ScriptSourceFile, TypedProcess } from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
 import { createEditState } from "../../src/edit/apply";
 import { processForm } from "../../src/form/read-process";
-import { stringHint, switchMode, valueSource } from "../../src/form/value-mode";
+import {
+  retypeOutput,
+  stringHint,
+  switchMode,
+  valueSource,
+} from "../../src/form/value-mode";
 import { version } from "../edit/helpers";
 
 const SOURCE = `nextflow.enable.types = true
@@ -108,5 +113,21 @@ describe("F-318 value modes", () => {
     expect(stringHint("${id}.txt")).toMatch(/Switch to Expression/);
     expect(stringHint("cost $")).toBeNull();
     expect(stringHint("plain.txt")).toBeNull();
+  });
+
+  it("F-318 UX-41: an escape other than \\n \\r \\t \\\\ \\' keeps the text as written", () => {
+    expect(
+      switchMode({ mode: "expression", text: "'a\\qb'" }, "string"),
+    ).toEqual({ mode: "string", text: "'a\\qb'" });
+    expect(
+      switchMode({ mode: "expression", text: "'it\\'s\\t'" }, "string"),
+    ).toEqual({ mode: "string", text: "it's\t" });
+  });
+
+  it("F-318 AR-31: retypeOutput moves Path and Set<Path> with the files mode only", () => {
+    expect(retypeOutput("Path", "file", "files")).toBe("Set<Path>");
+    expect(retypeOutput("Set<Path>", "files", "file")).toBe("Path");
+    expect(retypeOutput("Path", "file", "expression")).toBe("Path");
+    expect(retypeOutput("String", "file", "files")).toBe("String");
   });
 });

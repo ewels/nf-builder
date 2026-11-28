@@ -25,19 +25,31 @@ export function valueSource(mode: ValueMode, text: string): string {
 const plainString = (e: Expression | undefined): string | null =>
   e?.kind === "String" && (e.quote === "'" || e.quote === '"') ? e.value : null;
 
+type ReadValue = { mode: ValueMode; text: string };
+
 /**
- * The mode a value reads as, among `allowed`: one plain string literal is `string`, `file('…')` and `files('…')` of a
- * plain string are `file` and `files` (outputs only), anything else is `expression` with its source text.
+ * The mode a value reads as: one plain string literal is `string`, `file('…')` and `files('…')` of a plain string are
+ * `file` and `files` when `withFiles` (outputs only), anything else is `expression` with its source text.
  */
 export function readValueMode(
   expr: Expression,
   file: ScriptSourceFile,
-  allowed: readonly ValueMode[],
-): { mode: ValueMode; text: string } {
+  withFiles: false,
+): { mode: "string" | "expression"; text: string };
+export function readValueMode(
+  expr: Expression,
+  file: ScriptSourceFile,
+  withFiles: true,
+): ReadValue;
+export function readValueMode(
+  expr: Expression,
+  file: ScriptSourceFile,
+  withFiles: boolean,
+): ReadValue {
   const literal = plainString(expr);
-  if (literal !== null && allowed.includes("string"))
-    return { mode: "string", text: literal };
+  if (literal !== null) return { mode: "string", text: literal };
   if (
+    withFiles &&
     expr.kind === "MethodCall" &&
     expr.receiver === null &&
     expr.method.kind === "Identifier" &&
@@ -46,9 +58,8 @@ export function readValueMode(
     expr.closures.length === 0 &&
     expr.args.length === 1
   ) {
-    const mode = expr.method.name;
     const inner = plainString(expr.args[0] as Expression);
-    if (inner !== null && allowed.includes(mode)) return { mode, text: inner };
+    if (inner !== null) return { mode: expr.method.name, text: inner };
   }
   return {
     mode: "expression",
@@ -56,7 +67,14 @@ export function readValueMode(
   };
 }
 
-const UNESCAPES: Record<string, string> = { n: "\n", r: "\r", t: "\t" };
+/** The escapes a plain literal may hold; any other makes the text stay as written. */
+const UNESCAPES: Record<string, string> = {
+  n: "\n",
+  r: "\r",
+  t: "\t",
+  "\\": "\\",
+  "'": "'",
+};
 
 /** The content of a plain one-line string literal written as `text`, else null. */
 function literalContent(text: string): string | null {
@@ -72,17 +90,18 @@ function literalContent(text: string): string | null {
     if (c === "\\") {
       const next = body[++i];
       if (next === undefined) return null;
-      out += UNESCAPES[next] ?? next;
+      const unescaped = UNESCAPES[next];
+      if (unescaped === undefined) return null;
+      out += unescaped;
     } else out += c;
   }
   return out;
 }
 
-/** `file('…')` or `files('…')` of a plain string written as `text`: the mode and content, else null. */
-function fileContent(text: string): { mode: ValueMode; text: string } | null {
-  const m = /^(files?)\(([\s\S]*)\)$/.exec(text.trim());
-  const inner = m ? literalContent(m[2] as string) : null;
-  return m && inner !== null ? { mode: m[1] as ValueMode, text: inner } : null;
+/** The content of `file('…')` or `files('…')` of a plain string written as `text`, else null. */
+function fileContent(text: string): string | null {
+  const m = /^files?\(([\s\S]*)\)$/.exec(text.trim());
+  return m ? literalContent(m[1] as string) : null;
 }
 
 /** The value after a mode switch, keeping the text: a literal becomes its source, and a plain literal is unquoted. */
@@ -95,7 +114,7 @@ export function switchMode(
     return { mode: to, text: valueSource(from.mode, from.text) };
   if (from.mode !== "expression") return { mode: to, text: from.text };
   const call = fileContent(from.text);
-  if (call !== null && to !== "string") return { mode: to, text: call.text };
+  if (call !== null && to !== "string") return { mode: to, text: call };
   return { mode: to, text: literalContent(from.text) ?? from.text };
 }
 
@@ -104,4 +123,15 @@ export function stringHint(text: string): string | null {
   return /\$\{|\$[A-Za-z_]/.test(text)
     ? "Written as plain text: $ isn't replaced. Switch to Expression to insert a value."
     : null;
+}
+
+/** `files(...)` gives a set of paths: the type follows when it was the plain Path (or Set<Path>) of the other mode. */
+export function retypeOutput(
+  type: string,
+  from: ValueMode,
+  to: ValueMode,
+): string {
+  if (to === "files" && from !== "files" && type === "Path") return "Set<Path>";
+  if (from === "files" && to !== "files" && type === "Set<Path>") return "Path";
+  return type;
 }

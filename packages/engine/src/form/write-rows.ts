@@ -10,7 +10,7 @@ import type {
   TopicRow,
   TypedProcessForm,
 } from "@nf-builder/lang-core";
-import { quote, valueSource } from "./value-mode";
+import { quote, retypeOutput, valueSource } from "./value-mode";
 
 type Rows = {
   readonly directives: readonly DirectiveRow[];
@@ -84,9 +84,11 @@ const rowText = {
   stage: (r: StageRow) => `${r.directive} ${r.args}`,
   outputs: (r: OutputRow) => {
     const value = valueSource(r.mode, r.value);
+    // `files(...)` gives a set: a plain Path type follows the mode
+    const type = retypeOutput(r.type, "file", r.mode);
     return r.name === ""
       ? value
-      : `${r.name}${r.type === "" ? "" : `: ${r.type}`} = ${value}`;
+      : `${r.name}${type === "" ? "" : `: ${type}`} = ${value}`;
   },
   topics: (r: TopicRow) =>
     r.kind === "emit"

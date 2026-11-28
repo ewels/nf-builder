@@ -5,7 +5,7 @@ nextflow.enable.types = true
  */
 process GREET {
     container 'quay.io/biocontainers/fastqc:0.12.1--hdfd78af_0'
-    publishDir 'results'
+    label 'small'
     tag 'it\'s greeting'
 
     input:
@@ -19,11 +19,11 @@ process GREET {
 
     script:
     """
-    echo 'Hello ${name}' > greeting.txt
+    echo 'Hello ${name}' > greeting.html
     """
 
     stub:
     """
-    touch report.html
+    touch greeting.html
     """
 }
