@@ -34,6 +34,8 @@ subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/:code@3 code "fil
     <- subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/:take:outdir[out] ? via outdir indirect
 subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/channel.fromPath@1 factory "channel.fromPath" factory=channel.fromPath @37:32
   guards then of no_intervals
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/:take:outdir[out] ? via outdir indirect
   out out (out): Channel<Path>
 subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/intervals_bed~2 chain ".map" steps=map @37:32
   guards then of no_intervals
@@ -42,6 +44,8 @@ subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/intervals_bed~2 c
   out out (out): Channel<?>
 subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/channel.fromPath@2 factory "channel.fromPath" factory=channel.fromPath @38:32
   guards then of no_intervals
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/:take:outdir[out] ? via outdir indirect
   out out (out): Channel<Path>
 subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/intervals_bed_gz_tbi~2 chain ".collect.map" steps=collect,map @38:32
   guards then of no_intervals
@@ -50,6 +54,8 @@ subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/intervals_bed_gz_
   out out (out): Value<?>
 subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/channel.fromPath@3 factory "channel.fromPath" factory=channel.fromPath @39:32
   guards then of no_intervals
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/:take:outdir[out] ? via outdir indirect
   out out (out): Channel<Path>
 subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/intervals_combined~2 chain ".map" steps=map @39:32
   guards then of no_intervals
@@ -81,6 +87,8 @@ subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/CREATE_INTERVALS_
   out versions_gawk (versions_gawk): Channel<Tuple>
 subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/channel.fromPath@4 factory "channel.fromPath" factory=channel.fromPath @52:34
   guards else of no_intervals; then of step != 'annotate' && step != 'controlfreec'; else of !intervals
+  in 1 (pattern): -
+    <- subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/:take:intervals[out] ? via intervals indirect
   out out (out): Channel<Path>
 subworkflows/local/prepare_intervals/main.nf#PREPARE_INTERVALS/intervals_combined~3 chain ".map" steps=map @52:34
   guards else of no_intervals; then of step != 'annotate' && step != 'controlfreec'; else of !intervals

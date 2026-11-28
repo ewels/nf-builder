@@ -66,6 +66,9 @@ subworkflows/nf-core/utils_annotation_cache/main.nf#UTILS_ANNOTATION_CACHE/:code
     <- subworkflows/nf-core/utils_annotation_cache/main.nf#UTILS_ANNOTATION_CACHE/:take:help_message[out] ? via help_message indirect
 subworkflows/nf-core/utils_annotation_cache/main.nf#UTILS_ANNOTATION_CACHE/channel.fromPath@1 factory "channel.fromPath" factory=channel.fromPath @38:28
   guards then of ensemblvep_enabled
+  in 1 (pattern): -
+    <- subworkflows/nf-core/utils_annotation_cache/main.nf#UTILS_ANNOTATION_CACHE/:take:ensemblvep_cache[out] ? via ensemblvep_cache indirect
+    <- subworkflows/nf-core/utils_annotation_cache/main.nf#UTILS_ANNOTATION_CACHE/ensemblvep_annotation_cache_key[ensemblvep_annotation_cache_key] ? via ensemblvep_annotation_cache_key indirect
   out out (out): Channel<Path>
 subworkflows/nf-core/utils_annotation_cache/main.nf#UTILS_ANNOTATION_CACHE/ensemblvep_cache chain ".collect.map" steps=collect,map @38:28
   guards then of ensemblvep_enabled
@@ -108,6 +111,9 @@ subworkflows/nf-core/utils_annotation_cache/main.nf#UTILS_ANNOTATION_CACHE/:code
     <- subworkflows/nf-core/utils_annotation_cache/main.nf#UTILS_ANNOTATION_CACHE/:take:help_message[out] ? via help_message indirect
 subworkflows/nf-core/utils_annotation_cache/main.nf#UTILS_ANNOTATION_CACHE/channel.fromPath@2 factory "channel.fromPath" factory=channel.fromPath @58:24
   guards then of snpeff_enabled
+  in 1 (pattern): -
+    <- subworkflows/nf-core/utils_annotation_cache/main.nf#UTILS_ANNOTATION_CACHE/:take:snpeff_cache[out] ? via snpeff_cache indirect
+    <- subworkflows/nf-core/utils_annotation_cache/main.nf#UTILS_ANNOTATION_CACHE/snpeff_annotation_cache_key[snpeff_annotation_cache_key] ? via snpeff_annotation_cache_key indirect
   out out (out): Channel<Path>
 subworkflows/nf-core/utils_annotation_cache/main.nf#UTILS_ANNOTATION_CACHE/snpeff_cache chain ".collect.map" steps=collect,map @58:24
   guards then of snpeff_enabled

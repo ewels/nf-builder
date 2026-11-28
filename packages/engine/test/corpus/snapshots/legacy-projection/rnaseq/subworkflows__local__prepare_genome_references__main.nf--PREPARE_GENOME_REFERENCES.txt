@@ -55,6 +55,8 @@ subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/c
   out out (out): Value<?>
 subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/ch_gtf~3 factory "channel.value" factory=channel.value @60:22
   guards then of gtf; else of gtf.endsWith('.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/:take:gtf[out] ? via gtf indirect
   out out (out): Value<Path>
 subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/GUNZIP_GFF@1 call "GUNZIP_GFF" callee=GUNZIP_GFF:process:modelled:legacy @65:27
   guards else of gtf; then of gff; then of gff.endsWith('.gz')
@@ -64,6 +66,8 @@ subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/G
   out versions_gunzip (versions_gunzip): Value<Tuple>
 subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/channel.value@1 factory "channel.value" factory=channel.value @67:22
   guards else of gtf; then of gff; else of gff.endsWith('.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/:take:gff[out] ? via gff indirect
   out out (out): Value<Path>
 subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/ch_gff chain ".map" steps=map @67:22
   guards else of gtf; then of gff; else of gff.endsWith('.gz')
@@ -106,6 +110,8 @@ subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/c
   out out (out): Value<?>
 subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/ch_fasta~3 factory "channel.value" factory=channel.value @83:24
   guards then of fasta_provided; else of fasta.endsWith('.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/:take:fasta[out] ? via fasta indirect
   out out (out): Value<Path>
 subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/filter_gtf_needed code "def filter_gtf_needed = (" @90:5
   in skip_alignment (skip_alignment): -
@@ -160,6 +166,8 @@ subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/c
   out out (out): Value<?>
 subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/ch_add_fasta~3 factory "channel.value" factory=channel.value @114:28
   guards then of fasta_provided && additional_fasta; else of additional_fasta.endsWith('.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/:take:additional_fasta[out] ? via additional_fasta indirect
   out out (out): Value<Path>
 subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/.combine@1 chain ".combine.map" steps=combine,map @118:13
   guards then of fasta_provided && additional_fasta
@@ -217,6 +225,8 @@ subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/c
   out out (out): Value<?>
 subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/ch_gene_bed~3 factory "channel.value" factory=channel.value @134:27
   guards then of gene_bed; else of gene_bed.endsWith('.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/:take:gene_bed[out] ? via gene_bed indirect
   out out (out): Value<Path>
 subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/.map@3 chain ".map" steps=map @141:13
   guards else of gene_bed; then of prokaryotic
@@ -280,6 +290,8 @@ subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/c
   out out (out): Value<?>
 subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/ch_transcript_fasta~3 factory "channel.value" factory=channel.value @159:35
   guards then of transcript_fasta; else of transcript_fasta.endsWith('.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/:take:transcript_fasta[out] ? via transcript_fasta indirect
   out out (out): Value<Path>
 subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/PREPROCESS_TRANSCRIPTS_FASTA_GENCODE@1 call "PREPROCESS_TRANSCRIPTS_FASTA_GENCODE" callee=PREPROCESS_TRANSCRIPTS_FASTA_GENCODE:process:modelled:legacy @162:13
   guards then of transcript_fasta; then of gencode
@@ -405,6 +417,8 @@ subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/r
   out ribo_db (ribo_db): Path
 subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/channel.from@1 factory "channel.from" factory=channel.from @209:30
   guards then of ribo_removal_tool in ['sortmerna', 'bowtie2']
+  in 1 (1): -
+    <- subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/ribo_db[ribo_db] Path via ribo_db indirect
   out out (out): ?
 subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/ch_rrna_inputs chain ".map.branch" steps=map,branch @209:30
   guards then of ribo_removal_tool in ['sortmerna', 'bowtie2']
@@ -444,6 +458,8 @@ subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/c
   out out (out): Value<?>
 subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/ch_kraken_db~3 factory "channel.value" factory=channel.value @230:28
   guards then of contaminant_screening && kraken_db; else of kraken_db.endsWith('.tar.gz')
+  in 1 (value): -
+    <- subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/:take:kraken_db[out] ? via kraken_db indirect
   out out (out): Value<Path>
 subworkflows/local/prepare_genome_references/main.nf#PREPARE_GENOME_REFERENCES/:emit:fasta_fai emit "fasta_fai" @235:5
   in in (in): -

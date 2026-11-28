@@ -87,6 +87,9 @@ subworkflows/local/multiqc_rnaseq/main.nf#MULTIQC_RNASEQ/strand_composition_stat
     <- subworkflows/local/multiqc_rnaseq/main.nf#MULTIQC_RNASEQ/strand_summary_static[strand_summary_static] ? via strand_summary_static indirect
   out strand_composition_static (strand_composition_static): -
 subworkflows/local/multiqc_rnaseq/main.nf#MULTIQC_RNASEQ/channel.of@1 factory "channel.of" factory=channel.of @106:29
+  in 1 (values): -
+    <- subworkflows/local/multiqc_rnaseq/main.nf#MULTIQC_RNASEQ/:take:samplesheet_path[out] ? via samplesheet_path indirect
+    <- subworkflows/local/multiqc_rnaseq/main.nf#MULTIQC_RNASEQ/:take:samplesheet_schema[out] ? via samplesheet_schema indirect
   out out (out): Channel<?>
 subworkflows/local/multiqc_rnaseq/main.nf#MULTIQC_RNASEQ/ch_mqc_dynamic_config chain ".collectFile" steps=collectFile @106:29
   in in (in): -
@@ -99,6 +102,8 @@ subworkflows/local/multiqc_rnaseq/main.nf#MULTIQC_RNASEQ/ch_workflow_summary cha
     <- subworkflows/local/multiqc_rnaseq/main.nf#MULTIQC_RNASEQ/channel.value@1[out] Value<?>
   out out (out): ?
 subworkflows/local/multiqc_rnaseq/main.nf#MULTIQC_RNASEQ/channel.value@2 factory "channel.value" factory=channel.value @114:30
+  in 1 (value): -
+    <- subworkflows/local/multiqc_rnaseq/main.nf#MULTIQC_RNASEQ/:take:methods_description_yml[out] ? via methods_description_yml indirect
   out out (out): Value<?>
 subworkflows/local/multiqc_rnaseq/main.nf#MULTIQC_RNASEQ/ch_methods_description chain ".collectFile" steps=collectFile @114:30
   in in (in): -

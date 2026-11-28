@@ -213,7 +213,7 @@ describe("F-106 AR-10 LA-20 projector", () => {
     expect(ports(view, "outputs")).toEqual(["out"]);
   });
 
-  it("F-106 LA-25 LA-28: a factory has no inputs and one output typed from the catalogue", async () => {
+  it("F-106 LA-25 LA-28: a factory with literal arguments has no inputs and one output typed from the catalogue", async () => {
     const p = must(
       await projectorForFiles({
         "main.nf":
@@ -237,6 +237,116 @@ describe("F-106 AR-10 LA-20 projector", () => {
       namespace: "Channel",
       factory: "of",
     });
+  });
+
+  it("F-106 LA-25 ADR-0070: a factory gets an input per argument that reads a graph value; literal arguments get none", async () => {
+    const p = must(
+      await projectorForFiles({
+        "main.nf":
+          "params.greeting = 'hi'\nworkflow {\n    a = channel.of(params.greeting)\n    b = channel.of('x', params.greeting)\n    c = channel.of('x', 'y')\n    d = channel.fromList(a)\n}\n",
+      }),
+      "main.nf",
+      null,
+    );
+    expect(ports(node(p, "main.nf#/a"), "inputs")).toEqual(["1"]);
+    expect(into(p, "main.nf#/a", "1")).toMatchObject([
+      {
+        from: { node: "main.nf#/:params", port: "greeting" },
+        variable: "params.greeting",
+        direct: true,
+      },
+    ]);
+    // the literal stays in the popup; the port keeps the argument's own position
+    expect(ports(node(p, "main.nf#/b"), "inputs")).toEqual(["2"]);
+    expect(node(p, "main.nf#/b").inputs[0]).toMatchObject({
+      label: "values",
+      type: null,
+    });
+    expect(node(p, "main.nf#/c").inputs).toEqual([]);
+    expect(into(p, "main.nf#/d", "1")).toMatchObject([
+      { from: { node: "main.nf#/a", port: "out" } },
+    ]);
+  });
+
+  it("F-106 AR-10 ADR-0070: a closure that reads a parameter is wired to its chain node by an indirect edge", async () => {
+    const p = must(
+      await projectorForFiles({
+        "main.nf":
+          "params.x = 1\nworkflow {\n    ch = channel.of(1)\n    a = ch.map { it + params.x }\n    b = ch.map { it * 2 }\n}\n",
+      }),
+      "main.nf",
+      null,
+    );
+    expect(ports(node(p, "main.nf#/a"), "inputs")).toEqual(["in", "params.x"]);
+    expect(into(p, "main.nf#/a", "params.x")).toMatchObject([
+      {
+        from: { node: "main.nf#/:params", port: "x" },
+        variable: "params.x",
+        direct: false,
+      },
+    ]);
+    expect(ports(node(p, "main.nf#/b"), "inputs")).toEqual(["in"]);
+  });
+
+  it("F-106 AR-10 ADR-0070: one params.x read twice in a closure gives one port; nested closures and a chain argument read share it", async () => {
+    const p = must(
+      await projectorForFiles({
+        "main.nf":
+          "params.x = 1\nworkflow {\n    ch = channel.of(1)\n    a = ch.map { it + params.x + params.x }\n    b = ch.map { v -> [1].collect { w -> w + params.x } }\n    c = ch.combine(params.x).map { it + params.x }\n}\n",
+      }),
+      "main.nf",
+      null,
+    );
+    expect(ports(node(p, "main.nf#/a"), "inputs")).toEqual(["in", "params.x"]);
+    expect(into(p, "main.nf#/a", "params.x")).toHaveLength(1);
+    expect(ports(node(p, "main.nf#/b"), "inputs")).toEqual(["in", "params.x"]);
+    expect(into(p, "main.nf#/b", "params.x")).toMatchObject([
+      { variable: "params.x", direct: false },
+    ]);
+    const c = ports(node(p, "main.nf#/c"), "inputs");
+    expect(c.filter((id) => id === "params.x")).toHaveLength(1);
+    const edges = p.edges.filter(
+      (e) => e.to.node === "main.nf#/c" && e.from.node === "main.nf#/:params",
+    );
+    expect(edges.some((e) => e.direct)).toBe(true);
+    expect(edges.some((e) => !e.direct)).toBe(true);
+  });
+
+  it("F-106 AR-11 ADR-0070: a factory argument that builds nested nodes keeps the keys of later nodes", async () => {
+    const p = must(
+      await projectorForFiles({
+        "main.nf":
+          "workflow {\n    a = channel.fromList(channel.of(1).toList())\n    channel.of(2).view()\n    channel.of(3).view()\n}\n",
+      }),
+      "main.nf",
+      null,
+    );
+    expect(p.nodes.map((n) => n.id)).toEqual([
+      "main.nf#/channel.of@1",
+      "main.nf#/.toList@1",
+      "main.nf#/a",
+      "main.nf#/channel.of@2",
+      "main.nf#/.view@1",
+      "main.nf#/channel.of@3",
+      "main.nf#/.view@2",
+    ]);
+  });
+
+  it("F-106 LA-25 ADR-0070: named arguments and trailing closures don't change which overload names a factory port", async () => {
+    const p = must(
+      await projectorForFiles({
+        "main.nf":
+          "params.reads = 'x'\nworkflow {\n    a = channel.fromFilePairs(params.reads, checkIfExists: true)\n    b = channel.fromFilePairs(params.reads) { f -> f.name }\n}\n",
+      }),
+      "main.nf",
+      null,
+    );
+    expect(node(p, "main.nf#/a").inputs.map((i) => i.label)).toEqual([
+      "pattern",
+    ]);
+    expect(node(p, "main.nf#/b").inputs.map((i) => i.label)).toEqual([
+      "pattern",
+    ]);
   });
 
   it("F-106 LA-26: the params node has one output per declared parameter, and undeclared reads add ports", () => {

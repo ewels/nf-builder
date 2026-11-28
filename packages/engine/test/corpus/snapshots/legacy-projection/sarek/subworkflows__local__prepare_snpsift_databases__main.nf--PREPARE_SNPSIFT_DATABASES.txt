@@ -3,6 +3,8 @@ statements 6, modelled 6
 subworkflows/local/prepare_snpsift_databases/main.nf#PREPARE_SNPSIFT_DATABASES/:take:val_db_configs take "val_db_configs" @9:5
   out out (out): -
 subworkflows/local/prepare_snpsift_databases/main.nf#PREPARE_SNPSIFT_DATABASES/ch_configs factory "channel.fromList" factory=channel.fromList @12:18
+  in 1 (values): -
+    <- subworkflows/local/prepare_snpsift_databases/main.nf#PREPARE_SNPSIFT_DATABASES/:take:val_db_configs[out] ? via val_db_configs
   out out (out): Channel<?>
 subworkflows/local/prepare_snpsift_databases/main.nf#PREPARE_SNPSIFT_DATABASES/ch_branched chain ".branch" steps=branch @15:19
   in in (in): -
