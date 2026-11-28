@@ -4,6 +4,7 @@
 import {
   type FieldProblem,
   type FormChoices,
+  retypeOutput,
   stringHint,
   type TypedProcessForm,
   type ValueMode,
@@ -31,13 +32,6 @@ const OUTPUT_MODES: readonly ValueMode[] = [
   "expression",
 ];
 const STRING_MODES: readonly ValueMode[] = ["string", "expression"];
-
-/** `files(...)` gives a set of paths: the type follows when it was the plain Path (or Set<Path>) of the other mode. */
-const retype = (type: string, from: ValueMode, to: ValueMode): string => {
-  if (to === "files" && from !== "files" && type === "Path") return "Set<Path>";
-  if (from === "files" && to !== "files" && type === "Set<Path>") return "Path";
-  return type;
-};
 
 const withoutAt = <T,>(rows: readonly T[], i: number): T[] =>
   rows.filter((_, j) => j !== i);
@@ -396,7 +390,7 @@ export function ConfigureForm({
                     ...row,
                     mode: next.mode,
                     value: next.text,
-                    type: retype(row.type, row.mode, next.mode),
+                    type: retypeOutput(row.type, row.mode, next.mode),
                   }),
               )}
             </>

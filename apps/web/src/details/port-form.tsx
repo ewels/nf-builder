@@ -58,22 +58,22 @@ export function PortForm({
         />
       </label>
       {typed ? (
-        <label>
-          Type
-          <input
-            type="text"
-            value={type}
-            aria-describedby={hintId}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(e) => setType(e.target.value)}
-          />
-        </label>
-      ) : null}
-      {typed ? (
-        <span id={hintId} className="port-form-hint">
-          For example Channel&lt;Path&gt;
-        </span>
+        <>
+          <label>
+            Type
+            <input
+              type="text"
+              value={type}
+              aria-describedby={hintId}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => setType(e.target.value)}
+            />
+          </label>
+          <span id={hintId} className="port-form-hint">
+            For example Channel&lt;Path&gt;
+          </span>
+        </>
       ) : null}
       <div className="port-form-actions">
         <button type="submit">Add</button>

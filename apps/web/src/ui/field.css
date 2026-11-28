@@ -34,8 +34,3 @@
   font-size: 12px;
   color: var(--color-muted);
 }
-
-.value-mode-field .value-mode-mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 13px;
-}

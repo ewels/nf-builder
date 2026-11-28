@@ -1064,7 +1064,7 @@
     {
       "id": "F-318",
       "milestone": "M3",
-      "description": "MVP feedback, forms: value modes (Text, File, Files, Expression) for directive, output and topic values in the edit popup; config scope cards listing only set options, each removable, with suggested options first in Add option; Markdown descriptions in the config pickers; a Files view Configuration button; a search-only registry section with a link to registry.nextflow.io; Params & outputs after Workflows in the palette; an output block in the blank template.",
+      "description": "MVP feedback, forms: value modes (Text, File, Files, Expression) for directive, output and topic values in the edit popup; config scope cards listing only set options, each removable, with suggested options first in Add option; Markdown descriptions in the config pickers; a Files view Configuration button; a search-only registry section with a link to registry.nextflow.io; Params & outputs after Workflows in the palette; and the blank template's `output` block where it lints clean.",
       "spec": [
         "UX-12",
         "UX-14",

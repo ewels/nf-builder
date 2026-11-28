@@ -3,7 +3,7 @@
 import type { ConfigSchema, ConfigSchemaNode } from "@nf-builder/engine";
 import { type JSX, useId, useState } from "react";
 import { useModal } from "../project/project-dialogs";
-import { CatalogueInline } from "./catalogue-text";
+import { inline } from "./catalogue-text";
 
 export interface PickItem {
   /** What the list shows: a scope's name, or an option's dotted name under its scope. */
@@ -99,7 +99,7 @@ function PickRow({
         {item.inUse ? <span className="config-pick-tag">In use</span> : null}
       </button>
       <span id={id} className="config-pick-description">
-        <CatalogueInline text={item.description} />
+        {inline(item.description)}
       </span>
     </li>
   );

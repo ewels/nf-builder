@@ -144,7 +144,7 @@ function ListHeading({
 }): JSX.Element {
   return (
     <h3 className="palette-category-heading">
-      <span className="palette-category-button">
+      <span className="registry-heading-label">
         {title}
         <span className="registry-count">{count(total)}</span>
       </span>
@@ -167,7 +167,7 @@ export function RegistryModules({
         {groups.map((group) => (
           <div key={group.namespace} className="registry-group">
             <h4 className="registry-group-heading">
-              <span className="palette-category-button registry-group-button">
+              <span className="registry-heading-label registry-group-label">
                 <span>{group.namespace}</span>
                 <span className="registry-count">
                   {count(group.modules.length)}

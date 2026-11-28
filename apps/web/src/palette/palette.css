@@ -301,7 +301,16 @@
   font-size: 12px;
 }
 
-.registry-group-button {
+.registry-heading-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 600;
+  padding: var(--space-1);
+  color: var(--color-text);
+}
+
+.registry-group-label {
   padding-left: var(--space-3);
 }
 

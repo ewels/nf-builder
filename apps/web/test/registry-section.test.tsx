@@ -200,7 +200,7 @@ describe("registry section", () => {
       ),
       "about",
     );
-    expect(html).toMatch(/<h4[^>]*><span[^>]*registry-group-button/);
+    expect(html).toMatch(/<h4[^>]*><span[^>]*registry-group-label/);
     expect(html).not.toContain("aria-expanded");
     expect(html.indexOf("nf-core")).toBeLessThan(html.indexOf("cellgeni"));
     expect(html).toMatch(/nf-core<\/span><span[^>]*>2<\/span>/);

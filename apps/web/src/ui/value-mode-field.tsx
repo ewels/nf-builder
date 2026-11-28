@@ -53,9 +53,7 @@ export function ValueModeField({
           aria-describedby={
             described.length > 0 ? described.join(" ") : undefined
           }
-          className={
-            mode === "expression" ? "value-mode-mono popup-mono" : undefined
-          }
+          className={mode === "expression" ? "popup-mono" : undefined}
           spellCheck={false}
           value={value}
           onChange={(event) => onChange({ mode, text: event.target.value })}

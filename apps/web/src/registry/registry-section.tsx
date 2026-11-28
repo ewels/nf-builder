@@ -52,8 +52,8 @@ export function RegistrySectionView({
 }: RegistrySectionViewProps): JSX.Element {
   const searching = query.trim() !== "";
   const groups = useMemo(
-    () => (matches ? groupModules(matches.modules) : []),
-    [matches],
+    () => (searching && matches ? groupModules(matches.modules) : []),
+    [searching, matches],
   );
   const index = state.status === "ready" ? state.index : null;
   const canRefresh = state.status === "ready" || state.status === "failed";
@@ -143,7 +143,7 @@ export function RegistrySectionView({
   );
 }
 
-/** Wires the store, a 60 s clock and session-only open state. */
+/** Wires the store and a 60 s clock. */
 export function RegistrySection({
   query,
   matches,
