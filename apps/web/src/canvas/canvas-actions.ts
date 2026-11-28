@@ -1,0 +1,126 @@
+// What can be done on the canvas, in one list (F-319, UX-26, UX-70): the context menu shows it, and the keys and the
+// details header call the same handlers. Pure: what the canvas knows is passed in.
+import { type GraphNode, popupTarget } from "@nf-builder/engine";
+import type { MenuAction } from "../ui/context-menu";
+
+export type ActionTarget =
+  | { readonly kind: "node"; readonly id: string }
+  | { readonly kind: "edge"; readonly id: string }
+  | { readonly kind: "pane" };
+
+/** What the menu needs to know about one node. */
+export interface NodeFacts {
+  /** A workflow call: it has a canvas tab of its own (F-307). */
+  readonly opens: boolean;
+  /** Why the edit popup can't open for it; null when it can. */
+  readonly editReason: string | null;
+}
+
+export interface CanvasActionHandlers {
+  edit(id: string): void;
+  code(id: string): void;
+  openCallee(id: string): void;
+  copy(): void;
+  remove(): void;
+  layoutSelected(): void;
+  disconnect(edge: string): void;
+  paste(): void;
+  layoutAll(): void;
+  fit(): void;
+}
+
+export interface CanvasActionState {
+  /** Below 1024 px (F-703): only what writes nothing. */
+  readonly readOnly: boolean;
+  readonly selection: readonly string[];
+  node(id: string): NodeFacts | undefined;
+  /** Nodes on the engine's clipboard. */
+  readonly clipboardNodes: number;
+  readonly run: CanvasActionHandlers;
+}
+
+/** Why Edit and Code can't open the popup for this node, or null when they can (UX-32, F-303). */
+export function editReason(node: GraphNode): string | null {
+  const target = popupTarget(node);
+  if (target.kind === "typedProcess") return null;
+  return target.kind === "workflow"
+    ? "Open a workflow from its node."
+    : target.reason;
+}
+
+export function actionsFor(
+  target: ActionTarget,
+  state: CanvasActionState,
+): readonly MenuAction[] {
+  const { run, readOnly } = state;
+  if (target.kind === "edge")
+    return readOnly
+      ? []
+      : [
+          {
+            id: "disconnect",
+            label: "Disconnect",
+            shortcut: "Delete",
+            run: () => run.disconnect(target.id),
+          },
+        ];
+  if (target.kind === "pane") {
+    const fit: MenuAction = { id: "fit", label: "Fit view", run: run.fit };
+    if (readOnly) return [fit];
+    const n = state.clipboardNodes;
+    return [
+      {
+        id: "paste",
+        label: n === 0 ? "Paste" : `Paste ${n} ${n === 1 ? "node" : "nodes"}`,
+        disabled: n === 0 ? "Nothing has been copied yet." : null,
+        run: run.paste,
+      },
+      { id: "layout-all", label: "Auto-layout all", run: run.layoutAll },
+      fit,
+    ];
+  }
+  const facts = state.node(target.id);
+  const open: MenuAction[] =
+    facts?.opens === true
+      ? [
+          {
+            id: "open-workflow",
+            label: "Open workflow",
+            run: () => run.openCallee(target.id),
+          },
+        ]
+      : [];
+  const copy: MenuAction = { id: "copy", label: "Copy", run: run.copy };
+  if (readOnly) return [...open, copy];
+  const reason = facts?.editReason ?? null;
+  return [
+    {
+      id: "edit",
+      label: "Edit",
+      shortcut: "Enter",
+      disabled: reason,
+      run: () => run.edit(target.id),
+    },
+    {
+      id: "code",
+      label: "Code",
+      disabled: reason,
+      run: () => run.code(target.id),
+    },
+    ...open,
+    copy,
+    {
+      id: "delete",
+      label: "Delete",
+      shortcut: "Delete",
+      run: run.remove,
+    },
+    {
+      id: "layout-selected",
+      label: "Auto-layout selected",
+      disabled:
+        state.selection.length >= 2 ? null : "Select two or more nodes.",
+      run: run.layoutSelected,
+    },
+  ];
+}

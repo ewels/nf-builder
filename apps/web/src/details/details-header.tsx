@@ -1,5 +1,5 @@
-import { popupTarget } from "@nf-builder/engine";
 import { type JSX, useMemo } from "react";
+import { editReason } from "../canvas/canvas-actions";
 import { useWorkspace } from "../canvas/canvas-store";
 import { openPopup } from "../popup/popup-store";
 import { useReadOnly } from "../read-only/read-only-store";
@@ -75,14 +75,8 @@ export function DetailsHeader(): JSX.Element {
       return undefined;
     const node = content.projection.nodes.find((n) => n.id === selected);
     if (node === undefined) return undefined;
-    const target = popupTarget(node);
     return {
-      reason:
-        target.kind === "typedProcess"
-          ? null
-          : target.kind === "workflow"
-            ? "Open a workflow from its node."
-            : target.reason,
+      reason: editReason(node),
       onOpen: () =>
         void openPopup({
           tab,
@@ -99,12 +93,10 @@ export function DetailsHeader(): JSX.Element {
     };
   }, [selected, content, tab]);
   return (
-    <>
-      <DetailsHeaderView
-        selected={selected !== null}
-        readOnly={readOnly}
-        edit={edit}
-      />
-    </>
+    <DetailsHeaderView
+      selected={selected !== null}
+      readOnly={readOnly}
+      edit={edit}
+    />
   );
 }

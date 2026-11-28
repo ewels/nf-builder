@@ -1,0 +1,125 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  actionsFor,
+  type CanvasActionState,
+} from "../src/canvas/canvas-actions";
+
+function state(over: Partial<CanvasActionState> = {}): CanvasActionState {
+  const run = {
+    edit: vi.fn(),
+    code: vi.fn(),
+    openCallee: vi.fn(),
+    copy: vi.fn(),
+    remove: vi.fn(),
+    layoutSelected: vi.fn(),
+    disconnect: vi.fn(),
+    paste: vi.fn(),
+    layoutAll: vi.fn(),
+    fit: vi.fn(),
+  };
+  return {
+    readOnly: false,
+    selection: ["a"],
+    node: (id) =>
+      id === "wf"
+        ? { opens: true, editReason: "Open a workflow from its node." }
+        : { opens: false, editReason: null },
+    clipboardNodes: 0,
+    run,
+    ...over,
+  };
+}
+const ids = (items: readonly { id: string }[]) => items.map((i) => i.id);
+
+describe("F-319 canvas actions", () => {
+  it("F-319 UX-26: node, edge and pane action lists", () => {
+    expect(ids(actionsFor({ kind: "node", id: "a" }, state()))).toEqual([
+      "edit",
+      "code",
+      "copy",
+      "delete",
+      "layout-selected",
+    ]);
+    expect(ids(actionsFor({ kind: "node", id: "wf" }, state()))).toEqual([
+      "edit",
+      "code",
+      "open-workflow",
+      "copy",
+      "delete",
+      "layout-selected",
+    ]);
+    expect(ids(actionsFor({ kind: "edge", id: "e" }, state()))).toEqual([
+      "disconnect",
+    ]);
+    const pane = actionsFor(
+      { kind: "pane" },
+      state({ clipboardNodes: 3, selection: [] }),
+    );
+    expect(ids(pane)).toEqual(["paste", "layout-all", "fit"]);
+    expect(pane[0]?.label).toBe("Paste 3 nodes");
+    expect(pane[0]?.disabled ?? null).toBeNull();
+  });
+
+  it("F-319 UX-26: each action runs the handler the keys and the details header use", () => {
+    const s = state({ clipboardNodes: 1 });
+    const node = actionsFor({ kind: "node", id: "wf" }, s);
+    for (const id of ["edit", "code", "open-workflow", "copy", "delete"])
+      node.find((a) => a.id === id)?.run();
+    // Edit is disabled for a workflow: only the enabled handlers ran through run()
+    expect(s.run.openCallee).toHaveBeenCalledWith("wf");
+    expect(s.run.copy).toHaveBeenCalledOnce();
+    expect(s.run.remove).toHaveBeenCalledOnce();
+    actionsFor({ kind: "edge", id: "e" }, s)[0]?.run();
+    expect(s.run.disconnect).toHaveBeenCalledWith("e");
+    const pane = actionsFor({ kind: "pane" }, s);
+    expect(pane[0]?.label).toBe("Paste 1 node");
+    pane[0]?.run();
+    pane[2]?.run();
+    expect(s.run.paste).toHaveBeenCalledOnce();
+    expect(s.run.fit).toHaveBeenCalledOnce();
+  });
+
+  it("F-319 UX-26: paste is disabled with a reason while nothing is copied; auto-layout selected needs two nodes", () => {
+    const pane = actionsFor({ kind: "pane" }, state());
+    expect(pane[0]).toMatchObject({
+      label: "Paste",
+      disabled: "Nothing has been copied yet.",
+    });
+    const one = actionsFor({ kind: "node", id: "a" }, state());
+    expect(one.find((a) => a.id === "layout-selected")?.disabled).toBe(
+      "Select two or more nodes.",
+    );
+    const two = actionsFor(
+      { kind: "node", id: "a" },
+      state({ selection: ["a", "b"] }),
+    );
+    expect(
+      two.find((a) => a.id === "layout-selected")?.disabled ?? null,
+    ).toBeNull();
+  });
+
+  it("F-319 UX-26: read-only shows only Open workflow, Copy and Fit view", () => {
+    const ro = state({ readOnly: true });
+    expect(ids(actionsFor({ kind: "node", id: "a" }, ro))).toEqual(["copy"]);
+    expect(ids(actionsFor({ kind: "node", id: "wf" }, ro))).toEqual([
+      "open-workflow",
+      "copy",
+    ]);
+    expect(ids(actionsFor({ kind: "edge", id: "e" }, ro))).toEqual([]);
+    expect(ids(actionsFor({ kind: "pane" }, ro))).toEqual(["fit"]);
+  });
+
+  it("F-319 UX-26 UX-40: Edit and Code are disabled with the popupTarget reason", () => {
+    const s = state({
+      node: () => ({
+        opens: false,
+        editReason: "Params nodes have no Configure form yet.",
+      }),
+    });
+    const items = actionsFor({ kind: "node", id: "p" }, s);
+    for (const id of ["edit", "code"]) {
+      const item = items.find((a) => a.id === id);
+      expect(item?.disabled).toBe("Params nodes have no Configure form yet.");
+    }
+  });
+});

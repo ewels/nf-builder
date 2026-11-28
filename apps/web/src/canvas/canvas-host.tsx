@@ -38,6 +38,7 @@ export function CanvasHost(): JSX.Element {
   const connectionTargets = useWorkspace((s) => s.connectionTargets);
   const openCallee = useWorkspace((s) => s.openCallee);
   const setViewport = useWorkspace((s) => s.setViewport);
+  const clipboard = useWorkspace((s) => s.clipboard);
   const diagnostics = useProblems((s) => s.diagnostics);
   const diagnosedAt = useProblems((s) => s.revision);
   const shownRevision = content.status === "ready" ? content.revision : null;
@@ -93,6 +94,21 @@ export function CanvasHost(): JSX.Element {
                 : (node, opener) =>
                     void openPopup({ tab: activeTab ?? "", node, opener })
             }
+            onOpenCode={
+              readOnly
+                ? undefined
+                : (node, opener) =>
+                    void openPopup({
+                      tab: activeTab ?? "",
+                      node,
+                      opener,
+                      section: "code",
+                    })
+            }
+            clipboardNodes={clipboard?.nodes ?? 0}
+            onCopy={() => void canvasStore.getState().copySelection()}
+            onDelete={() => void canvasStore.getState().deleteSelection()}
+            onPaste={(at) => void canvasStore.getState().paste(at)}
             notices={[layoutNotice, content.notice].filter(
               (m): m is string => m !== null,
             )}

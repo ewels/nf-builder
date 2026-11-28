@@ -39,7 +39,14 @@ import "./canvas.css";
 import { runElk } from "../layout/elk-client";
 import { autoLayout, placedNodes, placeMissing } from "../layout/layout-flow";
 import { hasPaletteDrag, readPaletteDrag } from "../palette/palette-drag";
+import { ContextMenu } from "../ui/context-menu";
 import { Tooltip } from "../ui/tooltip";
+import {
+  type ActionTarget,
+  actionsFor,
+  type CanvasActionState,
+  editReason,
+} from "./canvas-actions";
 import { NODE_TYPES } from "./canvas-nodes";
 import type { Placement, TabViewport } from "./canvas-store";
 import {
@@ -165,6 +172,14 @@ interface WorkflowCanvasProps {
   readonly onOpenCallee: (id: string) => void;
   /** Any other node: open its edit popup. Left out in read-only (F-303, UX-40, F-703). */
   readonly onOpenNode?: (id: string, opener: HTMLElement | null) => void;
+  /** The same popup on its Code tab (F-304); left out in read-only. */
+  readonly onOpenCode?: (id: string, opener: HTMLElement | null) => void;
+  /** Nodes on the engine's clipboard, for the menu's Paste (F-310, F-319). */
+  readonly clipboardNodes: number;
+  /** The context menu's Copy, Delete and Paste act on the selection, as the keys do (F-310, UX-26). */
+  readonly onCopy: () => void;
+  readonly onDelete: () => void;
+  readonly onPaste: (at: { x: number; y: number }) => void;
 }
 
 // the newest focus request acted on: a canvas mounted later (another tab) doesn't repeat it
@@ -195,6 +210,11 @@ function CanvasInner({
   onDisconnect,
   onOpenCallee,
   onOpenNode,
+  onOpenCode,
+  clipboardNodes,
+  onCopy,
+  onDelete,
+  onPaste,
 }: WorkflowCanvasProps): JSX.Element {
   const view = useMemo(
     () => canvasView(projection, { portLabels }),
@@ -360,6 +380,22 @@ function CanvasInner({
     const to = portRefOfHandle(c.target, c.targetHandle);
     if (from !== null && to !== null) onConnect(from, to);
   };
+  // the context menu: right-click or Shift+F10 on a node, an edge or the pane. Opening it selects what it is about first
+  const [menu, setMenu] = useState<{
+    target: ActionTarget;
+    at: { x: number; y: number };
+  } | null>(null);
+  const openMenu = (target: ActionTarget, at: { x: number; y: number }) => {
+    if (target.kind === "node") {
+      setSelectedEdge(null);
+      if (!chosenIds.current.includes(target.id)) onSelect(target.id);
+    } else if (target.kind === "edge") {
+      if (readOnly) return;
+      setSelectedEdge(target.id);
+      onSelect(null);
+    }
+    setMenu({ target, at });
+  };
   // double-click and Enter share one route: a workflow call opens its tab, any other node its popup (F-307, F-303)
   const open = (id: string, opener: HTMLElement | null) =>
     openNode(view.nodes.find((n) => n.id === id)?.opens === true, id, opener, {
@@ -368,6 +404,29 @@ function CanvasInner({
     });
   const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
+    // Shift+F10 and the ContextMenu key open the menu of the focused node, edge or the pane (UX-70)
+    if (
+      event.key === "ContextMenu" ||
+      (event.key === "F10" && event.shiftKey)
+    ) {
+      const part = target.closest<HTMLElement>(
+        ".react-flow__node, .react-flow__edge",
+      );
+      const id = part?.getAttribute("data-id") ?? null;
+      const what: ActionTarget =
+        part === null || id === null
+          ? { kind: "pane" }
+          : {
+              kind: part.classList.contains("react-flow__node")
+                ? "node"
+                : "edge",
+              id,
+            };
+      const box = (part ?? target).getBoundingClientRect();
+      event.preventDefault();
+      openMenu(what, { x: box.left + 8, y: box.top + 8 });
+      return;
+    }
     // Enter on the node that is already selected opens its popup; the first Enter only selects it (F-303, UX-40)
     const opens = opensPopup(event, selected);
     if (opens !== null) {
@@ -527,17 +586,18 @@ function CanvasInner({
   const autoLayoutLabel = several
     ? "Auto-layout selected nodes"
     : "Auto-layout all nodes";
-  const runAutoLayout = async () => {
+  // `only` is the nodes to arrange; fewer than two means all of them
+  const runAutoLayout = async (only: readonly string[] = chosen) => {
     setArranging(true);
     try {
       const result = await autoLayout(
         projection,
         latest.current.positions,
-        chosen,
+        only,
         runElk,
       );
       const saved: Record<string, { x: number; y: number }> = {};
-      for (const id of result.replace ? Object.keys(result.positions) : chosen)
+      for (const id of result.replace ? Object.keys(result.positions) : only)
         saved[id] = result.positions[id] as { x: number; y: number };
       fitNext.current = true;
       setNodes((current) =>
@@ -565,6 +625,45 @@ function CanvasInner({
       setArranging(false);
     }
   };
+  const nodeElement = (id: string) =>
+    host.current?.querySelector<HTMLElement>(
+      `.react-flow__node[data-id="${CSS.escape(id)}"]`,
+    ) ?? null;
+  const menuActions =
+    menu === null
+      ? []
+      : actionsFor(menu.target, {
+          readOnly,
+          selection: chosen,
+          clipboardNodes,
+          node: (id) => {
+            const node = projection.nodes.find((n) => n.id === id);
+            return node === undefined
+              ? undefined
+              : {
+                  opens: view.nodes.find((n) => n.id === id)?.opens === true,
+                  editReason: editReason(node),
+                };
+          },
+          run: {
+            edit: (id) => onOpenNode?.(id, nodeElement(id)),
+            code: (id) => onOpenCode?.(id, nodeElement(id)),
+            openCallee: onOpenCallee,
+            copy: onCopy,
+            remove: onDelete,
+            layoutSelected: () => void runAutoLayout(),
+            disconnect: (edgeId) => {
+              const found = view.edges.find((e) => e.id === edgeId);
+              if (found === undefined) return;
+              setSelectedEdge(null);
+              onDisconnect({ node: found.target, port: found.targetPort });
+            },
+            paste: () =>
+              onPaste(screenToFlowPosition(menu?.at ?? { x: 0, y: 0 })),
+            layoutAll: () => void runAutoLayout([]),
+            fit: () => void fit(),
+          },
+        } satisfies CanvasActionState);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a drop target for palette drags (the keyboard way is Enter on the palette item, UX-15) and the keys of a focused or selected edge (F-302)
     <div
@@ -632,6 +731,24 @@ function CanvasInner({
             if (readOnly) return;
             setSelectedEdge(edge.id);
             onSelect(null);
+          }}
+          onNodeContextMenu={(event, n) => {
+            event.preventDefault();
+            openMenu(
+              { kind: "node", id: n.id },
+              { x: event.clientX, y: event.clientY },
+            );
+          }}
+          onEdgeContextMenu={(event, edge) => {
+            event.preventDefault();
+            openMenu(
+              { kind: "edge", id: edge.id },
+              { x: event.clientX, y: event.clientY },
+            );
+          }}
+          onPaneContextMenu={(event) => {
+            event.preventDefault();
+            openMenu({ kind: "pane" }, { x: event.clientX, y: event.clientY });
           }}
           onPaneClick={() => {
             setSelectedEdge(null);
@@ -702,6 +819,13 @@ function CanvasInner({
           {readOnly ? null : <MiniMap pannable zoomable />}
         </ReactFlow>
       </ConnectTargetsContext.Provider>
+      {menu === null || menuActions.length === 0 ? null : (
+        <ContextMenu
+          items={menuActions}
+          at={menu.at}
+          onClose={() => setMenu(null)}
+        />
+      )}
       {tooltip === null ? null : (
         <div
           role="tooltip"
