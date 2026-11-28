@@ -1084,7 +1084,7 @@
         "F-505"
       ],
       "steps": [
-        "In the edit popup add a `container` directive with an unquoted image URL in Text mode, an output `*.html` in File mode and a topic `hello`, then Apply: the code shows `container 'quay.io/…'`, `file('*.html')` and `'hello'`, has no problems, and matches oracle case `f318-value-modes`, which lints clean and stub-runs",
+        "In the edit popup add a `container` directive with an unquoted image URL in Text mode, an output `*.html` in File mode and a topic `words`, then Apply: the code shows `container 'quay.io/…'`, `file('*.html')` and `'words'`, has no problems, and matches oracle case `f318-value-modes`, which lints clean and stub-runs",
         "Open Hello world's `nextflow.config`: the `manifest` card lists only the options the file sets, Add option… lists the pinned options under Suggested first, and removing a set pinned option is one undo step; the Files view's Configuration button opens the config tab",
         "With an empty search the registry section says \"Type to search modules and plugins\", links registry.nextflow.io and lists no rows; searching `fastqc` shows nf-core/fastqc",
         "The palette lists Processes, Workflows, Params & outputs, then Channel factories; a new blank project's template lints clean (oracle case `template-blank`), and it has no `output` block because an empty one doesn't lint clean on 26.10 (LA-40, ADR 0071: the first output added creates it, F-314)"
