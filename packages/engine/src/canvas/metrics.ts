@@ -14,17 +14,23 @@ export const CANVAS_METRICS = {
   pillMaxWidth: 240,
   pillCharWidth: 8,
   pillPadding: 48,
+  /** A chain pill's disclosure button and its gap (F-308). */
+  pillToggleWidth: 24,
   /** The uppercase "TAKE" or "EMIT" prefix and its gap. */
   pillPrefixWidth: 40,
   columnGap: 64,
   rowGap: 24,
 } as const;
 
-/** The y of a node's i-th port, from its top: a card's ports sit in rows under the header, a pill's at its middle. */
+/**
+ * The y of a node's i-th port, from its top: a card's ports sit in rows under the header, a pill's at its middle. `row`
+ * is the port's own row where it isn't `i` (an expanded chain, F-308).
+ */
 export const portY = (
   node: Pick<CanvasNodeView, "shape" | "height" | "rowHeight">,
   i: number,
+  row: number = i,
 ): number =>
   node.shape === "pill"
     ? node.height / 2
-    : CANVAS_METRICS.headerHeight + i * node.rowHeight + node.rowHeight / 2;
+    : CANVAS_METRICS.headerHeight + row * node.rowHeight + node.rowHeight / 2;

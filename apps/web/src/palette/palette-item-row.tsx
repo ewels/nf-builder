@@ -8,7 +8,7 @@ import { PaletteGlyph } from "./palette-glyph";
 
 /**
  * A focusable button: Enter (or Space, or a click) adds the item at the viewport centre, a drag onto the canvas at the
- * pointer (F-301, UX-15, UX-70). Its summary is its accessible description (QA-11, F-204 note). Items with no action yet
+ * pointer; an operator goes into the selected edge, or the edge it is dropped on (F-301, F-308, UX-15, UX-70). Its summary is its accessible description (QA-11, F-204 note). Items with no action yet
  * stay focusable for their description, `aria-disabled`, and say so when pressed.
  */
 export function PaletteItemRow({

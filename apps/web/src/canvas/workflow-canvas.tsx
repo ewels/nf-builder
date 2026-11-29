@@ -3,6 +3,7 @@ import {
   type ConnectionTarget,
   canvasView,
   type EngineRefusal,
+  isOperatorKey,
   type PortDropResult,
   type PortRef,
   type Positions,
@@ -41,7 +42,11 @@ import {
 import "./canvas.css";
 import { runElk } from "../layout/elk-client";
 import { autoLayout, placedNodes, placeMissing } from "../layout/layout-flow";
-import { hasPaletteDrag, readPaletteDrag } from "../palette/palette-drag";
+import {
+  hasOperatorDrag,
+  hasPaletteDrag,
+  readPaletteDrag,
+} from "../palette/palette-drag";
 import { ContextMenu } from "../ui/context-menu";
 import { Tooltip } from "../ui/tooltip";
 import {
@@ -50,7 +55,7 @@ import {
   type CanvasActionState,
   nodeFacts,
 } from "./canvas-actions";
-import { NODE_TYPES } from "./canvas-nodes";
+import { ChainToggleContext, NODE_TYPES } from "./canvas-nodes";
 import type { Placement, TabViewport } from "./canvas-store";
 import {
   ConnectTargetsContext,
@@ -58,6 +63,7 @@ import {
   type TargetStatusMap,
   targetStatusMap,
 } from "./connect-targets";
+import { edgeAtPoint } from "./edge-hit";
 import { edgeKeyAction } from "./edge-keys";
 import { EDGE_TYPES } from "./flow-edge";
 import {
@@ -107,6 +113,8 @@ const READ_ONLY_ARIA_LABELS = {
 } as const;
 
 const FIT = { maxZoom: 1 } as const;
+/** A toggled chain's nodes are measured again; if that never shows as a new initialisation, the skip lapses after this (F-308). */
+const SKIP_FIT_FALLBACK_MS = 2000;
 function ControlIcon({ d }: { readonly d: string }): JSX.Element {
   return (
     <svg
@@ -135,6 +143,18 @@ interface WorkflowCanvasProps {
   readonly refit: boolean;
   /** A palette item was dropped here, at this flow point (F-301, UX-15). */
   readonly onPaletteDrop: (key: string, at: { x: number; y: number }) => void;
+  /** An operator was dropped here: on the edge with this id, or on none (null), at this flow point (F-308, UX-15). */
+  readonly onOperatorDrop: (
+    key: string,
+    edge: string | null,
+    at: { x: number; y: number },
+  ) => void;
+  /** The edge selected on the canvas, which the store holds so the palette can insert into it (F-302, F-308). */
+  readonly selectedEdge: string | null;
+  readonly onSelectEdge: (id: string | null) => void;
+  /** The ids of the chains drawn expanded, and the toggle (F-308, UX-28); both work read-only. */
+  readonly expanded: ReadonlySet<string>;
+  readonly onToggleChain: (id: string) => void;
   /** Below 1024 px (F-703, UX-04): nodes don't move, and there is no Auto-layout or minimap. */
   readonly readOnly: boolean;
   readonly projection: Projection;
@@ -201,6 +221,11 @@ function CanvasInner({
   tab,
   refit,
   onPaletteDrop,
+  onOperatorDrop,
+  selectedEdge,
+  onSelectEdge: setSelectedEdge,
+  expanded,
+  onToggleChain,
   readOnly,
   projection,
   portLabels,
@@ -231,8 +256,8 @@ function CanvasInner({
   onPaste,
 }: WorkflowCanvasProps): JSX.Element {
   const view = useMemo(
-    () => canvasView(projection, { portLabels }),
-    [projection, portLabels],
+    () => canvasView(projection, { portLabels, expanded }),
+    [projection, portLabels, expanded],
   );
   // nodes without a stored position are laid out by ELK. Until it answers they are held back: the placed nodes keep
   // drawing, and a first open (nothing placed) draws none, so the first fit has the final positions (F-207)
@@ -344,20 +369,23 @@ function CanvasInner({
         moves[c.id] = c.position;
     if (Object.keys(moves).length > 0) onMove(moves);
   };
-  // the edge selected on the canvas, to disconnect; React Flow's own edge selection stays off (F-206, F-302)
-  const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
+  // the edge selected on the canvas, to disconnect or insert an operator into; React Flow's own edge selection stays off
+  // (F-206, F-302, F-308). It is the store's, so it stays selected while focus is in the palette
   const edgeIds = useMemo(() => new Set(view.edges.map((e) => e.id)), [view]);
   useEffect(() => {
     if (selectedEdge !== null && !edgeIds.has(selectedEdge))
       setSelectedEdge(null);
-  }, [selectedEdge, edgeIds]);
+  }, [selectedEdge, edgeIds, setSelectedEdge]);
+  // the edge an operator is held over (F-308); a cue, not a selection
+  const [dropEdge, setDropEdge] = useState<string | null>(null);
   const edges = useMemo(
     () =>
       toFlowEdges(view, selected, mismatches, {
         selectedEdge,
         deletable: !readOnly,
+        dropTarget: dropEdge,
       }),
-    [view, selected, mismatches, selectedEdge, readOnly],
+    [view, selected, mismatches, selectedEdge, readOnly, dropEdge],
   );
   // while an output port is dragged: the engine's status for every input port. Until it answers, every target looks normal
   const [targets, setTargets] = useState<TargetStatusMap | null>(null);
@@ -509,16 +537,13 @@ function CanvasInner({
       onDisconnect({ node: found.target, port: found.targetPort });
     }
   };
-  // Delete acts on the edge that has the focus: once focus moves to a node or outside the canvas, none is selected
+  // Delete acts on the edge that has the focus: once focus moves to a node, none is selected. Focus leaving the canvas
+  // keeps the edge selected, so Enter on an operator in the palette inserts into it (F-308)
   const onFocus = (event: FocusEvent) => {
     const onEdge = (event.target as HTMLElement).closest<HTMLElement>(
       ".react-flow__edge",
     );
     if (onEdge?.getAttribute("data-id") !== selectedEdge) setSelectedEdge(null);
-  };
-  const onBlur = (event: FocusEvent) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null))
-      setSelectedEdge(null);
   };
   // shown at the pointer, outside the zoomed viewport so it stays readable (UX-24)
   const [tooltip, setTooltip] = useState<{
@@ -557,6 +582,8 @@ function CanvasInner({
   } = useReactFlow();
   const keepViewport = useRef(!refit);
   keepViewport.current = !refit;
+  // set by a chain toggle: the next time the nodes are initialised again is not a reason to refit (F-308)
+  const skipNextFit = useRef(false);
   // a tab that was left with its own pan or zoom comes back as it was, and its first fit is skipped (F-319, UX-27)
   // (React Flow measures the nodes again at mount, so "first" means: until the projection changes)
   const restored = useRef(viewport !== undefined);
@@ -575,6 +602,11 @@ function CanvasInner({
   useEffect(() => {
     if (!initialized) return;
     // a node dropped or added from the palette keeps the viewport where the user has it (F-301)
+    if (skipNextFit.current) {
+      skipNextFit.current = false;
+      setReady(true);
+      return;
+    }
     if (keepViewport.current || restored.current) {
       setReady(true);
       return;
@@ -623,19 +655,39 @@ function CanvasInner({
       }),
     [tab, screenToFlowPosition],
   );
+  const edgeUnder = (event: DragEvent): string | null =>
+    edgeAtPoint(
+      host.current?.ownerDocument ?? document,
+      event.clientX,
+      event.clientY,
+    );
   const onDragOver = (event: DragEvent) => {
     if (!hasPaletteDrag(event.dataTransfer)) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "copy";
+    // an operator held over an edge lights it up; it goes into that edge when dropped (F-308, UX-15)
+    setDropEdge(
+      hasOperatorDrag(event.dataTransfer) && !readOnly
+        ? edgeUnder(event)
+        : null,
+    );
+  };
+  const onDragLeave = (event: DragEvent) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+      setDropEdge(null);
   };
   const onDrop = (event: DragEvent) => {
     const key = readPaletteDrag(event.dataTransfer);
     if (key === null) return;
     event.preventDefault();
-    onPaletteDrop(
-      key,
-      screenToFlowPosition({ x: event.clientX, y: event.clientY }),
-    );
+    setDropEdge(null);
+    const at = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    // read-only has no palette to drop from: an operator that arrives anyway goes nowhere (ADR 0056)
+    if (isOperatorKey(key)) {
+      if (!readOnly) onOperatorDrop(key, edgeUnder(event), at);
+      return;
+    }
+    onPaletteDrop(key, at);
   };
   // Auto-layout moves nodes in place, so the viewport is fitted again once React Flow has them
   const fitNext = useRef(false);
@@ -689,6 +741,14 @@ function CanvasInner({
       setArranging(false);
     }
   };
+  // expanding or collapsing a chain redraws it where it is: the viewport stays (F-308, UX-28)
+  const toggleChain = (id: string) => {
+    skipNextFit.current = true;
+    setTimeout(() => {
+      skipNextFit.current = false;
+    }, SKIP_FIT_FALLBACK_MS);
+    onToggleChain(id);
+  };
   const nodeElement = (id: string) =>
     host.current?.querySelector<HTMLElement>(
       `.react-flow__node[data-id="${CSS.escape(id)}"]`,
@@ -707,6 +767,7 @@ function CanvasInner({
               : nodeFacts(
                   node,
                   view.nodes.find((n) => n.id === id)?.opens === true,
+                  view.nodes.find((n) => n.id === id)?.expanded === true,
                 );
           },
           run: {
@@ -725,6 +786,7 @@ function CanvasInner({
             paste: () => onPaste(screenToFlowPosition(menu.at)),
             layoutAll: () => void runAutoLayout([]),
             fit: () => void fit(),
+            toggleChain,
           },
         } satisfies CanvasActionState);
   return (
@@ -734,6 +796,7 @@ function CanvasInner({
       className="workflow-canvas"
       tabIndex={-1}
       onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
       onDrop={onDrop}
       onKeyDown={onKeyDown}
       onPointerMove={(event) => {
@@ -753,7 +816,6 @@ function CanvasInner({
         pointer.current = null;
       }}
       onFocus={onFocus}
-      onBlur={onBlur}
       data-canvas-state={ready ? "ready" : "loading"}
     >
       <div role="status" className="canvas-notices">
@@ -763,132 +825,137 @@ function CanvasInner({
         ))}
       </div>
       <ConnectTargetsContext.Provider value={targets}>
-        <ReactFlow
-          nodes={nodes}
-          onNodesChange={onNodesChange}
-          edges={edges}
-          elevateEdgesOnSelect={false}
-          nodeTypes={NODE_TYPES}
-          edgeTypes={EDGE_TYPES}
-          forceColorMode="light"
-          fitView={viewport === undefined}
-          fitViewOptions={FIT}
-          defaultViewport={viewport}
-          onMoveStart={(event) => {
-            if (event !== null) userSet.current = true;
-          }}
-          onMoveEnd={(_event, v) => onViewportChange(v, userSet.current)}
-          nodesDraggable={!readOnly}
-          nodesConnectable={!readOnly}
-          connectionMode={ConnectionMode.Strict}
-          isValidConnection={isValidConnection}
-          onConnectStart={onConnectStart}
-          onConnect={connected}
-          onConnectEnd={(_event, state) => endDrag(state)}
-          multiSelectionKeyCode={MULTI_SELECT_KEYS}
-          selectionKeyCode="Shift"
-          selectionMode={SelectionMode.Partial}
-          onNodeClick={(event, n) => {
-            setSelectedEdge(null);
-            // a Shift, Ctrl or ⌘ click adds to or takes from the selection, which React Flow reported already
-            if (event.shiftKey || event.ctrlKey || event.metaKey) return;
-            onSelect(n.id);
-          }}
-          onNodeDoubleClick={(event, n) =>
-            open(n.id, event.currentTarget as HTMLElement)
-          }
-          zoomOnDoubleClick={false}
-          onEdgeClick={(_event, edge) => {
-            if (readOnly) return;
-            setSelectedEdge(edge.id);
-            onSelect(null);
-          }}
-          onNodeContextMenu={(event, n) => {
-            event.preventDefault();
-            openMenu(
-              { kind: "node", id: n.id },
-              { x: event.clientX, y: event.clientY },
-            );
-          }}
-          onEdgeContextMenu={(event, edge) => {
-            event.preventDefault();
-            openMenu(
-              { kind: "edge", id: edge.id },
-              { x: event.clientX, y: event.clientY },
-            );
-          }}
-          onPaneContextMenu={(event) => {
-            event.preventDefault();
-            openMenu({ kind: "pane" }, { x: event.clientX, y: event.clientY });
-          }}
-          onPaneClick={() => {
-            setSelectedEdge(null);
-            onSelect(null);
-          }}
-          deleteKeyCode={null}
-          ariaLabelConfig={
-            readOnly ? READ_ONLY_ARIA_LABELS : CANVAS_ARIA_LABELS
-          }
-          attributionPosition="bottom-center"
-          onEdgeMouseEnter={showTooltip}
-          onEdgeMouseMove={showTooltip}
-          onEdgeMouseLeave={() => setTooltip(null)}
-        >
-          <Background />
-          <Controls
-            showZoom={false}
-            showFitView={false}
-            showInteractive={false}
+        <ChainToggleContext.Provider value={toggleChain}>
+          <ReactFlow
+            nodes={nodes}
+            onNodesChange={onNodesChange}
+            edges={edges}
+            elevateEdgesOnSelect={false}
+            nodeTypes={NODE_TYPES}
+            edgeTypes={EDGE_TYPES}
+            forceColorMode="light"
+            fitView={viewport === undefined}
+            fitViewOptions={FIT}
+            defaultViewport={viewport}
+            onMoveStart={(event) => {
+              if (event !== null) userSet.current = true;
+            }}
+            onMoveEnd={(_event, v) => onViewportChange(v, userSet.current)}
+            nodesDraggable={!readOnly}
+            nodesConnectable={!readOnly}
+            connectionMode={ConnectionMode.Strict}
+            isValidConnection={isValidConnection}
+            onConnectStart={onConnectStart}
+            onConnect={connected}
+            onConnectEnd={(_event, state) => endDrag(state)}
+            multiSelectionKeyCode={MULTI_SELECT_KEYS}
+            selectionKeyCode="Shift"
+            selectionMode={SelectionMode.Partial}
+            onNodeClick={(event, n) => {
+              setSelectedEdge(null);
+              // a Shift, Ctrl or ⌘ click adds to or takes from the selection, which React Flow reported already
+              if (event.shiftKey || event.ctrlKey || event.metaKey) return;
+              onSelect(n.id);
+            }}
+            onNodeDoubleClick={(event, n) =>
+              open(n.id, event.currentTarget as HTMLElement)
+            }
+            zoomOnDoubleClick={false}
+            onEdgeClick={(_event, edge) => {
+              if (readOnly) return;
+              setSelectedEdge(edge.id);
+              onSelect(null);
+            }}
+            onNodeContextMenu={(event, n) => {
+              event.preventDefault();
+              openMenu(
+                { kind: "node", id: n.id },
+                { x: event.clientX, y: event.clientY },
+              );
+            }}
+            onEdgeContextMenu={(event, edge) => {
+              event.preventDefault();
+              openMenu(
+                { kind: "edge", id: edge.id },
+                { x: event.clientX, y: event.clientY },
+              );
+            }}
+            onPaneContextMenu={(event) => {
+              event.preventDefault();
+              openMenu(
+                { kind: "pane" },
+                { x: event.clientX, y: event.clientY },
+              );
+            }}
+            onPaneClick={() => {
+              setSelectedEdge(null);
+              onSelect(null);
+            }}
+            deleteKeyCode={null}
+            ariaLabelConfig={
+              readOnly ? READ_ONLY_ARIA_LABELS : CANVAS_ARIA_LABELS
+            }
+            attributionPosition="bottom-center"
+            onEdgeMouseEnter={showTooltip}
+            onEdgeMouseMove={showTooltip}
+            onEdgeMouseLeave={() => setTooltip(null)}
           >
-            <Tooltip text="Zoom in" side="right">
-              <ControlButton
-                onClick={() => void zoomIn()}
-                aria-label="Zoom in"
-                className="react-flow__controls-zoomin"
-              >
-                <ControlIcon d="M8 3v10M3 8h10" />
-              </ControlButton>
-            </Tooltip>
-            <Tooltip text="Zoom out" side="right">
-              <ControlButton
-                onClick={() => void zoomOut()}
-                aria-label="Zoom out"
-                className="react-flow__controls-zoomout"
-              >
-                <ControlIcon d="M3 8h10" />
-              </ControlButton>
-            </Tooltip>
-            <Tooltip text="Fit view" side="right">
-              <ControlButton
-                onClick={() => void fit()}
-                aria-label="Fit view"
-                className="react-flow__controls-fitview"
-              >
-                <ControlIcon d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
-              </ControlButton>
-            </Tooltip>
-            <Tooltip text="Port labels" side="right">
-              <ControlButton
-                onClick={() => onPortLabelsChange(!portLabels)}
-                aria-pressed={portLabels}
-                aria-label="Port labels"
-              >
-                <ControlIcon d="M2 4h3M7 4h7M2 8h3M7 8h7M2 12h3M7 12h7" />
-              </ControlButton>
-            </Tooltip>
-            {readOnly ? null : (
-              <Tooltip text={autoLayoutLabel} side="right">
+            <Background />
+            <Controls
+              showZoom={false}
+              showFitView={false}
+              showInteractive={false}
+            >
+              <Tooltip text="Zoom in" side="right">
                 <ControlButton
-                  onClick={() => void runAutoLayout()}
-                  aria-label={autoLayoutLabel}
+                  onClick={() => void zoomIn()}
+                  aria-label="Zoom in"
+                  className="react-flow__controls-zoomin"
                 >
-                  <ControlIcon d="M2 3h4v3H2zM10 2h4v3h-4zM10 11h4v3h-4zM2 10h4v3H2zM6 4.5h4M6 11.5h4" />
+                  <ControlIcon d="M8 3v10M3 8h10" />
                 </ControlButton>
               </Tooltip>
-            )}
-          </Controls>
-          {readOnly ? null : <MiniMap pannable zoomable />}
-        </ReactFlow>
+              <Tooltip text="Zoom out" side="right">
+                <ControlButton
+                  onClick={() => void zoomOut()}
+                  aria-label="Zoom out"
+                  className="react-flow__controls-zoomout"
+                >
+                  <ControlIcon d="M3 8h10" />
+                </ControlButton>
+              </Tooltip>
+              <Tooltip text="Fit view" side="right">
+                <ControlButton
+                  onClick={() => void fit()}
+                  aria-label="Fit view"
+                  className="react-flow__controls-fitview"
+                >
+                  <ControlIcon d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
+                </ControlButton>
+              </Tooltip>
+              <Tooltip text="Port labels" side="right">
+                <ControlButton
+                  onClick={() => onPortLabelsChange(!portLabels)}
+                  aria-pressed={portLabels}
+                  aria-label="Port labels"
+                >
+                  <ControlIcon d="M2 4h3M7 4h7M2 8h3M7 8h7M2 12h3M7 12h7" />
+                </ControlButton>
+              </Tooltip>
+              {readOnly ? null : (
+                <Tooltip text={autoLayoutLabel} side="right">
+                  <ControlButton
+                    onClick={() => void runAutoLayout()}
+                    aria-label={autoLayoutLabel}
+                  >
+                    <ControlIcon d="M2 3h4v3H2zM10 2h4v3h-4zM10 11h4v3h-4zM2 10h4v3H2zM6 4.5h4M6 11.5h4" />
+                  </ControlButton>
+                </Tooltip>
+              )}
+            </Controls>
+            {readOnly ? null : <MiniMap pannable zoomable />}
+          </ReactFlow>
+        </ChainToggleContext.Provider>
       </ConnectTargetsContext.Provider>
       {menu === null || menuActions.length === 0 ? null : (
         <ContextMenu

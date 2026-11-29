@@ -10,8 +10,8 @@ import { writePaletteDrag } from "./palette-drag";
 
 /**
  * One plugin function, operator or factory (F-505, IO-33): a focusable button described by its summary (QA-11). A
- * function or factory adds its include by Enter, a click or a drag onto the canvas (F-314); an operator is
- * `aria-disabled` and not draggable until F-308 inserts it on an edge, and pressing it says so.
+ * function or factory adds its include by Enter, a click or a drag onto the canvas (F-314); an operator is inserted into
+ * the selected edge by Enter or a click, or dropped on an edge (F-308).
  */
 export function PluginItemRow({
   item,

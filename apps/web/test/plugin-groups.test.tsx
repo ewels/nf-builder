@@ -16,7 +16,7 @@ const group = (over: Partial<PluginPaletteGroup> = {}): PluginPaletteGroup => ({
   id: "nf-schema",
   version: "3.1.0",
   approximate: false,
-  // operators: nothing inserts them until F-308, so they stay aria-disabled (F-314 made functions and factories addable)
+  // every kind is addable: functions and factories add their include (F-314), operators insert into an edge (F-308)
   items: [
     item("samplesheetToList", "operator"),
     item("validateParameters", "operator"),
@@ -35,7 +35,7 @@ const find = (node: ReactNode, type: string): ReactElement | null => {
 };
 
 describe("F-505 plugin palette groups", () => {
-  it("F-505 QA-11 IO-33: plugin palette items are focusable, described by their summary and aria-disabled", () => {
+  it("F-505 QA-11 IO-33: plugin palette items are focusable and described by their summary (F-308: operators are addable)", () => {
     const html = renderToStaticMarkup(
       <PluginGroups groups={[group()]} searching={false} onPress={() => {}} />,
     );
@@ -46,8 +46,8 @@ describe("F-505 plugin palette groups", () => {
     const buttons = html.match(/<button[^>]*palette-item-button[^>]*>/g) ?? [];
     expect(buttons).toHaveLength(2);
     for (const b of buttons) {
-      expect(b).toContain('aria-disabled="true"');
-      expect(b).not.toContain("draggable");
+      expect(b).not.toContain("aria-disabled");
+      expect(b).toContain('draggable="true"');
       expect(b).toMatch(/aria-describedby="[^"]+"/);
     }
     const describedBy = /aria-describedby="([^"]+)"/.exec(html)?.[1];
@@ -85,16 +85,14 @@ describe("F-505 plugin palette groups", () => {
     ).toBe("");
   });
 
-  it("F-314 UX-15 QA-11: a plugin function or factory row is addable: focusable, draggable and not aria-disabled; an operator row isn't", () => {
+  it("F-314 F-308 UX-15 QA-11: a plugin function, factory or operator row is addable: focusable, draggable and not aria-disabled", () => {
     const html = (kind: PluginPaletteItem["kind"]) =>
       renderToStaticMarkup(
         <PluginItemRow item={item("x", kind)} onPress={() => {}} />,
       );
-    for (const kind of ["function", "factory"] as const) {
+    for (const kind of ["function", "factory", "operator"] as const) {
       expect(html(kind), kind).toContain('draggable="true"');
       expect(html(kind), kind).not.toContain("aria-disabled");
     }
-    expect(html("operator")).toContain('aria-disabled="true"');
-    expect(html("operator")).not.toContain("draggable");
   });
 });

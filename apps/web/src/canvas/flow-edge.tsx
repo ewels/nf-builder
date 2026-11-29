@@ -15,6 +15,7 @@ export function FlowEdge(props: EdgeProps<CanvasFlowEdge>): JSX.Element {
     data?.highlighted === true ? "is-highlighted" : "",
     data?.selected === true ? "is-selected" : "",
     data?.mismatch != null ? "is-mismatch" : "",
+    data?.dropTarget === true ? "is-drop-target" : "",
   ].filter((c) => c !== "");
   return (
     <>

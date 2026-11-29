@@ -4,7 +4,11 @@ import { ReactFlowProvider } from "@xyflow/react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { CardNode } from "../src/canvas/canvas-nodes";
+import {
+  CardNode,
+  ChainToggleContext,
+  PillNode,
+} from "../src/canvas/canvas-nodes";
 import {
   ConnectTargetsContext,
   type TargetStatusMap,
@@ -143,5 +147,117 @@ describe("F-302 canvas nodes", () => {
     expect(hint()).toBeNull();
     render(null, { selected: true, opens: false });
     expect(hint()).toBeNull();
+  });
+});
+
+describe("F-308 chain nodes", () => {
+  const chain: CanvasNodeView = {
+    id: "main.nf#/.map@1",
+    kind: "chain",
+    appearance: "chain",
+    shape: "pill",
+    title: "map → filter",
+    subtitle: null,
+    badge: null,
+    opens: false,
+    inputs: [{ id: "in", label: "in", type: null }],
+    outputs: [{ id: "out", label: "out", type: null }],
+    ariaLabel: "map → filter",
+    x: 0,
+    y: 0,
+    width: 160,
+    height: 32,
+    rowHeight: 20,
+    steps: [
+      { operator: "map", ports: ["in"] },
+      { operator: "filter", ports: ["out"] },
+    ],
+    expanded: false,
+  };
+  const open: CanvasNodeView = {
+    ...chain,
+    shape: "card",
+    subtitle: "operator chain",
+    height: 84,
+    expanded: true,
+    inputs: [{ id: "in", label: "in", type: null, row: 0 }],
+    outputs: [{ id: "out", label: "out", type: null, row: 1 }],
+  };
+
+  function renderChain(
+    node: CanvasNodeView,
+    toggle: ((id: string) => void) | null,
+  ): void {
+    const Node = node.shape === "pill" ? PillNode : CardNode;
+    act(() =>
+      root.render(
+        <ReactFlowProvider>
+          <ChainToggleContext.Provider value={toggle}>
+            <Node
+              {...({
+                selected: false,
+                data: { view: node, portLabels: true },
+              } as unknown as Parameters<typeof Node>[0])}
+            />
+          </ChainToggleContext.Provider>
+        </ReactFlowProvider>,
+      ),
+    );
+  }
+  const button = () =>
+    host.querySelector<HTMLButtonElement>(".canvas-chain-toggle");
+
+  it("F-308 UX-28 QA-10: a chain has a real button that says what it does, and pressing it toggles that chain", () => {
+    const toggled: string[] = [];
+    renderChain(chain, (id) => toggled.push(id));
+    expect(button()?.tagName).toBe("BUTTON");
+    expect(button()?.getAttribute("aria-expanded")).toBe("false");
+    expect(button()?.getAttribute("aria-label")).toBe("Expand chain");
+    act(() => button()?.click());
+    expect(toggled).toEqual([chain.id]);
+    renderChain(open, (id) => toggled.push(id));
+    expect(button()?.getAttribute("aria-expanded")).toBe("true");
+    expect(button()?.getAttribute("aria-label")).toBe("Collapse chain");
+  });
+
+  it("F-308: the button's keys and clicks stay its own, and it can't start a node drag", () => {
+    renderChain(chain, () => {});
+    const seen: string[] = [];
+    // React listens on the root container; what it stops never reaches above it
+    const onKey = () => void seen.push("key");
+    const onClick = () => void seen.push("click");
+    document.body.addEventListener("keydown", onKey);
+    document.body.addEventListener("click", onClick);
+    act(() => {
+      button()?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+      button()?.click();
+    });
+    document.body.removeEventListener("keydown", onKey);
+    document.body.removeEventListener("click", onClick);
+    expect(seen).toEqual([]);
+    expect(button()?.classList.contains("nodrag")).toBe(true);
+  });
+
+  it("F-308: a node with no toggle (read by a canvas that offers none) and a non-chain have no button", () => {
+    renderChain(chain, null);
+    expect(button()).toBeNull();
+    render(null);
+    expect(button()).toBeNull();
+  });
+
+  it("F-308 UX-28: an expanded chain lists its steps as rows, and a handle sits on its step's row", () => {
+    renderChain(open, () => {});
+    const rows = [...host.querySelectorAll(".canvas-step")].map(
+      (r) => r.textContent,
+    );
+    expect(rows).toEqual(["map", "filter"]);
+    expect(host.querySelector(".canvas-port-row")).toBeNull();
+    const top = (selector: string) =>
+      (host.querySelector(selector) as HTMLElement).style.top;
+    // header 44, rows 20: the first row's centre is 54, the second's 74
+    expect(top(".react-flow__handle.target")).toBe("54px");
+    expect(top(".react-flow__handle.source")).toBe("74px");
   });
 });

@@ -16,6 +16,8 @@ interface NodeFacts {
   readonly editReason: string | null;
   /** Why the node can't be copied; null when it can (F-315). */
   readonly copyReason: string | null;
+  /** An operator chain, and whether it is drawn expanded; null for any other node (F-308, UX-28). */
+  readonly chain: "expanded" | "collapsed" | null;
 }
 
 interface CanvasActionHandlers {
@@ -29,6 +31,8 @@ interface CanvasActionHandlers {
   paste(): void;
   layoutAll(): void;
   fit(): void;
+  /** Expands or collapses the chain `id` in place (F-308). */
+  toggleChain(id: string): void;
 }
 
 export interface CanvasActionState {
@@ -48,11 +52,16 @@ export function editReason(node: GraphNode): string | null {
 }
 
 /** What the menu needs to know about `node`; `opens` is whether it is a workflow call with a tab of its own. */
-export function nodeFacts(node: GraphNode, opens: boolean): NodeFacts {
+export function nodeFacts(
+  node: GraphNode,
+  opens: boolean,
+  expanded = false,
+): NodeFacts {
   return {
     opens,
     editReason: editReason(node),
     copyReason: copyReason(node),
+    chain: node.kind === "chain" ? (expanded ? "expanded" : "collapsed") : null,
   };
 }
 
@@ -99,13 +108,25 @@ export function actionsFor(
           },
         ]
       : [];
+  // opening a chain out changes nothing in the code, so it is there read-only too (F-308, UX-28)
+  const toggle: MenuAction[] =
+    facts?.chain == null
+      ? []
+      : [
+          {
+            id: "toggle-chain",
+            label:
+              facts.chain === "expanded" ? "Collapse chain" : "Expand chain",
+            run: () => run.toggleChain(target.id),
+          },
+        ];
   const copy: MenuAction = {
     id: "copy",
     label: "Copy",
     disabled: facts?.copyReason ?? null,
     run: run.copy,
   };
-  if (readOnly) return [...open, copy];
+  if (readOnly) return [...open, ...toggle, copy];
   const reason = facts?.editReason ?? null;
   return [
     {
@@ -122,6 +143,7 @@ export function actionsFor(
       run: () => run.code(target.id),
     },
     ...open,
+    ...toggle,
     copy,
     {
       id: "delete",
