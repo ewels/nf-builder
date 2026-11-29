@@ -34,6 +34,11 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 22 | nf-lang lint | Errors on a bare variable that is an `if` condition or the only index in `x[i]` point one column early, at the `(` or `[` | F-108 | no |
 | 23 | nf-lang formatter | `lint -format` re-indents multi-line string content, changing the string's value | F-111 | no |
 | 27 | nf-lang lint | A workflow emit named `log` passes lint, but `nextflow run` fails with "No such variable: log" | F-307 | no |
+| 29 | nf-docs | An unnamed `@return` with more than one word is read as an output name, so the output has no description | F-311 | no |
+| 30 | nf-docs | The `docstring` of a process loses the blank lines between its paragraphs | F-311 | no |
+| 31 | Nextflow | `record()` with no arguments passes lint but fails at run time | F-314 | no |
+| 32 | Nextflow | A pipeline whose params all have defaults can't be called with no arguments (`NAME()` is a lint error) | F-314 | no |
+| 33 | Nextflow | `enum X {}` and `def f() {}` pass lint though the docs ask for one or more items | F-314 | no |
 
 ## Details
 
@@ -460,6 +465,75 @@ workflow {
 - **What happens:** `nextflow lint -o json main.nf` (26.10.7) reports the error "Unrecognized parameter `loud`" (line 9) with this block. With an empty `params {}` block it reports nothing, and a run only warns ("Access to undefined parameter").
 - **Expected:** the docs for the typed `params` block (`docs/typed-parameters.mdx`) say nothing about undeclared reads; either both cases are errors or neither is.
 - **nf-builder:** pasting a node that reads `params.x` into a typed project refuses the paste, naming the parameter, when the target's `params` block doesn't declare it (F-315, ADR 0074); a target with an empty block, or none, takes the text as written.
+
+### 29. nf-docs reads an unnamed multi-word `@return` as an output name
+
+Reproduced with nf-docs 0.4.0 (`pip install nf-docs==0.4.0`) and the pinned language server (`languageServer` in `upstream.json`). `main.nf`:
+
+```nextflow
+nextflow.enable.types = true
+
+/**
+ * Writes a greeting.
+ *
+ * @param name Who to greet
+ * @return The greeting file
+ */
+process ONE {
+    input:
+    name: String
+
+    output:
+    text: Path = file('a.txt')
+
+    script:
+    'x'
+}
+
+workflow {
+    ONE('a')
+}
+```
+
+`nf-docs generate . --format json -o out.json --language-server language-server-all.jar`, then read `processes[0].outputs[0].description`.
+
+- **What happens:** the description is `""`. `_parse_groovydoc_comment` tries `@returns?\s+(\w+)\s+(.*)` first, so `@return The greeting file` becomes the entry for an output called `The`, and the unnamed-return fallback never sees it. `@return Done` (one word) is the unnamed form and gives every output the text `Done`.
+- **Expected:** an unnamed `@return <text>` documents the output whatever its length, or the docs say a name is required.
+- **nf-builder:** LA-50 writes an unnamed output's `@return <text>` as the spec says and reads it the same way nf-docs does (ADR 0072). The form reads such a tag as the text of a process's unnamed output so the description round-trips, and oracle case `f311-doc-unnamed` records the misread (`docs.known`); the other docs cases name their outputs.
+
+### 30. nf-docs drops the blank lines of a process description
+
+Same setup. `main.nf`:
+
+```nextflow
+nextflow.enable.types = true
+
+/**
+ * First paragraph.
+ *
+ * Second paragraph with `code`.
+ *
+ * @param name Who
+ */
+process ONE {
+    input:
+    name: String
+
+    output:
+    text: Path = file('a.txt')
+
+    script:
+    'x'
+}
+
+workflow {
+    ONE('a')
+}
+```
+
+- **What happens:** `processes[0].docstring` is `"First paragraph.\nSecond paragraph with `code`."`: the blank line is gone. `parse_hover_content` (`lsp_client.py`) rebuilds the docstring from the language server's hover text line by line and keeps only the lines that aren't empty and don't start with `@`.
+- **Expected:** the paragraph break stays, because a description is Markdown text and a blank line separates its paragraphs.
+- **nf-builder:** the docs oracle compares descriptions with blank lines ignored (F-311). The comment itself keeps its blank lines.
 
 ### 31. `record()` with no arguments passes lint but fails at run time
 

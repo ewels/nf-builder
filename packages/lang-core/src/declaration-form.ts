@@ -41,6 +41,8 @@ export type InputRow =
       /** The type without its `?`. */
       readonly type: string;
       readonly nullable: boolean;
+      /** The doc comment's `@param` text for this input (UX-46, LA-50); empty for none. */
+      readonly description: string;
     }
   | CodeRow;
 
@@ -64,6 +66,8 @@ export interface OutputRow {
   readonly type: string;
   readonly mode: ValueMode;
   readonly value: string;
+  /** The doc comment's `@return` text for this output (UX-46, LA-50); empty for none. */
+  readonly description: string;
 }
 
 export type TopicRow =
@@ -91,10 +95,13 @@ export type DirectiveRow =
 export interface TypedProcessForm {
   readonly kind: "typedProcess";
   readonly name: string;
-  /** The doc comment's text before its first tag. */
+  /** The doc comment's Markdown text before its first tag or `Inputs:` / `Outputs:` line. */
   readonly description: string;
-  /** The doc comment from its first tag on, kept as it is; null when there is none. */
-  readonly docTags: string | null;
+  /**
+   * The doc comment's tags the form has no row for, as written (a tag may span lines, joined by a newline): unknown
+   * tags, tags naming no input or output, and the tags of record and tuple inputs (ADR 0072).
+   */
+  readonly docKept: readonly string[];
   readonly inputs: readonly InputRow[];
   readonly stage: readonly StageRow[];
   readonly outputs: readonly OutputRow[];

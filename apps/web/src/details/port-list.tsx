@@ -22,9 +22,12 @@ function Note({ port }: { readonly port: PortDetail }): JSX.Element | null {
 export function PortList({
   title,
   ports,
+  descriptions = {},
 }: {
   readonly title: string;
   readonly ports: readonly PortDetail[];
+  /** Each port's doc-comment description by port id (UX-46). */
+  readonly descriptions?: Readonly<Record<string, string>>;
 }): JSX.Element {
   return (
     <section className="details-section">
@@ -37,6 +40,9 @@ export function PortList({
             <li key={p.id}>
               <span className="details-port-name">{p.label}</span>{" "}
               <span className="details-type">{p.type ?? "Unknown type"}</span>
+              {descriptions[p.id] === undefined ? null : (
+                <p className="details-port-description">{descriptions[p.id]}</p>
+              )}
               {p.connections.length === 0 ? null : (
                 <ul className="details-connections">
                   {p.connections.map((c) => (

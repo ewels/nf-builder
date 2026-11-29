@@ -8,6 +8,14 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadManifest, type Manifest } from "./cases.ts";
+import {
+  type DocsOptions,
+  ensureLanguageServer,
+  loadLanguageServerPin,
+  loadNfDocsPin,
+  nfDocsVersion,
+  runDocsCase,
+} from "./docs.ts";
 import { type FixtureManifest, loadFixtures, runFixtures } from "./fixtures.ts";
 import {
   type FormatManifest,
@@ -27,6 +35,7 @@ import {
   DEFAULT_MANIFEST,
   FIXTURES_FILE,
   FREE_VARIABLE_PROBES_FILE,
+  LANGUAGE_SERVER_CACHE,
   LINT_FIXTURES_FILE,
   ORACLE_CACHE,
   PRINTER_FIXTURES_FILE,
@@ -39,7 +48,7 @@ import { runOracle } from "./run.ts";
 import { loadTreeManifest, runTree, type TreeManifest } from "./trees.ts";
 
 export const USAGE =
-  "Usage: pnpm oracle [--case <id>]... [--manifest <file>] [--write-format]";
+  "Usage: pnpm oracle [--case <id>]... [--manifest <file>] [--write-format] [--nf-docs <path>]";
 
 export type OracleDeps = {
   pin?: NextflowPin;
@@ -52,6 +61,12 @@ export type OracleDeps = {
   trees?: TreeManifest[];
   /** The printer fixture trees to format (`format` and `fixed-point` checks). Default: the pack's fixtures.json, on a plain run (no --case, no --manifest). */
   formatManifest?: FormatManifest;
+  /** The docs check's seams: the language server jar, nf-docs' version and how nf-docs is run. Default: the pinned jar from the cache, `nf-docs --version`, a spawn. */
+  docs?: {
+    jar?: string;
+    version?: string | null;
+    generate?: DocsOptions["generate"];
+  };
   write?: (line: string) => void;
 };
 
@@ -66,6 +81,7 @@ export function main(argv: readonly string[], deps: OracleDeps = {}): number {
     case?: string[];
     manifest?: string;
     "write-format"?: boolean;
+    "nf-docs"?: string;
   };
   try {
     values = parseArgs({
@@ -75,6 +91,7 @@ export function main(argv: readonly string[], deps: OracleDeps = {}): number {
         case: { type: "string", multiple: true },
         manifest: { type: "string" },
         "write-format": { type: "boolean" },
+        "nf-docs": { type: "string" },
       },
     }).values;
   } catch (error) {
@@ -172,6 +189,38 @@ export function main(argv: readonly string[], deps: OracleDeps = {}): number {
   } catch (error) {
     write(`oracle: ${(error as Error).message}`);
     return 3;
+  }
+  const docsCases = manifest.cases.filter((c) => c.docs);
+  const nfDocs = values["nf-docs"];
+  if (docsCases.length > 0 && nfDocs === undefined) {
+    write(
+      `oracle: skipping the docs check on ${docsCases.map((c) => c.id).join(", ")} (no --nf-docs; ADR 0072)`,
+    );
+  } else if (docsCases.length > 0 && nfDocs !== undefined) {
+    try {
+      const nfDocsPin = loadNfDocsPin();
+      const actual = deps.docs?.version ?? nfDocsVersion(nfDocs);
+      if (actual !== nfDocsPin.version)
+        throw new Error(
+          `expected nf-docs ${nfDocsPin.version}, got ${actual ?? "no version"} from ${nfDocs}`,
+        );
+      const jar =
+        deps.docs?.jar ??
+        ensureLanguageServer(loadLanguageServerPin(), LANGUAGE_SERVER_CACHE);
+      for (const c of docsCases)
+        run.results.push(
+          runDocsCase(c, {
+            nfDocs,
+            jar,
+            runsDir: `${oracleCache}/runs`,
+            log: write,
+            ...(deps.docs?.generate && { generate: deps.docs.generate }),
+          }),
+        );
+    } catch (error) {
+      write(`oracle: ${(error as Error).message}`);
+      return 3;
+    }
   }
   if (fixtures !== undefined) {
     run.results.push(

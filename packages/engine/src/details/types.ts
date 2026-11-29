@@ -101,10 +101,17 @@ export interface Preview {
   readonly truncated: boolean;
 }
 
+export interface PortDescriptions {
+  readonly inputs: Readonly<Record<string, string>>;
+  readonly outputs: Readonly<Record<string, string>>;
+}
+
 export interface DeclarationDetails {
   readonly path: string | null;
   readonly line: number | null;
   readonly description: string | null;
+  /** Each port's description from the doc comment (UX-46, LA-50), by the port id the projection gives it; ports with none are left out. */
+  readonly ports: PortDescriptions;
   readonly directives: readonly DetailRow[];
   readonly topics: readonly DetailRow[];
   readonly operators: readonly OperatorDetail[];
