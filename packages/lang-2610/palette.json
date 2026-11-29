@@ -89,39 +89,48 @@
       "items": [
         {
           "kind": "factory",
-          "name": "of"
+          "name": "of",
+          "insert": ""
         },
         {
           "kind": "factory",
-          "name": "fromPath"
+          "name": "fromPath",
+          "insert": "'*.txt'"
         },
         {
           "kind": "factory",
-          "name": "fromList"
+          "name": "fromList",
+          "insert": "[]"
         },
         {
           "kind": "factory",
-          "name": "value"
+          "name": "value",
+          "insert": "null"
         },
         {
           "kind": "factory",
-          "name": "empty"
+          "name": "empty",
+          "insert": ""
         },
         {
           "kind": "factory",
-          "name": "topic"
+          "name": "topic",
+          "insert": "'new_topic'"
         },
         {
           "kind": "factory",
-          "name": "interval"
+          "name": "interval",
+          "insert": "'1s'"
         },
         {
           "kind": "factory",
-          "name": "watchPath"
+          "name": "watchPath",
+          "insert": "'*.txt', 'create'"
         },
         {
           "kind": "factory",
-          "name": "fromLineage"
+          "name": "fromLineage",
+          "insert": "label: 'new_label'"
         }
       ]
     },
@@ -136,11 +145,13 @@
           "items": [
             {
               "kind": "operator",
-              "name": "map"
+              "name": "map",
+              "insert": " { v -> v }"
             },
             {
               "kind": "operator",
-              "name": "flatMap"
+              "name": "flatMap",
+              "insert": " { v -> [v] }"
             }
           ]
         },
@@ -150,15 +161,18 @@
           "items": [
             {
               "kind": "operator",
-              "name": "filter"
+              "name": "filter",
+              "insert": " { v -> v != null }"
             },
             {
               "kind": "operator",
-              "name": "unique"
+              "name": "unique",
+              "insert": "()"
             },
             {
               "kind": "operator",
-              "name": "until"
+              "name": "until",
+              "insert": " { v -> v == null }"
             }
           ]
         },
@@ -168,15 +182,18 @@
           "items": [
             {
               "kind": "operator",
-              "name": "combine"
+              "name": "combine",
+              "insert": "(channel.empty())"
             },
             {
               "kind": "operator",
-              "name": "join"
+              "name": "join",
+              "insert": "(channel.empty(), by: 'id')"
             },
             {
               "kind": "operator",
-              "name": "mix"
+              "name": "mix",
+              "insert": "(channel.empty())"
             }
           ]
         },
@@ -186,15 +203,18 @@
           "items": [
             {
               "kind": "operator",
-              "name": "collect"
+              "name": "collect",
+              "insert": "()"
             },
             {
               "kind": "operator",
-              "name": "groupBy"
+              "name": "groupBy",
+              "insert": "()"
             },
             {
               "kind": "operator",
-              "name": "reduce"
+              "name": "reduce",
+              "insert": " { acc, _v -> acc }"
             }
           ]
         },
@@ -204,11 +224,13 @@
           "items": [
             {
               "kind": "operator",
-              "name": "view"
+              "name": "view",
+              "insert": "()"
             },
             {
               "kind": "operator",
-              "name": "subscribe"
+              "name": "subscribe",
+              "insert": " { v -> println(v) }"
             }
           ]
         }

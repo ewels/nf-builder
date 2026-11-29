@@ -357,4 +357,14 @@ export interface Scaffold {
   process(name: string): string;
   /** A new named workflow in its own script (LA-12). `name` is a valid identifier. */
   workflow(name: string): string;
+  /** A new typed process with an `exec:` section, in its own script (F-314, LA-12). */
+  execProcess(name: string): string;
+  /** A new agent in its own script (F-314, LA-12). */
+  agent(name: string): string;
+  /** A record type with one field, as a declaration to insert into a script (F-314). */
+  record(name: string): string;
+  /** An enum type with one constant, as a declaration to insert into a script (F-314). */
+  enumType(name: string): string;
+  /** A function with an empty body, as a declaration to insert into a script (F-314). */
+  func(name: string): string;
 }

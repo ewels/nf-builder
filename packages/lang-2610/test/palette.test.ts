@@ -210,4 +210,12 @@ describe("26.10 palette", () => {
       ),
     ).toHaveLength(1);
   });
+
+  it("F-314: every non-legacy factory and operator item has insert text", () => {
+    const missing = items(palette)
+      .filter((i) => i.kind === "factory" || i.kind === "operator")
+      .filter((i) => typeof (i as { insert?: string }).insert !== "string")
+      .map((i) => `${i.kind}:${"name" in i ? i.name : ""}`);
+    expect(missing).toEqual([]);
+  });
 });
