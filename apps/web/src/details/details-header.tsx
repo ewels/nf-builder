@@ -1,3 +1,4 @@
+import { popupTarget } from "@nf-builder/engine";
 import { type JSX, useMemo } from "react";
 import { editReason } from "../canvas/canvas-actions";
 import { useWorkspace } from "../canvas/canvas-store";
@@ -8,6 +9,8 @@ import { useReadOnly } from "../read-only/read-only-store";
 export interface EditAction {
   readonly reason: string | null;
   readonly onOpen: () => void;
+  /** What the selected node is, for the tooltips (F-316); a process when absent. */
+  readonly noun?: "process" | "workflow";
   /** Opens the popup on its Code tab (F-304). */
   readonly onCode?: () => void;
 }
@@ -40,7 +43,7 @@ export function DetailsHeaderView({
         disabled={!canEdit}
         title={
           canEdit
-            ? "Edit this process"
+            ? `Edit this ${edit.noun ?? "process"}`
             : (edit?.reason ?? "Opens the edit popup (not available yet)")
         }
         onClick={canEdit ? edit.onOpen : undefined}
@@ -54,7 +57,7 @@ export function DetailsHeaderView({
         disabled={!canCode}
         title={
           canCode
-            ? "Edit this process's code"
+            ? `Edit this ${edit.noun ?? "process"}'s code`
             : (edit?.reason ?? "Opens the code popup (not available yet)")
         }
         onClick={canCode ? edit.onCode : undefined}
@@ -77,6 +80,7 @@ export function DetailsHeader(): JSX.Element {
     if (node === undefined) return undefined;
     return {
       reason: editReason(node),
+      noun: popupTarget(node).kind === "workflow" ? "workflow" : "process",
       onOpen: () =>
         void openPopup({
           tab,

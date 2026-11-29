@@ -81,3 +81,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0075](0075-files-rename-move-delete.md) | Rename, move and delete files and folders from the Files view as edit commands | Accepted (agent) |
 | [0076](0076-palette-items.md) | Add every palette item from one worker plan, ask for an include's source in a dialog, and write the first output with a placeholder channel | Accepted (agent) |
 | [0077](0077-drop-to-add-port.md) | Add an input or take by dropping an output on a node, planned in the worker as existing commands | Accepted (agent) |
+| [0078](0078-workflow-configure.md) | Configure workflows in the edit popup, remove and rename takes and emits with their call sites, and address every form | Accepted (agent) |

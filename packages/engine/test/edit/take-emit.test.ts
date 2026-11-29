@@ -1,7 +1,13 @@
 import { join } from "node:path";
-import type { EditCommand, WorkflowTarget } from "@nf-builder/lang-core";
+import type {
+  EditCommand,
+  ScriptSourceFile,
+  WorkflowDef,
+  WorkflowTarget,
+} from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
 import { applyPatches } from "../../src/edit/patches";
+import { workflowForm } from "../../src/form/read-workflow";
 import { readTree } from "../model/read-tree";
 import {
   accepted,
@@ -200,5 +206,83 @@ describe("F-307 inverses", () => {
     for (const inverse of history.reverse())
       current = applyPatches(current, [...inverse]).files;
     expect(Object.fromEntries(current)).toEqual(before);
+  });
+});
+
+describe("F-316 RemoveTake and RemoveEmit", () => {
+  const start = () =>
+    Object.fromEntries(
+      readTree(join(cases, "f316-start")).map((f) => [f.path, f.text]),
+    );
+
+  it("F-316 AR-21: removeTake and removeEmit equal the form route's patches", async () => {
+    const state = await stateFor(start());
+    const viaCommand = accepted(state, {
+      kind: "removeTake",
+      target: align,
+      name: "index",
+    });
+    const model = state.model.file(alignPath);
+    const form = workflowForm(
+      model?.source as ScriptSourceFile,
+      model?.declarations.get("ALIGN")?.declaration as WorkflowDef,
+    );
+    const viaForm = accepted(state, {
+      kind: "updateDeclaration",
+      path: alignPath,
+      name: "ALIGN",
+      form: { ...form, takes: form.takes.filter((t) => t.name !== "index") },
+    });
+    expect(viaCommand.files).toEqual(viaForm.files);
+    expect(viaCommand.inverse).toEqual(viaForm.inverse);
+
+    const sortState = await stateFor(fixture());
+    const emitted = accepted(sortState, {
+      kind: "removeEmit",
+      target: sort,
+      name: "report",
+    });
+    expect(emitted.files.find((f) => f.path === sortPath)?.text).not.toContain(
+      "report:",
+    );
+  });
+
+  it("F-316 UX-51: refusals name the problem, and the entry workflow has none to remove", async () => {
+    const state = await stateFor(start());
+    expect(
+      refused(state, { kind: "removeTake", target: align, name: "nope" }).code,
+    ).toBe("not-found");
+    expect(
+      refused(state, { kind: "removeTake", target: entry, name: "x" }).message,
+    ).toContain("entry workflow");
+    // reads is used in ALIGN's main
+    expect(
+      refused(state, { kind: "removeTake", target: align, name: "reads" })
+        .message,
+    ).toContain("still used");
+    // ALIGN's only emit is the result both callers use
+    const r = refused(state, {
+      kind: "removeEmit",
+      target: align,
+      name: "bam",
+    });
+    expect(r.message).toContain("main.nf uses the result of ALIGN");
+  });
+
+  it("F-316 AR-23: inverses restore the exact bytes", async () => {
+    const state = await stateFor(start());
+    const before = texts(state);
+    const r = accepted(state, {
+      kind: "removeTake",
+      target: align,
+      name: "index",
+    });
+    commit(state, r);
+    expect(
+      Object.fromEntries(
+        applyPatches(new Map(Object.entries(texts(state))), [...r.inverse])
+          .files,
+      ),
+    ).toEqual(before);
   });
 });

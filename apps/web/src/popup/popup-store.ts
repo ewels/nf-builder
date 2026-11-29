@@ -1,13 +1,14 @@
 // The edit popup's pending state (F-303, UX-40, UX-44, AR-30): the form read from the engine, the user's draft of it, and
 // Apply, which sends one command (or one group) through the canvas store. Nothing reaches the project until Apply.
 import {
+  type DeclarationForm,
   type EngineApi,
   type FieldProblem,
+  type FormAddress,
   type FormChoices,
   formChanged,
   isIdentifier,
   type ParseProblem,
-  type TypedProcessForm,
 } from "@nf-builder/engine";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
@@ -21,9 +22,12 @@ import { isReadOnly } from "../read-only/read-only-store";
 import { toast } from "../ui/toast-store";
 
 export interface PopupRequest {
-  /** The workflow tab the node is on. */
-  readonly tab: string;
-  readonly node: string;
+  /** What the form edits; without it the node's declaration is (F-316). */
+  readonly at?: FormAddress;
+  /** The workflow tab the node is on; the form of a node is read through it. */
+  readonly tab?: string;
+  /** The node the popup was opened from; selected again after Apply. Absent when opened from a workflow's summary. */
+  readonly node?: string;
   /** What had the focus; it gets it back when the popup closes. */
   readonly opener: HTMLElement | null;
   /** The tab to open on; Configure when absent (F-304). */
@@ -40,7 +44,7 @@ export interface CodeDraft {
   /** Typed or formatted in Code: the text is the truth from then on. */
   readonly touched: boolean;
   /** The form `text` was last rendered from or parsed to; Configure edits are measured against it. */
-  readonly baseForm: TypedProcessForm;
+  readonly baseForm: DeclarationForm;
   readonly check: "valid" | "checking" | "invalid";
   /** The parse problems of `text`, on its own lines. */
   readonly problems: readonly ParseProblem[];
@@ -48,26 +52,27 @@ export interface CodeDraft {
   /** What `text` parsed to, when `check` is valid and the text is touched. */
   readonly parsed: {
     readonly name: string;
-    readonly form: TypedProcessForm;
+    readonly form: DeclarationForm;
     readonly choices: FormChoices;
   } | null;
 }
 
 interface Opened {
   readonly opener: HTMLElement | null;
-  readonly tab: string;
-  readonly node: string;
-  readonly target: { readonly path: string; readonly name: string };
+  readonly tab: string | null;
+  readonly node: string | null;
+  /** What the form edits. */
+  readonly at: FormAddress;
   /** The revision the form was read at. */
   readonly revision: number;
-  readonly original: TypedProcessForm;
+  readonly original: DeclarationForm;
   readonly section: Section;
   readonly code: CodeDraft;
   /** The file span of the declaration, for Show whole file. */
   readonly span: { readonly start: number; readonly end: number };
   /** Esc was pressed with an edited code draft: asking before it is discarded. */
   readonly discarding: boolean;
-  readonly draft: TypedProcessForm;
+  readonly draft: DeclarationForm;
   readonly choices: FormChoices;
   /** Why the last Apply was refused, for the live region. */
   readonly message: string | null;
@@ -83,7 +88,7 @@ export type PopupData =
 export interface PopupActions {
   /** Reads the form of a node and shows the popup; nothing in read-only (F-703), and a refusal leaves it closed and raises a toast. */
   openPopup(request: PopupRequest): Promise<void>;
-  updateDraft(change: (draft: TypedProcessForm) => TypedProcessForm): void;
+  updateDraft(change: (draft: DeclarationForm) => DeclarationForm): void;
   /** Validates the draft and applies it; no change closes without a step. A refusal keeps the popup open. */
   applyPopup(): Promise<void>;
   /** Cancel, Esc and narrowing below 1024 px: closes and discards the draft. */
@@ -123,8 +128,12 @@ export function codeEdited(s: PopupData): boolean {
   );
 }
 
+/** The name of the declaration a form edits; empty for the blocks and statements that have none. */
+const atName = (at: FormAddress): string =>
+  at.kind === "declaration" ? at.name : "";
+
 /** The problems the page finds itself: names that aren't identifiers or are used twice, and directives with no value (UX-44). */
-export function draftProblems(draft: TypedProcessForm): FieldProblem[] {
+export function draftProblems(draft: DeclarationForm): FieldProblem[] {
   const problems: FieldProblem[] = [];
   const add = (
     section: FieldProblem["field"]["section"],
@@ -134,6 +143,36 @@ export function draftProblems(draft: TypedProcessForm): FieldProblem[] {
   ) => problems.push({ field: { section, row, part }, message });
   const invalid = (what: string, name: string) =>
     `${what} "${name}" isn't a valid name. Use letters, digits and underscores, and don't start with a digit.`;
+  if (draft.kind === "workflow") {
+    const takes = new Set<string>();
+    draft.takes.forEach((row, i) => {
+      if (row.name === "")
+        add("takes", i, "name", "Enter a name for the take.");
+      else if (!isIdentifier(row.name))
+        add("takes", i, "name", invalid("The take", row.name));
+      else if (takes.has(row.name))
+        add("takes", i, "name", `Another take is already called ${row.name}.`);
+      takes.add(row.name);
+      if (draft.typed && row.type.trim() === "")
+        add("takes", i, "type", "Enter a type, for example Channel<Path>.");
+    });
+    const emits = new Set<string>();
+    draft.emits.forEach((row, i) => {
+      if (row.kind !== "named") return;
+      if (row.name === "")
+        add("emits", i, "name", "Enter a name for the emit.");
+      else if (!isIdentifier(row.name))
+        add("emits", i, "name", invalid("The emit", row.name));
+      else if (emits.has(row.name))
+        add("emits", i, "name", `Another emit is already called ${row.name}.`);
+      emits.add(row.name);
+      if (draft.typed && row.type.trim() === "")
+        add("emits", i, "type", "Enter a type, for example Channel<Path>.");
+    });
+    if (!isIdentifier(draft.name))
+      add("name", null, null, invalid("The name", draft.name));
+    return problems;
+  }
   if (!isIdentifier(draft.name))
     add("name", null, null, invalid("The name", draft.name));
   const inputs = new Set<string>();
@@ -199,7 +238,7 @@ export function createPopupStore(deps: {
       const { text } = s.code;
       let result: Awaited<ReturnType<EngineApi["parseDeclaration"]>>;
       try {
-        result = await deps.engine().parseDeclaration({ ...s.target, text });
+        result = await deps.engine().parseDeclaration({ at: s.at, text });
       } catch (error) {
         result = {
           ok: false,
@@ -236,7 +275,7 @@ export function createPopupStore(deps: {
      * code was last read (the render keeps the code's name, so the rename is carried here, UX-44).
      */
     const endName = (
-      s: { draft: TypedProcessForm; code: CodeDraft },
+      s: { draft: DeclarationForm; code: CodeDraft },
       codeName: string,
     ) => (codeName === s.code.baseForm.name ? s.draft.name : codeName);
     /** Renders the Configure draft over the code text, so a form edit made after a code edit isn't lost, and checks it. */
@@ -248,7 +287,7 @@ export function createPopupStore(deps: {
       const rendered = await deps
         .engine()
         .declarationText({
-          ...s.target,
+          at: s.at,
           base,
           form: s.draft,
         })
@@ -294,7 +333,7 @@ export function createPopupStore(deps: {
         return;
       }
       const last = endName(s, parsed.name);
-      if (s.code.text === s.code.original && last === s.target.name) {
+      if (s.code.text === s.code.original && last === atName(s.at)) {
         generation++;
         set({ status: "closed" });
         return;
@@ -302,11 +341,12 @@ export function createPopupStore(deps: {
       const mine = generation;
       set({ status: "applying" });
       const outcome = await deps.canvas.getState().editDeclarationText({
-        target: s.target,
+        at: s.at,
         revision: s.revision,
         text: s.code.text,
         name: parsed.name,
         ...(last === parsed.name ? {} : { newName: last }),
+        ...(s.original.kind === "workflow" ? { workflow: true } : {}),
         node: s.node,
       });
       if (mine !== generation) return;
@@ -328,19 +368,34 @@ export function createPopupStore(deps: {
         if (deps.readOnly()) return;
         const mine = ++generation;
         const { canvas } = deps;
-        const tab = canvas.getState().tabs.find((t) => t.id === request.tab);
-        if (tab === undefined || tab.kind !== "workflow") return;
+        const tab =
+          request.tab === undefined
+            ? undefined
+            : canvas.getState().tabs.find((t) => t.id === request.tab);
+        if (request.at === undefined) {
+          if (tab === undefined || tab.kind !== "workflow") return;
+          if (request.node === undefined) return;
+        }
+        const node = request.node ?? null;
         set({
           status: "loading",
           opener: request.opener,
-          tab: request.tab,
-          node: request.node,
+          tab: request.tab ?? null,
+          node,
         });
-        let result: Awaited<ReturnType<EngineApi["declarationForm"]>>;
+        let result: Awaited<ReturnType<EngineApi["formAt"]>>;
         try {
-          result = await deps
-            .engine()
-            .declarationForm(tab.path, tab.workflow, request.node);
+          const { at } = request;
+          result =
+            at !== undefined
+              ? await deps.engine().formAt(at)
+              : await deps
+                  .engine()
+                  .declarationForm(
+                    (tab as { path: string }).path,
+                    (tab as { workflow: string | null }).workflow,
+                    node as string,
+                  );
         } catch (error) {
           result = {
             ok: false,
@@ -361,9 +416,9 @@ export function createPopupStore(deps: {
         set({
           status: "editing",
           opener: request.opener,
-          tab: request.tab,
-          node: request.node,
-          target: result.target,
+          tab: request.tab ?? null,
+          node,
+          at: result.at,
           revision: result.revision,
           original: result.form,
           draft: result.form,
@@ -412,7 +467,7 @@ export function createPopupStore(deps: {
         const mine = generation;
         set({ status: "applying" });
         const request: DeclarationEdit = {
-          target: s.target,
+          at: s.at,
           revision: s.revision,
           form: s.draft,
           node: s.node,
@@ -502,7 +557,7 @@ export function createPopupStore(deps: {
         const mine = generation;
         const result = await deps
           .engine()
-          .formatDeclaration({ ...s.target, text: s.code.text })
+          .formatDeclaration({ at: s.at, text: s.code.text })
           .catch(() => null);
         const now = opened();
         if (mine !== generation || now === null) return;

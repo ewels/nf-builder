@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { Projection } from "@nf-builder/lang-core";
+import type { Projection, TypedProcessForm } from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
 import {
   createEngineService,
@@ -45,9 +45,13 @@ describe("F-303 engine service declarationForm", () => {
     const result = must(
       await service.declarationForm("main.nf", null, greet?.id ?? ""),
     ) as DeclarationFormResult;
-    expect(result.target).toEqual({ path: MODULE, name: "GREET" });
+    expect(result.at).toEqual({
+      kind: "declaration",
+      path: MODULE,
+      name: "GREET",
+    });
     expect(result.form.name).toBe("GREET");
-    expect(result.form.inputs).toHaveLength(1);
+    expect((result.form as TypedProcessForm).inputs).toHaveLength(1);
     expect(result.choices.directives.length).toBeGreaterThan(20);
     expect(result.choices.types).toEqual(
       expect.arrayContaining(["Boolean", "Record", "Tuple", "Path"]),
@@ -197,8 +201,8 @@ describe("F-303 engine service update and rename", () => {
         path: MODULE,
         name: "GREET",
         form: {
-          ...form.form,
-          outputs: form.form.outputs.map((o) => ({
+          ...(form.form as TypedProcessForm),
+          outputs: (form.form as TypedProcessForm).outputs.map((o) => ({
             ...o,
             mode: "expression",
             value: "file(",

@@ -1,6 +1,7 @@
 // The edit popup (F-303, F-304, UX-40, UX-41, UX-43, UX-44): a modal with a Configure tab and a Code tab. A lazily loaded
 // chunk. Apply applies the draft as one undo step; Cancel discards it, and so does Esc, which asks first when the code
 // draft was edited (amends ADR 0066).
+import type { DeclarationForm, FormAddress } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { showModalOnce } from "../project/project-dialogs";
@@ -17,6 +18,10 @@ import {
 
 const REGISTRY_NOTE =
   "This is a registry module. Editing it here means an update will overwrite your changes.";
+
+/** "Edit process GREET", "Edit workflow ALIGN". */
+const titleOf = (at: FormAddress, kind: DeclarationForm["kind"]): string =>
+  `Edit ${kind === "workflow" ? "workflow" : "process"} ${at.kind === "declaration" ? at.name : ""}`;
 
 export default function EditPopup(): JSX.Element | null {
   const status = usePopup((s) => s.status);
@@ -76,7 +81,7 @@ function PopupDialog(): JSX.Element | null {
           void actions.applyPopup();
         }}
       >
-        <h2 id={titleId}>{`Edit process ${state.target.name}`}</h2>
+        <h2 id={titleId}>{titleOf(state.at, state.original.kind)}</h2>
         <div
           role="tablist"
           aria-label="Edit sections"
@@ -119,7 +124,8 @@ function PopupDialog(): JSX.Element | null {
             Code
           </button>
         </div>
-        {state.target.path.startsWith("modules/nf-core/") ? (
+        {state.at.kind === "declaration" &&
+        state.at.path.startsWith("modules/nf-core/") ? (
           <p className="popup-note">{REGISTRY_NOTE}</p>
         ) : null}
         <div
@@ -146,8 +152,8 @@ function PopupDialog(): JSX.Element | null {
         >
           {codeSeen ? (
             <CodeTab
-              path={state.target.path}
-              name={state.target.name}
+              path={state.at.kind === "declaration" ? state.at.path : ""}
+              name={state.at.kind === "declaration" ? state.at.name : ""}
               text={state.code.text}
               span={state.span}
               check={state.code.check}

@@ -111,6 +111,23 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     },
     "Add emit log to ALIGN",
   ],
+  // F-316 AR-23: removeTake and removeEmit are labelled "Remove take <n> from <WF>" / "Remove emit <n> from <WF>"
+  removeTake: [
+    {
+      kind: "removeTake",
+      target: { path: "a.nf", workflow: "ALIGN" },
+      name: "index",
+    },
+    "Remove take index from ALIGN",
+  ],
+  removeEmit: [
+    {
+      kind: "removeEmit",
+      target: { path: "a.nf", workflow: "SORT" },
+      name: "report",
+    },
+    "Remove emit report from SORT",
+  ],
   // F-303 AR-23: updateDeclaration is labelled "Edit process <name>"
   updateDeclaration: [
     {
@@ -134,12 +151,15 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     },
     "Edit process ALIGN",
   ],
-  // F-304 AR-23: replaceDeclaration is labelled "Edit process <name>"
+  // F-304 AR-23: replaceDeclaration is labelled "Edit process <name>", or "Edit workflow <name>" when the text is a workflow (F-316)
   replaceDeclaration: [
     {
       kind: "replaceDeclaration",
-      path: "modules/local/align/main.nf",
-      name: "ALIGN",
+      at: {
+        kind: "declaration",
+        path: "modules/local/align/main.nf",
+        name: "ALIGN",
+      },
       text: "process ALIGN {\n}",
     },
     "Edit process ALIGN",
@@ -284,6 +304,24 @@ describe("F-313 file labels", () => {
     );
     expect(commandLabel({ kind: "deleteFile", path: "x.md" })).toBe(
       "Delete x.md",
+    );
+  });
+});
+
+describe("F-316 replaceDeclaration labels", () => {
+  it("F-316 AR-23: the kind comes from the text's keyword, past a doc comment", () => {
+    const replace = (text: string): EditCommand => ({
+      kind: "replaceDeclaration",
+      at: { kind: "declaration", path: "a.nf", name: "ALIGN" },
+      text,
+    });
+    expect(
+      commandLabel(
+        replace("/**\n * A process word.\n */\nworkflow ALIGN {\n}"),
+      ),
+    ).toBe("Edit workflow ALIGN");
+    expect(commandLabel(replace("// workflow\nprocess ALIGN {\n}"))).toBe(
+      "Edit process ALIGN",
     );
   });
 });

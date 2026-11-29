@@ -6,7 +6,6 @@ include { ALIGN } from './subworkflows/local/align/main.nf'
 include { ALIGN as MAP } from './subworkflows/local/align/main.nf'
 
 workflow {
-    main:
     reads = channel.of('a', 'b')
     aligned = ALIGN(reads)
     aligned.view()
