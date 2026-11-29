@@ -823,10 +823,9 @@
     {
       "id": "F-306",
       "milestone": "M3",
-      "description": "Configure tab for legacy processes with qualifier-based input and output editors; Migrate to typed shown only when a migration is available.",
+      "description": "Configure tab for legacy processes with qualifier-based input and output editors. Migrate to typed moved to F-322 (ADR 0081).",
       "spec": [
         "UX-41",
-        "UX-45",
         "LA-10",
         "LA-21"
       ],

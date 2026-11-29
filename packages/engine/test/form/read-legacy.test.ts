@@ -248,4 +248,18 @@ process P {
       "val",
     ]);
   });
+
+  it("F-306 UX-45 LA-50: an env line declares no name, bare or quoted", () => {
+    for (const arg of ["FOO", "'FOO'"])
+      expect(legacyInputName({ qualifier: "env", arg, components: [] })).toBe(
+        "",
+      );
+    expect(
+      legacyInputName({
+        qualifier: "tuple",
+        arg: "",
+        components: [{ qualifier: "env", arg: "FOO", options: "" }],
+      }),
+    ).toBe("");
+  });
 });

@@ -62,6 +62,8 @@ export function legacyInputName(row: {
   readonly components: readonly QualifiedItem[];
 }): string {
   if (row.qualifier === "tuple" || row.components.length > 0) return "";
+  // `env 'FOO'` names an environment variable the script reads as $FOO, not an input name to describe or rename
+  if (row.qualifier === "env") return "";
   if (row.qualifier === "each") {
     // `each path(x)` declares x through the inner qualifier
     const inner = /^\w+\(\s*([A-Za-z_]\w*)\s*(?:,[^)]*)?\)$/.exec(row.arg);

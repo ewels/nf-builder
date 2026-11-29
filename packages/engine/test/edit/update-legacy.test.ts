@@ -9,6 +9,7 @@ import type {
 import { describe, expect, it } from "vitest";
 import { applyCommand, type EditState } from "../../src/edit/apply";
 import { applyPatches } from "../../src/edit/patches";
+import { declarationSource } from "../../src/form/declaration-text";
 import { legacyProcessForm } from "../../src/form/read-legacy";
 import { readTree } from "../model/read-tree";
 import { snapshot } from "./harness";
@@ -173,7 +174,7 @@ describe("F-306 UpdateDeclaration for a legacy process", () => {
     expect(main).toContain("legacy_out.versions.view");
   });
 
-  it("F-306 LA-21: renaming emit txt renames P.out.txt in a legacy caller, and a sole emit renames only that form", async () => {
+  it("F-306 LA-21 ADR-0081: renaming emit txt renames P.out.txt in a legacy caller, and dropping an emit a caller reads refuses naming the file", async () => {
     // the legacy workflow reads its process's outputs through .out; the file has no types flag (inline: the oracle case f306-start is typed)
     const state = await stateFor({
       "main.nf": `include { P } from './p.nf'
@@ -390,7 +391,7 @@ process P {
         state,
         update(MODULE, "LEGACY_COUNT", edit(form)),
       );
-      // a refusal changes nothing; an accepted edit keeps every file legacy
+      expect(result.ok, "every listed edit is accepted").toBe(true);
       if (!result.ok) continue;
       commit(state, result);
       noTypes(state);
@@ -428,5 +429,171 @@ workflow {
       update("p.nf", "P", { ...form, outputs: [...form.outputs].reverse() }),
     );
     expect(r.message).toContain("main.nf reads P.out by position");
+  });
+
+  const PROC = (outputs: string) => `process P {
+    input:
+    val x
+
+    output:
+${outputs}
+
+    script:
+    "touch a.txt b.txt"
+}
+`;
+  const TYPED_CALLER = (reads: string) => `nextflow.enable.types = true
+
+include { P } from './p.nf'
+
+workflow {
+    r = P(channel.of(1))
+${reads}
+}
+`;
+  const LEGACY_CALLER = `include { P } from './p.nf'
+
+workflow W {
+    P(channel.of(1))
+    P.out.a.view()
+}
+`;
+
+  it("F-306 LA-21 ADR-0081: with one output left, typed readers become the call result and a legacy P.out.a stays", async () => {
+    const state = await stateFor({
+      "main.nf": TYPED_CALLER("    r.a.view()"),
+      "legacy.nf": LEGACY_CALLER,
+      "p.nf": PROC("    path 'a.txt', emit: a\n    path 'b.txt', emit: b"),
+    });
+    const form = formOf(state, "p.nf", "P");
+    const r = accepted(
+      state,
+      update("p.nf", "P", {
+        ...form,
+        outputs: form.outputs.filter(
+          (o) => o.kind === "qualified" && o.emit === "a",
+        ),
+      }),
+    );
+    const main = r.files.find((f) => f.path === "main.nf")?.text ?? "";
+    expect(main).toContain("r.view()");
+    expect(main).not.toContain("r.a");
+    // the legacy caller is untouched: P.out.a is valid with one output
+    expect(r.files.find((f) => f.path === "legacy.nf")).toBeUndefined();
+  });
+
+  it("F-306 LA-21 ADR-0081: renaming the emit of a sole output renames only the legacy .out.a reads, not the typed caller's result", async () => {
+    const state = await stateFor({
+      "main.nf": TYPED_CALLER("    r.view()"),
+      "legacy.nf": LEGACY_CALLER,
+      "p.nf": PROC("    path 'a.txt', emit: a"),
+    });
+    const form = formOf(state, "p.nf", "P");
+    const r = accepted(
+      state,
+      update("p.nf", "P", {
+        ...form,
+        outputs: form.outputs.map((o) =>
+          o.kind === "qualified" ? { ...o, emit: "z" } : o,
+        ),
+      }),
+    );
+    expect(r.files.find((f) => f.path === "legacy.nf")?.text).toContain(
+      "P.out.z.view()",
+    );
+    expect(r.files.find((f) => f.path === "main.nf")).toBeUndefined();
+  });
+
+  it("F-306 AR-24 ADR-0081: removing the last output is refused while a caller uses the result, and allowed when none does", async () => {
+    const state = await stateFor({
+      "main.nf": TYPED_CALLER("    r.view()"),
+      "p.nf": PROC("    path 'a.txt'"),
+    });
+    const form = formOf(state, "p.nf", "P");
+    const r = refused(state, update("p.nf", "P", { ...form, outputs: [] }));
+    expect(r.message).toContain("main.nf uses the result of P");
+    const bare = await stateFor({
+      "main.nf": `include { P } from './p.nf'\n\nworkflow {\n    P(channel.of(1))\n}\n`,
+      "p.nf": PROC("    path 'a.txt'"),
+    });
+    accepted(
+      bare,
+      update("p.nf", "P", { ...formOf(bare, "p.nf", "P"), outputs: [] }),
+    );
+  });
+
+  it("F-306 UX-45 LA-50: an env line declares no name, so it has no description and no rename tracking", async () => {
+    const state = await stateFor({
+      "p.nf": `/**
+ * Runs.
+ *
+ * @param FOO the variable
+ */
+process P {
+    input:
+    env 'FOO'
+
+    script:
+    "echo $FOO"
+}
+`,
+    });
+    const form = formOf(state, "p.nf", "P");
+    expect(form.inputs[0]).toMatchObject({ qualifier: "env", description: "" });
+    expect(form.docKept).toEqual(["@param FOO the variable"]);
+  });
+
+  const CODE_FILES = {
+    "main.nf": `include { P } from './p.nf'
+
+workflow {
+    P(channel.of(1), channel.of(2))
+}
+`,
+    "p.nf": `process P {
+    input:
+    val a
+    val b
+
+    script:
+    "echo hi"
+}
+`,
+  };
+  const replaceInputs = async (second: string) => {
+    const state = await stateFor(CODE_FILES);
+    const file = state.model.file("p.nf");
+    const { text } = declarationSource(
+      file?.source as ScriptSourceFile,
+      file?.declarations.get("P")?.declaration as never,
+    );
+    return accepted(state, {
+      kind: "replaceDeclaration",
+      at: { kind: "declaration", path: "p.nf", name: "P" },
+      text: text.replace("val b", second),
+    });
+  };
+
+  it("F-306 UX-43 ADR-0081: in the Code tab a line renamed in place keeps its argument, and a different line in its place gets null", async () => {
+    const renamed = await replaceInputs("val c");
+    expect(renamed.files.find((f) => f.path === "main.nf")).toBeUndefined();
+    // `val b` replaced by `path c` is another line: the argument it had is dropped, not passed to it
+    const other = await replaceInputs("path c");
+    expect(other.files.find((f) => f.path === "main.nf")?.text).toContain(
+      "P(channel.of(1), null)",
+    );
+  });
+
+  it("F-306 LA-13 ADR-0007: Code text that adds the types flag or typed sections to a legacy process is refused and changes nothing", async () => {
+    const state = await stateFor(CODE_FILES);
+    const at = { kind: "declaration", path: "p.nf", name: "P" } as const;
+    for (const text of [
+      "nextflow.enable.types = true\n\nprocess P {\n    input:\n    a: String\n\n    script:\n    'x'\n}",
+      "process P {\n    input:\n    a: String\n\n    script:\n    'x'\n}",
+    ]) {
+      const r = refused(state, { kind: "replaceDeclaration", at, text });
+      expect(r.message.length).toBeGreaterThan(0);
+    }
+    expect(texts(state)["p.nf"]).toBe(CODE_FILES["p.nf"]);
   });
 });

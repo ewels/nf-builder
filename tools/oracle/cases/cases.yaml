@@ -903,7 +903,7 @@ cases:
     spec: [F-306, UX-41, LA-10, LA-21]
     sources:
       - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/process/inputs-outputs.mdx
-    lint: { expect: ok }
+    lint: { expect: ok, clean: true }
     run:
       expect: ok
       output: ["txt: ", "s1.count.txt", "versions: "]
@@ -952,3 +952,12 @@ cases:
     run:
       expect: ok
       output: ["txt: ", "s1.count.txt", "versions: "]
+  - id: f306-legacy-qualifiers
+    about: "The f306-start tree after one Configure edit that appends each, env and stdin inputs and stdout and eval outputs, written as the form writes them; the call then passes values for the new inputs (the edit itself writes null, which fails the run, docs/research/upstream-bugs.md 35). Lint is clean."
+    spec: [F-306, UX-41, UX-45, LA-10]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/process/inputs-outputs.mdx
+    lint: { expect: ok, clean: true }
+    run:
+      expect: ok
+      output: ["txt: ", "versions: "]

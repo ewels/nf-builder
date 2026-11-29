@@ -981,6 +981,7 @@ function checkAccepted(
                 (i) => i.kind === "Process" && i.name.name === command.name,
               )
             : undefined;
+        expect(def?.kind, `${label}: the process is found`).toBe("Process");
         expect(
           def?.kind === "Process" && def.typed,
           `${label}: stays legacy`,

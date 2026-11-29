@@ -63,14 +63,28 @@ function inputOrigins(
       const at = keys.indexOf(legacyKey(row));
       return at < 0 ? null : at;
     });
-    // lines that match nothing, as many before as after, are the same lines edited in place (a renamed component)
+    // a line that matches nothing is the same line edited in place (a renamed component) only when it sits at the same
+    // position with the same shape; any other new line is new, and gets `null` as for a typed process
+    const shape = (row: LegacyInputRow): string =>
+      row.kind === "code"
+        ? `code:${row.text}`
+        : JSON.stringify([
+            row.qualifier,
+            row.components.map((c) => c.qualifier),
+          ]);
     const used = new Set(found.filter((o): o is number => o !== null));
-    const lost = was.flatMap((_, i) => (used.has(i) ? [] : [i]));
-    const fresh = found.flatMap((o, i) => (o === null ? [i] : []));
-    if (lost.length === fresh.length)
-      fresh.forEach((at, j) => {
-        found[at] = lost[j] as number;
-      });
+    now.forEach((row, i) => {
+      const at = was[i];
+      if (
+        found[i] === null &&
+        at !== undefined &&
+        !used.has(i) &&
+        shape(row) === shape(at)
+      ) {
+        found[i] = i;
+        used.add(i);
+      }
+    });
     return found;
   }
   return after.inputs.map((row) => {

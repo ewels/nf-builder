@@ -1202,6 +1202,66 @@ describe("F-306 oracle goldens", () => {
     );
   });
 
+  it("F-306 UX-41: f306-start plus each, env and stdin inputs and stdout and eval outputs, as the form writes them, equals oracle case f306-legacy-qualifiers (its call then passes values instead of the null the edit wrote)", async () => {
+    const line = (
+      qualifier: string,
+      arg: string,
+    ): {
+      origin: null;
+      kind: "qualified";
+      qualifier: string;
+      arg: string;
+      options: string;
+      components: never[];
+    } => ({
+      origin: null,
+      kind: "qualified",
+      qualifier,
+      arg,
+      options: "",
+      components: [],
+    });
+    await golden(
+      "f306-legacy-qualifiers",
+      await run("f306-start", [
+        legacyUpdate((f) => ({
+          ...f,
+          inputs: [
+            ...f.inputs,
+            { ...line("each", "level"), description: "" },
+            { ...line("env", "'GREETING'"), description: "" },
+            { ...line("stdin", ""), description: "" },
+          ],
+          outputs: [
+            ...f.outputs,
+            {
+              ...line("stdout", ""),
+              emit: "",
+              optional: false,
+              topic: "",
+              description: "",
+            },
+            {
+              ...line("eval", "'echo done'"),
+              emit: "done",
+              optional: false,
+              topic: "",
+              description: "",
+            },
+          ],
+        })),
+        (s): EditCommand => ({
+          kind: "replaceFileText",
+          path: "main.nf",
+          text: (s.model.file("main.nf")?.source.text ?? "").replace(
+            "LEGACY_COUNT(ch_reads, null, null, null)",
+            "LEGACY_COUNT(ch_reads, channel.of(1, 2), 'hello', 'input')",
+          ),
+        }),
+      ]),
+    );
+  });
+
   it("F-306 LA-21: f306-legacy-callers plus renaming the emit txt to counts equals oracle case f306-legacy-callers-emit, the legacy callers' LEGACY_COUNT.out.txt read following", async () => {
     await golden(
       "f306-legacy-callers-emit",
