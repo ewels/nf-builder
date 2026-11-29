@@ -149,39 +149,74 @@ const norm = (text: string): string =>
 const list = (value: unknown): Record<string, unknown>[] =>
   Array.isArray(value) ? value.filter(isRecord) : [];
 
-/** What differs between nf-docs' JSON and the doc comments, one line per field; empty when every description is there. */
+/**
+ * What differs between nf-docs' JSON and the doc comments, one line per field; empty when every description is there.
+ * Every tag must name an input or output of the JSON, and a port with expected text must have it. `known` lists the
+ * labels ("<process> input|output <name>") of quirks of nf-docs that must show up: they are taken out of the result,
+ * and one that doesn't show up is itself a problem.
+ */
 export function checkDocsJson(
   json: unknown,
   docs: ReadonlyMap<string, SourceDoc>,
+  known: readonly string[] = [],
 ): string[] {
-  const problems: string[] = [];
+  const found: { label: string; message: string }[] = [];
   const processes = list(isRecord(json) ? json.processes : undefined);
   for (const [name, doc] of docs) {
-    const found = processes.find((p) => p.name === name);
-    if (!found) {
-      problems.push(`${name} is missing from the nf-docs JSON`);
+    const process = processes.find((p) => p.name === name);
+    if (!process) {
+      found.push({
+        label: name,
+        message: `${name} is missing from the nf-docs JSON`,
+      });
       continue;
     }
-    const compare = (field: string, expected: string, actual: unknown) => {
+    const report = (label: string, detail: string) =>
+      found.push({ label, message: `${label}: ${detail}` });
+    const check = (label: string, expected: string, actual: unknown) => {
       const got = typeof actual === "string" ? norm(actual) : "";
       if (got !== norm(expected))
-        problems.push(
-          `${name} ${field}: expected ${JSON.stringify(norm(expected))}, got ${JSON.stringify(got)}`,
+        report(
+          label,
+          `expected ${JSON.stringify(norm(expected))}, got ${JSON.stringify(got)}`,
         );
     };
-    compare("docstring", doc.description, found.docstring);
+    check(`${name} docstring`, doc.description, process.docstring);
+    const inputs = list(process.inputs);
     for (const [param, text] of doc.params) {
-      const input = list(found.inputs).find((i) => i.name === param);
-      if (input) compare(`input ${param}`, text, input.description);
+      const input = inputs.find((i) => i.name === param);
+      const label = `${name} input ${param}`;
+      if (input) check(label, text, input.description);
+      else report(label, "missing from the nf-docs JSON");
     }
-    for (const output of list(found.outputs)) {
-      const key = String(output.emit ?? output.name);
+    const outputs = list(process.outputs);
+    const keyOf = (o: Record<string, unknown>) => String(o.emit ?? o.name);
+    for (const key of doc.returns.keys())
+      if (!outputs.some((o) => keyOf(o) === key))
+        report(`${name} output ${key}`, "missing from the nf-docs JSON");
+    for (const output of outputs) {
+      const key = keyOf(output);
+      const label = `${name} output ${key}`;
       const expected = doc.returns.get(key) ?? doc.unnamed;
       if (expected !== null && expected !== undefined)
-        compare(`output ${key}`, expected, output.description);
+        check(label, expected, output.description);
+      else if (
+        typeof output.description === "string" &&
+        output.description !== ""
+      )
+        report(
+          label,
+          `unexpected description ${JSON.stringify(output.description)}`,
+        );
     }
   }
-  return problems;
+  const labels = new Set(found.map((f) => f.label));
+  return [
+    ...found.filter((f) => !known.includes(f.label)).map((f) => f.message),
+    ...known
+      .filter((k) => !labels.has(k))
+      .map((k) => `${k}: the known nf-docs quirk no longer shows up`),
+  ];
 }
 
 export type NfDocsPin = { version: string; sha256: string };
@@ -311,6 +346,7 @@ export function runDocsCase(c: OracleCase, options: DocsOptions): CheckResult {
         ...checkDocsJson(
           JSON.parse(readFileSync(outFile, "utf8")),
           readProcessDocs(dir),
+          c.docs?.known ?? [],
         ),
       );
     } catch (error) {

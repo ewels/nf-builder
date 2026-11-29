@@ -111,6 +111,55 @@ describe("F-311 docs oracle", () => {
     );
   });
 
+  it("F-311 step 4 LA-50: the docs check fails when a tag names an input or output the JSON lacks, or a port gets a description it shouldn't, unless the case records it as known", () => {
+    const docs = readProcessDocs(caseDir());
+    const noOutputs = {
+      processes: [
+        {
+          name: "GREET",
+          docstring: "Writes a greeting to a file.",
+          inputs: [{ name: "name", description: "Who to greet" }],
+          outputs: [],
+        },
+      ],
+    };
+    expect(checkDocsJson(noOutputs, docs).join("\n")).toMatch(
+      /GREET output text: missing from the nf-docs JSON/,
+    );
+    const noInputs = {
+      processes: [
+        {
+          name: "GREET",
+          docstring: "Writes a greeting to a file.",
+          inputs: [],
+          outputs: [
+            { name: "text", emit: "text", description: "The greeting file" },
+          ],
+        },
+      ],
+    };
+    expect(checkDocsJson(noInputs, docs).join("\n")).toMatch(
+      /GREET input name: missing from the nf-docs JSON/,
+    );
+    // a recorded quirk is taken out; one that stops showing up is a problem
+    expect(checkDocsJson(noOutputs, docs, ["GREET output text"])).toEqual([]);
+    expect(
+      checkDocsJson(JSON.parse(json({})), docs, ["GREET output text"]),
+    ).toEqual([
+      "GREET output text: the known nf-docs quirk no longer shows up",
+    ]);
+    // a description where the comment has none
+    const extra = JSON.parse(json({}));
+    extra.processes[0].outputs.push({
+      name: "log",
+      emit: "log",
+      description: "Surprise",
+    });
+    expect(checkDocsJson(extra, docs).join("\n")).toMatch(
+      /GREET output log: unexpected description "Surprise"/,
+    );
+  });
+
   it("F-311 step 4: runDocsCase runs nf-docs generate with the pinned jar and checks its JSON", () => {
     const dir = caseDir();
     const c: OracleCase = {
@@ -119,7 +168,7 @@ describe("F-311 docs oracle", () => {
       about: "a",
       spec: ["F-311"],
       sources: ["u"],
-      docs: { expect: "ok" },
+      docs: { expect: "ok", known: [] },
     };
     const calls: string[][] = [];
     const run = (over: Parameters<typeof json>[0]) =>
@@ -158,7 +207,10 @@ describe("F-311 docs oracle", () => {
     ${docs}
 `;
     writeFileSync(file, entry("docs: { expect: ok }"));
-    expect(loadManifest(file).cases[0]?.docs).toEqual({ expect: "ok" });
+    expect(loadManifest(file).cases[0]?.docs).toEqual({
+      expect: "ok",
+      known: [],
+    });
     writeFileSync(file, entry("docs: { expect: error }"));
     expect(() => loadManifest(file)).toThrow(/docs.expect must be ok/);
   });

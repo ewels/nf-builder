@@ -192,7 +192,7 @@ jobs:
       - name: Install nf-docs (ADR 0072)
         run: |
           python -m venv .cache/nf-docs-venv
-          .cache/nf-docs-venv/bin/pip install --require-hashes -r tools/oracle/nf-docs-requirements.txt
+          .cache/nf-docs-venv/bin/pip install --require-hashes --only-binary :all: --no-binary pygments-csv-lexer -r tools/oracle/nf-docs-requirements.txt
       - name: Nextflow version (LA-03)
         run: pnpm nextflow -- -version
       - run: pnpm oracle --nf-docs "$PWD/.cache/nf-docs-venv/bin/nf-docs"

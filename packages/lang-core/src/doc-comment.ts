@@ -59,7 +59,7 @@ export function parseDocComment(text: string): ParsedDoc {
   const other: string[][] = [];
   let section: "description" | "param" | "return" | "in" | "out" | "other" =
     "description";
-  const track: { current: Mutable | null } = { current: null };
+  let current: Mutable | null = null;
   let lists = false;
   let tagged = false;
 
@@ -76,8 +76,8 @@ export function parseDocComment(text: string): ParsedDoc {
       name: string | null,
       value: string,
       bullet: boolean,
-    ): void => {
-      track.current = {
+    ): Mutable => {
+      const entry: Mutable = {
         name,
         text: value,
         first: at,
@@ -85,50 +85,51 @@ export function parseDocComment(text: string): ParsedDoc {
         bullet,
         lines: [line],
       };
-      into.push(track.current);
+      into.push(entry);
+      return entry;
     };
     let m = PARAM.exec(line);
     if (m) {
       section = "param";
       tagged = true;
-      begin(params, m[1] ?? "", (m[2] ?? "").trim(), false);
+      current = begin(params, m[1] ?? "", (m[2] ?? "").trim(), false);
       return;
     }
     m = RETURN_NAMED.exec(line);
     if (m) {
       section = "return";
       tagged = true;
-      begin(returns, m[1] ?? "", (m[2] ?? "").trim(), false);
+      current = begin(returns, m[1] ?? "", (m[2] ?? "").trim(), false);
       return;
     }
     m = RETURN_UNNAMED.exec(line);
     if (m && line.startsWith("@return")) {
       section = "return";
       tagged = true;
-      begin(returns, null, (m[1] ?? "").trim(), false);
+      current = begin(returns, null, (m[1] ?? "").trim(), false);
       return;
     }
     if (line.startsWith("@")) {
       section = "other";
-      track.current = null;
+      current = null;
       other.push([stripped]);
       return;
     }
     if (INPUTS.test(line)) {
       section = "in";
       lists = true;
-      track.current = null;
+      current = null;
       return;
     }
     if (OUTPUTS.test(line)) {
       section = "out";
       lists = true;
-      track.current = null;
+      current = null;
       return;
     }
     m = BULLET.exec(line);
     if (m && (section === "in" || section === "out")) {
-      begin(
+      current = begin(
         section === "in" ? params : returns,
         m[1] ?? "",
         (m[2] ?? "").trim(),
@@ -140,8 +141,8 @@ export function parseDocComment(text: string): ParsedDoc {
       doc.push(stripped);
     } else if (section === "other") {
       other.at(-1)?.push(stripped);
-    } else if (track.current) {
-      const c = track.current;
+    } else if (current !== null) {
+      const c: Mutable = current;
       c.text = c.text === "" ? line : `${c.text} ${line}`;
       c.last = at;
       c.lines = [...c.lines, ...(c.bullet ? [] : [stripped])];
@@ -241,21 +242,91 @@ export function renameDocEntry(
   return text;
 }
 
-/** Removes one entry and its continuation lines. A text without the entry is returned as it is. */
+const isEmpty = (doc: ParsedDoc): boolean =>
+  doc.description === "" &&
+  doc.params.length === 0 &&
+  doc.returns.length === 0 &&
+  doc.other.length === 0;
+
+/**
+ * Removes one entry and its continuation lines, keeping the comment's `/**` and `*` + `/` when the entry shares a line
+ * with them. Null when nothing is left to say; a text without the entry is returned as it is. `null` as the name is the
+ * unnamed `@return`.
+ */
 export function removeDocEntry(
   text: string,
   kind: "param" | "return",
-  name: string,
-): string {
+  name: string | null,
+): string | null {
   const doc = parseDocComment(text);
   const entry = (kind === "param" ? doc.params : doc.returns).find(
     (e) => e.name === name,
   );
   if (!entry) return text;
   const lines = text.split("\n");
-  if (lines.length === 1) return "/** */";
-  lines.splice(entry.first, entry.last - entry.first + 1);
-  return lines.join("\n");
+  const open =
+    entry.first === 0 ? (/^\s*\/\*\*/.exec(lines[0] ?? "")?.[0] ?? null) : null;
+  const lastRaw = lines[entry.last] ?? "";
+  const close =
+    entry.last === lines.length - 1 && /\*\/\s*$/.test(lastRaw)
+      ? `${/^\s*/.exec(lastRaw)?.[0] ?? ""}*/`
+      : null;
+  const kept =
+    open !== null && close !== null && entry.first === entry.last
+      ? [`${open} */`]
+      : [open, close].filter((l): l is string => l !== null);
+  lines.splice(entry.first, entry.last - entry.first + 1, ...kept);
+  // a blank separator that now sits right before the closing line has nothing to separate
+  const at = entry.first + kept.length;
+  const blankBefore = /^\s*\*?\s*$/.test(lines[at - 1] ?? "x");
+  if (
+    kept.length === 0 &&
+    at > 1 &&
+    blankBefore &&
+    /^\s*\*\/\s*$/.test(lines[at] ?? "")
+  )
+    lines.splice(at - 1, 1);
+  const result = lines.join("\n");
+  return isEmpty(parseDocComment(result)) ? null : result;
+}
+
+/** The text of an `@return` entry as the output's description: an unnamed one's text, or a misread name and its text. */
+const returnText = (e: DocEntry): string =>
+  e.name === null ? e.text : `${e.name} ${e.text}`.trim();
+
+/**
+ * The `@return` that documents a process's unnamed output. nf-docs reads `@return The greeting file` as an output
+ * called `The`, so when the process has an unnamed output (`""` in `outputNames`), a named entry that names none of the
+ * outputs is that output's text, name included (ADR 0072). Null when there is no such entry or no unnamed output.
+ */
+export function unnamedReturn(
+  doc: ParsedDoc,
+  outputNames: readonly string[],
+): DocEntry | null {
+  const unnamed = doc.returns.find((e) => e.name === null);
+  if (unnamed) return unnamed;
+  if (!outputNames.includes("")) return null;
+  return (
+    doc.returns.find((e) => e.name !== null && !outputNames.includes(e.name)) ??
+    null
+  );
+}
+
+/**
+ * An output's description: the `@return` naming it, else the unnamed one's text. `outputName` is `""` for an unnamed
+ * output; `outputNames` are all the process's output names (`""` for an unnamed one).
+ */
+export function returnFor(
+  doc: ParsedDoc,
+  outputName: string,
+  outputNames: readonly string[],
+): string {
+  if (outputName !== "") {
+    const named = doc.returns.find((e) => e.name === outputName);
+    if (named) return named.text;
+  }
+  const unnamed = unnamedReturn(doc, outputNames);
+  return unnamed ? returnText(unnamed) : "";
 }
 
 /** nf-docs' rule for a tuple input: the components' descriptions as "`a`: x; `b`: y"; null when none has one. */

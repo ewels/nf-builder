@@ -16,7 +16,11 @@ import type {
   Section,
   Statement,
 } from "@nf-builder/lang-core";
-import { describeNames, parseDocComment } from "@nf-builder/lang-core";
+import {
+  describeNames,
+  parseDocComment,
+  returnFor,
+} from "@nf-builder/lang-core";
 import type { ProjectModel } from "../model/project";
 import {
   factoryDescription,
@@ -142,11 +146,21 @@ function portDescriptions(
     if (text) inputs[port.id] = clip(text);
   });
   const outputs: Record<string, string> = {};
-  const unnamed = doc.returns.find((e) => e.name === null)?.text;
-  for (const port of signature.outputs) {
-    const text = doc.returns.find((e) => e.name === port.id)?.text || unnamed;
+  const outputItems = def.outputs?.items ?? [];
+  // an output with no name of its own: a typed expression, or a legacy one with no `emit:`
+  const names = signature.outputs.map((port, i) =>
+    def.typed
+      ? outputItems[i]?.kind === "NamedOutput"
+        ? port.id
+        : ""
+      : /^(out|\[\d+\])$/.test(port.id)
+        ? ""
+        : port.id,
+  );
+  signature.outputs.forEach((port, i) => {
+    const text = returnFor(doc, names[i] ?? "", names);
     if (text) outputs[port.id] = clip(text);
-  }
+  });
   return { inputs, outputs };
 }
 

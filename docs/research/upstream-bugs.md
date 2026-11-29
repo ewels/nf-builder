@@ -496,7 +496,7 @@ workflow {
 
 - **What happens:** the description is `""`. `_parse_groovydoc_comment` tries `@returns?\s+(\w+)\s+(.*)` first, so `@return The greeting file` becomes the entry for an output called `The`, and the unnamed-return fallback never sees it. `@return Done` (one word) is the unnamed form and gives every output the text `Done`.
 - **Expected:** an unnamed `@return <text>` documents the output whatever its length, or the docs say a name is required.
-- **nf-builder:** LA-50 writes an unnamed output's `@return <text>` as the spec says and reads it the same way nf-docs does (ADR 0072). The docs oracle cases name their outputs, so they avoid it.
+- **nf-builder:** LA-50 writes an unnamed output's `@return <text>` as the spec says and reads it the same way nf-docs does (ADR 0072). The form reads such a tag as the text of a process's unnamed output so the description round-trips, and oracle case `f311-doc-unnamed` records the misread (`docs.known`); the other docs cases name their outputs.
 
 ### 30. nf-docs drops the blank lines of a process description
 

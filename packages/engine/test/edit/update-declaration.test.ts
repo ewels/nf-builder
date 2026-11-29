@@ -496,6 +496,105 @@ describe("F-303 input renames", () => {
       expect(text.fields?.[0]?.field.section).toBe("description");
     });
 
+    const unnamed = (comment: string) =>
+      `nextflow.enable.types = true\n\n${comment}process U {\n    input:\n    name: String\n\n    output:\n    file('a.txt')\n\n    script:\n    'x'\n}\n`;
+
+    it("F-311 LA-50 UX-46: an unnamed output's description round-trips: write, re-read, edit, exactly one @return", async () => {
+      const state = await stateFor({ "u.nf": unnamed("") });
+      const form = formOf(state, "u.nf", "U");
+      expect(form.outputs[0]?.name).toBe("");
+      const first = accepted(
+        state,
+        update("u.nf", "U", {
+          ...form,
+          outputs: [
+            { ...form.outputs[0], description: "The greeting file" },
+          ] as never,
+        }),
+      );
+      expect(first.files[0]?.text).toContain(" * @return The greeting file\n");
+      commit(state, first);
+      const again = formOf(state, "u.nf", "U");
+      expect(again.outputs[0]?.description).toBe("The greeting file");
+      expect(again.docKept).toEqual([]);
+      const second = accepted(
+        state,
+        update("u.nf", "U", { ...again, description: "Does U." }),
+      );
+      const text = second.files[0]?.text ?? "";
+      expect(text.match(/@return/g)).toHaveLength(1);
+      expect(text).toContain(" * @return The greeting file\n");
+    });
+
+    it("F-311 LA-52: deleting an unnamed output removes its unnamed @return", async () => {
+      const state = await stateFor({
+        "u.nf": unnamed(
+          "/**\n * Does U.\n *\n * @return The greeting file\n */\n",
+        ),
+      });
+      const form = formOf(state, "u.nf", "U");
+      const r = accepted(state, update("u.nf", "U", { ...form, outputs: [] }));
+      expect(r.files[0]?.text).toContain("/**\n * Does U.\n */\nprocess U");
+    });
+
+    it("F-311 LA-52: deleting the only tagged input of a comment that ends on the tag's line keeps a closed comment", async () => {
+      const state = await stateFor({
+        "p.nf":
+          "nextflow.enable.types = true\n\n/**\n * @param name Who */\nprocess P {\n    input:\n    name: String\n\n    script:\n    'x'\n}\n",
+      });
+      const form = formOf(state, "p.nf", "P");
+      expect(form.inputs[0]).toMatchObject({ description: "Who" });
+      const r = accepted(state, update("p.nf", "P", { ...form, inputs: [] }));
+      expect(r.files[0]?.text).toBe(
+        "nextflow.enable.types = true\n\nprocess P {\n    script:\n    'x'\n}\n",
+      );
+    });
+
+    it("F-311 LA-50: a new doc comment sits directly above the process, after a line comment and a blank line", async () => {
+      const state = await stateFor({
+        "p.nf":
+          "nextflow.enable.types = true\n\n// a\n\nprocess P {\n    script:\n    'x'\n}\n",
+      });
+      const form = formOf(state, "p.nf", "P");
+      const r = accepted(
+        state,
+        update("p.nf", "P", { ...form, description: "Hi." }),
+      );
+      expect(r.files[0]?.text).toContain(
+        "// a\n\n/**\n * Hi.\n */\nprocess P {",
+      );
+      const bare = await stateFor({
+        "p.nf":
+          "nextflow.enable.types = true\n\nprocess P {\n    script:\n    'x'\n}\n",
+      });
+      const b = accepted(
+        bare,
+        update("p.nf", "P", {
+          ...formOf(bare, "p.nf", "P"),
+          description: "Hi.",
+        }),
+      );
+      expect(b.files[0]?.text).toBe(
+        "nextflow.enable.types = true\n\n/**\n * Hi.\n */\nprocess P {\n    script:\n    'x'\n}\n",
+      );
+    });
+
+    it("F-311 LA-52: renaming an input to the name of an orphan tag leaves one tag, not two", async () => {
+      const state = await stateFor({
+        "p.nf":
+          "nextflow.enable.types = true\n\n/**\n * @param x The x\n * @param foo Old foo\n */\nprocess P {\n    input:\n    x: String\n\n    script:\n    'x'\n}\n",
+      });
+      const form = formOf(state, "p.nf", "P");
+      expect(form.docKept).toEqual(["@param foo Old foo"]);
+      const r = accepted(
+        state,
+        update("p.nf", "P", renameInput(form, "x", "foo")),
+      );
+      const text = r.files[0]?.text ?? "";
+      expect(text.match(/@param foo/g)).toHaveLength(1);
+      expect(text).toContain("@param foo The x");
+    });
+
     it("F-311 LA-52: swapping two input names rewrites the tags instead of overwriting one", async () => {
       const state = await stateFor({ "p.nf": tagged });
       const form = formOf(state, "p.nf", "P");

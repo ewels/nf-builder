@@ -19,7 +19,11 @@ export type RunSpec = {
   tools?: string[];
 };
 /** Run `nf-docs generate` on the case and check its JSON against the doc comments (F-311, ADR 0072). */
-export type DocsSpec = { expect: "ok" };
+export type DocsSpec = {
+  expect: "ok";
+  /** Problems the check must report, as "<process> input|output <name>": quirks of nf-docs recorded in docs/research/upstream-bugs.md. */
+  known: string[];
+};
 export type OracleCase = {
   id: string;
   dir: string;
@@ -167,11 +171,11 @@ export function loadManifest(
     let docs: DocsSpec | undefined;
     if (entry.docs !== undefined) {
       const d = isRecord(entry.docs) ? entry.docs : {};
-      unknownKeys(d, ["expect"], "docs.");
+      unknownKeys(d, ["expect", "known"], "docs.");
       if (d.expect !== "ok") {
         problem(`docs.expect must be ok, got ${JSON.stringify(d.expect)}`);
       } else {
-        docs = { expect: "ok" };
+        docs = { expect: "ok", known: strings("docs.known", d.known) };
       }
     }
     if (!lint && !run && !docs) {

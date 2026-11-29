@@ -560,6 +560,15 @@ cases:
     lint: { expect: ok, clean: true }
     run: { expect: ok }
     docs: { expect: ok }
+  - id: f311-doc-unnamed
+    about: A typed process with one unnamed output whose @return has several words; nf-docs reads it as an output called The (upstream bug 29), so its output description stays empty, which the case records.
+    spec: [F-311, LA-50, UX-46, ADR-0072]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
+      - https://github.com/ewels/nf-docs/blob/v0.4.0/src/nf_docs/extractor.py
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+    docs: { expect: ok, known: ["GREET output The"] }
   - id: f311-doc-lists
     about: A legacy process documented with Inputs and Outputs lists (a plain input, a tuple input whose components are bullets, one output); read by the details pane and never rewritten until its content is edited.
     spec: [F-311, LA-51, UX-46, ADR-0072]

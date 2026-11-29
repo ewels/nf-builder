@@ -25,7 +25,11 @@ import type {
   TypedProcessForm,
   ValueMode,
 } from "@nf-builder/lang-core";
-import { parseDocComment } from "@nf-builder/lang-core";
+import {
+  parseDocComment,
+  returnFor,
+  unnamedReturn,
+} from "@nf-builder/lang-core";
 import { firstParagraph, plainText } from "../palette-view";
 import { readValueMode } from "./value-mode";
 
@@ -98,12 +102,6 @@ const componentNames = (item: ProcessInput): string[] =>
       ? item.components.map((c) => c.name.name)
       : [];
 
-/** An output's `@return` text: the tag naming it, else the unnamed one (nf-docs applies it to every output). */
-const returnText = (doc: ParsedDoc, name: string): string =>
-  (name === "" ? undefined : doc.returns.find((e) => e.name === name))?.text ??
-  doc.returns.find((e) => e.name === null)?.text ??
-  "";
-
 /**
  * The tags the form has no row for, as written: those of record and tuple inputs, tags that name no input or
  * output, and unknown tags (ADR 0072). A bullet is kept as the tag that says the same.
@@ -117,6 +115,7 @@ function keptTags(
   for (const item of inputs)
     if (item.kind === "TypedName") owned.add(item.name.name);
   const components = new Set(inputs.flatMap(componentNames));
+  const unnamed = unnamedReturn(doc, [...outputNames]);
   const params = doc.params.filter(
     (e) => e.name !== null && !owned.has(e.name),
   );
@@ -125,7 +124,11 @@ function keptTags(
     ...params.filter((e) => components.has(e.name as string)),
     ...params.filter((e) => !components.has(e.name as string)),
     ...doc.returns.filter((e) =>
-      e.name === null ? outputNames.size === 0 : !outputNames.has(e.name),
+      e === unnamed
+        ? false
+        : e.name === null
+          ? outputNames.size === 0
+          : !outputNames.has(e.name),
     ),
   ]
     .map((e) => e.lines.join("\n"))
@@ -168,6 +171,9 @@ export function processForm(
       return parts ? [{ origin, directive: parts.name, args: parts.args }] : [];
     },
   );
+  const outputNames = (process.outputs?.items ?? []).map((item) =>
+    item.kind === "NamedOutput" ? item.name.name : "",
+  );
   const outputs = (process.outputs?.items ?? []).map(
     (item, origin): OutputRow => {
       if (item.kind === "NamedOutput") {
@@ -180,7 +186,7 @@ export function processForm(
           type: item.type ? slice(file, item.type) : "",
           mode: read.mode,
           value: read.text,
-          description: returnText(doc, item.name.name),
+          description: returnFor(doc, item.name.name, outputNames),
         };
       }
       const read = readValueMode(item.expression, file, true);
@@ -190,7 +196,7 @@ export function processForm(
         type: "",
         mode: read.mode,
         value: read.text,
-        description: returnText(doc, ""),
+        description: returnFor(doc, "", outputNames),
       };
     },
   );
@@ -234,11 +240,7 @@ export function processForm(
     kind: "typedProcess",
     name: process.name.name,
     description: doc.description,
-    docKept: keptTags(
-      doc,
-      process.inputs?.items ?? [],
-      new Set(outputs.map((o) => o.name)),
-    ),
+    docKept: keptTags(doc, process.inputs?.items ?? [], new Set(outputNames)),
     inputs,
     stage,
     outputs,

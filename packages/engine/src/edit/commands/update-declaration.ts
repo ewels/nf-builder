@@ -25,6 +25,7 @@ import {
   type TypedProcess,
   type TypedProcessForm,
   type UpdateDeclaration,
+  unnamedReturn,
   walk,
 } from "@nf-builder/lang-core";
 import { formChanged, inputOrigins } from "../../form/form-diff";
@@ -40,7 +41,7 @@ import { processCalls, remapArguments } from "../call-sites";
 import { isIdentifier } from "../names";
 import { identifier, replaceNode, variable } from "../nodes";
 import { EditRefusal } from "../refusal";
-import { reprintDeclaration, withEndings } from "../splice";
+import { reprintDeclaration } from "../splice";
 
 const COMMENT_SLOTS = [
   "leadingComments",
@@ -277,18 +278,57 @@ function swap<T extends AstNode>(
   return { ...original, items };
 }
 
-/** What the form says the doc comment holds (ADR 0072): the text, a tag per described row, and the tags it keeps. */
-const docContent = (form: TypedProcessForm): DocContent => ({
-  description: form.description,
-  params: form.inputs.flatMap((row) =>
-    row.kind === "named" ? [{ name: row.name, text: row.description }] : [],
-  ),
-  returns: form.outputs.map((row) => ({
+/** A kept tag that names an input or output: `@param x text` or `@return x text`. */
+const keptTag = (
+  line: string,
+): { kind: "param" | "return"; name: string; text: string } | null => {
+  const m = /^@(param|returns?)\s+(\w+)\s*([\s\S]*)$/.exec(line);
+  return m
+    ? {
+        kind: m[1] === "param" ? "param" : "return",
+        name: m[2] as string,
+        text: (m[3] ?? "").replace(/\s*\n\s*/g, " ").trim(),
+      }
+    : null;
+};
+
+/**
+ * What the form says the doc comment holds (ADR 0072): the text, a tag per described row, and the tags it keeps. A kept
+ * tag that names a row now (an orphan the row was renamed onto) is dropped, and its text is the row's when the row has
+ * none, so no name has two tags.
+ */
+function docContent(form: TypedProcessForm): DocContent {
+  const kept = form.docKept.map((line) => ({ line, tag: keptTag(line) }));
+  const own = (kind: "param" | "return", name: string, text: string): string =>
+    text !== ""
+      ? text
+      : (kept.find((k) => k.tag?.kind === kind && k.tag.name === name)?.tag
+          ?.text ?? "");
+  const params = form.inputs.flatMap((row) =>
+    row.kind === "named"
+      ? [{ name: row.name, text: own("param", row.name, row.description) }]
+      : [],
+  );
+  const returns = form.outputs.map((row) => ({
     name: row.name === "" ? null : row.name,
-    text: row.description,
-  })),
-  kept: form.docKept,
-});
+    text:
+      row.name === ""
+        ? row.description
+        : own("return", row.name, row.description),
+  }));
+  const taken = (kind: "param" | "return", name: string): boolean =>
+    kind === "param"
+      ? params.some((p) => p.name === name)
+      : returns.some((r) => r.name === name);
+  return {
+    description: form.description,
+    params,
+    returns,
+    kept: kept
+      .filter((k) => !(k.tag && taken(k.tag.kind, k.tag.name)))
+      .map((k) => k.line),
+  };
+}
 
 /** Whether the form changes what the comment says: its text, a row's description, or the kept tags. A rename or removal alone doesn't: the tag follows it in place. */
 function docEdited(
@@ -321,15 +361,25 @@ function docEdited(
 
 /**
  * The comment with each renamed input and output's tag renamed, and each removed one's tag removed, in place and in
- * either style (LA-52). Null when the renames overlap (a swap, or a new name another tag already has): the caller
- * then writes the whole comment.
+ * either style (LA-52). Null when nothing is left to say. Undefined when the tags can't follow in place: the renames
+ * overlap (a swap, or a new name any tag already has) or an unnamed output got a name; the caller then writes the
+ * whole comment.
  */
 function followRenames(
   text: string,
   original: TypedProcessForm,
   form: TypedProcessForm,
-): string | null {
-  type Tag = { kind: "param" | "return"; from: string; to: string | null };
+): string | null | undefined {
+  type Tag = {
+    kind: "param" | "return";
+    from: string | null;
+    to: string | null;
+  };
+  const doc = parseDocComment(text);
+  const unnamed = unnamedReturn(
+    doc,
+    original.outputs.map((r) => r.name),
+  );
   const tags: Tag[] = [];
   for (const row of original.inputs) {
     if (row.kind !== "named") continue;
@@ -341,31 +391,55 @@ function followRenames(
     });
   }
   for (const row of original.outputs) {
-    if (row.name === "") continue;
     const now = form.outputs.find((r) => r.origin === row.origin);
+    if (row.name === "") {
+      if (!unnamed) continue;
+      if (now && now.name !== "") return undefined;
+      if (!now) tags.push({ kind: "return", from: unnamed.name, to: null });
+      continue;
+    }
     tags.push({ kind: "return", from: row.name, to: now ? now.name : null });
   }
   const moving = tags.filter((t) => t.to !== t.from);
   for (const kind of ["param", "return"] as const) {
-    const names = new Set(
-      tags.filter((t) => t.kind === kind).map((t) => t.from),
+    const existing = new Set(
+      (kind === "param" ? doc.params : doc.returns).map((e) => e.name),
     );
     const targets = moving
       .filter((t) => t.kind === kind && t.to !== null && t.to !== "")
       .map((t) => t.to as string);
     if (
       new Set(targets).size !== targets.length ||
-      targets.some((to) => names.has(to))
+      targets.some((to) => existing.has(to))
     )
-      return null;
+      return undefined;
   }
-  let result = text;
+  let result: string | null = text;
   for (const t of moving) {
-    if (t.to === null || t.to === "")
-      result = removeDocEntry(result, t.kind, t.from);
-    else result = renameDocEntry(result, t.kind, t.from, t.to);
+    if (result === null) break;
+    result =
+      t.to === null || t.to === ""
+        ? removeDocEntry(result, t.kind, t.from)
+        : t.from === null
+          ? result
+          : renameDocEntry(result, t.kind, t.from, t.to);
   }
   return result;
+}
+
+/** The text of the doc comment after the edit, null for none (ADR 0072). */
+function nextDoc(
+  doc: Comment | null,
+  original: TypedProcessForm,
+  form: TypedProcessForm,
+): string | null {
+  if (!docEdited(original, form) && doc !== null) {
+    const followed = followRenames(doc.text, original, form);
+    if (followed !== undefined) return followed;
+  }
+  return !docEdited(original, form) && doc === null
+    ? null
+    : printDocComment(docContent(form));
 }
 
 export function updateDeclaration(
@@ -507,37 +581,18 @@ export function updateDeclaration(
   } else if (changes.stub) stub = swap(base.stub, synthetic.stub, removed);
 
   let leading = process.leadingComments;
-  let fresh: string | null = null;
   const doc = docComment(process);
-  const docNext = docEdited(original, wanted)
-    ? printDocComment(docContent(wanted))
-    : doc === null
-      ? null
-      : (followRenames(doc.text, original, wanted) ??
-        printDocComment(docContent(wanted)));
-  if (doc?.text !== docNext) {
+  const docNext = nextDoc(doc, original, wanted);
+  if ((doc?.text ?? null) !== docNext) {
     const rest = (leading ?? []).filter((c) => c !== doc);
     if (doc) removed.push(holder([doc]));
-    const empty =
-      docNext === null ||
-      (() => {
-        const parsed = parseDocComment(docNext);
-        return (
-          parsed.description === "" &&
-          parsed.params.length === 0 &&
-          parsed.returns.length === 0 &&
-          parsed.other.length === 0
-        );
-      })();
-    if (empty) leading = rest;
-    else if (doc === null && rest.length === 0)
-      // the printer counts the blank lines above a new comment from the masked file, so the comment is added as text
-      fresh = docNext;
-    else
-      leading = [
-        ...rest,
-        { kind: "doc", text: docNext, range: NO_RANGE, ownLine: true },
-      ];
+    leading =
+      docNext === null
+        ? rest
+        : [
+            ...rest,
+            { kind: "doc", text: docNext, range: NO_RANGE, ownLine: true },
+          ];
   }
 
   const updated: TypedProcess = {
@@ -556,17 +611,13 @@ export function updateDeclaration(
     stub,
     ...(leading ? { leadingComments: leading } : {}),
   };
-  const printed = reprintDeclaration(
+  const edit = reprintDeclaration(
     file,
     process,
     updated,
     state.parser.printer,
     removed,
   );
-  const edit =
-    fresh === null
-      ? printed
-      : { ...printed, text: withEndings(file, `${fresh}\n`) + printed.text };
   return mergePatches([
     { path, edit },
     ...callSiteEdits(

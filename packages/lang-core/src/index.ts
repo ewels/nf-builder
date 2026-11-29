@@ -91,6 +91,8 @@ export {
   printDocComment,
   removeDocEntry,
   renameDocEntry,
+  returnFor,
+  unnamedReturn,
 } from "./doc-comment.ts";
 export {
   type AddCall,

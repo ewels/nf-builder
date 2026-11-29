@@ -71,9 +71,24 @@ export function reprintDeclaration(
 ): TextEdit {
   const span = itemSpan(original);
   assertCommentsKept(file, original, updated, removed);
-  const layout = printer.createLayout(
+  const masked = printer.createLayout(
     maskOutside(file.text, span.start, span.end),
   );
+  // the masked text has blank lines before the span, which must not count as the declaration's own blank lines
+  const startLine = file.text.slice(0, span.start).split("\n").length;
+  const line = updated.range.line;
+  const created = updated.leadingComments?.at(-1);
+  const layout = {
+    ...masked,
+    blankLinesBefore: (at: number): number => {
+      // a comment an edit created sits directly above its declaration; the blank lines go before it
+      if (created !== undefined && created.range.line <= 0 && line > 0) {
+        if (at <= 0) return masked.blankLinesBefore(line);
+        if (at === line) return 0;
+      }
+      return Math.min(masked.blankLinesBefore(at), Math.max(0, at - startLine));
+    },
+  };
   const printed = printer.printDeclaration(updated, { layout });
   if (printed.missingComments.length > 0)
     throw new EditRefusal(

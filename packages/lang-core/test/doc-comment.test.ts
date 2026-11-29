@@ -6,6 +6,8 @@ import {
   printDocComment,
   removeDocEntry,
   renameDocEntry,
+  returnFor,
+  unnamedReturn,
 } from "../src/doc-comment";
 
 const tags = `/**
@@ -187,5 +189,41 @@ describe("doc comments", () => {
     expect(docTextProblem("Outputs: x", true)).toMatch(/Outputs:/);
     expect(docTextProblem("email me@example.org\n/* no", true)).toBeNull();
     expect(docTextProblem("a */", true)).toMatch(/\*\//);
+  });
+
+  it("F-311 LA-50 UX-46: returnFor reads an unnamed multi-word @return, which parses as a name, as the text of a sole unnamed output", () => {
+    const doc = parseDocComment("/**\n * @return The greeting file\n */");
+    expect(returnFor(doc, "", [""])).toBe("The greeting file");
+    expect(unnamedReturn(doc, [""])?.name).toBe("The");
+    // a named output, or no unnamed output, leaves it a named tag
+    expect(returnFor(doc, "The", ["The"])).toBe("greeting file");
+    expect(returnFor(doc, "text", ["text"])).toBe("");
+    expect(unnamedReturn(doc, ["text"])).toBeNull();
+    // a tag naming a real output is that output's, not the unnamed one's
+    const named = parseDocComment("/**\n * @return text The file\n */");
+    expect(returnFor(named, "text", ["text"])).toBe("The file");
+    expect(unnamedReturn(named, [""])?.name).toBe("text");
+    // an unnamed one-word return, and the unnamed text on a named output
+    const one = parseDocComment("/** @return Done */");
+    expect(returnFor(one, "", [""])).toBe("Done");
+    expect(returnFor(one, "a", ["a", "b"])).toBe("Done");
+  });
+
+  it("F-311 LA-52: removeDocEntry keeps the comment's opening and closing when the tag shares a line with them, and gives null when nothing is left", () => {
+    expect(
+      removeDocEntry("/**\n * @param name Who */", "param", "name"),
+    ).toBeNull();
+    expect(removeDocEntry("/** @param a A */", "param", "a")).toBeNull();
+    expect(
+      removeDocEntry("/** @param a A\n * @param b B\n */", "param", "a"),
+    ).toBe("/**\n * @param b B\n */");
+    expect(
+      removeDocEntry("/**\n * Text.\n * @param b B */", "param", "b"),
+    ).toBe("/**\n * Text.\n */");
+    expect(removeDocEntry("/**\n * @param a A\n */", "param", "a")).toBeNull();
+    expect(removeDocEntry("/** @return Done */", "return", null)).toBeNull();
+    expect(
+      removeDocEntry("/**\n * T.\n * @return The file\n */", "return", "The"),
+    ).toBe("/**\n * T.\n */");
   });
 });
