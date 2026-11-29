@@ -7,12 +7,14 @@ import {
   type ClipboardSummary,
   type ConnectionTarget,
   canvasView,
+  type DeclarationForm,
   defaultWorkflowRef,
   type EditCommand,
   EMPTY_HISTORY,
   type EngineApi,
   type EngineRefusal,
   type FieldProblem,
+  type FormAddress,
   formatNodeKey,
   type HistoryOutcome,
   type HistoryStatus,
@@ -37,7 +39,6 @@ import {
   type QuickFix,
   type ReadOnlyReason,
   readOnlyReason,
-  type TypedProcessForm,
   type WorkflowRef,
   type WorkflowTarget,
 } from "@nf-builder/engine";
@@ -437,31 +438,33 @@ export type IncludeCandidatesOutcome =
 export type OpenCalleeOutcome =
   | { readonly ok: true; readonly tab: string }
   | { readonly ok: false; readonly message: string };
-/** The popup's edit of a typed process (F-303). */
+/** The popup's edit of a typed process or a named workflow (F-303, F-316). */
 export interface DeclarationEdit {
-  /** The declaration's file and name, as the form was read. */
-  readonly target: { readonly path: string; readonly name: string };
+  /** The declaration, as the form was read: its file and name. */
+  readonly at: FormAddress;
   /** The revision the form was read at. */
   readonly revision: number;
-  readonly form: TypedProcessForm;
-  /** The node the popup was opened from; selected again afterwards. */
-  readonly node: string;
+  readonly form: DeclarationForm;
+  /** The node the popup was opened from; selected again afterwards. Null when it was opened from a workflow's summary. */
+  readonly node: string | null;
 }
 
-/** The popup's Code tab edit of a typed process (F-304): the declaration's text, applied as written. */
+/** The popup's Code tab edit of a typed process or a named workflow (F-304, F-316): the declaration's text, applied as written. */
 export interface DeclarationTextEdit {
-  readonly target: { readonly path: string; readonly name: string };
+  readonly at: FormAddress;
   readonly revision: number;
   readonly text: string;
   /** The name the text gives the declaration. */
   readonly name: string;
   /** The name to end with when it isn't the text's: a rename made in Configure after the code was edited (UX-44). */
   readonly newName?: string;
-  readonly node: string;
+  readonly node: string | null;
+  /** The declaration is a workflow, not a process: its folder is `subworkflows/local/<name>` (F-316). */
+  readonly workflow?: boolean;
 }
 
 export type EditOutcome =
-  | { readonly ok: true; readonly node: string }
+  | { readonly ok: true; readonly node: string | null }
   | {
       readonly ok: false;
       readonly message: string;
@@ -644,13 +647,17 @@ function movedPath(
   return path;
 }
 
-/** `modules/local/<lower name>`, the folder of a module of that name (LA-12). */
-const folderOf = (name: string): string =>
-  `modules/local/${name.toLowerCase()}`;
+/** `modules/local/<lower name>`, the folder of a module of that name, or `subworkflows/local/<lower name>` for a workflow (LA-12). */
+const folderOf = (name: string, workflow = false): string =>
+  `${workflow ? "subworkflows" : "modules"}/local/${name.toLowerCase()}`;
 
-/** The module folder of a process whose file is its module's `main.nf`; else null. */
-function moduleFolder(path: string, name: string): string | null {
-  const folder = folderOf(name);
+/** The module folder of a process or workflow whose file is its module's `main.nf`; else null. */
+function moduleFolder(
+  path: string,
+  name: string,
+  workflow = false,
+): string | null {
+  const folder = folderOf(name, workflow);
   return path === `${folder}/main.nf` ? folder : null;
 }
 
@@ -1166,26 +1173,30 @@ export function createCanvasStore(
     }
 
     /**
-     * One popup edit of a process as a group (F-303, F-304): refused when the session or revision is stale or the page is
-     * read-only, the commands built by `build` applied as one undo step labelled `Edit process <name>`, the node selected
-     * again under its new name.
+     * One popup edit of a process or workflow as a group (F-303, F-304, F-316): refused when the session or revision is
+     * stale or the page is read-only, the commands built by `build` applied as one undo step labelled
+     * `Edit process <name>` (or `Edit workflow <name>`), the node selected again under its new name.
      */
-    function editProcess(
+    function applyDeclarationGroup(
       session: number | undefined,
       request: {
-        readonly target: { readonly path: string; readonly name: string };
+        readonly at: FormAddress;
         readonly revision: number;
-        readonly node: string;
+        readonly node: string | null;
       },
       name: string,
-      build: () => Promise<EditCommand[]>,
+      workflow: boolean,
+      build: (target: { path: string; name: string }) => Promise<EditCommand[]>,
     ): Promise<EditOutcome> {
       const mine = session ?? get().session;
-      const { target } = request;
       const fail = (
         message: string,
         fields: readonly FieldProblem[] = [],
       ): EditOutcome => ({ ok: false, message, fields });
+      const { at } = request;
+      if (at.kind !== "declaration")
+        return Promise.resolve(fail("That can't be edited here."));
+      const target = { path: at.path, name: at.name };
       if (mine !== get().session || get().summary === null)
         return Promise.resolve(fail(NO_PROJECT_EDIT));
       if (readOnly()) return Promise.resolve(fail(READ_ONLY_REFUSAL));
@@ -1194,12 +1205,12 @@ export function createCanvasStore(
           return fail(
             `${target.name} changed since the popup opened. Close it and open it again.`,
           );
-        const commands = await build();
+        const commands = await build(target);
         const outcome = await applyGroup(
           mine,
           `popup-${mine}-${++edits}`,
           commands,
-          `Edit process ${name}`,
+          `Edit ${workflow ? "workflow" : "process"} ${name}`,
         );
         if (!outcome.ok)
           return fail(
@@ -1209,24 +1220,23 @@ export function createCanvasStore(
               : `Couldn't apply: ${outcome.message} Nothing was changed.`,
             outcome.fields ?? [],
           );
-        const node = nodeAfterRename(
-          request.node,
-          target.name,
-          name,
-          get().content,
-        );
-        await get().select(node);
-        return { ok: true, node };
+        const node =
+          request.node === null
+            ? null
+            : nodeAfterRename(request.node, target.name, name, get().content);
+        if (node !== null) await get().select(node);
+        return { ok: true, node } as const;
       });
     }
 
-    /** The move of a process's module folder to the one `newName` gives, when it is the only thing in it and the new folder is free. */
+    /** The move of a process's or workflow's module folder to the one `newName` gives, when it is the only thing in it and the new folder is free. */
     async function moveParts(
       target: { readonly path: string; readonly name: string },
       newName: string,
+      workflow: boolean,
     ): Promise<EditCommand | null> {
-      const folder = moduleFolder(target.path, target.name);
-      const newFolder = folderOf(newName);
+      const folder = moduleFolder(target.path, target.name, workflow);
+      const newFolder = folderOf(newName, workflow);
       // a case-only rename keeps the folder, and a folder that is taken stays where it is
       if (folder === null || newFolder === folder) return null;
       const [outline, taken] = await Promise.all([
@@ -1836,14 +1846,33 @@ export function createCanvasStore(
         const ids = get().selection;
         if (readOnly()) return failed(READ_ONLY_REFUSAL);
         if (ids.length === 0) return failed("Nothing is selected.");
+        // a take or an emit pill on its own is removed with its call sites (F-316, UX-51)
+        const { content } = get();
+        const only =
+          ids.length === 1 && content.status === "ready"
+            ? content.projection.nodes.find((n) => n.id === ids[0])
+            : undefined;
+        const pill =
+          only?.kind === "take" || only?.kind === "emit" ? only : undefined;
         const outcome = await rewire(
           "delete",
-          (target) => ({ kind: "deleteNodes", target, nodes: ids }),
+          (target): EditCommand =>
+            pill
+              ? {
+                  kind: pill.kind === "take" ? "removeTake" : "removeEmit",
+                  target,
+                  name: pill.name,
+                }
+              : { kind: "deleteNodes", target, nodes: ids },
           session,
         );
         if (!outcome.ok) return failed(outcome.message);
         clearSelection();
-        say(`Deleted ${nodesOf(ids.length)}.`);
+        say(
+          pill
+            ? `Removed ${pill.kind} ${pill.name}.`
+            : `Deleted ${nodesOf(ids.length)}.`,
+        );
         return { ok: true };
       },
 
@@ -2185,57 +2214,70 @@ export function createCanvasStore(
       },
 
       editDeclaration(request, session) {
-        const { target, form } = request;
-        return editProcess(session, request, form.name, async () => {
-          const commands: EditCommand[] = [
-            {
-              kind: "updateDeclaration",
-              path: target.path,
-              name: target.name,
-              form,
-            },
-          ];
-          if (form.name !== target.name) {
-            commands.push({
-              kind: "renameDeclaration",
-              path: target.path,
-              name: target.name,
-              newName: form.name,
-            });
-            const move = await moveParts(target, form.name);
-            if (move) commands.push(move);
-          }
-          return commands;
-        });
+        const { form } = request;
+        const workflow = form.kind === "workflow";
+        return applyDeclarationGroup(
+          session,
+          request,
+          form.name,
+          workflow,
+          async (target) => {
+            const commands: EditCommand[] = [
+              {
+                kind: "updateDeclaration",
+                path: target.path,
+                name: target.name,
+                form,
+              },
+            ];
+            if (form.name !== target.name) {
+              commands.push({
+                kind: "renameDeclaration",
+                path: target.path,
+                name: target.name,
+                newName: form.name,
+              });
+              const move = await moveParts(target, form.name, workflow);
+              if (move) commands.push(move);
+            }
+            return commands;
+          },
+        );
       },
 
       editDeclarationText(request, session) {
-        const { target, name, text } = request;
+        const { name, text } = request;
+        const workflow = request.workflow === true;
         // the name the declaration ends with: a rename made in Configure after the code was edited comes last
         const last = request.newName ?? name;
-        return editProcess(session, request, last, async () => {
-          const rename = (from: string, to: string): EditCommand => ({
-            kind: "renameDeclaration",
-            path: target.path,
-            name: from,
-            newName: to,
-          });
-          const commands: EditCommand[] = [];
-          // a rename first, so the replace finds the declaration under the name its text gives
-          if (name !== target.name) commands.push(rename(target.name, name));
-          commands.push({
-            kind: "replaceDeclaration",
-            path: target.path,
-            name,
-            text,
-          });
-          if (last !== name) commands.push(rename(name, last));
-          if (last !== target.name) {
-            const move = await moveParts(target, last);
-            if (move) commands.push(move);
-          }
-          return commands;
-        });
+        return applyDeclarationGroup(
+          session,
+          request,
+          last,
+          workflow,
+          async (target) => {
+            const rename = (from: string, to: string): EditCommand => ({
+              kind: "renameDeclaration",
+              path: target.path,
+              name: from,
+              newName: to,
+            });
+            const commands: EditCommand[] = [];
+            // a rename first, so the replace finds the declaration under the name its text gives
+            if (name !== target.name) commands.push(rename(target.name, name));
+            commands.push({
+              kind: "replaceDeclaration",
+              at: { kind: "declaration", path: target.path, name },
+              text,
+            });
+            if (last !== name) commands.push(rename(name, last));
+            if (last !== target.name) {
+              const move = await moveParts(target, last, workflow);
+              if (move) commands.push(move);
+            }
+            return commands;
+          },
+        );
       },
 
       addPlugin(request, session) {

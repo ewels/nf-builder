@@ -6,6 +6,7 @@ import type {
   EditCommand,
   FieldProblem,
   FileText,
+  FormAddress,
   FormChoices,
   PaletteView,
   ParseProblem,
@@ -247,8 +248,8 @@ export interface DiagnosticsResult {
 /** The Configure form of a node's declaration, read at `revision` (F-303, UX-41). */
 export interface DeclarationFormResult {
   readonly revision: number;
-  /** The declaration the form edits: its file and name. */
-  readonly target: { readonly path: string; readonly name: string };
+  /** What the form edits (F-316). */
+  readonly at: FormAddress;
   readonly form: DeclarationForm;
   readonly choices: FormChoices;
   /** The declaration's text as the Code tab shows it, doc comment included, and where it sits in its file (F-304, UX-43). */
@@ -258,9 +259,8 @@ export interface DeclarationFormResult {
 
 /** A declaration's text as the Code tab holds it (F-304, UX-43). */
 export interface DeclarationCode {
-  readonly path: string;
   /** The declaration as it is named in the project now. */
-  readonly name: string;
+  readonly at: FormAddress;
   readonly text: string;
 }
 
@@ -364,6 +364,8 @@ export interface EngineApi {
     workflow: string | null,
     node: string,
   ): Promise<DeclarationFormResult | EngineRefusal>;
+  /** The Configure form, choices and text of what `at` names; `not-found` or `invalid` with the reason when it has none (F-316). */
+  formAt(at: FormAddress): Promise<DeclarationFormResult | EngineRefusal>;
   /** The form of the text a Code tab holds; `does-not-parse` with problems on the text's own lines when it isn't one typed process of the declaration's kind (F-304, UX-44). Read-only. */
   parseDeclaration(
     request: DeclarationCode,
@@ -376,8 +378,7 @@ export interface EngineApi {
   >;
   /** The Code tab's text for a form: `UpdateDeclaration` applied to the declaration alone (to `base` text, or to the project's own when null) and its text read back; nothing changes (F-304, UX-44). */
   declarationText(request: {
-    readonly path: string;
-    readonly name: string;
+    readonly at: FormAddress;
     readonly base: string | null;
     readonly form: DeclarationForm;
   }): Promise<

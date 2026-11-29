@@ -48,10 +48,7 @@ export interface CanvasActionState {
 /** Why Edit and Code can't open the popup for this node, or null when they can (UX-32, F-303). */
 export function editReason(node: GraphNode): string | null {
   const target = popupTarget(node);
-  if (target.kind === "typedProcess") return null;
-  return target.kind === "workflow"
-    ? "Open a workflow from its node."
-    : target.reason;
+  return target.kind === "unavailable" ? target.reason : null;
 }
 
 /** What the menu needs to know about `node`; `opens` is whether it is a workflow call with a tab of its own. */

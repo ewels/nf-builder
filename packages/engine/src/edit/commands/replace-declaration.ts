@@ -1,29 +1,41 @@
 // ReplaceDeclaration (F-304, UX-43, UX-44, AR-21): the Code tab's text for one declaration, applied as written. It must
-// parse alone as one typed process of the same name; calls follow changed inputs by input name (ADR 0039).
+// parse alone as one declaration of the same kind and name (a typed process or a named workflow); calls follow changed
+// inputs and takes by name (ADR 0039).
 import type {
   ParseProblem,
+  ProcessDef,
   ReplaceDeclaration,
   ScriptSourceFile,
   TextPatch,
-  TypedProcess,
+  TypedProcessForm,
+  WorkflowDef,
+  WorkflowForm,
 } from "@nf-builder/lang-core";
 import {
   declarationSource,
+  expectedOf,
   flagPrefix,
   parseDeclarationText,
-  WRONG_KIND,
 } from "../../form/declaration-text";
-import { processForm } from "../../form/read-process";
+import { declarationFormOf } from "../../form/read-form";
 import type { EditState } from "../apply";
 import { EditRefusal } from "../refusal";
 import { withEndings } from "../splice";
-import { callSiteEdits, mergePatches } from "./update-declaration";
+import { callSiteEdits, mergePatches } from "./update-common";
 
-/** Where each input of `after` was in `before`: the input of the same name (a code row: the same text), else null. */
+/** Where each input or take of `after` was in `before`: the one of the same name (a code row: the same text), else null. */
 function inputOrigins(
-  before: ReturnType<typeof processForm>,
-  after: ReturnType<typeof processForm>,
+  before: TypedProcessForm | WorkflowForm,
+  after: TypedProcessForm | WorkflowForm,
 ): (number | null)[] {
+  if (before.kind === "workflow" || after.kind === "workflow") {
+    const was = before.kind === "workflow" ? before.takes : [];
+    const now = after.kind === "workflow" ? after.takes : [];
+    return now.map((t) => {
+      const at = was.findIndex((b) => b.name === t.name);
+      return at < 0 ? null : at;
+    });
+  }
   return after.inputs.map((row) => {
     const at = before.inputs.findIndex((b) =>
       row.kind === "named"
@@ -40,21 +52,22 @@ function inputOrigins(
  * or removed output can't be matched with certainty. A swap of names is left too.
  */
 function outputRenames(
-  before: ReturnType<typeof processForm>,
-  after: ReturnType<typeof processForm>,
+  before: TypedProcessForm | WorkflowForm,
+  after: TypedProcessForm | WorkflowForm,
 ): Map<string, string> {
+  const names = (f: TypedProcessForm | WorkflowForm): string[] =>
+    f.kind === "workflow"
+      ? f.emits.map((e) => (e.kind === "named" ? e.name : ""))
+      : f.outputs.map((o) => o.name);
+  const was = names(before);
+  const now = names(after);
   const out = new Map<string, string>();
-  if (
-    before.outputs.length < 2 ||
-    before.outputs.length !== after.outputs.length
-  )
-    return out;
-  after.outputs.forEach((row, i) => {
-    const was = before.outputs[i]?.name ?? "";
-    if (was !== "" && row.name !== "" && was !== row.name)
-      out.set(was, row.name);
+  if (was.length < 2 || was.length !== now.length) return out;
+  now.forEach((name, i) => {
+    const old = was[i] ?? "";
+    if (old !== "" && name !== "" && old !== name) out.set(old, name);
   });
-  const olds = new Set(before.outputs.map((r) => r.name));
+  const olds = new Set(was);
   return [...out.values()].some((n) => olds.has(n)) ? new Map() : out;
 }
 
@@ -62,7 +75,10 @@ export function replaceDeclaration(
   state: EditState,
   command: ReplaceDeclaration,
 ): TextPatch[] {
-  const { path, name, text } = command;
+  const { at, text } = command;
+  if (at.kind !== "declaration")
+    throw new EditRefusal("invalid", "That has no Code tab yet.");
+  const { path, name } = at;
   const model = state.model.file(path);
   if (model?.source.language !== "nextflow")
     throw new EditRefusal("not-found", `There is no script ${path}.`, path);
@@ -74,10 +90,14 @@ export function replaceDeclaration(
       path,
     );
   const declaration = found.declaration;
-  if (declaration.kind !== "Process" || !declaration.typed)
+  const expected = expectedOf(declaration);
+  if (
+    expected === null ||
+    declarationFormOf(model.source, declaration, state.catalogue) === null
+  )
     throw new EditRefusal(
       "invalid",
-      `${name} isn't a typed process, so the Code tab can't replace it.`,
+      `${name} isn't a typed process or a named workflow, so the Code tab can't replace it.`,
       path,
     );
   const file = model.source as ScriptSourceFile;
@@ -86,6 +106,7 @@ export function replaceDeclaration(
     state.parser,
     flagPrefix(file, declaration),
     text,
+    expected,
   );
   if (!parsed.ok) {
     // the problems are in the declaration's lines; put them in the file's
@@ -102,37 +123,32 @@ export function replaceDeclaration(
       problems,
     );
   }
-  if (!parsed.process.typed)
+  const written = parsed.item.name?.name ?? "";
+  if (written !== name)
     throw new EditRefusal(
       "invalid",
-      `${WRONG_KIND} Nothing was changed.`,
-      path,
-    );
-  if (parsed.process.name.name !== name)
-    throw new EditRefusal(
-      "invalid",
-      `The code names the process ${parsed.process.name.name}, not ${name}. Nothing was changed.`,
+      `The code names the ${expected.kind === "Process" ? "process" : "workflow"} ${written}, not ${name}. Nothing was changed.`,
       path,
     );
 
-  const written = withEndings(file, text);
-  if (written === span.text) return [];
-  const before = processForm(
-    file,
-    declaration as TypedProcess,
-    state.catalogue,
-  );
-  const after = processForm(parsed.file, parsed.process, state.catalogue);
+  const kept = withEndings(file, text);
+  if (kept === span.text) return [];
+  const before = declarationFormOf(file, declaration, state.catalogue);
+  const after = declarationFormOf(parsed.file, parsed.item, state.catalogue);
+  if (before === null || after === null)
+    throw new EditRefusal("internal", "The code's form wasn't found.", path);
+  const inputCount =
+    declaration.kind === "Workflow"
+      ? ((declaration as WorkflowDef).takes?.items.length ?? 0)
+      : ((declaration as ProcessDef).inputs?.items.length ?? 0);
   return mergePatches([
-    { path, edit: { start: span.start, end: span.end, text: written } },
-    ...callSiteEdits(
-      state,
-      path,
-      name,
-      inputOrigins(before, after),
-      declaration.inputs?.items.length ?? 0,
-      outputRenames(before, after),
-      "change that call to a plain call first",
-    ),
+    { path, edit: { start: span.start, end: span.end, text: kept } },
+    ...callSiteEdits(state, path, name, {
+      origins: inputOrigins(before, after),
+      inputCount,
+      outputs: outputRenames(before, after),
+      unfed: declaration.kind === "Workflow",
+      fix: "change that call to a plain call first",
+    }),
   ]);
 }

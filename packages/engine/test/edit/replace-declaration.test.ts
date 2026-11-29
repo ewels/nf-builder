@@ -58,7 +58,11 @@ const start = (module = MODULE_TEXT, main = MAIN) =>
   });
 
 const replace = (text: string, name = "GREET") =>
-  ({ kind: "replaceDeclaration", path: MODULE, name, text }) as const;
+  ({
+    kind: "replaceDeclaration",
+    at: { kind: "declaration", path: MODULE, name },
+    text,
+  }) as const;
 
 const spanOf = (state: EditState, name = "GREET") => {
   const file = state.model.file(MODULE);
@@ -119,7 +123,10 @@ describe("F-304 ReplaceDeclaration", () => {
   it("F-304: a missing declaration or file is refused", async () => {
     const state = await start();
     refused(state, replace(GREET, "NOPE"));
-    refused(state, { ...replace(GREET), path: "nope.nf" });
+    refused(state, {
+      ...replace(GREET),
+      at: { kind: "declaration", path: "nope.nf", name: "GREET" },
+    });
   });
 
   it("F-304: CRLF files keep CRLF; unchanged text gives no patch", async () => {

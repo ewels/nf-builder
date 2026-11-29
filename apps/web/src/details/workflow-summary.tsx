@@ -100,8 +100,11 @@ export function WorkflowSummaryView({
   onAddPort,
   pasteNodes = null,
   onPaste,
+  onEditWorkflow,
 }: {
   readonly summary: WorkflowSummary;
+  /** Opens the workflow's Configure popup; left out read-only and for the entry workflow, which has its own forms (F-316, UX-51). */
+  readonly onEditWorkflow?: () => void;
   /** The nodes on the clipboard, or null when it is empty: the summary then offers to paste them (F-310). */
   readonly pasteNodes?: number | null;
   readonly onPaste?: () => void;
@@ -139,6 +142,20 @@ export function WorkflowSummaryView({
         {summary.path}
         {summary.typed === null ? "" : summary.typed ? " · Typed" : " · Legacy"}
       </p>
+      {onEditWorkflow === undefined ||
+      summary.entry ||
+      summary.typed === null ? null : (
+        <section className="details-section">
+          <button
+            type="button"
+            className="details-action"
+            data-action="edit-workflow"
+            onClick={onEditWorkflow}
+          >
+            Edit workflow…
+          </button>
+        </section>
+      )}
       {pasteNodes === null || onPaste === undefined ? null : (
         <section className="details-section">
           <button type="button" className="details-action" onClick={onPaste}>

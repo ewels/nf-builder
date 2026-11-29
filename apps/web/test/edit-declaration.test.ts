@@ -61,16 +61,16 @@ async function setup(extra: Record<string, string> = {}) {
       await nodeOf(name),
     );
     if (!("form" in result)) throw new Error("no form");
-    const target = result.target;
-    return { form: result.form as TypedProcessForm, target };
+    const { at } = result;
+    return { form: result.form as TypedProcessForm, at };
   };
   const edit = async (
     name: string,
     change: (form: TypedProcessForm) => TypedProcessForm,
   ) => {
-    const { form, target } = await formOf(name);
+    const { form, at } = await formOf(name);
     return store.getState().editDeclaration({
-      target,
+      at,
       revision: store.getState().summary?.revision ?? 0,
       form: change(form),
       node: await nodeOf(name),

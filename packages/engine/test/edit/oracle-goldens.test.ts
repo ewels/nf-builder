@@ -4,12 +4,15 @@ import type {
   ScriptSourceFile,
   TypedProcess,
   TypedProcessForm,
+  WorkflowDef,
+  WorkflowForm,
 } from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
 import type { EditState } from "../../src/edit/apply";
 import { portDropPlan } from "../../src/edit/port-drop";
 import { declarationSource } from "../../src/form/declaration-text";
 import { processForm } from "../../src/form/read-process";
+import { workflowForm } from "../../src/form/read-workflow";
 import { type PaletteAddRequest, paletteAddPlan } from "../../src/palette-add";
 import { diagnoseFiles } from "../diagnostics/open";
 import { readTree } from "../model/read-tree";
@@ -69,7 +72,11 @@ const replaceText =
       file?.source as ScriptSourceFile,
       file?.declarations.get(name)?.declaration as never,
     );
-    return { kind: "replaceDeclaration", path, name, text: change(text) };
+    return {
+      kind: "replaceDeclaration",
+      at: { kind: "declaration", path, name },
+      text: change(text),
+    };
   };
 
 const tree = (name: string) =>
@@ -1003,5 +1010,84 @@ describe("F-308 oracle goldens", () => {
     expect(
       readTree(join(cases, "f308-insert-filter")).map((f) => f.path),
     ).toEqual(Object.keys(result).sort());
+  });
+});
+
+describe("F-316 oracle goldens", () => {
+  const align = { path: "subworkflows/local/align/main.nf", workflow: "ALIGN" };
+  const sort = { path: "subworkflows/local/sort/main.nf", workflow: "SORT" };
+  const golden = async (expected: string, result: Record<string, string>) => {
+    for (const [path, text] of Object.entries(result))
+      await expect(text).toMatchFileSnapshot(join(cases, expected, path));
+    expect(readTree(join(cases, expected)).map((f) => f.path)).toEqual(
+      Object.keys(result).sort(),
+    );
+  };
+  const formUpdate =
+    (
+      target: { path: string; workflow: string },
+      change: (form: WorkflowForm) => WorkflowForm,
+    ) =>
+    (s: EditState): EditCommand => {
+      const file = s.model.file(target.path);
+      return {
+        kind: "updateDeclaration",
+        path: target.path,
+        name: target.workflow,
+        form: change(
+          workflowForm(
+            file?.source as ScriptSourceFile,
+            file?.declarations.get(target.workflow)?.declaration as WorkflowDef,
+          ),
+        ),
+      };
+    };
+
+  it("F-316 step 1 UX-51 AR-23: f316-start plus removing take index (form route) equals f307-workflow-tabs byte for byte", async () => {
+    const result = await run("f316-start", [
+      formUpdate(align, (f) => ({
+        ...f,
+        takes: f.takes.filter((t) => t.name !== "index"),
+      })),
+    ]);
+    expect(result).toEqual(tree("f307-workflow-tabs"));
+    expect(
+      await run("f316-start", [
+        (): EditCommand => ({
+          kind: "removeTake",
+          target: align,
+          name: "index",
+        }),
+      ]),
+    ).toEqual(tree("f307-workflow-tabs"));
+  });
+
+  it("F-316 step 2 UX-51: f307-workflow-tabs plus renaming SORT's emit sorted to upper equals oracle case f316-rename-emit", async () => {
+    await golden(
+      "f316-rename-emit",
+      await run("f307-workflow-tabs", [
+        formUpdate(sort, (f) => ({
+          ...f,
+          emits: f.emits.map((e) =>
+            e.kind === "named" && e.name === "sorted"
+              ? { ...e, name: "upper" }
+              : e,
+          ),
+        })),
+      ]),
+    );
+  });
+
+  it("F-316 UX-51 ADR-0068: f307-workflow-tabs plus removing SORT's emit report equals oracle case f316-remove-emit", async () => {
+    await golden(
+      "f316-remove-emit",
+      await run("f307-workflow-tabs", [
+        (): EditCommand => ({
+          kind: "removeEmit",
+          target: sort,
+          name: "report",
+        }),
+      ]),
+    );
   });
 });

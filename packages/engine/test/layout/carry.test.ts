@@ -1,5 +1,10 @@
-import { NO_RANGE } from "@nf-builder/lang-core";
+import {
+  NO_RANGE,
+  type ScriptSourceFile,
+  type WorkflowDef,
+} from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
+import { workflowForm } from "../../src/form/read-workflow";
 import {
   type LayoutDocument,
   matchNodes,
@@ -515,5 +520,66 @@ describe("F-310 carry", () => {
     expect(next.doc.nodes["main.nf#/.filter@1"]).toEqual(start.nodes[mapped]);
     expect(next.doc.nodes[mapped]).toBeUndefined();
     expect(next.doc.nodes[unique]).toEqual(start.nodes[unique]);
+  });
+});
+
+describe("F-316 carry", () => {
+  const sortPath = "subworkflows/local/sort/main.nf";
+  const alignPath = "subworkflows/local/align/main.nf";
+  const sortKey = (local: string) => `${sortPath}#SORT/${local}`;
+
+  it("F-316 ADR-0052: a renamed emit pill keeps its position", async () => {
+    const state = await fixtureState("f307-workflow-tabs");
+    const start = seedLayout(snapshot(state));
+    const model = state.model.file(sortPath);
+    const form = workflowForm(
+      model?.source as ScriptSourceFile,
+      model?.declarations.get("SORT")?.declaration as WorkflowDef,
+    );
+    const next = step(state, start, {
+      kind: "updateDeclaration",
+      path: sortPath,
+      name: "SORT",
+      form: {
+        ...form,
+        emits: form.emits.map((e) =>
+          e.kind === "named" && e.name === "sorted"
+            ? { ...e, name: "upper" }
+            : e,
+        ),
+      },
+    });
+    expect(next.doc.nodes[sortKey(":emit:upper")]).toEqual(
+      start.nodes[sortKey(":emit:sorted")],
+    );
+    expect(next.doc.nodes[sortKey(":emit:sorted")]).toBeUndefined();
+    expect(next.doc.nodes[sortKey(":emit:report")]).toEqual(
+      start.nodes[sortKey(":emit:report")],
+    );
+  });
+
+  it("F-316 ADR-0052 AR-23: removing a take with RemoveTake and undoing it restores every position", async () => {
+    const state = await fixtureState("f316-start");
+    const removed = new RemovedPositions();
+    const start = seedLayout(snapshot(state));
+    const gone = `${alignPath}#ALIGN/:take:index`;
+    const cut = step(
+      state,
+      start,
+      {
+        kind: "removeTake",
+        target: { path: alignPath, workflow: "ALIGN" },
+        name: "index",
+      },
+      removed,
+    );
+    expect(cut.doc.nodes[gone]).toBeUndefined();
+    expect(cut.doc.nodes[`${alignPath}#ALIGN/:take:reads`]).toEqual(
+      start.nodes[`${alignPath}#ALIGN/:take:reads`],
+    );
+    const undone = stepPatches(state, cut.doc, cut.inverse, removed, {
+      inserted: [gone],
+    });
+    expect(undone.doc).toEqual(start);
   });
 });

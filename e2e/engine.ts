@@ -119,7 +119,7 @@ export interface EngineHook {
     node: string,
   ): Promise<{
     revision?: number;
-    target?: { path: string; name: string };
+    at?: { kind: string; path?: string; name?: string };
     form?: { name: string; inputs: unknown[]; outputs: unknown[] };
     ok?: false;
     code?: string;

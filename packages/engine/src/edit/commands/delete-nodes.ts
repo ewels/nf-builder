@@ -35,12 +35,12 @@ export function deleteNodes(
     graphNode(projection, id),
   );
   for (const node of nodes)
-    if (
-      node.kind === "take" ||
-      node.kind === "emit" ||
-      node.kind === "params" ||
-      node.kind === "output"
-    )
+    if (node.kind === "take" || node.kind === "emit")
+      throw new EditRefusal(
+        "invalid",
+        `${node.label} is part of the workflow's interface and can't be deleted with other nodes. Delete it on its own to remove it and its arguments at the call sites.`,
+      );
+    else if (node.kind === "params" || node.kind === "output")
       throw new EditRefusal(
         "invalid",
         `${node.label} is part of the workflow's interface and can't be deleted here.`,
