@@ -23,6 +23,14 @@ export interface CanvasPortView {
   readonly label: string;
   /** The formatted type; null when nothing is known. */
   readonly type: string | null;
+  /** On an expanded chain: the row (the step) the port sits on, counted from the first (F-308). */
+  readonly row?: number;
+}
+
+/** One step of a chain: its operator and the ids of the ports on its row (F-308, UX-28). */
+export interface CanvasStepView {
+  readonly operator: string;
+  readonly ports: readonly string[];
 }
 
 export interface CanvasNodeView {
@@ -45,6 +53,10 @@ export interface CanvasNodeView {
   readonly height: number;
   /** The height of one port row, with or without labels. */
   readonly rowHeight: number;
+  /** A chain's steps, whether it is drawn expanded or not; absent on every other node (F-308). */
+  readonly steps?: readonly CanvasStepView[];
+  /** Whether a chain is drawn as a card with a row per step (F-308, UX-28). */
+  readonly expanded?: boolean;
 }
 
 export interface CanvasEdgeView {
@@ -64,4 +76,6 @@ export interface CanvasView {
 
 export interface CanvasViewOptions {
   readonly portLabels: boolean;
+  /** Ids of the chains to draw expanded (F-308); ids that aren't chains are ignored. */
+  readonly expanded?: ReadonlySet<string>;
 }

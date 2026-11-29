@@ -2,6 +2,7 @@
 // so a drop on the canvas and a key press on a palette item reach the same toast.
 import {
   type IncludeChoice,
+  isOperatorKey,
   needsPicker,
   type Point,
   paletteAction,
@@ -62,6 +63,39 @@ export async function addRegistryPlugin(id: string): Promise<void> {
   });
 }
 
+/** Inserts the operator `item` into the edge `edge` of the active tab, the chain it makes centred at `at`, and says what happened (F-308). */
+async function insertInto(
+  item: AddedItem,
+  edge: string,
+  at: Point | null,
+): Promise<void> {
+  const state = canvasStore.getState();
+  const outcome = await state.insertOperator({
+    item: item.key,
+    label: item.label ?? item.key,
+    tab: state.activeTab ?? "",
+    edge,
+    at,
+  });
+  say(
+    outcome.ok ? outcome.summary : outcome.message,
+    outcome.ok ? "success" : "error",
+  );
+}
+
+/** An operator dropped on the canvas: into the edge under the drop, else a hint to drop it on one (F-308, UX-15). */
+export async function paletteDropOperator(
+  item: AddedItem,
+  edge: string | null,
+  at: Point,
+): Promise<void> {
+  if (edge === null) {
+    say("Drop an operator on an edge to insert it.", "error");
+    return;
+  }
+  await insertInto(item, edge, at);
+}
+
 /** Adds `item` to the active workflow tab with its centre at `at` (a flow point), or lets the layout place it. */
 export async function paletteAdd(
   item: AddedItem,
@@ -80,6 +114,16 @@ export async function paletteAdd(
   }
   const state = canvasStore.getState();
   const tabId = state.activeTab ?? "";
+  // an operator goes into the edge selected on the canvas, by key or click; the layout places the chain (F-308, UX-15)
+  if (isOperatorKey(item.key)) {
+    if (state.selectedEdge === null)
+      say(
+        `Select an edge on the canvas, then press Enter to insert ${label}.`,
+        "error",
+      );
+    else await insertInto(item, state.selectedEdge, null);
+    return;
+  }
   if (needsPicker(action) && choice === undefined) {
     // Include and Include pipeline can't guess their source, so a dialog asks first (an exception to ADR 0060, ADR 0076)
     const kind = action.kind === "include" ? "include" : "pipeline";
