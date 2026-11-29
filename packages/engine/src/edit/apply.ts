@@ -30,6 +30,7 @@ import {
 import { connect, disconnect } from "./commands/connect";
 import { createProcess, createWorkflow } from "./commands/create-definition";
 import { createFile } from "./commands/create-file";
+import { deleteFile } from "./commands/delete-file";
 import { deleteNode } from "./commands/delete-node";
 import { deleteNodes } from "./commands/delete-nodes";
 import { moveFile } from "./commands/move-file";
@@ -116,6 +117,8 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return replaceDeclaration(state, command);
     case "moveFile":
       return moveFile(state, command);
+    case "deleteFile":
+      return deleteFile(state, command);
     default:
       throw new EditRefusal(
         "invalid",

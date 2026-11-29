@@ -123,3 +123,26 @@ describe("F-210 tree keys", () => {
     });
   });
 });
+
+describe("F-313 UX-70 rename, delete and menu keys", () => {
+  const press = (k: string, extra: object = {}, focused = "main.nf") =>
+    treeKey(rows, focused, key(k, extra), NONE, 0).action;
+  it("F-313 UX-70: F2 renames, Delete deletes, Shift+F10 and ContextMenu open the menu on the focused row; letters still type ahead", () => {
+    expect(press("F2")).toEqual({ kind: "rename", path: "main.nf" });
+    expect(press("Delete")).toEqual({ kind: "delete", path: "main.nf" });
+    expect(press("F10", { shiftKey: true })).toEqual({
+      kind: "menu",
+      path: "main.nf",
+    });
+    expect(press("ContextMenu")).toEqual({ kind: "menu", path: "main.nf" });
+    expect(press("F10")).toEqual({ kind: "none" });
+    // nothing focused: nothing to act on
+    expect(press("F2", {}, "gone")).toEqual({ kind: "none" });
+    expect(press("m", {}, "README.md")).toEqual({
+      kind: "focus",
+      path: "main.nf",
+    });
+    // Ctrl combinations pass through
+    expect(press("Delete", { ctrlKey: true })).toEqual({ kind: "none" });
+  });
+});

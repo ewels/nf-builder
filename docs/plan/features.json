@@ -976,7 +976,7 @@
         "Rename a module file and move it into another folder from the Files view: includes that point at it are updated, the project still parses without new problems, and each change is one undo step",
         "Delete a file and a folder from the Files view: they leave the tree, their tabs close, the change persists after reload, and undo restores them"
       ],
-      "passes": false,
+      "passes": true,
       "notes": "Added 2026-11-28 (F-210 PR, scope-change; ADR 0055): UX-16 lists only new file, new folder and upload, so a wrongly added file could only be removed by an export round trip. Add a UX-16 clause and AR-21 entries for the new commands. Reuse `CreateFile`'s patch shape, `projectPathProblem` for new names, and the Files view's tree rows and keyboard model; refuse in read-only (ADR 0056); `.nf-builder/` stays read-only."
     },
     {

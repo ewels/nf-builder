@@ -147,12 +147,14 @@ export { applyPatches, PatchError } from "./edit/patches";
 export { planAdd } from "./files/add";
 export {
   ancestorsOf,
+  baseName,
   folderOf,
   isManagedPath,
   joinFolder,
   newFolderProblem,
   newPathProblem,
   projectTreeOf,
+  protectedPathReason,
   readOnlyReason,
 } from "./files/paths";
 export {

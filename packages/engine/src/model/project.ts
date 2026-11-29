@@ -150,6 +150,11 @@ export class ProjectModel {
     return this.#tree;
   }
 
+  /** The pack's include rules, for the checks that need to know what a reference resolves to (F-313). */
+  get rules(): IncludeRules {
+    return this.#options.includes;
+  }
+
   paths(): readonly string[] {
     return [...this.#parsed.keys()].sort();
   }

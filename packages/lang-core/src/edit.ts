@@ -251,6 +251,15 @@ export interface MoveFile {
   readonly newPath: string;
 }
 
+/**
+ * Delete a file, or every file under a folder (F-313, UX-16). Includes that point at a deleted file are left as they
+ * are: they report `include-target`. The inverse recreates the files byte for byte.
+ */
+export interface DeleteFile {
+  readonly kind: "deleteFile";
+  readonly path: string;
+}
+
 export type EditCommand =
   | CreateProcess
   | AddCall
@@ -273,7 +282,8 @@ export type EditCommand =
   | ReplaceDeclaration
   | MoveFile
   | AddTake
-  | AddEmit;
+  | AddEmit
+  | DeleteFile;
 
 export const EDIT_COMMAND_KINDS = [
   "createProcess",
@@ -298,6 +308,7 @@ export const EDIT_COMMAND_KINDS = [
   "moveFile",
   "addTake",
   "addEmit",
+  "deleteFile",
 ] as const satisfies readonly EditCommand["kind"][];
 
 /** Replace `text.slice(start, end)`: UTF-16 offsets into the file as it was before the patch. */
