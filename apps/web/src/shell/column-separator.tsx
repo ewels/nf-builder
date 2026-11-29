@@ -9,6 +9,12 @@ interface ColumnSeparatorProps {
 
 const RESIZING_CLASS = "is-resizing";
 
+/**
+ * A native drag that starts while a separator is dragged (a palette item is draggable, F-308) would cancel the
+ * pointer and stop the resize half way, so none starts until the pointer is released.
+ */
+const refuseNativeDrag = (event: Event) => event.preventDefault();
+
 export function ColumnSeparator({
   side,
   label,
@@ -25,6 +31,7 @@ export function ColumnSeparator({
   const end = () => {
     drag.current = undefined;
     document.documentElement.classList.remove(RESIZING_CLASS);
+    document.removeEventListener("dragstart", refuseNativeDrag, true);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -54,6 +61,7 @@ export function ColumnSeparator({
         event.currentTarget.setPointerCapture(event.pointerId);
         drag.current = { startX: event.clientX, startWidth: width };
         document.documentElement.classList.add(RESIZING_CLASS);
+        document.addEventListener("dragstart", refuseNativeDrag, true);
       }}
       onPointerMove={(event) => {
         if (!drag.current) return;
