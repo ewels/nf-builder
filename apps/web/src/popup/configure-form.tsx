@@ -274,6 +274,7 @@ export function ConfigureForm({
               name: "",
               type: "",
               nullable: false,
+              description: "",
             })
           }
           onRemove={(i) => set("inputs", withoutAt(draft.inputs, i))}
@@ -306,6 +307,14 @@ export function ConfigureForm({
                   />
                   Nullable
                 </label>
+                {text(
+                  "inputs",
+                  i,
+                  "description",
+                  "Input description",
+                  row.description,
+                  (v) => setRow("inputs", i, { ...row, description: v }),
+                )}
               </>
             )
           }
@@ -360,6 +369,7 @@ export function ConfigureForm({
               type: "",
               mode: "file",
               value: "",
+              description: "",
             })
           }
           onRemove={(i) => set("outputs", withoutAt(draft.outputs, i))}
@@ -392,6 +402,14 @@ export function ConfigureForm({
                     value: next.text,
                     type: retypeOutput(row.type, row.mode, next.mode),
                   }),
+              )}
+              {text(
+                "outputs",
+                i,
+                "description",
+                "Output description",
+                row.description,
+                (v) => setRow("outputs", i, { ...row, description: v }),
               )}
             </>
           )}

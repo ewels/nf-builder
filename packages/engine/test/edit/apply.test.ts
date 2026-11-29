@@ -88,7 +88,7 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
       kind: "typedProcess",
       name: "B",
       description: "",
-      docTags: null,
+      docKept: [],
       inputs: [],
       stage: [],
       outputs: [],

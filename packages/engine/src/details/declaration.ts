@@ -9,12 +9,14 @@ import type {
   IncludableDeclaration,
   Include,
   NamedArgument,
+  ProcessDef,
   Projection,
   Range,
   ScriptCatalogue,
   Section,
   Statement,
 } from "@nf-builder/lang-core";
+import { describeNames, parseDocComment } from "@nf-builder/lang-core";
 import type { ProjectModel } from "../model/project";
 import {
   factoryDescription,
@@ -22,11 +24,18 @@ import {
   operatorDescription,
   plainText,
 } from "../palette-view";
+import { dataflowLibrary } from "../projection/library";
+import {
+  legacyProcessSignature,
+  legacyTupleNames,
+  processSignature,
+} from "../projection/signature";
 import { spansWorkflow } from "./node-range";
 import type {
   DeclarationDetails,
   DetailRow,
   OperatorDetail,
+  PortDescriptions,
   Preview,
 } from "./types";
 
@@ -79,28 +88,66 @@ function entryOf(
   );
 }
 
-const TAG = /^(@\w+|inputs?:|outputs?:)/i;
-
-/** The text of the last doc comment before the first `@tag`, `Inputs:` or `Outputs:` line, as plain text; null when empty. */
+/** The text of the last doc comment before its first tag or `Inputs:` / `Outputs:` line, as plain text; null when empty. */
 export function docSummary(
   comments: readonly Comment[] | undefined,
 ): string | null {
   const doc = comments?.filter((c) => c.kind === "doc").at(-1);
   if (doc === undefined) return null;
-  const lines: string[] = [];
-  for (const raw of doc.text
-    .replace(/^\/\*\*/, "")
-    .replace(/\*\/$/, "")
-    .split("\n")) {
-    const line = raw.replace(/^\s*\*?\s?/, "").trimEnd();
-    if (TAG.test(line.trim())) break;
-    lines.push(line);
-  }
-  const text = plainText(lines.join("\n").trim());
+  const text = plainText(parseDocComment(doc.text).description);
   if (text === "") return null;
   return text.length <= DESCRIPTION_CHARS
     ? text
     : `${text.slice(0, DESCRIPTION_CHARS - 1).trimEnd()}…`;
+}
+
+const NO_PORTS: PortDescriptions = { inputs: {}, outputs: {} };
+
+/** A port description is cut like the process description is. */
+const clip = (text: string): string =>
+  text.length <= DESCRIPTION_CHARS
+    ? text
+    : `${text.slice(0, DESCRIPTION_CHARS - 1).trimEnd()}…`;
+
+/**
+ * The descriptions of a process's ports from its doc comment (LA-50, nf-docs' rules): an input by its name, a tuple's
+ * components joined, an output by its name or else the unnamed `@return`.
+ */
+function portDescriptions(
+  def: ProcessDef,
+  catalogue: ScriptCatalogue,
+): PortDescriptions {
+  const comment = def.leadingComments?.filter((c) => c.kind === "doc").at(-1);
+  if (comment === undefined) return NO_PORTS;
+  const doc = parseDocComment(comment.text);
+  const library = dataflowLibrary(catalogue);
+  const signature = def.typed
+    ? processSignature(def, library)
+    : legacyProcessSignature(def, library);
+  const inputs: Record<string, string> = {};
+  const items = def.inputs?.items ?? [];
+  signature.inputs.forEach((port, i) => {
+    const item = items[i];
+    let names: string[] | null = null;
+    if (item?.kind === "TupleInput")
+      names = item.components.map((c) => c.name.name);
+    else if (item?.kind === "RecordInput")
+      names = item.fields.map((f) => f.name.name);
+    else if (item !== undefined && "expression" in item)
+      names = legacyTupleNames(item);
+    const text =
+      names === null
+        ? doc.params.find((e) => e.name === port.id)?.text
+        : describeNames(doc, "param", names);
+    if (text) inputs[port.id] = clip(text);
+  });
+  const outputs: Record<string, string> = {};
+  const unnamed = doc.returns.find((e) => e.name === null)?.text;
+  for (const port of signature.outputs) {
+    const text = doc.returns.find((e) => e.name === port.id)?.text || unnamed;
+    if (text) outputs[port.id] = clip(text);
+  }
+  return { inputs, outputs };
 }
 
 /** Collapses whitespace to single spaces and cuts at `max` characters, ending in "…". */
@@ -261,6 +308,7 @@ const EMPTY: DeclarationDetails = {
   path: null,
   line: null,
   description: null,
+  ports: { inputs: {}, outputs: {} },
   directives: [],
   topics: [],
   operators: [],
@@ -308,6 +356,7 @@ function calleeDetails(
     case "Process":
       return {
         ...base,
+        ports: portDescriptions(declaration, input.catalogue),
         directives: directiveRows(text, declaration.directives),
         topics: declaration.typed
           ? typedTopics(text, declaration.topics)

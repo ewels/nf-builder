@@ -12,6 +12,7 @@ import type {
   FormChoices,
   InputRow,
   OutputRow,
+  ParsedDoc,
   ProcessInput,
   ScriptCatalogue,
   ScriptSourceFile,
@@ -24,6 +25,7 @@ import type {
   TypedProcessForm,
   ValueMode,
 } from "@nf-builder/lang-core";
+import { parseDocComment } from "@nf-builder/lang-core";
 import { firstParagraph, plainText } from "../palette-view";
 import { readValueMode } from "./value-mode";
 
@@ -34,31 +36,6 @@ const slice = (file: ScriptSourceFile, node: AstNode): string =>
 export function docComment(process: TypedProcess): Comment | null {
   const docs = (process.leadingComments ?? []).filter((c) => c.kind === "doc");
   return docs.at(-1) ?? null;
-}
-
-const docLines = (comment: Comment): string[] => {
-  const lines = comment.text
-    .replace(/^\/\*\*/, "")
-    .replace(/\*\/$/, "")
-    .split("\n")
-    .map((l) => l.replace(/^\s*\*? ?/, "").trimEnd());
-  while (lines[0] === "") lines.shift();
-  while (lines.at(-1) === "") lines.pop();
-  return lines;
-};
-
-/** A doc comment split at its first tag line: the text before it and the rest (null when there is no tag). */
-export function docParts(comment: Comment | null): {
-  description: string;
-  tags: string | null;
-} {
-  if (comment === null) return { description: "", tags: null };
-  const lines = docLines(comment);
-  const at = lines.findIndex((l) => l.startsWith("@"));
-  if (at < 0) return { description: lines.join("\n"), tags: null };
-  const before = lines.slice(0, at);
-  while (before.at(-1) === "") before.pop();
-  return { description: before.join("\n"), tags: lines.slice(at).join("\n") };
 }
 
 /** `name args` of a statement that is a plain directive-style call (`only`: its one plain argument, if it has just one); null for anything else. */
@@ -98,6 +75,7 @@ const inputRow = (
   file: ScriptSourceFile,
   item: ProcessInput,
   origin: number,
+  doc: ParsedDoc,
 ): InputRow => {
   if (item.kind !== "TypedName")
     return { origin, kind: "code", text: slice(file, item) };
@@ -108,8 +86,51 @@ const inputRow = (
     name: typed.name.name,
     type: typed.type ? noQuestion(slice(file, typed.type)) : "",
     nullable: typed.type?.nullable ?? false,
+    description: doc.params.find((e) => e.name === typed.name.name)?.text ?? "",
   };
 };
+
+/** The component names of a record or tuple input: their `@param` tags are kept as written. */
+const componentNames = (item: ProcessInput): string[] =>
+  item.kind === "RecordInput"
+    ? item.fields.map((f) => f.name.name)
+    : item.kind === "TupleInput"
+      ? item.components.map((c) => c.name.name)
+      : [];
+
+/** An output's `@return` text: the tag naming it, else the unnamed one (nf-docs applies it to every output). */
+const returnText = (doc: ParsedDoc, name: string): string =>
+  (name === "" ? undefined : doc.returns.find((e) => e.name === name))?.text ??
+  doc.returns.find((e) => e.name === null)?.text ??
+  "";
+
+/**
+ * The tags the form has no row for, as written: those of record and tuple inputs, tags that name no input or
+ * output, and unknown tags (ADR 0072). A bullet is kept as the tag that says the same.
+ */
+function keptTags(
+  doc: ParsedDoc,
+  inputs: readonly ProcessInput[],
+  outputNames: ReadonlySet<string>,
+): string[] {
+  const owned = new Set<string>();
+  for (const item of inputs)
+    if (item.kind === "TypedName") owned.add(item.name.name);
+  const components = new Set(inputs.flatMap(componentNames));
+  const params = doc.params.filter(
+    (e) => e.name !== null && !owned.has(e.name),
+  );
+  return [
+    // tags of record and tuple inputs first, in input order
+    ...params.filter((e) => components.has(e.name as string)),
+    ...params.filter((e) => !components.has(e.name as string)),
+    ...doc.returns.filter((e) =>
+      e.name === null ? outputNames.size === 0 : !outputNames.has(e.name),
+    ),
+  ]
+    .map((e) => e.lines.join("\n"))
+    .concat(doc.other);
+}
 
 /** The script or stub body as the form edits it: the source from its first item to its last, dedented by the first line's indent. */
 export function sectionText(
@@ -136,9 +157,10 @@ export function processForm(
   catalogue: ScriptCatalogue,
 ): TypedProcessForm {
   const known = new Map(catalogue.directives.map((d) => [d.name, d]));
-  const { description, tags } = docParts(docComment(process));
+  const comment = docComment(process);
+  const doc = parseDocComment(comment?.text ?? "");
   const inputs = (process.inputs?.items ?? []).map((item, i) =>
-    inputRow(file, item, i),
+    inputRow(file, item, i, doc),
   );
   const stage = (process.stage?.items ?? []).flatMap(
     (statement, origin): StageRow[] => {
@@ -158,10 +180,18 @@ export function processForm(
           type: item.type ? slice(file, item.type) : "",
           mode: read.mode,
           value: read.text,
+          description: returnText(doc, item.name.name),
         };
       }
       const read = readValueMode(item.expression, file, true);
-      return { origin, name: "", type: "", mode: read.mode, value: read.text };
+      return {
+        origin,
+        name: "",
+        type: "",
+        mode: read.mode,
+        value: read.text,
+        description: returnText(doc, ""),
+      };
     },
   );
   const topics = (process.topics?.items ?? []).map(
@@ -203,8 +233,12 @@ export function processForm(
   return {
     kind: "typedProcess",
     name: process.name.name,
-    description,
-    docTags: tags,
+    description: doc.description,
+    docKept: keptTags(
+      doc,
+      process.inputs?.items ?? [],
+      new Set(outputs.map((o) => o.name)),
+    ),
     inputs,
     stage,
     outputs,

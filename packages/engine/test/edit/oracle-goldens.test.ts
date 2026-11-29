@@ -273,6 +273,7 @@ const goldens = {
             name: "punctuation",
             type: "String",
             nullable: true,
+            description: "",
           },
         ],
         outputs: form.outputs.map((o) => ({ ...o, name: "message" })),
@@ -288,6 +289,37 @@ const goldens = {
             known: true,
           },
         ],
+      })),
+    ],
+  },
+  // F-311 step 1: a description on the process, one input and one output
+  "f303-configure-start -> f311-doc-described": {
+    start: "f303-configure-start",
+    expected: "f311-doc-described",
+    steps: [
+      update("modules/local/greet/main.nf", "GREET", (form) => ({
+        ...form,
+        description: "Writes a greeting to a file.",
+        inputs: form.inputs.map((i) =>
+          i.kind === "named" ? { ...i, description: "Who to greet" } : i,
+        ),
+        outputs: form.outputs.map((o) => ({
+          ...o,
+          description: "The greeting file",
+        })),
+      })),
+    ],
+  },
+  // F-311 step 2: the input rename carries its @param
+  "f311-doc-described -> f311-doc-renamed": {
+    start: "f311-doc-described",
+    expected: "f311-doc-renamed",
+    steps: [
+      update("modules/local/greet/main.nf", "GREET", (form) => ({
+        ...form,
+        inputs: form.inputs.map((i) =>
+          i.kind === "named" ? { ...i, name: "who" } : i,
+        ),
       })),
     ],
   },
@@ -351,6 +383,7 @@ const goldens = {
           type: "Path",
           mode: "files",
           value: "*.{html,zip}",
+          description: "",
         })),
         script: {
           ...form.script,
@@ -529,7 +562,7 @@ workflow {
 
 describe("F-111 oracle goldens", () => {
   for (const [name, g] of Object.entries(goldens))
-    it(`F-111 F-301 F-303 F-505 IO-33 step 2 UX-41 step 3 ADR-0011: the scripted edits on ${typeof g.start === "string" ? g.start : "an inline tree"} produce tools/oracle/cases/${g.expected} byte for byte (${name})`, async () => {
+    it(`F-111 F-301 F-303 F-311 F-505 IO-33 LA-50 LA-52 step 2 UX-41 step 3 ADR-0011: the scripted edits on ${typeof g.start === "string" ? g.start : "an inline tree"} produce tools/oracle/cases/${g.expected} byte for byte (${name})`, async () => {
       const result = await run(g.start, g.steps);
       for (const [path, text] of Object.entries(result))
         await expect(text).toMatchFileSnapshot(join(cases, g.expected, path));

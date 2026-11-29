@@ -117,7 +117,7 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
         kind: "typedProcess",
         name: "ALIGN",
         description: "",
-        docTags: null,
+        docKept: [],
         inputs: [],
         stage: [],
         outputs: [],

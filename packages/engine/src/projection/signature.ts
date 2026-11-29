@@ -220,6 +220,14 @@ function componentLabel(e: Expression): string {
   return (first === undefined ? null : textOf(first)) ?? "?";
 }
 
+/** The component names of a legacy `tuple` input (`val(meta)` gives `meta`); null for any other input. */
+export function legacyTupleNames(item: {
+  readonly expression: Expression;
+}): string[] | null {
+  const q = qualifierOf(item.expression);
+  return q?.name === "tuple" ? positional(q.args).map(componentLabel) : null;
+}
+
 /** The `emit:` name of an output, if it has one. */
 function emitOf(args: readonly Argument[]): string | null {
   for (const a of args)
