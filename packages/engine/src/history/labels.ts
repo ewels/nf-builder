@@ -59,8 +59,17 @@ export function commandLabel(command: EditCommand): string {
     case "createFile":
       return `Create ${command.path}`;
     case "updateDeclaration":
+      return command.form.kind === "workflow"
+        ? `Edit workflow ${command.name}`
+        : `Edit process ${command.name}`;
     case "replaceDeclaration":
-      return `Edit process ${command.name}`;
+      return command.at.kind === "declaration"
+        ? `Edit ${command.at.name}`
+        : "Edit declaration";
+    case "removeTake":
+      return `Remove take ${command.name} from ${command.target.workflow ?? "the entry workflow"}`;
+    case "removeEmit":
+      return `Remove emit ${command.name} from ${command.target.workflow ?? "the entry workflow"}`;
     case "moveFile": {
       const slash = command.newPath.lastIndexOf("/");
       const sameFolder =

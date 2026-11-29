@@ -111,6 +111,23 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     },
     "Add emit log to ALIGN",
   ],
+  // F-316 AR-23: removeTake and removeEmit are labelled "Remove take <n> from <WF>" / "Remove emit <n> from <WF>"
+  removeTake: [
+    {
+      kind: "removeTake",
+      target: { path: "a.nf", workflow: "ALIGN" },
+      name: "index",
+    },
+    "Remove take index from ALIGN",
+  ],
+  removeEmit: [
+    {
+      kind: "removeEmit",
+      target: { path: "a.nf", workflow: "SORT" },
+      name: "report",
+    },
+    "Remove emit report from SORT",
+  ],
   // F-303 AR-23: updateDeclaration is labelled "Edit process <name>"
   updateDeclaration: [
     {
@@ -134,15 +151,18 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     },
     "Edit process ALIGN",
   ],
-  // F-304 AR-23: replaceDeclaration is labelled "Edit process <name>"
+  // F-304 AR-23: replaceDeclaration is labelled "Edit <name>" (F-316: its kind is not known)
   replaceDeclaration: [
     {
       kind: "replaceDeclaration",
-      path: "modules/local/align/main.nf",
-      name: "ALIGN",
+      at: {
+        kind: "declaration",
+        path: "modules/local/align/main.nf",
+        name: "ALIGN",
+      },
       text: "process ALIGN {\n}",
     },
-    "Edit process ALIGN",
+    "Edit ALIGN",
   ],
   // F-303 AR-23: moveFile is labelled with both paths
   moveFile: [

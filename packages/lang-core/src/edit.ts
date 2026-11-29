@@ -1,7 +1,11 @@
 // Edit commands (AR-20, AR-21, F-111): plain, clone-safe data. The engine applies them to a project model and returns
 // text patches plus their inverse (AR-23). Nothing here depends on a language pack version.
 import type { ParseProblem } from "./ast/parse-result.ts";
-import type { DeclarationForm, FieldProblem } from "./declaration-form.ts";
+import type {
+  DeclarationForm,
+  FieldProblem,
+  FormAddress,
+} from "./declaration-form.ts";
 import type { PortRef } from "./projection.ts";
 
 /** A workflow to edit: `workflow` is its name, or null for the unnamed entry workflow. */
@@ -44,6 +48,26 @@ export interface AddEmit {
   readonly target: WorkflowTarget;
   readonly name: string;
   readonly type: string | null;
+}
+
+/**
+ * Remove a take of a named workflow (F-316, UX-51), dropping the matching argument at every call site. Refused when the
+ * workflow still reads it, or a call is piped. The same edit as removing the row in the Configure form.
+ */
+export interface RemoveTake {
+  readonly kind: "removeTake";
+  readonly target: WorkflowTarget;
+  readonly name: string;
+}
+
+/**
+ * Remove an emit of a named workflow (F-316, UX-51). Refused when a caller reads it by name; a workflow left with one
+ * emit is then read directly, so typed readers of the one that stays are rewritten (ADR 0068).
+ */
+export interface RemoveEmit {
+  readonly kind: "removeEmit";
+  readonly target: WorkflowTarget;
+  readonly name: string;
 }
 
 /** Append a bare call of `callee` to the target workflow's `main`. */
@@ -123,9 +147,8 @@ export interface UpdateDeclaration {
  */
 export interface ReplaceDeclaration {
   readonly kind: "replaceDeclaration";
-  readonly path: string;
-  /** The declaration as it is now named. */
-  readonly name: string;
+  /** What the text replaces; a declaration is addressed by the name it has now (F-316). */
+  readonly at: FormAddress;
   readonly text: string;
 }
 
@@ -283,7 +306,9 @@ export type EditCommand =
   | MoveFile
   | AddTake
   | AddEmit
-  | DeleteFile;
+  | DeleteFile
+  | RemoveTake
+  | RemoveEmit;
 
 export const EDIT_COMMAND_KINDS = [
   "createProcess",
@@ -309,6 +334,8 @@ export const EDIT_COMMAND_KINDS = [
   "addTake",
   "addEmit",
   "deleteFile",
+  "removeTake",
+  "removeEmit",
 ] as const satisfies readonly EditCommand["kind"][];
 
 /** Replace `text.slice(start, end)`: UTF-16 offsets into the file as it was before the patch. */

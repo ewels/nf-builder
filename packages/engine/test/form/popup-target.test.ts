@@ -6,9 +6,10 @@ describe("F-303 popup target", () => {
   it("F-303 UX-40 UX-42: only a call of a modelled typed process opens Configure; workflow, legacy, unresolved and other kinds don't, each with a reason", () => {
     expect(
       popupTarget(call("a", { typed: true, name: "GREET", path: "g.nf" })),
-    ).toEqual({ kind: "typedProcess", path: "g.nf", name: "GREET" });
-    expect(popupTarget(call("a", { kind: "workflow", typed: true }))).toEqual({
-      kind: "workflow",
+    ).toEqual({
+      kind: "form",
+      at: { kind: "declaration", path: "g.nf", name: "GREET" },
+      title: "Edit process GREET",
     });
     expect(popupTarget(call("a", { typed: false }))).toEqual({
       kind: "unavailable",
@@ -42,5 +43,30 @@ describe("F-303 popup target", () => {
       kind: "unavailable",
       reason: "Factory nodes have no Configure form yet.",
     });
+  });
+
+  it("F-316 UX-32: a named workflow call gives {kind: 'workflow', at} with the title 'Edit workflow ALIGN'", () => {
+    expect(
+      popupTarget(
+        call("a", {
+          kind: "workflow",
+          typed: true,
+          name: "ALIGN",
+          path: "subworkflows/local/align/main.nf",
+        }),
+      ),
+    ).toEqual({
+      kind: "workflow",
+      at: {
+        kind: "declaration",
+        path: "subworkflows/local/align/main.nf",
+        name: "ALIGN",
+      },
+      title: "Edit workflow ALIGN",
+    });
+    // a legacy workflow has a form too
+    expect(
+      popupTarget(call("a", { kind: "workflow", typed: false, name: "W" })),
+    ).toMatchObject({ kind: "workflow", title: "Edit workflow W" });
   });
 });

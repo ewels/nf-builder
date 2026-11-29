@@ -68,7 +68,9 @@ export type {
   DeclarationForm,
   DirectiveChoice,
   DirectiveRow,
+  EmitRow,
   FieldProblem,
+  FormAddress,
   FormChoices,
   FormField,
   FormSection,
@@ -76,9 +78,11 @@ export type {
   OutputRow,
   StageChoice,
   StageRow,
+  TakeRow,
   TopicRow,
   TypedProcessForm,
   ValueMode,
+  WorkflowForm,
 } from "./declaration-form.ts";
 export type { Diagnostic, DiagnosticSeverity, QuickFix } from "./diagnostic.ts";
 export {
@@ -123,6 +127,8 @@ export {
   type RefusalCode,
   type RemoveConfigOption,
   type RemoveConfigPlugin,
+  type RemoveEmit,
+  type RemoveTake,
   type RenameDeclaration,
   type ReplaceDeclaration,
   type ReplaceFileText,

@@ -7,6 +7,7 @@ import type {
   ConfigSourceFile,
   EditCommand,
   FileText,
+  FormAddress,
   PackLints,
   ParseProblem,
   Projection,
@@ -54,6 +55,7 @@ import type { RegistryFolder } from "../files/types";
 import {
   DECLARATION_PATH,
   declarationSource,
+  expectedOf,
   flagPrefix,
   formatDeclarationText,
   parseDeclarationText,
@@ -61,7 +63,8 @@ import {
   withPrefix,
 } from "../form/declaration-text";
 import { popupTarget } from "../form/popup-target";
-import { formChoices, processForm } from "../form/read-process";
+import { declarationFormOf, formAt } from "../form/read-form";
+import { formChoices } from "../form/read-process";
 import { EMPTY_HISTORY, History, type HistoryLimits } from "../history/history";
 import { commandLabel } from "../history/labels";
 import { hoverAt, lexicalHover } from "../hover/hover";
@@ -287,27 +290,43 @@ export function createEngineService(
     );
   };
 
-  /** The typed process a Code tab text is for, with the flags it parses under; a refusal when there is none. */
-  const codeTarget = (
+  /** The form `at` names, read at the current revision, with its choices and text (F-303, F-316). */
+  const formResult = (
     open: Open,
-    request: { readonly path: string; readonly name: string },
-  ) => {
-    const model = open.state.model.file(request.path);
-    const process = model?.declarations.get(request.name)?.declaration;
-    if (
-      !model ||
-      model.source.language !== "nextflow" ||
-      process?.kind !== "Process" ||
-      !process.typed
-    )
-      return refusal(
-        "not-found",
-        `${request.name} isn't a typed process in ${request.path}.`,
-      );
+    at: FormAddress,
+  ): DeclarationFormResult | EngineRefusal => {
+    const read = formAt(open.state, at);
+    if (read instanceof EditRefusal) return refusal(read.code, read.message);
+    const model = open.state.model.file(
+      at.kind === "declaration" ? at.path : "",
+    );
+    if (!model) return refusal("not-found", "That file isn't in the project.");
+    return {
+      revision,
+      at,
+      form: read.form,
+      choices: choicesOf(open, model),
+      text: read.source.text,
+      span: { start: read.source.start, end: read.source.end },
+    };
+  };
+
+  /** The typed process or workflow a Code tab text is for, with the flags it parses under; a refusal when there is none. */
+  const codeTarget = (open: Open, request: { readonly at: FormAddress }) => {
+    const found = formAt(open.state, request.at);
+    if (found instanceof EditRefusal) return refusal(found.code, found.message);
+    const model = open.state.model.file(
+      request.at.kind === "declaration" ? request.at.path : "",
+    );
+    const expected = expectedOf(found.declaration);
+    if (!model || expected === null)
+      return refusal("not-found", "That declaration isn't in the project.");
     return {
       model,
-      source: declarationSource(model.source, process),
-      prefix: flagPrefix(model.source, process),
+      declaration: found.declaration,
+      expected,
+      source: found.source,
+      prefix: flagPrefix(found.file, found.declaration),
     };
   };
 
@@ -1066,34 +1085,12 @@ export function createEngineService(
         const found = projection?.nodes.find((n) => n.id === node);
         if (!found) return refusal("not-found", `There is no node ${node}.`);
         const target = popupTarget(found);
-        if (target.kind !== "typedProcess")
-          return refusal(
-            "invalid",
-            target.kind === "workflow"
-              ? "Workflows open in their own tab."
-              : target.reason,
-          );
-        const model = open.state.model.file(target.path);
-        const process = model?.declarations.get(target.name)?.declaration;
-        if (
-          model?.source.language !== "nextflow" ||
-          process?.kind !== "Process" ||
-          !process.typed
-        )
-          return refusal(
-            "not-found",
-            `${target.name} isn't found in ${target.path}.`,
-          );
-        const source = declarationSource(model.source, process);
-        return {
-          revision,
-          target: { path: target.path, name: target.name },
-          form: processForm(model.source, process, open.state.catalogue),
-          choices: choicesOf(open, model),
-          text: source.text,
-          span: { start: source.start, end: source.end },
-        };
+        if (target.kind === "unavailable")
+          return refusal("invalid", target.reason);
+        return formResult(open, target.at);
       }),
+
+    formAt: (at) => guarded((open) => formResult(open, at)),
 
     parseDeclaration: (request) =>
       guarded((open): DeclarationCodeResult | EngineRefusal => {
@@ -1103,13 +1100,19 @@ export function createEngineService(
           open.state.parser,
           found.prefix,
           request.text,
+          found.expected,
         );
         if (!parsed.ok) return unparsed(parsed.message, parsed.problems);
-        if (!parsed.process.typed) return unparsed(WRONG_KIND, []);
+        const form = declarationFormOf(
+          parsed.file,
+          parsed.item,
+          open.state.catalogue,
+        );
+        if (form === null) return unparsed(WRONG_KIND, []);
         return {
           revision,
-          name: parsed.process.name.name,
-          form: processForm(parsed.file, parsed.process, open.state.catalogue),
+          name: parsed.item.name?.name ?? "",
+          form,
           choices: choicesOf(open, found.model),
         };
       }),
@@ -1122,6 +1125,7 @@ export function createEngineService(
           open.state.parser,
           found.prefix,
           request.text,
+          found.expected,
         );
         return formatted.ok
           ? { revision, text: formatted.text }
@@ -1135,16 +1139,17 @@ export function createEngineService(
         try {
           const found = codeTarget(open, request);
           if ("ok" in found) return found;
-          let name = request.name;
+          let name = request.at.kind === "declaration" ? request.at.name : "";
           let text = found.source.text;
           if (request.base !== null) {
             const parsed = parseDeclarationText(
               open.state.parser,
               found.prefix,
               request.base,
+              found.expected,
             );
             if (!parsed.ok) return unparsed(parsed.message, parsed.problems);
-            name = parsed.process.name.name;
+            name = parsed.item.name?.name ?? "";
             text = request.base;
           }
           // the declaration alone, so no call site can refuse the form and nothing else is touched
@@ -1170,7 +1175,8 @@ export function createEngineService(
           const declaration = file?.declarations.get(name)?.declaration;
           if (
             file?.source.language !== "nextflow" ||
-            declaration?.kind !== "Process"
+            (declaration?.kind !== "Process" &&
+              declaration?.kind !== "Workflow")
           )
             return refusal("internal", "The form's code wasn't found.");
           return {

@@ -47,6 +47,8 @@ process SECOND {
 }
 `;
 
+const TYPED = { kind: "Process", typed: true } as const;
+
 const load = async (text = FILE) => {
   const state = await createEditState(version, [{ path: "main.nf", text }]);
   const file = state.model.file("main.nf")?.source as ScriptSourceFile;
@@ -71,11 +73,12 @@ describe("F-304 declaration text", () => {
       parser,
       flagPrefix(file, declaration),
       PROCESS,
+      TYPED,
     );
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
-      expect(parsed.process.name.name).toBe("GREET");
-      expect(parsed.process.typed).toBe(true);
+      expect(parsed.item.name?.name).toBe("GREET");
+      expect(parsed.item.typed).toBe(true);
     }
   });
 
@@ -86,6 +89,7 @@ describe("F-304 declaration text", () => {
       parser,
       flagPrefix(file, declaration),
       broken,
+      TYPED,
     );
     expect(parsed.ok).toBe(false);
     if (parsed.ok) return;
@@ -98,6 +102,7 @@ describe("F-304 declaration text", () => {
       parser,
       flagPrefix(file, declaration),
       noClose,
+      TYPED,
     );
     expect(open.ok).toBe(false);
     if (!open.ok)
@@ -109,7 +114,7 @@ describe("F-304 declaration text", () => {
     const { file, declaration, parser } = await load();
     const prefix = flagPrefix(file, declaration);
     const refuse = (text: string) => {
-      const parsed = parseDeclarationText(parser, prefix, text);
+      const parsed = parseDeclarationText(parser, prefix, text, TYPED);
       expect(parsed.ok, text).toBe(false);
       return parsed;
     };
@@ -154,6 +159,7 @@ describe("F-304 declaration text", () => {
       a.parser,
       flagPrefix(a.file, a.d),
       source.text,
+      TYPED,
     );
     expect(formatted.ok).toBe(true);
     if (formatted.ok) expect(formatted.text).toBe(expected);
@@ -162,10 +168,10 @@ describe("F-304 declaration text", () => {
   it("F-304: formatDeclarationText is a fixed point", async () => {
     const { file, declaration, parser } = await load();
     const prefix = flagPrefix(file, declaration);
-    const once = formatDeclarationText(parser, prefix, PROCESS);
+    const once = formatDeclarationText(parser, prefix, PROCESS, TYPED);
     expect(once.ok).toBe(true);
     if (!once.ok) return;
-    const twice = formatDeclarationText(parser, prefix, once.text);
+    const twice = formatDeclarationText(parser, prefix, once.text, TYPED);
     expect(twice.ok && twice.text).toBe(once.text);
   });
 
@@ -180,8 +186,11 @@ describe("F-304 declaration text", () => {
       ?.declaration as never;
     const prefix = flagPrefix(file, declaration);
     expect(prefix).toBe("");
-    const parsed = parseDeclarationText(state.parser, prefix, legacy);
+    const parsed = parseDeclarationText(state.parser, prefix, legacy, {
+      kind: "Process",
+      typed: false,
+    });
     expect(parsed.ok).toBe(true);
-    if (parsed.ok) expect(parsed.process.typed).toBe(false);
+    if (parsed.ok) expect(parsed.item.typed).toBe(false);
   });
 });

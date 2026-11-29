@@ -5,6 +5,8 @@ import {
   type AddTake,
   type NamedOutput,
   NO_RANGE,
+  type RemoveEmit,
+  type RemoveTake,
   type ScriptSourceFile,
   type Section,
   type TextPatch,
@@ -13,12 +15,14 @@ import {
   type Wildcard,
   type WorkflowDef,
 } from "@nf-builder/lang-core";
+import { workflowForm } from "../../form/read-workflow";
 import type { EditState } from "../apply";
 import { builtinNames, isIdentifier, namesInWorkflow } from "../names";
 import { identifier, nullLiteral } from "../nodes";
 import { EditRefusal } from "../refusal";
 import { reprintDeclaration } from "../splice";
 import { locateWorkflow } from "../workflow";
+import { updateWorkflow } from "./update-workflow";
 
 type Role = "take" | "emit";
 
@@ -34,7 +38,7 @@ const bare = (t: TypeRef | Wildcard): TypeRef | Wildcard =>
       };
 
 /** The type `text` names, as a node without positions; null when it isn't a type a typed take accepts. */
-function parseType(state: EditState, text: string): TypeRef | null {
+export function parseType(state: EditState, text: string): TypeRef | null {
   const t = text.trim();
   if (!/^[A-Za-z_][A-Za-z0-9_.]*(<[^\n;{}:]*>)?\??$/.test(t)) return null;
   const parsed = state.parser.parseScript(
@@ -175,3 +179,51 @@ function patch(
   const edit = reprintDeclaration(file, def, updated, state.parser.printer);
   return [{ kind: "edit", path: file.path, edits: [edit] }];
 }
+
+/**
+ * The workflow's own Configure form minus one row, applied as the form would be (F-316, UX-51): call sites follow, and
+ * the doc comment's tag goes with the row.
+ */
+function withoutRow(
+  state: EditState,
+  command: RemoveTake | RemoveEmit,
+): TextPatch[] {
+  const role: Role = command.kind === "removeTake" ? "take" : "emit";
+  const { file, def } = locateWorkflow(state, command.target);
+  if (def.name === null)
+    throw new EditRefusal(
+      "invalid",
+      `The entry workflow has no ${role}s to remove.`,
+      file.path,
+    );
+  const form = workflowForm(file, def);
+  const rows = role === "take" ? form.takes : form.emits;
+  const at = rows.findIndex((r) => "name" in r && r.name === command.name);
+  if (at < 0)
+    throw new EditRefusal(
+      "not-found",
+      `${def.name.name} has no ${role} ${command.name}.`,
+      file.path,
+    );
+  return updateWorkflow(
+    state,
+    file.path,
+    file,
+    def,
+    role === "take"
+      ? { ...form, takes: form.takes.filter((_, i) => i !== at) }
+      : { ...form, emits: form.emits.filter((_, i) => i !== at) },
+  );
+}
+
+/** Removes the take, dropping its argument at every call site. */
+export const removeTake = (
+  state: EditState,
+  command: RemoveTake,
+): TextPatch[] => withoutRow(state, command);
+
+/** Removes the emit. */
+export const removeEmit = (
+  state: EditState,
+  command: RemoveEmit,
+): TextPatch[] => withoutRow(state, command);

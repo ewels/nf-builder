@@ -5,7 +5,11 @@ import type {
 } from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
 import type { EditState } from "../../src/edit/apply";
-import { processCalls } from "../../src/edit/call-sites";
+import {
+  declarationCalls,
+  outputReads,
+  rewriteReads,
+} from "../../src/edit/call-sites";
 import { processForm } from "../../src/form/read-process";
 import { accepted, commit, refused, stateFor } from "./helpers";
 
@@ -40,9 +44,9 @@ const out = (r: { files: readonly { path: string; text: string | null }[] }) =>
   Object.fromEntries(r.files.map((f) => [f.path, f.text]));
 
 describe("F-303 call sites", () => {
-  it("F-303 ADR-0039 LA-33: processCalls finds every call, including aliased includes", async () => {
+  it("F-303 ADR-0039 LA-33: declarationCalls finds every call, including aliased includes", async () => {
     const state = await stateFor(files);
-    const calls = processCalls(state.model, "g.nf", "GREET");
+    const calls = declarationCalls(state.model, "g.nf", "GREET");
     expect(calls.map((c) => `${c.path}:${c.localName}`).sort()).toEqual([
       "main.nf:GREET",
       "main.nf:HI",
@@ -190,5 +194,91 @@ describe("F-303 call sites", () => {
       },
     });
     expect(out(r)["main.nf"]).toBeUndefined();
+  });
+});
+
+describe("F-316 call sites of workflows", () => {
+  const WF =
+    "nextflow.enable.types = true\n\nworkflow W {\n    take:\n    x: Channel<String>\n\n    emit:\n    a: Channel<String> = x\n    b: Channel<String> = x\n}\n";
+  const callers = {
+    "w.nf": WF,
+    "main.nf":
+      "nextflow.enable.types = true\n\ninclude { W } from './w.nf'\ninclude { W as V } from './w.nf'\n\nworkflow {\n    r = W(channel.of('a'))\n    r.a.view()\n    W(channel.of('b')).a.view()\n    channel.of('c') | V\n    V(channel.of('d')).b.view()\n}\n",
+    "old.nf":
+      "include { W } from './w.nf'\n\nworkflow {\n    W(channel.of('e'))\n    W.out.a.view()\n    W(channel.of('f')).out.a.view()\n}\n",
+  };
+
+  it("F-316 AR-21: declarationCalls finds direct, aliased and piped workflow calls", async () => {
+    const state = await stateFor(callers);
+    const sites = declarationCalls(state.model, "w.nf", "W");
+    expect(
+      sites
+        .map(
+          (c) =>
+            `${c.path}:${c.localName}:${c.call === null ? "pipe" : "call"}`,
+        )
+        .sort(),
+    ).toEqual([
+      "main.nf:V:call",
+      "main.nf:V:pipe",
+      "main.nf:W:call",
+      "main.nf:W:call",
+      "old.nf:W:call",
+      "old.nf:W:call",
+    ]);
+  });
+
+  it("F-316: outputReads finds x.e, W().e, W.out.e and W().out.e, and rewriteReads renames them", async () => {
+    const state = await stateFor(callers);
+    const sites = declarationCalls(state.model, "w.nf", "W");
+    for (const path of ["main.nf", "old.nf"]) {
+      const item = sites.find((c) => c.path === path)?.item;
+      if (!item) throw new Error("no item");
+      const here = sites.filter((c) => c.path === path);
+      const calls = here.flatMap((c) => (c.call ? [c.call] : []));
+      const locals = new Set(here.map((c) => c.localName));
+      const reads = outputReads(item, calls, locals, new Set(["a"]));
+      expect(reads.map((r) => r.legacy)).toEqual(
+        path === "main.nf" ? [false, false] : [true, true],
+      );
+      expect(reads.every((r) => r.name === "a")).toBe(true);
+      const renamed = rewriteReads(item, reads, new Map([["a", "z"]]));
+      expect(renamed).not.toBe(item);
+    }
+  });
+
+  it("F-316 ADR-0068: rewriteReads with collapse turns typed x.e into x and keeps legacy W.out.e", async () => {
+    const state = await stateFor(callers);
+    const sites = declarationCalls(state.model, "w.nf", "W");
+    const item = sites.find((c) => c.path === "main.nf")?.item;
+    if (!item) throw new Error("no item");
+    const here = sites.filter((c) => c.path === "main.nf");
+    const reads = outputReads(
+      item,
+      here.flatMap((c) => (c.call ? [c.call] : [])),
+      new Set(here.map((c) => c.localName)),
+      new Set(["a"]),
+    );
+    const collapsed = rewriteReads(item, reads, new Map(), new Set(["a"]));
+    const printed = state.parser.printer.printDeclaration(
+      collapsed as never,
+    ).text;
+    expect(printed).toContain("r.view()");
+    expect(printed).toContain("W(channel.of('b')).view()");
+    expect(printed).toContain("V(channel.of('d')).b.view()");
+    // the legacy form stays
+    const old = sites.find((c) => c.path === "old.nf");
+    if (!old) throw new Error("no legacy caller");
+    const legacyReads = outputReads(
+      old.item,
+      sites
+        .filter((c) => c.path === "old.nf")
+        .flatMap((c) => (c.call ? [c.call] : [])),
+      new Set(["W"]),
+      new Set(["a"]),
+    );
+    expect(rewriteReads(old.item, legacyReads, new Map(), new Set(["a"]))).toBe(
+      old.item,
+    );
   });
 });

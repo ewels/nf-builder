@@ -6,12 +6,15 @@ import {
   type ConfigValue,
   EDIT_COMMAND_KINDS,
   type EditCommand,
+  type ExpressionStatement,
   MIXED_DEFINITIONS,
+  type NamedOutput,
   type Projection,
   type ScriptSourceFile,
   type SourceFile,
   type TextEdit,
   type TextPatch,
+  type TypedName,
   type TypedProcess,
   type TypedProcessForm,
   type WorkflowDef,
@@ -160,6 +163,34 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
         name: `${c.name.toLowerCase()}${kind === "addTake" ? "_in" : ""}`,
         type: def.typed ? "Channel<String>" : null,
       };
+    }
+    case "removeTake":
+    case "removeEmit": {
+      // F-316: a named workflow with a take (or an emit) to remove; whether the removal is accepted is up to the command
+      const key = kind === "removeTake" ? "takes" : "emits";
+      const w = workflow((_, target) => {
+        const def = workflowDef(
+          state.model.file(target.path)?.source,
+          target.workflow,
+        );
+        return (
+          def !== undefined &&
+          def.name !== null &&
+          (def[key]?.items.length ?? 0) > 0
+        );
+      });
+      const def =
+        w &&
+        workflowDef(state.model.file(w.target.path)?.source, w.target.workflow);
+      const items: readonly (TypedName | NamedOutput | ExpressionStatement)[] =
+        (def && def[key]?.items) || [];
+      const item = pick(items, c.b);
+      if (!w || !item) return null;
+      const name =
+        item.kind === "TypedName" || item.kind === "NamedOutput"
+          ? item.name.name
+          : null;
+      return name === null ? null : { kind, target: w.target, name };
     }
     case "addCall": {
       // Usually a callee that is fine to add: a workflow (Nextflow runs one called twice) or a process the target doesn't
@@ -494,7 +525,11 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
         `// ${c.name}\n// again\n${text}`,
         `${text}\n// after ${c.name}`,
       ][c.b % 4] as string;
-      return { kind, path: p.path, name: p.name, text: changed };
+      return {
+        kind,
+        at: { kind: "declaration", path: p.path, name: p.name },
+        text: changed,
+      };
     }
     default:
       return null;
@@ -675,6 +710,40 @@ function checkAccepted(
       }
       break;
     }
+    case "removeTake":
+    case "removeEmit": {
+      // F-316: the workflow's own file is patched, each edit (it, and the call sites') lies within one top-level item,
+      // the section loses exactly its item and the body stays
+      expect(patches.map((p) => p.path)).toContain(command.target.path);
+      for (const patch of patches) {
+        if (patch.kind !== "edit") throw new Error("edits only");
+        const before = state.model.file(patch.path)?.source as SourceFile;
+        const items = before.ast?.kind === "Script" ? before.ast.body : [];
+        for (const e of patch.edits)
+          expect(
+            items.some((i) => {
+              const span = itemSpan(i);
+              return e.start >= span.start && e.end <= span.end;
+            }),
+            `${label}: edit in ${patch.path} lies within one item`,
+          ).toBe(true);
+      }
+      const before = workflowDef(
+        state.model.file(command.target.path)?.source,
+        command.target.workflow,
+      );
+      const after = workflowDef(
+        parsed.get(command.target.path),
+        command.target.workflow,
+      );
+      const key = command.kind === "removeTake" ? "takes" : "emits";
+      expect(
+        after?.[key]?.items.length ?? 0,
+        `${command.kind} removes one item`,
+      ).toBe((before?.[key]?.items.length ?? 0) - 1);
+      expect(structure(after?.main)).toEqual(structure(before?.main));
+      break;
+    }
     case "createProcess":
     case "createWorkflow":
     case "addInclude": {
@@ -741,7 +810,13 @@ function checkAccepted(
     case "replaceDeclaration":
     case "updateDeclaration": {
       // F-303: the process's own file is patched, and each edit (it, and the call sites') is one top-level item
-      expect(patches.map((p) => p.path)).toContain(command.path);
+      expect(patches.map((p) => p.path)).toContain(
+        command.kind === "updateDeclaration"
+          ? command.path
+          : command.at.kind === "declaration"
+            ? command.at.path
+            : "",
+      );
       for (const patch of patches) {
         if (patch.kind !== "edit") throw new Error("edits only");
         const before = state.model.file(patch.path)?.source as SourceFile;
@@ -857,7 +932,7 @@ export function assertSequences(
  * What has to happen first for a kind to have something to act on: a plugin is removed after one is added, and added
  * after the one the fixed choices pick is removed (a config that already has it refuses the add); a process is edited
  * after one is created; a take needs a workflow with a main or an emit, so a new (empty) workflow gets an emit first
- * (F-307).
+ * (F-307); an emit or a take is removed from a new workflow that was given one (F-316).
  */
 const PRELUDE: Partial<Record<string, readonly string[]>> = {
   removeConfigPlugin: ["addConfigPlugin"],
@@ -867,6 +942,9 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
   replaceDeclaration: ["createProcess"],
   addEmit: ["createWorkflow"],
   addTake: ["createWorkflow", "addEmit"],
+  // F-316: a new workflow with an emit (and a take) gives them something to remove
+  removeEmit: ["createWorkflow", "addEmit"],
+  removeTake: ["createWorkflow", "addEmit", "addTake"],
 };
 
 /**

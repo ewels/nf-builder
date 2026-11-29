@@ -774,3 +774,25 @@ cases:
       - https://docs.seqera.io/nextflow/config
     lint: { expect: ok, clean: true }
     run: { expect: ok }
+  # F-316: remove and rename workflow takes and emits. The goldens in oracle-goldens.test.ts write the trees below.
+  - id: f316-start
+    about: f307-workflow-tabs with a second take `index` on ALIGN that both calls pass and nothing reads (lint warns that the parameter is unused). Removing the take gives f307-workflow-tabs.
+    spec: [F-316, UX-51, AR-21, AR-23]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok }
+    run: { expect: ok, args: ["-stub"] }
+  - id: f316-rename-emit
+    about: f307-workflow-tabs after SORT's emit sorted is renamed to upper; ALIGN's read SORT(reads).sorted follows. Lint clean and stub run ok.
+    spec: [F-316, UX-51, AR-21, AR-23]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok, args: ["-stub"] }
+  - id: f316-remove-emit
+    about: f307-workflow-tabs after SORT's second emit report is removed; SORT then has one emit, so ALIGN reads the call itself (SORT(reads)). Lint warns that the report variable is unused; the stub run is ok.
+    spec: [F-316, UX-51, AR-21, AR-23]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok }
+    run: { expect: ok, args: ["-stub"] }

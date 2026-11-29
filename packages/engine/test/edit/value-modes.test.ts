@@ -268,8 +268,7 @@ describe("F-318 UpdateDeclaration value modes", () => {
     expect(text).toContain("tag 'it\\'s'");
     const back = accepted(state, {
       kind: "replaceDeclaration",
-      path: "p.nf",
-      name: "P",
+      at: { kind: "declaration", path: "p.nf", name: "P" },
       text,
     });
     commit(state, back);
