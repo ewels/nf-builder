@@ -105,18 +105,15 @@ const componentNames = (item: ProcessInput): string[] =>
       : [];
 
 /**
- * The tags the form has no row for, as written: those of record and tuple inputs, tags that name no input or
- * output, and unknown tags (ADR 0072). A bullet is kept as the tag that says the same.
+ * The tags the form has no row for, as written: those of record and tuple inputs (`components`), tags that name no
+ * input (`owned`) or output, and unknown tags (ADR 0072). A bullet is kept as the tag that says the same.
  */
-function keptTags(
+export function keptDocTags(
   doc: ParsedDoc,
-  inputs: readonly ProcessInput[],
+  owned: ReadonlySet<string>,
+  components: ReadonlySet<string>,
   outputNames: ReadonlySet<string>,
 ): string[] {
-  const owned = new Set<string>();
-  for (const item of inputs)
-    if (item.kind === "TypedName") owned.add(item.name.name);
-  const components = new Set(inputs.flatMap(componentNames));
   const unnamed = unnamedReturn(doc, [...outputNames]);
   const params = doc.params.filter(
     (e) => e.name !== null && !owned.has(e.name),
@@ -137,6 +134,22 @@ function keptTags(
     .concat(doc.other);
 }
 
+function keptTags(
+  doc: ParsedDoc,
+  inputs: readonly ProcessInput[],
+  outputNames: ReadonlySet<string>,
+): string[] {
+  const owned = new Set<string>();
+  for (const item of inputs)
+    if (item.kind === "TypedName") owned.add(item.name.name);
+  return keptDocTags(
+    doc,
+    owned,
+    new Set(inputs.flatMap(componentNames)),
+    outputNames,
+  );
+}
+
 /** The script or stub body as the form edits it: the source from its first item to its last, dedented by the first line's indent. */
 export function sectionText(
   file: ScriptSourceFile,
@@ -153,6 +166,33 @@ export function sectionText(
     .split("\n")
     .map((l, i) => (i > 0 && l.startsWith(indent) ? l.slice(indent.length) : l))
     .join("\n");
+}
+
+/** The rows of a `directives` section: a plain directive-style call is a row, anything else is kept as code. */
+export function directiveRows(
+  file: ScriptSourceFile,
+  section: Section<ExpressionStatement> | null,
+  known: ReadonlyMap<string, CatalogueEntry>,
+): DirectiveRow[] {
+  return (section?.items ?? []).map((statement, origin): DirectiveRow => {
+    const parts = callParts(file, statement);
+    if (parts === null)
+      return { origin, kind: "code", text: slice(file, statement) };
+    const entry = known.get(parts.name);
+    const value =
+      parts.only === null
+        ? { mode: "expression" as const, text: parts.args }
+        : readValueMode(parts.only, file, false);
+    return {
+      origin,
+      kind: "named",
+      name: parts.name,
+      mode: value.mode,
+      args: value.mode === "expression" ? parts.args : value.text,
+      deprecated: entry?.deprecated ?? false,
+      known: entry !== undefined,
+    };
+  });
 }
 
 /** The Configure form of a typed process, rows in source order. */
@@ -216,27 +256,7 @@ export function processForm(
       };
     },
   );
-  const directives = (process.directives?.items ?? []).map(
-    (statement, origin): DirectiveRow => {
-      const parts = callParts(file, statement);
-      if (parts === null)
-        return { origin, kind: "code", text: slice(file, statement) };
-      const entry = known.get(parts.name);
-      const value =
-        parts.only === null
-          ? { mode: "expression" as const, text: parts.args }
-          : readValueMode(parts.only, file, false);
-      return {
-        origin,
-        kind: "named",
-        name: parts.name,
-        mode: value.mode,
-        args: value.mode === "expression" ? parts.args : value.text,
-        deprecated: entry?.deprecated ?? false,
-        known: entry !== undefined,
-      };
-    },
-  );
+  const directives = directiveRows(file, process.directives, known);
   const label = process.exec?.label;
   return {
     kind: "typedProcess",
@@ -314,5 +334,15 @@ export function formChoices(
   }
   for (const name of standard) types.add(name);
   for (const name of local) types.add(name);
-  return { directives, stage, types: [...types].sort() };
+  const qualifiers = (list: readonly CatalogueEntry[]): string[] =>
+    list.filter((e) => !e.deprecated).map((e) => e.name);
+  return {
+    directives,
+    stage,
+    types: [...types].sort(),
+    qualifiers: {
+      inputs: qualifiers(catalogue.processSections.inputs),
+      outputs: qualifiers(catalogue.processSections.outputs),
+    },
+  };
 }

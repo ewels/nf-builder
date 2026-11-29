@@ -380,14 +380,14 @@ describe("F-206 details pane", () => {
       <DetailsHeaderView
         selected
         edit={{
-          reason: "Editing legacy processes arrives with Migrate to typed.",
+          reason: "Factory nodes have no Configure form yet.",
           onOpen: () => undefined,
         }}
       />,
     );
     expect(refused).toMatch(/<button[^>]*disabled[^>]*>Edit<\/button>/);
     expect(refused).toContain(
-      'title="Editing legacy processes arrives with Migrate to typed."',
+      'title="Factory nodes have no Configure form yet."',
     );
     const readOnly = renderToStaticMarkup(
       <DetailsHeaderView

@@ -40,6 +40,7 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 32 | Nextflow | A pipeline whose params all have defaults can't be called with no arguments (`NAME()` is a lint error) | F-314 | no |
 | 33 | Nextflow | `enum X {}` and `def f() {}` pass lint though the docs ask for one or more items | F-314 | no |
 | 34 | nf-lang lint | A typed caller reading `s.sorted` from a legacy workflow with one emit passes lint, but `nextflow run` fails with "No such variable: sorted" | F-316 | no |
+| 35 | nf-lang lint | A call that passes `null` for a legacy `val` input passes lint, but `nextflow run` fails with "A process input channel evaluates to null" | F-306 | no |
 
 ## Details
 
@@ -647,3 +648,42 @@ workflow {
 - **What happens:** `nextflow lint .` (26.10.7) reports no errors, but `nextflow run main.nf -stub` fails with `ERROR ~ No such variable: sorted` at the line of `s.sorted.view()`. A legacy workflow with one emit gives its caller the emitted channel itself, so `s` is the channel and has no property `sorted`. A legacy caller can read it as `SORT.out.sorted` (or `SORT.out`), and both lint and run accept that.
 - **Expected:** lint reports the read, or the run accepts `s.sorted` as it does for a typed workflow with two emits.
 - **nf-builder:** `RemoveEmit` and the workflow form keep a legacy caller's `WF.out.<name>` when one emit is left, and rewrite only typed readers to the call result (ADR 0078). The oracle cases `f316-*` use typed workflows.
+
+### 35. A legacy input called with `null` passes lint but fails at run time
+
+`greet.nf` (no `nextflow.enable.types`):
+
+```nextflow
+process GREET {
+    input:
+    val name
+    val greeting
+
+    output:
+    stdout
+
+    script:
+    """
+    echo ${greeting} ${name}
+    """
+
+    stub:
+    """
+    echo stub
+    """
+}
+```
+
+`main.nf`:
+
+```nextflow
+include { GREET } from './greet.nf'
+
+workflow {
+    GREET(channel.of('a', 'b'), null)
+}
+```
+
+- **What happens:** `nextflow lint .` (26.10.7) reports no errors and no warnings, but `nextflow run main.nf -stub` fails with `ERROR ~ A process input channel evaluates to null -- Invalid declaration `val greeting``. The same happens when `main.nf` starts with `nextflow.enable.types = true` (a typed caller). Passing `'hi'` instead of `null` runs. A typed process accepts `null` for a nullable input (`greeting: String?`), so the same call is valid there.
+- **Expected:** lint reports the `null` argument for a legacy input, or the run treats it as an empty value.
+- **nf-builder:** when the Configure form adds an input to a legacy process, calls get `null` for it, as for a typed process (ADR 0066), so the project lints clean while the run fails until the user connects or replaces the argument. The oracle case `f306-legacy-inputs` records the run error (ADR 0081).

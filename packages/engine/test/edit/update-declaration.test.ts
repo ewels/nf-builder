@@ -282,7 +282,7 @@ process P {
     expect(applyPatches(after, r.inverse).files).toEqual(before);
   });
 
-  it("F-303 LA-13: a legacy process or an Unparsed declaration is refused with a message", async () => {
+  it("F-303 LA-13: a typed form for a legacy process, or any form for an Unparsed declaration, is refused with a message (F-306)", async () => {
     const state = await stateFor({
       "l.nf": "process L {\n    input:\n    val x\n\n    script:\n    'l'\n}\n",
       "u.nf":

@@ -1,6 +1,8 @@
 import { join } from "node:path";
 import type {
   EditCommand,
+  LegacyProcess,
+  LegacyProcessForm,
   ScriptSourceFile,
   TypedProcess,
   TypedProcessForm,
@@ -11,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import type { EditState } from "../../src/edit/apply";
 import { portDropPlan } from "../../src/edit/port-drop";
 import { declarationSource } from "../../src/form/declaration-text";
+import { legacyProcessForm } from "../../src/form/read-legacy";
 import { processForm } from "../../src/form/read-process";
 import { workflowForm } from "../../src/form/read-workflow";
 import { type PaletteAddRequest, paletteAddPlan } from "../../src/palette-add";
@@ -1087,6 +1090,210 @@ describe("F-316 oracle goldens", () => {
           target: sort,
           name: "report",
         }),
+      ]),
+    );
+  });
+});
+
+describe("F-306 oracle goldens", () => {
+  const module = "modules/local/legacy_count/main.nf";
+  const golden = async (expected: string, result: Record<string, string>) => {
+    for (const [path, text] of Object.entries(result))
+      await expect(text).toMatchFileSnapshot(join(cases, expected, path));
+    expect(readTree(join(cases, expected)).map((f) => f.path)).toEqual(
+      Object.keys(result).sort(),
+    );
+  };
+  const legacyUpdate =
+    (change: (form: LegacyProcessForm) => LegacyProcessForm) =>
+    (s: EditState): EditCommand => {
+      const file = s.model.file(module);
+      return {
+        kind: "updateDeclaration",
+        path: module,
+        name: "LEGACY_COUNT",
+        form: change(
+          legacyProcessForm(
+            file?.source as ScriptSourceFile,
+            file?.declarations.get("LEGACY_COUNT")
+              ?.declaration as LegacyProcess,
+            s.catalogue,
+          ),
+        ),
+      };
+    };
+
+  it("F-306 step 1 LA-10: f306-start plus renaming the tuple component reads to fastq and adding val(args) equals oracle case f306-legacy-inputs byte for byte", async () => {
+    await golden(
+      "f306-legacy-inputs",
+      await run("f306-start", [
+        legacyUpdate((f) => ({
+          ...f,
+          inputs: [
+            ...f.inputs.map((row) =>
+              row.kind === "qualified" && row.qualifier === "tuple"
+                ? {
+                    ...row,
+                    components: row.components.map((c) =>
+                      c.arg === "reads" ? { ...c, arg: "fastq" } : c,
+                    ),
+                  }
+                : row,
+            ),
+            {
+              origin: null,
+              kind: "qualified" as const,
+              qualifier: "val",
+              arg: "args",
+              options: "",
+              components: [],
+              description: "",
+            },
+          ],
+        })),
+      ]),
+    );
+  });
+
+  it("F-306 LA-21: f306-start plus renaming the emit txt to counts equals oracle case f306-legacy-emit, the typed caller's read following", async () => {
+    await golden(
+      "f306-legacy-emit",
+      await run("f306-start", [
+        legacyUpdate((f) => ({
+          ...f,
+          outputs: f.outputs.map((o) =>
+            o.kind === "qualified" && o.emit === "txt"
+              ? { ...o, emit: "counts" }
+              : o,
+          ),
+        })),
+      ]),
+    );
+  });
+
+  it("F-306 UX-41: f306-start plus options on an input component, an optional output, a description, a directive and a stub equals oracle case f306-legacy-options", async () => {
+    await golden(
+      "f306-legacy-options",
+      await run("f306-start", [
+        legacyUpdate((f) => ({
+          ...f,
+          description: "Counts the lines of the reads.",
+          inputs: f.inputs.map((row) =>
+            row.kind === "qualified" && row.qualifier === "tuple"
+              ? {
+                  ...row,
+                  components: row.components.map((c) =>
+                    c.arg === "reads"
+                      ? { ...c, options: "arity: '1', stageAs: 'reads*'" }
+                      : c,
+                  ),
+                }
+              : row,
+          ),
+          outputs: [
+            ...f.outputs,
+            {
+              origin: null,
+              kind: "qualified" as const,
+              qualifier: "path",
+              arg: "'log.txt'",
+              options: "",
+              components: [],
+              emit: "log",
+              optional: true,
+              topic: "",
+              description: "The log, when there is one.",
+            },
+          ],
+          directives: [
+            ...f.directives,
+            {
+              origin: null,
+              kind: "named" as const,
+              name: "cpus",
+              mode: "expression" as const,
+              args: "2",
+              deprecated: false,
+              known: true,
+            },
+          ],
+        })),
+      ]),
+    );
+  });
+
+  it("F-306 UX-41: f306-start plus each, env and stdin inputs and stdout and eval outputs, as the form writes them, equals oracle case f306-legacy-qualifiers (its call then passes values instead of the null the edit wrote)", async () => {
+    const line = (
+      qualifier: string,
+      arg: string,
+    ): {
+      origin: null;
+      kind: "qualified";
+      qualifier: string;
+      arg: string;
+      options: string;
+      components: never[];
+    } => ({
+      origin: null,
+      kind: "qualified",
+      qualifier,
+      arg,
+      options: "",
+      components: [],
+    });
+    await golden(
+      "f306-legacy-qualifiers",
+      await run("f306-start", [
+        legacyUpdate((f) => ({
+          ...f,
+          inputs: [
+            ...f.inputs,
+            { ...line("each", "level"), description: "" },
+            { ...line("env", "'GREETING'"), description: "" },
+            { ...line("stdin", ""), description: "" },
+          ],
+          outputs: [
+            ...f.outputs,
+            {
+              ...line("stdout", ""),
+              emit: "",
+              optional: false,
+              topic: "",
+              description: "",
+            },
+            {
+              ...line("eval", "'echo done'"),
+              emit: "done",
+              optional: false,
+              topic: "",
+              description: "",
+            },
+          ],
+        })),
+        (s): EditCommand => ({
+          kind: "replaceFileText",
+          path: "main.nf",
+          text: (s.model.file("main.nf")?.source.text ?? "").replace(
+            "LEGACY_COUNT(ch_reads, null, null, null)",
+            "LEGACY_COUNT(ch_reads, channel.of(1, 2), 'hello', 'input')",
+          ),
+        }),
+      ]),
+    );
+  });
+
+  it("F-306 LA-21: f306-legacy-callers plus renaming the emit txt to counts equals oracle case f306-legacy-callers-emit, the legacy callers' LEGACY_COUNT.out.txt read following", async () => {
+    await golden(
+      "f306-legacy-callers-emit",
+      await run("f306-legacy-callers", [
+        legacyUpdate((f) => ({
+          ...f,
+          outputs: f.outputs.map((o) =>
+            o.kind === "qualified" && o.emit === "txt"
+              ? { ...o, emit: "counts" }
+              : o,
+          ),
+        })),
       ]),
     );
   });

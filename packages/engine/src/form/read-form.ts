@@ -3,6 +3,7 @@ import type {
   AstNode,
   DeclarationForm,
   FormAddress,
+  LegacyProcess,
   ScriptCatalogue,
   ScriptSourceFile,
   TypedProcess,
@@ -11,17 +12,20 @@ import type {
 import type { EditState } from "../edit/apply";
 import { EditRefusal } from "../edit/refusal";
 import { declarationSource, expectedOf } from "./declaration-text";
+import { legacyProcessForm } from "./read-legacy";
 import { processForm } from "./read-process";
 import { workflowForm } from "./read-workflow";
 
-/** The form of `d`; null for a declaration the form can't model (legacy processes, records, functions, ...). */
+/** The form of `d`; null for a declaration the form can't model (records, functions, ...). */
 export function declarationFormOf(
   file: ScriptSourceFile,
   d: AstNode,
   catalogue: ScriptCatalogue,
 ): DeclarationForm | null {
-  if (d.kind === "Process" && (d as TypedProcess).typed)
-    return processForm(file, d as TypedProcess, catalogue);
+  if (d.kind === "Process")
+    return (d as TypedProcess).typed
+      ? processForm(file, d as TypedProcess, catalogue)
+      : legacyProcessForm(file, d as LegacyProcess, catalogue);
   if (d.kind === "Workflow" && (d as WorkflowDef).name !== null)
     return workflowForm(file, d as WorkflowDef);
   return null;
@@ -59,7 +63,7 @@ export function formAt(
   if (form === null)
     return new EditRefusal(
       "invalid",
-      `${at.name} isn't a typed process or a named workflow, so it has no form.`,
+      `${at.name} isn't a process or a named workflow, so it has no form.`,
       at.path,
     );
   return {

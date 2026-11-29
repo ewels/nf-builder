@@ -918,3 +918,68 @@ cases:
       - https://docs.seqera.io/nextflow/reference/operator
     lint: { expect: ok, clean: true }
     run: { expect: ok }
+  # F-306: the Configure tab for legacy processes. The goldens in oracle-goldens.test.ts write the three result trees from
+  # f306-start. Qualifier and option syntax is from the legacy inputs and outputs reference.
+  - id: f306-start
+    about: A typed entry workflow that calls a legacy nf-core-shaped process (LEGACY_COUNT, a tuple input and two named outputs) from modules/local/; the start of the legacy Configure edits.
+    spec: [F-306, UX-41, LA-10, LA-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/process/inputs-outputs.mdx
+    lint: { expect: ok, clean: true }
+    run:
+      expect: ok
+      output: ["txt: ", "s1.count.txt", "versions: "]
+  - id: f306-legacy-inputs
+    about: "The f306-start tree after the Configure edit that renames the tuple component reads to fastq (the script follows) and adds val(args); the call gains a null argument. Lint is clean and the file stays legacy, but a legacy input fed null fails the run (docs/research/upstream-bugs.md 35)."
+    spec: [F-306, UX-41, UX-45, LA-10, ADR-0066]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/process/inputs-outputs.mdx
+    lint: { expect: ok, clean: true }
+    run:
+      expect: error
+      output: ["A process input channel evaluates to null"]
+  - id: f306-legacy-emit
+    about: The f306-start tree after the Configure edit that renames the emit txt to counts; the typed caller's read legacy_out.txt follows.
+    spec: [F-306, UX-41, LA-21, AR-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/process/inputs-outputs.mdx
+    lint: { expect: ok, clean: true }
+    run:
+      expect: ok
+      output: ["txt: ", "s1.count.txt", "versions: "]
+  - id: f306-legacy-options
+    about: "The f306-start tree after one Configure edit with named options and sections: arity and stageAs on a tuple component, a new optional output with emit, cpus 2 and a description with a @return tag. Lint is clean."
+    spec: [F-306, UX-41, UX-45, LA-10, LA-50]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/process/inputs-outputs.mdx
+    lint: { expect: ok, clean: true }
+    run:
+      expect: ok
+      output: ["txt: ", "s1.count.txt", "versions: "]
+  - id: f306-legacy-callers
+    about: A legacy entry workflow (no types flag) that calls LEGACY_COUNT and reads its named outputs as LEGACY_COUNT.out.txt and LEGACY_COUNT.out.versions; the start of the emit rename that follows legacy readers.
+    spec: [F-306, LA-21, LA-10]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/process/inputs-outputs.mdx
+    lint: { expect: ok, clean: true }
+    run:
+      expect: ok
+      output: ["txt: ", "s1.count.txt", "versions: "]
+  - id: f306-legacy-callers-emit
+    about: The f306-legacy-callers tree after the Configure edit that renames the emit txt to counts; the read LEGACY_COUNT.out.txt follows.
+    spec: [F-306, LA-21, AR-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/process/inputs-outputs.mdx
+    lint: { expect: ok, clean: true }
+    run:
+      expect: ok
+      output: ["txt: ", "s1.count.txt", "versions: "]
+  - id: f306-legacy-qualifiers
+    about: "The f306-start tree after one Configure edit that appends each, env and stdin inputs and stdout and eval outputs, written as the form writes them; the call then passes values for the new inputs (the edit itself writes null, which fails the run, docs/research/upstream-bugs.md 35). Lint is clean."
+    spec: [F-306, UX-41, UX-45, LA-10]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/process/inputs-outputs.mdx
+    lint: { expect: ok, clean: true }
+    run:
+      expect: ok
+      output: ["txt: ", "versions: "]

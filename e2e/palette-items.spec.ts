@@ -123,7 +123,8 @@ test("F-314 step 1 UX-15 AR-23: drag channel.of onto the canvas: a factory node 
   );
   await pressUndo(page);
   await undoCount(page).toBe(0);
-  expect(await canvasNodeIds(page)).toEqual(before);
+  // The undo count changes before the canvas shows the new projection.
+  await expect.poll(() => canvasNodeIds(page)).toEqual(before);
   expect(await projectFiles(page)).toEqual(files);
 });
 

@@ -3,16 +3,12 @@ import { popupTarget } from "../../src/form/popup-target";
 import { base, call, port } from "../details/helpers";
 
 describe("F-303 popup target", () => {
-  it("F-303 UX-40 UX-42: only a call of a modelled typed process opens Configure; workflow, legacy, unresolved and other kinds don't, each with a reason", () => {
+  it("F-303 UX-40 UX-42: only a call of a modelled process opens Configure; unresolved, unparsed and other kinds don't, each with a reason", () => {
     expect(
       popupTarget(call("a", { typed: true, name: "GREET", path: "g.nf" })),
     ).toEqual({
       kind: "form",
       at: { kind: "declaration", path: "g.nf", name: "GREET" },
-    });
-    expect(popupTarget(call("a", { typed: false }))).toEqual({
-      kind: "unavailable",
-      reason: "Editing legacy processes arrives with Migrate to typed.",
     });
     expect(
       popupTarget(call("a", { status: "unresolved", path: null, name: "X" })),
@@ -41,6 +37,15 @@ describe("F-303 popup target", () => {
     ).toEqual({
       kind: "unavailable",
       reason: "Factory nodes have no Configure form yet.",
+    });
+  });
+
+  it("F-306 UX-41: a legacy process call gives a form, and the reason 'arrives with Migrate to typed' is gone", () => {
+    expect(
+      popupTarget(call("a", { typed: false, name: "P", path: "p.nf" })),
+    ).toEqual({
+      kind: "form",
+      at: { kind: "declaration", path: "p.nf", name: "P" },
     });
   });
 
