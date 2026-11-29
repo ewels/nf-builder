@@ -16,6 +16,10 @@ export const readOnlyReason = (path: string): ReadOnlyReason | null =>
 export const projectTreeOf = (paths: Iterable<string>): ProjectTree =>
   new FileTree(paths);
 
+/** The last segment of `path`. */
+export const baseName = (path: string): string =>
+  path.slice(path.lastIndexOf("/") + 1);
+
 /** The folder holding `path`: "" for a top-level file. */
 export const folderOf = (path: string): string => {
   const i = path.lastIndexOf("/");
@@ -72,18 +76,22 @@ export function protectedPathReason(
   path: string,
   registry: readonly RegistryFolder[],
   action: "rename" | "move" | "delete",
+  newPath?: string,
 ): string | null {
   if (isManagedPath(path))
     return `nf-builder keeps ${MANAGED_DIR}/ up to date itself.`;
   if (path === ROOT_SCRIPT)
     return `${ROOT_SCRIPT} holds the pipeline's entry workflow.`;
   if (action === "delete") return null;
-  for (const folder of registry)
+  for (const folder of registry) {
+    if (newPath?.startsWith(`${folder.path}/`))
+      return `${newPath} is inside the registry module ${folder.module}, so nothing can be moved there.`;
     if (
       path === folder.path ||
       path.startsWith(`${folder.path}/`) ||
       folder.path.startsWith(`${path}/`)
     )
       return `${path} is, or holds, the registry module ${folder.module}, so it can't be ${action === "rename" ? "renamed" : "moved"}.`;
+  }
   return null;
 }

@@ -518,6 +518,13 @@ export function createEngineService(
     );
   };
 
+  /** The undo step's label; only the project knows that a deleted path was a folder (F-313). */
+  const labelOf = (command: EditCommand, patches: readonly TextPatch[]) =>
+    command.kind === "deleteFile" &&
+    patches.some((p) => p.path !== command.path)
+      ? `Delete ${command.path}/`
+      : commandLabel(command);
+
   /** The accept and record path that `apply` and `applyFix` share; the caller has checked the revision. */
   const run = (
     open: Open,
@@ -543,12 +550,7 @@ export function createEngineService(
         moves: hints.moves ?? [],
         deleted: hints.deleted ?? [],
       },
-      options?.label ??
-        commandLabel(
-          command,
-          command.kind === "deleteFile" &&
-            result.patches.some((p) => p.path !== command.path),
-        ),
+      options?.label ?? labelOf(command, result.patches),
       options?.group ?? null,
     );
     return accept(open, result, before, hints);

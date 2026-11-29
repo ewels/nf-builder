@@ -22,13 +22,24 @@ import { EditRefusal } from "../refusal";
 
 const MANAGED = "nf-builder keeps .nf-builder/ up to date itself.";
 
-/** The project path of `"${projectDir}/x/y.config"`; null for any other expression. */
+/** `(expression)` is the expression. */
+const unwrapped = (source: Expression): Expression => {
+  let e = source;
+  while (e.kind === "Parenthesized") e = e.expression;
+  return e;
+};
+
+/** The project path of `"${projectDir}/x/y.config"` (or `baseDir`); null for any other expression. */
 function projectDirPath(source: Expression): string | null {
-  if (source.kind !== "GString") return null;
-  const [first, ...rest] = source.parts;
+  const e = unwrapped(source);
+  if (e.kind !== "GString") return null;
+  const [first, ...rest] = e.parts;
   const variable =
     first?.kind === "Interpolation" ? first.expression : undefined;
-  if (variable?.kind !== "Variable" || variable.name !== "projectDir")
+  if (
+    variable?.kind !== "Variable" ||
+    (variable.name !== "projectDir" && variable.name !== "baseDir")
+  )
     return null;
   if (!rest.every((part) => part.kind === "GStringText")) return null;
   return resolveSource(
@@ -74,6 +85,7 @@ export function moveFile(state: EditState, command: MoveFile): TextPatch[] {
     path,
     registryFolders(paths, model.rules, model.tree),
     "move",
+    newPath,
   );
   if (reason !== null) throw new EditRefusal("invalid", reason, path);
   const movedSet = new Set(moved);
@@ -81,18 +93,9 @@ export function moveFile(state: EditState, command: MoveFile): TextPatch[] {
 
   // the edits to include sources, by file as it is now
   const edits = new Map<string, TextEdit[]>();
-  const add = (
-    file: string,
-    source: { range: Range },
-    after: string,
-    written: string,
-  ) => {
+  const add = (file: string, range: Range, text: string) => {
     const list = edits.get(file) ?? [];
-    list.push({
-      start: source.range.start,
-      end: source.range.end,
-      text: literal(written, after),
-    });
+    list.push({ start: range.start, end: range.end, text });
     edits.set(file, list);
   };
   const rewrite = (file: string): void => {
@@ -102,26 +105,54 @@ export function moveFile(state: EditState, command: MoveFile): TextPatch[] {
       if (include.target.kind !== "file") continue;
       const to = include.target.path;
       if (!movedSet.has(file) && !movedSet.has(to)) continue;
-      const before = relativeSource(file, to);
-      const after = relativeSource(mapped(file), mapped(to));
-      if (before === after) continue;
       if (include.kind === "script") {
         if (model_.source.language !== "nextflow") continue;
-        const { range, text } = include.node.source;
-        add(file, { range }, after, text);
-      } else {
-        const source = include.node.source;
-        if (source.kind !== "String") continue;
-        // `includeConfig 'other.config'` has no `./`; keep it that way unless the path now climbs
-        const plain =
-          !source.value.startsWith("./") && !source.value.startsWith("../");
-        add(
-          file,
-          source,
-          plain && after.startsWith("./") ? after.slice(2) : after,
-          source.text,
-        );
+        const { range, text, value } = include.node.source;
+        if (include.target.module !== null) {
+          // a registry reference stays as written while it still resolves to the same module from the new place
+          const again = model.rules.scriptInclude(
+            mapped(file),
+            value,
+            model.tree,
+          );
+          if (again.kind === "file" && again.path === to) continue;
+          throw new EditRefusal(
+            "invalid",
+            `${file} includes the registry module ${include.target.module}, which wouldn't resolve from ${mapped(file)}. Edit the include in the Code view first.`,
+            file,
+          );
+        }
+        const after = relativeSource(mapped(file), mapped(to));
+        if (relativeSource(file, to) !== after)
+          add(file, range, literal(text, after));
+        continue;
       }
+      const source = unwrapped(include.node.source);
+      if (source.kind !== "String") continue;
+      const scheme = /^file:(\/\/)?/i.exec(source.value);
+      if (scheme) {
+        // a file: source names the path from the project's top, wherever the including file is
+        if (movedSet.has(to))
+          add(
+            file,
+            source.range,
+            literal(source.text, `${scheme[0]}${mapped(to)}`),
+          );
+        continue;
+      }
+      const after = relativeSource(mapped(file), mapped(to));
+      if (relativeSource(file, to) === after) continue;
+      // `includeConfig 'other.config'` has no `./`; keep it that way unless the path now climbs
+      const plain =
+        !source.value.startsWith("./") && !source.value.startsWith("../");
+      add(
+        file,
+        source.range,
+        literal(
+          source.text,
+          plain && after.startsWith("./") ? after.slice(2) : after,
+        ),
+      );
     }
   };
   // a config that names a moved file through an expression can't be rewritten

@@ -10,8 +10,7 @@ function where(context: ConfigContext): string {
   return `${selector}${context.profile === null ? "" : ` in profile ${context.profile}`}`;
 }
 
-/** `isFolder` says whether a `deleteFile` removed a folder, which only the project knows. */
-export function commandLabel(command: EditCommand, isFolder = false): string {
+export function commandLabel(command: EditCommand): string {
   switch (command.kind) {
     case "createProcess":
       return `Create process ${command.name}`;
@@ -72,6 +71,6 @@ export function commandLabel(command: EditCommand, isFolder = false): string {
         : `Move ${command.path} to ${command.newPath}`;
     }
     case "deleteFile":
-      return `Delete ${command.path}${isFolder ? "/" : ""}`;
+      return `Delete ${command.path}`;
   }
 }

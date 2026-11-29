@@ -44,7 +44,7 @@ export function PathNameDialog({
     const dot = initial.lastIndexOf(".");
     input.current?.setSelectionRange(0, dot > 0 ? dot : initial.length);
   }, [initial]);
-  const unchanged = name.trim() === initial;
+  const unchanged = initial !== "" && name.trim() === initial;
   const typed = name.trim() === "" || unchanged ? null : check(name.trim());
   const problem = typed ?? modal.error;
 

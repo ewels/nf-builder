@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
-import { canvasReady, layoutSettled } from "./canvas.ts";
+import { canvasReady, layoutSettled, node } from "./canvas.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
 import {
@@ -14,6 +14,7 @@ import {
   showFiles,
   treeRow,
 } from "./files.ts";
+import { historyStatus } from "./history.ts";
 import { projectFiles } from "./palette-add.ts";
 import { engineDiagnostics } from "./problems.ts";
 import { switcher } from "./projects.ts";
@@ -170,4 +171,34 @@ test("F-313 ADR-0056: read-only renders no Files view and the store refuses", as
     expect(outcome.ok).toBe(false);
     expect(outcome.code).toBe("read-only");
   }
+});
+
+test("F-313 AR-23 UX-70: the Delete key on a Files row deletes only the file, not the selected canvas nodes: one edit, one undo step", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await hello(page, "files-delete-key");
+  const greeting = "main.nf#/greeting_file";
+  await node(page, greeting).click();
+  await expect(node(page, greeting)).toHaveClass(/selected/);
+  const before = (await historyStatus(page)).undoCount;
+  await treeRow(page, "README.md").focus();
+  await page.keyboard.press("Delete");
+  await expect(treeRow(page, "README.md")).toHaveCount(0);
+  await expect(node(page, greeting)).toBeVisible();
+  const after = await historyStatus(page);
+  expect(after.undoCount).toBe(before + 1);
+  expect(after.undo).toBe("Delete README.md");
+});
+
+test("F-313 UX-70 QA-10: after a menu Delete focus lands on the parent folder the view reveals, not the first row", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await hello(page, "files-delete-focus");
+  await createInFiles(page, "file", "modules/local/keep.txt");
+  await expandPath(page, "modules/local/say_hello/main.nf");
+  await deleteRow(page, "modules/local/say_hello", "menu");
+  await expect(treeRow(page, "modules/local/say_hello")).toHaveCount(0);
+  await expect(treeRow(page, "modules/local")).toBeFocused();
 });

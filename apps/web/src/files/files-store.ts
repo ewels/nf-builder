@@ -2,6 +2,7 @@
 // the tree's session-only state (expanded folders, selection). It holds paths, statuses and counts, never file text.
 import {
   ancestorsOf,
+  baseName,
   type EditCommand,
   type EngineApi,
   type FileSummary,
@@ -80,9 +81,6 @@ export interface FilesActions {
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
-
-const baseName = (path: string): string =>
-  path.slice(path.lastIndexOf("/") + 1);
 
 const plural = (n: number): string =>
   n === 1 ? "1 file includes it." : `${n} files include it.`;
@@ -214,6 +212,7 @@ export function createFilesStore(deps: {
       }
       if (reveal === "") get().select(null);
       else get().reveal(reveal);
+      const step = outcome.history;
       let broken = 0;
       if (failing !== null) {
         const now = await brokenIncluders();
@@ -225,7 +224,13 @@ export function createFilesStore(deps: {
         key: "files-change",
         action: {
           label: "Undo",
-          run: () => void canvas.getState().undo(),
+          run: () => {
+            // only while this change is still the newest step: the toast outlives other edits
+            const now = canvas.getState().history;
+            if (now.undoCount === step.undoCount && now.undo === step.undo)
+              void canvas.getState().undo();
+            else toast({ text: "Already changed.", key: "files-change" });
+          },
         },
       });
       return null;

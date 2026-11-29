@@ -210,3 +210,100 @@ describe("F-313 step 1 UX-16 MoveFile from the Files view", () => {
     );
   });
 });
+
+describe("F-313 UX-16 registry includes and config include forms", () => {
+  const module =
+    "nextflow.enable.types = true\n\nprocess FASTQC {\n    script:\n    'x'\n}\n";
+  const registry = {
+    "main.nf": "workflow {\n}\n",
+    "flows/a.nf":
+      "nextflow.enable.types = true\n\ninclude { FASTQC } from 'nf-core/fastqc'\n\nworkflow A {\n    FASTQC()\n}\n",
+    "modules/nf-core/fastqc/main.nf": module,
+    "modules/nf-core/fastqc/meta.yml": "name: fastqc\n",
+  };
+
+  it("F-313 ADR-0075 UX-16: a script moved within the same registry base keeps its registry include as written", async () => {
+    const state = await stateFor(registry);
+    const r = accepted(state, {
+      kind: "moveFile",
+      path: "flows/a.nf",
+      newPath: "pipelines/deep/a.nf",
+    });
+    commit(state, r);
+    expect(texts(state)["pipelines/deep/a.nf"]).toBe(registry["flows/a.nf"]);
+    expect(state.model.diagnostics()).toEqual([]);
+  });
+
+  it("F-313 ADR-0075 UX-16: a script moved where its registry reference would resolve elsewhere is refused, naming the file", async () => {
+    const state = await stateFor(registry);
+    const r = refused(state, {
+      kind: "moveFile",
+      path: "flows/a.nf",
+      newPath: "modules/x/a.nf",
+    });
+    expect(r.message).toContain("flows/a.nf");
+    expect(r.message).toContain("nf-core/fastqc");
+  });
+
+  it("F-313 ADR-0075: nothing can move into a registry module folder", async () => {
+    const state = await stateFor(registry);
+    const r = refused(state, {
+      kind: "moveFile",
+      path: "flows/a.nf",
+      newPath: "modules/nf-core/fastqc/a.nf",
+    });
+    expect(r.message).toContain("registry module nf-core/fastqc");
+  });
+
+  const config = (source: string) => ({
+    "main.nf": "workflow {\n}\n",
+    "nextflow.config": `includeConfig ${source}\n`,
+    "conf/base.config": "process.cpus = 2\n",
+  });
+  const moved = async (source: string) => {
+    const state = await stateFor(config(source));
+    commit(
+      state,
+      accepted(state, {
+        kind: "moveFile",
+        path: "conf/base.config",
+        newPath: "base.config",
+      }),
+    );
+    expect(state.model.diagnostics()).toEqual([]);
+    return texts(state)["nextflow.config"];
+  };
+
+  it("F-313 FI-05: a parenthesised includeConfig source is rewritten inside its parentheses", async () => {
+    expect(await moved("('conf/base.config')")).toBe(
+      "includeConfig ('base.config')\n",
+    );
+  });
+
+  it("F-313 FI-05: a file: source keeps its scheme", async () => {
+    expect(await moved("'file:conf/base.config'")).toBe(
+      "includeConfig 'file:base.config'\n",
+    );
+    expect(await moved("'file://conf/base.config'")).toBe(
+      "includeConfig 'file://base.config'\n",
+    );
+  });
+
+  it("F-313 FI-05: a ${baseDir} or parenthesised ${projectDir} include of a moved file refuses, naming the includer", async () => {
+    for (const source of [
+      '"${baseDir}/conf/base.config"',
+      '("${projectDir}/conf/base.config")',
+    ]) {
+      const state = await stateFor(config(source));
+      expect(
+        refused(state, {
+          kind: "moveFile",
+          path: "conf/base.config",
+          newPath: "base.config",
+        }).message,
+      ).toContain(
+        "nextflow.config includes conf/base.config through an expression",
+      );
+    }
+  });
+});

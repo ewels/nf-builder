@@ -147,6 +147,7 @@ export { applyPatches, PatchError } from "./edit/patches";
 export { planAdd } from "./files/add";
 export {
   ancestorsOf,
+  baseName,
   folderOf,
   isManagedPath,
   joinFolder,

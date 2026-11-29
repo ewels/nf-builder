@@ -1,4 +1,5 @@
 import {
+  baseName,
   type FileTreeRow,
   fileTreeRows,
   folderOf,
@@ -49,9 +50,6 @@ const NAV_KEYS = new Set([
   "End",
   "Enter",
 ]);
-
-const baseName = (path: string): string =>
-  path.slice(path.lastIndexOf("/") + 1);
 
 const DROP_HINT = "Drop files or a .zip here to add them to the project.";
 const MANAGED_TARGET =
@@ -327,6 +325,8 @@ export function FilesPanel(): JSX.Element {
     if (!mods && (event.key.length === 1 || NAV_KEYS.has(event.key)))
       event.preventDefault();
     if (action.kind === "none") return;
+    // a key the tree acts on is not the canvas's too: Delete would also delete the selected nodes (AR-23)
+    event.preventDefault();
     const store = filesStore.getState();
     switch (action.kind) {
       case "focus":
@@ -460,10 +460,20 @@ export function FilesPanel(): JSX.Element {
                 items={rowActions(menu.row)}
                 label={`Actions for ${menu.row.name}`}
                 at={menu.at}
-                fallbackFocus={() =>
-                  host.current?.querySelector<HTMLElement>("[role=treeitem]") ??
-                  null
-                }
+                fallbackFocus={() => {
+                  // the row the menu was opened on: if it goes, the effect above moves focus to its parent
+                  const { selected: now } = filesStore.getState();
+                  const row = host.current?.querySelector<HTMLElement>(
+                    `[data-path="${CSS.escape(now ?? "")}"]`,
+                  );
+                  return (
+                    row ??
+                    host.current?.querySelector<HTMLElement>(
+                      "[role=treeitem]",
+                    ) ??
+                    null
+                  );
+                }}
                 onClose={() => setMenu(null)}
               />
             )}

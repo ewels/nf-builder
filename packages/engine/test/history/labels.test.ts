@@ -221,7 +221,7 @@ describe("F-209 labels", () => {
 });
 
 describe("F-313 file labels", () => {
-  it("F-313 AR-23: 'Rename a to b.nf', 'Move a to b', 'Delete x', 'Delete dir/'", () => {
+  it("F-313 AR-23: 'Rename a to b.nf', 'Move a to b', 'Delete x'", () => {
     const move = (path: string, newPath: string): EditCommand => ({
       kind: "moveFile",
       path,
@@ -236,9 +236,6 @@ describe("F-313 file labels", () => {
     );
     expect(commandLabel({ kind: "deleteFile", path: "x.md" })).toBe(
       "Delete x.md",
-    );
-    expect(commandLabel({ kind: "deleteFile", path: "dir" }, true)).toBe(
-      "Delete dir/",
     );
   });
 });

@@ -516,11 +516,31 @@ describe("F-303 LA-12 F-207 engine service layout with moved files", () => {
       )) as ApplyOutcome,
     ) as ProjectChange;
     expect(texts(deleted)[LAYOUT_PATH] ?? "").not.toContain("sub.nf#SUB");
+    expect(deleted.history.undo).toBe("Delete sub.nf");
     const undone = must(await service.undo(deleted.revision)) as ProjectChange;
     expect(await service.readFile(LAYOUT_PATH)).not.toContain("sub.nf#SUB");
     expect(await service.readFile("sub.nf")).toBe(sub);
     expect(texts(undone)["sub.nf"]).toBe(sub);
     const again = projected(await service.project("sub.nf", "SUB"));
     expect(again.positions).toEqual({});
+  });
+
+  it("F-313 AR-23: the undo step of a deleted folder is labelled with a trailing slash", async () => {
+    const service = createEngineService();
+    const summary = await service.open({
+      version,
+      files: [
+        { path: "main.nf", text: "workflow {\n}\n" },
+        { path: "notes/a.md", text: "a\n" },
+        { path: "notes/b.md", text: "b\n" },
+      ],
+    });
+    const folder = must(
+      (await service.apply(
+        { kind: "deleteFile", path: "notes" },
+        summary.revision,
+      )) as ApplyOutcome,
+    ) as ProjectChange;
+    expect(folder.history.undo).toBe("Delete notes/");
   });
 });

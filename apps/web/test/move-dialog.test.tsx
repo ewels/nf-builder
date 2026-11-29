@@ -37,4 +37,18 @@ describe("F-313 move dialog", () => {
     expect(out).toContain("main.nf already exists.");
     expect(out).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
   });
+
+  it("F-313 ADR-0055: .nf-builder/ is not offered as a destination", () => {
+    const out = renderToStaticMarkup(
+      <MoveDialog
+        path="README.md"
+        folders={["docs", ".nf-builder"]}
+        check={() => null}
+        onSubmit={async () => null}
+        onClose={() => undefined}
+      />,
+    );
+    expect(out).toContain("docs/");
+    expect(out).not.toContain(".nf-builder");
+  });
 });

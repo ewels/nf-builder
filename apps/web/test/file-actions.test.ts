@@ -54,7 +54,7 @@ describe("F-313 file actions", () => {
     expect(handlers.remove).toHaveBeenCalledWith("modules/local/a/main.nf");
   });
 
-  it(".nf-builder/ rows and the root main.nf show all three disabled with the reason", () => {
+  it("F-313 ADR-0055 UX-26: .nf-builder/ rows and the root main.nf show all three disabled with the reason", () => {
     for (const path of [".nf-builder", ".nf-builder/layout.json", "main.nf"]) {
       const { items } = actions(row(path));
       expect(items.map((i) => typeof i.disabled)).toEqual([

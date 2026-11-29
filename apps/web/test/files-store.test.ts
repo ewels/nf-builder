@@ -61,6 +61,7 @@ function setup(readOnly = false) {
     path: null,
     problems: [],
   });
+  let diagnosticsNow: unknown[] = [];
   const engine = {
     open: async () => summary(),
     project: async () => ({
@@ -68,6 +69,23 @@ function setup(readOnly = false) {
       projection: { workflow: entry, nodes: [], edges: [], statements: [] },
     }),
     history: async () => EMPTY_HISTORY,
+    diagnostics: async () => ({
+      revision: 1,
+      diagnostics: diagnosticsNow,
+      registry: [],
+      pluginsKey: "",
+    }),
+    undo: async () => {
+      calls.push("undo");
+      return {
+        ok: false,
+        revision: null,
+        code: "invalid",
+        message: "No.",
+        path: null,
+        problems: [],
+      };
+    },
     listFiles: () =>
       new Promise<ProjectFiles | EngineRefusal>((resolve) => {
         pending.push({ resolve });
@@ -105,7 +123,20 @@ function setup(readOnly = false) {
   const setOutcome = (fn: () => unknown) => {
     outcome = fn;
   };
-  return { files, canvas, pending, calls, reply, show, change, setOutcome };
+  const setDiagnostics = (list: unknown[]) => {
+    diagnosticsNow = list;
+  };
+  return {
+    files,
+    canvas,
+    pending,
+    calls,
+    reply,
+    show,
+    change,
+    setOutcome,
+    setDiagnostics,
+  };
 }
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -416,5 +447,73 @@ describe("F-313 files store rename, move and remove", () => {
     );
     expect(await t.files.getState().remove("README.md", at)).toBe(message);
     expect(t.calls).toEqual([]);
+  });
+
+  const includeProblem = (path: string) => ({
+    path,
+    code: "include-target",
+    severity: "error",
+    message: "x",
+  });
+
+  it("F-313 UX-16: the delete toast says how many files' includes now fail, counting only new ones", async () => {
+    const { t, at } = await ready();
+    // one file already had a broken include; two more break with the delete
+    t.setDiagnostics([includeProblem("old.nf")]);
+    t.setOutcome(() => {
+      t.setDiagnostics([
+        includeProblem("old.nf"),
+        includeProblem("main.nf"),
+        includeProblem("flows/a.nf"),
+        includeProblem("flows/a.nf"),
+      ]);
+      return ok();
+    });
+    await t.files.getState().remove("modules/local/a", at);
+    expect(toasts().at(-1)?.text).toBe(
+      "Deleted modules/local/a. 2 files include it.",
+    );
+    t.setOutcome(() => {
+      t.setDiagnostics([includeProblem("one.nf")]);
+      return ok();
+    });
+    t.setDiagnostics([]);
+    await t.files.getState().remove("README.md", at);
+    expect(toasts().at(-1)?.text).toBe(
+      "Deleted README.md. 1 file includes it.",
+    );
+  });
+
+  it("F-313 AR-23 UX-70: the toast's Undo undoes only while its change is still the newest step, else says so", async () => {
+    const { t, at } = await ready();
+    const step = (label: string, count: number) => () => ({
+      ...ok(count + 1),
+      history: { undo: label, redo: null, undoCount: count, redoCount: 0 },
+    });
+    t.setOutcome(step("Delete README.md", 1));
+    await t.files.getState().remove("README.md", at);
+    const undo = () => toasts().at(-1)?.action?.run();
+    undo();
+    await tick();
+    expect(t.calls.filter((c) => c === "undo")).toHaveLength(1);
+    // another step landed since: the toast's Undo would take back the wrong one
+    t.setOutcome(step("Delete README.md", 1));
+    await t.files.getState().remove("README.md", at);
+    const stale = toasts().at(-1)?.action;
+    await t.canvas.getState().changed({
+      revision: 9,
+      workflows: [entry],
+      files: [],
+      history: {
+        undo: "Edit main.nf",
+        redo: null,
+        undoCount: 2,
+        redoCount: 0,
+      },
+    } as never);
+    stale?.run();
+    await tick();
+    expect(t.calls.filter((c) => c === "undo")).toHaveLength(1);
+    expect(toasts().at(-1)?.text).toBe("Already changed.");
   });
 });
