@@ -7,7 +7,6 @@ import { useProblems } from "../problems/problems-store";
 import { CanvasPlaceholder } from "../project/project-status";
 import { useProjects } from "../project/project-store";
 import { useReadOnly } from "../read-only/read-only-store";
-import { toast } from "../ui/toast-store";
 import { CanvasErrorBoundary } from "./canvas-error-boundary";
 import { canvasStore, useWorkspace } from "./canvas-store";
 import { PasteAliasDialog } from "./paste-dialog";
@@ -90,10 +89,7 @@ export function CanvasHost(): JSX.Element {
             onConnectionTargets={connectionTargets}
             onConnect={(from, to) => void connect(from, to)}
             onPortDropPlan={portDropPlan}
-            onPortDrop={(plan) => void addPortAndConnect(plan)}
-            onPortDropRefused={(message) =>
-              toast({ text: message, tone: "error", key: "canvas" })
-            }
+            onPortDrop={(answer) => void addPortAndConnect(answer)}
             onDisconnect={(port) => void disconnect(port)}
             onOpenCallee={(node) => void openCallee(node)}
             onOpenNode={

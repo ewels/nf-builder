@@ -19,6 +19,7 @@ import {
   builtinNames,
   freshName,
   isIdentifier,
+  namesIn,
   namesInWorkflow,
 } from "./names";
 import { EditRefusal } from "./refusal";
@@ -47,6 +48,10 @@ export interface PortDropPlan {
 const refuse = (message: string, path: string | null = null) =>
   new EditRefusal("invalid", message, path);
 
+/** Every identifier of `text`, for rows the form keeps as written. */
+const wordsOf = (text: string): string[] =>
+  text.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? [];
+
 /** The element type a new input or take can be typed with; null when the source's type isn't known. */
 function knownElement(type: FlowType | null): TypeExpr | null {
   const element = type?.element ?? null;
@@ -67,16 +72,17 @@ function newName(
 ): string {
   const { node, port } = portOf(projection, from, "outputs");
   const reference = referenceTo(def, node, port, scopeNames);
-  const informative = !/^(out|\$\d+|\[\d+\])$/.test(port.id);
-  const candidates = [
-    node.outputs.length > 1 && informative ? port.id : null,
-    reference.variable,
-    informative ? port.id : null,
-    node.label.toLowerCase().replace(/[^A-Za-z0-9_]/g, "_"),
-  ];
+  const byPort = /^(out|\$\d+|\[\d+\])$/.test(port.id) ? null : port.id;
+  const byLabel = node.label.toLowerCase().replace(/[^A-Za-z0-9_]/g, "_");
+  // with several outputs the variable names the whole result, so the output's own name comes first
+  const candidates =
+    node.outputs.length > 1
+      ? [byPort, reference.variable, byLabel]
+      : [reference.variable, byPort, byLabel];
   const base =
-    candidates.find((c) => c !== null && isIdentifier(c)) ?? fallback;
-  return freshName(base as string, taken);
+    candidates.find((c): c is string => c !== null && isIdentifier(c)) ??
+    fallback;
+  return freshName(base, taken);
 }
 
 /** A new typed input row. `description` and the like arrive with the form's other rows (F-311). */
@@ -112,9 +118,10 @@ export function portDropPlan(
       `${to.label} isn't a process or workflow call, so it takes no new input.`,
     );
   const { callee } = to;
+  const adds = callee.kind === "workflow" ? "take" : "input";
   if (callee.module !== null)
     throw refuse(
-      "Registry modules are read-only. Make a local copy first, then add the input.",
+      `Registry modules are read-only. Make a local copy first, then add the ${adds}.`,
     );
   if (callee.status === "unresolved" || callee.path === null)
     throw refuse(`${callee.name} isn't found in the project.`);
@@ -129,18 +136,16 @@ export function portDropPlan(
   if (callee.kind === "process" && callee.typed === false)
     throw refuse("Add inputs to legacy processes in the Code view.");
 
-  const resolved = resolveCallee(state.model, file.path, callee.name);
-  const declaration = resolved?.declaration;
-  const targetFile = resolved?.path
-    ? state.model.file(resolved.path)
-    : undefined;
-  if (
-    !declaration ||
-    !resolved?.path ||
-    targetFile?.source.language !== "nextflow"
-  )
+  const { path } = callee;
+  const declaration = resolveCallee(
+    state.model,
+    file.path,
+    callee.name,
+  )?.declaration;
+  const targetFile = state.model.file(path);
+  if (!declaration || targetFile?.source.language !== "nextflow")
     throw refuse(`${callee.name} isn't found in the project.`);
-  const source_ = targetFile.source as ScriptSourceFile;
+  const element = knownElement(out.type);
 
   const scope = state.model.file(file.path)?.scope.keys() ?? [];
   const scopeNames = new Set([
@@ -157,20 +162,23 @@ export function portDropPlan(
 
   if (callee.kind === "process") {
     if (declaration.kind !== "Process" || !declaration.typed)
-      throw refuse(`${callee.name} isn't found in ${resolved.path}.`);
-    const element = knownElement(out.type);
+      throw refuse(`${callee.name} isn't found in ${path}.`);
     if (element === null)
       throw refuse(
         "This output's type isn't known, so the input can't be typed.",
       );
     const form = processForm(
-      source_,
+      targetFile.source as ScriptSourceFile,
       declaration as TypedProcess,
       state.catalogue,
     );
+    // every name the process declares or reads, the rows kept as written included
     const taken = new Set([
       ...builtinNames(state.catalogue),
-      ...form.inputs.flatMap((r) => (r.kind === "named" ? [r.name] : [])),
+      ...namesIn(declaration),
+      ...form.inputs.flatMap((r) =>
+        r.kind === "named" ? [r.name] : wordsOf(r.text),
+      ),
       ...form.outputs.map((r) => r.name),
       ...form.stage.map((r) => r.directive),
     ]);
@@ -191,7 +199,7 @@ export function portDropPlan(
       commands: [
         {
           kind: "updateDeclaration",
-          path: resolved.path,
+          path: path,
           name: declaration.name.name,
           form: { ...form, inputs: [...form.inputs, row] },
         },
@@ -201,21 +209,21 @@ export function portDropPlan(
   }
 
   if (declaration.kind !== "Workflow" || declaration.name === null)
-    throw refuse(`${callee.name} isn't found in ${resolved.path}.`);
+    throw refuse(`${callee.name} isn't found in ${path}.`);
   let type: string | null = null;
   if (declaration.typed) {
-    if (knownElement(out.type) === null)
+    if (element === null || out.type === null)
       throw refuse(
         "This output's type isn't known, so the take can't be typed.",
       );
-    type = formatFlowType(out.type as FlowType);
+    type = formatFlowType(out.type);
   }
   const emitted = (declaration.emits?.items ?? []).flatMap((i) =>
     i.kind === "NamedOutput" ? [i.name.name] : [],
   );
   const taken = new Set([
     ...builtinNames(state.catalogue),
-    ...namesInWorkflow(declaration),
+    ...namesIn(declaration),
     ...emitted,
   ]);
   const name = newName(
@@ -234,7 +242,7 @@ export function portDropPlan(
     commands: [
       {
         kind: "addTake",
-        target: { path: resolved.path, workflow: declaration.name.name },
+        target: { path: path, workflow: declaration.name.name },
         name,
         type,
       },

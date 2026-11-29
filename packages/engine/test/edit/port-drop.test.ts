@@ -195,4 +195,166 @@ workflow {
       "greeting_file_2",
     );
   });
+
+  it("F-320 UX-51: a legacy workflow gets a take with no type", async () => {
+    const state = await stateFor({
+      "subworkflows/local/align/main.nf": `workflow ALIGN {
+    take:
+    reads
+
+    main:
+    reads.view()
+}
+`,
+      "main.nf": `include { ALIGN } from './subworkflows/local/align/main.nf'
+
+workflow {
+    more = channel.of('a', 'b')
+    ALIGN(channel.of('c'))
+}
+`,
+    });
+    const result = plan(state, port(state, "more", "out"), "ALIGN@1");
+    expect(result).toMatchObject({ offer: "take", name: "more", type: null });
+    expect(result.commands[0]).toMatchObject({
+      kind: "addTake",
+      name: "more",
+      type: null,
+    });
+  });
+
+  it("F-320 UX-25: a source with several outputs names the port after the output, and a clash takes a suffix (right_2)", async () => {
+    const proc = (name: string, input: string) => `nextflow.enable.types = true
+
+process ${name} {
+${input}    output:
+    left: Path = file('left.txt')
+    right: Path = file('right.txt')
+
+    script:
+    """
+    touch left.txt right.txt
+    """
+}
+`;
+    const state = await stateFor({
+      "modules/local/split/main.nf": proc("SPLIT", ""),
+      "modules/local/sink/main.nf": `nextflow.enable.types = true
+
+process SINK {
+    input:
+    right: Path
+
+    output:
+    file('x.txt')
+
+    script:
+    """
+    touch x.txt
+    """
+}
+`,
+      "main.nf": `nextflow.enable.types = true
+
+include { SPLIT } from './modules/local/split/main.nf'
+include { SINK } from './modules/local/sink/main.nf'
+
+workflow {
+    parts = SPLIT()
+    SINK(parts.left)
+}
+`,
+    });
+    const result = plan(state, port(state, "parts", "right"), "SINK@1");
+    expect(result.name).toBe("right_2");
+    expect(plan(state, port(state, "parts", "left"), "SINK@1").name).toBe(
+      "left",
+    );
+  });
+
+  it("F-320 UX-25: names a process reads or declares in rows kept as written and in its body count as taken", async () => {
+    const state = await stateFor({
+      "modules/local/rec/main.nf": `nextflow.enable.types = true
+
+process REC {
+    input:
+    record(greeting_file: Path, other: Path)
+
+    output:
+    file('x.txt')
+
+    script:
+    """
+    touch x.txt
+    """
+}
+`,
+      "main.nf": `nextflow.enable.types = true
+
+include { REC } from './modules/local/rec/main.nf'
+
+workflow {
+    greeting_file = channel.of(file('a.txt'))
+    REC()
+}
+`,
+    });
+    expect(plan(state, port(state, "greeting_file", "out"), "REC@1").name).toBe(
+      "greeting_file_2",
+    );
+  });
+
+  it("F-320 UX-25: a variable declared in the process body counts as taken", async () => {
+    const state = await stateFor({
+      "modules/local/body/main.nf": `nextflow.enable.types = true
+
+process BODY {
+    output:
+    file('x.txt')
+
+    exec:
+    def greeting_file = 'x'
+    println greeting_file
+}
+`,
+      "main.nf": `nextflow.enable.types = true
+
+include { BODY } from './modules/local/body/main.nf'
+
+workflow {
+    greeting_file = channel.of(file('a.txt'))
+    BODY()
+}
+`,
+    });
+    expect(
+      plan(state, port(state, "greeting_file", "out"), "BODY@1").name,
+    ).toBe("greeting_file_2");
+  });
+
+  it("F-320 step 3: a registry workflow says to add the take, a registry process the input", async () => {
+    const base = files("f320-drop-start");
+    const registry = await stateFor({
+      ...base,
+      "modules/nf-core/fastqc/meta.yml": "name: fastqc\n",
+      "modules/nf-core/fastqc/main.nf": `nextflow.enable.types = true
+
+workflow FASTQC {
+    main:
+    channel.of('x').view()
+}
+`,
+      "main.nf": (base["main.nf"] as string)
+        .replace(
+          "include { COUNT }",
+          "include { FASTQC } from 'nf-core/fastqc'\ninclude { COUNT }",
+        )
+        .replace("    COUNT()", "    FASTQC()\n    COUNT()"),
+    });
+    expect(
+      reason(() =>
+        plan(registry, port(registry, "greeting_file", "out"), "FASTQC@1"),
+      ),
+    ).toMatch(/then add the take\./);
+  });
 });

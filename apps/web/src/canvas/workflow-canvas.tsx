@@ -2,6 +2,7 @@
 import {
   type ConnectionTarget,
   canvasView,
+  type EngineRefusal,
   type PortDropResult,
   type PortRef,
   type Positions,
@@ -50,7 +51,7 @@ import {
   nodeFacts,
 } from "./canvas-actions";
 import { NODE_TYPES } from "./canvas-nodes";
-import type { Placement, PortDropOffer, TabViewport } from "./canvas-store";
+import type { Placement, TabViewport } from "./canvas-store";
 import {
   ConnectTargetsContext,
   portRefOfHandle,
@@ -170,15 +171,13 @@ interface WorkflowCanvasProps {
   ) => Promise<readonly ConnectionTarget[] | null>;
   /** An output port was dropped on an input port (F-302, UX-25). */
   readonly onConnect: (from: PortRef, to: PortRef) => void;
-  /** What an output held over a call node would add and connect; null when nothing is offered (F-320, UX-25). */
+  /** What an output held over a call node would add and connect, or why not; null when nothing is offered (F-320, UX-25). */
   readonly onPortDropPlan: (
     from: PortRef,
     node: string,
-  ) => Promise<PortDropOffer | null>;
-  /** An output was dropped on a node whose offer was shown: add the input or take and connect (F-320). */
-  readonly onPortDrop: (plan: PortDropResult) => void;
-  /** An output was dropped on a node that offers nothing: say why (F-320). */
-  readonly onPortDropRefused: (message: string) => void;
+  ) => Promise<PortDropResult | EngineRefusal | null>;
+  /** An output was dropped on a node whose offer was shown: add the input or take and connect, or say why not (F-320). */
+  readonly onPortDrop: (answer: PortDropResult | EngineRefusal) => void;
   /** The selected or focused edge's target port is disconnected (F-302, UX-70). */
   readonly onDisconnect: (port: PortRef) => void;
   /** A workflow call was double-clicked, or Enter was pressed on it once selected: open its canvas tab; also read-only (F-307, UX-50). */
@@ -222,7 +221,6 @@ function CanvasInner({
   onConnect,
   onPortDropPlan,
   onPortDrop,
-  onPortDropRefused,
   onDisconnect,
   onOpenCallee,
   onOpenNode,
@@ -371,13 +369,14 @@ function CanvasInner({
   const held = useDropDwell(dragFrom !== null && !nearHandle ? overNode : null);
   const [offer, setOffer] = useState<{
     node: string;
-    answer: PortDropOffer;
+    answer: PortDropResult | EngineRefusal;
     x: number;
     y: number;
   } | null>(null);
   const offerNow = useRef(offer);
   offerNow.current = offer;
   const clientPointer = useRef({ x: 0, y: 0 });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new projection (a new revision) asks for the plan again
   useEffect(() => {
     if (held === null || dragFrom === null) {
       setOffer(null);
@@ -391,7 +390,7 @@ function CanvasInner({
     return () => {
       cancelled = true;
     };
-  }, [held, dragFrom, onPortDropPlan]);
+  }, [held, dragFrom, onPortDropPlan, projection]);
   const onConnectStart: OnConnectStart = (_event, params) => {
     const from =
       params.handleType === "source" && params.nodeId !== null
@@ -413,8 +412,7 @@ function CanvasInner({
     setDragFrom(null);
     setOverNode(null);
     if (shown === null || state.toHandle !== null) return;
-    if (shown.answer.ok) onPortDrop(shown.answer.plan);
-    else onPortDropRefused(shown.answer.message);
+    onPortDrop(shown.answer);
   };
   // a target the dry run refused can't take the drop; mismatched ones can (LA-29)
   const isValidConnection = (c: {
@@ -539,11 +537,10 @@ function CanvasInner({
   const shownTooltip =
     offer !== null && dragFrom !== null
       ? {
-          text: !offer.answer.ok
-            ? offer.answer.message
-            : offer.answer.plan.offer === "take"
-              ? "Drop to add take and connect"
-              : "Drop to add input and connect",
+          text:
+            "ok" in offer.answer
+              ? offer.answer.message
+              : `Drop to add ${offer.answer.offer} and connect`,
           x: offer.x,
           y: offer.y,
         }
@@ -746,8 +743,11 @@ function CanvasInner({
         });
         if (dragFrom === null) return;
         clientPointer.current = { x: event.clientX, y: event.clientY };
+        // only a call takes an input or take; the others offer nothing
         const over = nodeAt(pointer.current, nodes)?.id ?? null;
-        setOverNode(over === dragFrom.node ? null : over);
+        const isCall =
+          projection.nodes.find((n) => n.id === over)?.kind === "call";
+        setOverNode(over === dragFrom.node || !isCall ? null : over);
       }}
       onPointerLeave={() => {
         pointer.current = null;

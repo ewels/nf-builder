@@ -21,7 +21,7 @@ import {
   pressUndo,
   storedFiles,
 } from "./history.ts";
-import { resize, WIDE } from "./read-only.ts";
+import { NARROW, resize, WIDE } from "./read-only.ts";
 
 const CASES = join(REPO_ROOT, "tools/oracle/cases");
 const START = join(CASES, "f320-drop-start");
@@ -166,15 +166,27 @@ test("F-320 step 3 ADR-0056: in read-only mode nothing is offered", async ({
 }) => {
   await openStoredFixture(page, "drop-read-only", START);
   const before = await currentFiles(page);
-  await resize(page, { width: 390, height: 844 });
+  await resize(page, NARROW);
   await canvasReady(page);
-  // read-only draws no connection drag, so holding the pointer over a node offers nothing
-  const over = await centreOf(node(page, COUNT));
-  await page.mouse.move(over.x, over.y);
-  await page.mouse.down();
-  await page.mouse.move(over.x + 3, over.y + 3, { steps: 3 });
+  // read-only draws no connection drag, so holding the source's output over a node offers nothing
+  await holdOver(page, COUNT);
   await page.waitForTimeout(1400);
   await expect(tooltip(page)).toHaveCount(0);
   await page.mouse.up();
+  expect(await currentFiles(page)).toEqual(before);
+});
+
+test("F-320 step 3 UX-25: over a params, factory or output node nothing is offered: no tooltip and no toast", async ({
+  page,
+}) => {
+  await openStoredFixture(page, "drop-non-call", START);
+  const before = await currentFiles(page);
+  for (const other of ["main.nf#/:params", "main.nf#/greetings"]) {
+    await holdOver(page, other);
+    await page.waitForTimeout(1400);
+    await expect(tooltip(page)).toHaveCount(0);
+    await page.mouse.up();
+    await expect(page.locator("[data-toast]")).toHaveCount(0);
+  }
   expect(await currentFiles(page)).toEqual(before);
 });

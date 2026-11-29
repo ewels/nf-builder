@@ -326,28 +326,25 @@ export interface WorkspaceActions {
   ): Promise<readonly ConnectionTarget[] | null>;
   /**
    * What holding the output `from` over the call node `node` of the active workflow would add and connect (F-320,
-   * UX-25): the plan, or the engine's reason there is none. Null when the project, tab or revision moved on, or nothing
-   * is offered (read-only, no workflow tab).
+   * UX-25): the plan, or the engine's reason there is none. Null when the project or tab moved on, nothing is offered
+   * (read-only, no workflow tab) or the engine failed twice. A plan made at an older revision is still returned: the
+   * drop checks the revision (`addPortAndConnect`).
    */
   portDropPlan(
     from: PortRef,
     node: string,
     session?: number,
-  ): Promise<PortDropOffer | null>;
+  ): Promise<PortDropResult | EngineRefusal | null>;
   /**
    * Applies a drop plan's commands as one undo step labelled with its `label`, discarding the add when the connect is
-   * refused; the view keeps the viewport. A refusal raises a toast (F-320, AR-23, ADR 0060).
+   * refused; the view keeps the viewport. A refusal, the engine's reason for offering nothing or a refused part,
+   * raises a toast (F-320, AR-23, ADR 0060).
    */
   addPortAndConnect(
-    plan: PortDropResult,
+    answer: PortDropResult | EngineRefusal,
     session?: number,
   ): Promise<ApplyOutcome>;
 }
-
-/** The answer to holding an output over a node: what a drop would do, or why the node takes nothing (F-320). */
-export type PortDropOffer =
-  | { readonly ok: true; readonly plan: PortDropResult }
-  | { readonly ok: false; readonly message: string };
 
 /** A layout run on the canvas: every node's position, and what to save (`saved`, merged, or replacing the workflow's entries). */
 export interface Placement {
@@ -710,6 +707,21 @@ export function createCanvasStore(
       } finally {
         addsPending--;
       }
+    }
+
+    /** The toast of a drop that added nothing: the engine's reason for offering nothing, or a refused part (F-320). */
+    function dropFailed(
+      message: string,
+      plan?: { readonly offer: string; readonly name: string },
+    ): void {
+      toast({
+        text:
+          plan === undefined
+            ? message
+            : `Couldn't add ${plan.offer} ${plan.name}: ${message} Nothing was changed.`,
+        tone: "error",
+        key: "canvas",
+      });
     }
 
     function clearSelection(): void {
@@ -2086,28 +2098,35 @@ export function createCanvasStore(
         const tab = workflowTab();
         if (mine !== get().session || tab === undefined || readOnly())
           return null;
-        try {
-          const result = await engine().portDropPlan({
-            path: tab.path,
-            workflow: tab.workflow,
-            from,
-            node,
-          });
-          // a newer revision or project, or another tab, makes the answer stale
-          if (mine !== get().session || workflowTab()?.id !== tab.id)
-            return null;
-          if ("ok" in result) return { ok: false, message: result.message };
-          if (result.revision !== get().summary?.revision) return null;
-          return { ok: true, plan: result };
-        } catch {
-          return null;
+        // an engine error is tried once more; a plan from an older revision is kept, the drop checks it
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const result = await engine().portDropPlan({
+              path: tab.path,
+              workflow: tab.workflow,
+              from,
+              node,
+            });
+            // another project or tab makes the answer stale
+            if (mine !== get().session || workflowTab()?.id !== tab.id)
+              return null;
+            return result;
+          } catch {
+            // fall through to the second attempt
+          }
         }
+        return null;
       },
 
-      addPortAndConnect(plan, session) {
+      addPortAndConnect(answer, session) {
         const mine = session ?? get().session;
         if (readOnly())
           return Promise.resolve(refusal("read-only", READ_ONLY_REFUSAL));
+        if ("ok" in answer) {
+          dropFailed(answer.message);
+          return Promise.resolve(answer);
+        }
+        const plan = answer;
         addsPending++;
         return enqueue(async () => {
           try {
@@ -2116,11 +2135,7 @@ export function createCanvasStore(
                 "internal",
                 "The project changed while you were dropping.",
               );
-              toast({
-                text: `Couldn't add ${plan.offer} ${plan.name}: ${stale.message} Nothing was changed.`,
-                tone: "error",
-                key: "canvas",
-              });
+              dropFailed(stale.message, plan);
               return stale;
             }
             const outcome = await applyGroup(
@@ -2130,11 +2145,7 @@ export function createCanvasStore(
               plan.label,
             );
             if (!outcome.ok && outcome.code !== "read-only")
-              toast({
-                text: `Couldn't add ${plan.offer} ${plan.name}: ${outcome.message} Nothing was changed.`,
-                tone: "error",
-                key: "canvas",
-              });
+              dropFailed(outcome.message, plan);
             return outcome;
           } finally {
             addsPending--;

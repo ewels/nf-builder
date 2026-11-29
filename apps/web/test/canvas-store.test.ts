@@ -2316,7 +2316,8 @@ describe("F-320 drop on a node to add a take or input", () => {
     ],
   };
 
-  function dropping(options: { refuseAt?: number } = {}) {
+  function dropping(options: { refuseAt?: number; throws?: number } = {}) {
+    let throwsLeft = options.throws ?? 0;
     const applied: { command: unknown; options: unknown }[] = [];
     const undone: unknown[] = [];
     const asked: unknown[] = [];
@@ -2330,6 +2331,7 @@ describe("F-320 drop on a node to add a take or input", () => {
       }),
       portDropPlan: async (req: unknown) => {
         asked.push(req);
+        if (throwsLeft-- > 0) throw new Error("worker hiccup");
         return plan;
       },
       apply: async (command: unknown, rev: number, opts: unknown) => {
@@ -2361,7 +2363,7 @@ describe("F-320 drop on a node to add a take or input", () => {
     const store = createCanvasStore(() => engine);
     await store.getState().open(request);
     const offer = await store.getState().portDropPlan(from, "main.nf#/B@1");
-    expect(offer).toEqual({ ok: true, plan });
+    expect(offer).toEqual(plan);
     expect(asked).toEqual([
       { path: "main.nf", workflow: null, from, node: "main.nf#/B@1" },
     ]);
@@ -2370,6 +2372,55 @@ describe("F-320 drop on a node to add a take or input", () => {
         .getState()
         .portDropPlan(from, "main.nf#/B@1", store.getState().session + 1),
     ).toBeNull();
+  });
+
+  it("F-320 UX-25: a plan made while the revision moved on is still offered, and the drop then refuses it with a toast", async () => {
+    const { engine, applied } = dropping();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    // the engine answers at revision 1 while the page is already at revision 9
+    await store.getState().changed(changeAt(9, wf) as never);
+    const offer = await store.getState().portDropPlan(from, "main.nf#/B@1");
+    expect(offer).toEqual(plan);
+    const outcome = await store.getState().addPortAndConnect(plan);
+    expect(outcome.ok).toBe(false);
+    expect(applied).toEqual([]);
+    expect(lastToast()).toBe(
+      "Couldn't add input x: The project changed while you were dropping. Nothing was changed.",
+    );
+  });
+
+  it("F-320 UX-25: an engine error is tried once more, and twice gives nothing", async () => {
+    const once = dropping({ throws: 1 });
+    const a = createCanvasStore(() => once.engine);
+    await a.getState().open(request);
+    expect(await a.getState().portDropPlan(from, "main.nf#/B@1")).toEqual(plan);
+    expect(once.asked).toHaveLength(2);
+    const twice = dropping({ throws: 2 });
+    const b = createCanvasStore(() => twice.engine);
+    await b.getState().open(request);
+    expect(await b.getState().portDropPlan(from, "main.nf#/B@1")).toBeNull();
+  });
+
+  it("F-320 UX-25: dropping on a node that offers nothing toasts the engine's reason and applies nothing", async () => {
+    const { engine, applied } = dropping();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    const reason = {
+      ok: false,
+      revision: 1,
+      code: "invalid",
+      message:
+        "Registry modules are read-only. Make a local copy first, then add the take.",
+      path: null,
+      problems: [],
+    } as never;
+    const outcome = await store.getState().addPortAndConnect(reason);
+    expect(outcome.ok).toBe(false);
+    expect(lastToast()).toBe(
+      "Registry modules are read-only. Make a local copy first, then add the take.",
+    );
+    expect(applied).toEqual([]);
   });
 
   it("F-320 ADR-0056: read-only offers nothing and makes no engine call", async () => {
