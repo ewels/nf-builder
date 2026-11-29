@@ -115,6 +115,14 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
   const scripts = paths.filter(
     (p) => state.model.file(p)?.source.language === "nextflow",
   );
+  // typed scripts when there are any, else every script: records, functions, params and outputs need typed code
+  const typedFirst = () => {
+    const typed = scripts.filter((p) => {
+      const f = state.model.file(p)?.source;
+      return f?.language === "nextflow" && f.ast?.typesEnabled === true;
+    });
+    return typed.length > 0 ? typed : scripts;
+  };
   const projector = createProjector(state.model, state.catalogue);
   // the workflow at `a`; with `needs`, the first of the next few that offers something to act on
   const workflow = (
@@ -216,7 +224,7 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
     case "createRecord":
     case "createFunction": {
       // a script the command can write to; the name varies with the choice, and a taken one is a refusal
-      const path = pick(scripts, c.a);
+      const path = pick(typedFirst(), c.a);
       if (!path) return null;
       const name = `${kind === "createRecord" ? "Rec" : "fn"}_${c.name}`;
       return kind === "createRecord"
@@ -226,7 +234,7 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
     case "updateParams":
     case "updateOutputs": {
       // the script's current rows, unchanged, then one new row (the commands append only)
-      const path = pick(scripts, c.a);
+      const path = pick(typedFirst(), c.a);
       const file = path ? state.model.file(path)?.source : undefined;
       if (!path || file?.language !== "nextflow" || !file.ast) return null;
       const name = `x_${c.name.toLowerCase()}`;
@@ -417,6 +425,14 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
       };
     }
     case "createFile": {
+      // the fixed examples (snippet 4 and up; random draws stop at 3) also write a typed script with an entry workflow,
+      // which the typed-only kinds need on a legacy tree (F-314)
+      if (c.snippet % 8 >= 4)
+        return {
+          kind,
+          path: `typed_${c.name.toLowerCase()}.nf`,
+          text: "nextflow.enable.types = true\n\nworkflow {\n}\n",
+        };
       const ext = [".nf", ".config", ".md", "/.gitkeep"][c.snippet % 4];
       return { kind, path: `${c.name.toLowerCase()}${ext}` };
     }
@@ -760,7 +776,7 @@ function checkAccepted(
       break;
     case "createFile":
       expect(patches).toEqual([
-        { kind: "create", path: command.path, text: "" },
+        { kind: "create", path: command.path, text: command.text ?? "" },
       ]);
       break;
     case "moveFile": {
@@ -915,6 +931,11 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
   replaceDeclaration: ["createProcess"],
   addEmit: ["createWorkflow"],
   addTake: ["createWorkflow", "addEmit"],
+  // these need typed code: a legacy tree gets a typed script with an entry workflow first (F-314)
+  createRecord: ["createFile"],
+  createFunction: ["createFile"],
+  updateParams: ["createFile"],
+  updateOutputs: ["createFile"],
 };
 
 /**
