@@ -67,3 +67,39 @@ describe("F-301 the new-workflow template", () => {
     expect(printed.text).toBe(text);
   });
 });
+
+const HEADER = "nextflow.enable.types = true\n\n";
+
+describe("F-314 the palette scaffolds", () => {
+  const scaffolds = {
+    exec: [scaffold.execProcess("NEW_EXEC_PROCESS"), "Process"],
+    agent: [scaffold.agent("NEW_AGENT"), "Agent"],
+    record: [HEADER + scaffold.record("NewRecord"), "Record"],
+    enum: [HEADER + scaffold.enumType("NewEnum"), "Enum"],
+    func: [HEADER + scaffold.func("new_function"), "Function"],
+  } as const;
+
+  it("F-314 LA-12 LA-11: the exec process, agent, record, enum and function scaffolds parse with no problems", async () => {
+    const { parseScript } = await pack.loadParser();
+    for (const [id, [text, kind]] of Object.entries(scaffolds)) {
+      const parsed = parseScript(text);
+      expect(parsed.problems, id).toEqual([]);
+      expect(
+        parsed.ast?.body.map((i) => i.kind),
+        id,
+      ).toEqual(["FeatureFlag", kind]);
+    }
+  });
+
+  it("F-314 LA-45 ADR-0032: the declaration scaffolds are printer fixed points", async () => {
+    const { parseScript, printer } = await pack.loadParser();
+    for (const [id, [text]] of Object.entries(scaffolds)) {
+      const parsed = parseScript(text);
+      if (!parsed.ast) throw new Error("no AST");
+      const printed = printer.printScript(parsed.ast, {
+        layout: printer.createLayout(text),
+      });
+      expect(printed.text, id).toBe(text);
+    }
+  });
+});

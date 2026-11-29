@@ -72,5 +72,21 @@ export function commandLabel(command: EditCommand): string {
     }
     case "deleteFile":
       return `Delete ${command.path}`;
+    case "addFactory":
+      return `Add factory channel.${command.factory}`;
+    case "createRecord":
+      return `Create ${command.type} ${command.name}`;
+    case "createFunction":
+      return `Create function ${command.name}`;
+    case "updateParams": {
+      const added = command.params.find((p) => p.origin === null);
+      return added ? `Add param ${added.name}` : "Update params";
+    }
+    case "updateOutputs": {
+      const added = command.outputs.find((o) => o.origin === null);
+      return added ? `Add output ${added.name}` : "Update outputs";
+    }
+    case "createAgent":
+      return `Create agent ${command.name}`;
   }
 }

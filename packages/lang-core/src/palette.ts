@@ -53,6 +53,11 @@ type PaletteItemBase = {
 export type CatalogueItem = PaletteItemBase & {
   kind: "factory" | "operator" | "config";
   name: string;
+  /**
+   * Factory and operator items: the text a palette add writes (F-314). A factory writes `channel.<name>(<insert>)`;
+   * an operator writes `.<name><insert>`, so `insert` holds its parentheses or closure.
+   */
+  insert?: string;
 };
 
 /** Names a rule of the pack's script grammar (a scriptDeclaration alternative). Key: `id`. */

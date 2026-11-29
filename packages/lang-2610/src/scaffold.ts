@@ -21,4 +21,42 @@ process ${name} {
 workflow ${name} {
 }
 `,
+  execProcess: (name) =>
+    `nextflow.enable.types = true
+
+process ${name} {
+    exec:
+    println('${name}')
+}
+`,
+  // model name from https://docs.seqera.io/nextflow/agent; agents have no stub section, so the oracle's run fails
+  agent: (name) =>
+    `nextflow.enable.types = true
+
+agent ${name} {
+    model 'openai/gpt-5-mini'
+
+    output:
+    stdout()
+
+    prompt:
+    """
+    Say hello.
+    """
+}
+`,
+  record: (name) =>
+    `record ${name} {
+    id: String
+}
+`,
+  enumType: (name) =>
+    `enum ${name} {
+    VALUE,
+}
+`,
+  func: (name) =>
+    `def ${name}() {
+}
+`,
 };

@@ -48,6 +48,7 @@ import { connectionTargets } from "../edit/connection-targets";
 import { freshDefinitionName } from "../edit/fresh-name";
 import { definitionPath } from "../edit/names";
 import { PatchError } from "../edit/patches";
+import { portDropPlan } from "../edit/port-drop";
 import { EditRefusal } from "../edit/refusal";
 import { registryFolders } from "../files/registry";
 import type { RegistryFolder } from "../files/types";
@@ -91,6 +92,7 @@ import type { ModelEvent, ProjectModel } from "../model/project";
 import { calleeWorkflow, callPath, defaultWorkflowRef } from "../navigation";
 import { installedPacks } from "../packs";
 import { loadPalette } from "../palette";
+import { includeCandidates, paletteAddPlan } from "../palette-add";
 import {
   mergePluginScopes,
   type PluginScopes,
@@ -119,13 +121,16 @@ import type {
   EngineRefusalCode,
   FileSummary,
   HistoryOutcome,
+  IncludeCandidatesResult,
   LoadProgress,
   NodeDetailsResult,
   OutlineResult,
+  PaletteAddPlanResult,
   Pasted,
   PastePlanned,
   PasteRequest,
   PluginsResult,
+  PortDropResult,
   ProjectChange,
   ProjectionResult,
   ProjectSummary,
@@ -1347,6 +1352,17 @@ export function createEngineService(
         }
       }),
 
+    portDropPlan: (request) =>
+      guarded((open): PortDropResult | EngineRefusal => {
+        try {
+          return { revision, ...portDropPlan(open.state, request) };
+        } catch (error) {
+          if (error instanceof EditRefusal)
+            return refusal(error.code, error.message);
+          throw error;
+        }
+      }),
+
     freshName: (request) =>
       guarded((open) => {
         if (!open.state.model.file(request.caller))
@@ -1357,6 +1373,31 @@ export function createEngineService(
           request,
         );
         return { revision, name, path: definitionPath(request.kind, name) };
+      }),
+
+    paletteAddPlan: (request) =>
+      guarded((open): PaletteAddPlanResult | EngineRefusal => {
+        try {
+          return { revision, ...paletteAddPlan(open.state, request) };
+        } catch (error) {
+          if (error instanceof EditRefusal)
+            return refusal(error.code, error.message);
+          throw error;
+        }
+      }),
+
+    includeCandidates: (request) =>
+      guarded((open): IncludeCandidatesResult | EngineRefusal => {
+        try {
+          return {
+            revision,
+            candidates: includeCandidates(open.state, request),
+          };
+        } catch (error) {
+          if (error instanceof EditRefusal)
+            return refusal(error.code, error.message);
+          throw error;
+        }
       }),
 
     calleeWorkflow: (request) =>
