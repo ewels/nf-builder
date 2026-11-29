@@ -19,5 +19,12 @@
     "lint": "error",
     "parser": "ok",
     "cause": "Nextflow rejects this in its semantic checks (typed inputs need nextflow.enable.types = true), not in the grammar."
+  },
+  {
+    "pipeline": "fixtures",
+    "file": "undefined-names.nf",
+    "lint": "error",
+    "parser": "ok",
+    "cause": "Nextflow rejects this in name resolution (names that nothing defines), after the grammar and the AST builder accept it (F-324)."
   }
 ]

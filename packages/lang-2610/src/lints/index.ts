@@ -44,6 +44,7 @@ import {
   typedProcessOutputs,
 } from "./typed.ts";
 import { connection, multipleChannels, typeMismatch } from "./types.ts";
+import { undefinedName } from "./undefined.ts";
 
 /** The pack's lints (F-112): one lazy chunk, loaded through `LanguagePack.loadLints`. */
 export const lints: PackLints = {
@@ -81,6 +82,7 @@ export const lints: PackLints = {
     undocumentedWorkflow,
     undocumentedPort,
     undocumentedParam,
+    undefinedName,
   ],
   advise,
   connection,

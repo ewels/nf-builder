@@ -41,6 +41,8 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 33 | Nextflow | `enum X {}` and `def f() {}` pass lint though the docs ask for one or more items | F-314 | no |
 | 34 | nf-lang lint | A typed caller reading `s.sorted` from a legacy workflow with one emit passes lint, but `nextflow run` fails with "No such variable: sorted" | F-316 | no |
 | 35 | nf-lang lint | A call that passes `null` for a legacy `val` input passes lint, but `nextflow run` fails with "A process input channel evaluates to null" | F-306 | no |
+| 36 | nf-lang lint | The "`x` is not defined" error is reported one column early (at `(` or `[`) for a bare `if` condition, a bare single index and a parenthesised map key, and at the `$` of a bare `$x` interpolation, and a bare `when:` expression on the label's line | F-324 | no |
+| 37 | nf-lang lint | An undefined name in a function parameter default, a closure parameter default or a `params` block default passes lint, but `nextflow run` fails with "No such variable" | F-324 | no |
 
 ## Details
 
@@ -687,3 +689,41 @@ workflow {
 - **What happens:** `nextflow lint .` (26.10.7) reports no errors and no warnings, but `nextflow run main.nf -stub` fails with `ERROR ~ A process input channel evaluates to null -- Invalid declaration `val greeting``. The same happens when `main.nf` starts with `nextflow.enable.types = true` (a typed caller). Passing `'hi'` instead of `null` runs. A typed process accepts `null` for a nullable input (`greeting: String?`), so the same call is valid there.
 - **Expected:** lint reports the `null` argument for a legacy input, or the run treats it as an empty value.
 - **nf-builder:** when the Configure form adds an input to a legacy process, calls get `null` for it, as for a typed process (ADR 0066), so the project lints clean while the run fails until the user connects or replaces the argument. The oracle case `f306-legacy-inputs` records the run error (ADR 0081).
+### 36. "`x` is not defined" is reported at the wrong position for some bare variables
+
+```nextflow
+process P {
+    when:
+    flag
+
+    script:
+    "x"
+}
+
+workflow {
+    if (typo) { println(1) }
+    println(items[idx])
+    println([(key): 1])
+    println("$name")
+}
+```
+
+- **What happens:** `nextflow lint .` (26.10.7) reports six errors, not at the variables: 2:5 for `flag` (the line of the `when:` label, not line 3), 10:8 for `typo` (the `(`, not 10:9), 11:13 for `items` (correct) and 11:18 for `idx` (the `[`, not 11:19), 12:14 for `key` (the `(`, not 12:15) and 13:14 for `name` (the `$`, not 13:15). A variable that is not alone in its condition, brackets, parentheses or interpolation (`when: a && b`, `if (a && b)`, `x[i + 1]`, `$name.size()`, `${name}`) is reported at its own position.
+- **Expected:** the error at the variable's own position, as for every other read.
+- **nf-builder:** `undefined-name` (ADR 0083) ranges the name itself, or the whole `$name` interpolation; the corpus comparisons match by line and name, and the fixtures avoid the first four forms.
+
+### 37. An undefined name in a parameter default passes lint
+
+```nextflow
+def greet(name, suffix = typo) {
+    return "${name}${suffix}"
+}
+
+workflow {
+    println(greet('a'))
+}
+```
+
+- **What happens:** `nextflow lint .` (26.10.7) reports no error, but `nextflow run main.nf` fails with `ERROR ~ No such variable: typo` at the call. The same holds for a closure parameter default (`ch.map { v = typo -> v }`) and a `params` block default (`other: Integer = typo`): lint reports nothing for them (the run was checked for the function only). `VariableScopeVisitor` visits these defaults, but the final pass that reports unresolved variables (`ScriptResolveVisitor`'s `DynamicVariablesVisitor`) doesn't reach them, so the variable is never reported. A legacy `params.x = typo` value is not visited at all.
+- **Expected:** lint reports `typo` is not defined.
+- **nf-builder:** `undefined-name` reports nothing there, as lint doesn't (ADR 0083).

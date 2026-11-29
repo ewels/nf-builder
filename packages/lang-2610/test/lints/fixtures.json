@@ -718,6 +718,376 @@
       ]
     },
     {
+      "file": "undefined-name/negative/main.nf",
+      "lint": [],
+      "warnings": [
+        {
+          "line": 27,
+          "column": 5,
+          "message": "The `when` section is deprecated -- use conditional logic in the calling workflow, or the `process.when` config option to disable a process at runtime"
+        },
+        {
+          "line": 45,
+          "column": 32,
+          "message": "The use of `projectDir` in a process is discouraged -- input files should be provided as process inputs"
+        },
+        {
+          "line": 45,
+          "column": 45,
+          "message": "The use of `launchDir` in a process is discouraged -- input files should be provided as process inputs"
+        },
+        {
+          "line": 56,
+          "column": 17,
+          "message": "Implicit closure parameter is deprecated, declare an explicit parameter instead"
+        },
+        {
+          "line": 66,
+          "column": 14,
+          "message": "Implicit closure parameter is deprecated, declare an explicit parameter instead"
+        },
+        {
+          "line": 68,
+          "column": 20,
+          "message": "Implicit closure parameter is deprecated, declare an explicit parameter instead"
+        },
+        {
+          "line": 83,
+          "column": 16,
+          "message": "Implicit closure parameter is deprecated, declare an explicit parameter instead"
+        }
+      ]
+    },
+    {
+      "file": "undefined-name/negative/mod.nf",
+      "lint": [],
+      "warnings": []
+    },
+    {
+      "file": "undefined-name/positive/legacy.nf",
+      "lint": [
+        {
+          "line": 3,
+          "column": 1,
+          "message": "Invalid include source: 'undefined-name/positive/missing.nf'"
+        },
+        {
+          "line": 6,
+          "column": 5,
+          "message": "`x` was assigned but not declared"
+        },
+        {
+          "line": 7,
+          "column": 13,
+          "message": "`x` is not defined"
+        },
+        {
+          "line": 8,
+          "column": 16,
+          "message": "`zz1` is not defined"
+        },
+        {
+          "line": 12,
+          "column": 10,
+          "message": "`zz2` is not defined"
+        },
+        {
+          "line": 13,
+          "column": 26,
+          "message": "`zz3` is not defined"
+        },
+        {
+          "line": 18,
+          "column": 22,
+          "message": "`zz4` is not defined"
+        },
+        {
+          "line": 21,
+          "column": 9,
+          "message": "`zz5` is not defined"
+        },
+        {
+          "line": 26,
+          "column": 5,
+          "message": "`zz6` is not defined"
+        },
+        {
+          "line": 31,
+          "column": 40,
+          "message": "`zz7` is not defined"
+        },
+        {
+          "line": 31,
+          "column": 45,
+          "message": "`zz8` is not defined"
+        },
+        {
+          "line": 31,
+          "column": 52,
+          "message": "`INC` is not defined"
+        },
+        {
+          "line": 37,
+          "column": 13,
+          "message": "`zz9` is not defined"
+        },
+        {
+          "line": 51,
+          "column": 5,
+          "message": "`zz10` is not defined"
+        },
+        {
+          "line": 57,
+          "column": 13,
+          "message": "`zz11` is not defined"
+        },
+        {
+          "line": 58,
+          "column": 23,
+          "message": "`zz12` is not defined"
+        },
+        {
+          "line": 59,
+          "column": 19,
+          "message": "`it` is not defined"
+        },
+        {
+          "line": 61,
+          "column": 18,
+          "message": "`zz13` is not defined"
+        },
+        {
+          "line": 62,
+          "column": 13,
+          "message": "`q` is not defined"
+        },
+        {
+          "line": 63,
+          "column": 10,
+          "message": "`x1` is not defined"
+        },
+        {
+          "line": 64,
+          "column": 5,
+          "message": "`zz14` is not defined"
+        },
+        {
+          "line": 66,
+          "column": 13,
+          "message": "`fn` is not defined"
+        },
+        {
+          "line": 68,
+          "column": 5,
+          "message": "`cl` is not defined"
+        },
+        {
+          "line": 69,
+          "column": 19,
+          "message": "`zz15` is not defined"
+        },
+        {
+          "line": 70,
+          "column": 13,
+          "message": "`e` is not defined"
+        },
+        {
+          "line": 72,
+          "column": 13,
+          "message": "`blockLocal` is not defined"
+        },
+        {
+          "line": 73,
+          "column": 13,
+          "message": "`zz16` is not defined"
+        },
+        {
+          "line": 74,
+          "column": 13,
+          "message": "`zz18` is not defined"
+        },
+        {
+          "line": 74,
+          "column": 27,
+          "message": "`zz19` is not defined"
+        },
+        {
+          "line": 74,
+          "column": 37,
+          "message": "`zz21` is not defined"
+        },
+        {
+          "line": 76,
+          "column": 5,
+          "message": "`INMISS` is not defined"
+        },
+        {
+          "line": 77,
+          "column": 13,
+          "message": "`INMISS` is not defined"
+        },
+        {
+          "line": 79,
+          "column": 13,
+          "message": "`NEVER` is not defined"
+        },
+        {
+          "line": 81,
+          "column": 5,
+          "message": "`zd` is not defined"
+        },
+        {
+          "line": 82,
+          "column": 16,
+          "message": "`zz22` is not defined"
+        },
+        {
+          "line": 82,
+          "column": 24,
+          "message": "`zz23` is not defined"
+        },
+        {
+          "line": 84,
+          "column": 38,
+          "message": "`zz24` is not defined"
+        },
+        {
+          "line": 85,
+          "column": 10,
+          "message": "`zz25` is not defined"
+        }
+      ],
+      "warnings": [
+        {
+          "line": 25,
+          "column": 5,
+          "message": "The `when` section is deprecated -- use conditional logic in the calling workflow, or the `process.when` config option to disable a process at runtime"
+        },
+        {
+          "line": 59,
+          "column": 14,
+          "message": "Parameter was not used -- prefix with `_` to suppress warning"
+        },
+        {
+          "line": 62,
+          "column": 9,
+          "message": "Variable was declared but not used"
+        },
+        {
+          "line": 63,
+          "column": 5,
+          "message": "Variable was declared but not used"
+        },
+        {
+          "line": 67,
+          "column": 9,
+          "message": "Variable was declared but not used"
+        },
+        {
+          "line": 71,
+          "column": 21,
+          "message": "Variable was declared but not used"
+        },
+        {
+          "line": 73,
+          "column": 5,
+          "message": "Variable was declared but not used"
+        },
+        {
+          "line": 80,
+          "column": 5,
+          "message": "Variable was declared but not used"
+        }
+      ]
+    },
+    {
+      "file": "undefined-name/positive/mod.nf",
+      "lint": [],
+      "warnings": []
+    },
+    {
+      "file": "undefined-name/positive/typed.nf",
+      "lint": [
+        {
+          "line": 13,
+          "column": 10,
+          "message": "`hidden` is not defined"
+        },
+        {
+          "line": 14,
+          "column": 5,
+          "message": "`o3` is not defined"
+        },
+        {
+          "line": 16,
+          "column": 5,
+          "message": "`zz1` is not defined"
+        },
+        {
+          "line": 17,
+          "column": 15,
+          "message": "`zz2` is not defined"
+        },
+        {
+          "line": 20,
+          "column": 5,
+          "message": "`zz3` is not defined"
+        },
+        {
+          "line": 28,
+          "column": 13,
+          "message": "`map` is not defined"
+        },
+        {
+          "line": 29,
+          "column": 9,
+          "message": "`zz4` is not defined"
+        },
+        {
+          "line": 33,
+          "column": 5,
+          "message": "`zz5` is not defined"
+        },
+        {
+          "line": 40,
+          "column": 13,
+          "message": "`zz6` is not defined"
+        },
+        {
+          "line": 43,
+          "column": 11,
+          "message": "`zz7` is not defined"
+        },
+        {
+          "line": 46,
+          "column": 13,
+          "message": "`zz8` is not defined"
+        },
+        {
+          "line": 50,
+          "column": 13,
+          "message": "`zz9` is not defined"
+        },
+        {
+          "line": 55,
+          "column": 14,
+          "message": "`zz10` is not defined"
+        }
+      ],
+      "warnings": [
+        {
+          "line": 9,
+          "column": 9,
+          "message": "Variable was declared but not used"
+        },
+        {
+          "line": 11,
+          "column": 5,
+          "message": "Typed process should have only one output -- consider combining outputs into a record"
+        }
+      ]
+    },
+    {
       "file": "undocumented-param/negative/main.nf",
       "lint": [],
       "warnings": []
