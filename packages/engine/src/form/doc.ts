@@ -63,6 +63,9 @@ function docRows(form: DeclarationForm): DocRows {
           : [],
       ),
     };
+  // the blocks and statements have no doc comment (F-305)
+  if (form.kind !== "typedProcess")
+    return { description: "", docKept: [], params: [], returns: [] };
   return {
     description: form.description,
     docKept: form.docKept,

@@ -130,3 +130,152 @@ describe("F-314 UpdateOutputs", () => {
     expect(texts(state)).toEqual(before);
   });
 });
+
+const published = [
+  "nextflow.enable.types = true",
+  "",
+  "workflow {",
+  "    main:",
+  "    greeting = channel.of('x')",
+  "    names = channel.of('y')",
+  "",
+  "    publish:",
+  "    // the greeting",
+  "    greeting_file = greeting",
+  "    names_file = names",
+  "}",
+  "",
+  "output {",
+  "    // the greeting file",
+  "    greeting_file: Channel<String> {",
+  "        path 'greetings'",
+  "    }",
+  "    names_file: Channel<String> {",
+  "        path 'names'",
+  "        index {",
+  "            path 'names.csv'",
+  "        }",
+  "    }",
+  "}",
+  "",
+].join("\n");
+const greetingRow = {
+  origin: "greeting_file",
+  name: "greeting_file",
+  type: "Channel<String>",
+  path: "greetings",
+};
+const namesRow = {
+  origin: "names_file",
+  name: "names_file",
+  type: "Channel<String>",
+  path: "",
+};
+
+describe("F-305 UpdateOutputs", () => {
+  it("F-305 step 1 LA-26: renaming an output renames its publish entry, keeping both comments", async () => {
+    const state = await stateFor({ "main.nf": published });
+    const r = accepted(state, {
+      kind: "updateOutputs",
+      path: "main.nf",
+      outputs: [{ ...greetingRow, name: "salutation_file" }, namesRow],
+    });
+    const text = r.files[0]?.text ?? "";
+    expect(text).toContain(
+      "    // the greeting\n    salutation_file = greeting\n",
+    );
+    expect(text).toContain(
+      "    // the greeting file\n    salutation_file: Channel<String> {\n        path 'greetings'\n    }\n",
+    );
+    // the other output, with a body the form doesn't model, keeps its bytes
+    expect(text).toContain(
+      "    names_file: Channel<String> {\n        path 'names'\n        index {\n            path 'names.csv'\n        }\n    }\n",
+    );
+    commit(state, r);
+    expect(state.model.file("main.nf")?.source.problems).toEqual([]);
+    expect(
+      applyPatches(new Map(Object.entries(texts(state))), r.inverse).files.get(
+        "main.nf",
+      ),
+    ).toBe(published);
+  });
+
+  it("F-305 step 1: a changed path and type are written in place", async () => {
+    const state = await stateFor({ "main.nf": published });
+    const r = accepted(state, {
+      kind: "updateOutputs",
+      path: "main.nf",
+      outputs: [
+        { ...greetingRow, path: "hello", type: "Channel<Path>" },
+        namesRow,
+      ],
+    });
+    expect(r.files[0]?.text).toBe(
+      published
+        .replace(
+          "greeting_file: Channel<String> {",
+          "greeting_file: Channel<Path> {",
+        )
+        .replace("path 'greetings'", "path 'hello'"),
+    );
+  });
+
+  it("F-305 step 1: removing one output removes its declaration and publish entry with their comments", async () => {
+    const state = await stateFor({ "main.nf": published });
+    const r = accepted(state, {
+      kind: "updateOutputs",
+      path: "main.nf",
+      outputs: [namesRow],
+    });
+    const text = r.files[0]?.text ?? "";
+    expect(text).not.toContain("greeting_file");
+    expect(text).not.toContain("the greeting");
+    expect(text).toContain("    publish:\n    names_file = names\n}");
+    commit(state, r);
+    expect(state.model.file("main.nf")?.source.problems).toEqual([]);
+  });
+
+  it("F-305 step 1 LA-26: removing the last output removes the output block and publish: together", async () => {
+    const one = published
+      .replace("    names = channel.of('y')\n", "")
+      .replace("    names_file = names\n", "")
+      .replace(
+        "    names_file: Channel<String> {\n        path 'names'\n        index {\n            path 'names.csv'\n        }\n    }\n",
+        "",
+      );
+    const state = await stateFor({ "main.nf": one });
+    const r = accepted(state, {
+      kind: "updateOutputs",
+      path: "main.nf",
+      outputs: [],
+    });
+    expect(r.files[0]?.text).toBe(
+      [
+        "nextflow.enable.types = true",
+        "",
+        "workflow {",
+        // the printer leaves out `main:` when no other section follows
+        "    greeting = channel.of('x')",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    commit(state, r);
+    expect(state.model.file("main.nf")?.source.problems).toEqual([]);
+  });
+
+  it("F-305: a rename to a name the workflow uses is refused, and so is an origin that isn't there", async () => {
+    const state = await stateFor({ "main.nf": published });
+    const before = texts(state);
+    for (const outputs of [
+      [{ ...greetingRow, name: "greeting" }, namesRow],
+      [{ ...greetingRow, name: "names_file" }, namesRow],
+      [greetingRow, namesRow, { ...greetingRow, origin: "gone", name: "z" }],
+    ])
+      expect(
+        refused(state, { kind: "updateOutputs", path: "main.nf", outputs })
+          .code,
+      ).toBe("invalid");
+    expect(texts(state)).toEqual(before);
+  });
+});

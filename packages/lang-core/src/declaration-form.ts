@@ -16,12 +16,14 @@ export type FormSection =
   | "directives"
   | "script"
   | "stub"
-  | "takes"
-  | "emits";
+  | "params"
+  | "steps"
+  | "arguments"
+  | "factory";
 
 /**
  * What a form edits (F-316, UX-41): a named declaration, the params block, the output block, an include or a workflow
- * statement. Only declarations have forms so far.
+ * statement. Declarations, the params and output blocks and the chain and factory statements have forms.
  */
 export type FormAddress =
   | {
@@ -250,11 +252,98 @@ export interface LegacyProcessForm {
   readonly kept: readonly string[];
 }
 
-/** F-305 extends this union. */
+/**
+ * A row of the params block's form (F-305, UX-41, LA-26). `origin` is the name of the param it was read as, null for a
+ * new row. In `string` mode `value` is the unquoted text; `null` is no default.
+ */
+export interface ParamFormRow {
+  readonly origin: string | null;
+  readonly name: string;
+  /** The type as written, with its `?` when nullable. */
+  readonly type: string;
+  readonly mode: "string" | "expression";
+  readonly value: string | null;
+}
+
+/** The Configure form of the typed `params` block (F-305): rows to add, edit, reorder and remove. */
+export interface ParamsForm {
+  readonly kind: "params";
+  readonly params: readonly ParamFormRow[];
+}
+
+/** A declaration of the `output` block (F-305, LA-26). */
+export interface OutputFormRow {
+  readonly origin: string | null;
+  readonly name: string;
+  /** The type as written; empty when the output has none. */
+  readonly type: string;
+  /** The published path of a body that is one `path '...'` directive; empty for any other body. */
+  readonly path: string;
+  /** The body is something else than one `path '...'`: kept as written, so `path` is not applied. */
+  readonly custom: boolean;
+  /** What the entry workflow's `publish:` gives it, as written; read-only (it is connected on the canvas). Null when nothing publishes it. */
+  readonly source: string | null;
+}
+
+/** The Configure form of the `output` block (F-305): rename, retype, change a path or remove; a new output is added from the palette (F-314). */
+export interface OutputsForm {
+  readonly kind: "outputs";
+  readonly outputs: readonly OutputFormRow[];
+}
+
+/** One operator call of a chain (F-305, LA-24): `.map { it * 2 }`, `.filter(x)`. */
+export type ChainStepRow =
+  | {
+      readonly origin: number | null;
+      readonly kind: "step";
+      readonly operator: string;
+      /** The arguments between the parentheses as written, joined by a comma; empty for none. */
+      readonly args: string;
+      /** The closure written after the parentheses, without its braces; null for none. */
+      readonly closure: string | null;
+    }
+  | CodeRow;
+
+/** The Configure form of an operator chain (F-305, LA-24): the receiver is connected on the canvas, so it is shown read-only. */
+export interface ChainForm {
+  readonly kind: "chain";
+  readonly receiver: string;
+  readonly steps: readonly ChainStepRow[];
+}
+
+/** An argument of a channel factory (F-305, LA-25): in `string` mode `value` is the unquoted text. */
+export interface FactoryArgRow {
+  readonly origin: number | null;
+  /** The name of a named argument; empty for a positional one. */
+  readonly name: string;
+  readonly mode: "string" | "expression";
+  readonly value: string;
+}
+
+/** The Configure form of a channel factory call (F-305, LA-25); the namespace (`channel`) is read-only. */
+export interface FactoryForm {
+  readonly kind: "factory";
+  readonly namespace: string;
+  readonly factory: string;
+  readonly args: readonly FactoryArgRow[];
+}
+
 export type DeclarationForm =
   | TypedProcessForm
   | LegacyProcessForm
-  | WorkflowForm;
+  | WorkflowForm
+  | ParamsForm
+  | OutputsForm
+  | ChainForm
+  | FactoryForm;
+
+/** The name a form gives its declaration; empty for the blocks and statements, which have none. */
+export const formName = (form: DeclarationForm): string =>
+  form.kind === "typedProcess" ||
+  form.kind === "legacyProcess" ||
+  form.kind === "workflow"
+    ? form.name
+    : "";
 
 export interface DirectiveChoice {
   readonly name: string;
@@ -272,6 +361,10 @@ export interface StageChoice {
 }
 
 export interface FormChoices {
+  /** The operators a chain step can use: the catalogue's, minus the deprecated ones (F-305). */
+  readonly operators?: readonly string[];
+  /** The channel factories: the catalogue's, minus the deprecated ones (F-305). */
+  readonly factories?: readonly string[];
   readonly directives: readonly DirectiveChoice[];
   readonly stage: readonly StageChoice[];
   /** Type names to suggest for an input. */

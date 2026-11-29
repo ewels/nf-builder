@@ -170,7 +170,7 @@ describe("F-319 canvas actions", () => {
     const s = state({
       node: () => ({
         opens: false,
-        editReason: "Params nodes have no Configure form yet.",
+        editReason: "Code nodes have no Configure form yet.",
         copyReason: null,
         chain: null,
       }),
@@ -178,7 +178,7 @@ describe("F-319 canvas actions", () => {
     const items = actionsFor({ kind: "node", id: "p" }, s);
     for (const id of ["edit", "code"]) {
       const item = items.find((a) => a.id === id);
-      expect(item?.disabled).toBe("Params nodes have no Configure form yet.");
+      expect(item?.disabled).toBe("Code nodes have no Configure form yet.");
     }
   });
 });
@@ -267,5 +267,34 @@ describe("F-316 canvas actions", () => {
       opens: true,
       editReason: null,
     });
+  });
+});
+
+describe("F-305 edit reasons", () => {
+  const shape = (id: string) => ({
+    id,
+    label: "x",
+    inputs: [],
+    outputs: [],
+    range: { start: 0, end: 0, line: 1, column: 1, endLine: 1, endColumn: 1 },
+    guards: [],
+  });
+
+  it("F-305 UX-32: Edit is enabled for params, output, chain and factory nodes and stays disabled with a reason for a code node", () => {
+    const nodes: GraphNode[] = [
+      { ...shape("main.nf#/:params"), kind: "params" },
+      { ...shape("main.nf#/:output"), kind: "output" },
+      { ...shape("main.nf#/ch"), kind: "chain", steps: [] },
+      {
+        ...shape("main.nf#/f"),
+        kind: "factory",
+        namespace: "channel",
+        factory: "of",
+      },
+    ];
+    for (const node of nodes) expect(editReason(node)).toBeNull();
+    expect(
+      editReason({ ...shape("main.nf#/:code@1"), kind: "code", text: "x" }),
+    ).toBe("Code nodes have no Configure form yet.");
   });
 });

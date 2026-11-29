@@ -236,6 +236,16 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     },
     "Insert filter",
   ],
+  // F-305 AR-23
+  updateStatement: [
+    {
+      kind: "updateStatement",
+      target,
+      node: "main.nf#/ch",
+      form: { kind: "chain", receiver: "x", steps: [] },
+    },
+    "Edit operator chain",
+  ],
 };
 
 const context = (

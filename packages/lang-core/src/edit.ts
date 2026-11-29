@@ -313,9 +313,11 @@ export interface ParamRow {
 }
 
 /**
- * Replace the `params` block of the script `path` with these rows (F-314, UX-12), creating the block after the includes
- * when there is none. Until F-305 only appends are implemented: existing rows must come first and unchanged, and stay
- * byte for byte; a changed, removed or reordered row is refused.
+ * Replace the `params` block of the script `path` with these rows (F-314, F-305, UX-12, UX-41), creating the block after
+ * the includes when there is none. A row with an `origin` that is unchanged keeps its bytes and comments; a changed one
+ * is rewritten in place, a renamed one also renames the `params.<name>` reads in every script, a row that is missing is
+ * removed (refused while a script still reads it), and the order is the rows' order. No rows removes the block. The
+ * schema and config files are left alone (ADR 0084).
  */
 export interface UpdateParams {
   readonly kind: "updateParams";
@@ -333,15 +335,29 @@ export interface OutputDeclRow {
 }
 
 /**
- * Replace the `output` block of the script `path` with these rows (F-314, UX-12, LA-40) and publish each new one from the
- * entry workflow, creating the block after the entry workflow and the `publish:` section when missing. An entry
- * workflow with no `main:` statements gets `<name> = channel.empty()` in `main:` and publishes it, because Nextflow
- * needs a statement before `publish:`; otherwise a new output publishes `null`. Appends only until F-305, as `UpdateParams`.
+ * Replace the `output` block of the script `path` with these rows (F-314, F-305, UX-12, UX-41, LA-40) and publish each new
+ * one from the entry workflow, creating the block after the entry workflow and the `publish:` section when missing. An
+ * entry workflow with no `main:` statements gets `<name> = channel.empty()` in `main:` and publishes it, because
+ * Nextflow needs a statement before `publish:`; otherwise a new output publishes `null`. An existing row may be
+ * renamed (its `publish:` entry follows), retyped, given another path or removed (its entry goes; removing the last
+ * output removes the block and `publish:` together).
  */
 export interface UpdateOutputs {
   readonly kind: "updateOutputs";
   readonly path: string;
   readonly outputs: readonly OutputDeclRow[];
+}
+
+/**
+ * Replace what the Configure form of a workflow statement edits (F-305, UX-41, LA-24, LA-25): the operator steps of a
+ * chain node or the factory and arguments of a factory node. `node` is a projection node id of the target workflow.
+ * Steps and arguments that are unchanged keep their text; the receiver and the assigned variable are not edited.
+ */
+export interface UpdateStatement {
+  readonly kind: "updateStatement";
+  readonly target: WorkflowTarget;
+  readonly node: string;
+  readonly form: DeclarationForm;
 }
 
 /** Create `modules/local/<name>/main.nf` with an agent and include it from `caller` (F-314, LA-12). It adds no call. */
@@ -405,7 +421,8 @@ export type EditCommand =
   | DeleteFile
   | RemoveTake
   | RemoveEmit
-  | InsertOperator;
+  | InsertOperator
+  | UpdateStatement;
 
 export const EDIT_COMMAND_KINDS = [
   "createProcess",
@@ -440,6 +457,7 @@ export const EDIT_COMMAND_KINDS = [
   "removeTake",
   "removeEmit",
   "insertOperator",
+  "updateStatement",
 ] as const satisfies readonly EditCommand["kind"][];
 
 /** Replace `text.slice(start, end)`: UTF-16 offsets into the file as it was before the patch. */

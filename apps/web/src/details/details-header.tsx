@@ -1,4 +1,4 @@
-import { popupTarget } from "@nf-builder/engine";
+import { type GraphNode, popupTarget } from "@nf-builder/engine";
 import { type JSX, useMemo } from "react";
 import { editReason } from "../canvas/canvas-actions";
 import { useWorkspace } from "../canvas/canvas-store";
@@ -10,7 +10,7 @@ export interface EditAction {
   readonly reason: string | null;
   readonly onOpen: () => void;
   /** What the selected node is, for the tooltips (F-316); a process when absent. */
-  readonly noun?: "process" | "workflow";
+  readonly noun?: string;
   /** Opens the popup on its Code tab (F-304). */
   readonly onCode?: () => void;
 }
@@ -68,6 +68,23 @@ export function DetailsHeaderView({
   );
 }
 
+/** What the selected node is called in the tooltips: "process", "workflow", "params", "operator chain"... */
+function nounOf(node: GraphNode): string {
+  if (popupTarget(node).kind === "workflow") return "workflow";
+  switch (node.kind) {
+    case "params":
+      return "params";
+    case "output":
+      return "output block";
+    case "chain":
+      return "operator chain";
+    case "factory":
+      return "channel factory";
+    default:
+      return "process";
+  }
+}
+
 export function DetailsHeader(): JSX.Element {
   const selected = useWorkspace((s) => s.selected);
   const content = useWorkspace((s) => s.content);
@@ -80,7 +97,7 @@ export function DetailsHeader(): JSX.Element {
     if (node === undefined) return undefined;
     return {
       reason: editReason(node),
-      noun: popupTarget(node).kind === "workflow" ? "workflow" : "process",
+      noun: nounOf(node),
       onOpen: () =>
         void openPopup({
           tab,

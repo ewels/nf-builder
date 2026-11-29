@@ -48,6 +48,7 @@ import { replaceDeclaration } from "./commands/replace-declaration";
 import { replaceFileText } from "./commands/replace-file-text";
 import { addEmit, addTake, withoutRow } from "./commands/take-emit";
 import { updateDeclaration } from "./commands/update-declaration";
+import { updateStatement } from "./commands/update-statement";
 import { checkResult } from "./guards";
 import { applyPatches } from "./patches";
 import { EditRefusal } from "./refusal";
@@ -147,6 +148,8 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return deleteFile(state, command);
     case "insertOperator":
       return insertOperator(state, command);
+    case "updateStatement":
+      return updateStatement(state, command);
     default:
       throw new EditRefusal(
         "invalid",

@@ -54,17 +54,20 @@ import { EditRefusal } from "../edit/refusal";
 import { registryFolders } from "../files/registry";
 import type { RegistryFolder } from "../files/types";
 import {
+  formatCodeText,
+  parseCodeText,
+  renderCodeText,
+} from "../form/code-text";
+import {
   DECLARATION_PATH,
   declarationSource,
-  expectedOf,
+  type ExpectedDeclaration,
   flagPrefix,
-  formatDeclarationText,
   parseDeclarationText,
-  WRONG_KIND,
   withPrefix,
 } from "../form/declaration-text";
 import { popupTarget } from "../form/popup-target";
-import { declarationFormOf, formAt } from "../form/read-form";
+import { formAt } from "../form/read-form";
 import { formChoices } from "../form/read-process";
 import { EMPTY_HISTORY, History, type HistoryLimits } from "../history/history";
 import { commandLabel } from "../history/labels";
@@ -115,7 +118,6 @@ import type {
   ConfigViewResult,
   ConnectionTargetsResult,
   Copied,
-  DeclarationCode,
   DeclarationCodeResult,
   DeclarationFormResult,
   DiagnosticsResult,
@@ -296,6 +298,10 @@ export function createEngineService(
     );
   };
 
+  /** The file a form address is in. */
+  const pathOf = (at: FormAddress): string =>
+    at.kind === "statement" ? at.target.path : at.path;
+
   /** The form `at` names, read at the current revision, with its choices and text (F-303, F-316). */
   const formResult = (
     open: Open,
@@ -303,9 +309,7 @@ export function createEngineService(
   ): DeclarationFormResult | EngineRefusal => {
     const read = formAt(open.state, at);
     if (read instanceof EditRefusal) return refusal(read.code, read.message);
-    const model = open.state.model.file(
-      at.kind === "declaration" ? at.path : "",
-    );
+    const model = open.state.model.file(pathOf(at));
     if (!model) return refusal("not-found", "That file isn't in the project.");
     return {
       revision,
@@ -317,21 +321,16 @@ export function createEngineService(
     };
   };
 
-  /** The typed process or workflow a Code tab text is for, with the flags it parses under; a refusal when there is none. */
+  /** What a Code tab text is for, with the flags it parses under; a refusal when there is none. */
   const codeTarget = (open: Open, request: { readonly at: FormAddress }) => {
     const found = formAt(open.state, request.at);
     if (found instanceof EditRefusal) return refusal(found.code, found.message);
-    const model = open.state.model.file(
-      request.at.kind === "declaration" ? request.at.path : "",
-    );
-    const expected = expectedOf(found.declaration);
-    if (!model || expected === null)
+    const model = open.state.model.file(pathOf(request.at));
+    if (!model)
       return refusal("not-found", "That declaration isn't in the project.");
     return {
       model,
-      declaration: found.declaration,
-      expected,
-      source: found.source,
+      found,
       prefix: flagPrefix(found.file, found.declaration),
     };
   };
@@ -1103,38 +1102,32 @@ export function createEngineService(
 
     parseDeclaration: (request) =>
       guarded((open): DeclarationCodeResult | EngineRefusal => {
-        const found = codeTarget(open, request);
-        if ("ok" in found) return found;
-        const parsed = parseDeclarationText(
-          open.state.parser,
-          found.prefix,
+        const target = codeTarget(open, request);
+        if ("ok" in target) return target;
+        const parsed = parseCodeText(
+          open.state,
+          target.found,
+          target.prefix,
           request.text,
-          found.expected,
         );
         if (!parsed.ok) return unparsed(parsed.message, parsed.problems);
-        const form = declarationFormOf(
-          parsed.file,
-          parsed.item,
-          open.state.catalogue,
-        );
-        if (form === null) return unparsed(WRONG_KIND, []);
         return {
           revision,
-          name: parsed.item.name?.name ?? "",
-          form,
-          choices: choicesOf(open, found.model),
+          name: parsed.name,
+          form: parsed.form,
+          choices: choicesOf(open, target.model),
         };
       }),
 
     formatDeclaration: (request) =>
       guarded((open) => {
-        const found = codeTarget(open, request);
-        if ("ok" in found) return found;
-        const formatted = formatDeclarationText(
-          open.state.parser,
-          found.prefix,
+        const target = codeTarget(open, request);
+        if ("ok" in target) return target;
+        const formatted = formatCodeText(
+          open.state,
+          target.found,
+          target.prefix,
           request.text,
-          found.expected,
         );
         return formatted.ok
           ? { revision, text: formatted.text }
@@ -1146,16 +1139,37 @@ export function createEngineService(
         const open = current;
         if (!open) return refusal("no-project", "No project is open.");
         try {
-          const found = codeTarget(open, request);
-          if ("ok" in found) return found;
-          let name = request.at.kind === "declaration" ? request.at.name : "";
+          const target = codeTarget(open, request);
+          if ("ok" in target) return target;
+          const { found, prefix } = target;
+          // a block or a statement: the form is applied to a copy of its script
+          if (request.at.kind !== "declaration") {
+            const rendered = await renderCodeText(
+              open.state,
+              open.version,
+              found,
+              prefix,
+              request.base,
+              request.form,
+              request.at,
+            );
+            return rendered.ok
+              ? { revision, text: rendered.text }
+              : "problems" in rendered && rendered.problems.length > 0
+                ? unparsed(rendered.message, rendered.problems)
+                : refusal("invalid", rendered.message);
+          }
+          const { expected } = found;
+          let name = request.at.name;
           let text = found.source.text;
           if (request.base !== null) {
             const parsed = parseDeclarationText(
               open.state.parser,
-              found.prefix,
+              prefix,
               request.base,
-              found.expected,
+              expected as ExpectedDeclaration & {
+                readonly kind: "Process" | "Workflow";
+              },
             );
             if (!parsed.ok) return unparsed(parsed.message, parsed.problems);
             name = parsed.item.name?.name ?? "";
@@ -1163,7 +1177,7 @@ export function createEngineService(
           }
           // the declaration alone, so no call site can refuse the form and nothing else is touched
           const scratch = await createEditState(open.version, [
-            { path: DECLARATION_PATH, text: withPrefix(found.prefix, text) },
+            { path: DECLARATION_PATH, text: withPrefix(prefix, text) },
           ]);
           const applied = applyCommand(scratch, {
             kind: "updateDeclaration",

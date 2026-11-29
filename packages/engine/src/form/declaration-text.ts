@@ -3,6 +3,7 @@
 import type {
   AstNode,
   Declaration,
+  Expression,
   ParseProblem,
   ProcessDef,
   ScriptItem,
@@ -12,6 +13,7 @@ import type {
 } from "@nf-builder/lang-core";
 import { itemSpan } from "../edit/splice";
 import { createSourceFile } from "../source/source-file";
+import { statementKind, unwrapped } from "./read-statement";
 
 /** The text of `d` as the Code tab shows it: from its doc comment to its trailing comment, and where that sits in the file. */
 export function declarationSource(
@@ -37,23 +39,55 @@ export function flagPrefix(file: ScriptSourceFile, d?: AstNode): string {
     .join("\n");
 }
 
+/** The items the Code tab can replace: a declaration, a block or an include (F-305, UX-43). */
+export type ItemKind =
+  | "Process"
+  | "Workflow"
+  | "ParamsBlock"
+  | "OutputBlock"
+  | "Record"
+  | "Enum"
+  | "Function"
+  | "Include"
+  | "Agent";
+
 /** What a declaration's text has to be: one item of this kind and style (`typed` null: either; kinds with no styles). */
 export interface ExpectedDeclaration {
-  readonly kind: "Process" | "Workflow";
+  readonly kind: ItemKind;
   readonly typed: boolean | null;
 }
 
-/** The kind and style `d` has, for the text that replaces it; null for a declaration with no form. */
+const ITEM_KINDS: ReadonlySet<string> = new Set<ItemKind>([
+  "Process",
+  "Workflow",
+  "ParamsBlock",
+  "OutputBlock",
+  "Record",
+  "Enum",
+  "Function",
+  "Include",
+  "Agent",
+]);
+
+/** The kind and style `d` has, for the text that replaces it; null for an item the Code tab doesn't replace. */
 export function expectedOf(d: AstNode): ExpectedDeclaration | null {
-  if (d.kind !== "Process" && d.kind !== "Workflow") return null;
-  const { typed } = d as ProcessDef | WorkflowDef;
-  return { kind: d.kind, typed };
+  if (!ITEM_KINDS.has(d.kind)) return null;
+  const typed =
+    d.kind === "Process" || d.kind === "Workflow"
+      ? (d as ProcessDef | WorkflowDef).typed
+      : null;
+  return { kind: d.kind as ItemKind, typed };
 }
 
-export type ParsedDeclaration =
+/** The name an item declares; empty for a block or an include. */
+export const itemName = (item: AstNode): string =>
+  (item as { name?: { name?: string } }).name?.name ?? "";
+
+/** What `parseDeclarationText` gives: the one item, or why it isn't one. `P` is the kinds the caller asked for. */
+type Parsed<P> =
   | {
       readonly ok: true;
-      readonly item: Extract<Declaration, { kind: "Process" | "Workflow" }>;
+      readonly item: P;
       readonly file: ScriptSourceFile;
     }
   | {
@@ -62,7 +96,12 @@ export type ParsedDeclaration =
       readonly problems: readonly ParseProblem[];
     };
 
-type Refused = Extract<ParsedDeclaration, { ok: false }>;
+export type ParsedDeclaration = Parsed<
+  Extract<Declaration, { kind: "Process" | "Workflow" }>
+>;
+export type ParsedItem = Parsed<Extract<Declaration, { kind: ItemKind }>>;
+
+type Refused = Extract<ParsedItem, { ok: false }>;
 
 export const WRONG_KIND =
   "The Code tab can't change what kind of declaration this is.";
@@ -103,11 +142,28 @@ export function parseDeclarationText(
   parser: SourceParser,
   prefix: string,
   text: string,
+  expected: ExpectedDeclaration & { readonly kind: "Process" | "Workflow" },
+): ParsedDeclaration;
+export function parseDeclarationText(
+  parser: SourceParser,
+  prefix: string,
+  text: string,
   expected: ExpectedDeclaration,
-): ParsedDeclaration {
+): ParsedItem;
+export function parseDeclarationText(
+  parser: SourceParser,
+  prefix: string,
+  text: string,
+  expected: ExpectedDeclaration,
+): ParsedItem {
   const head = withPrefix(prefix, "");
   const lines = head === "" ? 0 : head.split("\n").length - 1;
-  const file = createSourceFile(DECLARATION_PATH, head + text, parser);
+  // a params or output block is only valid beside the entry workflow: a stub one follows the text (and is not counted)
+  const tail =
+    expected.kind === "ParamsBlock" || expected.kind === "OutputBlock"
+      ? "\n\nworkflow {\n}\n"
+      : "";
+  const file = createSourceFile(DECLARATION_PATH, head + text + tail, parser);
   if (file.language !== "nextflow") return refusal(ONE_ONLY);
   if (file.problems.length > 0) {
     const problems = file.problems.map((p) => {
@@ -128,13 +184,17 @@ export function parseDeclarationText(
     };
   }
   const items = (file.ast?.body ?? []).filter(
-    (i) => i.range.start >= head.length,
+    (i) =>
+      i.range.start >= head.length && i.range.start < head.length + text.length,
   );
   const only = items[0];
   if (items.length !== 1 || !only) return refusal(ONE_ONLY);
   if (only.kind === "Unparsed") return refusal("The code doesn't parse.");
   if (only.kind !== expected.kind) return refusal(WRONG_KIND);
-  if (expected.typed !== null && only.typed !== expected.typed)
+  if (
+    expected.typed !== null &&
+    (only as ProcessDef | WorkflowDef).typed !== expected.typed
+  )
     return refusal(WRONG_KIND);
   return { ok: true, item: only, file };
 }
@@ -152,4 +212,89 @@ export function formatDeclarationText(
     layout: parser.printer.createLayout(parsed.file.text),
   });
   return { ok: true, text: printed.text.replace(/\r?\n$/, "") };
+}
+
+export type ParsedStatement =
+  | {
+      readonly ok: true;
+      readonly expression: Expression;
+      readonly file: ScriptSourceFile;
+      /** The workflow the text was parsed in. */
+      readonly workflow: WorkflowDef;
+    }
+  | Refused;
+
+/** The first lines of the one-workflow file a statement is parsed in. */
+const STATEMENT_HEAD = "workflow {\n    main:\n";
+
+/**
+ * Parses `text` as the one expression of a chain or a channel factory node (F-305, UX-43): it is the only statement of a
+ * workflow, under the file's flags. The kind it parses as must be `node`. Problems come back relative to `text`.
+ */
+export function parseStatementText(
+  parser: SourceParser,
+  prefix: string,
+  text: string,
+  node: "chain" | "factory",
+): ParsedStatement {
+  const head = withPrefix(prefix, "") + STATEMENT_HEAD;
+  const lines = head.split("\n").length - 1;
+  const file = createSourceFile(
+    DECLARATION_PATH,
+    `${head}${text}\n}\n`,
+    parser,
+  );
+  if (file.language !== "nextflow") return refusal(ONE_STATEMENT);
+  if (file.problems.length > 0) {
+    const problems = file.problems.map((p) => ({
+      ...p,
+      line: Math.max(1, p.line - lines),
+      endLine: Math.max(1, p.endLine - lines),
+      column: p.line - lines < 1 ? 1 : p.column,
+      endColumn: p.endLine - lines < 1 ? 1 : p.endColumn,
+    }));
+    return {
+      ok: false,
+      message: problems[0]?.message ?? "The code doesn't parse.",
+      problems,
+    };
+  }
+  const workflow = (file.ast?.body ?? []).find(
+    (i): i is WorkflowDef => i.kind === "Workflow",
+  );
+  const statements = workflow?.main?.items ?? [];
+  const only = statements[0];
+  if (
+    workflow === undefined ||
+    statements.length !== 1 ||
+    only?.kind !== "ExpressionStatement"
+  )
+    return refusal(ONE_STATEMENT);
+  const expression = only.expression;
+  const kind =
+    unwrapped(expression).kind === "MethodCall"
+      ? statementKind(expression)
+      : null;
+  if (kind !== node) return refusal(WRONG_KIND_STATEMENT);
+  return { ok: true, expression, file, workflow };
+}
+
+const ONE_STATEMENT =
+  "The Code tab edits one operator chain or channel factory. Remove the other code.";
+const WRONG_KIND_STATEMENT =
+  "The Code tab can't change what kind of node this is (an operator chain or a channel factory).";
+
+/** The statement a printed one-workflow file holds, dedented: what the Code tab shows. */
+export function statementTextOf(printed: string): string {
+  const lines = printed.replace(/\r?\n$/, "").split(/\r?\n/);
+  const body = lines.slice(1, -1);
+  if (body[0]?.trim() === "main:") body.shift();
+  const indent = Math.min(
+    ...body
+      .filter((l) => l.trim() !== "")
+      .map((l) => /^ */.exec(l)?.[0].length ?? 0),
+  );
+  return body
+    .map((l) => l.slice(Number.isFinite(indent) ? indent : 0))
+    .join("\n");
 }

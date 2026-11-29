@@ -8,6 +8,8 @@ import {
   type FormChoices,
   type FormField,
   formChanged,
+  formName,
+  formTitle,
   isIdentifier,
   legacyDeclared,
   type ParseProblem,
@@ -134,6 +136,10 @@ export function codeEdited(s: PopupData): boolean {
   );
 }
 
+/** `form` with the name a declaration's form has; the other kinds are as they were. */
+const withName = (form: DeclarationForm, name: string): DeclarationForm =>
+  "name" in form ? { ...form, name } : form;
+
 /** The name of the declaration a form edits; empty for the blocks and statements that have none. */
 const atName = (at: FormAddress): string =>
   at.kind === "declaration" ? at.name : "";
@@ -149,6 +155,69 @@ export function draftProblems(draft: DeclarationForm): FieldProblem[] {
   ) => problems.push({ field: { section, row, part }, message });
   const invalid = (what: string, name: string) =>
     `${what} "${name}" isn't a valid name. Use letters, digits and underscores, and don't start with a digit.`;
+  if (draft.kind === "params") {
+    const names = new Set<string>();
+    draft.params.forEach((row, i) => {
+      if (row.name === "")
+        add("params", i, "name", "Enter a name for the param.");
+      else if (!isIdentifier(row.name))
+        add("params", i, "name", invalid("The param", row.name));
+      else if (names.has(row.name))
+        add(
+          "params",
+          i,
+          "name",
+          `Another param is already called ${row.name}.`,
+        );
+      names.add(row.name);
+      if (row.type.trim() === "")
+        add("params", i, "type", "Enter a type, for example String.");
+    });
+    return problems;
+  }
+  if (draft.kind === "outputs") {
+    const names = new Set<string>();
+    draft.outputs.forEach((row, i) => {
+      if (row.name === "")
+        add("outputs", i, "name", "Enter a name for the output.");
+      else if (!isIdentifier(row.name))
+        add("outputs", i, "name", invalid("The output", row.name));
+      else if (names.has(row.name))
+        add(
+          "outputs",
+          i,
+          "name",
+          `Another output is already called ${row.name}.`,
+        );
+      names.add(row.name);
+      if (!row.custom && (row.path.trim() === "" || /['\\\n\r]/.test(row.path)))
+        add(
+          "outputs",
+          i,
+          "path",
+          "Enter a path without quotes or backslashes.",
+        );
+    });
+    return problems;
+  }
+  if (draft.kind === "chain") {
+    if (draft.steps.length === 0)
+      add("steps", null, null, "A chain needs at least one operator.");
+    draft.steps.forEach((row, i) => {
+      if (row.kind === "step" && !isIdentifier(row.operator))
+        add("steps", i, "operator", "Pick an operator.");
+    });
+    return problems;
+  }
+  if (draft.kind === "factory") {
+    if (!isIdentifier(draft.factory))
+      add("factory", null, null, "Pick a channel factory.");
+    draft.args.forEach((row, i) => {
+      if (row.name !== "" && !isIdentifier(row.name))
+        add("arguments", i, "name", invalid("The argument", row.name));
+    });
+    return problems;
+  }
   if (draft.kind === "workflow") {
     const takes = new Set<string>();
     draft.takes.forEach((row, i) => {
@@ -317,7 +386,8 @@ export function createPopupStore(deps: {
     const endName = (
       s: { draft: DeclarationForm; code: CodeDraft },
       codeName: string,
-    ) => (codeName === s.code.baseForm.name ? s.draft.name : codeName);
+    ) =>
+      codeName === formName(s.code.baseForm) ? formName(s.draft) : codeName;
     /** Renders the Configure draft over the code text, so a form edit made after a code edit isn't lost, and checks it. */
     const renderForm = async (): Promise<boolean> => {
       const s = opened();
@@ -343,7 +413,7 @@ export function createPopupStore(deps: {
       patchCode({
         text: rendered.text,
         // the name stays the code's, so a rename in the draft still counts as a change
-        baseForm: { ...s.draft, name: s.code.baseForm.name },
+        baseForm: withName(s.draft, formName(s.code.baseForm)),
         check: s.code.touched ? "checking" : "valid",
         problems: [],
         message: null,
@@ -387,6 +457,7 @@ export function createPopupStore(deps: {
         name: parsed.name,
         ...(last === parsed.name ? {} : { newName: last }),
         ...(s.original.kind === "workflow" ? { workflow: true } : {}),
+        title: formTitle(s.at, s.original.kind),
         node: s.node,
       });
       if (mine !== generation) return;
@@ -562,7 +633,7 @@ export function createPopupStore(deps: {
           if (now.code.check !== "valid" || parsed === null) return;
           set({
             section,
-            draft: { ...parsed.form, name: endName(now, parsed.name) },
+            draft: withName(parsed.form, endName(now, parsed.name)),
             choices: parsed.choices,
             code: { ...now.code, baseForm: parsed.form },
             message: null,
