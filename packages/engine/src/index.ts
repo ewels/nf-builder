@@ -99,6 +99,7 @@ export type {
 } from "./canvas";
 export { CANVAS_METRICS, canvasView, portY } from "./canvas";
 export { edgeMismatches } from "./canvas/mismatch";
+export { copyReason } from "./clipboard/fragment";
 export * from "./config";
 export { nodeView } from "./details/node-view";
 export { workflowSuggestions } from "./details/suggestions";

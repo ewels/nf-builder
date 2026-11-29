@@ -22,14 +22,41 @@ function state(over: Partial<CanvasActionState> = {}): CanvasActionState {
     selection: ["a"],
     node: (id) =>
       id === "wf"
-        ? { opens: true, editReason: "Open a workflow from its node." }
-        : { opens: false, editReason: null },
+        ? {
+            opens: true,
+            editReason: "Open a workflow from its node.",
+            copyReason: null,
+          }
+        : id === "take"
+          ? {
+              opens: false,
+              editReason: null,
+              copyReason: "x can't be copied: takes belong to their workflow.",
+            }
+          : { opens: false, editReason: null, copyReason: null },
     clipboardNodes: 0,
     run,
     ...over,
   };
 }
 const ids = (items: readonly { id: string }[]) => items.map((i) => i.id);
+
+describe("F-315 canvas actions", () => {
+  it("F-315 UX-26: Copy is enabled on factory, chain and code nodes and disabled with the reason on take, emit, params and output nodes", () => {
+    const copy = (id: string) =>
+      actionsFor({ kind: "node", id }, state()).find((a) => a.id === "copy");
+    expect(copy("a")?.disabled ?? null).toBeNull();
+    expect(copy("take")?.disabled).toBe(
+      "x can't be copied: takes belong to their workflow.",
+    );
+    // read-only: the menu still lists Copy, with the same reason
+    expect(
+      actionsFor({ kind: "node", id: "take" }, state({ readOnly: true })).find(
+        (a) => a.id === "copy",
+      )?.disabled,
+    ).toBe("x can't be copied: takes belong to their workflow.");
+  });
+});
 
 describe("F-319 canvas actions", () => {
   it("F-319 UX-26: node, edge and pane action lists", () => {
@@ -114,6 +141,7 @@ describe("F-319 canvas actions", () => {
       node: () => ({
         opens: false,
         editReason: "Params nodes have no Configure form yet.",
+        copyReason: null,
       }),
     });
     const items = actionsFor({ kind: "node", id: "p" }, s);

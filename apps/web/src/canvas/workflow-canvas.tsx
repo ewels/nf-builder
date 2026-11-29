@@ -2,6 +2,7 @@
 import {
   type ConnectionTarget,
   canvasView,
+  copyReason,
   type PortRef,
   type Positions,
   type Projection,
@@ -645,6 +646,7 @@ function CanvasInner({
               : {
                   opens: view.nodes.find((n) => n.id === id)?.opens === true,
                   editReason: editReason(node),
+                  copyReason: copyReason(node),
                 };
           },
           run: {

@@ -14,6 +14,8 @@ interface NodeFacts {
   readonly opens: boolean;
   /** Why the edit popup can't open for it; null when it can. */
   readonly editReason: string | null;
+  /** Why the node can't be copied; null when it can (F-315). */
+  readonly copyReason: string | null;
 }
 
 interface CanvasActionHandlers {
@@ -91,7 +93,12 @@ export function actionsFor(
           },
         ]
       : [];
-  const copy: MenuAction = { id: "copy", label: "Copy", run: run.copy };
+  const copy: MenuAction = {
+    id: "copy",
+    label: "Copy",
+    disabled: facts?.copyReason ?? null,
+    run: run.copy,
+  };
   if (readOnly) return [...open, copy];
   const reason = facts?.editReason ?? null;
   return [
