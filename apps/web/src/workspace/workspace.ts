@@ -205,6 +205,8 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     listFiles: () => engine.listFiles(),
     connectionTargets: (request) => engine.connectionTargets(request),
     freshName: (request) => engine.freshName(request),
+    paletteAddPlan: (request) => engine.paletteAddPlan(request),
+    includeCandidates: (request) => engine.includeCandidates(request),
     calleeWorkflow: (request) => engine.calleeWorkflow(request),
     callPath: (ref) => engine.callPath(ref),
     history: () => engine.history(),

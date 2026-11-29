@@ -1,0 +1,287 @@
+import type { EditCommand } from "@nf-builder/lang-core";
+import { describe, expect, it } from "vitest";
+import {
+  createEngineService,
+  type EngineRefusal,
+  type PaletteAddPlanResult,
+  type ProjectChange,
+} from "../../src";
+import { installedPackVersions } from "../../src/packs";
+
+const version = installedPackVersions()[0] as string;
+const entry = { path: "main.nf", workflow: null };
+const TYPES = "nextflow.enable.types = true\n\n";
+
+const files = [
+  {
+    path: "main.nf",
+    text: `${TYPES}workflow {\n    main:\n    ch = channel.of(1)\n    ch.view()\n}\n`,
+  },
+  {
+    path: "lib.nf",
+    text: `${TYPES}def shout(text: String) -> String {\n    text.toUpperCase()\n}\n`,
+  },
+  {
+    path: "modules/local/say/main.nf",
+    text: `${TYPES}process SAY {\n    exec:\n    println('say')\n}\n`,
+  },
+  {
+    path: "pipelines/greet/main.nf",
+    text: `${TYPES}params {\n    name: String\n}\n\nworkflow {\n    main:\n    channel.of(1).view()\n}\n`,
+  },
+  {
+    path: "pipelines/defaults/main.nf",
+    text: `${TYPES}params {\n    name: String = 'world'\n    n: Integer = 2\n}\n\nworkflow {\n    main:\n    channel.of(1).view()\n}\n`,
+  },
+  {
+    path: "pipelines/plain/main.nf",
+    text: `${TYPES}workflow {\n    main:\n    channel.of(1).view()\n}\n`,
+  },
+  { path: "legacy.nf", text: "workflow {\n    channel.of(1).view()\n}\n" },
+];
+
+async function open(extra: readonly { path: string; text: string }[] = []) {
+  const service = createEngineService();
+  const all = [...files, ...extra];
+  const summary = await service.open({ version, files: all });
+  const texts = new Map(all.map((f) => [f.path, f.text]));
+  let revision = summary.revision;
+  const take = (r: unknown) => {
+    const c = r as ProjectChange & { ok?: boolean; message?: string };
+    if (c.ok === false) throw new Error(`refused: ${c.message}`);
+    for (const f of c.files) {
+      if (f.text === null) texts.delete(f.path);
+      else texts.set(f.path, f.text);
+    }
+    revision = c.revision;
+    return c;
+  };
+  const plan = async (request: Parameters<typeof service.paletteAddPlan>[0]) =>
+    (await service.paletteAddPlan(request)) as PaletteAddPlanResult;
+  const refused = async (
+    request: Parameters<typeof service.paletteAddPlan>[0],
+  ) => {
+    const r = (await service.paletteAddPlan(request)) as EngineRefusal;
+    expect(r.ok, JSON.stringify(request)).toBe(false);
+    return r;
+  };
+  const applyPlan = async (p: PaletteAddPlanResult, group = "g") => {
+    for (const command of p.commands)
+      take(await service.apply(command, revision, { group, label: p.label }));
+  };
+  return {
+    service,
+    plan,
+    refused,
+    applyPlan,
+    take,
+    snapshot: () => Object.fromEntries([...texts].sort()),
+    get revision() {
+      return revision;
+    },
+  };
+}
+
+describe("F-314 palette add plans", () => {
+  it("F-314 AR-23: each item's plan applies as one undo step and undo restores every byte", async () => {
+    const items: Parameters<Awaited<ReturnType<typeof open>>["plan"]>[0][] = [
+      { item: "process", target: entry },
+      { item: "workflow", target: entry },
+      { item: "exec-process", target: entry },
+      { item: "agent", target: entry },
+      { item: "factory:of", target: entry },
+      { item: "record", target: entry },
+      { item: "enum", target: entry },
+      { item: "function", target: entry },
+      { item: "params", target: entry },
+      { item: "output", target: entry },
+      { item: "config:docker", target: entry },
+      {
+        item: "include",
+        target: entry,
+        choice: { path: "lib.nf", name: "shout" },
+      },
+      {
+        item: "include",
+        target: entry,
+        choice: { path: "modules/local/say/main.nf", name: "SAY" },
+      },
+      {
+        item: "include-pipeline",
+        target: entry,
+        choice: { path: "pipelines/greet/main.nf" },
+      },
+      { item: "plugin:nf-schema:function:samplesheetToList", target: entry },
+    ];
+    for (const request of items) {
+      const p = await open();
+      const base = p.snapshot();
+      const plan = await p.plan(request);
+      expect(structuredClone(plan), request.item).toEqual(plan);
+      await p.applyPlan(plan);
+      expect(p.snapshot(), request.item).not.toEqual(base);
+      const undone = p.take(await p.service.undo(p.revision));
+      expect(undone.history, request.item).toMatchObject({ undoCount: 0 });
+      expect(p.snapshot(), request.item).toEqual(base);
+    }
+  });
+
+  it("F-314 ADR-0060: a refused second command discards the group", async () => {
+    const p = await open();
+    const base = p.snapshot();
+    const plan = await p.plan({ item: "exec-process", target: entry });
+    const [first] = plan.commands as EditCommand[];
+    p.take(
+      await p.service.apply(first as EditCommand, p.revision, {
+        group: "g",
+        label: plan.label,
+      }),
+    );
+    const bad = await p.service.apply(
+      { kind: "addCall", target: entry, callee: "NOT_THERE" },
+      p.revision,
+      { group: "g", label: plan.label },
+    );
+    expect(bad).toMatchObject({ ok: false });
+    p.take(await p.service.undo(p.revision, { discard: true }));
+    expect(p.snapshot()).toEqual(base);
+  });
+
+  it("F-314: names that clash take a _2 suffix", async () => {
+    const p = await open();
+    const first = await p.plan({ item: "record", target: entry });
+    expect(first.name).toBe("NewRecord");
+    await p.applyPlan(first);
+    expect((await p.plan({ item: "record", target: entry })).name).toBe(
+      "NewRecord_2",
+    );
+    const proc = await p.plan({ item: "exec-process", target: entry });
+    await p.applyPlan(proc, "h");
+    expect((await p.plan({ item: "exec-process", target: entry })).name).toBe(
+      "NEW_EXEC_PROCESS_2",
+    );
+    const out = await p.plan({ item: "output", target: entry });
+    await p.applyPlan(out, "o");
+    const next = await p.plan({ item: "output", target: entry });
+    expect(next.name).toBe("new_output_2");
+    expect(JSON.stringify(next.commands)).toContain('"origin":"new_output"');
+  });
+
+  it("F-314 UX-15: a factory is placed by kind, and a process by the key of its call", async () => {
+    const p = await open();
+    const factory = await p.plan({ item: "factory:fromPath", target: entry });
+    expect(factory.node).toMatchObject({ kind: "factory" });
+    const proc = await p.plan({ item: "process", target: entry });
+    expect(proc.node).toEqual({ key: "main.nf#/NEW_PROCESS@1" });
+    expect((await p.plan({ item: "params", target: entry })).node).toEqual({
+      key: "main.nf#/:params",
+    });
+  });
+
+  it("F-314 UX-12: Include pipeline calls a pipeline with no params as NAME(), and otherwise with a record", async () => {
+    const p = await open();
+    const call = async (path: string) => {
+      const plan = await p.plan({
+        item: "include-pipeline",
+        target: entry,
+        choice: { path },
+      });
+      return plan;
+    };
+    const plain = await call("pipelines/plain/main.nf");
+    expect(plain.name).toBe("PLAIN");
+    expect(plain.commands[1]).toEqual({
+      kind: "addCall",
+      target: entry,
+      callee: "PLAIN",
+    });
+    const required = await call("pipelines/greet/main.nf");
+    expect(required.commands[1]).toMatchObject({
+      callee: "GREET",
+      arguments: "record(name: null)",
+    });
+    expect(required.summary).toContain("Fill in name");
+    const defaults = await call("pipelines/defaults/main.nf");
+    expect(defaults.commands[1]).toMatchObject({
+      callee: "DEFAULTS",
+      arguments: "record(name: 'world')",
+    });
+  });
+
+  it("F-314: refusals say why, and change nothing", async () => {
+    const p = await open();
+    const base = p.snapshot();
+    const named = {
+      path: "main.nf",
+      workflow: "SUB",
+    };
+    for (const request of [
+      { item: "operator:map", target: entry },
+      { item: "config:plugins", target: entry },
+      { item: "params", target: named },
+      { item: "output", target: named },
+      { item: "include", target: entry },
+      { item: "include-pipeline", target: entry },
+      {
+        item: "include",
+        target: entry,
+        choice: { path: "lib.nf", name: "nope" },
+      },
+    ])
+      expect((await p.refused(request)).message.length).toBeGreaterThan(10);
+    expect(p.snapshot()).toEqual(base);
+  });
+
+  it("F-314 UX-12: a config scope that is already there opens the tab with no edit", async () => {
+    const p = await open([
+      { path: "nextflow.config", text: "docker {\n    enabled = true\n}\n" },
+    ]);
+    const plan = await p.plan({ item: "config:docker", target: entry });
+    expect(plan.commands).toEqual([]);
+    expect(plan.open).toBe("nextflow.config");
+    expect(plan.summary).toBe("nextflow.config already has a docker scope.");
+    const fresh = await p.plan({ item: "config:process", target: entry });
+    expect(fresh.commands.map((c) => c.kind)).toEqual(["addConfigBlock"]);
+  });
+
+  it("F-314: includeCandidates lists unbound declarations and pipelines, and refuses a legacy caller", async () => {
+    const p = await open();
+    const list = await p.service.includeCandidates({
+      caller: "main.nf",
+      kind: "include",
+    });
+    if ("ok" in list) throw new Error(list.message);
+    expect(list.candidates).toContainEqual({
+      path: "lib.nf",
+      name: "shout",
+      kind: "function",
+    });
+    expect(list.candidates).toContainEqual({
+      path: "modules/local/say/main.nf",
+      name: "SAY",
+      kind: "process",
+    });
+    const pipes = await p.service.includeCandidates({
+      caller: "main.nf",
+      kind: "pipeline",
+    });
+    if ("ok" in pipes) throw new Error(pipes.message);
+    expect(pipes.candidates.map((c) => c.path)).toEqual([
+      "pipelines/defaults/main.nf",
+      "pipelines/greet/main.nf",
+      "pipelines/plain/main.nf",
+    ]);
+    expect(
+      await p.service.includeCandidates({
+        caller: "legacy.nf",
+        kind: "pipeline",
+      }),
+    ).toMatchObject({ ok: false });
+    expect(
+      await createEngineService().includeCandidates({
+        caller: "main.nf",
+        kind: "include",
+      }),
+    ).toMatchObject({ ok: false, code: "no-project" });
+  });
+});

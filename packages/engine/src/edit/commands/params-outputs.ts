@@ -97,6 +97,32 @@ function checkAppendOnly<R extends { origin: string | null; name: string }>(
   return added;
 }
 
+/** The rows of the script's `params` block as `UpdateParams` takes them back. */
+export function paramRows(file: ScriptSourceFile): ParamRow[] {
+  const block = file.ast?.body.find(
+    (i): i is ParamsBlock => i.kind === "ParamsBlock",
+  );
+  return (block?.params ?? []).map((p) => ({
+    origin: p.name.name,
+    name: p.name.name,
+    type: p.type ? slice(file, p.type.range) : "",
+    value: p.defaultValue ? slice(file, p.defaultValue.range) : null,
+  }));
+}
+
+/** The rows of the script's `output` block as `UpdateOutputs` takes them back. */
+export function outputRows(file: ScriptSourceFile): OutputDeclRow[] {
+  const block = file.ast?.body.find(
+    (i): i is OutputBlock => i.kind === "OutputBlock",
+  );
+  return (block?.outputs ?? []).map((o) => ({
+    origin: o.name.name,
+    name: o.name.name,
+    type: o.type ? slice(file, o.type.range) : null,
+    path: declaredPath(file, o) ?? "",
+  }));
+}
+
 export function updateParams(
   state: EditState,
   command: UpdateParams,

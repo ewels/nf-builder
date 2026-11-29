@@ -1,6 +1,11 @@
 // Adding a palette item to the canvas, and what to tell the user about it (F-301, UX-15, QA-11). The message is shared,
 // so a drop on the canvas and a key press on a palette item reach the same toast.
-import { type Point, paletteAction } from "@nf-builder/engine";
+import {
+  type IncludeChoice,
+  needsPicker,
+  type Point,
+  paletteAction,
+} from "@nf-builder/engine";
 import { canvasStore } from "../canvas/canvas-store";
 import { flashPlugin } from "../canvas/plugin-strip";
 import { filesStore } from "../files/files-store";
@@ -8,6 +13,7 @@ import { pluginStore } from "../registry/plugin-store";
 import { REGISTRY_PLUGIN_KEY } from "../registry/registry-lists";
 import { registryStore } from "../registry/registry-store";
 import { toast } from "../ui/toast-store";
+import { includePickerStore } from "./include-picker-store";
 
 interface AddedItem {
   readonly key: string;
@@ -60,31 +66,52 @@ export async function addRegistryPlugin(id: string): Promise<void> {
 export async function paletteAdd(
   item: AddedItem,
   at: Point | null,
+  choice?: IncludeChoice,
 ): Promise<void> {
   if (item.key.startsWith(REGISTRY_PLUGIN_KEY)) {
     await addRegistryPlugin(item.key.slice(REGISTRY_PLUGIN_KEY.length));
     return;
   }
-  if (paletteAction(item) === null) {
-    say(
-      `${item.label ?? item.key} can't be added from the palette yet.`,
-      "error",
-    );
+  const action = paletteAction(item);
+  const label = item.label ?? item.key;
+  if (action === null) {
+    say(`${label} can't be added from the palette yet.`, "error");
     return;
   }
   const state = canvasStore.getState();
-  const tab = state.tabs.find((t) => t.id === state.activeTab);
+  const tabId = state.activeTab ?? "";
+  if (needsPicker(action) && choice === undefined) {
+    // Include and Include pipeline can't guess their source, so a dialog asks first (an exception to ADR 0060, ADR 0076)
+    const kind = action.kind === "include" ? "include" : "pipeline";
+    const listed = await state.includeCandidates(tabId, kind);
+    if (!listed.ok) {
+      say(
+        `Couldn't add ${label}: ${listed.message} Nothing was changed.`,
+        "error",
+      );
+      return;
+    }
+    includePickerStore.getState().show({
+      item,
+      kind,
+      candidates: listed.candidates,
+      at,
+    });
+    return;
+  }
   const outcome = await state.addFromPalette({
     item: item.key,
-    tab: state.activeTab ?? "",
+    label,
+    tab: tabId,
     at,
+    ...(choice ? { choice } : {}),
   });
   if (!outcome.ok) {
     say(outcome.message, "error");
     return;
   }
-  filesStore.getState().reveal(outcome.path);
-  const where =
-    tab?.workflow == null ? "the entry workflow" : `workflow ${tab.workflow}`;
-  say(`Added ${item.key} ${outcome.name} to ${where}.`);
+  if (outcome.path !== null) filesStore.getState().reveal(outcome.path);
+  say(outcome.summary);
+  // the config tab opens after the toast: the scope is the thing the user asked for (ADR 0061)
+  if (outcome.open !== null) await state.openFile(outcome.open);
 }

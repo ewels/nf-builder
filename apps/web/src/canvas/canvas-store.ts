@@ -16,11 +16,14 @@ import {
   formatNodeKey,
   type HistoryOutcome,
   type HistoryStatus,
+  type IncludeCandidate,
+  type IncludeChoice,
   languageOf,
   type NodeDetails,
   type OpenRequest,
   type PasteAlias,
   type Pasted,
+  type PlacementMatch,
   type Point,
   type PortRef,
   type Positions,
@@ -275,14 +278,23 @@ export interface WorkspaceActions {
     placement: Placement,
   ): Promise<void>;
   /**
-   * Adds a new process or workflow from the palette: a fresh name, then `CreateProcess` or `CreateWorkflow` and
-   * `AddCall` as one undo step, the node placed at `request.at` before it is first drawn. A refused add is undone, so
-   * it changes nothing (F-301, UX-15, AR-23). Runs as one task of the queue of applies, undos and redos.
+   * Adds a palette item to the active workflow tab (F-301, F-314, UX-15): the worker plans the commands (fresh names
+   * included), and they are applied as one undo step with the new node placed at `request.at` before it is first drawn.
+   * A refused add is undone, so it changes nothing (AR-23). Runs as one task of the queue of applies, undos and redos.
    */
   addFromPalette(
     request: PaletteAdd,
     session?: number,
   ): Promise<PaletteAddOutcome>;
+  /**
+   * What the Include or Include pipeline dialog lists for the workflow tab `tab` (F-314). Refused read-only, on a file
+   * tab and with no project, without calling the engine.
+   */
+  includeCandidates(
+    tab: string,
+    kind: "include" | "pipeline",
+    session?: number,
+  ): Promise<IncludeCandidatesOutcome>;
   /**
    * Applies the popup's edit of a typed process (F-303, UX-44): one `UpdateDeclaration`, or, when the name changes, that
    * update, `RenameDeclaration` and the move of the module folder as one undo step (AR-23, ADR 0051). A refused part
@@ -337,6 +349,10 @@ export interface Placement {
 export interface PaletteAdd {
   /** The palette item's key. */
   readonly item: string;
+  /** What the refusal calls the item; the key when absent. */
+  readonly label?: string;
+  /** The script or declaration picked in the Include dialog (F-314). */
+  readonly choice?: IncludeChoice;
   /** The workflow tab's id. */
   readonly tab: string;
   /** Where the node's centre goes, in flow coordinates; null leaves the placement to the layout. */
@@ -347,9 +363,19 @@ export type PaletteAddOutcome =
   | {
       readonly ok: true;
       readonly name: string;
-      readonly path: string;
-      readonly node: string;
+      /** The file to reveal in the Files view; null when none changed. */
+      readonly path: string | null;
+      /** The new node, when the add shows one. */
+      readonly node: string | null;
+      /** What to tell the user. */
+      readonly summary: string;
+      /** A file to open as a tab afterwards (the config, ADR 0061). */
+      readonly open: string | null;
     }
+  | { readonly ok: false; readonly message: string };
+
+export type IncludeCandidatesOutcome =
+  | { readonly ok: true; readonly candidates: readonly IncludeCandidate[] }
   | { readonly ok: false; readonly message: string };
 
 export type OpenCalleeOutcome =
@@ -642,7 +668,9 @@ export function createCanvasStore(
     let pendingPlacement: {
       session: number;
       tab: string;
-      key: string;
+      /** The nodes shown before the add: only a node that wasn't there is placed. */
+      before: ReadonlySet<string>;
+      match: PlacementMatch;
       at: Point;
     } | null = null;
     let adds = 0;
@@ -756,6 +784,21 @@ export function createCanvasStore(
       }
     }
 
+    /** The node an add shows (one that wasn't there before it) in `projection`, or undefined. */
+    function plannedNode(
+      pending: { before: ReadonlySet<string>; match: PlacementMatch },
+      projection: Projection,
+    ): string | undefined {
+      const { match } = pending;
+      return projection.nodes.find(
+        (n) =>
+          !pending.before.has(n.id) &&
+          ("key" in match
+            ? n.id === match.key
+            : n.kind === match.kind && !match.notIn.includes(n.id)),
+      )?.id;
+    }
+
     /** The pending add's node and top-left corner when this projection holds it, which uses the placement up. */
     function placement(
       tab: WorkflowTab,
@@ -765,17 +808,18 @@ export function createCanvasStore(
       if (
         pending === null ||
         pending.session !== get().session ||
-        pending.tab !== tab.id ||
-        !content.projection.nodes.some((n) => n.id === pending.key)
+        pending.tab !== tab.id
       )
         return null;
+      const planned = plannedNode(pending, content.projection);
+      if (planned === undefined) return null;
       pendingPlacement = null;
       const box = canvasView(content.projection, {
         portLabels: true,
-      }).nodes.find((n) => n.id === pending.key);
+      }).nodes.find((n) => n.id === planned);
       if (box === undefined) return null;
       return {
-        key: pending.key,
+        key: planned,
         at: {
           x: Math.round(pending.at.x - box.width / 2),
           y: Math.round(pending.at.y - box.height / 2),
@@ -1833,61 +1877,101 @@ export function createCanvasStore(
         if (tab === undefined || tab.kind !== "workflow")
           return Promise.resolve(fail(FILE_TAB_ADD));
         if (action === null) return Promise.resolve(fail(NO_ACTION_ADD));
+        const called = request.label ?? request.item;
         addsPending++;
         return enqueue(async () => {
           try {
-            const fresh = await engine()
-              .freshName({ kind: action.kind, caller: tab.path })
+            const plan = await engine()
+              .paletteAddPlan({
+                item: request.item,
+                target: { path: tab.path, workflow: tab.workflow },
+                ...(request.choice ? { choice: request.choice } : {}),
+              })
               .catch((error: unknown) => refusal("internal", messageOf(error)));
-            if ("ok" in fresh) return fail(fresh.message);
-            const group = `palette-${mine}-${++adds}`;
-            const label = `Add ${action.kind} ${fresh.name}`;
-            const key = formatNodeKey({
-              path: tab.path,
-              workflow: tab.workflow,
-              local: {
-                kind: "unassigned",
-                callee: fresh.name,
-                occurrence: 1,
-              },
-            });
-            pendingPlacement =
-              request.at === null
-                ? null
-                : { session: mine, tab: tab.id, key, at: request.at };
-            const refused = (outcome: EngineRefusal): PaletteAddOutcome => {
-              pendingPlacement = null;
+            // an `invalid` refusal is a reason about this item (read as "Couldn't add X: <reason>"); the others say what's wrong
+            if ("ok" in plan)
               return fail(
-                `Couldn't add ${fresh.name}: ${outcome.message} Nothing was changed.`,
+                plan.code === "invalid"
+                  ? `Couldn't add ${called}: ${plan.message} Nothing was changed.`
+                  : plan.message,
               );
+            const group = `palette-${mine}-${++adds}`;
+            const { content } = get();
+            const pending =
+              request.at === null || plan.node === null
+                ? null
+                : {
+                    session: mine,
+                    tab: tab.id,
+                    before: new Set(
+                      content.status === "ready" && get().activeTab === tab.id
+                        ? content.projection.nodes.map((n) => n.id)
+                        : [],
+                    ),
+                    match: plan.node,
+                    at: request.at,
+                  };
+            pendingPlacement = pending;
+            if (plan.commands.length > 0) {
+              const applied = await applyGroup(
+                mine,
+                group,
+                plan.commands,
+                plan.label,
+              );
+              if (!applied.ok) {
+                pendingPlacement = null;
+                return fail(
+                  `Couldn't add ${plan.name}: ${applied.message} Nothing was changed.`,
+                );
+              }
+            }
+            // the node the add shows, found in the view the group ended with (the placement may have used it up)
+            const shown = get().content;
+            const nodeKey =
+              plan.node !== null && shown.status === "ready"
+                ? (plannedNode(
+                    {
+                      before: pending?.before ?? new Set(),
+                      match: plan.node,
+                    },
+                    shown.projection,
+                  ) ?? ("key" in plan.node ? plan.node.key : undefined))
+                : undefined;
+            if (nodeKey !== undefined) await get().select(nodeKey);
+            return {
+              ok: true,
+              name: plan.name,
+              path: plan.path,
+              node: nodeKey ?? null,
+              summary: plan.summary,
+              open: plan.open,
             };
-            const applied = await applyGroup(
-              mine,
-              group,
-              [
-                {
-                  kind:
-                    action.kind === "process"
-                      ? "createProcess"
-                      : "createWorkflow",
-                  name: fresh.name,
-                  caller: tab.path,
-                },
-                {
-                  kind: "addCall",
-                  target: { path: tab.path, workflow: tab.workflow },
-                  callee: fresh.name,
-                },
-              ],
-              label,
-            );
-            if (!applied.ok) return refused(applied);
-            await get().select(key);
-            return { ok: true, name: fresh.name, path: fresh.path, node: key };
           } finally {
+            pendingPlacement = null;
             addsPending--;
           }
         });
+      },
+
+      async includeCandidates(tab, kind, session) {
+        const mine = session ?? get().session;
+        const found = get().tabs.find((t) => t.id === tab);
+        const fail = (message: string): IncludeCandidatesOutcome => ({
+          ok: false,
+          message,
+        });
+        if (mine !== get().session || get().summary === null)
+          return fail(NO_PROJECT_ADD);
+        if (readOnly()) return fail(READ_ONLY_REFUSAL);
+        if (found === undefined || found.kind !== "workflow")
+          return fail(FILE_TAB_ADD);
+        const listed = await engine()
+          .includeCandidates({ caller: found.path, kind })
+          .catch((error: unknown) => refusal("internal", messageOf(error)));
+        return "ok" in listed
+          ? fail(listed.message)
+          : { ok: true, candidates: listed.candidates };
       },
 
       editDeclaration(request, session) {

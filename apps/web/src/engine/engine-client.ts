@@ -56,6 +56,8 @@ export function connectEngine(
     listFiles: () => race(remote.listFiles()),
     connectionTargets: (request) => race(remote.connectionTargets(request)),
     freshName: (request) => race(remote.freshName(request)),
+    paletteAddPlan: (request) => race(remote.paletteAddPlan(request)),
+    includeCandidates: (request) => race(remote.includeCandidates(request)),
     calleeWorkflow: (request) => race(remote.calleeWorkflow(request)),
     callPath: (ref) => race(remote.callPath(ref)),
     close: () => race(remote.close()),
