@@ -229,7 +229,6 @@ test("F-314 step 3 UX-15 AR-23: a plugin function from the palette adds its incl
   await expect(addStatus(page)).toHaveText(
     "Added plugin nf-schema@3.1.0 to nextflow.config.",
   );
-  await search(page).fill("");
   const row = panel(page)
     .locator(".plugin-groups")
     .getByRole("button", { name: "samplesheetToList" });
