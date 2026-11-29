@@ -693,3 +693,26 @@ cases:
       - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
     lint: { expect: ok, clean: true }
     run: { expect: ok }
+  - id: f315-copy-source
+    about: "The Hello world template with a factory (`greetings`), a map chain (`upper`), SAY_HELLO fed by the chain, and a code statement that reads both channels (`log.info` of a string with `${upper}` and `${greetings}`); the source of the F-315 copies. The projection makes the `log.info` line a code node; `selected = upper ?: greetings` is an alias with no node of its own."
+    spec: [F-315, UX-26]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow.mdx
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f315-paste-chain
+    about: The Hello world template after `greetings`, its map chain and SAY_HELLO from f315-copy-source are pasted into it; `greetings` becomes `greetings_2`, SAY_HELLO is included as SAY_HELLO_2 and its unread result is written as a bare call.
+    spec: [F-315, UX-26, AR-21, AR-23, ADR-0039]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow.mdx
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/module.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f315-paste-code
+    about: f315-paste-chain after the code node `log.info` line of f315-copy-source is pasted at the end of `main`, its names resolving to the pasted `upper` and the original `greetings`.
+    spec: [F-315, UX-26, AR-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }

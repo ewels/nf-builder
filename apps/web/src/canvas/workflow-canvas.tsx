@@ -45,7 +45,7 @@ import {
   type ActionTarget,
   actionsFor,
   type CanvasActionState,
-  editReason,
+  nodeFacts,
 } from "./canvas-actions";
 import { NODE_TYPES } from "./canvas-nodes";
 import type { Placement, TabViewport } from "./canvas-store";
@@ -642,10 +642,10 @@ function CanvasInner({
             const node = projection.nodes.find((n) => n.id === id);
             return node === undefined
               ? undefined
-              : {
-                  opens: view.nodes.find((n) => n.id === id)?.opens === true,
-                  editReason: editReason(node),
-                };
+              : nodeFacts(
+                  node,
+                  view.nodes.find((n) => n.id === id)?.opens === true,
+                );
           },
           run: {
             edit: (id) => onOpenNode?.(id, nodeElement(id)),

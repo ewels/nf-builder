@@ -92,6 +92,7 @@ describe("F-310 engine clipboard", () => {
       connections: 1,
       labels: ["MAKE", "SIZE"],
       languageVersion: version,
+      widened: [],
     });
     await service.close();
     expect(await service.clipboard()).toEqual(summary);
@@ -395,5 +396,195 @@ describe("F-310 engine clipboard", () => {
     const r = refusal(await service.planPaste({ target: entry }));
     expect(r.code).toBe("invalid");
     expect(r.message).toContain("Nothing has been copied");
+  });
+});
+
+const helloWorldFiles = () =>
+  caseFiles("../../../packages/lang-2610/templates/hello-world");
+
+/** Copies the nodes of f315-copy-source named by `locals`, then closes the project. */
+async function copiedStatements(
+  service: EngineApi,
+  locals: string[],
+  files: Record<string, string> = caseFiles("f315-copy-source"),
+) {
+  const source = await open(service, files);
+  const ids = await Promise.all(locals.map((l) => source.id(l)));
+  const positions: Record<string, { x: number; y: number }> = {};
+  ids.forEach((id, i) => {
+    positions[id] = { x: 100 + i * 250, y: 50 + (i % 2) * 40 };
+  });
+  const { summary } = ok(
+    await service.copy({
+      path: "main.nf",
+      workflow: null,
+      nodes: ids,
+      positions,
+    }),
+  );
+  await service.close();
+  return summary;
+}
+
+describe("F-315 engine clipboard statements", () => {
+  it("F-315 step 1 AR-23: one paste is one undo step, equals oracle case f315-paste-chain byte for byte, and undo restores every byte", async () => {
+    const service = createEngineService();
+    const summary = await copiedStatements(service, [
+      "greetings",
+      "upper",
+      "greeting_file",
+    ]);
+    expect(summary).toMatchObject({ nodes: 3, connections: 2, widened: [] });
+    const target = await open(service, helloWorldFiles());
+    const before = target.snapshot();
+    const plan = ok(await service.planPaste({ target: entry }));
+    expect(plan.aliases.map((a) => [a.name, a.alias])).toEqual([
+      ["SAY_HELLO", "SAY_HELLO_2"],
+    ]);
+    expect(plan.renames).toEqual([{ from: "greetings", to: "greetings_2" }]);
+    const pasted = target.take(
+      ok(
+        await service.paste(
+          { target: entry, aliases: plan.aliases, at: null },
+          plan.revision,
+        ),
+      ) as Changed,
+    );
+    expect(target.snapshot()).toEqual(sorted(caseFiles("f315-paste-chain")));
+    expect(pasted.pasted).toEqual([
+      await target.id("greetings_2"),
+      await target.id("upper"),
+      await target.id("SAY_HELLO_2@1"),
+    ]);
+    expect(pasted.history).toMatchObject({
+      undo: "Paste 3 nodes",
+      undoCount: 1,
+    });
+    target.take(ok(await service.undo(target.revision)) as Changed);
+    expect(target.snapshot()).toEqual(before);
+    expect((await service.history()).undoCount).toBe(0);
+  });
+
+  it("F-315 step 2: the code node pastes into the pasted project (oracle case f315-paste-code byte for byte), and is refused in a blank one with nothing changed", async () => {
+    const service = createEngineService();
+    await copiedStatements(service, [":code@1"]);
+    const blank = await open(service, blankFiles());
+    const before = blank.snapshot();
+    const refused = refusal(await service.planPaste({ target: entry }));
+    expect(refused.message).toBe(
+      "Couldn't paste: `upper` and `greetings` aren't defined in the entry workflow. Nothing was changed.",
+    );
+    expect(
+      refusal(
+        await service.paste(
+          { target: entry, aliases: [], at: null },
+          blank.revision,
+        ),
+      ).message,
+    ).toContain("Nothing was changed.");
+    expect(blank.snapshot()).toEqual(before);
+    expect((await service.history()).undoCount).toBe(0);
+    const chain = await open(service, caseFiles("f315-paste-chain"));
+    const plan = ok(await service.planPaste({ target: entry }));
+    chain.take(
+      ok(
+        await service.paste(
+          { target: entry, aliases: plan.aliases, at: null },
+          plan.revision,
+        ),
+      ) as Changed,
+    );
+    expect(chain.snapshot()).toEqual(sorted(caseFiles("f315-paste-code")));
+  });
+
+  it("F-315 ADR-0060: a statement paste that would make a workflow call itself is refused in the plan, changes nothing and ends 'Nothing was changed.'", async () => {
+    const service = createEngineService();
+    const files = {
+      "main.nf":
+        "include { W } from './subworkflows/local/w/main.nf'\n\nworkflow {\n    ch = channel.of(1)\n    out = W(ch)\n}\n",
+      "subworkflows/local/w/main.nf":
+        "workflow W {\n    take:\n    x\n\n    main:\n    println('w')\n}\n",
+    };
+    const source = await open(service, files);
+    ok(
+      await service.copy({
+        path: "main.nf",
+        workflow: null,
+        nodes: [await source.id("ch"), await source.id("out")],
+        positions: {},
+      }),
+    );
+    // W can't call itself
+    const target = { path: "subworkflows/local/w/main.nf", workflow: "W" };
+    const before = source.snapshot();
+    const r = refusal(await service.planPaste({ target }));
+    expect(r.message).toMatch(/^Couldn't paste: .*Nothing was changed\.$/);
+    expect(
+      refusal(
+        await service.paste({ target, aliases: [], at: null }, source.revision),
+      ).message,
+    ).toMatch(/Nothing was changed\.$/);
+    for (const [path, text] of Object.entries(before))
+      expect(await service.readFile(path)).toBe(text);
+    expect((await service.history()).undoCount).toBe(0);
+  });
+
+  it("F-315 ADR-0060 AR-23: a statement paste refused after CreateFile and AddInclude ran is discarded: no undo step, every byte restored", async () => {
+    const service = createEngineService();
+    await copiedStatements(service, ["greeting_file"]);
+    // the include can't be written into a script with statements outside its workflow blocks
+    const files = {
+      "main.nf": "nextflow.enable.types = true\n\nworkflow {\n}\n",
+      "sub.nf":
+        "println 'loaded'\n\nworkflow W {\n    take:\n    x\n\n    main:\n    println('w')\n}\n",
+    };
+    const target = await open(service, files);
+    const before = target.snapshot();
+    const where = { path: "sub.nf", workflow: "W" };
+    const plan = ok(await service.planPaste({ target: where }));
+    const r = refusal(
+      await service.paste(
+        { target: where, aliases: plan.aliases, at: null },
+        plan.revision,
+      ),
+    );
+    expect(r.message).toContain("statements outside a workflow block");
+    expect(r.message).toMatch(/^Couldn't paste: .*Nothing was changed\.$/);
+    for (const [path, text] of Object.entries(before))
+      expect(await service.readFile(path)).toBe(text);
+    expect(
+      await service.readFile("modules/local/say_hello/main.nf"),
+    ).toBeNull();
+    expect(await service.history()).toEqual({
+      undo: null,
+      redo: null,
+      undoCount: 0,
+      redoCount: 0,
+    });
+  });
+
+  it("F-315 ADR-0052: pasted factory, chain and call get positions from `at` plus offsets", async () => {
+    const service = createEngineService();
+    await copiedStatements(service, ["greetings", "upper", "greeting_file"]);
+    const target = await open(service, helloWorldFiles());
+    const plan = ok(await service.planPaste({ target: entry }));
+    const pasted = target.take(
+      ok(
+        await service.paste(
+          { target: entry, aliases: plan.aliases, at: { x: 1000, y: 500 } },
+          plan.revision,
+        ),
+      ) as Changed,
+    );
+    const sidecar = pasted.files.find(
+      (f) => f.path === ".nf-builder/layout.json",
+    );
+    const parsed = parseLayout(sidecar?.text ?? "");
+    if (!parsed.ok) throw new Error("layout unreadable");
+    const [a, b, c] = pasted.pasted as readonly string[];
+    // offsets 0, 250 and 500 across, and 0, 40 and 0 down: the centre of the box lands on `at`
+    expect(parsed.document.nodes[a as string]).toEqual({ x: 750, y: 480 });
+    expect(parsed.document.nodes[b as string]).toEqual({ x: 1000, y: 520 });
+    expect(parsed.document.nodes[c as string]).toEqual({ x: 1250, y: 480 });
   });
 });
