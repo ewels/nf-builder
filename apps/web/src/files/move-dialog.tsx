@@ -1,7 +1,14 @@
 // The Move to dialog of the Files view (F-313, UX-16): a list of the project's folders, checked against the engine's
 // path rules, with a refusal from the engine shown inline. A native modal <dialog> with native controls only (QA-10, QA-11).
 import { folderOf } from "@nf-builder/engine";
-import { type FormEvent, type JSX, useId, useState } from "react";
+import {
+  type FormEvent,
+  type JSX,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useModal } from "../project/project-dialogs";
 
 const fileName = (path: string): string =>
@@ -27,6 +34,8 @@ export function MoveDialog({
   const modal = useModal(onClose);
   const titleId = useId();
   const problemId = useId();
+  const select = useRef<HTMLSelectElement>(null);
+  useEffect(() => select.current?.focus(), []);
   const current = folderOf(path);
   // a folder can't move into itself or below
   const options = ["", ...folders].filter(
@@ -60,7 +69,7 @@ export function MoveDialog({
           <span>Move to</span>
           <select
             value={folder}
-            autoFocus
+            ref={select}
             aria-describedby={problem === null ? undefined : problemId}
             aria-invalid={problem !== null}
             onChange={(event) => {
