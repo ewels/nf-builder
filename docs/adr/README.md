@@ -75,4 +75,5 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0069](0069-popup-code-tab.md) | Edit a declaration's code in the popup with a declaration-only model, ReplaceDeclaration, and the code as the truth once edited | Accepted (agent) |
 | [0070](0070-factory-inputs-and-closure-reads.md) | Give channel factories inputs for the graph values their arguments read, and wire closure reads of `params` | Accepted (agent) |
 | [0071](0071-mvp-feedback.md) | Apply the MVP feedback with value modes, set-only config options, a search-only registry, toasts, tooltips, a context menu and a welcome screen | Accepted (agent) |
+| [0072](0072-doc-comments.md) | Edit doc comments as per-row descriptions, rewrite them in tag style, keep tags in step on renames, and check them against nf-docs | Accepted (agent) |
 | [0073](0073-hover-help.md) | Resolve hover help in the engine worker and register one hover provider for every Nextflow editor | Accepted (agent) |
