@@ -20,6 +20,7 @@ export function FileTree({
   dropTarget = null,
   onSelect,
   onActivate,
+  onContextMenu,
   onKeyDown,
 }: {
   readonly rows: readonly FileTreeRow[];
@@ -28,6 +29,11 @@ export function FileTree({
   readonly dropTarget?: string | null;
   readonly onSelect: (path: string) => void;
   readonly onActivate: (row: FileTreeRow) => void;
+  /** A right click on a row, at the pointer's position (F-313). */
+  readonly onContextMenu?: (
+    row: FileTreeRow,
+    at: { readonly x: number; readonly y: number },
+  ) => void;
   readonly onKeyDown?: (
     event: KeyboardEvent<HTMLUListElement>,
     focused: string | null,
@@ -70,6 +76,11 @@ export function FileTree({
             if (event.target === event.currentTarget) onSelect(row.path);
           }}
           onClick={() => onActivate(row)}
+          onContextMenu={(event) => {
+            if (onContextMenu === undefined) return;
+            event.preventDefault();
+            onContextMenu(row, { x: event.clientX, y: event.clientY });
+          }}
         >
           <span className="file-chevron">
             {row.kind === "folder" ? (

@@ -152,6 +152,7 @@ export {
   newFolderProblem,
   newPathProblem,
   projectTreeOf,
+  protectedPathReason,
   readOnlyReason,
 } from "./files/paths";
 export {

@@ -9,6 +9,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { createCanvasStore } from "../src/canvas/canvas-store";
 import { createFilesStore } from "../src/files/files-store";
+import { clearToasts, toastStore } from "../src/ui/toast-store";
 
 const range = {
   start: 0,
@@ -323,5 +324,97 @@ describe("F-210 files store", () => {
       await t.files.getState().createFile("b.txt", { folder: "", session: -1 }),
     ).toBe("The project changed.");
     expect(t.calls).toHaveLength(before);
+  });
+});
+
+describe("F-313 files store rename, move and remove", () => {
+  const ok = (revision = 2) => ({
+    ok: true,
+    revision,
+    workflows: [entry],
+    files: [{ path: "x", text: "" }],
+    history: EMPTY_HISTORY,
+  });
+  const ready = async () => {
+    clearToasts();
+    const t = setup();
+    t.files.getState().setVisible(true);
+    await t.show();
+    await tick();
+    await t.reply();
+    const at = { folder: "", session: t.canvas.getState().session };
+    return { t, at };
+  };
+  const toasts = () => toastStore.getState().toasts;
+
+  it("F-313: rename, move and remove apply one command each, reveal the result and toast with Undo", async () => {
+    const { t, at } = await ready();
+    t.setOutcome(ok);
+    const s = () => t.files.getState();
+    expect(
+      await s().rename("modules/local/a/main.nf", "hello.nf", at),
+    ).toBeNull();
+    expect(t.calls[0]).toBe(
+      '{"kind":"moveFile","path":"modules/local/a/main.nf","newPath":"modules/local/a/hello.nf"} null',
+    );
+    expect(s().selected).toBe("modules/local/a/hello.nf");
+    expect(s().expanded.has("modules/local/a")).toBe(true);
+    expect(toasts().at(-1)?.text).toBe(
+      "Renamed modules/local/a/main.nf to hello.nf.",
+    );
+    expect(toasts().at(-1)?.action?.label).toBe("Undo");
+
+    expect(await s().move("README.md", "docs", at)).toBeNull();
+    expect(t.calls[1]).toBe(
+      '{"kind":"moveFile","path":"README.md","newPath":"docs/README.md"} null',
+    );
+    expect(s().selected).toBe("docs/README.md");
+    expect(toasts().at(-1)?.text).toBe("Moved README.md to docs/.");
+    expect(await s().move("docs/README.md", "", at)).toBeNull();
+    expect(t.calls[2]).toContain('"newPath":"README.md"');
+    expect(toasts().at(-1)?.text).toBe(
+      "Moved docs/README.md to the top of the project.",
+    );
+
+    expect(await s().remove("modules/local/a", at)).toBeNull();
+    expect(t.calls[3]).toBe(
+      '{"kind":"deleteFile","path":"modules/local/a"} null',
+    );
+    // the parent is revealed and selected, the folder gone
+    expect(s().selected).toBe("modules/local");
+    expect(toasts().at(-1)?.text).toBe("Deleted modules/local/a.");
+    expect(toasts().at(-1)?.action?.label).toBe("Undo");
+  });
+
+  it("F-313: a refusal returns its message and toasts an error; a name with / is refused without an engine call", async () => {
+    const { t, at } = await ready();
+    expect(await t.files.getState().rename("README.md", "b.md", at)).toBe(
+      "No.",
+    );
+    expect(toasts().at(-1)).toMatchObject({ text: "No.", tone: "error" });
+    const before = t.calls.length;
+    expect(
+      await t.files.getState().rename("README.md", "x/b.md", at),
+    ).toContain("can't contain /");
+    expect(t.calls).toHaveLength(before);
+  });
+
+  it("F-313 ADR-0056: read-only refuses with no engine call", async () => {
+    clearToasts();
+    const t = setup(true);
+    t.files.getState().setVisible(true);
+    await t.show();
+    await tick();
+    await t.reply();
+    const at = { folder: "", session: t.canvas.getState().session };
+    const message = "Editing needs a larger screen or a wider window.";
+    expect(await t.files.getState().rename("README.md", "b.md", at)).toBe(
+      message,
+    );
+    expect(await t.files.getState().move("README.md", "docs", at)).toBe(
+      message,
+    );
+    expect(await t.files.getState().remove("README.md", at)).toBe(message);
+    expect(t.calls).toEqual([]);
   });
 });

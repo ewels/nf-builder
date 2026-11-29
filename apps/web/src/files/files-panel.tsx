@@ -22,9 +22,12 @@ import { getEngine } from "../engine/engine-client";
 import { useProjects } from "../project/project-store";
 import { isReadOnly } from "../read-only/read-only-store";
 import { GlyphIcon } from "../shell/icons";
+import { ContextMenu } from "../ui/context-menu";
+import { toast } from "../ui/toast-store";
 import { type AddFilesState, createAddFiles } from "./add-files";
 import { AddFilesDialog } from "./add-files-dialog";
 import { dropKind, isFileDrag } from "./drop";
+import { fileActionsFor } from "./file-actions";
 import { FileTree } from "./file-tree";
 import {
   type FilesNotice,
@@ -32,7 +35,8 @@ import {
   filesStore,
   useFiles,
 } from "./files-store";
-import { NewPathDialog } from "./new-path-dialog";
+import { MoveDialog } from "./move-dialog";
+import { NewPathDialog, PathNameDialog } from "./new-path-dialog";
 import { type TypeAhead, treeKey } from "./tree-keys";
 import "./files.css";
 
@@ -45,6 +49,9 @@ const NAV_KEYS = new Set([
   "End",
   "Enter",
 ]);
+
+const baseName = (path: string): string =>
+  path.slice(path.lastIndexOf("/") + 1);
 
 const DROP_HINT = "Drop files or a .zip here to add them to the project.";
 const MANAGED_TARGET =
@@ -64,6 +71,7 @@ export function FilesPanelView({
   onFiles,
   onSelect,
   onActivate,
+  onContextMenu,
   onOpenConfig,
   onKeyDown,
   dialogs,
@@ -81,6 +89,10 @@ export function FilesPanelView({
   readonly onFiles?: (files: readonly File[]) => void;
   readonly onSelect: (path: string) => void;
   readonly onActivate: (row: FileTreeRow) => void;
+  readonly onContextMenu?: (
+    row: FileTreeRow,
+    at: { readonly x: number; readonly y: number },
+  ) => void;
   /** Opens the root nextflow.config; given only when that file exists (F-318). */
   readonly onOpenConfig?: () => void;
   readonly onKeyDown?: (
@@ -176,6 +188,7 @@ export function FilesPanelView({
             dropTarget={dropTarget === "" ? null : dropTarget}
             onSelect={onSelect}
             onActivate={onActivate}
+            onContextMenu={onContextMenu}
             onKeyDown={onKeyDown}
           />
         </>
@@ -216,6 +229,18 @@ export function FilesPanel(): JSX.Element {
     kind: "file" | "folder";
     folder: string;
     session: number;
+  } | null>(null);
+  const [renaming, setRenaming] = useState<{
+    path: string;
+    session: number;
+  } | null>(null);
+  const [moving, setMoving] = useState<{
+    path: string;
+    session: number;
+  } | null>(null);
+  const [menu, setMenu] = useState<{
+    row: FileTreeRow;
+    at: { x: number; y: number };
   } | null>(null);
   const [adding, setAdding] = useState<AddFilesState>({ status: "idle" });
   const add = useRef<ReturnType<typeof createAddFiles>>(undefined);
@@ -263,6 +288,28 @@ export function FilesPanel(): JSX.Element {
     if (next !== undefined) focusRow(next);
   }, [rows]);
 
+  const rowOf = (path: string) => rows.find((r) => r.path === path);
+  const rowActions = (row: FileTreeRow) =>
+    fileActionsFor(row, {
+      readOnly: isReadOnly(),
+      registry,
+      run: {
+        rename: (path) => setRenaming({ path, session }),
+        move: (path) => setMoving({ path, session }),
+        remove: (path) =>
+          void filesStore.getState().remove(path, { folder: "", session }),
+      },
+    });
+  /** Runs the action `id` on a row's behalf, as its key does; a disabled one says why in a toast. */
+  const runAction = (id: string, path: string) => {
+    const row = rowOf(path);
+    const item = row && rowActions(row).find((a) => a.id === id);
+    if (item === undefined) return;
+    if (item.disabled)
+      toast({ text: item.disabled, tone: "error", key: "files-change" });
+    else item.run();
+  };
+
   const onKeyDown = (
     event: KeyboardEvent<HTMLUListElement>,
     focused: string | null,
@@ -297,6 +344,23 @@ export function FilesPanel(): JSX.Element {
       case "open":
         void store.open(action.path);
         break;
+      case "rename":
+        runAction("rename", action.path);
+        break;
+      case "delete":
+        runAction("delete", action.path);
+        break;
+      case "menu": {
+        const row = rowOf(action.path);
+        const box = host.current
+          ?.querySelector<HTMLElement>(
+            `[data-path="${CSS.escape(action.path)}"]`,
+          )
+          ?.getBoundingClientRect();
+        if (row !== undefined && box !== undefined)
+          setMenu({ row, at: { x: box.left + 8, y: box.bottom } });
+        break;
+      }
     }
   };
 
@@ -383,9 +447,68 @@ export function FilesPanel(): JSX.Element {
             ? () => void openFile("nextflow.config")
             : undefined
         }
+        onContextMenu={(row, at) => {
+          if (isReadOnly()) return;
+          filesStore.getState().select(row.path);
+          setMenu({ row, at });
+        }}
         onKeyDown={onKeyDown}
         dialogs={
           <>
+            {menu === null || rowActions(menu.row).length === 0 ? null : (
+              <ContextMenu
+                items={rowActions(menu.row)}
+                label={`Actions for ${menu.row.name}`}
+                at={menu.at}
+                fallbackFocus={() =>
+                  host.current?.querySelector<HTMLElement>("[role=treeitem]") ??
+                  null
+                }
+                onClose={() => setMenu(null)}
+              />
+            )}
+            {renaming === null ? null : (
+              <PathNameDialog
+                title={`Rename ${baseName(renaming.path)}`}
+                help="Only the name changes; use Move to… for another folder."
+                initial={baseName(renaming.path)}
+                submitLabel="Rename"
+                check={(name) =>
+                  name.includes("/")
+                    ? "A name can't contain /. Use Move to… to change the folder."
+                    : newPathProblem(
+                        joinFolder(folderOf(renaming.path), name),
+                        tree(),
+                      )
+                }
+                onSubmit={(name) =>
+                  filesStore.getState().rename(renaming.path, name, {
+                    folder: "",
+                    session: renaming.session,
+                  })
+                }
+                onClose={() => setRenaming(null)}
+              />
+            )}
+            {moving === null ? null : (
+              <MoveDialog
+                path={moving.path}
+                folders={[...folders].sort()}
+                check={(folder) =>
+                  newPathProblem(
+                    joinFolder(folder, baseName(moving.path)),
+                    tree(),
+                  )
+                }
+                onSubmit={(folder) =>
+                  filesStore.getState().move(moving.path, folder, {
+                    folder: "",
+                    session: moving.session,
+                  })
+                }
+                onClose={() => setMoving(null)}
+              />
+            )}
             {creating === null ? null : (
               <NewPathDialog
                 kind={creating.kind}
