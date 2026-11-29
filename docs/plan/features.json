@@ -1151,8 +1151,8 @@
         "Hold an output over a workflow call node: the tooltip says \"Drop to add take and connect\"; dropping adds a take with the output's name and type to that workflow and connects it at the call, and one undo restores every file byte for byte",
         "Hovering an existing input port connects as before with no tooltip; over a registry module node the drop is refused, pointing to Make a local copy; in read-only mode nothing is offered"
       ],
-      "passes": false,
-      "notes": "Added by the maintainer on 2026-11-28 after MVP testing (ADR 0071; `docs/plan/handoff/README.md`, \"Maintainer decisions, 2026-11-28\"). Needs its own ADR when built. Builds on F-302's connect drag (ADR 0064), F-303's `UpdateDeclaration` (ADR 0066) and F-307's `AddTake` (ADR 0068); the add and the connect are one undo group. A name already used by an input or take needs a rule (fresh suffix or refusal); decide it in the plan."
+      "passes": true,
+      "notes": "Added by the maintainer on 2026-11-28 after MVP testing (ADR 0071; `docs/plan/handoff/README.md`, \"Maintainer decisions, 2026-11-28\"). Needs its own ADR when built. Builds on F-302's connect drag (ADR 0064), F-303's `UpdateDeclaration` (ADR 0066) and F-307's `AddTake` (ADR 0068); the add and the connect are one undo group. A name already used by an input or take needs a rule (fresh suffix or refusal); decide it in the plan. Built (ADR 0077): a taken name takes a suffix (`greeting_file_2`); keyboard connection stays with F-701."
     },
     {
       "id": "F-321",
