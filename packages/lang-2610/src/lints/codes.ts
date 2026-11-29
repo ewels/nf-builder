@@ -318,4 +318,16 @@ export const CODES: readonly DiagnosticCode[] = [
     spec: ["LA-54"],
     origin: "ours",
   }),
+  code({
+    code: "undefined-name",
+    severity: "error",
+    spec: ["LA-55"],
+    origin: "lint",
+    upstream: [
+      `${NF_LANG}/script/control/ScriptResolveVisitor.java#L326`,
+      `${SCRIPT_SCOPE}#L347`,
+      `${SCRIPT_SCOPE}#L803`,
+    ],
+    lintPattern: /^`[^`]+` is not defined$/,
+  }),
 ];

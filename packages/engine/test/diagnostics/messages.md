@@ -164,3 +164,43 @@
 ## undocumented-param
 
 - Parameter `input` has no description in nextflow_schema.json -- add one to its entry there
+
+## undefined-name
+
+- `INC` is not defined -- check the spelling, or declare it with `def`
+- `INMISS` is not defined -- check the spelling, or declare it with `def`
+- `blockLocal` is not defined -- check the spelling, or declare it with `def`
+- `cl` is not defined -- check the spelling, or declare it with `def`
+- `e` is not defined -- check the spelling, or declare it with `def`
+- `fn` is not defined -- check the spelling, or declare it with `def`
+- `hidden` is not defined -- check the spelling, or declare it with `def`
+- `it` is not defined -- check the spelling, or declare it with `def`
+- `map` is not defined -- check the spelling, or declare it with `def`
+- `o3` is not defined -- check the spelling, or declare it with `def`
+- `q` is not defined -- check the spelling, or declare it with `def`
+- `x1` is not defined -- check the spelling, or declare it with `def`
+- `x` is not defined -- check the spelling, or declare it with `def`
+- `zd` is not defined -- check the spelling, or declare it with `def`
+- `zz10` is not defined -- check the spelling, or declare it with `def`
+- `zz11` is not defined -- check the spelling, or declare it with `def`
+- `zz12` is not defined -- check the spelling, or declare it with `def`
+- `zz13` is not defined -- check the spelling, or declare it with `def`
+- `zz14` is not defined -- check the spelling, or declare it with `def`
+- `zz15` is not defined -- check the spelling, or declare it with `def`
+- `zz16` is not defined -- check the spelling, or declare it with `def`
+- `zz18` is not defined -- check the spelling, or declare it with `def`
+- `zz19` is not defined -- check the spelling, or declare it with `def`
+- `zz1` is not defined -- check the spelling, or declare it with `def`
+- `zz21` is not defined -- check the spelling, or declare it with `def`
+- `zz22` is not defined -- check the spelling, or declare it with `def`
+- `zz23` is not defined -- check the spelling, or declare it with `def`
+- `zz24` is not defined -- check the spelling, or declare it with `def`
+- `zz25` is not defined -- check the spelling, or declare it with `def`
+- `zz2` is not defined -- check the spelling, or declare it with `def`
+- `zz3` is not defined -- check the spelling, or declare it with `def`
+- `zz4` is not defined -- check the spelling, or declare it with `def`
+- `zz5` is not defined -- check the spelling, or declare it with `def`
+- `zz6` is not defined -- check the spelling, or declare it with `def`
+- `zz7` is not defined -- check the spelling, or declare it with `def`
+- `zz8` is not defined -- check the spelling, or declare it with `def`
+- `zz9` is not defined -- check the spelling, or declare it with `def`
