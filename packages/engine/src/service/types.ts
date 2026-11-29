@@ -162,6 +162,8 @@ export interface Copied {
 export interface PastePlanned {
   readonly revision: number;
   readonly aliases: readonly PasteAlias[];
+  /** F-315: variables the paste assigns under a new name because the target uses theirs. */
+  readonly renames: readonly { readonly from: string; readonly to: string }[];
 }
 
 export interface PasteRequest {

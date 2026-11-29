@@ -207,6 +207,16 @@ export function planPaste(
   }
   if (fragment.statements.length === 0)
     return { aliases, nodes, includes, creates, statements: [], renames: [] };
+  // AddCall refuses a workflow that calls itself; AddStatements doesn't look at names, so the plan does
+  const selfCall = nodes.find((n) => {
+    const b = scope.get(n.bound);
+    return b?.kind === "declaration" && b.declaration === def;
+  });
+  if (selfCall)
+    throw invalid(
+      `Couldn't paste: ${selfCall.bound} can't be called here: a workflow can't call itself. Nothing was changed.`,
+      file.path,
+    );
   const { statements, renames } = planStatements(
     fragment,
     target,

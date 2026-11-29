@@ -76,6 +76,7 @@ import {
   type LayoutDocument,
   type LayoutStatus,
   type LayoutWrite,
+  type Point,
   parseLayout,
   RemovedPositions,
   trackedWorkflows,
@@ -659,7 +660,8 @@ export function createEngineService(
     startedChanging: () => void,
   ): Pasted | EngineRefusal => {
     const { target } = request;
-    const count = fragment.nodes.length;
+    const withStatements = fragment.statements.length > 0;
+    const count = summarise(fragment).nodes;
     pastes += 1;
     const options = {
       group: `paste-${pastes}`,
@@ -706,14 +708,26 @@ export function createEngineService(
     try {
       for (const command of [
         ...setupCommands(plan, target),
-        ...plan.nodes.map(
-          (n): EditCommand => ({ kind: "addCall", target, callee: n.bound }),
-        ),
+        ...(withStatements
+          ? [
+              {
+                kind: "addStatements",
+                target,
+                text: plan.statements.join("\n"),
+              } satisfies EditCommand,
+            ]
+          : plan.nodes.map(
+              (n): EditCommand => ({
+                kind: "addCall",
+                target,
+                callee: n.bound,
+              }),
+            )),
       ]) {
         const failed = step(command);
         if (failed) return rollback(failed);
       }
-      for (const edge of fragment.edges) {
+      for (const edge of withStatements ? [] : fragment.edges) {
         // ids change as connects name variables, so each edge reads them again
         const ids = idsNow();
         const from = ids.get(edge.from.node);
@@ -728,11 +742,30 @@ export function createEngineService(
         });
         if (failed) return rollback(failed);
       }
-      const ids = idsNow();
-      const pasted = fragment.nodes.map((n) => ids.get(n.source) as string);
+      // the pasted nodes and where each sits relative to the others, in the order they were copied
+      let pasted: string[];
+      let offsets: Point[];
+      if (withStatements) {
+        // the pasted statements are the last ones of the workflow
+        const now = (
+          projectionOf(open, target.path, target.workflow) as Projection
+        ).statements.slice(-fragment.statements.length);
+        const copied = fragment.statements;
+        if (
+          now.length !== copied.length ||
+          now.some((st, i) => st.nodes.length !== copied[i]?.nodes.length)
+        )
+          return rollback(refusal("internal", "A pasted node wasn't found."));
+        pasted = now.flatMap((st) => [...st.nodes]);
+        offsets = copied.flatMap((st) => st.nodes.map((n) => n.offset));
+      } else {
+        const ids = idsNow();
+        pasted = fragment.nodes.map((n) => ids.get(n.source) as string);
+        offsets = fragment.nodes.map((n) => n.offset);
+      }
       if (request.at !== null) {
-        const xs = fragment.nodes.map((n) => n.offset.x);
-        const ys = fragment.nodes.map((n) => n.offset.y);
+        const xs = offsets.map((o) => o.x);
+        const ys = offsets.map((o) => o.y);
         const x = request.at.x - (Math.max(...xs) + Math.min(...xs)) / 2;
         const y = request.at.y - (Math.max(...ys) + Math.min(...ys)) / 2;
         const sidecar = writeSidecar(
@@ -741,9 +774,12 @@ export function createEngineService(
             path: target.path,
             workflow: target.workflow,
             positions: Object.fromEntries(
-              fragment.nodes.map((n, i) => [
-                pasted[i] as string,
-                { x: x + n.offset.x, y: y + n.offset.y },
+              pasted.map((id, i) => [
+                id,
+                {
+                  x: x + (offsets[i] as Point).x,
+                  y: y + (offsets[i] as Point).y,
+                },
               ]),
             ),
             replace: false,
@@ -1362,7 +1398,11 @@ export function createEngineService(
         const planned = planFor(open, request.target);
         return "ok" in planned
           ? planned
-          : { revision, aliases: planned.plan.aliases };
+          : {
+              revision,
+              aliases: planned.plan.aliases,
+              renames: planned.plan.renames,
+            };
       }),
 
     paste: (request, given) =>
