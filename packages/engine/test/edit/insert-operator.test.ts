@@ -165,6 +165,23 @@ describe("F-308 InsertOperator", () => {
     expect(r.files[0]?.text).toContain("COUNT(greetings.shuffle())");
   });
 
+  it("F-308 UX-15: a plain value edge is refused with its reason", async () => {
+    const state = await stateFor({
+      "main.nf": source("    COUNT(params.greeting)\n").replace(
+        "\nworkflow",
+        "\nparams {\n    greeting: String = 'x'\n}\n\nworkflow",
+      ),
+    });
+    const edge = projection(state).edges.find(
+      (e) => e.type.dataflow === "plain",
+    );
+    expect(edge).toBeDefined();
+    const r = refused(state, insert(edge?.to as PortRef, "map"));
+    expect(r.message).toBe(
+      "map works on channels and values; this edge carries a plain value.",
+    );
+  });
+
   it("F-308 AR-23: undo restores every byte", async () => {
     const state = await stateFor({
       "main.nf": source(

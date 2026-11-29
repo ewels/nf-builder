@@ -1,4 +1,4 @@
-import { paletteAction } from "@nf-builder/engine";
+import { isOperatorKey } from "@nf-builder/engine";
 
 // What a palette drag carries (F-301, UX-15). A custom type, so the Files drop guard (F-210), which acts on drags with
 // `Files`, never takes it, and a file dragged over the canvas is never taken for a palette item.
@@ -9,15 +9,6 @@ export const PALETTE_MIME = "application/x-nf-builder-palette";
  * knows over an edge that an operator is coming (F-308, UX-15).
  */
 export const OPERATOR_MIME = "application/x-nf-builder-operator";
-
-/** Whether a palette key is a core or plugin operator. */
-export function isOperatorKey(key: string): boolean {
-  const action = paletteAction({ key });
-  return (
-    action?.kind === "operator" ||
-    (action?.kind === "plugin" && action.item === "operator")
-  );
-}
 
 export function writePaletteDrag(dt: DataTransfer, key: string): void {
   dt.setData(PALETTE_MIME, key);

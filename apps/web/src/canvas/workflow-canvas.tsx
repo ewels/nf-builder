@@ -3,6 +3,7 @@ import {
   type ConnectionTarget,
   canvasView,
   type EngineRefusal,
+  isOperatorKey,
   type PortDropResult,
   type PortRef,
   type Positions,
@@ -44,7 +45,6 @@ import { autoLayout, placedNodes, placeMissing } from "../layout/layout-flow";
 import {
   hasOperatorDrag,
   hasPaletteDrag,
-  isOperatorKey,
   readPaletteDrag,
 } from "../palette/palette-drag";
 import { ContextMenu } from "../ui/context-menu";
@@ -113,8 +113,8 @@ const READ_ONLY_ARIA_LABELS = {
 } as const;
 
 const FIT = { maxZoom: 1 } as const;
-/** How long after a chain is toggled the nodes being measured again don't refit the viewport (F-308). */
-const HOLD_FIT_MS = 1500;
+/** A toggled chain's nodes are measured again; if that never shows as a new initialisation, the skip lapses after this (F-308). */
+const SKIP_FIT_FALLBACK_MS = 2000;
 function ControlIcon({ d }: { readonly d: string }): JSX.Element {
   return (
     <svg
@@ -582,7 +582,8 @@ function CanvasInner({
   } = useReactFlow();
   const keepViewport = useRef(!refit);
   keepViewport.current = !refit;
-  const holdFitUntil = useRef(0);
+  // set by a chain toggle: the next time the nodes are initialised again is not a reason to refit (F-308)
+  const skipNextFit = useRef(false);
   // a tab that was left with its own pan or zoom comes back as it was, and its first fit is skipped (F-319, UX-27)
   // (React Flow measures the nodes again at mount, so "first" means: until the projection changes)
   const restored = useRef(viewport !== undefined);
@@ -601,11 +602,12 @@ function CanvasInner({
   useEffect(() => {
     if (!initialized) return;
     // a node dropped or added from the palette keeps the viewport where the user has it (F-301)
-    if (
-      keepViewport.current ||
-      restored.current ||
-      performance.now() < holdFitUntil.current
-    ) {
+    if (skipNextFit.current) {
+      skipNextFit.current = false;
+      setReady(true);
+      return;
+    }
+    if (keepViewport.current || restored.current) {
       setReady(true);
       return;
     }
@@ -680,8 +682,12 @@ function CanvasInner({
     event.preventDefault();
     setDropEdge(null);
     const at = screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    if (isOperatorKey(key)) onOperatorDrop(key, edgeUnder(event), at);
-    else onPaletteDrop(key, at);
+    // read-only has no palette to drop from: an operator that arrives anyway goes nowhere (ADR 0056)
+    if (isOperatorKey(key)) {
+      if (!readOnly) onOperatorDrop(key, edgeUnder(event), at);
+      return;
+    }
+    onPaletteDrop(key, at);
   };
   // Auto-layout moves nodes in place, so the viewport is fitted again once React Flow has them
   const fitNext = useRef(false);
@@ -737,7 +743,10 @@ function CanvasInner({
   };
   // expanding or collapsing a chain redraws it where it is: the viewport stays (F-308, UX-28)
   const toggleChain = (id: string) => {
-    holdFitUntil.current = performance.now() + HOLD_FIT_MS;
+    skipNextFit.current = true;
+    setTimeout(() => {
+      skipNextFit.current = false;
+    }, SKIP_FIT_FALLBACK_MS);
     onToggleChain(id);
   };
   const nodeElement = (id: string) =>

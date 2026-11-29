@@ -28,14 +28,16 @@ function state(over: Partial<CanvasActionState> = {}): CanvasActionState {
             opens: true,
             editReason: "Open a workflow from its node.",
             copyReason: null,
+            chain: null,
           }
         : id === "take"
           ? {
               opens: false,
               editReason: null,
               copyReason: "x can't be copied: takes belong to their workflow.",
+              chain: null,
             }
-          : { opens: false, editReason: null, copyReason: null },
+          : { opens: false, editReason: null, copyReason: null, chain: null },
     clipboardNodes: 0,
     run,
     ...over,
@@ -168,6 +170,7 @@ describe("F-319 canvas actions", () => {
         opens: false,
         editReason: "Params nodes have no Configure form yet.",
         copyReason: null,
+        chain: null,
       }),
     });
     const items = actionsFor({ kind: "node", id: "p" }, s);
@@ -185,7 +188,7 @@ describe("F-308 chain actions", () => {
         opens: false,
         editReason: null,
         copyReason: null,
-        chain: { expanded },
+        chain: expanded ? "expanded" : "collapsed",
       }),
     });
   const toggle = (s: CanvasActionState) =>
@@ -225,8 +228,8 @@ describe("F-308 chain actions", () => {
       label: ".map",
       steps: [],
     } as never as Parameters<typeof nodeFacts>[0];
-    expect(nodeFacts(node, false, true).chain).toEqual({ expanded: true });
-    expect(nodeFacts(node, false).chain).toEqual({ expanded: false });
+    expect(nodeFacts(node, false, true).chain).toBe("expanded");
+    expect(nodeFacts(node, false).chain).toBe("collapsed");
     const call = {
       ...base,
       id: "a",

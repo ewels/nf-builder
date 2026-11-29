@@ -92,7 +92,7 @@ describe("F-301 palette item row", () => {
     expect(props.onKeyPress).toBeUndefined();
   });
 
-  it("F-308 UX-15 QA-11: an operator row is addable like the others, and its drag also carries the operator type", () => {
+  it("F-308 UX-15 QA-11: an operator row is addable like the others: draggable and not aria-disabled", () => {
     const html = renderToStaticMarkup(
       <PaletteItemRow
         item={item("operator:map", "map")}

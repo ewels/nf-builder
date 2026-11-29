@@ -1,8 +1,8 @@
+import { isOperatorKey } from "@nf-builder/engine";
 import { describe, expect, it } from "vitest";
 import {
   hasOperatorDrag,
   hasPaletteDrag,
-  isOperatorKey,
   PALETTE_MIME,
   readPaletteDrag,
   writePaletteDrag,

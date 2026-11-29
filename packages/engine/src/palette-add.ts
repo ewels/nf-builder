@@ -261,6 +261,12 @@ function operatorPlan(
     );
   const commands: EditCommand[] = [];
   if (plugin !== null) {
+    // Nextflow doesn't support plugin operators with static typing (developing-plugins.mdx, Operators)
+    if (scriptOf(state, path)?.ast?.typesEnabled === true)
+      throw refuse(
+        `${name} is a plugin operator, and Nextflow doesn't support those in typed code (nextflow.enable.types). Use a function of the plugin instead.`,
+        path,
+      );
     const bound = state.model.lookup(path, name);
     const same =
       bound?.kind === "include" &&
@@ -287,7 +293,7 @@ function operatorPlan(
       ? null
       : { kind: "chain", notIn: projection.nodes.map((n) => n.id) },
     open: null,
-    summary: `Inserted ${name} into the edge to ${to.label}.`,
+    summary: `Inserted ${name} into the edge to ${to.label}.${plugin === null ? "" : ` It is written with no arguments: add the ones ${name} needs in the code.`}`,
   };
 }
 

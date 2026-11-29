@@ -17,7 +17,7 @@ interface NodeFacts {
   /** Why the node can't be copied; null when it can (F-315). */
   readonly copyReason: string | null;
   /** An operator chain, and whether it is drawn expanded; null for any other node (F-308, UX-28). */
-  readonly chain?: { readonly expanded: boolean } | null;
+  readonly chain: "expanded" | "collapsed" | null;
 }
 
 interface CanvasActionHandlers {
@@ -64,7 +64,7 @@ export function nodeFacts(
     opens,
     editReason: editReason(node),
     copyReason: copyReason(node),
-    chain: node.kind === "chain" ? { expanded } : null,
+    chain: node.kind === "chain" ? (expanded ? "expanded" : "collapsed") : null,
   };
 }
 
@@ -118,7 +118,8 @@ export function actionsFor(
       : [
           {
             id: "toggle-chain",
-            label: facts.chain.expanded ? "Collapse chain" : "Expand chain",
+            label:
+              facts.chain === "expanded" ? "Collapse chain" : "Expand chain",
             run: () => run.toggleChain(target.id),
           },
         ];

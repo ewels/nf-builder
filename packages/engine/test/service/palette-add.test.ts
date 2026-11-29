@@ -402,27 +402,45 @@ describe("F-308 operator plans", () => {
     expect(joined.node).toBeNull();
   });
 
-  it("F-308 UX-15: a plugin operator includes its name from the plugin first, once", async () => {
-    const p = await open([FLOW]);
+  const LEGACY = {
+    path: "legacy-flow.nf",
+    text: "process P {\n    input:\n    path x\n\n    output:\n    path 'o'\n\n    script:\n    \"touch o\"\n}\n\nworkflow {\n    ch = channel.fromPath('*.txt')\n    P(ch)\n}\n",
+  };
+  const legacy = { path: "legacy-flow.nf", workflow: null };
+  const toP = { node: "legacy-flow.nf#/P@1", port: "x" };
+
+  it("F-308 UX-15 IO-33: a plugin operator includes its name from the plugin first, once, and says it takes no arguments yet", async () => {
+    const p = await open([LEGACY]);
     const plan = await p.plan({
       item: "plugin:nf-example:operator:shuffle",
-      target: flow,
-      edge: toCount,
+      target: legacy,
+      edge: toP,
     });
     expect(plan.commands.map((c) => c.kind)).toEqual([
       "addInclude",
       "insertOperator",
     ]);
+    expect(plan.summary).toMatch(/with no arguments/);
     await p.applyPlan(plan);
-    const text = p.snapshot()["flow.nf"] as string;
+    const text = p.snapshot()["legacy-flow.nf"] as string;
     expect(text).toContain("include { shuffle } from 'plugin/nf-example'");
-    expect(text).toContain("COUNT(greetings.shuffle())");
+    expect(text).toContain("P(ch.shuffle())");
     const again = await p.plan({
       item: "plugin:nf-example:operator:shuffle",
-      target: flow,
-      edge: toChain,
+      target: legacy,
+      edge: toP,
     });
     expect(again.commands.map((c) => c.kind)).toEqual(["insertOperator"]);
+  });
+
+  it("F-308 IO-33: a plugin operator is refused in typed code, where Nextflow doesn't support it", async () => {
+    const p = await open([FLOW]);
+    const r = await p.refused({
+      item: "plugin:nf-example:operator:shuffle",
+      target: flow,
+      edge: toCount,
+    });
+    expect(r.message).toMatch(/typed/);
   });
 
   it("F-308: an operator with no edge is refused with the reason", async () => {

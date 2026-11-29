@@ -18,6 +18,7 @@ import {
   type HistoryStatus,
   type IncludeCandidate,
   type IncludeChoice,
+  isOperatorKey,
   languageOf,
   type NodeDetails,
   type OpenRequest,
@@ -843,7 +844,20 @@ export function createCanvasStore(
         // the node an add from the palette shows gets its place in the same update as the projection, so it is never
         // drawn unplaced and the layout never moves it (ADR 0052); its view never refits, as the add is pending
         const placed = placement(tab, content);
+        // a chain's key changes when its first operator does: expanded state for a node that isn't here is dropped, so
+        // it can't reopen an unrelated chain later (F-308)
+        const ids = new Set(content.projection.nodes.map((n) => n.id));
+        const open = get().expandedChains.get(tab.id);
+        let expandedChains = get().expandedChains;
+        if (open !== undefined && [...open].some((id) => !ids.has(id))) {
+          const kept = new Set([...open].filter((id) => ids.has(id)));
+          const pruned = new Map(expandedChains);
+          if (kept.size === 0) pruned.delete(tab.id);
+          else pruned.set(tab.id, kept);
+          expandedChains = pruned;
+        }
         set({
+          expandedChains,
           content:
             placed === null
               ? content
@@ -933,9 +947,11 @@ export function createCanvasStore(
       const tab = tabs.find((t) => t.id === activeTab);
       if (tab === undefined || content.status !== "ready") return;
       const mine = ++selection;
+      // a node and an edge are never selected together (UX-26, F-308)
       set({
         selected: id,
         selection: [id],
+        selectedEdge: null,
         details: { status: "loading", node: id },
       });
       const unavailable = (message: string): DetailsContent => ({
@@ -1808,7 +1824,12 @@ export function createCanvasStore(
           return;
         }
         selection++;
-        set({ selected: null, selection: unique, details: IDLE });
+        set({
+          selected: null,
+          selection: unique,
+          selectedEdge: null,
+          details: IDLE,
+        });
       },
 
       async deleteSelection(session) {
@@ -2001,10 +2022,7 @@ export function createCanvasStore(
           return Promise.resolve(fail(FILE_TAB_ADD));
         if (action === null) return Promise.resolve(fail(NO_ACTION_ADD));
         // an operator needs an edge to go into (F-308); a drop on the pane or a key with none selected says so
-        const operator =
-          action.kind === "operator" ||
-          (action.kind === "plugin" && action.item === "operator");
-        if (operator && request.edge === undefined)
+        if (isOperatorKey(request.item) && request.edge === undefined)
           return Promise.resolve(fail(OPERATOR_NEEDS_EDGE));
         const called = request.label ?? request.item;
         addsPending++;
@@ -2108,23 +2126,27 @@ export function createCanvasStore(
           content.status === "ready" && activeTab === request.tab
             ? content.projection.edges.find((e) => e.id === request.edge)
             : undefined;
-        const outcome = await get().addFromPalette(
+        // whatever happens, the user has acted on an edge: none stays selected (UX-26)
+        set({ selectedEdge: null });
+        if (edge === undefined) {
+          const mine = session ?? get().session;
+          if (mine !== get().session || get().summary === null)
+            return { ok: false, message: NO_PROJECT_ADD };
+          return {
+            ok: false,
+            message: readOnly() ? READ_ONLY_REFUSAL : EDGE_GONE,
+          };
+        }
+        return get().addFromPalette(
           {
             item: request.item,
             tab: request.tab,
             at: request.at,
             ...(request.label === undefined ? {} : { label: request.label }),
-            ...(edge === undefined ? {} : { edge: edge.to }),
+            edge: edge.to,
           },
           session,
         );
-        if (!outcome.ok)
-          return outcome.message === OPERATOR_NEEDS_EDGE
-            ? { ok: false, message: EDGE_GONE }
-            : outcome;
-        // the edge the operator went into is gone: it is now two
-        if (get().selectedEdge === request.edge) set({ selectedEdge: null });
-        return outcome;
       },
 
       selectEdge(id) {

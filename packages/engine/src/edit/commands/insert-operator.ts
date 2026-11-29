@@ -1,13 +1,11 @@
 // InsertOperator (F-308, UX-15, AR-21, ADR 0008): the argument an input port reads, `E`, becomes `E.<operator><text>`, so
 // an edge into a chain's receiver prepends and an edge out of an inline chain appends, and a chain stays one node.
-import {
-  type Expression,
-  type InsertOperator,
-  type MethodCall,
-  NO_RANGE,
-  type Parenthesized,
-  type ScriptSourceFile,
-  type TextPatch,
+import type {
+  Expression,
+  InsertOperator,
+  MethodCall,
+  ScriptSourceFile,
+  TextPatch,
 } from "@nf-builder/lang-core";
 import type { EditState } from "../apply";
 import { findByRange, replaceNode } from "../nodes";
@@ -17,18 +15,6 @@ import { locateWorkflow, portOf } from "../workflow";
 import { parseStatements } from "./add-statements";
 
 const OPERAND = "operand_";
-
-/** Kinds that need parentheses before `.name` is appended. */
-const NEEDS_PARENS = new Set([
-  "Unary",
-  "Binary",
-  "Cast",
-  "TypeTest",
-  "Ternary",
-  "Elvis",
-  "Number",
-  "Closure",
-]);
 
 /** The text after `.<operator>` in the palette; null for a name it doesn't list. */
 function paletteInsert(state: EditState, operator: string): string | null {
@@ -56,10 +42,6 @@ function pluginOperator(
   );
 }
 
-function parenthesised(expression: Expression): Parenthesized {
-  return { kind: "Parenthesized", expression, range: NO_RANGE };
-}
-
 /** The operator call `.<operator><insert>` on `operand`, parsed under the file's feature flags. */
 function operatorCall(
   state: EditState,
@@ -84,10 +66,7 @@ function operatorCall(
     call.receiver.name !== OPERAND
   )
     throw refuse("its text must be the arguments of one call");
-  return {
-    ...call,
-    receiver: NEEDS_PARENS.has(operand.kind) ? parenthesised(operand) : operand,
-  };
+  return { ...call, receiver: operand };
 }
 
 /** Inserts `command.operator` into the edge that feeds the input port `command.to` (F-308). */
@@ -121,14 +100,6 @@ export function insertOperator(
     );
   if (edges.length === 0)
     throw refuse(`nothing is connected to ${port.label} of ${node.label}.`);
-  const byName = `${node.label} is fed by name, so there is no expression to add it to. Change it in the code.`;
-  if (port.argument === null)
-    throw refuse(
-      node.kind === "emit" || node.kind === "output"
-        ? byName
-        : `${node.label} reads ${port.label} some other way than as an argument (a pipe, for example). Change it in the code.`,
-    );
-
   // a catalogue operator has to exist for what the edge carries (a plugin's operator is not checked)
   if (!plugin) {
     for (const { type } of edges) {
@@ -159,14 +130,12 @@ export function insertOperator(
     }
   }
 
-  const old = findByRange(def, port.argument);
-  if (!old && (node.kind === "emit" || node.kind === "output"))
-    throw refuse(byName);
+  const old = port.argument === null ? null : findByRange(def, port.argument);
   if (!old)
-    throw new EditRefusal(
-      "internal",
-      "The argument to insert into was not found.",
-      file.path,
+    throw refuse(
+      node.kind === "emit" || node.kind === "output"
+        ? `${node.label} is fed by name, so there is no expression to add it to. Change it in the code.`
+        : `${node.label} reads ${port.label} some other way than as an argument (a pipe, for example). Change it in the code.`,
     );
   if (old.kind === "IncompleteExpression")
     throw refuse("the argument isn't finished. Fix it in the code.");

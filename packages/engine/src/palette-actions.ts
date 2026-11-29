@@ -68,3 +68,12 @@ export function paletteAction(
 /** Whether the item asks the user to pick a source before it is added (F-314). */
 export const needsPicker = (action: PaletteAction): boolean =>
   action.kind === "include" || action.kind === "include-pipeline";
+
+/** Whether the palette key is an operator, a core one or a plugin's: it is inserted into an edge (F-308). */
+export function isOperatorKey(key: string): boolean {
+  const action = paletteAction({ key });
+  return (
+    action?.kind === "operator" ||
+    (action?.kind === "plugin" && action.item === "operator")
+  );
+}

@@ -3101,4 +3101,85 @@ describe("F-308 operator chains in the store", () => {
     await store.getState().open(request);
     expect(store.getState().expandedChains.size).toBe(0);
   });
+
+  it("F-308 UX-26: selecting a node clears the selected edge, so a node and an edge are never selected together", async () => {
+    const { engine } = inserting();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    store.getState().selectEdge(EDGE);
+    await store.getState().select("main.nf#/A@1");
+    expect(store.getState().selectedEdge).toBeNull();
+    store.getState().selectEdge(EDGE);
+    await store.getState().selectNodes(["main.nf#/A@1", "main.nf#/B@1"]);
+    expect(store.getState().selectedEdge).toBeNull();
+    // clearing the node selection leaves an edge chosen after it alone
+    store.getState().selectEdge(EDGE);
+    await store.getState().select(null);
+    expect(store.getState().selectedEdge).toBe(EDGE);
+  });
+
+  it("F-308 UX-26 UX-15: an edge selected, then an add from the palette that selects its new node, leaves no edge selected", async () => {
+    const { engine } = inserting();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    store.getState().selectEdge(EDGE);
+    const out = await store
+      .getState()
+      .addFromPalette({ item: "process", tab: "main.nf#", at });
+    expect(out).toMatchObject({ ok: true, node: "main.nf#/.filter@1" });
+    expect(store.getState().selected).toBe("main.nf#/.filter@1");
+    expect(store.getState().selectedEdge).toBeNull();
+  });
+
+  it("F-308 UX-26 UX-15: an edge selected, then an operator dropped on a different edge, leaves no edge selected, and so does a refused insert", async () => {
+    const { engine } = inserting();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    store.getState().selectEdge("some other edge");
+    await store.getState().insertOperator({
+      item: "operator:filter",
+      tab: "main.nf#",
+      edge: EDGE,
+      at,
+    });
+    expect(store.getState().selectedEdge).toBeNull();
+    store.getState().selectEdge("some other edge");
+    const gone = await store.getState().insertOperator({
+      item: "operator:filter",
+      tab: "main.nf#",
+      edge: "nope",
+      at,
+    });
+    expect(gone).toEqual({
+      ok: false,
+      message: "That edge isn't on the canvas any more.",
+    });
+    expect(store.getState().selectedEdge).toBeNull();
+  });
+
+  it("F-308 UX-28: a new projection drops expanded chains whose node is no longer there", async () => {
+    const { engine } = inserting();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    store.getState().toggleChain("main.nf#/.map@1");
+    store.getState().toggleChain("main.nf#/A@1");
+    await store.getState().selectTab("main.nf#");
+    expect([
+      ...(store.getState().expandedChains.get("main.nf#") ?? []),
+    ]).toEqual(["main.nf#/A@1"]);
+    store.getState().toggleChain("main.nf#/A@1");
+    store.getState().toggleChain("main.nf#/.map@1");
+    await store.getState().selectTab("main.nf#");
+    expect(store.getState().expandedChains.has("main.nf#")).toBe(false);
+  });
+
+  it("F-308 UX-26: showing another tab clears the selected edge", async () => {
+    const two = [ref("main.nf", null), ref("lib.nf", "LIB")];
+    const store = createCanvasStore(() => fake(two).engine);
+    await store.getState().open(request);
+    store.getState().selectEdge(EDGE);
+    await store.getState().openWorkflow("lib.nf", "LIB");
+    expect(store.getState().activeTab).toBe("lib.nf#LIB");
+    expect(store.getState().selectedEdge).toBeNull();
+  });
 });

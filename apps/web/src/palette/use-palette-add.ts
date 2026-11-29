@@ -2,6 +2,7 @@
 // so a drop on the canvas and a key press on a palette item reach the same toast.
 import {
   type IncludeChoice,
+  isOperatorKey,
   needsPicker,
   type Point,
   paletteAction,
@@ -114,10 +115,7 @@ export async function paletteAdd(
   const state = canvasStore.getState();
   const tabId = state.activeTab ?? "";
   // an operator goes into the edge selected on the canvas, by key or click; the layout places the chain (F-308, UX-15)
-  if (
-    action.kind === "operator" ||
-    (action.kind === "plugin" && action.item === "operator")
-  ) {
+  if (isOperatorKey(item.key)) {
     if (state.selectedEdge === null)
       say(
         `Select an edge on the canvas, then press Enter to insert ${label}.`,

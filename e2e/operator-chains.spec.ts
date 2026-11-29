@@ -87,6 +87,31 @@ test("F-308 step 1 UX-15 UX-24: dropping filter on the SAY_HELLO to COUNT edge s
   await expect(node(page, CHAIN)).toHaveCount(0);
 });
 
+test("F-308 UX-15 UX-24: an operator held over the edge draws it as the drop target without selecting it; off the edge it goes back", async ({
+  page,
+}) => {
+  await open(page, "insert-hold", START);
+  const at = await edgeMidpoint(feeding(page));
+  const from = await filterItem(page).boundingBox();
+  if (from === null) throw new Error("no palette item");
+  const target = page.locator(".react-flow__edge-path.is-drop-target");
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 40, at.y + 120, { steps: 8 });
+  await expect(target).toHaveCount(0);
+  await page.mouse.move(at.x, at.y, { steps: 8 });
+  await expect(target).toHaveCount(1);
+  await expect(page.locator(".react-flow__edge-path.is-selected")).toHaveCount(
+    0,
+  );
+  await page.mouse.move(at.x + 40, at.y + 120, { steps: 8 });
+  await expect(target).toHaveCount(0);
+  await page.mouse.up();
+  await expect(addStatus(page)).toHaveText(
+    "Drop an operator on an edge to insert it.",
+  );
+});
+
 test("F-308 UX-15: an operator dropped on empty canvas says to drop it on an edge, and changes nothing", async ({
   page,
 }) => {
