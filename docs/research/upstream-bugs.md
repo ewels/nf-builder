@@ -36,7 +36,7 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 27 | nf-lang lint | A workflow emit named `log` passes lint, but `nextflow run` fails with "No such variable: log" | F-307 | no |
 | 29 | nf-docs | An unnamed `@return` with more than one word is read as an output name, so the output has no description | F-311 | no |
 | 30 | nf-docs | The `docstring` of a process loses the blank lines between its paragraphs | F-311 | no |
-| 34 | nf-lang lint | A typed caller reading `s.sorted` from a legacy workflow with one emit passes lint, but `nextflow run` fails with "No such variable: sorted" | F-316 plan | no |
+| 34 | nf-lang lint | A typed caller reading `s.sorted` from a legacy workflow with one emit passes lint, but `nextflow run` fails with "No such variable: sorted" | F-316 | no |
 
 ## Details
 

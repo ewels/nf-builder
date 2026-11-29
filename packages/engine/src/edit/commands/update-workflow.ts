@@ -34,6 +34,7 @@ import {
   detach,
   holder,
   invalidName,
+  legacyOutReaders,
   mergePatches,
   outputReaders,
   problem,
@@ -376,11 +377,31 @@ export function updateWorkflow(
         path,
       );
   }
-  // a workflow left with no emit has no result: a call that uses it refuses
-  if (original.emits.length > 0 && wanted.emits.length === 0) {
-    const user = declarationCalls(state.model, path, name).find(
-      (s) => s.call !== null && resultUsed(s.item, s.call),
+  // a legacy caller reading `W.out[i]` by position would read another emit once one goes
+  if (dropped.length > 0) {
+    const positional = legacyOutReaders(state, path, name).find(
+      (r) => r.positional,
     );
+    if (positional)
+      refuse(
+        [
+          problem(
+            "emits",
+            null,
+            null,
+            `${positional.path} reads ${name}.out by position, which removing an emit would change. Change that code first.`,
+          ),
+        ],
+        path,
+      );
+  }
+  // a workflow left with no emit has no result: a call that uses it, or reads its `.out`, refuses
+  if (original.emits.length > 0 && wanted.emits.length === 0) {
+    const out = legacyOutReaders(state, path, name)[0];
+    const user =
+      declarationCalls(state.model, path, name).find(
+        (s) => s.call !== null && resultUsed(s.item, s.call),
+      ) ?? (out ? { path: out.path } : undefined);
     if (user)
       refuse(
         [
@@ -494,14 +515,22 @@ function emitItem(
   const base = renameUses(item, renames);
   const renamed = item.name.name !== row.name;
   const retyped = was?.kind !== "named" || was.type !== row.type;
-  if (!renamed && !retyped) return base;
+  // `emit: reads` reads the take of its own name: when that take is renamed, the emit keeps its name and reads the new one
+  const through = item.value === null ? renames.get(item.name.name) : undefined;
+  if (!renamed && !retyped && through === undefined) return base;
   return carry(
     detach({
       ...base,
       name: renamed ? identifier(row.name) : base.name,
       type: retyped ? type : base.type,
       // `emit: x` reads the variable of its name: keep that after a rename
-      value: base.value ?? (renamed ? variable(item.name.name) : null),
+      value:
+        base.value ??
+        (through !== undefined
+          ? variable(through)
+          : renamed
+            ? variable(item.name.name)
+            : null),
     }),
     item,
   );

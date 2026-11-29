@@ -20,9 +20,11 @@ import {
 import type { EditState } from "../apply";
 import {
   declarationCalls,
+  legacyOutAccesses,
   outputReads,
   remapArguments,
   rewriteReads,
+  sitesByItem,
 } from "../call-sites";
 import { replaceNode, variable } from "../nodes";
 import { EditRefusal } from "../refusal";
@@ -192,13 +194,7 @@ export function callSiteEdits(
       piped.path,
     );
   const out: { path: string; edit: TextEdit }[] = [];
-  const items = new Map<AstNode, { path: string; calls: MethodCall[] }>();
-  for (const site of sites) {
-    const entry = items.get(site.item) ?? { path: site.path, calls: [] };
-    if (site.call !== null) entry.calls.push(site.call);
-    items.set(site.item, entry);
-  }
-  for (const [item, { path: callerPath, calls }] of items) {
+  for (const [item, { path: callerPath, calls }] of sitesByItem(sites)) {
     const file = state.model.file(callerPath)?.source as ScriptSourceFile;
     const removed: AstNode[] = [];
     let updated: AstNode = item;
@@ -349,19 +345,31 @@ export function outputReaders(
   names: ReadonlySet<string>,
 ): { path: string; name: string }[] {
   const sites = declarationCalls(state.model, path, name);
-  const items = new Map<AstNode, { path: string; calls: MethodCall[] }>();
-  for (const site of sites) {
-    const entry = items.get(site.item) ?? { path: site.path, calls: [] };
-    if (site.call !== null) entry.calls.push(site.call);
-    items.set(site.item, entry);
-  }
   const found: { path: string; name: string }[] = [];
-  for (const [item, { path: callerPath, calls }] of items) {
+  for (const [item, { path: callerPath, calls }] of sitesByItem(sites)) {
     const locals = new Set(
       sites.filter((s) => s.path === callerPath).map((s) => s.localName),
     );
     for (const read of outputReads(item, calls, locals, names))
       found.push({ path: callerPath, name: read.name });
+  }
+  return found;
+}
+
+/** The callers that read the callee's legacy `.out` as a whole, and whether by position (`W.out[1]`). */
+export function legacyOutReaders(
+  state: EditState,
+  path: string,
+  name: string,
+): { path: string; positional: boolean }[] {
+  const sites = declarationCalls(state.model, path, name);
+  const found: { path: string; positional: boolean }[] = [];
+  for (const [item, { path: callerPath, calls }] of sitesByItem(sites)) {
+    const locals = new Set(
+      sites.filter((s) => s.path === callerPath).map((s) => s.localName),
+    );
+    for (const access of legacyOutAccesses(item, calls, locals))
+      found.push({ path: callerPath, positional: access.positional });
   }
   return found;
 }

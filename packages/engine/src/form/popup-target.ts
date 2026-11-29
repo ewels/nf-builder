@@ -3,17 +3,9 @@
 import type { FormAddress, GraphNode } from "@nf-builder/lang-core";
 
 export type PopupTarget =
-  | {
-      readonly kind: "form";
-      readonly at: FormAddress;
-      readonly title: string;
-    }
+  | { readonly kind: "form"; readonly at: FormAddress }
   /** A workflow call: double-click and Enter open its tab (ADR 0068); the header's Edit opens the form. */
-  | {
-      readonly kind: "workflow";
-      readonly at: FormAddress;
-      readonly title: string;
-    }
+  | { readonly kind: "workflow"; readonly at: FormAddress }
   | { readonly kind: "unavailable"; readonly reason: string };
 
 const unavailable = (reason: string): PopupTarget => ({
@@ -38,15 +30,15 @@ export function popupTarget(node: GraphNode): PopupTarget {
   const at: FormAddress = {
     kind: "declaration",
     path: callee.path,
-    name: callee.name,
+    // an include's alias names the call, not the declaration (F-316)
+    name: callee.declared ?? callee.name,
   };
-  if (callee.kind === "workflow")
-    return { kind: "workflow", at, title: `Edit workflow ${callee.name}` };
+  if (callee.kind === "workflow") return { kind: "workflow", at };
   if (callee.kind === "process" && callee.typed === false)
     return unavailable(
       "Editing legacy processes arrives with Migrate to typed.",
     );
   if (callee.kind === "process" && callee.typed === true)
-    return { kind: "form", at, title: `Edit process ${callee.name}` };
+    return { kind: "form", at };
   return unavailable(noForm(callee.kind ?? "unknown"));
 }

@@ -15,6 +15,7 @@ import type {
   ScriptCatalogue,
   Section,
   Statement,
+  WorkflowDef,
 } from "@nf-builder/lang-core";
 import {
   describeNames,
@@ -30,6 +31,7 @@ import {
 } from "../palette-view";
 import { dataflowLibrary } from "../projection/library";
 import {
+  emitName,
   legacyProcessSignature,
   legacyTupleNames,
   processSignature,
@@ -160,6 +162,26 @@ function portDescriptions(
   signature.outputs.forEach((port, i) => {
     const text = returnFor(doc, names[i] ?? "", names);
     if (text) outputs[port.id] = clip(text);
+  });
+  return { inputs, outputs };
+}
+
+/** A workflow's port descriptions: a take by its `@param`, an emit by its `@return` (LA-50, UX-46). */
+function workflowPortDescriptions(def: WorkflowDef): PortDescriptions {
+  const comment = def.leadingComments?.filter((c) => c.kind === "doc").at(-1);
+  if (comment === undefined) return NO_PORTS;
+  const doc = parseDocComment(comment.text);
+  const inputs: Record<string, string> = {};
+  for (const take of def.takes?.items ?? []) {
+    const text = doc.params.find((e) => e.name === take.name.name)?.text;
+    if (text) inputs[take.name.name] = clip(text);
+  }
+  const outputs: Record<string, string> = {};
+  const emits = def.emits?.items ?? [];
+  emits.forEach((item, i) => {
+    const id = emitName(item, i, emits.length);
+    const text = doc.returns.find((e) => e.name === id)?.text;
+    if (text) outputs[id] = clip(text);
   });
   return { inputs, outputs };
 }
@@ -383,6 +405,8 @@ function calleeDetails(
           declaration.exec,
         ),
       };
+    case "Workflow":
+      return { ...base, ports: workflowPortDescriptions(declaration) };
     case "Agent":
       return {
         ...base,

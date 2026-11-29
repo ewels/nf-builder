@@ -78,7 +78,8 @@ export function declarationCalls(
 /**
  * The call's arguments after its inputs were reordered, dropped or added: the positional argument each new input came
  * from (`origins`, null for a new input), then the named arguments as they were. A new input gets `null` (ADR 0066),
- * or with `unfed` no argument (a new take, ADR 0068; a take the call didn't pass stays unpassed).
+ * or with `unfed` no argument when nothing after it is passed (a new take, ADR 0068; a take the call didn't pass stays
+ * unpassed, and `null` stands in for it when a later take is passed).
  */
 export function remapArguments(
   call: MethodCall,
@@ -87,11 +88,15 @@ export function remapArguments(
 ): Argument[] {
   const positional = call.args.filter((a) => a.kind !== "NamedArgument");
   const named = call.args.filter((a) => a.kind === "NamedArgument");
-  const mapped = origins.flatMap((origin): Argument[] => {
-    const arg = origin === null ? undefined : positional[origin];
-    if (arg) return [arg];
-    return unfed ? [] : [nullLiteral()];
-  });
+  const picked = origins.map((origin) =>
+    origin === null ? undefined : positional[origin],
+  );
+  if (unfed) {
+    // trailing holes stay unpassed; an interior one is `null`, so later arguments keep the take they were for
+    while (picked.length > 0 && picked[picked.length - 1] === undefined)
+      picked.pop();
+  }
+  const mapped = picked.map((arg): Argument => arg ?? nullLiteral());
   return [...mapped, ...named];
 }
 
@@ -212,4 +217,54 @@ export function resultUsed(item: AstNode, call: MethodCall): boolean {
     return undefined;
   });
   return !bare;
+}
+
+/** The call sites grouped by the top-level item holding them: the item's file and its calls (a pipe-fed use has none). */
+export function sitesByItem(
+  sites: readonly CallSite[],
+): Map<AstNode, { path: string; calls: MethodCall[] }> {
+  const items = new Map<AstNode, { path: string; calls: MethodCall[] }>();
+  for (const site of sites) {
+    const entry = items.get(site.item) ?? { path: site.path, calls: [] };
+    if (site.call !== null) entry.calls.push(site.call);
+    items.set(site.item, entry);
+  }
+  return items;
+}
+
+/**
+ * The legacy `.out` accesses of the callee in `item` (`NAME.out`, `CALL(...).out`), whatever follows: `positional` when
+ * an index does (`NAME.out[1]`). `locals` are the names the file calls the callee by.
+ */
+export function legacyOutAccesses(
+  item: AstNode,
+  calls: readonly MethodCall[],
+  locals: ReadonlySet<string>,
+): { positional: boolean }[] {
+  const called = new Set<AstNode>(calls);
+  const outs = new Set<AstNode>();
+  walk(item, (n) => {
+    if (n.kind !== "Property") return undefined;
+    const { object, property } = n as unknown as {
+      object: AstNode & { name?: string };
+      property: { name?: string };
+    };
+    if (
+      property.name === "out" &&
+      (called.has(object) ||
+        (object.kind === "Variable" && locals.has(object.name as string)))
+    )
+      outs.add(n);
+    return undefined;
+  });
+  const positional = new Set<AstNode>();
+  walk(item, (n) => {
+    if (
+      n.kind === "Index" &&
+      outs.has((n as unknown as { object: AstNode }).object)
+    )
+      positional.add((n as unknown as { object: AstNode }).object);
+    return undefined;
+  });
+  return [...outs].map((o) => ({ positional: positional.has(o) }));
 }

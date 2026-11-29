@@ -71,7 +71,9 @@ describe("F-316 workflow form", () => {
   it("F-316 UX-46: a row per take and emit with name, type (typed only) and description; the emit value is read-only", async () => {
     await render();
     expect(
-      [...host.querySelectorAll("legend")].map((l) => l.textContent),
+      [...host.querySelectorAll("legend")]
+        .filter((l) => l.closest(".popup-row") === null)
+        .map((l) => l.textContent),
     ).toEqual(["Name", "Description", "Takes", "Emits"]);
     for (const name of [
       "takes.0.name",
@@ -150,5 +152,40 @@ describe("F-316 workflow form", () => {
       { section: "takes", row: 2, part: "name" },
       { section: "takes", row: 2, part: "type" },
     ]);
+  });
+
+  it("F-316 UX-44 UX-51: a refusal about a whole section marks and focuses its fieldset and shows the message", async () => {
+    await render({
+      fields: [
+        {
+          field: { section: "takes", row: null, part: null },
+          message: "index is still used in ALIGN. Disconnect its uses first.",
+        },
+      ],
+    });
+    const section = host.querySelector('fieldset[data-field="takes"]');
+    expect(section).not.toBeNull();
+    expect(section?.getAttribute("tabindex")).toBe("-1");
+    expect(section?.getAttribute("data-invalid")).toBe("true");
+    expect(document.activeElement).toBe(section);
+    expect(section?.textContent).toContain("index is still used in ALIGN");
+  });
+
+  it("F-316 UX-46: the emit value has an accessible name and its note is tied to it", async () => {
+    await render();
+    const group = host
+      .querySelector('[data-field="emits.0.value"]')
+      ?.closest("fieldset") as HTMLElement;
+    const name = group.querySelector("legend");
+    expect(name?.textContent).toBe("Value of emit bam");
+    expect(name?.getAttribute("aria-hidden")).toBeNull();
+    const note = document.getElementById(
+      group.getAttribute("aria-describedby") ?? "",
+    );
+    expect(note?.textContent).toBe("Connect it on the canvas.");
+    // row fields carry the row's name
+    expect(field("takes.0.description")?.getAttribute("aria-label")).toBe(
+      "Description of take reads",
+    );
   });
 });

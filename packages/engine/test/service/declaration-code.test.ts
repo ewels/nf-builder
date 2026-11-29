@@ -221,4 +221,21 @@ describe("F-316 engine service workflow forms", () => {
     expect(shown.text).not.toContain("index");
     expect(shown.text).toContain("reads: Channel<String>");
   });
+
+  it("F-316 UX-32: declarationForm on an aliased call (ALIGN as MAP) addresses the declared name", async () => {
+    const service = createEngineService();
+    await service.open({
+      version,
+      files: readTree(join(cases, "f307-workflow-tabs")),
+    });
+    const form = must(
+      await service.declarationForm("main.nf", null, "main.nf#/mapped"),
+    ) as DeclarationFormResult;
+    expect(form.at).toEqual({
+      kind: "declaration",
+      path: "subworkflows/local/align/main.nf",
+      name: "ALIGN",
+    });
+    expect(form.form.name).toBe("ALIGN");
+  });
 });

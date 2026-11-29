@@ -37,7 +37,7 @@ import { moveFile } from "./commands/move-file";
 import { renameDeclaration } from "./commands/rename";
 import { replaceDeclaration } from "./commands/replace-declaration";
 import { replaceFileText } from "./commands/replace-file-text";
-import { addEmit, addTake, removeEmit, removeTake } from "./commands/take-emit";
+import { addEmit, addTake, withoutRow } from "./commands/take-emit";
 import { updateDeclaration } from "./commands/update-declaration";
 import { checkResult } from "./guards";
 import { applyPatches } from "./patches";
@@ -82,9 +82,8 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
     case "addEmit":
       return addEmit(state, command);
     case "removeTake":
-      return removeTake(state, command);
     case "removeEmit":
-      return removeEmit(state, command);
+      return withoutRow(state, command);
     case "addCall":
       return addCall(state, command);
     case "addStatements":

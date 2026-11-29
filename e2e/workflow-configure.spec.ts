@@ -11,7 +11,12 @@ import {
   pressUndo,
 } from "./history.ts";
 import { NARROW, resize, visibleControls } from "./read-only.ts";
-import { ALIGNED, openAlignFixture, tabNamed } from "./workflow-tabs.ts";
+import {
+  ALIGNED,
+  MAPPED,
+  openAlignFixture,
+  tabNamed,
+} from "./workflow-tabs.ts";
 
 const CASES = join(REPO_ROOT, "tools/oracle/cases");
 const START = join(CASES, "f316-start");
@@ -149,4 +154,15 @@ test("F-316 ADR-0056: read-only renders no Edit and no Edit workflow…", async 
   ).toHaveCount(0);
   const controls = await visibleControls(page);
   expect(controls.filter((c) => /^Edit\b/.test(c))).toEqual([]);
+});
+
+test("F-316 UX-32: Edit on the aliased call MAP opens the form of the declared workflow ALIGN", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await openAlignFixture(page, "wf-configure-alias");
+  await selectNode(page, MAPPED);
+  await expect(headerEdit(page)).toBeEnabled();
+  await headerEdit(page).click();
+  await expect(dialog(page, "ALIGN")).toBeVisible();
 });

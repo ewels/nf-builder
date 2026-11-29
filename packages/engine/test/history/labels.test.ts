@@ -151,7 +151,7 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     },
     "Edit process ALIGN",
   ],
-  // F-304 AR-23: replaceDeclaration is labelled "Edit <name>" (F-316: its kind is not known)
+  // F-304 AR-23: replaceDeclaration is labelled "Edit process <name>", or "Edit workflow <name>" when the text is a workflow (F-316)
   replaceDeclaration: [
     {
       kind: "replaceDeclaration",
@@ -162,7 +162,7 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
       },
       text: "process ALIGN {\n}",
     },
-    "Edit ALIGN",
+    "Edit process ALIGN",
   ],
   // F-303 AR-23: moveFile is labelled with both paths
   moveFile: [
@@ -256,6 +256,24 @@ describe("F-313 file labels", () => {
     );
     expect(commandLabel({ kind: "deleteFile", path: "x.md" })).toBe(
       "Delete x.md",
+    );
+  });
+});
+
+describe("F-316 replaceDeclaration labels", () => {
+  it("F-316 AR-23: the kind comes from the text's keyword, past a doc comment", () => {
+    const replace = (text: string): EditCommand => ({
+      kind: "replaceDeclaration",
+      at: { kind: "declaration", path: "a.nf", name: "ALIGN" },
+      text,
+    });
+    expect(
+      commandLabel(
+        replace("/**\n * A process word.\n */\nworkflow ALIGN {\n}"),
+      ),
+    ).toBe("Edit workflow ALIGN");
+    expect(commandLabel(replace("// workflow\nprocess ALIGN {\n}"))).toBe(
+      "Edit process ALIGN",
     );
   });
 });

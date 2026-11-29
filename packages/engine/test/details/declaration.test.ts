@@ -413,4 +413,36 @@ process Q {
     const q = await detail({ "main.nf": call("Q"), "p.nf": typed }, "Q");
     expect(q.ports).toEqual({ inputs: {}, outputs: {} });
   });
+
+  it("F-316 UX-46 LA-50: a workflow's takes and emits are described by name from @param and @return", async () => {
+    const wf = `${TYPED}
+/**
+ * Aligns.
+ *
+ * @param reads The reads
+ * @return bam The alignments
+ */
+workflow W {
+    take:
+    reads: Channel<String>
+    index: Channel<String>
+
+    main:
+    s = reads.map { r -> r }
+
+    emit:
+    bam: Channel<String> = s
+    other: Channel<String> = s
+}
+`;
+    const files = {
+      "main.nf": `${TYPED}include { W as V } from './w.nf'\nworkflow {\n    main:\n    ch = channel.of('a')\n    V(ch, ch)\n}\n`,
+      "w.nf": wf,
+    };
+    const d = await detail(files, "V");
+    expect(d.ports).toEqual({
+      inputs: { reads: "The reads" },
+      outputs: { bam: "The alignments" },
+    });
+  });
 });

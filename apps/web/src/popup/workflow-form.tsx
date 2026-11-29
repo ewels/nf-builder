@@ -24,7 +24,15 @@ export function WorkflowFormView({
   readonly onChange: (change: (draft: WorkflowForm) => WorkflowForm) => void;
   readonly disabled?: boolean;
 }): JSX.Element {
-  const { root, text, area } = useFormFields(fields);
+  const { root, id, problems, text, area } = useFormFields(fields);
+  const sectionProblem = (name: "takes" | "emits") => {
+    const message = problems.get(name);
+    return message === undefined ? undefined : (
+      <span id={`${id}-msg-${name}`} className="popup-problem">
+        {message}
+      </span>
+    );
+  };
   const set = <K extends keyof WorkflowForm>(key: K, value: WorkflowForm[K]) =>
     onChange((d) => ({ ...d, [key]: value }));
   return (
@@ -51,6 +59,8 @@ export function WorkflowFormView({
         <RowList
           legend="Takes"
           noun="take"
+          field="takes"
+          problem={sectionProblem("takes")}
           rows={draft.takes}
           label={(row, i) => row.name || `${i + 1}`}
           onAdd={() =>
@@ -71,7 +81,7 @@ export function WorkflowFormView({
                     "takes",
                     i,
                     "type",
-                    "Take type",
+                    `Type of take ${row.name || i + 1}`,
                     row.type,
                     (v) =>
                       set(
@@ -85,7 +95,7 @@ export function WorkflowFormView({
                 "takes",
                 i,
                 "description",
-                "Take description",
+                `Description of take ${row.name || i + 1}`,
                 row.description,
                 (v) =>
                   set(
@@ -99,6 +109,8 @@ export function WorkflowFormView({
         <RowList
           legend="Emits"
           noun="emit"
+          field="emits"
+          problem={sectionProblem("emits")}
           rows={draft.emits}
           label={(row, i) =>
             row.kind === "named" ? row.name || `${i + 1}` : `${i + 1}`
@@ -129,7 +141,7 @@ export function WorkflowFormView({
                       "emits",
                       i,
                       "type",
-                      "Emit type",
+                      `Type of emit ${row.name || i + 1}`,
                       row.type,
                       (v) =>
                         set(
@@ -139,20 +151,25 @@ export function WorkflowFormView({
                       { mono: true },
                     )
                   : null}
-                <span className="popup-field">
-                  <span className="popup-field-label" aria-hidden="true">
-                    Value
-                  </span>
+                <fieldset
+                  className="popup-field"
+                  aria-describedby={`${id}-connect-${i}`}
+                >
+                  <legend id={`${id}-value-${i}`} className="popup-field-label">
+                    {`Value of emit ${row.name || i + 1}`}
+                  </legend>
                   <code data-field={`emits.${i}.value`}>
                     {row.value ?? "null"}
                   </code>
-                  <span className="popup-note">Connect it on the canvas.</span>
-                </span>
+                  <span id={`${id}-connect-${i}`} className="popup-note">
+                    Connect it on the canvas.
+                  </span>
+                </fieldset>
                 {text(
                   "emits",
                   i,
                   "description",
-                  "Emit description",
+                  `Description of emit ${row.name || i + 1}`,
                   row.description,
                   (v) =>
                     set(

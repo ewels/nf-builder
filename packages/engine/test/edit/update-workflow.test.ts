@@ -423,4 +423,66 @@ describe("F-316 UpdateDeclaration on a workflow", () => {
     expect(out["main.nf"]).not.toContain("r.a");
     expect(out["old.nf"]).toContain("W.out.only.view()");
   });
+
+  it("F-316 UX-51 AR-23: swapping takes writes null for an interior hole, so a call that passed one argument keeps its wiring", async () => {
+    const state = await stateFor({
+      "w.nf":
+        "nextflow.enable.types = true\n\nworkflow W {\n    take:\n    a: Channel<String>\n    b: Channel<String>\n\n    main:\n    a.view()\n    b.view()\n}\n",
+      "main.nf":
+        "nextflow.enable.types = true\n\ninclude { W } from './w.nf'\n\nworkflow {\n    ch = channel.of('x')\n    W(ch)\n    W(ch, ch)\n}\n",
+    });
+    const form = formOf(state, "w.nf", "W");
+    const result = accepted(
+      state,
+      update("w.nf", "W", { ...form, takes: [...form.takes].reverse() }),
+    );
+    const main = changed(result)["main.nf"] as string;
+    expect(main).toContain("W(null, ch)");
+    expect(main).toContain("W(ch, ch)");
+  });
+
+  it("F-316 UX-51 ADR-0078: removing the last emit is refused while a legacy caller reads W.out", async () => {
+    const state = await stateFor({
+      "w.nf":
+        "workflow W {\n    take:\n    x\n\n    main:\n    x.view()\n\n    emit:\n    y = x\n}\n",
+      "old.nf":
+        "include { W } from './w.nf'\n\nworkflow {\n    W(channel.of('a'))\n    W.out.view()\n}\n",
+    });
+    const form = formOf(state, "w.nf", "W");
+    const r = refused(state, update("w.nf", "W", { ...form, emits: [] }));
+    expect(r.message).toContain("old.nf");
+  });
+
+  it("F-316 UX-51 ADR-0078: removing an emit is refused while a legacy caller reads W.out by position", async () => {
+    const state = await stateFor({
+      "w.nf":
+        "workflow W {\n    take:\n    x\n\n    main:\n    x.view()\n\n    emit:\n    a = x\n    b = x\n}\n",
+      "old.nf":
+        "include { W } from './w.nf'\n\nworkflow {\n    W(channel.of('a'))\n    W.out[1].view()\n}\n",
+    });
+    const form = formOf(state, "w.nf", "W");
+    const r = refused(
+      state,
+      update("w.nf", "W", { ...form, emits: form.emits.slice(1) }),
+    );
+    expect(r.message).toContain("by position");
+  });
+
+  it("F-316 UX-51: renaming a take that a pass-through emit names keeps the emit's name and points it at the new take", async () => {
+    const state = await stateFor({
+      "w.nf":
+        "nextflow.enable.types = true\n\nworkflow W {\n    take:\n    reads: Channel<String>\n\n    emit:\n    reads: Channel<String>\n}\n",
+    });
+    const form = formOf(state, "w.nf", "W");
+    const result = accepted(
+      state,
+      update("w.nf", "W", {
+        ...form,
+        takes: form.takes.map((t) => ({ ...t, name: "fastq" })),
+      }),
+    );
+    const text = changed(result)["w.nf"] as string;
+    expect(text).toContain("fastq: Channel<String>");
+    expect(text).toContain("reads: Channel<String> = fastq");
+  });
 });

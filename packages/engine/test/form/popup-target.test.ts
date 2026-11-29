@@ -9,7 +9,6 @@ describe("F-303 popup target", () => {
     ).toEqual({
       kind: "form",
       at: { kind: "declaration", path: "g.nf", name: "GREET" },
-      title: "Edit process GREET",
     });
     expect(popupTarget(call("a", { typed: false }))).toEqual({
       kind: "unavailable",
@@ -45,7 +44,7 @@ describe("F-303 popup target", () => {
     });
   });
 
-  it("F-316 UX-32: a named workflow call gives {kind: 'workflow', at} with the title 'Edit workflow ALIGN'", () => {
+  it("F-316 UX-32: a named workflow call gives {kind: 'workflow', at} ", () => {
     expect(
       popupTarget(
         call("a", {
@@ -62,11 +61,27 @@ describe("F-303 popup target", () => {
         path: "subworkflows/local/align/main.nf",
         name: "ALIGN",
       },
-      title: "Edit workflow ALIGN",
     });
     // a legacy workflow has a form too
     expect(
       popupTarget(call("a", { kind: "workflow", typed: false, name: "W" })),
-    ).toMatchObject({ kind: "workflow", title: "Edit workflow W" });
+    ).toMatchObject({ kind: "workflow" });
+  });
+
+  it("F-316 UX-32: a call through an include alias addresses the declared name, for workflows and processes", () => {
+    for (const kind of ["workflow", "process"] as const)
+      expect(
+        popupTarget(
+          call("a", {
+            kind,
+            typed: true,
+            name: "MAP",
+            declared: "ALIGN",
+            path: "x.nf",
+          }),
+        ),
+      ).toMatchObject({
+        at: { kind: "declaration", path: "x.nf", name: "ALIGN" },
+      });
   });
 });

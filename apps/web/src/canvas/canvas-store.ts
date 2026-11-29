@@ -1016,7 +1016,7 @@ export function createCanvasStore(
      * stale or the page is read-only, the commands built by `build` applied as one undo step labelled
      * `Edit process <name>` (or `Edit workflow <name>`), the node selected again under its new name.
      */
-    function editProcess(
+    function applyDeclarationGroup(
       session: number | undefined,
       request: {
         readonly at: FormAddress;
@@ -1934,7 +1934,7 @@ export function createCanvasStore(
       editDeclaration(request, session) {
         const { form } = request;
         const workflow = form.kind === "workflow";
-        return editProcess(
+        return applyDeclarationGroup(
           session,
           request,
           form.name,
@@ -1968,28 +1968,34 @@ export function createCanvasStore(
         const workflow = request.workflow === true;
         // the name the declaration ends with: a rename made in Configure after the code was edited comes last
         const last = request.newName ?? name;
-        return editProcess(session, request, last, workflow, async (target) => {
-          const rename = (from: string, to: string): EditCommand => ({
-            kind: "renameDeclaration",
-            path: target.path,
-            name: from,
-            newName: to,
-          });
-          const commands: EditCommand[] = [];
-          // a rename first, so the replace finds the declaration under the name its text gives
-          if (name !== target.name) commands.push(rename(target.name, name));
-          commands.push({
-            kind: "replaceDeclaration",
-            at: { kind: "declaration", path: target.path, name },
-            text,
-          });
-          if (last !== name) commands.push(rename(name, last));
-          if (last !== target.name) {
-            const move = await moveParts(target, last, workflow);
-            if (move) commands.push(move);
-          }
-          return commands;
-        });
+        return applyDeclarationGroup(
+          session,
+          request,
+          last,
+          workflow,
+          async (target) => {
+            const rename = (from: string, to: string): EditCommand => ({
+              kind: "renameDeclaration",
+              path: target.path,
+              name: from,
+              newName: to,
+            });
+            const commands: EditCommand[] = [];
+            // a rename first, so the replace finds the declaration under the name its text gives
+            if (name !== target.name) commands.push(rename(target.name, name));
+            commands.push({
+              kind: "replaceDeclaration",
+              at: { kind: "declaration", path: target.path, name },
+              text,
+            });
+            if (last !== name) commands.push(rename(name, last));
+            if (last !== target.name) {
+              const move = await moveParts(target, last, workflow);
+              if (move) commands.push(move);
+            }
+            return commands;
+          },
+        );
       },
 
       addPlugin(request, session) {

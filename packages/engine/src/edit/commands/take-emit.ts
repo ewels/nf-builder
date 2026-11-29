@@ -184,7 +184,7 @@ function patch(
  * The workflow's own Configure form minus one row, applied as the form would be (F-316, UX-51): call sites follow, and
  * the doc comment's tag goes with the row.
  */
-function withoutRow(
+export function withoutRow(
   state: EditState,
   command: RemoveTake | RemoveEmit,
 ): TextPatch[] {
@@ -215,15 +215,3 @@ function withoutRow(
       : { ...form, emits: form.emits.filter((_, i) => i !== at) },
   );
 }
-
-/** Removes the take, dropping its argument at every call site. */
-export const removeTake = (
-  state: EditState,
-  command: RemoveTake,
-): TextPatch[] => withoutRow(state, command);
-
-/** Removes the emit. */
-export const removeEmit = (
-  state: EditState,
-  command: RemoveEmit,
-): TextPatch[] => withoutRow(state, command);
