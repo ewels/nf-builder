@@ -1018,8 +1018,8 @@
         "Copy a code node and paste it into another workflow: its statement is written with channel names that exist in the target, or the paste is refused naming each name it can't resolve, and nothing changes",
         "After the pastes the project's files pass `nextflow lint` and `nextflow run -stub` (an oracle case, matched byte for byte)"
       ],
-      "passes": false,
-      "notes": "Added 2026-11-28 (F-310 PR, scope-change; ADR 0067, settled point 3 of the F-310 plan): F-310 copies process and workflow calls only and refuses other nodes by name (\"X can't be copied yet: only process and workflow calls can.\"). Extend `buildFragment` (`packages/engine/src/clipboard/fragment.ts`) and the worker-side `paste` (one group, discard rollback, positions through the layout path, ADR 0052); inputs fed from outside the selection stay unconnected. Check every expression form with the oracle. Refuse delete and paste in read-only (ADR 0056)."
+      "passes": true,
+      "notes": "Added 2026-11-28 (F-310 PR, scope-change; ADR 0067, settled point 3 of the F-310 plan): F-310 copies process and workflow calls only and refuses other nodes by name (\"X can't be copied yet: only process and workflow calls can.\"). Extend `buildFragment` (`packages/engine/src/clipboard/fragment.ts`) and the worker-side `paste` (one group, discard rollback, positions through the layout path, ADR 0052); inputs fed from outside the selection stay unconnected. Check every expression form with the oracle. Refuse delete and paste in read-only (ADR 0056). Done 2026-11-29 (ADR 0074): statements copy whole, `AddStatements` pastes them; oracle cases f315-copy-source, f315-paste-chain, f315-paste-code."
     },
     {
       "id": "F-316",
