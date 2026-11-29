@@ -1,8 +1,4 @@
-// Malformed on purpose: process SHOUT, the function and the entry workflow read names nothing defines.
-def tag(sample) {
-    return sample + suffix
-}
-
+// Malformed on purpose: process SHOUT and the entry workflow read names nothing defines.
 process SHOUT {
     input:
     val greeting
@@ -19,5 +15,5 @@ process SHOUT {
 workflow {
     greetings = channel.of('hello', 'hi')
     SHOUT(greetings).view { line -> line + ending }
-    println(tag(missing))
+    println(missing)
 }

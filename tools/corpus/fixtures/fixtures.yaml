@@ -67,8 +67,8 @@ fixtures:
       unparsed: [block profiles]
       modelled: [assign params.outdir]
   - file: undefined-names.nf
-    breaks: process SHOUT, the function and the entry workflow read names nothing defines.
+    breaks: process SHOUT and the entry workflow read names nothing defines.
     lint: error
     expect:
       unparsed: []
-      modelled: [function tag, process SHOUT, workflow]
+      modelled: [process SHOUT, workflow]

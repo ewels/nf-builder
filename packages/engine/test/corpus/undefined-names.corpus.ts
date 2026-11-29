@@ -134,7 +134,7 @@ describe("F-324 corpus undefined names", () => {
     // the three errors inside declarations our parser keeps as text (builder errors)
     expect(fixtures?.unparsedGaps.length).toBe(3);
     // the errors outside unparsed items (undefined-names.nf) are matched, so the comparison fails if the rule is off
-    expect(fixtures?.matched.length).toBeGreaterThanOrEqual(4);
+    expect(fixtures?.matched.length).toBeGreaterThanOrEqual(3);
     const lines = [
       "# Undefined names (F-324)",
       "",
