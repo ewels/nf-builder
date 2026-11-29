@@ -121,13 +121,13 @@ describe("26.10 palette", () => {
       expect(ScriptParser.ruleNames, rule).toContain(rule);
   });
 
-  it("F-109 UX-12: categories are the seven generic categories in UX-12 order with UX-12 labels; operators use UX-12 group ids; nothing is empty", () => {
+  it("F-109 F-318 UX-12: categories are the seven generic categories in UX-12 order (Params & outputs before Channel factories) with UX-12 labels; operators use UX-12 group ids; nothing is empty", () => {
     expect(palette.categories.map((c) => [c.id, c.label])).toEqual([
       ["processes", "Processes"],
       ["workflows", "Workflows"],
+      ["params-outputs", "Params & outputs"],
       ["factories", "Channel factories"],
       ["operators", "Operators"],
-      ["params-outputs", "Params & outputs"],
       ["types-functions-includes", "Types, functions & includes"],
       ["plugins-config", "Plugins & config"],
     ]);

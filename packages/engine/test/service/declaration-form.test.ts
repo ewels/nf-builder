@@ -198,7 +198,11 @@ describe("F-303 engine service update and rename", () => {
         name: "GREET",
         form: {
           ...form.form,
-          outputs: form.form.outputs.map((o) => ({ ...o, value: "file(" })),
+          outputs: form.form.outputs.map((o) => ({
+            ...o,
+            mode: "expression",
+            value: "file(",
+          })),
         },
       },
       form.revision,

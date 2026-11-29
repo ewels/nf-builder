@@ -112,7 +112,7 @@ function checkForm(
       );
     seen.add(row.name);
     if (row.type.trim() === "")
-      out.push(problem("inputs", i, "type", `Enter a type for ${row.name}.`));
+      out.push(problem("inputs", i, "type", "Enter a type, for example Path"));
   });
   form.outputs.forEach((row, i) => {
     if (!changes.rows.outputs[i]) return;
@@ -126,7 +126,11 @@ function checkForm(
           "outputs",
           i,
           "value",
-          `Enter a value for ${row.name === "" ? "the output" : row.name}.`,
+          row.mode === "expression"
+            ? `Enter a value for ${row.name === "" ? "the output" : row.name}.`
+            : row.mode === "string"
+              ? "Enter a value"
+              : "Enter a file name or pattern",
         ),
       );
   });
@@ -143,7 +147,14 @@ function checkForm(
       );
     else if (row.args.trim() === "")
       out.push(
-        problem("directives", i, "args", `Enter a value for ${row.name}.`),
+        problem(
+          "directives",
+          i,
+          "args",
+          row.mode === "string"
+            ? "Enter a value"
+            : `Enter a value for ${row.name}.`,
+        ),
       );
   });
   form.stage.forEach((row, i) => {
@@ -158,7 +169,16 @@ function checkForm(
   form.topics.forEach((row, i) => {
     if (row.kind !== "emit" || !changes.rows.topics[i]) return;
     if (row.value.trim() === "")
-      out.push(problem("topics", i, "value", "Enter a value for the topic."));
+      out.push(
+        problem(
+          "topics",
+          i,
+          "value",
+          row.mode === "string"
+            ? "Enter a value"
+            : "Enter a value for the topic.",
+        ),
+      );
     if (row.topic.trim() === "")
       out.push(problem("topics", i, "topic", "Enter a topic name."));
   });

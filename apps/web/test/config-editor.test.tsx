@@ -109,7 +109,7 @@ describe("F-601 config editor", () => {
     expect(closed).toContain('aria-expanded="false"');
   });
 
-  it("F-601 FI-02: first-class cards show their pinned fields, set or not; generic cards show the options that are set", () => {
+  it("F-601 FI-02 F-318: cards show the options that are set; pinned names that aren't set are not drawn", () => {
     const out = html(
       viewOf([
         {
@@ -131,13 +131,13 @@ describe("F-601 config editor", () => {
         },
       ]),
     );
-    expect(out).toContain('data-option="cpus"');
-    expect(out).toContain("Not set");
+    expect(out).not.toContain('data-option="cpus"');
+    expect(out).not.toContain("is-unset");
     expect(out).toContain("8.GB");
     expect(out).toContain('data-option="strategy"');
   });
 
-  it("F-601 FI-02: pinned fields keep the pinned order whether they are set or not, then the other rows follow", () => {
+  it("F-601 FI-02 F-318: set rows keep their source order, pinned or not", () => {
     const out = html(
       viewOf([
         {
@@ -151,7 +151,7 @@ describe("F-601 config editor", () => {
       ]),
     );
     const order = [...out.matchAll(/data-option="([^"]+)"/g)].map((m) => m[1]);
-    expect(order).toEqual(["cpus", "memory", "time", "ext"]);
+    expect(order).toEqual(["ext", "time", "cpus"]);
   });
 
   it("F-601 FI-03 QA-12: an unknown option shows Unknown option with the glyph and its value as code", () => {
@@ -359,6 +359,66 @@ const editing = (
   onEditInCode: () => undefined,
   ask: () => undefined,
   ...over,
+});
+
+describe("F-318 config cards", () => {
+  it("F-318 FI-02: a manifest card shows only set options and Add option…", () => {
+    const out = html(
+      viewOf([
+        {
+          kind: "scope",
+          card: card("manifest", {
+            form: "generic",
+            pinned: ["name", "version", "description"],
+            rows: [opt("name")],
+          }),
+        },
+      ]),
+      {
+        edit: editing({
+          schema: {
+            version: "26.10",
+            pluginsKey: "",
+            forms: { scopes: [], maps: {} },
+            scopes: [schemaNode("manifest")],
+          },
+        }),
+      },
+    );
+    expect(out.match(/data-option="/g)).toHaveLength(1);
+    expect(out).toContain('data-option="name"');
+    expect(out).not.toContain("is-unset");
+    expect(out).toContain("Add option…");
+  });
+
+  it("F-318 FI-02: a set pinned option has Remove", () => {
+    const out = html(
+      viewOf([
+        {
+          kind: "scope",
+          card: card("process", {
+            form: "process",
+            pinned: ["cpus"],
+            rows: [
+              opt("cpus", {
+                value: { kind: "integer", value: 2 },
+                valueKind: "integer",
+              }),
+            ],
+          }),
+        },
+      ]),
+      { edit: editing() },
+    );
+    expect(out).toContain('aria-label="Remove process.cpus"');
+  });
+
+  it("F-318 FI-02: a card with nothing set says No options set", () => {
+    const out = html(viewOf([{ kind: "scope", card: card("manifest") }]), {
+      edit: editing(),
+    });
+    expect(out).toContain("No options set");
+  });
 });
 
 describe("F-601 config editor editing", () => {

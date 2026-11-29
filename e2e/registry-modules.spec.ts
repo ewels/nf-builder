@@ -24,7 +24,9 @@ test("F-503 step 1 UX-11 UX-14: searching fastqc shows nf-core/fastqc under Modu
   const watch = await watchForCspViolations(page);
   await page.route(REGISTRY_ROUTE, (route) => route.abort());
   await page.goto("./");
-  await expect(moduleRow(page, "nf-core/fastqc")).toBeVisible();
+  await expect(registryRegion(page)).toContainText(
+    "Type to search modules and plugins",
+  );
   await search(page).fill("fastqc");
   const row = moduleRow(page, "nf-core/fastqc");
   await expect(row).toBeVisible();
@@ -41,7 +43,7 @@ test("F-503 step 1 UX-11 UX-14: searching fastqc shows nf-core/fastqc under Modu
   expect(watch.consoleErrors).toEqual([]);
 });
 
-test("F-503 step 2 UX-14: with a 2,500-module snapshot, the nf-core group first shows 100 rows; scrolling the palette loads more (>= 400 after four scrolls) with no long task over 200 ms, and a key typed into search afterwards appears at once", async ({
+test("F-503 step 2 UX-14: searching a term that matches 2,500 modules first shows 100 rows; scrolling the palette loads more (>= 400 after four scrolls) with no long task over 200 ms, and a key typed into search afterwards appears at once", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -54,6 +56,7 @@ test("F-503 step 2 UX-14: with a 2,500-module snapshot, the nf-core group first 
   });
   await routeIndex(page, (fixture) => largeIndex(fixture, 2500));
   await page.goto("./");
+  await search(page).fill("tool");
   const rows = registryRegion(page).locator("#registry-ns-nf-core [data-name]");
   await expect(rows).toHaveCount(100);
   await page.evaluate(() => window.__startLongTasks?.());
@@ -68,7 +71,7 @@ test("F-503 step 2 UX-14: with a 2,500-module snapshot, the nf-core group first 
     .poll(() => rows.count(), { timeout: 10_000 })
     .toBeGreaterThanOrEqual(400);
   await search(page).press("x");
-  await expect(search(page)).toHaveValue("x");
+  await expect(search(page)).toHaveValue("toolx");
   expect(
     (await page.evaluate(() => window.__longTasks ?? [])).filter(
       (d) => d > 200,
@@ -76,22 +79,25 @@ test("F-503 step 2 UX-14: with a 2,500-module snapshot, the nf-core group first 
   ).toEqual([]);
 });
 
-test("F-503 UX-14: a namespace group collapses and expands, and Plugins lists the fixture plugins with their summaries as titles", async ({
+test("F-503 UX-14: with no query the registry shows no rows, only a prompt and a link; a search lists the fixture plugins with their summaries as titles and the namespace headings have no toggle", async ({
   page,
 }) => {
   await page.goto("./");
-  const group = registryRegion(page).getByRole("button", { name: /^nf-core/ });
-  await expect(group).toHaveAttribute("aria-expanded", "true");
-  await expect(moduleRow(page, "nf-core/fastqc")).toBeVisible();
-  await group.click();
-  await expect(group).toHaveAttribute("aria-expanded", "false");
-  await expect(moduleRow(page, "nf-core/fastqc")).toHaveCount(0);
-  await group.click();
-  await expect(moduleRow(page, "nf-core/fastqc")).toBeVisible();
+  await expect(registryRegion(page)).toContainText(
+    "Type to search modules and plugins",
+  );
+  await expect(
+    registryRegion(page).getByRole("link", {
+      name: "Browse registry.nextflow.io",
+    }),
+  ).toHaveAttribute("href", "https://registry.nextflow.io");
+  await expect(registryRegion(page).locator("[data-name]")).toHaveCount(0);
 
-  await registryRegion(page)
-    .getByRole("button", { name: /^Plugins/ })
-    .click();
+  await search(page).fill("nf");
+  await expect(moduleRow(page, "nf-core/fastqc")).toBeVisible();
+  await expect(
+    registryRegion(page).getByRole("button", { name: /^nf-core/ }),
+  ).toHaveCount(0);
   const plugins = registryRegion(page).locator("#registry-plugins li");
   await expect(plugins).toHaveCount(2);
   await expect(moduleRow(page, "nf-ffq")).toBeVisible();
@@ -106,7 +112,9 @@ test("F-503 UX-11 F-204: searching zzzz still shows one status 'No components ma
   page,
 }) => {
   await page.goto("./");
-  await expect(moduleRow(page, "nf-core/fastqc")).toBeVisible();
+  await expect(registryRegion(page)).toContainText(
+    "Type to search modules and plugins",
+  );
   await search(page).fill("zzzz");
   const status = page.locator(".palette").getByRole("status");
   await expect(status).toHaveCount(1);

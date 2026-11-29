@@ -109,4 +109,18 @@ describe("F-307 UX-51 UX-70 port form", () => {
       ).host.textContent,
     ).toContain("Type");
   });
+
+  it("F-318 UX-51: the type field has no placeholder and a 'For example' hint", () => {
+    const { host } = mount(
+      true,
+      async () => null,
+      () => undefined,
+    );
+    const input = host.querySelectorAll("input")[1] as HTMLInputElement;
+    expect(input.getAttribute("placeholder")).toBeNull();
+    const hint = host.querySelector(
+      `#${CSS.escape(input.getAttribute("aria-describedby") ?? "")}`,
+    );
+    expect(hint?.textContent).toBe("For example Channel<Path>");
+  });
 });

@@ -64,6 +64,7 @@ export function FilesPanelView({
   onFiles,
   onSelect,
   onActivate,
+  onOpenConfig,
   onKeyDown,
   dialogs,
 }: {
@@ -80,6 +81,8 @@ export function FilesPanelView({
   readonly onFiles?: (files: readonly File[]) => void;
   readonly onSelect: (path: string) => void;
   readonly onActivate: (row: FileTreeRow) => void;
+  /** Opens the root nextflow.config; given only when that file exists (F-318). */
+  readonly onOpenConfig?: () => void;
   readonly onKeyDown?: (
     event: KeyboardEvent<HTMLUListElement>,
     focused: string | null,
@@ -157,20 +160,35 @@ export function FilesPanelView({
       ) : status === "loading" ? (
         <p className="muted">Loading files…</p>
       ) : (
-        <FileTree
-          rows={rows}
-          selected={selected}
-          dropTarget={dropTarget === "" ? null : dropTarget}
-          onSelect={onSelect}
-          onActivate={onActivate}
-          onKeyDown={onKeyDown}
-        />
+        <>
+          {onOpenConfig === undefined ? null : (
+            <button
+              type="button"
+              className="files-config"
+              onClick={onOpenConfig}
+            >
+              Configuration
+            </button>
+          )}
+          <FileTree
+            rows={rows}
+            selected={selected}
+            dropTarget={dropTarget === "" ? null : dropTarget}
+            onSelect={onSelect}
+            onActivate={onActivate}
+            onKeyDown={onKeyDown}
+          />
+        </>
       )}
       <p className="files-hint muted">{DROP_HINT}</p>
       {dialogs}
     </div>
   );
 }
+
+/** Whether the project has a nextflow.config at its root. */
+export const hasRootConfig = (files: readonly { path: string }[]): boolean =>
+  files.some((f) => f.path === "nextflow.config");
 
 /** The Files view of the left column (UX-16). */
 export function FilesPanel(): JSX.Element {
@@ -183,6 +201,7 @@ export function FilesPanel(): JSX.Element {
   const notice = useFiles((s) => s.notice);
   const session = useWorkspace((s) => s.session);
   const source = useWorkspace((s) => s.source);
+  const openFile = useWorkspace((s) => s.openFile);
   const current = useProjects((s) => s.status.current);
   const rows = useMemo(
     () => fileTreeRows({ files, registry, expanded }),
@@ -359,6 +378,11 @@ export function FilesPanel(): JSX.Element {
           if (row.kind === "folder") filesStore.getState().toggle(row.path);
           else void filesStore.getState().open(row.path);
         }}
+        onOpenConfig={
+          hasRootConfig(files)
+            ? () => void openFile("nextflow.config")
+            : undefined
+        }
         onKeyDown={onKeyDown}
         dialogs={
           <>

@@ -100,3 +100,10 @@
   outline: 2px dashed var(--color-accent);
   outline-offset: -2px;
 }
+
+.files-config {
+  align-self: flex-start;
+  margin: 0 0 var(--space-2);
+  font: inherit;
+  font-size: 12px;
+}

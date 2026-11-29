@@ -58,6 +58,31 @@
       ]
     },
     {
+      "id": "params-outputs",
+      "label": "Params & outputs",
+      "icon": "params",
+      "items": [
+        {
+          "kind": "construct",
+          "id": "params",
+          "name": "paramsDef",
+          "label": "Params",
+          "description": "Declare the pipeline parameters, with types and default values.",
+          "icon": "params",
+          "docs": "https://docs.seqera.io/nextflow/reference/syntax#params-block"
+        },
+        {
+          "kind": "construct",
+          "id": "output",
+          "name": "outputDef",
+          "label": "Output",
+          "description": "Declare the workflow outputs and where they are published.",
+          "icon": "output",
+          "docs": "https://docs.seqera.io/nextflow/reference/syntax#output-block"
+        }
+      ]
+    },
+    {
       "id": "factories",
       "label": "Channel factories",
       "icon": "factory",
@@ -186,31 +211,6 @@
               "name": "subscribe"
             }
           ]
-        }
-      ]
-    },
-    {
-      "id": "params-outputs",
-      "label": "Params & outputs",
-      "icon": "params",
-      "items": [
-        {
-          "kind": "construct",
-          "id": "params",
-          "name": "paramsDef",
-          "label": "Params",
-          "description": "Declare the pipeline parameters, with types and default values.",
-          "icon": "params",
-          "docs": "https://docs.seqera.io/nextflow/reference/syntax#params-block"
-        },
-        {
-          "kind": "construct",
-          "id": "output",
-          "name": "outputDef",
-          "label": "Output",
-          "description": "Declare the workflow outputs and where they are published.",
-          "icon": "output",
-          "docs": "https://docs.seqera.io/nextflow/reference/syntax#output-block"
         }
       ]
     },

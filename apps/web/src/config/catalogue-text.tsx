@@ -13,7 +13,8 @@ export function withoutReadMore(markdown: string): string {
 const INLINE =
   /`([^`\n]+)`|\[([^\]\n]+)\]\((https[:][/][/][^)\s]+)\)|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*/g;
 
-function inline(text: string): ReactNode[] {
+/** One line of a catalogue description as inline elements: inline code, emphasis and https links (F-318, FI-03). */
+export function inline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
   let at = 0;
   let n = 0;

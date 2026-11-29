@@ -178,6 +178,11 @@
   font-size: 12px;
 }
 
+.port-form-hint {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
 .port-form-actions {
   display: flex;
   gap: var(--space-2);

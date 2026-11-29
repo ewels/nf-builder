@@ -52,6 +52,24 @@ categories:
         description: Include a whole pipeline (its params block, entry workflow and output block) as a named workflow.
         icon: include
         docs: https://docs.seqera.io/nextflow/workflow-typed#pipeline-composition
+  - id: params-outputs
+    label: Params & outputs
+    icon: params
+    items:
+      - kind: construct
+        id: params
+        name: paramsDef
+        label: Params
+        description: Declare the pipeline parameters, with types and default values.
+        icon: params
+        docs: https://docs.seqera.io/nextflow/reference/syntax#params-block
+      - kind: construct
+        id: output
+        name: outputDef
+        label: Output
+        description: Declare the workflow outputs and where they are published.
+        icon: output
+        docs: https://docs.seqera.io/nextflow/reference/syntax#output-block
   - id: factories
     label: Channel factories
     icon: factory
@@ -97,24 +115,6 @@ categories:
         items:
           - { kind: operator, name: view }
           - { kind: operator, name: subscribe }
-  - id: params-outputs
-    label: Params & outputs
-    icon: params
-    items:
-      - kind: construct
-        id: params
-        name: paramsDef
-        label: Params
-        description: Declare the pipeline parameters, with types and default values.
-        icon: params
-        docs: https://docs.seqera.io/nextflow/reference/syntax#params-block
-      - kind: construct
-        id: output
-        name: outputDef
-        label: Output
-        description: Declare the workflow outputs and where they are published.
-        icon: output
-        docs: https://docs.seqera.io/nextflow/reference/syntax#output-block
   - id: types-functions-includes
     label: Types, functions & includes
     icon: function

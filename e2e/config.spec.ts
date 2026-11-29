@@ -11,6 +11,7 @@ import {
 } from "./canvas.ts";
 import { editor, monacoChunks, radio } from "./code-view.ts";
 import {
+  addOption,
   addScope,
   addSelector,
   configCard,
@@ -77,8 +78,8 @@ test("F-601 FI-04: selecting an option shows its description, type and docs link
   );
   // the description comes from the catalogue, without its Read more line
   await expect(configDetails(page)).not.toContainText("Read more");
-  await optionField(configCard(page, "docker"), "enabled").focus();
-  await expect(configDetails(page)).toContainText("docker.enabled");
+  await optionField(configCard(page, "docker"), "runOptions").focus();
+  await expect(configDetails(page)).toContainText("docker.runOptions");
 });
 
 test("F-601 FI-03 FI-05: an unknown option is flagged and kept, and an includeConfig line opens the included file in its own config tab", async ({
@@ -154,6 +155,7 @@ test("F-601 step 1 FI-02 FI-06 AR-23: set process memory and a withLabel selecto
   await openConfigTab(page, F601_CONFIG);
   await addScope(page, "process");
   const process = configCard(page, "process");
+  await addOption(page, process, "process", "memory");
   const memory = optionField(process, "memory");
   await memory.fill("2.GB");
   await memory.press("Enter");
@@ -165,6 +167,7 @@ test("F-601 step 1 FI-02 FI-06 AR-23: set process memory and a withLabel selecto
   await expect(selector.locator(".config-card-summary")).toHaveText(
     "used by 1 process",
   );
+  await addOption(page, selector, "process", "memory");
   const inner = selector.locator('[data-option="memory"] input');
   await inner.fill("8.GB");
   await inner.press("Enter");
@@ -265,6 +268,7 @@ test("F-601 UX-27: on a config tab a form edit updates the Split code and a code
   );
   await radio(page, "Split").click();
   await expect(editor(page)).toBeVisible();
+  await addOption(page, configCard(page, "process"), "process", "cpus");
   const cpus = optionField(configCard(page, "process"), "cpus");
   await cpus.fill("3");
   await cpus.press("Enter");
@@ -317,6 +321,7 @@ test("F-601 F-203: manifest.name is set through the form on a Hello world projec
   await canvasReady(page);
   await page.getByRole("button", { name: "Open nextflow.config" }).click();
   await configReady(page);
+  await addOption(page, configCard(page, "manifest"), "manifest", "name");
   const name = optionField(configCard(page, "manifest"), "name");
   await name.fill("hello");
   await name.press("Enter");
@@ -360,7 +365,8 @@ test("F-601 UX-70 QA-11: the form, the Add scope dialog and the option fields wo
   await expect
     .poll(() => projectFile(page, "nextflow.config"))
     .toContain("docker {");
-  // a pinned field is reached by Tab and commits on Enter
+  // an added option is reached by Tab and commits on Enter
+  await addOption(page, configCard(page, "docker"), "docker", "enabled");
   const enabled = optionField(configCard(page, "docker"), "enabled");
   await enabled.focus();
   await page.keyboard.press("ArrowDown");

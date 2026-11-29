@@ -70,6 +70,9 @@ const replaceText =
     return { kind: "replaceDeclaration", path, name, text: change(text) };
   };
 
+const tree = (name: string) =>
+  Object.fromEntries(readTree(join(cases, name)).map((f) => [f.path, f.text]));
+
 const PAIR_MODULE = "modules/local/split/main.nf";
 const OUTPUTS_START = {
   "main.nf": `nextflow.enable.types = true
@@ -279,6 +282,7 @@ const goldens = {
             origin: null,
             kind: "named",
             name: "cpus",
+            mode: "expression",
             args: "1",
             deprecated: false,
             known: true,
@@ -288,6 +292,74 @@ const goldens = {
     ],
   },
   // F-303 point 5: the rename and the move of its folder, as the popup applies them
+  // F-318 step 1: string and file values, one output, and a string topic, as the Configure form writes them
+  "f303-configure-start -> f318-value-modes": {
+    start: "f303-configure-start",
+    expected: "f318-value-modes",
+    steps: [
+      update("modules/local/greet/main.nf", "GREET", (form) => ({
+        ...form,
+        directives: [
+          ...[
+            "container:quay.io/biocontainers/fastqc:0.12.1--hdfd78af_0",
+            "label:small",
+            "tag:it's greeting",
+          ].map((d): TypedProcessForm["directives"][number] => ({
+            origin: null,
+            kind: "named",
+            name: d.slice(0, d.indexOf(":")),
+            mode: "string",
+            args: d.slice(d.indexOf(":") + 1),
+            deprecated: false,
+            known: true,
+          })),
+        ],
+        // the process's one output becomes a file pattern, so it keeps a single output
+        outputs: form.outputs.map((o) => ({
+          ...o,
+          name: "html",
+          mode: "file",
+          value: "*.html",
+        })),
+        topics: [
+          {
+            origin: null,
+            kind: "emit",
+            mode: "string",
+            value: "greeting",
+            topic: "words",
+          },
+        ],
+        script: {
+          ...form.script,
+          text: '"""\necho \'Hello ${name}\' > greeting.html\n"""',
+        },
+        stub: '"""\ntouch greeting.html\n"""',
+      })),
+    ],
+  },
+  // F-318 step 1: a files output, typed Set<Path> by the engine from the plain Path the form holds
+  "f318-value-modes -> f318-files-output": {
+    start: "f318-value-modes",
+    expected: "f318-files-output",
+    steps: [
+      update("modules/local/greet/main.nf", "GREET", (form) => ({
+        ...form,
+        outputs: form.outputs.map((o) => ({
+          ...o,
+          name: "archives",
+          type: "Path",
+          mode: "files",
+          value: "*.{html,zip}",
+        })),
+        script: {
+          ...form.script,
+          text: '"""\necho \'Hello ${name}\' > greeting.html\ntouch greeting.zip\n"""',
+        },
+        stub: '"""\ntouch greeting.html greeting.zip\n"""',
+      })),
+    ],
+  },
   "f303-configure-start -> f303-rename-moved": {
     start: "f303-configure-start",
     expected: "f303-rename-moved",
@@ -394,6 +466,7 @@ workflow {
             origin: null,
             kind: "named",
             name: "time",
+            mode: "expression",
             args: "1.h",
             deprecated: false,
             known: true,
@@ -474,8 +547,6 @@ async function errorsOf(files: Record<string, string>) {
   );
   return diagnoser.all().filter((d) => d.severity === "error");
 }
-const tree = (name: string) =>
-  Object.fromEntries(readTree(join(cases, name)).map((f) => [f.path, f.text]));
 const connectInto = (from: [string, string]) => (s: EditState) =>
   ({
     kind: "connect",

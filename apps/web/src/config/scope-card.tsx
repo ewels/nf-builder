@@ -16,7 +16,6 @@ import {
   canEdit,
   OptionRowView,
   PendingRowView,
-  UnsetRowView,
 } from "./option-row";
 import { scopeItemsInUse } from "./scope-use";
 import { selectorUse } from "./selector-text";
@@ -165,19 +164,20 @@ const sameSelector = (
 
 function Rows({
   rows,
-  pinned,
   names,
   context,
   pending,
   handlers,
+  emptyNote = false,
 }: {
   readonly rows: readonly ConfigRow[];
-  readonly pinned: readonly string[];
   /** The option path above the rows' labels. */
   readonly names: readonly string[];
   readonly context: ConfigContext;
   readonly pending: readonly PendingRow[];
   readonly handlers: ConfigHandlers;
+  /** Say so when there is nothing to list (a card with no other content). */
+  readonly emptyNote?: boolean;
 }): JSX.Element | null {
   const set = new Set(
     rows.flatMap((r) => (r.kind === "option" ? [r.label] : [])),
@@ -191,43 +191,22 @@ function Rows({
       (names.length > 0 || p.option.length === 1) &&
       !set.has(p.option.slice(names.length).join(".")),
   );
-  if (rows.length === 0 && pinned.length === 0 && mine.length === 0)
-    return null;
-  const byLabel = new Map(
-    rows.flatMap((r) => (r.kind === "option" ? [[r.label, r] as const] : [])),
-  );
-  const rest = rows.filter(
-    (r) => r.kind !== "option" || !pinned.includes(r.label),
-  );
-  const rowView = (row: ConfigRow): JSX.Element =>
-    row.kind === "option" ? (
-      <OptionRowView
-        key={row.key}
-        row={row}
-        context={context}
-        pinned={pinned.includes(row.label)}
-        handlers={handlers}
-      />
-    ) : (
-      <OtherRow key={row.key} row={row} handlers={handlers} />
-    );
+  if (rows.length === 0 && mine.length === 0)
+    return emptyNote ? <p className="config-empty">No options set</p> : null;
   return (
     <ul className="config-rows">
-      {pinned.map((p) => {
-        const row = byLabel.get(p);
-        return row === undefined ? (
-          <UnsetRowView
-            key={`unset:${p}`}
-            label={p}
-            names={[...names, p]}
+      {rows.map((row) =>
+        row.kind === "option" ? (
+          <OptionRowView
+            key={row.key}
+            row={row}
             context={context}
             handlers={handlers}
           />
         ) : (
-          rowView(row)
-        );
-      })}
-      {rest.map(rowView)}
+          <OtherRow key={row.key} row={row} handlers={handlers} />
+        ),
+      )}
       {mine.map((p) => (
         <PendingRowView key={p.key} row={p} handlers={handlers} />
       ))}
@@ -268,11 +247,6 @@ function SelectorCardView({
     >
       <Rows
         rows={card.rows}
-        pinned={
-          card.selector === null
-            ? []
-            : pinned.filter((p) => p !== "resourceLimits")
-        }
         names={["process"]}
         context={context}
         pending={handlers.edit?.pending ?? []}
@@ -288,6 +262,7 @@ function SelectorCardView({
               context,
               scope: processNode,
               taken,
+              pinned: pinned.filter((p) => p !== "resourceLimits"),
             })
           }
         />
@@ -389,11 +364,15 @@ export function ScopeCardView({
     >
       <Rows
         rows={card.rows}
-        pinned={card.pinned}
         names={card.scope === "" ? [] : [card.scope]}
         context={context}
         pending={handlers.edit?.pending ?? []}
         handlers={handlers}
+        emptyNote={
+          card.plugins.length === 0 &&
+          card.selectors.length === 0 &&
+          card.profiles.length === 0
+        }
       />
       <PluginsList plugins={card.plugins} handlers={handlers} />
       {card.selectors.map((s) => (
@@ -428,6 +407,7 @@ export function ScopeCardView({
               context,
               scope: schemaNode,
               taken,
+              pinned: card.pinned,
             })
           }
         />
