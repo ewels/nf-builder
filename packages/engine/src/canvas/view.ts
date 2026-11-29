@@ -3,6 +3,7 @@
 
 import type {
   Callee,
+  ChainNode,
   FlowType,
   GraphNode,
   Port,
@@ -16,6 +17,7 @@ import type {
   CanvasEdgeView,
   CanvasNodeView,
   CanvasPortView,
+  CanvasStepView,
   CanvasView,
   CanvasViewOptions,
 } from "./types";
@@ -45,17 +47,21 @@ function callLook(label: string, callee: Callee): Look {
   return card("process", label, callee.kind ?? "process");
 }
 
-function look(node: GraphNode): Look {
+function look(node: GraphNode, expanded = false): Look {
   switch (node.kind) {
     case "call":
       return callLook(node.label, node.callee);
-    case "chain":
-      return {
-        appearance: "chain",
-        shape: "pill",
-        title: node.steps.map((s) => s.operator).join(" → "),
-        subtitle: null,
-      };
+    case "chain": {
+      const title = node.steps.map((s) => s.operator).join(" → ");
+      return expanded
+        ? {
+            appearance: "chain",
+            shape: "card",
+            title,
+            subtitle: "operator chain",
+          }
+        : { appearance: "chain", shape: "pill", title, subtitle: null };
+    }
     case "factory":
       return card("factory", node.label, "channel factory");
     case "params":
@@ -90,6 +96,33 @@ const portView = (p: Port): CanvasPortView => ({
   type: typeText(p.type),
 });
 
+/**
+ * The row of each port of a chain, one row per step (F-308, UX-28): `in` and what the closures read on the first, a
+ * step's own argument ports (`<step>:<argument>`) on its row, `out` on the last.
+ */
+function chainRows(node: ChainNode): ReadonlyMap<string, number> {
+  const last = Math.max(node.steps.length - 1, 0);
+  const rows = new Map<string, number>();
+  for (const p of node.inputs) {
+    const step = /^(\d+):/.exec(p.id)?.[1];
+    rows.set(p.id, step === undefined ? 0 : Math.min(Number(step) - 1, last));
+  }
+  for (const p of node.outputs) rows.set(p.id, last);
+  return rows;
+}
+
+function stepViews(
+  node: ChainNode,
+  rows: ReadonlyMap<string, number>,
+): CanvasStepView[] {
+  return node.steps.map((s, i) => ({
+    operator: s.operator,
+    ports: [...node.inputs, ...node.outputs]
+      .map((p) => p.id)
+      .filter((id) => rows.get(id) === i),
+  }));
+}
+
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 function size(
@@ -120,26 +153,40 @@ export function canvasView(
   projection: Projection,
   options: CanvasViewOptions,
 ): CanvasView {
-  const rowHeight = options.portLabels
+  const labelled = options.portLabels
     ? CANVAS_METRICS.rowHeight
     : CANVAS_METRICS.compactRowHeight;
   const sized = projection.nodes.map((node) => {
-    const l = look(node);
+    const open =
+      node.kind === "chain" && options.expanded?.has(node.id) === true;
+    const l = look(node, open);
+    // an expanded chain names its steps on rows, so they keep their height without port labels
+    const rowHeight = open ? CANVAS_METRICS.rowHeight : labelled;
     const dims = size(
       l.shape,
       l.title,
       l.subtitle !== null,
-      Math.max(node.inputs.length, node.outputs.length),
+      node.kind === "chain" && open
+        ? Math.max(node.steps.length, 1)
+        : Math.max(node.inputs.length, node.outputs.length),
       rowHeight,
     );
-    return { id: node.id, kind: node.kind, node, look: l, ...dims };
+    return {
+      id: node.id,
+      kind: node.kind,
+      node,
+      look: l,
+      open,
+      rowHeight,
+      ...dims,
+    };
   });
   const positions = layeredLayout(
     sized,
     projection.edges.map((e) => ({ source: e.from.node, target: e.to.node })),
   );
   const nodes: CanvasNodeView[] = sized.map(
-    ({ node, look: l, width, height }) => {
+    ({ node, look: l, width, height, open, rowHeight }) => {
       const badge =
         node.kind === "call" && node.callee.typed === true ? "typed" : null;
       const parts = [
@@ -148,8 +195,14 @@ export function canvasView(
         ...(badge === null ? [] : [badge]),
         count(node.inputs.length, "input"),
         count(node.outputs.length, "output"),
+        ...(open ? ["expanded"] : []),
       ];
       const at = positions.get(node.id) ?? { x: 0, y: 0 };
+      const rows = node.kind === "chain" ? chainRows(node) : null;
+      const inRow = (p: Port): CanvasPortView => ({
+        ...portView(p),
+        ...(open && rows ? { row: rows.get(p.id) as number } : {}),
+      });
       return {
         id: node.id,
         kind: node.kind,
@@ -162,14 +215,17 @@ export function canvasView(
           node.kind === "call" &&
           node.callee.status === "modelled" &&
           (node.callee.kind === "workflow" || node.callee.kind === "pipeline"),
-        inputs: node.inputs.map(portView),
-        outputs: node.outputs.map(portView),
+        inputs: node.inputs.map(inRow),
+        outputs: node.outputs.map(inRow),
         ariaLabel: parts.join(", "),
         x: at.x,
         y: at.y,
         width,
         height,
         rowHeight,
+        ...(node.kind === "chain" && rows
+          ? { steps: stepViews(node, rows), expanded: open }
+          : { expanded: false }),
       };
     },
   );

@@ -8,7 +8,7 @@ import type {
   WorkflowRef,
 } from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
-import { CANVAS_METRICS, canvasView, nodeTitle } from "../../src/canvas";
+import { CANVAS_METRICS, canvasView, nodeTitle, portY } from "../../src/canvas";
 
 const range = {
   start: 0,
@@ -365,5 +365,92 @@ describe("F-205 canvas view", () => {
       expect(nodeTitle(node), node.id).toBe(
         view.nodes.find((n) => n.id === node.id)?.title,
       );
+  });
+
+  describe("F-308 UX-28 expanded chains", () => {
+    const chain = (): GraphNode => ({
+      ...base(
+        "c",
+        ".map.filter.collect",
+        [port("in"), port("2:1"), port("params.x")],
+        [port("out")],
+      ),
+      kind: "chain",
+      steps: [
+        { operator: "map", range, known: true },
+        { operator: "filter", range, known: true },
+        { operator: "collect", range, known: true },
+      ],
+    });
+    const viewOf = (expanded?: ReadonlySet<string>) => {
+      const node = canvasView(projection([chain()]), {
+        portLabels: true,
+        ...(expanded ? { expanded } : {}),
+      }).nodes[0];
+      if (!node) throw new Error("no node");
+      return node;
+    };
+
+    it("F-308 UX-28: an expanded chain is a card with a row per step and the same port ids", () => {
+      const collapsed = viewOf();
+      const expanded = viewOf(new Set(["c"]));
+      expect(collapsed.shape).toBe("pill");
+      expect(collapsed.expanded).toBe(false);
+      expect(expanded.shape).toBe("card");
+      expect(expanded.appearance).toBe("chain");
+      expect(expanded.expanded).toBe(true);
+      expect(expanded.height).toBe(
+        CANVAS_METRICS.headerHeight + 3 * CANVAS_METRICS.rowHeight,
+      );
+      expect(expanded.rowHeight).toBe(CANVAS_METRICS.rowHeight);
+      // the same handles, in the same order
+      expect(expanded.inputs.map((p) => p.id)).toEqual(
+        collapsed.inputs.map((p) => p.id),
+      );
+      expect(expanded.outputs.map((p) => p.id)).toEqual(["out"]);
+      // a row per step, with the ports on it: `in` and other reads on the first, `out` on the last
+      expect(expanded.steps).toEqual([
+        { operator: "map", ports: ["in", "params.x"] },
+        { operator: "filter", ports: ["2:1"] },
+        { operator: "collect", ports: ["out"] },
+      ]);
+      const rows = Object.fromEntries(
+        [...expanded.inputs, ...expanded.outputs].map((p) => [p.id, p.row]),
+      );
+      expect(rows).toEqual({ in: 0, "2:1": 1, "params.x": 0, out: 2 });
+      // a collapsed chain still lists its steps, so the page can offer the toggle
+      expect(collapsed.steps?.map((s) => s.operator)).toEqual([
+        "map",
+        "filter",
+        "collect",
+      ]);
+      expect(collapsed.inputs.every((p) => p.row === undefined)).toBe(true);
+    });
+
+    it("F-308 UX-28: portY puts an expanded chain's port on its step's row", () => {
+      const expanded = viewOf(new Set(["c"]));
+      const out = expanded.outputs[0];
+      expect(portY(expanded, 0, out?.row)).toBe(
+        CANVAS_METRICS.headerHeight + 2 * CANVAS_METRICS.rowHeight + 10,
+      );
+    });
+
+    it("F-308 UX-28: only a chain expands, and an unlisted id changes nothing", () => {
+      const node = canvasView(projection([call("a", { kind: "process" })]), {
+        portLabels: true,
+        expanded: new Set(["a", "c"]),
+      }).nodes[0];
+      expect(node?.expanded).toBe(false);
+      expect(node?.steps).toBeUndefined();
+      expect(viewOf(new Set(["other"])).shape).toBe("pill");
+    });
+
+    it("F-308: an expanded chain is as tall in compact mode, so its step names stay readable", () => {
+      const node = canvasView(projection([chain()]), {
+        portLabels: false,
+        expanded: new Set(["c"]),
+      }).nodes[0];
+      expect(node?.rowHeight).toBe(CANVAS_METRICS.rowHeight);
+    });
   });
 });

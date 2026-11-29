@@ -5,6 +5,7 @@ import type {
   EditCommand,
   GraphNodeKind,
   IncludableDeclaration,
+  PortRef,
   ScriptSourceFile,
   WorkflowTarget,
 } from "@nf-builder/lang-core";
@@ -34,6 +35,8 @@ export interface PaletteAddRequest {
   /** The workflow tab the item is added to. */
   readonly target: WorkflowTarget;
   readonly choice?: IncludeChoice;
+  /** The input port whose edge an operator is inserted into (F-308); an operator needs one. */
+  readonly edge?: PortRef;
 }
 
 export interface PaletteAddPlan {
@@ -223,6 +226,69 @@ function configHasScope(state: EditState, scope: string): boolean {
       (s.kind === "ConfigBlock" && s.name.name === scope) ||
       (s.kind === "ConfigAssign" && s.path[0]?.name === scope),
   );
+}
+
+/**
+ * Inserting the operator `name` into the edge `request.edge` (F-308, UX-15): one `InsertOperator`, after an `AddInclude`
+ * when a plugin provides the operator and the script doesn't include it yet. An operator that joins a chain (into its
+ * receiver, or out of one written inline) adds no node; any other makes a chain, placed where it was dropped.
+ */
+function operatorPlan(
+  state: EditState,
+  request: PaletteAddRequest,
+  name: string,
+  plugin: string | null,
+): PaletteAddPlan {
+  const { target, edge } = request;
+  const { path } = target;
+  if (edge === undefined)
+    throw refuse(
+      "An operator is inserted into an edge. Drop it on an edge, or select an edge and press Enter.",
+    );
+  const { projection } = locateWorkflow(state, target);
+  const to = projection.nodes.find((n) => n.id === edge.node);
+  const feeding = projection.edges.filter(
+    (e) => e.to.node === edge.node && e.to.port === edge.port,
+  );
+  if (to === undefined || feeding.length === 0)
+    throw refuse("That edge isn't in the workflow any more.", path);
+  const joins =
+    (to.kind === "chain" && edge.port === "in") ||
+    feeding.some(
+      (e) =>
+        e.variable === null &&
+        projection.nodes.find((n) => n.id === e.from.node)?.kind === "chain",
+    );
+  const commands: EditCommand[] = [];
+  if (plugin !== null) {
+    const bound = state.model.lookup(path, name);
+    const same =
+      bound?.kind === "include" &&
+      bound.include.target.kind === "plugin" &&
+      bound.include.target.plugin === plugin;
+    if (bound && !same)
+      throw refuse(`${name} is already defined or included in ${path}.`, path);
+    if (!bound)
+      commands.push({
+        kind: "addInclude",
+        caller: path,
+        name,
+        alias: null,
+        source: `plugin/${plugin}`,
+      });
+  }
+  commands.push({ kind: "insertOperator", target, to: edge, operator: name });
+  return {
+    label: `Insert ${name}`,
+    name,
+    path: null,
+    commands,
+    node: joins
+      ? null
+      : { kind: "chain", notIn: projection.nodes.map((n) => n.id) },
+    open: null,
+    summary: `Inserted ${name} into the edge to ${to.label}.`,
+  };
 }
 
 /** Builds the plan for adding `request.item` to the workflow tab `request.target`; throws `EditRefusal` with the reason. */
@@ -498,7 +564,11 @@ export function paletteAddPlan(
         summary: `Added a ${scope} scope to ${CONFIG_PATH}.`,
       };
     }
+    case "operator":
+      return operatorPlan(state, request, action.name, null);
     case "plugin": {
+      if (action.item === "operator")
+        return operatorPlan(state, request, action.name, action.id);
       if (state.model.lookup(path, action.name))
         throw refuse(
           `${action.name} is already defined or included in ${path}.`,

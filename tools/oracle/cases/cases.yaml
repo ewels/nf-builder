@@ -874,3 +874,19 @@ cases:
     sources:
       - https://docs.seqera.io/nextflow/reference/operator
     lint: { expect: ok, clean: true }
+  # F-308: insert an operator into an edge. The golden in oracle-goldens.test.ts writes f308-insert-filter from the start
+  # tree; the palette's operator insert texts are checked by f314-operator-inserts.
+  - id: f308-insert-start
+    about: The Hello world tree plus COUNT (a typed process with a Path input and a stub) called as COUNT(greeting_file); the start of the operator insert.
+    spec: [F-308, UX-15, ADR-0008]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f308-insert-filter
+    about: "f308-insert-start after `filter` is dropped on the SAY_HELLO to COUNT edge; the call reads `COUNT(greeting_file.filter { v -> v != null })`."
+    spec: [F-308, UX-15, ADR-0008, AR-21]
+    sources:
+      - https://docs.seqera.io/nextflow/reference/operator
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }

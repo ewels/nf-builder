@@ -88,5 +88,7 @@ export function commandLabel(command: EditCommand): string {
     }
     case "createAgent":
       return `Create agent ${command.name}`;
+    case "insertOperator":
+      return `Insert ${command.operator}`;
   }
 }

@@ -206,6 +206,16 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     { kind: "createAgent", name: "NEW_AGENT", caller: "main.nf" },
     "Create agent NEW_AGENT",
   ],
+  // F-308 AR-23
+  insertOperator: [
+    {
+      kind: "insertOperator",
+      target,
+      to: { node: "main.nf#/COUNT@1", port: "greeting" },
+      operator: "filter",
+    },
+    "Insert filter",
+  ],
 };
 
 const context = (

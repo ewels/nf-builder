@@ -122,6 +122,7 @@ export {
   EDIT_COMMAND_KINDS,
   type EditCommand,
   type FileText,
+  type InsertOperator,
   type MemoryUnitName,
   type MoveFile,
   type OutputDeclRow,

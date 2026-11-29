@@ -14,12 +14,11 @@ describe("F-301 F-314 palette actions", () => {
     const without = items
       .filter((i) => paletteAction(i) === null)
       .map((i) => i.key);
-    expect(without.filter((k) => !k.startsWith("operator:"))).toEqual([
-      "config:plugins",
-    ]);
-    expect(without.filter((k) => k.startsWith("operator:")).length).toBe(
-      items.filter((i) => i.key.startsWith("operator:")).length,
-    );
+    expect(without).toEqual(["config:plugins"]);
+    expect(paletteAction({ key: "operator:filter" })).toEqual({
+      kind: "operator",
+      name: "filter",
+    });
     expect(paletteAction({ key: "process" })).toEqual({ kind: "process" });
     expect(paletteAction({ key: "workflow" })).toEqual({ kind: "workflow" });
     expect(paletteAction({ key: "factory:of" })).toEqual({
@@ -38,7 +37,12 @@ describe("F-301 F-314 palette actions", () => {
       item: "function",
       name: "samplesheetToList",
     });
-    expect(paletteAction({ key: "plugin:nf-schema:operator:x" })).toBeNull();
+    expect(paletteAction({ key: "plugin:nf-schema:operator:x" })).toEqual({
+      kind: "plugin",
+      id: "nf-schema",
+      item: "operator",
+      name: "x",
+    });
     expect(paletteAction({ key: "registry:plugin:nf-schema" })).toBeNull();
   });
 });

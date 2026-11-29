@@ -337,6 +337,19 @@ export interface DeleteFile {
   readonly path: string;
 }
 
+/**
+ * Insert an operator into the edge that feeds the input port `to` (F-308, UX-15, ADR 0008): the argument `E` that port
+ * reads becomes `E.<operator><text>`, so an edge into a chain's receiver prepends and an edge out of an inline chain
+ * appends, and the chain stays one node. `operator` is a palette operator, which supplies the text, or a name the script
+ * includes from a plugin, which is written with no arguments. Assignments are not touched.
+ */
+export interface InsertOperator {
+  readonly kind: "insertOperator";
+  readonly target: WorkflowTarget;
+  readonly to: PortRef;
+  readonly operator: string;
+}
+
 export type EditCommand =
   | CreateProcess
   | AddCall
@@ -366,7 +379,8 @@ export type EditCommand =
   | UpdateParams
   | UpdateOutputs
   | CreateAgent
-  | DeleteFile;
+  | DeleteFile
+  | InsertOperator;
 
 export const EDIT_COMMAND_KINDS = [
   "createProcess",
@@ -398,6 +412,7 @@ export const EDIT_COMMAND_KINDS = [
   "updateOutputs",
   "createAgent",
   "deleteFile",
+  "insertOperator",
 ] as const satisfies readonly EditCommand["kind"][];
 
 /** Replace `text.slice(start, end)`: UTF-16 offsets into the file as it was before the patch. */
