@@ -53,6 +53,16 @@ export interface AddCall {
   readonly callee: string;
 }
 
+/**
+ * Append statements, as source text, to the target workflow's `main` (F-315, AR-21). The text must parse as the `main:`
+ * statements of a workflow under the file's feature flags; the command resolves no names.
+ */
+export interface AddStatements {
+  readonly kind: "addStatements";
+  readonly target: WorkflowTarget;
+  readonly text: string;
+}
+
 /** Feed the `from` output port into the `to` input port (UX-25). Both are projection ports of the target workflow. */
 export interface Connect {
   readonly kind: "connect";
@@ -244,6 +254,7 @@ export interface MoveFile {
 export type EditCommand =
   | CreateProcess
   | AddCall
+  | AddStatements
   | Connect
   | Disconnect
   | DeleteNode
@@ -267,6 +278,7 @@ export type EditCommand =
 export const EDIT_COMMAND_KINDS = [
   "createProcess",
   "addCall",
+  "addStatements",
   "connect",
   "disconnect",
   "deleteNode",

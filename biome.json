@@ -15,6 +15,7 @@
       "!packages/lang-*/palette.json",
       "!packages/lang-*/templates.json",
       "!packages/lang-*/templates",
+      "!tools/oracle/cases/f315-*/nextflow_schema.json",
       "!tools/registry-snapshot/test/fixtures/recorded",
       "!tools/registry-snapshot/test/fixtures/expected"
     ]
