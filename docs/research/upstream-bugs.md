@@ -34,6 +34,8 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 22 | nf-lang lint | Errors on a bare variable that is an `if` condition or the only index in `x[i]` point one column early, at the `(` or `[` | F-108 | no |
 | 23 | nf-lang formatter | `lint -format` re-indents multi-line string content, changing the string's value | F-111 | no |
 | 27 | nf-lang lint | A workflow emit named `log` passes lint, but `nextflow run` fails with "No such variable: log" | F-307 | no |
+| 29 | nf-docs | An unnamed `@return` with more than one word is read as an output name, so the output has no description | F-311 | no |
+| 30 | nf-docs | The `docstring` of a process loses the blank lines between its paragraphs | F-311 | no |
 
 ## Details
 
@@ -438,3 +440,72 @@ workflow {
 - **What happens:** `nextflow lint .` (26.10.7) reports no errors, but `nextflow run main.nf -stub` fails with `ERROR ~ No such variable: log` at the line of the emit. `log` is the script's built-in logger, which the emit's name seems to collide with.
 - **Expected:** lint reports the name, or the run accepts it like any other emit name (`report` works).
 - **nf-builder:** the F-307 fixture names its second emit `report` for this reason, and AddEmit refuses the name `log`, saying it clashes with the built-in log and the run fails (ADR 0068).
+
+### 29. nf-docs reads an unnamed multi-word `@return` as an output name
+
+Reproduced with nf-docs 0.4.0 (`pip install nf-docs==0.4.0`) and the pinned language server (`languageServer` in `upstream.json`). `main.nf`:
+
+```nextflow
+nextflow.enable.types = true
+
+/**
+ * Writes a greeting.
+ *
+ * @param name Who to greet
+ * @return The greeting file
+ */
+process ONE {
+    input:
+    name: String
+
+    output:
+    text: Path = file('a.txt')
+
+    script:
+    'x'
+}
+
+workflow {
+    ONE('a')
+}
+```
+
+`nf-docs generate . --format json -o out.json --language-server language-server-all.jar`, then read `processes[0].outputs[0].description`.
+
+- **What happens:** the description is `""`. `_parse_groovydoc_comment` tries `@returns?\s+(\w+)\s+(.*)` first, so `@return The greeting file` becomes the entry for an output called `The`, and the unnamed-return fallback never sees it. `@return Done` (one word) is the unnamed form and gives every output the text `Done`.
+- **Expected:** an unnamed `@return <text>` documents the output whatever its length, or the docs say a name is required.
+- **nf-builder:** LA-50 writes an unnamed output's `@return <text>` as the spec says and reads it the same way nf-docs does (ADR 0072). The docs oracle cases name their outputs, so they avoid it.
+
+### 30. nf-docs drops the blank lines of a process description
+
+Same setup. `main.nf`:
+
+```nextflow
+nextflow.enable.types = true
+
+/**
+ * First paragraph.
+ *
+ * Second paragraph with `code`.
+ *
+ * @param name Who
+ */
+process ONE {
+    input:
+    name: String
+
+    output:
+    text: Path = file('a.txt')
+
+    script:
+    'x'
+}
+
+workflow {
+    ONE('a')
+}
+```
+
+- **What happens:** `processes[0].docstring` is `"First paragraph.\nSecond paragraph with `code`."`: the blank line is gone. `parse_hover_content` (`lsp_client.py`) rebuilds the docstring from the language server's hover text line by line and keeps only the lines that aren't empty and don't start with `@`.
+- **Expected:** the paragraph break stays, because a description is Markdown text and a blank line separates its paragraphs.
+- **nf-builder:** the docs oracle compares descriptions with blank lines ignored (F-311). The comment itself keeps its blank lines.
