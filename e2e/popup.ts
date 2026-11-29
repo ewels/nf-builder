@@ -137,3 +137,39 @@ export async function typeInPopupEditor(
     );
   }, text);
 }
+
+/** The page point at the centre of the first whole word `word` in the editor's drawn lines (Monaco's tokens don't always split at it). */
+export async function wordPoint(
+  editor: Locator,
+  word: string,
+): Promise<{ x: number; y: number }> {
+  const point = await editor.locator(".view-lines").evaluate((el, w) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const text = (n.textContent ?? "").replace(/\u00a0/g, " ");
+      const m = new RegExp(`\\b${w}\\b`).exec(text);
+      if (!m) continue;
+      const r = document.createRange();
+      r.setStart(n, m.index);
+      r.setEnd(n, m.index + w.length);
+      const b = r.getBoundingClientRect();
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    }
+    return null;
+  }, word);
+  if (point === null) throw new Error(`no ${word} in the editor`);
+  return point;
+}
+
+/** Moves the mouse over `word` in the editor and returns the hover widget. */
+export async function hoverWord(
+  page: Page,
+  editor: Locator,
+  word: string,
+): Promise<Locator> {
+  const { x, y } = await wordPoint(editor, word);
+  await page.mouse.move(0, 0);
+  await page.mouse.move(x - 4, y);
+  await page.mouse.move(x, y);
+  return editor.locator(".monaco-hover:not(.hidden)").first();
+}

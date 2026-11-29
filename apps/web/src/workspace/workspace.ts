@@ -194,6 +194,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     parseDeclaration: (request) => engine.parseDeclaration(request),
     formatDeclaration: (request) => engine.formatDeclaration(request),
     declarationText: (request) => engine.declarationText(request),
+    hover: (request) => engine.hover(request),
     outline: (path) => engine.outline(path),
     report: () => engine.report(),
     configView: (path) => engine.configView(path),

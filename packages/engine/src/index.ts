@@ -170,6 +170,7 @@ export {
   type HistoryStatus,
 } from "./history/history";
 export { commandLabel } from "./history/labels";
+export type { HoverEntry, HoverKind, HoverResult } from "./hover/hover";
 export * from "./layout";
 export type {
   Binding,
@@ -263,6 +264,7 @@ export type {
   FileSummary,
   FreshName,
   HistoryOutcome,
+  HoverRequest,
   LoadPhase,
   LoadProgress,
   NodeDetailsResult,
