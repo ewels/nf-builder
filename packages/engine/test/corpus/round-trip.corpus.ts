@@ -62,7 +62,10 @@ function listSources(dir: string): string[] {
   return found.sort();
 }
 
-type LintFile = { filesChecked: number; errors: { filename: string }[] };
+type LintFile = {
+  filesChecked: number;
+  errors: { filename: string; message: string }[];
+};
 type Row = {
   id: string;
   path: string;
@@ -117,7 +120,7 @@ describe("F-104 step 1: the round trip over the corpus", () => {
         state.lint.get(id)?.filesChecked,
       );
     expect(state.rows.filter((r) => r.id !== "fixtures")).toHaveLength(570);
-    expect(state.rows.filter((r) => r.id === "fixtures")).toHaveLength(10);
+    expect(state.rows.filter((r) => r.id === "fixtures")).toHaveLength(11);
   });
 
   it("F-104 step 1 IO-20 ADR-0004: every corpus file prints back byte for byte and equivalent with no edits", () => {
@@ -174,8 +177,12 @@ describe("F-104 step 1: the round trip over the corpus", () => {
   });
 
   it("F-104 IO-14 ADR-0005: every file nextflow lint accepts is fully modelled, and every file it rejects still imports", () => {
+    // "is not defined" is name resolution, after parsing: such a file still models fully (F-324)
     const rejected = (r: Row) =>
-      (state.lint.get(r.id)?.errors ?? []).some((e) => e.filename === r.path);
+      (state.lint.get(r.id)?.errors ?? []).some(
+        (e) =>
+          e.filename === r.path && !/^`[^`]+` is not defined$/.test(e.message),
+      );
     const clean = state.rows.filter((r) => !rejected(r));
     expect(
       clean

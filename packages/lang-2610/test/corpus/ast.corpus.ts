@@ -44,7 +44,7 @@ type Built = {
   /** Re-parse every node, not just declarations. */
   full: boolean;
 };
-type LintFile = { errors: { filename: string }[] };
+type LintFile = { errors: { filename: string; message: string }[] };
 type Dump = {
   files: { file: string; comments?: DumpRow[]; error?: string }[];
 };
@@ -95,8 +95,11 @@ beforeAll(() => {
 
 const missingHint = (id: string) =>
   `${id}: missing ${dirOf(id)} or ${join(LINT, `${id}.json`)}; run pnpm corpus:fetch and then pnpm corpus:lint with the pinned dist (.cache/nextflow/<version>/nextflow-<version>-dist); the comment dump needs it`;
+/** Lint rejects the file in parsing or building; "is not defined" is name resolution, which the builder does not do (F-324). */
 const rejectedByLint = (b: Built) =>
-  (state.lint.get(b.pipeline)?.errors ?? []).some((e) => e.filename === b.file);
+  (state.lint.get(b.pipeline)?.errors ?? []).some(
+    (e) => e.filename === b.file && !/^`[^`]+` is not defined$/.test(e.message),
+  );
 const okBuilds = () =>
   state.built.flatMap((b) =>
     b.result.ok ? [{ ...b, ast: b.result.ast }] : [],

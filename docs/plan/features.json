@@ -1162,7 +1162,8 @@
         "UX-44"
       ],
       "depends_on": [
-        "F-304"
+        "F-304",
+        "F-324"
       ],
       "steps": [
         "Type a reference to an unknown name in the Code tab: an inline marker and the problem line appear without applying, and the project's files and history are unchanged",
@@ -1170,7 +1171,28 @@
         "Undo in the editor back to valid code: the markers clear; the checks run in the worker off the typing path, and the page never loads the pack (ADR 0043)"
       ],
       "passes": false,
-      "notes": "Split from F-317 (ADR 0069 deferred lints of the unapplied draft; ADR 0073 keeps them out of the hover feature). Needs a what-if model in the worker: the project's files with the declaration's span replaced by the draft, diagnosed with the pack's lints, shown only where the diagnostics fall in the draft or on its call sites. Reuse `parseDeclaration`'s problem channel for the syntax errors F-304 already shows, and the engine's `diagnostics()` service. Needs its own ADR when built (a new engine API method amends ADR 0043's list)."
+      "notes": "Split from F-317 (ADR 0069 deferred lints of the unapplied draft; ADR 0073 keeps them out of the hover feature). Needs a what-if model in the worker: the project's files with the declaration's span replaced by the draft, diagnosed with the pack's lints, shown only where the diagnostics fall in the draft or on its call sites. Reuse `parseDeclaration`'s problem channel for the syntax errors F-304 already shows, and the engine's `diagnostics()` service. Needs its own ADR when built (a new engine API method amends ADR 0043's list). F-324 (undefined-name lint, ADR 0083) supplies the unknown-name check for step 1; F-321 starts after F-306 and F-324 merge."
+    },
+    {
+      "id": "F-324",
+      "milestone": "M3",
+      "description": "Undefined-name lint: report a name that is read but not defined in scope, matching nf-lang's \"`x` is not defined\" error in workflow and process bodies, closures, functions, typed outputs and interpolations, so the Code tab and the Problems list can show it.",
+      "spec": [
+        "LA-55",
+        "AR-05",
+        "ADR-0083"
+      ],
+      "depends_on": [
+        "F-108",
+        "F-112"
+      ],
+      "steps": [
+        "A lint fixture pair under packages/lang-2610/test/lints/fixtures/undefined-name: the oracle reproduces the positive tree's recorded `nextflow lint` errors (recorded as malformed on purpose), our `undefined-name` diagnostics equal them by file, line, column and name, and the negative tree has none",
+        "pnpm test:corpus compares every \"is not defined\" error `nextflow lint` recorded on the pinned pipelines and the malformed fixtures with ours by file, line and name: none is missing (apart from declarations our parser keeps as unparsed text, counted in the report) and ours reports nothing extra",
+        "Unit tests cover each scoping rule (workflow, legacy and typed process, function, closure and typed-output rules, includes, `set`/`tap`, GString interpolation) and the constructs left unreported are listed in ADR 0083"
+      ],
+      "passes": true,
+      "notes": "Added 2026-11-29 so F-321 (draft lints) has an unknown-name check; the planner's option (b) in docs/plan/handoff/plan-F-321.md. A pack rule of origin `lint` (ADR 0083), not an engine pass. Scope-change PR."
     },
     {
       "id": "F-322",
