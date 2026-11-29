@@ -1,5 +1,10 @@
+import type { GraphNode } from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
-import { buildFragment, summarise } from "../../src/clipboard/fragment";
+import {
+  buildFragment,
+  copyReason,
+  summarise,
+} from "../../src/clipboard/fragment";
 import { EditRefusal } from "../../src/edit/refusal";
 import { node, projection, stateFor } from "../edit/helpers";
 import { caseFiles } from "./fixtures";
@@ -57,6 +62,7 @@ describe("F-310 buildFragment", () => {
       connections: 1,
       labels: ["MAKE", "SIZE"],
       languageVersion: VERSION,
+      widened: [],
     });
     expect(structuredClone(f)).toEqual(f);
   });
@@ -110,26 +116,168 @@ describe("F-310 buildFragment", () => {
     ]);
   });
 
-  it("F-310: a chain or factory node refuses, naming it", async () => {
+  it("F-315: take, emit, params and output nodes refuse naming the node; copyReason gives the same text", async () => {
     const state = await stateFor({
-      ...caseFiles("f310-copy-source"),
-      "main.nf":
-        "include { MAKE } from './modules/local/make/main.nf'\n\nworkflow {\n    ch = channel.of(1)\n    MAKE()\n}\n",
+      ...caseFiles("f315-copy-source"),
+      "sub.nf":
+        "workflow W {\n    take:\n    x\n\n    main:\n    y = x.map { v -> v }\n\n    emit:\n    y\n}\n",
     });
-    const factory = projection(state).nodes.find((n) => n.kind === "factory");
-    const r = refusal(() =>
-      buildFragment(
-        state,
-        request([node(state, "MAKE@1").id, factory?.id ?? ""]),
-        VERSION,
-      ),
-    );
-    expect(r.code).toBe("invalid");
-    expect(r.message).toContain("can't be copied yet");
-    expect(r.message).toContain(factory?.label as string);
+    const entryNodes = projection(state).nodes;
+    const subNodes = projection(state, "sub.nf", "W").nodes;
+    const cases = [
+      { nodes: entryNodes, kind: "params", workflow: null, path: "main.nf" },
+      { nodes: entryNodes, kind: "output", workflow: null, path: "main.nf" },
+      { nodes: subNodes, kind: "take", workflow: "W", path: "sub.nf" },
+      { nodes: subNodes, kind: "emit", workflow: "W", path: "sub.nf" },
+    ];
+    for (const c of cases) {
+      const n = c.nodes.find((x) => x.kind === c.kind);
+      expect(n, c.kind).toBeDefined();
+      const keep = c.nodes.find(
+        (x) => x.kind === "chain" || x.kind === "factory",
+      );
+      const r = refusal(() =>
+        buildFragment(
+          state,
+          {
+            path: c.path,
+            workflow: c.workflow,
+            nodes: [keep?.id ?? "", n?.id ?? ""],
+            positions: {},
+          },
+          VERSION,
+        ),
+      );
+      expect(r.code).toBe("invalid");
+      expect(r.message, c.kind).toContain("can't be copied");
+      expect(r.message).toContain(n?.label as string);
+      expect(r.message).toBe(copyReason(n as GraphNode));
+    }
     expect(
       refusal(() => buildFragment(state, request([]), VERSION)).message,
     ).toContain("Select");
+  });
+
+  it("F-315 UX-26: a factory, its chain and the call it feeds copy as statement units with their offsets and internal reads", async () => {
+    const state = await stateFor(caseFiles("f315-copy-source"));
+    const factory = node(state, "greetings").id;
+    const chain = node(state, "upper").id;
+    const call = node(state, "greeting_file").id;
+    const f = buildFragment(
+      state,
+      request([call, chain, factory], {
+        [factory]: { x: 100, y: 50 },
+        [chain]: { x: 350, y: 50 },
+        [call]: { x: 600, y: 80 },
+      }),
+      VERSION,
+    );
+    expect(f.statements.map((s) => s.binds)).toEqual([
+      ["greetings"],
+      ["upper"],
+      ["greeting_file"],
+    ]);
+    expect(f.statements.map((s) => s.text)).toEqual([
+      "greetings = channel.of(params.greeting)",
+      "upper = greetings.map { g -> g.toUpperCase() }",
+      "greeting_file = SAY_HELLO(upper)",
+    ]);
+    expect(f.statements.flatMap((s) => s.nodes.map((n) => n.offset))).toEqual([
+      { x: 0, y: 0 },
+      { x: 250, y: 0 },
+      { x: 500, y: 30 },
+    ]);
+    const [first, second, third] = f.statements;
+    const at = (s: string, text: string) => s.indexOf(text);
+    expect(first?.writes).toEqual([{ start: 0, end: 9, name: "greetings" }]);
+    expect(first?.reads.map((r) => [r.name, r.class, r.property])).toEqual([
+      ["params", "params", "greeting"],
+    ]);
+    expect(second?.reads).toEqual([
+      {
+        name: "greetings",
+        class: "internal",
+        property: null,
+        start: at(second?.text ?? "", "greetings"),
+        end: at(second?.text ?? "", "greetings") + 9,
+      },
+    ]);
+    expect(third?.reads.map((r) => [r.name, r.class])).toEqual([
+      ["upper", "internal"],
+    ]);
+    expect(third?.callees.map((c) => [c.name, c.declared])).toEqual([
+      ["SAY_HELLO", "SAY_HELLO"],
+    ]);
+    expect(third?.assignment).toEqual({
+      start: 0,
+      end: "greeting_file = ".length,
+    });
+    expect(f.nodes.map((n) => [n.callee, n.definition])).toEqual([
+      ["SAY_HELLO", "modules/local/say_hello/main.nf"],
+    ]);
+    expect(f.edges).toHaveLength(2);
+    expect(f.files.map((x) => x.path)).toContain(
+      "modules/local/say_hello/main.nf",
+    );
+    expect(summarise(f)).toMatchObject({ nodes: 3, connections: 2 });
+    expect(structuredClone(f)).toEqual(f);
+  });
+
+  it("F-315: selecting only the chain of `ch = channel.of(1).map { … }` copies the whole statement and counts both nodes", async () => {
+    const state = await stateFor({
+      "main.nf":
+        "workflow {\n    ch = channel.of(1).map { n -> n + 1 }\n    ch.view()\n}\n",
+    });
+    const chain = projection(state).nodes.find(
+      (n) => n.kind === "chain" && n.label.includes("map"),
+    );
+    const f = buildFragment(state, request([chain?.id ?? ""]), VERSION);
+    expect(f.statements).toHaveLength(1);
+    expect(f.statements[0]?.nodes).toHaveLength(2);
+    expect(f.statements[0]?.text).toBe("ch = channel.of(1).map { n -> n + 1 }");
+    expect(summarise(f).nodes).toBe(2);
+    expect(f.widened).toEqual(["ch"]);
+  });
+
+  it("F-315 UX-26: a code node's reads are classed: names the source workflow binds are external, builtins are left alone", async () => {
+    const state = await stateFor(caseFiles("f315-copy-source"));
+    const code = projection(state).nodes.find((n) => n.kind === "code");
+    expect(code?.label).toContain("log.info");
+    const f = buildFragment(state, request([code?.id ?? ""]), VERSION);
+    expect(f.statements).toHaveLength(1);
+    expect(f.statements[0]?.reads.map((r) => [r.name, r.class])).toEqual([
+      ["upper", "external"],
+      ["greetings", "external"],
+    ]);
+    expect(f.nodes).toEqual([]);
+    expect(f.edges).toEqual([]);
+  });
+
+  it("F-315: an argument fed from outside the selection is cleared in the statement, and its reads are dropped", async () => {
+    const state = await stateFor(caseFiles("f315-copy-source"));
+    const call = node(state, "greeting_file").id;
+    const factory = node(state, "greetings").id;
+    const f = buildFragment(state, request([call, factory]), VERSION);
+    const third = f.statements.find((s) => s.binds[0] === "greeting_file");
+    expect(third?.reads).toEqual([]);
+    expect(third?.clearedArguments).toEqual([
+      {
+        start: "greeting_file = SAY_HELLO(".length,
+        end: "greeting_file = SAY_HELLO(upper".length,
+        text: "",
+      },
+    ]);
+  });
+
+  it("F-315: a calls-only selection gives the F-310 fragment unchanged", async () => {
+    const state = await stateFor(caseFiles("f310-copy-source"));
+    const make = node(state, "make").id;
+    const size = node(state, "SIZE@1").id;
+    const f = buildFragment(state, request([make, size]), VERSION);
+    expect(f.statements).toEqual([]);
+    expect(f.widened).toEqual([]);
+    expect(f.edges).toHaveLength(1);
+    expect(f.nodes.map((n) => n.callee)).toEqual(["MAKE", "SIZE"]);
   });
 
   it("F-310: a callee that isn't a project file (plugin, unresolved) refuses", async () => {

@@ -15,8 +15,7 @@ workflow {
     greetings = channel.of(params.greeting)
     upper = greetings.map { g -> g.toUpperCase() }
     greeting_file = SAY_HELLO(upper)
-    selected = upper ?: greetings
-    selected.view()
+    log.info "Channels: ${upper} and ${greetings}"
 
     publish:
     greeting_file = greeting_file

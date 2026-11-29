@@ -17,5 +17,9 @@
       }
     }
   },
-  "allOf": [{ "$ref": "#/$defs/greeting_options" }]
+  "allOf": [
+    {
+      "$ref": "#/$defs/greeting_options"
+    }
+  ]
 }

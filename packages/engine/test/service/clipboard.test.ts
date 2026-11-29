@@ -92,6 +92,7 @@ describe("F-310 engine clipboard", () => {
       connections: 1,
       labels: ["MAKE", "SIZE"],
       languageVersion: version,
+      widened: [],
     });
     await service.close();
     expect(await service.clipboard()).toEqual(summary);
