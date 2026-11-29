@@ -37,7 +37,8 @@ export function IncludeDialog({
   const add = () => {
     const found = pick.candidates.find((c) => keyOf(c) === chosen);
     if (found === undefined) return;
-    close();
+    // closing the dialog first returns focus to the palette item, as Cancel does (UX-15, QA-11)
+    modal.ref.current?.close();
     void paletteAdd(
       pick.item,
       pick.at,
@@ -62,7 +63,8 @@ export function IncludeDialog({
       <select
         className="include-list"
         size={Math.min(8, Math.max(3, pick.candidates.length))}
-        aria-labelledby={`${titleId} ${listId}`}
+        aria-labelledby={titleId}
+        aria-describedby={listId}
         value={chosen}
         onChange={(event) => setChosen(event.target.value)}
         onDoubleClick={add}

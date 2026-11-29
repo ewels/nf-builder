@@ -8,6 +8,12 @@ import {
 } from "./names";
 
 export interface FreshNameRequest {
+  readonly kind: "process" | "workflow";
+  readonly caller: string;
+}
+
+/** A name for any palette add (F-314); `base` is a pipeline's alias before any number. */
+export interface PaletteNameRequest {
   readonly kind: PaletteNameKind;
   readonly caller: string;
   /** `pipeline`: the alias before any number, the upper-cased folder or file name (F-314). */
@@ -54,7 +60,7 @@ const PALETTE_NAME_BASE: Record<
 export function freshDefinitionName(
   model: ProjectModel,
   catalogue: ScriptCatalogue,
-  request: { readonly kind: "process" | "workflow"; readonly caller: string },
+  request: FreshNameRequest,
 ): string {
   const builtins = builtinNames(catalogue);
   const paths = model.paths().map((p) => p.toLowerCase());
@@ -96,7 +102,7 @@ function usedNames(model: ProjectModel, caller: string, kind: PaletteNameKind) {
 export function freshPaletteName(
   model: ProjectModel,
   catalogue: ScriptCatalogue,
-  request: FreshNameRequest,
+  request: PaletteNameRequest,
 ): string {
   const { kind } = request;
   if (kind === "process" || kind === "workflow")

@@ -38,6 +38,22 @@ const files = [
     text: `${TYPES}workflow {\n    main:\n    channel.of(1).view()\n}\n`,
   },
   { path: "legacy.nf", text: "workflow {\n    channel.of(1).view()\n}\n" },
+  {
+    path: "modules/local/count/main.nf",
+    text: `${TYPES}process COUNT {\n    input:\n    greeting: Path\n\n    exec:\n    println('count')\n}\n`,
+  },
+  {
+    path: "subworkflows/local/tally/main.nf",
+    text: `${TYPES}workflow TALLY {\n    take:\n    items: Channel<Path>\n\n    main:\n    items.view()\n}\n`,
+  },
+  {
+    path: "lib2.nf",
+    text: `${TYPES}def twice(n: Integer) -> Integer {\n    n * 2\n}\n`,
+  },
+  {
+    path: "user.nf",
+    text: `${TYPES}include { twice } from './lib2.nf'\n\nprocess USER {\n    exec:\n    println('u')\n}\n`,
+  },
 ];
 
 async function open(extra: readonly { path: string; text: string }[] = []) {
@@ -283,5 +299,54 @@ describe("F-314 palette add plans", () => {
         kind: "include",
       }),
     ).toMatchObject({ ok: false, code: "no-project" });
+  });
+
+  it("F-314 UX-15: Include of a process with an input or a workflow with a take is called with one null per input or take", async () => {
+    const p = await open();
+    const count = await p.plan({
+      item: "include",
+      target: entry,
+      choice: { path: "modules/local/count/main.nf", name: "COUNT" },
+    });
+    expect(count.commands[1]).toEqual({
+      kind: "addCall",
+      target: entry,
+      callee: "COUNT",
+      arguments: "null",
+    });
+    const tally = await p.plan({
+      item: "include",
+      target: entry,
+      choice: { path: "subworkflows/local/tally/main.nf", name: "TALLY" },
+    });
+    expect(tally.commands[1]).toMatchObject({
+      callee: "TALLY",
+      arguments: "null",
+    });
+    await p.applyPlan(count, "a");
+    await p.applyPlan(tally, "b");
+    expect(p.snapshot()["main.nf"]).toContain("COUNT(null)");
+    expect(p.snapshot()["main.nf"]).toContain("TALLY(null)");
+    const bare = await p.plan({
+      item: "include",
+      target: entry,
+      choice: { path: "modules/local/say/main.nf", name: "SAY" },
+    });
+    expect(bare.commands[1]).toEqual({
+      kind: "addCall",
+      target: entry,
+      callee: "SAY",
+    });
+  });
+
+  it("F-314 UX-15: Include lists nothing from a script that already includes the caller, directly or through another", async () => {
+    const p = await open();
+    const list = async (caller: string) => {
+      const r = await p.service.includeCandidates({ caller, kind: "include" });
+      if ("ok" in r) throw new Error(r.message);
+      return r.candidates.map((c) => c.name);
+    };
+    expect(await list("main.nf")).toContain("USER");
+    expect(await list("lib2.nf")).not.toContain("USER");
   });
 });

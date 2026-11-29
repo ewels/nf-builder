@@ -775,6 +775,18 @@ const paletteGoldens: Record<
       add("include-pipeline", { path: "pipelines/greet/main.nf" }),
     ],
   },
+  "f314-include-start -> f314-include-calls": {
+    start: "f314-include-start",
+    expected: "f314-include-calls",
+    requests: [
+      add("include", { path: "modules/local/count/main.nf", name: "COUNT" }),
+      add("include", {
+        path: "subworkflows/local/tally/main.nf",
+        name: "TALLY",
+      }),
+      add("include-pipeline", { path: "pipelines/defaults/main.nf" }),
+    ],
+  },
   "template-blank -> f314-blank-output": {
     start: BLANK,
     expected: "f314-blank-output",
@@ -831,35 +843,74 @@ describe("F-314 oracle goldens", () => {
     });
 });
 
-describe("F-314 plugin include golden", () => {
-  it("F-314 step 6 UX-12: a plugin function added to the blank template with nf-schema declared produces tools/oracle/cases/f314-plugin-include byte for byte", async () => {
-    const state = await stateFor(
-      Object.fromEntries(
-        readTree(
-          join(cases, "../../../packages/lang-2610/templates/blank"),
-        ).map((f) => [f.path, f.text]),
-      ),
-    );
+describe("F-314 plugin include goldens", () => {
+  for (const [expected, plugin, item] of [
+    [
+      "f314-plugin-include",
+      "nf-schema@3.1.0",
+      "plugin:nf-schema:function:samplesheetToList",
+    ],
+    [
+      "f314-plugin-factory-include",
+      "nf-sqldb@0.7.0",
+      "plugin:nf-sqldb:factory:fromQuery",
+    ],
+  ] as const)
+    it(`F-314 step 6 UX-12: ${item} added to the blank template with its plugin declared produces tools/oracle/cases/${expected} byte for byte`, async () => {
+      const state = await stateFor(tree(BLANK));
+      commit(
+        state,
+        accepted(state, {
+          kind: "addConfigPlugin",
+          path: "nextflow.config",
+          id: plugin,
+        }),
+      );
+      for (const command of paletteAddPlan(state, { item, target: entry })
+        .commands)
+        commit(state, accepted(state, command));
+      const result = texts(state);
+      for (const [path, text] of Object.entries(result))
+        await expect(text).toMatchFileSnapshot(join(cases, expected, path));
+      expect(readTree(join(cases, expected)).map((f) => f.path)).toEqual(
+        Object.keys(result).sort(),
+      );
+    });
+});
+
+describe("F-314 operator inserts golden", () => {
+  // what each operator is called on: most take a channel of paths; join and groupBy need records and tuples
+  const RECEIVERS: Record<string, string> = {
+    join: "channel.of(record(id: 'a'))",
+    groupBy: "channel.of(tuple('a', 1))",
+  };
+
+  it("F-314 step 6 UX-12: every operator insert text of palette.yaml, on a suitable channel, produces tools/oracle/cases/f314-operator-inserts byte for byte", async () => {
+    const state = await stateFor(tree(BLANK));
+    const operators = state.palette.categories
+      .flatMap((c) => [
+        ...(c.items ?? []),
+        ...(c.groups ?? []).flatMap((g) => g.items),
+      ])
+      .filter((i) => i.kind === "operator");
+    expect(operators.length).toBeGreaterThan(10);
+    const text = operators
+      .map(
+        (o) =>
+          `${RECEIVERS[o.name] ?? "channel.fromPath('*.txt')"}.${o.name}${"insert" in o ? o.insert : ""}`,
+      )
+      .join("\n");
     commit(
       state,
-      accepted(state, {
-        kind: "addConfigPlugin",
-        path: "nextflow.config",
-        id: "nf-schema@3.1.0",
-      }),
+      accepted(state, { kind: "addStatements", target: entry, text }),
     );
-    for (const command of paletteAddPlan(state, {
-      item: "plugin:nf-schema:function:samplesheetToList",
-      target: entry,
-    }).commands)
-      commit(state, accepted(state, command));
     const result = texts(state);
-    for (const [path, text] of Object.entries(result))
-      await expect(text).toMatchFileSnapshot(
-        join(cases, "f314-plugin-include", path),
+    for (const [path, body] of Object.entries(result))
+      await expect(body).toMatchFileSnapshot(
+        join(cases, "f314-operator-inserts", path),
       );
     expect(
-      readTree(join(cases, "f314-plugin-include")).map((f) => f.path),
+      readTree(join(cases, "f314-operator-inserts")).map((f) => f.path),
     ).toEqual(Object.keys(result).sort());
   });
 });

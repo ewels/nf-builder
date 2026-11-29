@@ -47,6 +47,18 @@ export function callsAlready(def: WorkflowDef, name: string): boolean {
   return found;
 }
 
+/** Whether the script a pipeline include points to declares params. */
+function pipelineHasParams(
+  state: EditState,
+  target: { readonly kind: string; readonly path?: string | null },
+): boolean {
+  if (target.kind !== "file" || !target.path) return false;
+  const ast = state.model.file(target.path)?.source.ast;
+  if (ast?.kind !== "Script") return false;
+  const block = ast.body.find((i) => i.kind === "ParamsBlock");
+  return block?.kind === "ParamsBlock" && block.params.length > 0;
+}
+
 /** `callee(arguments)` parsed under the file's feature flags; refuses arguments that don't parse (AR-24). */
 function callWithArguments(
   state: EditState,
@@ -101,6 +113,16 @@ export function addCall(state: EditState, command: AddCall): TextPatch[] {
     binding.kind === "declaration"
       ? binding.declaration
       : binding.entry.declaration;
+  // lint wants a record for a pipeline that has params (`GREET()` is an error, upstream bug 32), so a bare call is refused
+  if (
+    binding.kind === "include" &&
+    binding.entry.pipeline &&
+    (command.arguments ?? "").trim() === "" &&
+    pipelineHasParams(state, binding.include.target)
+  )
+    throw refuse(
+      "it is a pipeline with params, which lint wants called with a record of them (use Include pipeline, or give the arguments)",
+    );
   // Nextflow fails at run time when a process is called twice in one workflow; lint doesn't (oracle case f111-addcall-twice)
   if (isProcess(target) && callsAlready(def, callee))
     throw new EditRefusal(

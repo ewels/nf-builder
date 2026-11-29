@@ -20,6 +20,7 @@ import {
 import * as fc from "fast-check";
 import { expect } from "vitest";
 import { applyCommand, commit, type EditState } from "../../src/edit/apply";
+import { outputRows, paramRows } from "../../src/edit/commands/params-outputs";
 import { plugins } from "../../src/edit/config/locate";
 import { definitionStyles, problemKeys } from "../../src/edit/guards";
 import { freshName, relativeSource } from "../../src/edit/names";
@@ -228,44 +229,27 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
       const path = pick(scripts, c.a);
       const file = path ? state.model.file(path)?.source : undefined;
       if (!path || file?.language !== "nextflow" || !file.ast) return null;
-      const text = (r: { start: number; end: number }) =>
-        file.text.slice(r.start, r.end);
       const name = `x_${c.name.toLowerCase()}`;
-      if (kind === "updateParams") {
-        const block = file.ast.body.find((i) => i.kind === "ParamsBlock");
-        const old =
-          block?.kind === "ParamsBlock"
-            ? block.params.map((p) => ({
-                origin: p.name.name,
-                name: p.name.name,
-                type: p.type ? text(p.type.range) : "",
-                value: p.defaultValue ? text(p.defaultValue.range) : null,
-              }))
-            : [];
-        return {
-          kind,
-          path,
-          params: [...old, { origin: null, name, type: "String", value: "''" }],
-        };
-      }
-      const block = file.ast.body.find((i) => i.kind === "OutputBlock");
-      const old =
-        block?.kind === "OutputBlock"
-          ? block.outputs.map((o) => ({
-              origin: o.name.name,
-              name: o.name.name,
-              type: o.type ? text(o.type.range) : null,
-              path: /path\s*\(?\s*'([^']*)'/.exec(text(o.range))?.[1] ?? name,
-            }))
-          : [];
-      return {
-        kind,
-        path,
-        outputs: [
-          ...old,
-          { origin: null, name, type: "Channel<Path>", path: name },
-        ],
-      };
+      return kind === "updateParams"
+        ? {
+            kind,
+            path,
+            params: [
+              ...paramRows(file),
+              { origin: null, name, type: "String", value: "''" },
+            ],
+          }
+        : {
+            kind,
+            path,
+            outputs: [
+              ...outputRows(file).map((o) => ({
+                ...o,
+                path: o.path === "" ? name : o.path,
+              })),
+              { origin: null, name, type: "Channel<Path>", path: name },
+            ],
+          };
     }
     case "connect": {
       const w = workflow((p) => p.nodes.some((n) => n.inputs.length > 0));

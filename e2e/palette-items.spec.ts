@@ -66,6 +66,8 @@ async function addFromDialog(
   await dialog.getByRole("listbox").selectOption({ label: option });
   await dialog.getByRole("button", { name: label, exact: true }).click();
   await expect(dialog).toBeHidden();
+  // confirming returns focus to the palette item, as Cancel does (UX-15, QA-11)
+  await expect(item(page, label)).toBeFocused();
 }
 
 /** The sample project (oracle case f314-palette-start), its canvas drawn and settled, with every category open. */
@@ -113,6 +115,7 @@ test("F-314 step 1 UX-15 AR-23: drag channel.of onto the canvas: a factory node 
   expect(added).toHaveLength(1);
   await layoutSettled(page);
   expectBoxContains(await nodeBox(page, added[0] as string), dropped);
+  await expect(node(page, added[0] as string)).toHaveClass(/selected/);
   expect(await readFile(page, "main.nf")).toContain("    channel.of()\n");
   await undoCount(page).toBe(1);
   await expect(addStatus(page)).toHaveText(
@@ -280,11 +283,10 @@ test("F-314 UX-12: Plugins & config items add an empty scope to nextflow.config 
     `${before}\ndocker {\n}\n`,
   );
   await undoCount(page).toBe(1);
-  // the config tab is open now; adding needs a workflow tab
+  // the config tab is open now; a scope needs no workflow, so adding works from it
   await expect(
     page.getByRole("tab", { name: "nextflow.config" }),
   ).toBeVisible();
-  await page.getByRole("tab", { name: "main.nf" }).click();
   await add(page, "manifest");
   await expect(addStatus(page)).toHaveText(
     "nextflow.config already has a manifest scope.",

@@ -225,3 +225,37 @@ describe("F-314 AddCall arguments", () => {
     expect(texts(state)).toEqual(before);
   });
 });
+
+describe("F-314 AddCall of a pipeline", () => {
+  const typed = "nextflow.enable.types = true\n\n";
+  const files = {
+    "main.nf": `${typed}include { workflow as GREET } from './greet.nf'\ninclude { workflow as PLAIN } from './plain.nf'\n\nworkflow {\n    channel.of(1).view()\n}\n`,
+    "greet.nf": `${typed}params {\n    name: String = 'x'\n}\n\nworkflow {\n    main:\n    channel.of(1).view()\n}\n`,
+    "plain.nf": `${typed}workflow {\n    main:\n    channel.of(1).view()\n}\n`,
+  };
+  const target = { path: "main.nf", workflow: null };
+
+  it("F-314 AR-24: a pipeline with params is refused as a bare call, since lint wants a record", async () => {
+    const state = await stateFor(files);
+    const before = texts(state);
+    const r = refused(state, { kind: "addCall", target, callee: "GREET" });
+    expect(r.message).toContain("record");
+    expect(texts(state)).toEqual(before);
+  });
+
+  it("F-314: a pipeline with params takes a record argument, and one with none a bare call", async () => {
+    const state = await stateFor(files);
+    expect(
+      accepted(state, {
+        kind: "addCall",
+        target,
+        callee: "GREET",
+        arguments: "record(name: 'x')",
+      }).files[0]?.text,
+    ).toContain("GREET(record(name: 'x'))");
+    expect(
+      accepted(state, { kind: "addCall", target, callee: "PLAIN" }).files[0]
+        ?.text,
+    ).toContain("PLAIN()");
+  });
+});

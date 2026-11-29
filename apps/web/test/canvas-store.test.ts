@@ -2220,6 +2220,24 @@ describe("F-301 addFromPalette", () => {
     expect(log).toEqual([]);
   });
 
+  it("F-314 UX-12: a config scope is added from a file tab, which needs no workflow; other items still refuse it", async () => {
+    const { engine, log } = adding();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    await store.getState().openFile("README.md");
+    const onFile = (item: string) =>
+      store
+        .getState()
+        .addFromPalette({ item, tab: "file:README.md", at: where });
+    expect(await onFile("process")).toEqual({
+      ok: false,
+      message: "Open a workflow tab to add components to it.",
+    });
+    expect(log).toEqual([]);
+    await onFile("config:docker");
+    expect(log).toContain("fresh:config:docker:README.md");
+  });
+
   it("F-301 F-703 UX-04: a read-only add is refused with the read-only message and calls no engine method", async () => {
     const { engine, log } = adding();
     const store = createCanvasStore(

@@ -136,7 +136,8 @@ export function includeCandidates(
       `${caller} isn't typed, and a pipeline can only be included from typed code (nextflow.enable.types = true).`,
       caller,
     );
-  const excluded = kind === "pipeline" ? includersOf(state, caller) : new Set();
+  // a script that includes the caller would make a cycle, whether it is included whole or for one name
+  const excluded = includersOf(state, caller);
   const out: IncludeCandidate[] = [];
   for (const path of [...state.model.paths()].sort()) {
     const file = scriptOf(state, path);
@@ -161,6 +162,17 @@ export function includeCandidates(
       caller,
     );
   return out;
+}
+
+/** `null, null`: one per input of a process or agent or take of a workflow; undefined when there are none. */
+function nullArguments(declaration: IncludableDeclaration): string | undefined {
+  const count =
+    declaration.kind === "Workflow"
+      ? (declaration.takes?.items.length ?? 0)
+      : declaration.kind === "Process" || declaration.kind === "Agent"
+        ? (declaration.inputs?.items.length ?? 0)
+        : 0;
+  return count === 0 ? undefined : Array(count).fill("null").join(", ");
 }
 
 /** `greet` for `pipelines/greet/main.nf`, `tally` for `pipelines/tally.nf`, upper-cased: the alias a pipeline starts with. */
@@ -402,7 +414,9 @@ export function paletteAddPlan(
           source: relativeSource(path, choice.path),
         },
       ];
-      if (callable) commands.push(addCall(choice.name));
+      // one null per input or take, as a new input is written at a call site (ADRs 0066 and 0068); lint wants them all
+      if (callable)
+        commands.push(addCall(choice.name, nullArguments(found.declaration)));
       return {
         label: `Include ${choice.name}`,
         name: choice.name,

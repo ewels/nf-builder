@@ -45,7 +45,7 @@ import {
   patchSequence,
 } from "../edit/apply";
 import { connectionTargets } from "../edit/connection-targets";
-import { freshPaletteName } from "../edit/fresh-name";
+import { freshDefinitionName } from "../edit/fresh-name";
 import { definitionPath } from "../edit/names";
 import { PatchError } from "../edit/patches";
 import { EditRefusal } from "../edit/refusal";
@@ -1344,21 +1344,12 @@ export function createEngineService(
       guarded((open) => {
         if (!open.state.model.file(request.caller))
           return refusal("not-found", `There is no file ${request.caller}.`);
-        const name = freshPaletteName(
+        const name = freshDefinitionName(
           open.state.model,
           open.state.catalogue,
           request,
         );
-        return {
-          revision,
-          name,
-          path:
-            request.kind === "process" || request.kind === "workflow"
-              ? definitionPath(request.kind, name)
-              : request.kind === "exec-process" || request.kind === "agent"
-                ? definitionPath("process", name)
-                : request.caller,
-        };
+        return { revision, name, path: definitionPath(request.kind, name) };
       }),
 
     paletteAddPlan: (request) =>

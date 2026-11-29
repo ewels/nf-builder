@@ -218,3 +218,32 @@ test("F-505 QA-30: no CSP violations or console errors", async ({
   expect(await watch.violations()).toEqual([]);
   expect(watch.consoleErrors).toEqual([]);
 });
+
+test("F-314 step 3 UX-15 AR-23: a plugin function from the palette adds its include, and one undo removes it", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await blankWithSearch(page, "plugin-function");
+  await pluginButton(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(addStatus(page)).toHaveText(
+    "Added plugin nf-schema@3.1.0 to nextflow.config.",
+  );
+  await search(page).fill("");
+  const row = panel(page)
+    .locator(".plugin-groups")
+    .getByRole("button", { name: "samplesheetToList" });
+  await expect(row).not.toHaveAttribute("aria-disabled", "true");
+  const before = await undoCount(page);
+  await row.focus();
+  await page.keyboard.press("Enter");
+  await expect(addStatus(page)).toHaveText(
+    "Included samplesheetToList from plugin nf-schema in main.nf. Call it where you need it.",
+  );
+  expect(await readFile(page, "main.nf")).toContain(
+    "include { samplesheetToList } from 'plugin/nf-schema'",
+  );
+  expect(await undoCount(page)).toBe(before + 1);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  expect(await readFile(page, "main.nf")).not.toContain("plugin/nf-schema");
+});

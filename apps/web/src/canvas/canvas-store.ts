@@ -642,7 +642,7 @@ export function createCanvasStore(
   engine: () => EngineApi,
   readOnly: () => boolean = () => false,
 ): CanvasStore {
-  return createStore<WorkspaceState & WorkspaceActions>()((set, get) => {
+  return createStore<WorkspaceState & WorkspaceActions>()((set, get, store) => {
     // a result for a superseded tab or project is dropped
     let generation = 0;
     // a details result for a superseded selection is dropped
@@ -784,6 +784,26 @@ export function createCanvasStore(
         // no canvas, so no node to select (the header and the body agree)
         clearSelection();
       }
+    }
+
+    /** Resolves when the canvas shows revision `revision` or a later one, or after a bound, whichever is first. */
+    function viewOf(revision: number, timeoutMs = 2000): Promise<void> {
+      const shown = () => {
+        const c = get().content;
+        return c.status === "ready" && c.revision >= revision;
+      };
+      if (shown()) return Promise.resolve();
+      return new Promise((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          unsubscribe();
+          resolve();
+        };
+        const timer = setTimeout(done, timeoutMs);
+        const unsubscribe = store.subscribe(() => {
+          if (shown()) done();
+        });
+      });
     }
 
     /** The node an add shows (one that wasn't there before it) in `projection`, or undefined. */
@@ -1892,7 +1912,9 @@ export function createCanvasStore(
         if (mine !== get().session || summary === null)
           return Promise.resolve(fail(NO_PROJECT_ADD));
         if (readOnly()) return Promise.resolve(fail(READ_ONLY_REFUSAL));
-        if (tab === undefined || tab.kind !== "workflow")
+        // a config scope needs no workflow, so it is added from any tab (F-314, ADR 0076)
+        const needsWorkflow = action?.kind !== "config";
+        if (needsWorkflow && (tab === undefined || tab.kind !== "workflow"))
           return Promise.resolve(fail(FILE_TAB_ADD));
         if (action === null) return Promise.resolve(fail(NO_ACTION_ADD));
         const called = request.label ?? request.item;
@@ -1902,7 +1924,10 @@ export function createCanvasStore(
             const plan = await engine()
               .paletteAddPlan({
                 item: request.item,
-                target: { path: tab.path, workflow: tab.workflow },
+                target: {
+                  path: tab?.path ?? "",
+                  workflow: tab?.kind === "workflow" ? tab.workflow : null,
+                },
                 ...(request.choice ? { choice: request.choice } : {}),
               })
               .catch((error: unknown) => refusal("internal", messageOf(error)));
@@ -1920,9 +1945,9 @@ export function createCanvasStore(
                 ? null
                 : {
                     session: mine,
-                    tab: tab.id,
+                    tab: request.tab,
                     before: new Set(
-                      content.status === "ready" && get().activeTab === tab.id
+                      content.status === "ready" && get().activeTab === tab?.id
                         ? content.projection.nodes.map((n) => n.id)
                         : [],
                     ),
@@ -1959,16 +1984,7 @@ export function createCanvasStore(
             } else pendingPlacement = null;
             // the engine announces a change to the page on its own, so the view of the last revision may still be on its
             // way: wait for it (bounded), so it is drawn while the add is pending (no refit) and holds the node to select
-            for (
-              let waited = 0;
-              endRevision !== null && waited < 100;
-              waited++
-            ) {
-              const seen = get().content;
-              if (seen.status === "ready" && seen.revision >= endRevision)
-                break;
-              await new Promise((resolve) => setTimeout(resolve, 5));
-            }
+            if (endRevision !== null) await viewOf(endRevision);
             // the node the add shows, found in the view the group ended with (the placement may have used it up)
             const shown = get().content;
             const nodeKey =
