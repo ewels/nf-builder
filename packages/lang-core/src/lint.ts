@@ -4,7 +4,7 @@ import type { ConfigAst } from "./ast/config.ts";
 import type { Range } from "./ast/range.ts";
 import type { Include, IncludeEntry } from "./ast/script.ts";
 import type { Catalogue } from "./catalogue.ts";
-import type { DiagnosticSeverity } from "./diagnostic.ts";
+import type { DescribeAction, DiagnosticSeverity } from "./diagnostic.ts";
 import type { TextEdit } from "./edit.ts";
 import type { IncludableDeclaration, IncludeTarget } from "./includes.ts";
 import type { FlowType, GraphNode, Port, Projection } from "./projection.ts";
@@ -45,6 +45,7 @@ export interface LintFinding {
   readonly range: Range;
   readonly message: string;
   readonly fix?: LintFix;
+  readonly open?: DescribeAction;
 }
 
 export interface LintBinding {
@@ -62,6 +63,14 @@ export interface LintInclude {
   readonly pipeline: boolean;
 }
 
+/** The project's `nextflow_schema.json`: which parameters it describes (LA-53, LA-54). */
+export interface LintSchema {
+  /** Project-relative path of the schema file, whether or not it exists yet. */
+  readonly path: string;
+  /** The parameters with a non-empty `description`. */
+  readonly described: ReadonlySet<string>;
+}
+
 export interface LintContext {
   readonly file: ScriptSourceFile | ConfigSourceFile;
   readonly catalogue: Catalogue;
@@ -71,6 +80,10 @@ export interface LintContext {
   projections(): readonly Projection[];
   /** Every config AST in the project, computed on first use. */
   configs(): readonly ConfigAst[];
+  /** Whether the file belongs to a registry module, which documents itself in `meta.yml` (F-312). */
+  readonly registry: boolean;
+  /** The project's parameter schema; null when it can't be read (invalid JSON). */
+  schema(): LintSchema | null;
 }
 
 export interface LintRule {

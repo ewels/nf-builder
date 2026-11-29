@@ -294,4 +294,28 @@ export const CODES: readonly DiagnosticCode[] = [
     lintPattern: /was called with multiple channel arguments/,
     verbatim: [/ -- make sure that at most one argument is a channel/],
   }),
+  code({
+    code: "undocumented-process",
+    severity: "suggestion",
+    spec: ["LA-54"],
+    origin: "ours",
+  }),
+  code({
+    code: "undocumented-workflow",
+    severity: "suggestion",
+    spec: ["LA-54"],
+    origin: "ours",
+  }),
+  code({
+    code: "undocumented-port",
+    severity: "suggestion",
+    spec: ["LA-54"],
+    origin: "ours",
+  }),
+  code({
+    code: "undocumented-param",
+    severity: "suggestion",
+    spec: ["LA-54"],
+    origin: "ours",
+  }),
 ];
