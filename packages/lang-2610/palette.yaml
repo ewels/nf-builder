@@ -9,6 +9,7 @@
 #   - nothing legacy-only: no operator or factory whose catalogue entries are all deprecated, and no legacy grammar rule.
 #   - every non-legacy factory and operator in the catalogue is listed.
 #   - `preview: true` needs `docs`, and docs URLs are under https://docs.seqera.io/nextflow/.
+#   - factory and operator items carry `insert` (F-314): the argument text of `channel.<name>(...)`, or the text after `.<name>`.
 # UX-12's fork and split operator groups are omitted: branch, multiMap, splitCsv and splitText are legacy-only in 26.10.
 categories:
   - id: processes
@@ -74,15 +75,15 @@ categories:
     label: Channel factories
     icon: factory
     items:
-      - { kind: factory, name: of }
-      - { kind: factory, name: fromPath }
-      - { kind: factory, name: fromList }
-      - { kind: factory, name: value }
-      - { kind: factory, name: empty }
-      - { kind: factory, name: topic }
-      - { kind: factory, name: interval }
-      - { kind: factory, name: watchPath }
-      - { kind: factory, name: fromLineage }
+      - { kind: factory, name: of, insert: "" }
+      - { kind: factory, name: fromPath, insert: "'*.txt'" }
+      - { kind: factory, name: fromList, insert: "[]" }
+      - { kind: factory, name: value, insert: "null" }
+      - { kind: factory, name: empty, insert: "" }
+      - { kind: factory, name: topic, insert: "'new_topic'" }
+      - { kind: factory, name: interval, insert: "'1s'" }
+      - { kind: factory, name: watchPath, insert: "'*.txt', 'create'" }
+      - { kind: factory, name: fromLineage, insert: "label: 'new_label'" }
   - id: operators
     label: Operators
     icon: operator
@@ -90,31 +91,35 @@ categories:
       - id: transform
         label: Transform
         items:
-          - { kind: operator, name: map }
-          - { kind: operator, name: flatMap }
+          - { kind: operator, name: map, insert: " { v -> v }" }
+          - { kind: operator, name: flatMap, insert: " { v -> [v] }" }
       - id: filter
         label: Filter
         items:
-          - { kind: operator, name: filter }
-          - { kind: operator, name: unique }
-          - { kind: operator, name: until }
+          - { kind: operator, name: filter, insert: " { v -> v != null }" }
+          - { kind: operator, name: unique, insert: "()" }
+          - { kind: operator, name: until, insert: " { v -> v == null }" }
       - id: combine
         label: Combine
         items:
-          - { kind: operator, name: combine }
-          - { kind: operator, name: join }
-          - { kind: operator, name: mix }
+          - { kind: operator, name: combine, insert: "(channel.empty())" }
+          - {
+              kind: operator,
+              name: join,
+              insert: "(channel.empty(), by: 'id')",
+            }
+          - { kind: operator, name: mix, insert: "(channel.empty())" }
       - id: reduce
         label: Reduce
         items:
-          - { kind: operator, name: collect }
-          - { kind: operator, name: groupBy }
-          - { kind: operator, name: reduce }
+          - { kind: operator, name: collect, insert: "()" }
+          - { kind: operator, name: groupBy, insert: "()" }
+          - { kind: operator, name: reduce, insert: " { acc, _v -> acc }" }
       - id: inspect
         label: Inspect
         items:
-          - { kind: operator, name: view }
-          - { kind: operator, name: subscribe }
+          - { kind: operator, name: view, insert: "()" }
+          - { kind: operator, name: subscribe, insert: " { v -> println(v) }" }
   - id: types-functions-includes
     label: Types, functions & includes
     icon: function

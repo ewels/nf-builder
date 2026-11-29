@@ -26,6 +26,7 @@ import type { ConfigSchema, ConfigView } from "../config/types";
 import type { NodeDetails, OutlineItem } from "../details/types";
 import type { ConnectionTarget } from "../edit/connection-targets";
 import type { FreshNameRequest } from "../edit/fresh-name";
+import type { PortDropPlan, PortDropRequest } from "../edit/port-drop";
 import type { ProjectFiles, RegistryFolder } from "../files/types";
 import type { HistoryStatus } from "../history/history";
 import type { HoverResult } from "../hover/hover";
@@ -38,6 +39,12 @@ import type {
   Positions,
 } from "../layout";
 import type { ProjectFile } from "../model/project";
+import type {
+  IncludeCandidate,
+  IncludeCandidatesRequest,
+  PaletteAddPlan,
+  PaletteAddRequest,
+} from "../palette-add";
 import type { PluginScopes } from "../plugins/config-scopes";
 import type { DeclaredPlugin } from "../plugins/declared";
 import type { ProjectReport } from "../report/report";
@@ -122,6 +129,17 @@ export interface FreshName {
   readonly path: string;
 }
 
+/** The plan for adding a palette item to a workflow tab, at `revision` (F-314, UX-15). */
+export interface PaletteAddPlanResult extends PaletteAddPlan {
+  readonly revision: number;
+}
+
+/** What the Include and Include pipeline dialogs list (F-314). */
+export interface IncludeCandidatesResult {
+  readonly revision: number;
+  readonly candidates: readonly IncludeCandidate[];
+}
+
 /** The output port being dragged, in the workflow `path`/`workflow` (null for the entry workflow) (F-302). */
 export interface ConnectionTargetsRequest {
   readonly path: string;
@@ -134,6 +152,11 @@ export interface ConnectionTargetsResult {
   readonly revision: number;
   readonly from: PortRef;
   readonly targets: readonly ConnectionTarget[];
+}
+
+/** What dropping the output `from` on the call node `node` would add and connect, at `revision` (F-320, UX-25, UX-51). */
+export interface PortDropResult extends PortDropPlan {
+  readonly revision: number;
 }
 
 /** The call node to open: a node of the projection of `path`/`workflow` (F-307, UX-50). */
@@ -390,8 +413,26 @@ export interface EngineApi {
   connectionTargets(
     request: ConnectionTargetsRequest,
   ): Promise<ConnectionTargetsResult | EngineRefusal>;
+  /**
+   * For an output port held over a call node, the commands that add a matching input or take there and connect it, or
+   * a refusal saying why the node offers nothing (UX-25, UX-51, F-320; amends ADR 0043's API list).
+   */
+  portDropPlan(
+    request: PortDropRequest,
+  ): Promise<PortDropResult | EngineRefusal>;
   /** A name for a new process or workflow added from the palette, free in `caller`'s scope and directory (F-301). */
   freshName(request: FreshNameRequest): Promise<FreshName | EngineRefusal>;
+  /**
+   * The commands, placement and message of adding a palette item to a workflow tab (F-314, UX-15, ADR 0060; amends ADR
+   * 0043's API list). It changes nothing; the page applies the commands as one group.
+   */
+  paletteAddPlan(
+    request: PaletteAddRequest,
+  ): Promise<PaletteAddPlanResult | EngineRefusal>;
+  /** What the Include or Include pipeline dialog lists for `caller`, or a refusal saying why there is nothing (F-314). */
+  includeCandidates(
+    request: IncludeCandidatesRequest,
+  ): Promise<IncludeCandidatesResult | EngineRefusal>;
   /** The definition a call node opens (aliases resolved), or a `not-found` refusal saying why it has no canvas (F-307, UX-50; amends ADR 0043's API list). */
   calleeWorkflow(request: CalleeRequest): Promise<WorkflowRef | EngineRefusal>;
   /** The shortest call path from the project's default workflow to `ref`, for the breadcrumb (F-307, UX-50). */

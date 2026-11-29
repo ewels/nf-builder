@@ -16,7 +16,11 @@ const group = (over: Partial<PluginPaletteGroup> = {}): PluginPaletteGroup => ({
   id: "nf-schema",
   version: "3.1.0",
   approximate: false,
-  items: [item("samplesheetToList"), item("validateParameters")],
+  // operators: nothing inserts them until F-308, so they stay aria-disabled (F-314 made functions and factories addable)
+  items: [
+    item("samplesheetToList", "operator"),
+    item("validateParameters", "operator"),
+  ],
   ...over,
 });
 const find = (node: ReactNode, type: string): ReactElement | null => {
@@ -50,7 +54,7 @@ describe("F-505 plugin palette groups", () => {
     expect(html).toContain(
       `<span id="${describedBy}" class="visually-hidden">About samplesheetToList.`,
     );
-    expect(html).toContain("(function) samplesheetToList(String) -&gt; List");
+    expect(html).toContain("(operator) samplesheetToList(String) -&gt; List");
   });
 
   it("F-505 IO-33: pressing an item reports it, so the palette can say it can't be added yet", () => {
@@ -79,5 +83,18 @@ describe("F-505 plugin palette groups", () => {
         <PluginGroups groups={[]} searching={false} onPress={() => {}} />,
       ),
     ).toBe("");
+  });
+
+  it("F-314 UX-15 QA-11: a plugin function or factory row is addable: focusable, draggable and not aria-disabled; an operator row isn't", () => {
+    const html = (kind: PluginPaletteItem["kind"]) =>
+      renderToStaticMarkup(
+        <PluginItemRow item={item("x", kind)} onPress={() => {}} />,
+      );
+    for (const kind of ["function", "factory"] as const) {
+      expect(html(kind), kind).toContain('draggable="true"');
+      expect(html(kind), kind).not.toContain("aria-disabled");
+    }
+    expect(html("operator")).toContain('aria-disabled="true"');
+    expect(html("operator")).not.toContain("draggable");
   });
 });

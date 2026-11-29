@@ -1,5 +1,6 @@
 // Names and paths for edit commands (LA-12, F-111).
 import {
+  type AstNode,
   type ScriptCatalogue,
   type WorkflowDef,
   walk,
@@ -27,9 +28,12 @@ export function builtinNames(catalogue: ScriptCatalogue): Set<string> {
 }
 
 /** Every variable a workflow reads or declares, and its take names. */
-export function namesInWorkflow(def: WorkflowDef): Set<string> {
+export const namesInWorkflow = (def: WorkflowDef): Set<string> => namesIn(def);
+
+/** Every variable a declaration reads or declares, and the names it types (inputs, takes). */
+export function namesIn(root: AstNode): Set<string> {
   const names = new Set<string>();
-  walk(def, (node) => {
+  walk(root, (node) => {
     const n = node as unknown as Record<string, unknown>;
     if (node.kind === "Variable") names.add(n.name as string);
     if (node.kind === "TypedName") names.add((n.name as { name: string }).name);

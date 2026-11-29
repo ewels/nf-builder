@@ -148,6 +148,11 @@ export {
 } from "./edit/connection-targets";
 export { isIdentifier } from "./edit/names";
 export { applyPatches, PatchError } from "./edit/patches";
+export {
+  type PortDropPlan,
+  type PortDropRequest,
+  portDropPlan,
+} from "./edit/port-drop";
 export { planAdd } from "./files/add";
 export {
   ancestorsOf,
@@ -200,7 +205,20 @@ export {
 export { defaultWorkflowRef } from "./navigation";
 export { installedPackVersions } from "./packs";
 export { loadPalette } from "./palette";
-export { type PaletteAction, paletteAction } from "./palette-actions";
+export {
+  needsPicker,
+  type PaletteAction,
+  paletteAction,
+} from "./palette-actions";
+export type {
+  IncludeCandidate,
+  IncludeCandidateKind,
+  IncludeCandidatesRequest,
+  IncludeChoice,
+  PaletteAddPlan,
+  PaletteAddRequest,
+  PlacementMatch,
+} from "./palette-add";
 export { paletteItemCount, queryTerms, searchPalette } from "./palette-search";
 export {
   type PluginScopes,
@@ -274,15 +292,18 @@ export type {
   FreshName,
   HistoryOutcome,
   HoverRequest,
+  IncludeCandidatesResult,
   LoadPhase,
   LoadProgress,
   NodeDetailsResult,
   OpenRequest,
   OutlineResult,
+  PaletteAddPlanResult,
   PasteAlias,
   Pasted,
   PasteRequest,
   PluginsResult,
+  PortDropResult,
   ProjectChange,
   ProjectFiles,
   ProjectionResult,

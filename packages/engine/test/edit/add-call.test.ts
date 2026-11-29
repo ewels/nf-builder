@@ -183,3 +183,79 @@ describe("F-111 AddCall and the formatter's empty-statement rule", () => {
     );
   });
 });
+
+describe("F-314 AddCall arguments", () => {
+  const typed = [
+    "nextflow.enable.types = true",
+    "",
+    "include { A } from './a.nf'",
+    "",
+    "workflow {",
+    "    channel.of(1).view()",
+    "}",
+    "",
+  ].join("\n");
+  const a =
+    "nextflow.enable.types = true\n\nworkflow A {\n    take:\n    x: Channel<Integer>\n\n    main:\n    y = x\n}\n";
+
+  it("F-314 AR-21: arguments are written between the call's parentheses", async () => {
+    const state = await stateFor({ "main.nf": typed, "a.nf": a });
+    const r = accepted(state, {
+      kind: "addCall",
+      target: { path: "main.nf", workflow: null },
+      callee: "A",
+      arguments: "channel.of(2)",
+    });
+    expect(r.files[0]?.text).toContain("    A(channel.of(2))\n}");
+  });
+
+  it("F-314 AR-24: arguments that don't parse are refused", async () => {
+    const state = await stateFor({ "main.nf": typed, "a.nf": a });
+    const before = texts(state);
+    for (const args of ["channel.of(", "1) + B(2", "x -> ", "1); A(2"])
+      expect(
+        refused(state, {
+          kind: "addCall",
+          target: { path: "main.nf", workflow: null },
+          callee: "A",
+          arguments: args,
+        }).code,
+        args,
+      ).toBe("invalid");
+    expect(texts(state)).toEqual(before);
+  });
+});
+
+describe("F-314 AddCall of a pipeline", () => {
+  const typed = "nextflow.enable.types = true\n\n";
+  const files = {
+    "main.nf": `${typed}include { workflow as GREET } from './greet.nf'\ninclude { workflow as PLAIN } from './plain.nf'\n\nworkflow {\n    channel.of(1).view()\n}\n`,
+    "greet.nf": `${typed}params {\n    name: String = 'x'\n}\n\nworkflow {\n    main:\n    channel.of(1).view()\n}\n`,
+    "plain.nf": `${typed}workflow {\n    main:\n    channel.of(1).view()\n}\n`,
+  };
+  const target = { path: "main.nf", workflow: null };
+
+  it("F-314 AR-24: a pipeline with params is refused as a bare call, since lint wants a record", async () => {
+    const state = await stateFor(files);
+    const before = texts(state);
+    const r = refused(state, { kind: "addCall", target, callee: "GREET" });
+    expect(r.message).toContain("record");
+    expect(texts(state)).toEqual(before);
+  });
+
+  it("F-314: a pipeline with params takes a record argument, and one with none a bare call", async () => {
+    const state = await stateFor(files);
+    expect(
+      accepted(state, {
+        kind: "addCall",
+        target,
+        callee: "GREET",
+        arguments: "record(name: 'x')",
+      }).files[0]?.text,
+    ).toContain("GREET(record(name: 'x'))");
+    expect(
+      accepted(state, { kind: "addCall", target, callee: "PLAIN" }).files[0]
+        ?.text,
+    ).toContain("PLAIN()");
+  });
+});

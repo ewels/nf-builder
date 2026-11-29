@@ -178,6 +178,54 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     { kind: "deleteFile", path: "docs/notes.txt" },
     "Delete docs/notes.txt",
   ],
+  // F-314 AR-23
+  addFactory: [
+    { kind: "addFactory", target, factory: "of" },
+    "Add factory channel.of",
+  ],
+  createRecord: [
+    {
+      kind: "createRecord",
+      path: "main.nf",
+      name: "NewRecord",
+      type: "record",
+    },
+    "Create record NewRecord",
+  ],
+  createFunction: [
+    { kind: "createFunction", path: "main.nf", name: "new_function" },
+    "Create function new_function",
+  ],
+  updateParams: [
+    {
+      kind: "updateParams",
+      path: "main.nf",
+      params: [
+        { origin: "a", name: "a", type: "String", value: null },
+        { origin: null, name: "new_param", type: "String", value: "''" },
+      ],
+    },
+    "Add param new_param",
+  ],
+  updateOutputs: [
+    {
+      kind: "updateOutputs",
+      path: "main.nf",
+      outputs: [
+        {
+          origin: null,
+          name: "new_output",
+          type: "Channel<Path>",
+          path: "new_output",
+        },
+      ],
+    },
+    "Add output new_output",
+  ],
+  createAgent: [
+    { kind: "createAgent", name: "NEW_AGENT", caller: "main.nf" },
+    "Create agent NEW_AGENT",
+  ],
 };
 
 const context = (

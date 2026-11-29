@@ -66,12 +66,17 @@ test("F-505 step 1 IO-33 UX-15: search nf-schema, focus its row and press Enter:
   await expect(
     group.getByRole("button", { name: "samplesheetToList" }),
   ).toBeVisible();
-  const call = group.getByRole("button", { name: "validateParameters" });
+  // plugin functions are addable since F-314; an item that still isn't is an operator (F-308 inserts it on an edge)
+  await search(page).fill("flatMap");
+  const call = panel(page).getByRole("button", {
+    name: "flatMap",
+    exact: true,
+  });
   await expect(call).toHaveAttribute("aria-disabled", "true");
   await call.focus();
   await page.keyboard.press("Enter");
   await expect(addStatus(page)).toHaveText(
-    "validateParameters can't be added from the palette yet.",
+    "flatMap can't be added from the palette yet.",
   );
   expect(await readFile(page, "nextflow.config")).toBe(caseConfig());
 });
@@ -212,4 +217,32 @@ test("F-505 QA-30: no CSP violations or console errors", async ({
   await expect(panel(page).locator(".plugin-groups")).toBeVisible();
   expect(await watch.violations()).toEqual([]);
   expect(watch.consoleErrors).toEqual([]);
+});
+
+test("F-314 step 3 UX-15 AR-23: a plugin function from the palette adds its include, and one undo removes it", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await blankWithSearch(page, "plugin-function");
+  await pluginButton(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(addStatus(page)).toHaveText(
+    "Added plugin nf-schema@3.1.0 to nextflow.config.",
+  );
+  const row = panel(page)
+    .locator(".plugin-groups")
+    .getByRole("button", { name: "samplesheetToList" });
+  await expect(row).not.toHaveAttribute("aria-disabled", "true");
+  const before = await undoCount(page);
+  await row.focus();
+  await page.keyboard.press("Enter");
+  await expect(addStatus(page)).toHaveText(
+    "Included samplesheetToList from plugin nf-schema in main.nf. Call it where you need it.",
+  );
+  expect(await readFile(page, "main.nf")).toContain(
+    "include { samplesheetToList } from 'plugin/nf-schema'",
+  );
+  expect(await undoCount(page)).toBe(before + 1);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  expect(await readFile(page, "main.nf")).not.toContain("plugin/nf-schema");
 });

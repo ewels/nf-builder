@@ -5,6 +5,7 @@ import {
   type EngineApi,
   type EngineRefusal,
   type LayoutWrite,
+  type PortDropResult,
   type Positions,
   type Projection,
   type ProjectionResult,
@@ -1853,6 +1854,7 @@ describe("F-301 addFromPalette", () => {
       throwCall?: boolean;
       name?: string;
       fresh?: EngineRefusal;
+      node?: { kind: string; notIn: string[] };
     } = {},
   ) {
     const name = options.name ?? "NEW_PROCESS";
@@ -1872,15 +1874,33 @@ describe("F-301 addFromPalette", () => {
         } as never,
         positions: {},
       }),
-      freshName: async (request: { kind: string; caller: string }) => {
-        log.push(`fresh:${request.kind}:${request.caller}`);
-        return (
-          options.fresh ?? {
-            revision,
-            name,
-            path: `modules/local/${name.toLowerCase()}/main.nf`,
-          }
-        );
+      // the worker's plan for a process or workflow add (F-314): the same commands the page built itself before
+      paletteAddPlan: async (request: {
+        item: string;
+        target: { path: string; workflow: string | null };
+      }) => {
+        log.push(`fresh:${request.item}:${request.target.path}`);
+        if (options.fresh) return options.fresh;
+        return {
+          revision,
+          label: `Add ${request.item} ${name}`,
+          name,
+          path: `modules/local/${name.toLowerCase()}/main.nf`,
+          commands: [
+            {
+              kind:
+                request.item === "workflow"
+                  ? "createWorkflow"
+                  : "createProcess",
+              name,
+              caller: request.target.path,
+            },
+            { kind: "addCall", target: request.target, callee: name },
+          ],
+          node: options.node ?? { key: `${request.target.path}#/${name}@1` },
+          open: null,
+          summary: `Added ${request.item} ${name} to the entry workflow.`,
+        };
       },
       apply: async (
         command: { kind: string },
@@ -1942,6 +1962,8 @@ describe("F-301 addFromPalette", () => {
       name: "NEW_PROCESS",
       path: "modules/local/new_process/main.nf",
       node: NODE,
+      summary: "Added process NEW_PROCESS to the entry workflow.",
+      open: null,
     });
     expect(log.slice(0, 3)).toEqual([
       "fresh:process:main.nf",
@@ -2128,6 +2150,96 @@ describe("F-301 addFromPalette", () => {
     expect(log).toEqual([]);
   });
 
+  it("F-314 ADR-0060: a placement by kind puts the first new node of that kind at the drop point and selects it", async () => {
+    const { engine, writes } = adding({ node: { kind: "call", notIn: [] } });
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    const out = await store
+      .getState()
+      .addFromPalette({ item: "process", tab: "main.nf#", at: where });
+    expect(out).toMatchObject({ ok: true, node: NODE });
+    const c = store.getState().content;
+    if (c.status !== "ready") throw new Error("not ready");
+    expect(c.positions[NODE]).toBeDefined();
+    expect(writes).toHaveLength(1);
+    expect(store.getState().selected).toBe(NODE);
+  });
+
+  it("F-314 ADR-0060: a node that was already shown is not moved by a placement that names it", async () => {
+    const { engine, writes } = adding({
+      node: { kind: "call", notIn: [] },
+    });
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    // the first add shows the node; the second finds it among the nodes shown before and moves nothing
+    await store
+      .getState()
+      .addFromPalette({ item: "process", tab: "main.nf#", at: where });
+    writes.length = 0;
+    await store
+      .getState()
+      .addFromPalette({ item: "process", tab: "main.nf#", at: { x: 5, y: 5 } });
+    expect(writes).toEqual([]);
+  });
+
+  it("F-314 ADR-0056: includeCandidates in read-only, with no project and on a file tab makes no engine call", async () => {
+    const { engine, log } = adding();
+    const counted = {
+      ...engine,
+      includeCandidates: async () => {
+        log.push("includeCandidates");
+        return { revision: 1, candidates: [] };
+      },
+    } as unknown as EngineApi;
+    const open = createCanvasStore(
+      () => counted,
+      () => false,
+    );
+    expect(
+      await open.getState().includeCandidates("main.nf#", "include"),
+    ).toEqual({
+      ok: false,
+      message: "Open or create a project to add components.",
+    });
+    const ro = createCanvasStore(
+      () => counted,
+      () => true,
+    );
+    await ro.getState().open(request);
+    expect(
+      await ro.getState().includeCandidates("main.nf#", "include"),
+    ).toMatchObject({
+      ok: false,
+    });
+    await open.getState().open(request);
+    await open.getState().openFile("README.md");
+    expect(
+      await open.getState().includeCandidates("file:README.md", "pipeline"),
+    ).toEqual({
+      ok: false,
+      message: "Open a workflow tab to add components to it.",
+    });
+    expect(log).toEqual([]);
+  });
+
+  it("F-314 UX-12: a config scope is added from a file tab, which needs no workflow; other items still refuse it", async () => {
+    const { engine, log } = adding();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    await store.getState().openFile("README.md");
+    const onFile = (item: string) =>
+      store
+        .getState()
+        .addFromPalette({ item, tab: "file:README.md", at: where });
+    expect(await onFile("process")).toEqual({
+      ok: false,
+      message: "Open a workflow tab to add components to it.",
+    });
+    expect(log).toEqual([]);
+    await onFile("config:docker");
+    expect(log).toContain("fresh:config:docker:README.md");
+  });
+
   it("F-301 F-703 UX-04: a read-only add is refused with the read-only message and calls no engine method", async () => {
     const { engine, log } = adding();
     const store = createCanvasStore(
@@ -2296,6 +2408,181 @@ describe("F-302 connect and disconnect", () => {
     expect(await store.getState().connectionTargets(from)).toBeNull();
     expect(applied).toEqual([]);
     expect(asked).toEqual([]);
+  });
+});
+
+describe("F-320 drop on a node to add a take or input", () => {
+  const wf = [ref("main.nf", null)];
+  const from = { node: "main.nf#/A@1", port: "out" };
+  const to = { node: "main.nf#/B@1", port: "x" };
+  const target = { path: "main.nf", workflow: null };
+  const plan: PortDropResult = {
+    revision: 1,
+    offer: "input",
+    name: "x",
+    type: "Path",
+    label: "Add input x and connect",
+    commands: [
+      { kind: "addTake", target, name: "x", type: "Path" },
+      { kind: "connect", target, from, to },
+    ],
+  };
+
+  function dropping(options: { refuseAt?: number; throws?: number } = {}) {
+    let throwsLeft = options.throws ?? 0;
+    const applied: { command: unknown; options: unknown }[] = [];
+    const undone: unknown[] = [];
+    const asked: unknown[] = [];
+    let revision = 1;
+    const engine = {
+      open: async () => summaryOf(wf),
+      project: async (): Promise<ProjectionResult> => ({
+        revision,
+        projection: projectionOf(wf[0] as WorkflowRef),
+        positions: {},
+      }),
+      portDropPlan: async (req: unknown) => {
+        asked.push(req);
+        if (throwsLeft-- > 0) throw new Error("worker hiccup");
+        return plan;
+      },
+      apply: async (command: unknown, rev: number, opts: unknown) => {
+        applied.push({ command, options: opts });
+        if (options.refuseAt === applied.length)
+          return {
+            ok: false,
+            revision: rev,
+            code: "invalid",
+            message: "No can do.",
+            path: null,
+            problems: [],
+          };
+        revision = rev + 1;
+        return changeAt(revision, wf);
+      },
+      undo: async (rev: number, opts: unknown) => {
+        undone.push(opts);
+        revision = rev + 1;
+        return changeAt(revision, wf, statusOf(0));
+      },
+      history: async () => EMPTY_HISTORY,
+    } as unknown as EngineApi;
+    return { engine, applied, undone, asked };
+  }
+
+  it("F-320 UX-25: portDropPlan asks the engine for the active workflow tab and drops a stale answer", async () => {
+    const { engine, asked } = dropping();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    const offer = await store.getState().portDropPlan(from, "main.nf#/B@1");
+    expect(offer).toEqual(plan);
+    expect(asked).toEqual([
+      { path: "main.nf", workflow: null, from, node: "main.nf#/B@1" },
+    ]);
+    expect(
+      await store
+        .getState()
+        .portDropPlan(from, "main.nf#/B@1", store.getState().session + 1),
+    ).toBeNull();
+  });
+
+  it("F-320 UX-25: a plan made while the revision moved on is still offered, and the drop then refuses it with a toast", async () => {
+    const { engine, applied } = dropping();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    // the engine answers at revision 1 while the page is already at revision 9
+    await store.getState().changed(changeAt(9, wf) as never);
+    const offer = await store.getState().portDropPlan(from, "main.nf#/B@1");
+    expect(offer).toEqual(plan);
+    const outcome = await store.getState().addPortAndConnect(plan);
+    expect(outcome.ok).toBe(false);
+    expect(applied).toEqual([]);
+    expect(lastToast()).toBe(
+      "Couldn't add input x: The project changed while you were dropping. Nothing was changed.",
+    );
+  });
+
+  it("F-320 UX-25: an engine error is tried once more, and twice gives nothing", async () => {
+    const once = dropping({ throws: 1 });
+    const a = createCanvasStore(() => once.engine);
+    await a.getState().open(request);
+    expect(await a.getState().portDropPlan(from, "main.nf#/B@1")).toEqual(plan);
+    expect(once.asked).toHaveLength(2);
+    const twice = dropping({ throws: 2 });
+    const b = createCanvasStore(() => twice.engine);
+    await b.getState().open(request);
+    expect(await b.getState().portDropPlan(from, "main.nf#/B@1")).toBeNull();
+  });
+
+  it("F-320 UX-25: dropping on a node that offers nothing toasts the engine's reason and applies nothing", async () => {
+    const { engine, applied } = dropping();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    const reason = {
+      ok: false,
+      revision: 1,
+      code: "invalid",
+      message:
+        "Registry modules are read-only. Make a local copy first, then add the take.",
+      path: null,
+      problems: [],
+    } as never;
+    const outcome = await store.getState().addPortAndConnect(reason);
+    expect(outcome.ok).toBe(false);
+    expect(lastToast()).toBe(
+      "Registry modules are read-only. Make a local copy first, then add the take.",
+    );
+    expect(applied).toEqual([]);
+  });
+
+  it("F-320 ADR-0056: read-only offers nothing and makes no engine call", async () => {
+    const { engine, applied, asked } = dropping();
+    const store = createCanvasStore(
+      () => engine,
+      () => true,
+    );
+    await store.getState().open(request);
+    expect(
+      await store.getState().portDropPlan(from, "main.nf#/B@1"),
+    ).toBeNull();
+    const outcome = await store.getState().addPortAndConnect(plan);
+    expect(outcome.ok).toBe(false);
+    expect(asked).toEqual([]);
+    expect(applied).toEqual([]);
+  });
+
+  it("F-320 AR-23: addPortAndConnect applies both commands under one group with the plan's label and keeps the viewport", async () => {
+    const { engine, applied } = dropping();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    const outcome = await store.getState().addPortAndConnect(plan);
+    expect(outcome.ok).toBe(true);
+    expect(applied.map((a) => a.command)).toEqual(plan.commands);
+    const [first, second] = applied.map(
+      (a) => a.options as { group: string; label: string },
+    );
+    expect(first?.label).toBe("Add input x and connect");
+    expect(second).toEqual(first);
+    const c = store.getState().content;
+    expect(c.status === "ready" && c.refit).toBe(false);
+  });
+
+  it("F-320 ADR-0060: a refused Connect undoes the add with discard and toasts; a stale plan changes nothing", async () => {
+    const { engine, applied, undone } = dropping({ refuseAt: 2 });
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    const outcome = await store.getState().addPortAndConnect(plan);
+    expect(outcome.ok).toBe(false);
+    expect(undone).toEqual([{ discard: true }]);
+    expect(lastToast()).toBe(
+      "Couldn't add input x: No can do. Nothing was changed.",
+    );
+    applied.length = 0;
+    const stale = await store
+      .getState()
+      .addPortAndConnect({ ...plan, revision: 99 });
+    expect(stale.ok).toBe(false);
+    expect(applied).toEqual([]);
   });
 });
 

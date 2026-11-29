@@ -1,6 +1,7 @@
 import { edgeMismatches } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { lazy, Suspense, useMemo } from "react";
+import { IncludeDialogHost } from "../palette/include-dialog";
 import { paletteAdd } from "../palette/use-palette-add";
 import { openPopup } from "../popup/popup-store";
 import { useProblems } from "../problems/problems-store";
@@ -36,6 +37,8 @@ export function CanvasHost(): JSX.Element {
   const connect = useWorkspace((s) => s.connect);
   const disconnect = useWorkspace((s) => s.disconnect);
   const connectionTargets = useWorkspace((s) => s.connectionTargets);
+  const portDropPlan = useWorkspace((s) => s.portDropPlan);
+  const addPortAndConnect = useWorkspace((s) => s.addPortAndConnect);
   const openCallee = useWorkspace((s) => s.openCallee);
   const setViewport = useWorkspace((s) => s.setViewport);
   const clipboard = useWorkspace((s) => s.clipboard);
@@ -86,6 +89,8 @@ export function CanvasHost(): JSX.Element {
             mismatches={mismatches}
             onConnectionTargets={connectionTargets}
             onConnect={(from, to) => void connect(from, to)}
+            onPortDropPlan={portDropPlan}
+            onPortDrop={(answer) => void addPortAndConnect(answer)}
             onDisconnect={(port) => void disconnect(port)}
             onOpenCallee={(node) => void openCallee(node)}
             onOpenNode={
@@ -131,6 +136,7 @@ export function CanvasHost(): JSX.Element {
   return (
     <div className="canvas-area">
       {body}
+      <IncludeDialogHost />
       {pendingPaste === null ? null : (
         <PasteAliasDialog
           aliases={pendingPaste.aliases}

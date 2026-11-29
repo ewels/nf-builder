@@ -9,6 +9,8 @@ import {
 } from "@nf-builder/engine";
 import { createRegistrySearch } from "@nf-builder/sources";
 import { type JSX, useDeferredValue, useMemo, useState } from "react";
+import { canvasStore } from "../canvas/canvas-store";
+import { activeViewport } from "../canvas/viewport";
 import { usePlugins } from "../registry/plugin-store";
 import { RegistrySection } from "../registry/registry-section";
 import { useRegistry } from "../registry/registry-store";
@@ -121,7 +123,12 @@ export function PalettePanel({
                 groups={pluginGroups}
                 searching={searching}
                 onPress={(item) =>
-                  void paletteAdd({ key: item.key, label: item.name }, null)
+                  void paletteAdd(
+                    { key: item.key, label: item.name },
+                    activeViewport(
+                      canvasStore.getState().activeTab ?? "",
+                    )?.centre() ?? null,
+                  )
                 }
               />
             ),
