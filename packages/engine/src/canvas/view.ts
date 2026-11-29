@@ -131,6 +131,7 @@ function size(
   prefixed: boolean,
   ports: number,
   rowHeight: number,
+  toggle = false,
 ): { width: number; height: number } {
   const m = CANVAS_METRICS;
   if (shape === "pill")
@@ -141,7 +142,8 @@ function size(
           m.pillMinWidth,
           title.length * m.pillCharWidth +
             m.pillPadding +
-            (prefixed ? m.pillPrefixWidth : 0),
+            (prefixed ? m.pillPrefixWidth : 0) +
+            (toggle ? m.pillToggleWidth : 0),
         ),
       ),
       height: m.pillHeight,
@@ -170,6 +172,7 @@ export function canvasView(
         ? Math.max(node.steps.length, 1)
         : Math.max(node.inputs.length, node.outputs.length),
       rowHeight,
+      node.kind === "chain",
     );
     return {
       id: node.id,

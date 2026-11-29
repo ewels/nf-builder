@@ -427,6 +427,18 @@ describe("F-205 canvas view", () => {
       expect(collapsed.inputs.every((p) => p.row === undefined)).toBe(true);
     });
 
+    it("F-308 UX-28: a chain pill leaves room for its button, so a short title isn't truncated", () => {
+      const m = CANVAS_METRICS;
+      const join = one({
+        ...base("c", ".join", [port("in")], [port("out")]),
+        kind: "chain",
+        steps: [{ operator: "join", range, known: true }],
+      });
+      expect(join.width).toBe(
+        "join".length * m.pillCharWidth + m.pillPadding + m.pillToggleWidth,
+      );
+    });
+
     it("F-308 UX-28: portY puts an expanded chain's port on its step's row", () => {
       const expanded = viewOf(new Set(["c"]));
       const out = expanded.outputs[0];

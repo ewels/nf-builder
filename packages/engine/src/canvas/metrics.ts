@@ -14,6 +14,8 @@ export const CANVAS_METRICS = {
   pillMaxWidth: 240,
   pillCharWidth: 8,
   pillPadding: 48,
+  /** A chain pill's disclosure button and its gap (F-308). */
+  pillToggleWidth: 24,
   /** The uppercase "TAKE" or "EMIT" prefix and its gap. */
   pillPrefixWidth: 40,
   columnGap: 64,

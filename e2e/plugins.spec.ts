@@ -66,17 +66,18 @@ test("F-505 step 1 IO-33 UX-15: search nf-schema, focus its row and press Enter:
   await expect(
     group.getByRole("button", { name: "samplesheetToList" }),
   ).toBeVisible();
-  // plugin functions are addable since F-314; an item that still isn't is an operator (F-308 inserts it on an edge)
-  await search(page).fill("flatMap");
+  // plugin functions are addable since F-314 and operators since F-308; the item that still isn't is the `plugins` scope
+  // (plugins are added from the registry)
+  await search(page).fill("plugins");
   const call = panel(page).getByRole("button", {
-    name: "flatMap",
+    name: "plugins",
     exact: true,
   });
   await expect(call).toHaveAttribute("aria-disabled", "true");
   await call.focus();
   await page.keyboard.press("Enter");
   await expect(addStatus(page)).toHaveText(
-    "flatMap can't be added from the palette yet.",
+    "plugins can't be added from the palette yet.",
   );
   expect(await readFile(page, "nextflow.config")).toBe(caseConfig());
 });
