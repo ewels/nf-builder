@@ -185,7 +185,10 @@ describe("F-202 workspace", () => {
       node?.id ?? "",
     );
     if (!("form" in form)) throw new Error("no form");
-    const request = { path: "main.nf", name: "P", text: form.text };
+    const request = {
+      at: { kind: "declaration", path: "main.nf", name: "P" },
+      text: form.text,
+    } as const;
     expect(await s.workspace.parseDeclaration(request)).toMatchObject({
       name: "P",
     });
@@ -194,8 +197,7 @@ describe("F-202 workspace", () => {
     });
     expect(
       await s.workspace.declarationText({
-        path: "main.nf",
-        name: "P",
+        at: request.at,
         base: null,
         form: form.form,
       }),

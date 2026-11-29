@@ -49,7 +49,7 @@ async function undocumented(service: EngineApi) {
 }
 
 describe("F-312 documentation through the service", () => {
-  it("F-312 LA-54: the diagnostics result gives the popup of the first call of a typed process", async () => {
+  it("F-312 LA-54: the diagnostics result gives the popup address of a typed process", async () => {
     const service = createEngineService();
     await service.open({ version, files });
     const list = await undocumented(service);
@@ -66,7 +66,11 @@ describe("F-312 documentation through the service", () => {
     const { documentation } = await pulled(service);
     expect(documentation[problemKey(process)]).toMatchObject({
       kind: "popup",
-      tab: { path: "main.nf", name: null },
+      at: {
+        kind: "declaration",
+        path: "modules/local/hello/main.nf",
+        name: "hello",
+      },
       field: { section: "description" },
     });
     // a finding with no action has no target

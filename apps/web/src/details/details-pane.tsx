@@ -16,6 +16,7 @@ import {
 } from "../canvas/canvas-store";
 import { activeViewport } from "../canvas/viewport";
 import { ConfigDetails } from "../config/config-details";
+import { openPopup } from "../popup/popup-store";
 import {
   type DiagnosticsStatus,
   problemsStore,
@@ -39,6 +40,7 @@ export function DetailsBody({
   configPath,
   onOpenConfig,
   onAddPort,
+  onEditWorkflow,
   selection = [],
   onSelectNode,
   onCopy,
@@ -67,6 +69,8 @@ export function DetailsBody({
   /** The project's root `nextflow.config`, linked from the entry workflow's summary (F-601). */
   readonly configPath?: string;
   readonly onOpenConfig?: (path: string) => void;
+  /** Opens the open workflow's Configure popup; left out read-only and for the entry workflow (F-316). */
+  readonly onEditWorkflow?: () => void;
   /** Adds a take or an emit to the open workflow; left out read-only (F-307, F-703). */
   readonly onAddPort?: (
     role: "take" | "emit",
@@ -108,6 +112,7 @@ export function DetailsBody({
           configPath={configPath}
           onOpenConfig={onOpenConfig}
           onAddPort={onAddPort}
+          onEditWorkflow={onEditWorkflow}
           pasteNodes={pasteNodes}
           onPaste={onPaste}
         />
@@ -198,6 +203,21 @@ export function DetailsPane(): JSX.Element {
       registry={registry}
       configPath={rootConfig}
       onOpenConfig={(path) => void openFile(path)}
+      onEditWorkflow={
+        readOnly || file?.kind !== "workflow" || file.workflow === null
+          ? undefined
+          : () =>
+              void openPopup({
+                at: {
+                  kind: "declaration",
+                  path: file.path,
+                  name: file.workflow as string,
+                },
+                opener: document.querySelector<HTMLElement>(
+                  '[data-action="edit-workflow"]',
+                ),
+              })
+      }
       onAddPort={
         readOnly || file?.kind !== "workflow"
           ? undefined

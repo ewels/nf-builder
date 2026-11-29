@@ -471,27 +471,21 @@ describe("problems store", () => {
     expect(s.tabs.find((t) => t.id === s.activeTab)?.mode).toBe("split");
   });
 
-  it("F-312 LA-54: describe opens the process's tab, selects its node and opens the popup on the field", async () => {
-    const field = { section: "inputs", row: 1, part: "description" } as const;
+  it("F-312 F-316 LA-54: describe opens the popup of the declaration, addressed by name, on the field", async () => {
+    const field = { section: "takes", row: 1, part: "description" } as const;
     const requests: PopupRequest[] = [];
     const d: Diagnostic = {
       ...suggestion,
-      open: { path: "lib.nf", declaration: "P", field },
+      open: { path: "lib.nf", declaration: "LIB", field },
     };
-    const { workspace, problems } = await shown({
-      nodes: [whole, numbers],
+    const at = { kind: "declaration", path: "lib.nf", name: "LIB" } as const;
+    const { problems } = await shown({
       diagnose: () => [d],
-      documentation: {
-        [problemKey(d)]: { kind: "popup", tab: lib, node: numbers.id, field },
-      },
+      documentation: { [problemKey(d)]: { kind: "popup", at, field } },
       openPopup: async (request) => void requests.push(request),
     });
     await problems.getState().describe(d);
-    expect(workspace.getState().activeTab).toBe("lib.nf#LIB");
-    expect(workspace.getState().selected).toBe(numbers.id);
-    expect(requests).toMatchObject([
-      { tab: "lib.nf#LIB", node: numbers.id, focus: field },
-    ]);
+    expect(requests).toMatchObject([{ at, focus: field }]);
   });
 
   it("F-312 LA-54: describe shows the code for a code target, and does nothing in read-only or without an action", async () => {

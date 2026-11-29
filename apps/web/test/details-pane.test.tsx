@@ -675,6 +675,49 @@ describe("F-307 UX-51 UX-04: take and emit forms", () => {
   });
 });
 
+describe("F-316 UX-32 UX-51 ADR-0056: Edit and Edit workflow…", () => {
+  const summary: WorkflowSummary = {
+    name: "ALIGN",
+    path: "a.nf",
+    entry: false,
+    typed: true,
+    takes: [],
+    emits: [],
+    params: [],
+    outputs: [],
+    calls: [],
+    modules: [],
+    coverage: { statements: 0, modelled: 0, percent: null },
+  };
+  const html = (over: Partial<WorkflowSummary>, onEdit?: () => void) =>
+    renderToStaticMarkup(
+      <WorkflowSummaryView
+        summary={{ ...summary, ...over }}
+        onEditWorkflow={onEdit}
+      />,
+    );
+
+  it("F-316 UX-32: the summary of a named workflow offers Edit workflow…, not read-only, for the entry workflow or an unparsed file", () => {
+    const edit = () => undefined;
+    expect(html({}, edit)).toContain(">Edit workflow…<");
+    expect(html({}, edit)).toContain('data-action="edit-workflow"');
+    expect(html({}, undefined)).not.toContain("Edit workflow");
+    expect(html({ entry: true }, edit)).not.toContain("Edit workflow");
+    expect(html({ typed: null }, edit)).not.toContain("Edit workflow");
+  });
+
+  it("F-316 UX-32: the header's Edit is enabled on a named workflow call and says so in its tooltip", () => {
+    const out = renderToStaticMarkup(
+      <DetailsHeaderView
+        selected
+        edit={{ reason: null, noun: "workflow", onOpen: () => undefined }}
+      />,
+    );
+    expect(out).toMatch(/<button(?![^>]*disabled)[^>]*>Edit<\/button>/);
+    expect(out).toContain('title="Edit this workflow"');
+  });
+});
+
 describe("F-310 details for several nodes", () => {
   const node = (id: string, name: string) => ({
     id,

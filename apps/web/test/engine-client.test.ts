@@ -156,7 +156,7 @@ describe("F-113 engine client", () => {
       node?.id ?? "",
     );
     expect(result).toMatchObject({
-      target: { path: "main.nf", name: "P" },
+      at: { kind: "declaration", path: "main.nf", name: "P" },
       form: { name: "P" },
     });
     close();
@@ -164,7 +164,10 @@ describe("F-113 engine client", () => {
 
   it("F-304 UX-43 UX-44: the facade forwards parseDeclaration, formatDeclaration and declarationText across the bridge", async () => {
     const { engine, close } = connected();
-    const request = { path: "main.nf", name: "P", text: "" };
+    const request = {
+      at: { kind: "declaration", path: "main.nf", name: "P" },
+      text: "",
+    } as const;
     expect(await engine.parseDeclaration(request)).toMatchObject({
       code: "no-project",
     });

@@ -150,7 +150,18 @@ function setup(options: Options = {}) {
       log.push(`form:${node}`);
       return {
         revision: options.formRevision ?? revision,
-        target: { path: MODULE, name: "GREET" },
+        at: { kind: "declaration", path: MODULE, name: "GREET" },
+        form,
+        choices,
+        text: CODE,
+        span: { start: 10, end: 10 + CODE.length },
+      };
+    },
+    formAt: async (at: { kind: string }) => {
+      log.push(`formAt:${at.kind}`);
+      return {
+        revision: options.formRevision ?? revision,
+        at,
         form,
         choices,
         text: CODE,
@@ -245,9 +256,26 @@ async function opened(options: Options = {}, readOnly = false) {
 const draft = (
   popup: Awaited<ReturnType<typeof opened>>["popup"],
   change: (d: TypedProcessForm) => TypedProcessForm,
-) => popup.getState().updateDraft(change);
+) =>
+  popup
+    .getState()
+    .updateDraft((d) => (d.kind === "typedProcess" ? change(d) : d));
 
 describe("F-303 popup store", () => {
+  it("F-316 F-303: the store opens by address with no node, reads through formAt, and leaves the typed process flow unchanged", async () => {
+    const { popup, log } = await opened();
+    const at = { kind: "declaration", path: MODULE, name: "GREET" } as const;
+    await popup.getState().openPopup({ at, opener: null });
+    const s = popup.getState();
+    expect(log).toContain("formAt:declaration");
+    expect(log.some((l) => l.startsWith("form:"))).toBe(false);
+    expect(s.status).toBe("editing");
+    if (s.status !== "editing") return;
+    expect(s.at).toEqual(at);
+    expect(s.node).toBeNull();
+    expect(s.tab).toBeNull();
+  });
+
   it("F-303 UX-40: openPopup reads the form of the node and shows it for editing", async () => {
     const { popup, request, log } = await opened();
     await popup.getState().openPopup(request);
@@ -255,7 +283,11 @@ describe("F-303 popup store", () => {
     expect(log).toContain(`form:${NODE}`);
     expect(s.status).toBe("editing");
     if (s.status !== "editing") return;
-    expect(s.target).toEqual({ path: MODULE, name: "GREET" });
+    expect(s.at).toEqual({
+      kind: "declaration",
+      path: MODULE,
+      name: "GREET",
+    });
     expect(s.draft).toEqual(form);
     expect(s.choices.types).toEqual(["String"]);
   });
@@ -557,7 +589,10 @@ describe("F-304 popup store: Code tab", () => {
       "replaceDeclaration",
       "moveFile",
     ]);
-    expect(applies[1]?.command).toMatchObject({ name: "SAY", text });
+    expect(applies[1]?.command).toMatchObject({
+      at: { name: "SAY" },
+      text,
+    });
     expect(popup.getState().status).toBe("closed");
   });
 
@@ -577,7 +612,7 @@ describe("F-304 popup store: Code tab", () => {
       "renameDeclaration",
       "moveFile",
     ]);
-    expect(applies[0]?.command).toMatchObject({ name: "GREET" });
+    expect(applies[0]?.command).toMatchObject({ at: { name: "GREET" } });
     expect(applies[1]?.command).toMatchObject({
       name: "GREET",
       newName: "SAY",

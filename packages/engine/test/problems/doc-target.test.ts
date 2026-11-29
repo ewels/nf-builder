@@ -1,8 +1,7 @@
-import type { Diagnostic, Projection } from "@nf-builder/lang-core";
+import type { Diagnostic } from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
 import { documentationTarget } from "../../src/problems";
 import { diagnoseFiles } from "../diagnostics/open";
-import { projectorFor } from "../projection/open";
 
 const MODULE = `nextflow.enable.types = true
 
@@ -67,10 +66,6 @@ async function setup() {
     { path: "modules/old.nf", text: OLD },
     { path: "modules/aliased.nf", text: ALIASED },
   ]);
-  const projector = await projectorFor(model);
-  const projections = projector
-    .workflows()
-    .flatMap((w) => projector.project(w.path, w.name) ?? []);
   const find = (code: string, text: string): Diagnostic => {
     const d = diagnoser
       .all()
@@ -81,40 +76,53 @@ async function setup() {
     if (!d) throw new Error(`no ${code} ${text}`);
     return d;
   };
-  return { find, projections: projections as readonly Projection[] };
+  return { find, model };
 }
 
 describe("F-312 documentation targets", () => {
-  it("F-312 LA-54: a typed process called in a workflow gives a popup target with the field", async () => {
-    const { find, projections } = await setup();
-    const d = find("undocumented-process", "`hello`");
-    const target = documentationTarget(d, projections);
-    expect(target).toMatchObject({
+  it("F-312 F-316 LA-54: a typed process gives a popup target addressed by its declaration, called or not", async () => {
+    const { find, model } = await setup();
+    for (const [text, path, name] of [
+      ["`hello`", "modules/hello.nf", "hello"],
+      ["`unused`", "modules/hello.nf", "unused"],
+    ] as const)
+      expect(
+        documentationTarget(find("undocumented-process", text), model),
+      ).toEqual({
+        kind: "popup",
+        at: { kind: "declaration", path, name },
+        field: { section: "description", row: null, part: null },
+      });
+  });
+
+  it("F-312 F-316 LA-54: a process called through an include alias is addressed by its declared name", async () => {
+    const { find, model } = await setup();
+    expect(
+      documentationTarget(find("undocumented-process", "`aliased`"), model),
+    ).toMatchObject({
       kind: "popup",
-      node: "main.nf#flow/hello@1",
-      field: { section: "description" },
-      tab: { path: "main.nf", name: "flow" },
+      at: { path: "modules/aliased.nf", name: "aliased" },
     });
   });
 
-  it("F-312 LA-54: a process called through an include alias is found by its declared name", async () => {
-    const { find, projections } = await setup();
-    const d = find("undocumented-process", "`aliased`");
-    expect(documentationTarget(d, projections)).toMatchObject({
+  it("F-312 F-316 LA-54: a named workflow gives a popup target, with take and emit rows in takes and emits", async () => {
+    const { find, model } = await setup();
+    expect(
+      documentationTarget(find("undocumented-workflow", "`flow`"), model),
+    ).toMatchObject({
       kind: "popup",
-      node: "main.nf#flow/renamed@1",
+      at: { kind: "declaration", path: "main.nf", name: "flow" },
     });
   });
 
-  it("F-312 LA-54: a workflow, a legacy process or an uncalled process gives a code target at the finding", async () => {
-    const { find, projections } = await setup();
+  it("F-312 LA-54: the entry workflow and a legacy process give a code target at the finding", async () => {
+    const { find, model } = await setup();
     for (const [code, text] of [
-      ["undocumented-workflow", "`flow`"],
+      ["undocumented-workflow", "entry workflow"],
       ["undocumented-process", "`old`"],
-      ["undocumented-process", "`unused`"],
     ] as const) {
       const d = find(code, text);
-      expect(documentationTarget(d, projections), text).toEqual({
+      expect(documentationTarget(d, model), text).toEqual({
         kind: "code",
         path: d.path,
         range: d.range,
@@ -130,10 +138,9 @@ describe("F-312 documentation targets", () => {
       },
       { path: "nextflow_schema.json", text: "{}" },
     ]);
-    void model;
     const d = diagnoser.all().find((x) => x.code === "undocumented-param");
     if (!d) throw new Error("no finding");
-    const target = documentationTarget(d, []);
+    const target = documentationTarget(d, model);
     expect(target).toMatchObject({
       kind: "code",
       path: "nextflow_schema.json",

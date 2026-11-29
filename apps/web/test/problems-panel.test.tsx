@@ -119,14 +119,7 @@ describe("problems panel", () => {
     const documentation = {
       [problemKey(undocumented)]: {
         kind: "popup" as const,
-        tab: {
-          path: "main.nf",
-          name: null,
-          modelled: true,
-          typed: true,
-          range: at(1, 1, 0),
-        },
-        node: "main.nf#/p",
+        at: { kind: "declaration" as const, path: "main.nf", name: "P" },
         field,
       },
       [problemKey(other)]: {

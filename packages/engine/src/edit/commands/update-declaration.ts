@@ -1,33 +1,21 @@
-// UpdateDeclaration (F-303, UX-41, UX-44, AR-21): the Configure form's rows become the declaration's parts. Unchanged
-// rows keep their nodes and comments; new and changed rows are written as text, parsed by the pack and detached; the
-// declaration is reprinted (LA-45) and refused if that would lose a comment.
+// UpdateDeclaration for a typed process (F-303, UX-41, UX-44, AR-21): the Configure form's rows become the declaration's
+// parts. Unchanged rows keep their nodes and comments; new and changed rows are written as text, parsed by the pack and
+// detached; the declaration is reprinted (LA-45) and refused if that would lose a comment. A workflow's form is applied by
+// `update-workflow.ts` (F-316).
 import {
   type AstNode,
-  type Comment,
-  childFields,
-  childNodes,
-  type Declaration,
-  type DocContent,
   docTextProblem,
   type FieldProblem,
   type FormField,
-  isAstNode,
-  type MethodCall,
   NO_RANGE,
-  parseDocComment,
-  printDocComment,
-  removeDocEntry,
-  renameDocEntry,
   type ScriptSourceFile,
   type Section,
-  type TextEdit,
   type TextPatch,
   type TypedProcess,
   type TypedProcessForm,
   type UpdateDeclaration,
-  unnamedReturn,
-  walk,
 } from "@nf-builder/lang-core";
+import { nextDoc } from "../../form/doc";
 import { formChanged, inputOrigins } from "../../form/form-diff";
 import { docComment, processForm } from "../../form/read-process";
 import {
@@ -37,62 +25,21 @@ import {
   rowChanges,
 } from "../../form/write-rows";
 import type { EditState } from "../apply";
-import { processCalls, remapArguments } from "../call-sites";
 import { isIdentifier } from "../names";
-import { identifier, replaceNode, variable } from "../nodes";
 import { EditRefusal } from "../refusal";
 import { reprintDeclaration } from "../splice";
-
-const COMMENT_SLOTS = [
-  "leadingComments",
-  "trailingComments",
-  "danglingComments",
-] as const;
-
-/** A copy of `node` and everything under it with `NO_RANGE`, so the printer lays it out freshly (ADR 0032). */
-function detach<T extends AstNode>(node: T): T {
-  const copy = { ...node, range: NO_RANGE } as unknown as Record<
-    string,
-    unknown
-  >;
-  for (const [key, value] of childFields(node)) {
-    if (Array.isArray(value))
-      copy[key] = value.map((v) => (isAstNode(v) ? detach(v) : v));
-    else if (isAstNode(value)) copy[key] = detach(value);
-    else if (key.endsWith("Range") && typeof value === "object" && value)
-      copy[key] = NO_RANGE;
-  }
-  for (const slot of COMMENT_SLOTS) {
-    const comments = node[slot];
-    if (comments) copy[slot] = comments.map((c) => ({ ...c, range: NO_RANGE }));
-  }
-  return copy as unknown as T;
-}
-
-/** The comment slots of `from` on `node`. */
-function carry<T extends AstNode>(node: T, from: AstNode | undefined): T {
-  if (!from) return node;
-  const copy = { ...node } as unknown as Record<string, unknown>;
-  for (const slot of COMMENT_SLOTS) if (from[slot]) copy[slot] = from[slot];
-  return copy as unknown as T;
-}
-
-/** A node that only holds comments, to say they may go (`reprintDeclaration`'s `removed`). */
-const holder = (comments: readonly Comment[]): AstNode => ({
-  kind: "CommentHolder",
-  range: NO_RANGE,
-  leadingComments: comments,
-});
-
-const invalidName = (name: string): string =>
-  `"${name}" isn't a valid name. Use letters, digits and underscores, starting with a letter or underscore.`;
-
-const problem = (
-  section: FormField["section"],
-  row: number | null,
-  part: string | null,
-  message: string,
-): FieldProblem => ({ field: { section, row, part }, message });
+import {
+  callSiteEdits,
+  holder,
+  invalidName,
+  mergePatches,
+  problem,
+  rebuild,
+  refuse,
+  renameUses,
+  swap,
+} from "./update-common";
+import { updateWorkflow } from "./update-workflow";
 
 /** What can be said about the form without parsing it. */
 function checkForm(
@@ -207,241 +154,6 @@ function checkForm(
   return out;
 }
 
-const refuse = (fields: readonly FieldProblem[], path: string): never => {
-  const first = fields[0]?.message ?? "The form has a problem.";
-  throw new EditRefusal(
-    "invalid",
-    `${first} Nothing was changed.`,
-    path,
-    [],
-    fields,
-  );
-};
-
-/** Rebuilds a section from its rows: kept rows are the original items, the others the parsed ones. */
-function rebuild<T extends AstNode>(
-  original: Section<T> | null,
-  parsed: Section<T> | null,
-  rows: readonly { origin: number | null; keep: boolean }[],
-  removed: AstNode[],
-): Section<T> | null {
-  const items = original?.items ?? [];
-  const fresh = parsed?.items ?? [];
-  const used = new Set<number>();
-  let next = 0;
-  const out: T[] = [];
-  for (const row of rows) {
-    if (row.keep && row.origin !== null) {
-      used.add(row.origin);
-      out.push(items[row.origin] as T);
-    } else {
-      const node = fresh[next++];
-      if (!node)
-        throw new EditRefusal(
-          "internal",
-          "The form's rows didn't parse as expected.",
-        );
-      out.push(
-        carry(
-          detach(node),
-          row.origin === null ? undefined : items[row.origin],
-        ),
-      );
-    }
-  }
-  items.forEach((item, i) => {
-    if (!used.has(i)) removed.push(item);
-  });
-  if (out.length === 0) {
-    if (original) removed.push(original);
-    return null;
-  }
-  if (original) return { ...original, items: out };
-  if (!parsed) return null;
-  return { ...detach(parsed), items: out };
-}
-
-/** A whole section replaced by the parsed one's items; the original's items may go. */
-function swap<T extends AstNode>(
-  original: Section<T> | null,
-  parsed: Section<T> | null,
-  removed: AstNode[],
-): Section<T> | null {
-  if (!parsed)
-    throw new EditRefusal(
-      "internal",
-      "The form's text didn't parse as a section.",
-    );
-  const items = parsed.items.map((i) => detach(i));
-  if (!original) return { ...detach(parsed), items };
-  removed.push(...original.items);
-  return { ...original, items };
-}
-
-/** A kept tag that names an input or output: `@param x text` or `@return x text`. */
-const keptTag = (
-  line: string,
-): { kind: "param" | "return"; name: string; text: string } | null => {
-  const m = /^@(param|returns?)\s+(\w+)\s*([\s\S]*)$/.exec(line);
-  return m
-    ? {
-        kind: m[1] === "param" ? "param" : "return",
-        name: m[2] as string,
-        text: (m[3] ?? "").replace(/\s*\n\s*/g, " ").trim(),
-      }
-    : null;
-};
-
-/**
- * What the form says the doc comment holds (ADR 0072): the text, a tag per described row, and the tags it keeps. A kept
- * tag that names a row now (an orphan the row was renamed onto) is dropped, and its text is the row's when the row has
- * none, so no name has two tags.
- */
-function docContent(form: TypedProcessForm): DocContent {
-  const kept = form.docKept.map((line) => ({ line, tag: keptTag(line) }));
-  const own = (kind: "param" | "return", name: string, text: string): string =>
-    text !== ""
-      ? text
-      : (kept.find((k) => k.tag?.kind === kind && k.tag.name === name)?.tag
-          ?.text ?? "");
-  const params = form.inputs.flatMap((row) =>
-    row.kind === "named"
-      ? [{ name: row.name, text: own("param", row.name, row.description) }]
-      : [],
-  );
-  const returns = form.outputs.map((row) => ({
-    name: row.name === "" ? null : row.name,
-    text:
-      row.name === ""
-        ? row.description
-        : own("return", row.name, row.description),
-  }));
-  const taken = (kind: "param" | "return", name: string): boolean =>
-    kind === "param"
-      ? params.some((p) => p.name === name)
-      : returns.some((r) => r.name === name);
-  return {
-    description: form.description,
-    params,
-    returns,
-    kept: kept
-      .filter((k) => !(k.tag && taken(k.tag.kind, k.tag.name)))
-      .map((k) => k.line),
-  };
-}
-
-/** Whether the form changes what the comment says: its text, a row's description, or the kept tags. A rename or removal alone doesn't: the tag follows it in place. */
-function docEdited(
-  original: TypedProcessForm,
-  form: TypedProcessForm,
-): boolean {
-  if (
-    form.description !== original.description ||
-    JSON.stringify(form.docKept) !== JSON.stringify(original.docKept)
-  )
-    return true;
-  const changed = (
-    rows: readonly {
-      origin: number | null;
-      kind?: string;
-      description?: string;
-    }[],
-    before: readonly { origin: number | null; description?: string }[],
-  ): boolean =>
-    rows.some((row) => {
-      if (row.kind === "code") return false;
-      const was = before.find((r) => r.origin === row.origin);
-      return (row.description ?? "") !== (was?.description ?? "");
-    });
-  return (
-    changed(form.inputs, original.inputs) ||
-    changed(form.outputs, original.outputs)
-  );
-}
-
-/**
- * The comment with each renamed input and output's tag renamed, and each removed one's tag removed, in place and in
- * either style (LA-52). Null when nothing is left to say. Undefined when the tags can't follow in place: the renames
- * overlap (a swap, or a new name any tag already has) or an unnamed output got a name; the caller then writes the
- * whole comment.
- */
-function followRenames(
-  text: string,
-  original: TypedProcessForm,
-  form: TypedProcessForm,
-): string | null | undefined {
-  type Tag = {
-    kind: "param" | "return";
-    from: string | null;
-    to: string | null;
-  };
-  const doc = parseDocComment(text);
-  const unnamed = unnamedReturn(
-    doc,
-    original.outputs.map((r) => r.name),
-  );
-  const tags: Tag[] = [];
-  for (const row of original.inputs) {
-    if (row.kind !== "named") continue;
-    const now = form.inputs.find((r) => r.origin === row.origin);
-    tags.push({
-      kind: "param",
-      from: row.name,
-      to: now?.kind === "named" ? now.name : null,
-    });
-  }
-  for (const row of original.outputs) {
-    const now = form.outputs.find((r) => r.origin === row.origin);
-    if (row.name === "") {
-      if (!unnamed) continue;
-      if (now && now.name !== "") return undefined;
-      if (!now) tags.push({ kind: "return", from: unnamed.name, to: null });
-      continue;
-    }
-    tags.push({ kind: "return", from: row.name, to: now ? now.name : null });
-  }
-  const moving = tags.filter((t) => t.to !== t.from);
-  for (const kind of ["param", "return"] as const) {
-    const existing = new Set(
-      (kind === "param" ? doc.params : doc.returns).map((e) => e.name),
-    );
-    const targets = moving
-      .filter((t) => t.kind === kind && t.to !== null && t.to !== "")
-      .map((t) => t.to as string);
-    if (
-      new Set(targets).size !== targets.length ||
-      targets.some((to) => existing.has(to))
-    )
-      return undefined;
-  }
-  let result: string | null = text;
-  for (const t of moving) {
-    if (result === null) break;
-    result =
-      t.to === null || t.to === ""
-        ? removeDocEntry(result, t.kind, t.from)
-        : t.from === null
-          ? result
-          : renameDocEntry(result, t.kind, t.from, t.to);
-  }
-  return result;
-}
-
-/** The text of the doc comment after the edit, null for none (ADR 0072). */
-function nextDoc(
-  doc: Comment | null,
-  original: TypedProcessForm,
-  form: TypedProcessForm,
-): string | null {
-  if (!docEdited(original, form) && doc !== null) {
-    const followed = followRenames(doc.text, original, form);
-    if (followed !== undefined) return followed;
-  }
-  return !docEdited(original, form) && doc === null
-    ? null
-    : printDocComment(docContent(form));
-}
-
 export function updateDeclaration(
   state: EditState,
   command: UpdateDeclaration,
@@ -464,10 +176,13 @@ export function updateDeclaration(
       `${name} has code that doesn't parse. Fix it in the Code tab before editing it here.`,
       path,
     );
+  const file = model.source as ScriptSourceFile;
+  if (declaration.kind === "Workflow" && form.kind === "workflow")
+    return updateWorkflow(state, path, file, declaration, form);
   if (declaration.kind !== "Process" || !declaration.typed)
     throw new EditRefusal(
       "invalid",
-      `${name} isn't a typed process, so the form can't edit it.`,
+      `${name} isn't a typed process or a workflow, so the form can't edit it.`,
       path,
     );
   if (form.kind !== "typedProcess")
@@ -476,7 +191,6 @@ export function updateDeclaration(
       "That form is not for a typed process.",
       path,
     );
-  const file = model.source as ScriptSourceFile;
   const process: TypedProcess = declaration;
   const original = processForm(file, process, state.catalogue);
   // the name is not applied here: a rename is its own command (RenameDeclaration)
@@ -620,14 +334,11 @@ export function updateDeclaration(
   );
   return mergePatches([
     { path, edit },
-    ...callSiteEdits(
-      state,
-      path,
-      name,
-      inputOrigins(wanted),
-      process.inputs?.items.length ?? 0,
-      outputRenames(original, wanted),
-    ),
+    ...callSiteEdits(state, path, name, {
+      origins: inputOrigins(wanted),
+      inputCount: process.inputs?.items.length ?? 0,
+      outputs: outputRenames(original, wanted),
+    }),
   ]);
 }
 
@@ -653,149 +364,6 @@ function outputRenames(
   return out;
 }
 
-/**
- * `item` with every read of a renamed output changed: `r.old` where `r = CALL(...)`, `CALL(...).old`, and the legacy
- * `NAME.out.old` and `CALL(...).out.old`. `item` is the original top-level item; `current` the copy being edited, whose
- * nodes are shared with it; `locals` the names the file calls the process by.
- */
-function renameReads(
-  current: AstNode,
-  calls: readonly MethodCall[],
-  renames: ReadonlyMap<string, string>,
-  item: AstNode,
-  locals: ReadonlySet<string>,
-): AstNode {
-  const called = new Set<AstNode>(calls);
-  // variables the item assigns a call's result to
-  const holders = new Set<string>();
-  const reads: AstNode[] = [];
-  walk(item, (n) => {
-    const r = n as unknown as Record<string, unknown>;
-    if (
-      (n.kind === "Assignment" && called.has(r.value as AstNode)) ||
-      (n.kind === "VariableDeclaration" && called.has(r.initializer as AstNode))
-    ) {
-      const target =
-        n.kind === "Assignment" ? [r.target] : (r.targets as AstNode[]);
-      for (const t of target as { kind: string; name?: unknown }[]) {
-        const id = t.name as string | { name: string } | undefined;
-        if (typeof id === "string") holders.add(id);
-        else if (id) holders.add(id.name);
-      }
-    }
-    return undefined;
-  });
-  walk(item, (n) => {
-    if (n.kind !== "Property") return undefined;
-    const { object, property } = n as unknown as {
-      object: AstNode & { name?: string };
-      property: { kind: string; name?: string };
-    };
-    if (property.kind !== "Identifier" || !renames.has(property.name as string))
-      return undefined;
-    // `X.out.old`: the legacy read through the process name
-    const legacy =
-      object.kind === "Property" &&
-      (object as unknown as { property: { name?: string } }).property.name ===
-        "out"
-        ? (object as unknown as { object: AstNode & { name?: string } }).object
-        : null;
-    if (
-      called.has(object) ||
-      (object.kind === "Variable" && holders.has(object.name as string)) ||
-      (legacy !== null &&
-        (called.has(legacy) ||
-          (legacy.kind === "Variable" && locals.has(legacy.name as string))))
-    )
-      reads.push(property as unknown as AstNode);
-    return undefined;
-  });
-  let result = current;
-  for (const id of reads)
-    result = replaceNode(
-      result,
-      id,
-      identifier(
-        renames.get((id as unknown as { name: string }).name) as string,
-      ),
-    );
-  return result;
-}
-
-/** One `edit` patch per path, its edits in order. */
-export function mergePatches(
-  edits: readonly { path: string; edit: TextEdit }[],
-): TextPatch[] {
-  const byPath = new Map<string, TextEdit[]>();
-  for (const { path, edit } of edits)
-    byPath.set(path, [...(byPath.get(path) ?? []), edit]);
-  return [...byPath].map(([path, list]) => ({
-    kind: "edit",
-    path,
-    edits: [...list].sort((a, b) => a.start - b.start),
-  }));
-}
-
-/** The edits that make every call of the process pass what its changed inputs take (ADR 0039). */
-export function callSiteEdits(
-  state: EditState,
-  path: string,
-  name: string,
-  origins: readonly (number | null)[],
-  inputCount: number,
-  outputs: ReadonlyMap<string, string>,
-  fix = "change its inputs in the Code tab",
-): { path: string; edit: TextEdit }[] {
-  const inputsSame =
-    origins.length === inputCount && origins.every((o, i) => o === i);
-  if (inputsSame && outputs.size === 0) return [];
-  const sites = processCalls(state.model, path, name);
-  const piped = sites.find((s) => s.call === null);
-  if (piped && !inputsSame)
-    throw new EditRefusal(
-      "invalid",
-      `${name} is called with a pipe in ${piped.path}; ${fix}. Nothing was changed.`,
-      piped.path,
-    );
-  const out: { path: string; edit: TextEdit }[] = [];
-  const items = new Map<AstNode, { path: string; calls: MethodCall[] }>();
-  for (const site of sites) {
-    if (site.call === null) continue;
-    const entry = items.get(site.item) ?? { path: site.path, calls: [] };
-    entry.calls.push(site.call as MethodCall);
-    items.set(site.item, entry);
-  }
-  for (const [item, { path: callerPath, calls }] of items) {
-    const file = state.model.file(callerPath)?.source as ScriptSourceFile;
-    const removed: AstNode[] = [];
-    let updated: AstNode = item;
-    if (!inputsSame)
-      for (const call of calls) {
-        const args = remapArguments(call, origins);
-        const kept = new Set<unknown>(args);
-        removed.push(...call.args.filter((a) => !kept.has(a)));
-        updated = replaceNode(updated, call, { ...call, args } as MethodCall);
-      }
-    if (outputs.size > 0) {
-      const names = new Set(
-        sites.filter((s) => s.path === callerPath).map((s) => s.localName),
-      );
-      updated = renameReads(updated, calls, outputs, item, names);
-    }
-    out.push({
-      path: callerPath,
-      edit: reprintDeclaration(
-        file,
-        item as Declaration,
-        updated as Declaration,
-        state.parser.printer,
-        removed,
-      ),
-    });
-  }
-  return out;
-}
-
 /** The part of a row a parse problem is about, when the row is one line: its value is the likeliest culprit. */
 function partOf(field: FormField): string | null {
   switch (field.section) {
@@ -810,74 +378,4 @@ function partOf(field: FormField): string | null {
     default:
       return null;
   }
-}
-
-/** The names a `Block` or `Section` of statements declares itself, not counting those inside closures. */
-function declaredIn(statements: readonly AstNode[]): string[] {
-  const names: string[] = [];
-  for (const statement of statements)
-    walk(statement, (n) => {
-      if (n.kind === "Closure") return false;
-      if (n.kind === "VariableDeclaration")
-        for (const t of (
-          n as unknown as { targets: { name: { name: string } }[] }
-        ).targets)
-          names.push(t.name.name);
-      return undefined;
-    });
-  return names;
-}
-
-/** The names a node introduces for what is inside it: a closure's parameters and locals, a block's or section's locals. */
-function introduced(node: AstNode): string[] {
-  const n = node as unknown as {
-    params?: readonly { name: { name: string } }[] | null;
-    body?: unknown;
-    statements?: readonly AstNode[];
-    items?: readonly AstNode[];
-  };
-  switch (node.kind) {
-    case "Closure":
-      return [
-        ...(n.params ?? []).map((p) => p.name.name),
-        ...declaredIn(n.body as readonly AstNode[]),
-      ];
-    case "Block":
-      return declaredIn(n.statements ?? []);
-    case "Section":
-      return declaredIn(n.items ?? []);
-    default:
-      return [];
-  }
-}
-
-/** `node` with each `Variable` named in `renames` renamed, except where a closure parameter or a local shadows it; the node itself when it reads none. */
-function renameUses<T extends AstNode>(
-  node: T,
-  renames: ReadonlyMap<string, string>,
-): T {
-  const found: AstNode[] = [];
-  const visit = (n: AstNode, active: ReadonlyMap<string, string>): void => {
-    let scope = active;
-    const hidden = introduced(n).filter((name) => active.has(name));
-    if (hidden.length > 0) {
-      scope = new Map(active);
-      for (const name of hidden) (scope as Map<string, string>).delete(name);
-    }
-    if (
-      n.kind === "Variable" &&
-      scope.has((n as unknown as { name: string }).name)
-    )
-      found.push(n);
-    for (const child of childNodes(n)) visit(child, scope);
-  };
-  visit(node, renames);
-  let result: AstNode = node;
-  for (const v of found) {
-    const next = variable(
-      renames.get((v as unknown as { name: string }).name) as string,
-    );
-    result = replaceNode(result, v, carry(next, v));
-  }
-  return result as T;
 }

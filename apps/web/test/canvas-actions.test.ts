@@ -1,7 +1,9 @@
+import type { GraphNode } from "@nf-builder/engine";
 import { describe, expect, it, vi } from "vitest";
 import {
   actionsFor,
   type CanvasActionState,
+  editReason,
   nodeFacts,
 } from "../src/canvas/canvas-actions";
 
@@ -174,5 +176,32 @@ describe("F-319 canvas actions", () => {
       const item = items.find((a) => a.id === id);
       expect(item?.disabled).toBe("Params nodes have no Configure form yet.");
     }
+  });
+});
+
+describe("F-316 canvas actions", () => {
+  const call = (callee: object) =>
+    ({
+      id: "n",
+      kind: "call",
+      label: "X",
+      callee: { name: "ALIGN", status: "modelled", path: "a.nf", ...callee },
+      inputs: [],
+      outputs: [],
+    }) as unknown as GraphNode;
+
+  it("F-316 UX-32: Edit is available on a named workflow call, still not on unresolved ones", () => {
+    expect(editReason(call({ kind: "workflow", typed: true }))).toBeNull();
+    expect(editReason(call({ kind: "workflow", typed: false }))).toBeNull();
+    expect(editReason(call({ kind: "process", typed: true }))).toBeNull();
+    expect(
+      editReason(call({ kind: "workflow", status: "unresolved", path: null })),
+    ).toBe("ALIGN isn't found in the project.");
+    expect(
+      nodeFacts(call({ kind: "workflow", typed: true }), true),
+    ).toMatchObject({
+      opens: true,
+      editReason: null,
+    });
   });
 });

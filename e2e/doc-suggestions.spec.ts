@@ -1,5 +1,8 @@
+import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady, layoutSettled, node } from "./canvas.ts";
+import { openStoredFixture } from "./history.ts";
 import { addStatus, paletteItem } from "./palette-add.ts";
 import { popup } from "./popup.ts";
 import {
@@ -53,4 +56,34 @@ test("F-312 step 1 LA-54 UX-46: a fresh palette process shows a documentation su
   await expect(dialog).toHaveCount(0);
   await expect(problemRow(page, "undocumented-process")).toHaveCount(0);
   await expect(problemsPanel(page)).toContainText("No suggestions");
+});
+
+test("F-312 F-316 LA-54 UX-46: a named workflow's suggestions open its popup, first on the description and then on the take row's description", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await openStoredFixture(
+    page,
+    "doc-workflow",
+    join(REPO_ROOT, "tools/oracle/cases/f316-start"),
+  );
+  await expect(problemsReady(page)).toBeVisible();
+  await statusCount(page, "suggestions").click();
+  const dialog = page.getByRole("dialog", { name: "Edit workflow ALIGN" });
+  const workflow = problemRow(page, "undocumented-workflow").filter({
+    hasText: "ALIGN",
+  });
+  await workflow.getByRole("button", { name: "Describe…" }).click();
+  await expect(dialog.locator('[data-field="description"]')).toBeFocused();
+  await dialog.locator('[data-field="description"]').fill("Aligns reads.");
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect(dialog).toHaveCount(0);
+  const take = problemRow(page, "undocumented-port").filter({
+    hasText: "of workflow `ALIGN`",
+  });
+  await expect(take.first()).toBeVisible();
+  await take.first().getByRole("button", { name: "Describe…" }).click();
+  await expect(
+    dialog.locator('[data-field="takes.0.description"]'),
+  ).toBeFocused();
 });

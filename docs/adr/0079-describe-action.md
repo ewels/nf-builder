@@ -17,15 +17,15 @@ A `QuickFix` is text edits to one file (ADR 0042): the engine applies it as one 
   - Files of registry modules are skipped: they document themselves in `meta.yml`.
   - `undocumented-param` reads the root `nextflow_schema.json` (`properties`, `$defs` or `definitions`): a parameter of the entry file's `params` block whose entry has no non-empty `description` is flagged (LA-53: an included pipeline's block is not documented by this schema). With the schema file, its action opens it in the code view; with no schema file the suggestion stays and has no action, because there is nothing to open (F-602 adds one that creates it). F-602 retargets the action to the schema builder. A schema that isn't valid JSON raises nothing.
   - `LintContext` gains `registry: boolean` and `schema()` for these rules.
-- `DiagnosticsResult.documentation` (amends ADR 0043's API list) maps each diagnostic with an action (by `problemKey`) to a `DocumentationTarget`: `{kind: "popup", tab, node, field}` for a process that is typed and called in a modelled workflow (its first call, found by its declared name, so an include alias doesn't hide it; `Callee.declared` carries it), else `{kind: "code", path, range}`: the finding's own range, or the start of the file when the action points at another file. The page words the button from it: "Describe…" (with `aria-haspopup="dialog"`) for a popup, "Show in code" for code, and describes it by the row's message so each button has its own description. Choosing it opens the tab, selects the node and opens the popup with `PopupRequest.focus`, which the popup focuses once; or opens the file and shows the code.
-- Workflows and legacy processes show in code until F-316 (workflow Configure form) and F-306 (legacy processes in Configure).
+- `DiagnosticsResult.documentation` (amends ADR 0043's API list) maps each diagnostic with an action (by `problemKey`) to a `DocumentationTarget`: `{kind: "popup", at, field}` when the declaration has a form (a typed process or a named workflow, F-316), addressed by `FormAddress` under its declared name so an include alias doesn't matter, whether or not it is called; else `{kind: "code", path, range}`: the finding's own range, or the start of the file when the action points at another file. The page words the button from it: "Describe…" (with `aria-haspopup="dialog"`) for a popup, "Show in code" for code, and describes it by the row's message so each button has its own description. Choosing it opens the popup with `PopupRequest.focus`, which the popup focuses once, or opens the file and shows the code.
+- The entry workflow (no form) and legacy processes show in code until F-306 (legacy processes in Configure).
 - The action is hidden in read-only (F-703), as the quick fix is.
 
 ## Consequences
 
 - No new persisted or exported format: `open` is in memory, like `fix`.
 - The suggestion count of any project with undocumented declarations or parameters rises. Count-sensitive fixtures and tests were given doc comments where that kept their assertions (`f309-problems`, `f206-details`, one inline test; the position of `f309-problems`' legacy module moved a line). Not all were: the `f205-canvas` and `f206` visual baselines change in CI and are approved from the CI artefact.
-- F-316 and F-306 swap the code target for a popup one in `documentationTarget`, which must reuse the popup focus effect and the `takes` and `emits` names; F-602 swaps the schema one.
+- F-306 swaps the legacy process code target for a popup one in `documentationTarget`; F-602 swaps the schema one.
 
 ## Alternatives
 

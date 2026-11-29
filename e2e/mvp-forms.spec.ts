@@ -63,7 +63,10 @@ test("F-318 step 1 UX-41 UX-44 AR-31: the Configure edit of oracle case f318-val
   const stored = await storedFiles(page);
   for (const file of readProject(ORACLE_CASE))
     expect(stored[file.path], file.path).toBe(file.text);
-  expect(await engineDiagnostics(page)).toEqual([]);
+  // "no problems" is the status bar's count (UX-03): errors and warnings, not suggestions such as the entry workflow's missing doc comment (F-312)
+  expect(
+    (await engineDiagnostics(page)).filter((d) => d.severity !== "suggestion"),
+  ).toEqual([]);
 });
 
 test("F-318 step 2 FI-02: a Hello world manifest card shows only the set options, and each can be removed in one undo step", async ({

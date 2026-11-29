@@ -259,14 +259,7 @@ export function createProblemsStore(options: {
             typeof document === "undefined"
               ? null
               : (document.activeElement as HTMLElement | null);
-          await ws().openWorkflow(target.tab.path, target.tab.name);
-          await ws().select(target.node);
-          await openPopup({
-            tab: tabFor(target.tab).id,
-            node: target.node,
-            opener,
-            focus: target.field,
-          });
+          await openPopup({ at: target.at, opener, focus: target.field });
           return;
         }
         if ((await ws().openPath(target.path)) === "missing") {

@@ -47,7 +47,10 @@ export interface Port {
 }
 
 export interface Callee {
+  /** The name the calling file uses: an include's alias, else the declared name. */
   readonly name: string;
+  /** The name the callee is declared under, set only when an include's alias gives it another one (F-316). */
+  readonly declared?: string;
   readonly kind: "process" | "workflow" | "agent" | "pipeline" | null;
   readonly status: "modelled" | "unparsed" | "unresolved";
   /** Whether the callee is a typed definition; null when not known. */
@@ -56,8 +59,6 @@ export interface Callee {
   readonly path: string | null;
   /** The registry module name, for a registry include. */
   readonly module: string | null;
-  /** The name the declaration has in its own file, set when an include alias gives `name` another one. */
-  readonly declared?: string;
 }
 
 export interface ChainStep {

@@ -1,20 +1,19 @@
-// Where a documentation suggestion's "Describe…" action goes (F-312, LA-54, ADR 0079): the Configure field of the first
-// call of a typed process, else the finding in the code, until workflows and legacy processes have forms (F-316, F-306).
+// Where a documentation suggestion's action goes (F-312, LA-54, ADR 0079): the Configure field of a typed process or a
+// named workflow, addressed by its declaration (F-316), else the finding in the code (the entry workflow, a legacy
+// process until F-306, a schema).
 import type {
   Diagnostic,
+  FormAddress,
   FormField,
-  Projection,
   Range,
-  WorkflowRef,
 } from "@nf-builder/lang-core";
-import { popupTarget } from "../form/popup-target";
+import type { ProjectModel } from "../model/project";
 import { problemKey } from "./sections";
 
 export type DocumentationTarget =
   | {
       readonly kind: "popup";
-      readonly tab: WorkflowRef;
-      readonly node: string;
+      readonly at: FormAddress;
       readonly field: FormField;
     }
   | { readonly kind: "code"; readonly path: string; readonly range: Range };
@@ -29,30 +28,30 @@ const START: Range = {
 };
 
 /**
- * The target of a finding's action; null for a finding with none. A call's callee is matched by path and name; a typed process opens in the popup of
- * its first call (in the projections' order), anything else is shown in the code: at the finding, or at the start of
- * the file when the action points at another file (a schema).
+ * The target of a finding's action; null for a finding with none. The declaration has a form when it is a typed
+ * process or a named workflow (what `formAt` reads): it opens in the popup, called or not. Anything else is shown in
+ * the code: at the finding, or at the start of the file when the action points at another file (a schema).
  */
 export function documentationTarget(
   d: Diagnostic,
-  projections: readonly Projection[],
+  model: ProjectModel,
 ): DocumentationTarget | null {
   const { open } = d;
   if (open === undefined) return null;
-  for (const projection of projections)
-    for (const node of projection.nodes)
-      if (
-        node.kind === "call" &&
-        node.callee.path === open.path &&
-        (node.callee.declared ?? node.callee.name) === open.declaration &&
-        popupTarget(node).kind === "typedProcess"
-      )
-        return {
-          kind: "popup",
-          tab: projection.workflow,
-          node: node.id,
-          field: open.field,
-        };
+  const declaration = model
+    .file(open.path)
+    ?.declarations.get(open.declaration)?.declaration;
+  const form =
+    declaration !== undefined &&
+    open.declaration !== "" &&
+    ((declaration.kind === "Process" && declaration.typed) ||
+      declaration.kind === "Workflow");
+  if (form)
+    return {
+      kind: "popup",
+      at: { kind: "declaration", path: open.path, name: open.declaration },
+      field: open.field,
+    };
   return {
     kind: "code",
     path: open.path,
@@ -63,14 +62,11 @@ export function documentationTarget(
 /** The targets of the diagnostics that have an action, by `problemKey` (F-312): the page words each action from its target. */
 export function documentationTargets(
   diagnostics: readonly Diagnostic[],
-  projections: () => readonly Projection[],
+  model: ProjectModel,
 ): Readonly<Record<string, DocumentationTarget>> {
   const out: Record<string, DocumentationTarget> = {};
-  let all: readonly Projection[] | undefined;
   for (const d of diagnostics) {
-    if (d.open === undefined) continue;
-    all ??= projections();
-    const target = documentationTarget(d, all);
+    const target = documentationTarget(d, model);
     if (target !== null) out[problemKey(d)] = target;
   }
   return out;

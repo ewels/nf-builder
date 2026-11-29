@@ -8,7 +8,7 @@ import type {
   Projection,
   WorkflowRef,
 } from "@nf-builder/lang-core";
-import { parseNodeKey } from "../projection/keys";
+import { formatNodeKey, parseNodeKey } from "../projection/keys";
 import { workflowPositions } from "./sidecar";
 import type { LayoutDocument, Point, Positions } from "./types";
 
@@ -234,7 +234,7 @@ function push(map: Map<string, number[]>, key: string, value: number) {
 export const workflowKey = (w: { path: string; name: string | null }): string =>
   `${w.path}#${w.name ?? ""}`;
 
-/** The hints of a command: the declaration a `renameDeclaration` renamed, the node a `deleteNode` (or the nodes a `deleteNodes`) deleted. */
+/** The hints of a command: the declaration a `renameDeclaration` renamed, the node a `deleteNode` (or the nodes a `deleteNodes`) deleted, the pill a `removeTake` or `removeEmit` removed. */
 export const carryHints = (command: EditCommand | undefined): CarryHints => {
   switch (command?.kind) {
     case "renameDeclaration":
@@ -249,6 +249,20 @@ export const carryHints = (command: EditCommand | undefined): CarryHints => {
       return { deleted: [command.node] };
     case "deleteNodes":
       return { deleted: command.nodes };
+    case "removeTake":
+    case "removeEmit":
+      return {
+        deleted: [
+          formatNodeKey({
+            path: command.target.path,
+            workflow: command.target.workflow,
+            local: {
+              kind: command.kind === "removeTake" ? "take" : "emit",
+              name: command.name,
+            },
+          }),
+        ],
+      };
     default:
       return {};
   }

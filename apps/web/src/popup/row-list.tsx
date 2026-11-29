@@ -20,6 +20,10 @@ interface RowListProps<T> {
   /** Appends a new row. */
   readonly onAdd: () => void;
   readonly addLabel?: string;
+  /** The section's `data-field`, so a refusal about the section as a whole (a removed take still read) can mark and focus it (F-316). */
+  readonly field?: string;
+  /** The message of such a refusal. */
+  readonly problem?: ReactNode;
   readonly children?: ReactNode;
 }
 
@@ -34,11 +38,19 @@ export function RowList<T>({
   onMove,
   onAdd,
   addLabel,
+  field,
+  problem,
   children,
 }: RowListProps<T>): JSX.Element {
   return (
-    <fieldset className="popup-section">
+    <fieldset
+      className="popup-section"
+      data-field={field}
+      data-invalid={problem ? true : undefined}
+      tabIndex={field === undefined ? undefined : -1}
+    >
       <legend>{legend}</legend>
+      {problem}
       <ul className="popup-rows">
         {rows.map((row, i) => {
           const kept = code?.(row) ?? null;

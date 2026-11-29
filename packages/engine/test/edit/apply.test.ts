@@ -81,6 +81,16 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
     name: "x",
     type: null,
   },
+  removeTake: {
+    kind: "removeTake",
+    target: { path: "main.nf", workflow: null },
+    name: "x",
+  },
+  removeEmit: {
+    kind: "removeEmit",
+    target: { path: "main.nf", workflow: null },
+    name: "x",
+  },
   updateDeclaration: {
     kind: "updateDeclaration",
     path: "b.nf",
@@ -102,8 +112,7 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
   },
   replaceDeclaration: {
     kind: "replaceDeclaration",
-    path: "b.nf",
-    name: "B",
+    at: { kind: "declaration", path: "b.nf", name: "B" },
     text: "process B {\n}",
   },
   moveFile: { kind: "moveFile", path: "b.nf", newPath: "moved/b.nf" },

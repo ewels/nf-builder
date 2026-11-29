@@ -39,6 +39,7 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 31 | Nextflow | `record()` with no arguments passes lint but fails at run time | F-314 | no |
 | 32 | Nextflow | A pipeline whose params all have defaults can't be called with no arguments (`NAME()` is a lint error) | F-314 | no |
 | 33 | Nextflow | `enum X {}` and `def f() {}` pass lint though the docs ask for one or more items | F-314 | no |
+| 34 | nf-lang lint | A typed caller reading `s.sorted` from a legacy workflow with one emit passes lint, but `nextflow run` fails with "No such variable: sorted" | F-316 | no |
 
 ## Details
 
@@ -610,3 +611,39 @@ workflow {
 - **What happens:** `nextflow lint -o json .` (26.10.7) reports nothing. `record Empty {\n}` in the same place is a syntax error ("Missing record body").
 - **Expected:** `docs/reference/syntax.mdx` describes an enum as one or more constants and a function as having a body of one or more statements; either the grammar and lint reject the empty forms like the record, or the docs allow them.
 - **nf-builder:** the palette's Function item writes `def new_function() {}`, which lints clean, and its Enum item an enum with one constant, as `lint -format` prints it; its Record item writes a record with one field, as an empty one is a syntax error (F-314, ADR 0076).
+
+### 34. A typed caller reading a legacy workflow's only emit by name passes lint but fails at run time
+
+`legacy.nf` (no `nextflow.enable.types`):
+
+```nextflow
+workflow SORT {
+    take:
+    reads
+
+    main:
+    sorted = reads.map { r -> r.toUpperCase() }
+
+    emit:
+    sorted = sorted
+}
+```
+
+`main.nf`:
+
+```nextflow
+nextflow.enable.types = true
+
+include { SORT } from './legacy.nf'
+
+workflow {
+    main:
+    reads = channel.of('a', 'b')
+    s = SORT(reads)
+    s.sorted.view()
+}
+```
+
+- **What happens:** `nextflow lint .` (26.10.7) reports no errors, but `nextflow run main.nf -stub` fails with `ERROR ~ No such variable: sorted` at the line of `s.sorted.view()`. A legacy workflow with one emit gives its caller the emitted channel itself, so `s` is the channel and has no property `sorted`. A legacy caller can read it as `SORT.out.sorted` (or `SORT.out`), and both lint and run accept that.
+- **Expected:** lint reports the read, or the run accepts `s.sorted` as it does for a typed workflow with two emits.
+- **nf-builder:** `RemoveEmit` and the workflow form keep a legacy caller's `WF.out.<name>` when one emit is left, and rewrite only typed readers to the call result (ADR 0078). The oracle cases `f316-*` use typed workflows.

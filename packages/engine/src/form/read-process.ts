@@ -37,8 +37,10 @@ const slice = (file: ScriptSourceFile, node: AstNode): string =>
   file.text.slice(node.range.start, node.range.end);
 
 /** The doc comment of a declaration: the last doc comment before it. */
-export function docComment(process: TypedProcess): Comment | null {
-  const docs = (process.leadingComments ?? []).filter((c) => c.kind === "doc");
+export function docComment(declaration: AstNode): Comment | null {
+  const docs = (declaration.leadingComments ?? []).filter(
+    (c) => c.kind === "doc",
+  );
   return docs.at(-1) ?? null;
 }
 

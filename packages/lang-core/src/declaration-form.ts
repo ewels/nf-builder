@@ -2,6 +2,7 @@
 // writes back through `UpdateDeclaration`. Rows carry `origin`, the index of the AST item they came from (null for a
 // new row), so the engine keeps an untouched row's node and comments and knows how inputs moved.
 import type { ConfigValueKind } from "./config.ts";
+import type { WorkflowTarget } from "./edit.ts";
 
 export type FormSection =
   | "name"
@@ -14,7 +15,31 @@ export type FormSection =
   | "topics"
   | "directives"
   | "script"
-  | "stub";
+  | "stub"
+  | "takes"
+  | "emits";
+
+/**
+ * What a form edits (F-316, UX-41): a named declaration, the params block, the output block, an include or a workflow
+ * statement. Only declarations have forms so far.
+ */
+export type FormAddress =
+  | {
+      readonly kind: "declaration";
+      readonly path: string;
+      readonly name: string;
+    }
+  | { readonly kind: "params" | "outputs"; readonly path: string }
+  | {
+      readonly kind: "include";
+      readonly path: string;
+      readonly index: number;
+    }
+  | {
+      readonly kind: "statement";
+      readonly target: WorkflowTarget;
+      readonly node: string;
+    };
 
 /** A place in the form: the section, the row in it (null for the section itself) and the part of the row. */
 export interface FormField {
@@ -119,8 +144,46 @@ export interface TypedProcessForm {
   readonly kept: readonly string[];
 }
 
+/** A take of a workflow: `name: Type` (typed) or `name` (legacy, `type` empty). */
+export interface TakeRow {
+  readonly origin: number | null;
+  readonly name: string;
+  /** The type as written; empty for a legacy workflow. */
+  readonly type: string;
+  /** The doc comment's `@param` text for this take (UX-46, LA-50); empty for none. */
+  readonly description: string;
+}
+
+/** An emit of a workflow; `value` is the expression it emits, shown read-only (it is connected on the canvas). */
+export type EmitRow =
+  | {
+      readonly origin: number | null;
+      readonly kind: "named";
+      readonly name: string;
+      /** The type as written; empty for a legacy workflow. */
+      readonly type: string;
+      /** The emitted expression as written; `null` for a new emit, which is written `= null`. */
+      readonly value: string | null;
+      /** The doc comment's `@return` text for this emit (UX-46, LA-50); empty for none. */
+      readonly description: string;
+    }
+  | CodeRow;
+
+/** The Configure form of a named workflow (F-316, UX-41, UX-46, UX-51). */
+export interface WorkflowForm {
+  readonly kind: "workflow";
+  readonly name: string;
+  /** The doc comment's Markdown text before its first tag. */
+  readonly description: string;
+  /** The doc comment's tags the form has no row for, as written (ADR 0072). */
+  readonly docKept: readonly string[];
+  readonly typed: boolean;
+  readonly takes: readonly TakeRow[];
+  readonly emits: readonly EmitRow[];
+}
+
 /** F-305 and F-306 extend this union. */
-export type DeclarationForm = TypedProcessForm;
+export type DeclarationForm = TypedProcessForm | WorkflowForm;
 
 export interface DirectiveChoice {
   readonly name: string;
