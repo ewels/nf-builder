@@ -85,7 +85,7 @@ function newName(
   return freshName(base, taken);
 }
 
-/** A new typed input row. `description` and the like arrive with the form's other rows (F-311). */
+/** A new typed input row, with no description yet (F-311). */
 function inputRow(name: string, element: TypeExpr): InputRow {
   return {
     origin: null,
@@ -93,6 +93,7 @@ function inputRow(name: string, element: TypeExpr): InputRow {
     name,
     type: formatType({ ...element, nullable: false }),
     nullable: element.nullable,
+    description: "",
   };
 }
 
