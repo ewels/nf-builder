@@ -126,6 +126,7 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
     outputs: [{ origin: null, name: "o", type: "Channel<Path>", path: "o" }],
   },
   createAgent: { kind: "createAgent", name: "AGENT", caller: "main.nf" },
+  deleteFile: { kind: "deleteFile", path: "b.nf" },
 };
 
 describe("F-111 applyCommand", () => {

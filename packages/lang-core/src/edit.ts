@@ -328,6 +328,15 @@ export interface CreateAgent {
   readonly caller: string;
 }
 
+/**
+ * Delete a file, or every file under a folder (F-313, UX-16). Includes that point at a deleted file are left as they
+ * are: they report `include-target`. The inverse recreates the files byte for byte.
+ */
+export interface DeleteFile {
+  readonly kind: "deleteFile";
+  readonly path: string;
+}
+
 export type EditCommand =
   | CreateProcess
   | AddCall
@@ -356,7 +365,8 @@ export type EditCommand =
   | CreateFunction
   | UpdateParams
   | UpdateOutputs
-  | CreateAgent;
+  | CreateAgent
+  | DeleteFile;
 
 export const EDIT_COMMAND_KINDS = [
   "createProcess",
@@ -387,6 +397,7 @@ export const EDIT_COMMAND_KINDS = [
   "updateParams",
   "updateOutputs",
   "createAgent",
+  "deleteFile",
 ] as const satisfies readonly EditCommand["kind"][];
 
 /** Replace `text.slice(start, end)`: UTF-16 offsets into the file as it was before the patch. */

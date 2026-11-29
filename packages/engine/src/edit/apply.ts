@@ -37,6 +37,7 @@ import {
 } from "./commands/create-definition";
 import { createFile } from "./commands/create-file";
 import { createFunction, createRecord } from "./commands/declarations";
+import { deleteFile } from "./commands/delete-file";
 import { deleteNode } from "./commands/delete-node";
 import { deleteNodes } from "./commands/delete-nodes";
 import { moveFile } from "./commands/move-file";
@@ -138,6 +139,8 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return updateParams(state, command);
     case "updateOutputs":
       return updateOutputs(state, command);
+    case "deleteFile":
+      return deleteFile(state, command);
     default:
       throw new EditRefusal(
         "invalid",

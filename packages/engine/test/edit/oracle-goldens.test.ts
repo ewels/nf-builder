@@ -505,6 +505,40 @@ workflow {
       }),
     ],
   },
+  // F-313 step 1: a module renamed and then moved from the Files view; the include follows
+  "template-hello-world -> f313-move-module": {
+    // without nextflow_schema.json: Biome formats the case's copy, so it could never match the template's bytes
+    start: Object.fromEntries(
+      readTree(join(cases, "../../../packages/lang-2610/templates/hello-world"))
+        .filter((f) => f.path !== "nextflow_schema.json")
+        .map((f) => [f.path, f.text]),
+    ),
+    expected: "f313-move-module",
+    steps: [
+      (): EditCommand => ({
+        kind: "moveFile",
+        path: "modules/local/say_hello/main.nf",
+        newPath: "modules/local/say_hello/hello.nf",
+      }),
+      (): EditCommand => ({
+        kind: "moveFile",
+        path: "modules/local/say_hello/hello.nf",
+        newPath: "modules/greetings/hello.nf",
+      }),
+    ],
+  },
+  // F-313: config includes follow a moved folder
+  "f313-move-config -> f313-move-config-after": {
+    start: "f313-move-config",
+    expected: "f313-move-config-after",
+    steps: [
+      (): EditCommand => ({
+        kind: "moveFile",
+        path: "conf",
+        newPath: "config",
+      }),
+    ],
+  },
   "f111-start-legacy -> f111-edits-legacy": {
     start: "f111-start-legacy",
     expected: "f111-edits-legacy",

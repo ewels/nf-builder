@@ -7,7 +7,7 @@
 
 ADR 0060 made the palette add Process and Workflow as one queued task of grouped commands, with names chosen by a worker call and the new node placed by a predicted key; it left the other items focusable, `aria-disabled` and unaddable, and said no dialog asks for a name. F-314 adds the rest: channel factories, Record, Enum, Function, Include, Params, Output, Exec process, Agent, Include pipeline, the Plugins & config scopes and a plugin's functions and factories. ADR 0071 (LA-40) said the first output added creates the `output` block and the `publish:` section, because the blank template can't hold an empty one.
 
-Facts checked on the pinned 26.10.7 release (oracle cases `f314-*`, `docs/research/upstream-bugs.md` entries 29 to 31):
+Facts checked on the pinned 26.10.7 release (oracle cases `f314-*`, `docs/research/upstream-bugs.md` entries 31 to 33):
 - the entry workflow's `main:` must hold a statement whenever `publish:` is there; `publish:` after an empty `main:`, or alone, is a syntax error;
 - `output { x: Channel<Path> { path 'x' } }` with `publish: x = null` lints clean and stub-runs when `main:` has statements; in a blank workflow `main: x = channel.empty()` with `publish: x = x` does;
 - `record X {}` is a syntax error; `enum X {}` and `def f() {}` lint clean;

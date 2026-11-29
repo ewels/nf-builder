@@ -77,4 +77,5 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0071](0071-mvp-feedback.md) | Apply the MVP feedback with value modes, set-only config options, a search-only registry, toasts, tooltips, a context menu and a welcome screen | Accepted (agent) |
 | [0073](0073-hover-help.md) | Resolve hover help in the engine worker and register one hover provider for every Nextflow editor | Accepted (agent) |
 | [0074](0074-copy-statements.md) | Copy factory, chain and code nodes as whole statements, and paste them with renamed variables, resolved names and one AddStatements command | Accepted (agent) |
+| [0075](0075-files-rename-move-delete.md) | Rename, move and delete files and folders from the Files view as edit commands | Accepted (agent) |
 | [0076](0076-palette-items.md) | Add every palette item from one worker plan, ask for an include's source in a dialog, and write the first output with a placeholder channel | Accepted (agent) |

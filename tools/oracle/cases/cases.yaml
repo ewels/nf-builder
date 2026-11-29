@@ -766,3 +766,25 @@ cases:
     sources:
       - https://docs.seqera.io/nextflow/plugins/developing-plugins
     lint: { expect: ok }
+  # F-313: rename, move and delete in the Files view.
+  - id: f313-move-module
+    about: The Hello world tree after its module file is renamed to hello.nf and moved to modules/greetings/; the include source in main.nf follows. Lints clean and stub-runs.
+    spec: [F-313, UX-16, AR-21, LA-12]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/module.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f313-move-config
+    about: The blank template with nextflow.config including conf/base.config, which includes other.config (resolved against the including file); the start of the config move step.
+    spec: [F-313, UX-16, AR-21, FI-05]
+    sources:
+      - https://docs.seqera.io/nextflow/config
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f313-move-config-after
+    about: The f313-move-config tree after conf/ is moved to config/; the includeConfig in nextflow.config follows and the include between the two moved files is unchanged.
+    spec: [F-313, UX-16, AR-21, FI-05]
+    sources:
+      - https://docs.seqera.io/nextflow/config
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }

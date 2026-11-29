@@ -461,7 +461,7 @@ workflow {
 - **Expected:** the docs for the typed `params` block (`docs/typed-parameters.mdx`) say nothing about undeclared reads; either both cases are errors or neither is.
 - **nf-builder:** pasting a node that reads `params.x` into a typed project refuses the paste, naming the parameter, when the target's `params` block doesn't declare it (F-315, ADR 0074); a target with an empty block, or none, takes the text as written.
 
-### 29. `record()` with no arguments passes lint but fails at run time
+### 31. `record()` with no arguments passes lint but fails at run time
 
 `pipelines/greet/main.nf`:
 
@@ -495,9 +495,9 @@ workflow {
 - **Expected:** an empty `record()` builds an empty record, so the call runs with every parameter at its default (`docs/workflow-typed.mdx` says a pipeline's parameters with defaults can be omitted), or lint rejects it.
 - **nf-builder:** Include pipeline writes `record(<first param>: <its default>)` when every parameter has a default, never `record()` (F-314, ADR 0076).
 
-### 30. A pipeline whose parameters all have defaults can't be called with no arguments
+### 32. A pipeline whose parameters all have defaults can't be called with no arguments
 
-Same `pipelines/greet/main.nf` as in 29, and:
+Same `pipelines/greet/main.nf` as in 31, and:
 
 ```nextflow
 nextflow.enable.types = true
@@ -511,10 +511,10 @@ workflow {
 ```
 
 - **What happens:** `nextflow lint -o json .` (26.10.7) reports the error "Pipeline `GREET` should be called with a record" (line 7), though `name` has a default. A pipeline with no `params` block is called as `GREET()` without complaint.
-- **Expected:** `docs/workflow-typed.mdx` says parameters with defaults can be omitted from the record; together with 29 there is then no way to call such a pipeline with its defaults only.
+- **Expected:** `docs/workflow-typed.mdx` says parameters with defaults can be omitted from the record; together with 31 there is then no way to call such a pipeline with its defaults only.
 - **nf-builder:** the call Include pipeline writes depends on the pipeline's params: none, `record(<required>: null)` or `record(<first>: <default>)` (F-314, ADR 0076).
 
-### 31. `enum X {}` and `def f() {}` pass lint though the docs ask for one or more items
+### 33. `enum X {}` and `def f() {}` pass lint though the docs ask for one or more items
 
 `main.nf`:
 

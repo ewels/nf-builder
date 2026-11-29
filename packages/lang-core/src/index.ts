@@ -101,6 +101,7 @@ export {
   type CreateProcess,
   type CreateRecord,
   type CreateWorkflow,
+  type DeleteFile,
   type DeleteNode,
   type DeleteNodes,
   type Disconnect,

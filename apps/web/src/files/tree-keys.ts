@@ -11,7 +11,15 @@ export interface TypeAhead {
 
 export type TreeKeyAction =
   | {
-      readonly kind: "focus" | "expand" | "collapse" | "open" | "toggle";
+      readonly kind:
+        | "focus"
+        | "expand"
+        | "collapse"
+        | "open"
+        | "toggle"
+        | "rename"
+        | "delete"
+        | "menu";
       readonly path: string;
     }
   | { readonly kind: "none" };
@@ -32,6 +40,7 @@ export function treeKey(
     readonly ctrlKey: boolean;
     readonly metaKey: boolean;
     readonly altKey: boolean;
+    readonly shiftKey?: boolean;
   },
   typeAhead: TypeAhead,
   now: number,
@@ -66,6 +75,23 @@ export function treeKey(
         return handled({ kind: "collapse", path: current.path });
       return handled(focusOn(rows.find((r) => r.path === current.parent)));
     }
+    // F2, Delete and the menu keys act on the focused row (F-313)
+    case "F2":
+    case "Delete":
+    case "ContextMenu":
+      if (current === undefined) return handled(NONE);
+      return handled({
+        kind:
+          key.key === "F2"
+            ? "rename"
+            : key.key === "Delete"
+              ? "delete"
+              : "menu",
+        path: current.path,
+      });
+    case "F10":
+      if (key.shiftKey !== true || current === undefined) return unhandled;
+      return handled({ kind: "menu", path: current.path });
     case "Enter":
       if (current === undefined) return handled(NONE);
       return handled({

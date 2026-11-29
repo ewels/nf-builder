@@ -61,8 +61,17 @@ export function commandLabel(command: EditCommand): string {
     case "updateDeclaration":
     case "replaceDeclaration":
       return `Edit process ${command.name}`;
-    case "moveFile":
-      return `Move ${command.path} to ${command.newPath}`;
+    case "moveFile": {
+      const slash = command.newPath.lastIndexOf("/");
+      const sameFolder =
+        command.path.slice(0, command.path.lastIndexOf("/") + 1) ===
+        command.newPath.slice(0, slash + 1);
+      return sameFolder
+        ? `Rename ${command.path} to ${command.newPath.slice(slash + 1)}`
+        : `Move ${command.path} to ${command.newPath}`;
+    }
+    case "deleteFile":
+      return `Delete ${command.path}`;
     case "addFactory":
       return `Add factory channel.${command.factory}`;
     case "createRecord":

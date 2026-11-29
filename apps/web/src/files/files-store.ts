@@ -2,6 +2,8 @@
 // the tree's session-only state (expanded folders, selection). It holds paths, statuses and counts, never file text.
 import {
   ancestorsOf,
+  baseName,
+  type EditCommand,
   type EngineApi,
   type FileSummary,
   folderOf,
@@ -21,6 +23,7 @@ import {
   onEngineChange,
   onLayoutWritten,
 } from "../engine/engine-client";
+import { toast } from "../ui/toast-store";
 
 export type FilesStatus = "none" | "loading" | "ready" | "unavailable";
 
@@ -67,14 +70,23 @@ export interface FilesActions {
   createFile(name: string, at: CreateAt): Promise<string | null>;
   /** Creates a folder as its `.gitkeep` (UX-16), reveals it; the refusal's message, or null. */
   createFolder(name: string, at: CreateAt): Promise<string | null>;
+  /** Renames a file or folder, keeping its folder (F-313): one `MoveFile`; the refusal's message, or null. */
+  rename(path: string, name: string, at: CreateAt): Promise<string | null>;
+  /** Moves a file or folder into `folder` ("" is the top of the project); the refusal's message, or null. */
+  move(path: string, folder: string, at: CreateAt): Promise<string | null>;
+  /** Deletes a file, or a folder with everything in it, as one undo step; the refusal's message, or null. */
+  remove(path: string, at: CreateAt): Promise<string | null>;
   notify(notice: FilesNotice | null): void;
 }
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+const plural = (n: number): string =>
+  n === 1 ? "1 file includes it." : `${n} files include it.`;
+
 export function createFilesStore(deps: {
-  engine: () => Pick<EngineApi, "listFiles">;
+  engine: () => Pick<EngineApi, "listFiles" | "diagnostics">;
   canvas: StoreApi<WorkspaceState & WorkspaceActions>;
   onChange: (fn: () => void) => () => void;
 }): StoreApi<FilesState & FilesActions> {
@@ -169,6 +181,61 @@ export function createFilesStore(deps: {
       if (get().visible && canvas.getState().summary !== null) void pull();
     });
 
+    /** The files with an include that fails to resolve; empty when the engine can't say. */
+    const brokenIncluders = async (): Promise<ReadonlySet<string>> => {
+      try {
+        const result = await engine().diagnostics();
+        if ("ok" in result) return new Set();
+        return new Set(
+          result.diagnostics
+            .filter((d) => d.code === "include-target")
+            .map((d) => d.path),
+        );
+      } catch {
+        return new Set();
+      }
+    };
+
+    /** One command from the Files view: a refusal toasts as an error; a success reveals `reveal` and toasts with Undo. */
+    async function change(
+      command: EditCommand,
+      at: CreateAt,
+      reveal: string,
+      said: (broken: number) => string,
+    ): Promise<string | null> {
+      const failing =
+        command.kind === "deleteFile" ? await brokenIncluders() : null;
+      const outcome = await canvas.getState().apply(command, at.session);
+      if (!outcome.ok) {
+        toast({ text: outcome.message, tone: "error", key: "files-change" });
+        return outcome.message;
+      }
+      if (reveal === "") get().select(null);
+      else get().reveal(reveal);
+      const step = outcome.history;
+      let broken = 0;
+      if (failing !== null) {
+        const now = await brokenIncluders();
+        broken = [...now].filter((p) => !failing.has(p)).length;
+      }
+      toast({
+        text: said(broken),
+        tone: "success",
+        key: "files-change",
+        action: {
+          label: "Undo",
+          run: () => {
+            // only while this change is still the newest step: the toast outlives other edits
+            const now = canvas.getState().history;
+            if (now.undoCount === step.undoCount && now.undo === step.undo)
+              void canvas.getState().undo();
+            else toast({ text: "Already changed.", key: "files-change" });
+          },
+        },
+      });
+      return null;
+    }
+
     const setExpanded = (change: (s: Set<string>) => void) => {
       const next = new Set(get().expanded);
       change(next);
@@ -241,6 +308,39 @@ export function createFilesStore(deps: {
         get().reveal(folder);
         set({ notice: { tone: "status", text: `Created folder ${folder}.` } });
         return null;
+      },
+      rename(path, name, at) {
+        if (name.includes("/")) {
+          const message = `A name can't contain /. Use Move to… to change the folder.`;
+          toast({ text: message, tone: "error", key: "files-change" });
+          return Promise.resolve(message);
+        }
+        const newPath = joinFolder(folderOf(path), name);
+        return change(
+          { kind: "moveFile", path, newPath },
+          at,
+          newPath,
+          () => `Renamed ${path} to ${name}.`,
+        );
+      },
+      move(path, folder, at) {
+        const newPath = joinFolder(folder, baseName(path));
+        return change(
+          { kind: "moveFile", path, newPath },
+          at,
+          newPath,
+          () =>
+            `Moved ${path} to ${folder === "" ? "the top of the project" : `${folder}/`}.`,
+        );
+      },
+      remove(path, at) {
+        return change(
+          { kind: "deleteFile", path },
+          at,
+          folderOf(path),
+          (broken) =>
+            `Deleted ${path}.${broken === 0 ? "" : ` ${plural(broken)}`}`,
+        );
       },
       notify: (notice) => set({ notice }),
     };

@@ -1,7 +1,7 @@
 // Path rules and helpers for the Files view and the CreateFile command (UX-16, F-210). Pure.
 import { type ProjectTree, projectPathProblem } from "@nf-builder/lang-core";
 import { FileTree } from "../model/tree";
-import type { ReadOnlyReason } from "./types";
+import type { ReadOnlyReason, RegistryFolder } from "./types";
 
 /** The folder nf-builder writes itself (the layout sidecar, F-207). */
 export const MANAGED_DIR = ".nf-builder";
@@ -15,6 +15,10 @@ export const readOnlyReason = (path: string): ReadOnlyReason | null =>
 /** A tree over `paths`, for the checks below. */
 export const projectTreeOf = (paths: Iterable<string>): ProjectTree =>
   new FileTree(paths);
+
+/** The last segment of `path`. */
+export const baseName = (path: string): string =>
+  path.slice(path.lastIndexOf("/") + 1);
 
 /** The folder holding `path`: "" for a top-level file. */
 export const folderOf = (path: string): string => {
@@ -58,4 +62,36 @@ export function newFolderProblem(
     folder.endsWith("/") ? folder.slice(0, -1) : folder,
     tree,
   );
+}
+
+/** The one file that holds the pipeline's entry workflow (ADR 0068). */
+export const ROOT_SCRIPT = "main.nf";
+
+/**
+ * Why `path` can't be renamed, moved or deleted, in words for a toast or a disabled menu item; null when it can
+ * (F-313, ADR 0075). `.nf-builder/` is managed, the root `main.nf` holds the entry workflow, and a registry module
+ * folder, its contents and any folder holding one can't be renamed or moved (F-506 adds the full read-only rule).
+ */
+export function protectedPathReason(
+  path: string,
+  registry: readonly RegistryFolder[],
+  action: "rename" | "move" | "delete",
+  newPath?: string,
+): string | null {
+  if (isManagedPath(path))
+    return `nf-builder keeps ${MANAGED_DIR}/ up to date itself.`;
+  if (path === ROOT_SCRIPT)
+    return `${ROOT_SCRIPT} holds the pipeline's entry workflow.`;
+  if (action === "delete") return null;
+  for (const folder of registry) {
+    if (newPath?.startsWith(`${folder.path}/`))
+      return `${newPath} is inside the registry module ${folder.module}, so nothing can be moved there.`;
+    if (
+      path === folder.path ||
+      path.startsWith(`${folder.path}/`) ||
+      folder.path.startsWith(`${path}/`)
+    )
+      return `${path} is, or holds, the registry module ${folder.module}, so it can't be ${action === "rename" ? "renamed" : "moved"}.`;
+  }
+  return null;
 }
