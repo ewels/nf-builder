@@ -16,10 +16,12 @@ const MAIN = `process LEGACY {
     """
 }
 
+/** Runs the legacy process. */
 workflow INNER {
     LEGACY(1)
 }
 
+/** The entry point. */
 workflow {
     INNER()
 }

@@ -211,6 +211,8 @@ export {
   searchPluginGroups,
 } from "./plugins/palette";
 export {
+  type DocumentationTarget,
+  documentationTarget,
   nodeAtRange,
   type ProblemCounts,
   type ProblemGroup,

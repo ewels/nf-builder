@@ -5,6 +5,7 @@ import type {
   LintContext,
   PackLints,
 } from "@nf-builder/lang-core";
+import type { RegistryFolder } from "../files/types";
 import type { ProjectModel } from "../model/project";
 import type { Projector } from "../projection/project";
 import { lintContext } from "./context";
@@ -15,6 +16,8 @@ export interface DiagnoserOptions {
   projector: Projector;
   catalogue: Catalogue;
   lints: PackLints;
+  /** The project's registry module folders, whose files get no documentation suggestions (F-312). */
+  registry?: readonly RegistryFolder[];
 }
 
 export interface Diagnoser {
@@ -53,7 +56,7 @@ const INTERNAL = "internal";
 
 /** A snapshot of `model`, memoised per file like the projector; F-113 replaces it after a change. */
 export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
-  const { model, projector, catalogue, lints } = options;
+  const { model, projector, catalogue, lints, registry } = options;
   const severities = new Map(lints.codes.map((c) => [c.code, c.severity]));
   const memo = new Map<string, readonly Diagnostic[]>();
   /** The pack's advice appended; the raw message if the pack throws. */
@@ -96,7 +99,7 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
 
     let context: LintContext | null = null;
     try {
-      context = lintContext({ model, projector, catalogue, path });
+      context = lintContext({ model, projector, catalogue, path, registry });
     } catch (error) {
       internal(`Lint context failed: ${errorText(error)}`, EMPTY);
     }
@@ -113,6 +116,7 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
               ...(f.fix
                 ? { fix: { title: f.fix.title, path, edits: f.fix.edits } }
                 : {}),
+              ...(f.open ? { open: f.open } : {}),
             });
         } catch (error) {
           internal(

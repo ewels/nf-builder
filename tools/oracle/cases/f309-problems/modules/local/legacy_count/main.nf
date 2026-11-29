@@ -1,3 +1,4 @@
+/** Writes the number to a file. */
 process LEGACY_COUNT {
     input:
     val x
