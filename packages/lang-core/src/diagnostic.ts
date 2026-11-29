@@ -14,11 +14,10 @@ export interface QuickFix {
 }
 
 /**
- * An action that takes the user to the place where a finding is put right, rather than editing text itself (F-312,
- * ADR 0079): the field of a declaration's form, or a schema entry for a parameter.
+ * Where a finding is put right, when that is not a text edit (F-312, ADR 0079): the field of a declaration's form, or a
+ * schema entry for a parameter. The page words the action from where the engine resolves it.
  */
 export interface DescribeAction {
-  readonly title: string;
   /** Project-relative POSIX path of the file that holds the declaration (the schema file for a parameter). */
   readonly path: string;
   /** The declaration's name: empty for the entry workflow, the parameter's name for a parameter. */

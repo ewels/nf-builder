@@ -58,7 +58,6 @@ export function connectEngine(
     freshName: (request) => race(remote.freshName(request)),
     calleeWorkflow: (request) => race(remote.calleeWorkflow(request)),
     callPath: (ref) => race(remote.callPath(ref)),
-    documentationTarget: (d) => race(remote.documentationTarget(d)),
     close: () => race(remote.close()),
     watch: (listener) => race(remote.watch(proxy(listener))),
     stageZip: (file, name) => race(remote.stageZip(file, name)),

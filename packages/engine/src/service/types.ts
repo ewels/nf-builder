@@ -220,6 +220,8 @@ export interface DiagnosticsResult {
   readonly registry: readonly RegistryFolder[];
   /** The plugin scopes the lints used (`EngineApi.setPluginScopes`); the page pulls again when it changes (F-505). */
   readonly pluginsKey: string;
+  /** Where each diagnostic with an action goes, by `problemKey`: the page words the action from it (F-312, ADR 0079). */
+  readonly documentation: Readonly<Record<string, DocumentationTarget>>;
 }
 
 /** The Configure form of a node's declaration, read at `revision` (F-303, UX-41). */
@@ -399,13 +401,6 @@ export interface EngineApi {
     readonly path: string;
     readonly workflow: string | null;
   }): Promise<CallPathResult | EngineRefusal>;
-  /**
-   * Where a documentation suggestion's action goes: the popup field of the first call of a typed process, else the code
-   * (F-312, ADR 0079; amends ADR 0043's API list). `not-found` for a finding with no action.
-   */
-  documentationTarget(
-    d: Diagnostic,
-  ): Promise<DocumentationTarget | EngineRefusal>;
   /**
    * Puts the call nodes (processes and workflows) of a workflow, with their definitions and the connections between
    * them, on the engine's clipboard, replacing it (F-310, UX-26; amends ADR 0043's API list). The clipboard lives in the

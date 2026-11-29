@@ -8,7 +8,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 /** The parameters with a non-empty `description`, in `properties`, `$defs` or `definitions`; null when the text isn't a JSON object. */
 export function schemaParams(text: string | null): LintSchema | null {
-  if (text === null) return { path: SCHEMA_PATH, described: new Set() };
+  if (text === null) return { exists: false, described: new Set() };
   let root: unknown;
   try {
     root = JSON.parse(text);
@@ -33,5 +33,5 @@ export function schemaParams(text: string | null): LintSchema | null {
     if (isObject(groups))
       for (const group of Object.values(groups)) read(group);
   }
-  return { path: SCHEMA_PATH, described };
+  return { exists: true, described };
 }

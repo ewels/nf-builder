@@ -809,10 +809,13 @@ class Projecting {
     let path: string | null = this.ref.path;
     let module: string | null = null;
     let pipeline = false;
+    let declared: string | undefined;
     if (binding.kind === "declaration") declaration = binding.declaration;
     else {
       declaration = binding.entry.declaration;
       pipeline = binding.entry.pipeline;
+      const { alias, name: own } = binding.entry.entry;
+      if (alias !== null) declared = own.name;
       const target = binding.include.target;
       if (target.kind === "plugin") return null;
       path = target.kind === "file" ? target.path : null;
@@ -827,7 +830,15 @@ class Projecting {
       typed: boolean | null,
       signature: Callable["signature"] = fallbackSignature,
     ): Callable => ({
-      callee: { name, kind, status, typed, path, module },
+      callee: {
+        name,
+        kind,
+        status,
+        typed,
+        path,
+        module,
+        ...(declared === undefined ? {} : { declared }),
+      },
       signature,
     });
     if (declaration === null) return callable(null, "unresolved", null);

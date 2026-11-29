@@ -1,4 +1,8 @@
-export { type DocumentationTarget, documentationTarget } from "./doc-target";
+export {
+  type DocumentationTarget,
+  documentationTarget,
+  documentationTargets,
+} from "./doc-target";
 export {
   problemCounts,
   problemKey,

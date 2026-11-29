@@ -16,7 +16,6 @@ describe("F-312 documentation diagnostics", () => {
       .all()
       .find((d) => d.code === "undocumented-process");
     expect(process?.open).toEqual({
-      title: "Describe…",
       path: "main.nf",
       declaration: "p",
       field: { section: "description", row: null, part: null },
@@ -30,7 +29,7 @@ describe("F-312 documentation diagnostics", () => {
       { path: "modules/x/main.nf", text: MAIN },
     ];
     const plain = await diagnoseFiles(files);
-    expect(codes(plain.diagnoser.file("modules/x/main.nf")).length).toBe(3);
+    expect(codes(plain.diagnoser.file("modules/x/main.nf")).length).toBe(2);
     const { diagnoser } = await diagnoseFiles(files, undefined, [
       { path: "modules/x", module: "x" },
     ]);
@@ -50,7 +49,7 @@ describe("F-312 documentation diagnostics", () => {
       "e",
     ]);
     expect(schemaParams("{")).toBeNull();
-    expect(schemaParams(null)?.described.size).toBe(0);
+    expect(schemaParams(null)).toEqual({ exists: false, described: new Set() });
   });
 
   it("F-312 LA-54: a schema description clears the parameter suggestion on the next diagnosis", async () => {
@@ -68,5 +67,41 @@ describe("F-312 documentation diagnostics", () => {
     expect(codes(after.diagnoser.file("main.nf"))).not.toContain(
       "undocumented-param",
     );
+  });
+
+  it("F-312 LA-53 LA-54: with no schema file the parameter suggestion has no action; with one it opens the schema", async () => {
+    const none = await diagnoseFiles([{ path: "main.nf", text: MAIN }]);
+    const bare = none.diagnoser
+      .file("main.nf")
+      .find((d) => d.code === "undocumented-param");
+    expect(bare).toBeDefined();
+    expect(bare?.open).toBeUndefined();
+    const some = await diagnoseFiles([
+      { path: "main.nf", text: MAIN },
+      { path: "nextflow_schema.json", text: "{}" },
+    ]);
+    expect(
+      some.diagnoser
+        .file("main.nf")
+        .find((d) => d.code === "undocumented-param")?.open,
+    ).toMatchObject({ path: "nextflow_schema.json", declaration: "input" });
+  });
+
+  it("F-312 LA-53 LA-54: only the entry file's params block counts, not an included pipeline's", async () => {
+    const pipeline =
+      "nextflow.enable.types = true\nparams {\n    other: String\n}\n/** A pipeline. */\nworkflow {\n}\n";
+    const { diagnoser } = await diagnoseFiles([
+      { path: "main.nf", text: MAIN },
+      { path: "sub/main.nf", text: pipeline },
+      { path: "nextflow_schema.json", text: "{}" },
+    ]);
+    expect(
+      diagnoser
+        .file("sub/main.nf")
+        .filter((d) => d.code === "undocumented-param"),
+    ).toEqual([]);
+    expect(
+      diagnoser.file("main.nf").filter((d) => d.code === "undocumented-param"),
+    ).toHaveLength(1);
   });
 });

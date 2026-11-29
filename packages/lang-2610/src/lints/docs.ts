@@ -27,12 +27,13 @@ const field = (
   part: row === null ? null : "description",
 });
 
+const SCHEMA_PATH = "nextflow_schema.json";
+
 const describe = (
   path: string,
   declaration: string,
   target: FormField,
 ): DescribeAction => ({
-  title: "Describe…",
   path,
   declaration,
   field: target,
@@ -101,23 +102,20 @@ export const undocumentedPort: LintRule = {
   check: (context) => {
     const out: LintFinding[] = [];
     const path = context.file.path;
-    const flag = (
-      range: Range,
-      what: string,
-      owner: string,
-      kind: "input" | "output",
-      row: number,
-      declaration: string,
-      tag: string,
-    ) =>
+    /** One finding: `what` of `owner` at `range`, to be described with `tag`; the row is in `section`. */
+    const flag = (f: {
+      range: Range;
+      what: string;
+      owner: string;
+      section: "inputs" | "outputs" | "takes" | "emits";
+      row: number;
+      declaration: string;
+      tag: string;
+    }) =>
       out.push({
-        range,
-        message: `${what} of ${owner} has no description -- add \`${tag}\` to its doc comment`,
-        open: describe(
-          path,
-          declaration,
-          field(kind === "input" ? "inputs" : "outputs", row),
-        ),
+        range: f.range,
+        message: `${f.what} of ${f.owner} has no description -- add \`${f.tag}\` to its doc comment`,
+        open: describe(path, f.declaration, field(f.section, f.row)),
       });
     for (const item of declarations(context)) {
       const comment = docOf(item);
@@ -129,15 +127,15 @@ export const undocumentedPort: LintRule = {
         (item.inputs?.items ?? []).forEach((input, row) => {
           if (input.kind !== "TypedName" || described(doc, input.name.name))
             return;
-          flag(
-            input.range,
-            `Input \`${input.name.name}\``,
+          flag({
+            range: input.range,
+            what: `Input \`${input.name.name}\``,
             owner,
-            "input",
+            section: "inputs",
             row,
-            name,
-            `@param ${input.name.name} <description>`,
-          );
+            declaration: name,
+            tag: `@param ${input.name.name} <description>`,
+          });
         });
         const outputs = item.outputs?.items ?? [];
         const names = outputs.map((o) =>
@@ -146,32 +144,33 @@ export const undocumentedPort: LintRule = {
         outputs.forEach((output, row) => {
           const own = names[row] as string;
           if (returnFor(doc, own, names) !== "") return;
-          flag(
-            output.range,
-            own === "" ? "The output" : `Output \`${own}\``,
+          flag({
+            range: output.range,
+            what: own === "" ? "The output" : `Output \`${own}\``,
             owner,
-            "output",
+            section: "outputs",
             row,
-            name,
-            own === ""
-              ? "@return <description>"
-              : `@return ${own} <description>`,
-          );
+            declaration: name,
+            tag:
+              own === ""
+                ? "@return <description>"
+                : `@return ${own} <description>`,
+          });
         });
       } else if (item.kind === "Workflow") {
         const name = item.name?.name ?? "";
         const owner = item.name ? `workflow \`${name}\`` : "the entry workflow";
         (item.takes?.items ?? []).forEach((take: TypedName, row) => {
           if (described(doc, take.name.name)) return;
-          flag(
-            take.range,
-            `Take \`${take.name.name}\``,
+          flag({
+            range: take.range,
+            what: `Take \`${take.name.name}\``,
             owner,
-            "input",
+            section: "takes",
             row,
-            name,
-            `@param ${take.name.name} <description>`,
-          );
+            declaration: name,
+            tag: `@param ${take.name.name} <description>`,
+          });
         });
         (item.emits?.items ?? []).forEach((emit, row) => {
           const own =
@@ -182,15 +181,15 @@ export const undocumentedPort: LintRule = {
                 : null;
           if (own === null) return;
           if (doc.returns.some((e) => e.name === own && e.text !== "")) return;
-          flag(
-            emit.range,
-            `Emit \`${own}\``,
+          flag({
+            range: emit.range,
+            what: `Emit \`${own}\``,
             owner,
-            "output",
+            section: "emits",
             row,
-            name,
-            `@return ${own} <description>`,
-          );
+            declaration: name,
+            tag: `@return ${own} <description>`,
+          });
         });
       }
     }
@@ -198,7 +197,10 @@ export const undocumentedPort: LintRule = {
   },
 };
 
-/** Ours (LA-54): a `params` block parameter that `nextflow_schema.json` doesn't describe (LA-53), at its name. */
+/**
+ * Ours (LA-54): a `params` block parameter that the root `nextflow_schema.json` doesn't describe (LA-53), at its name.
+ * The suggestion's action opens the schema; with no schema file there is nothing to open, so it has none (F-602 adds it).
+ */
 export const undocumentedParam: LintRule = {
   code: "undocumented-param",
   check: (context) => {
@@ -211,12 +213,16 @@ export const undocumentedParam: LintRule = {
             .map(
               (param): LintFinding => ({
                 range: param.name.range,
-                message: `Parameter \`${param.name.name}\` has no description in ${schema.path} -- add one to its entry there`,
-                open: describe(
-                  schema.path,
-                  param.name.name,
-                  field("description", null),
-                ),
+                message: `Parameter \`${param.name.name}\` has no description in ${SCHEMA_PATH} -- add one to its entry there`,
+                ...(schema.exists
+                  ? {
+                      open: describe(
+                        SCHEMA_PATH,
+                        param.name.name,
+                        field("description", null),
+                      ),
+                    }
+                  : {}),
               }),
             )
         : [],

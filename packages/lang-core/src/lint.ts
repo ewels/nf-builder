@@ -63,10 +63,10 @@ export interface LintInclude {
   readonly pipeline: boolean;
 }
 
-/** The project's `nextflow_schema.json`: which parameters it describes (LA-53, LA-54). */
+/** The project's root `nextflow_schema.json`: which parameters it describes (LA-53, LA-54). */
 export interface LintSchema {
-  /** Project-relative path of the schema file, whether or not it exists yet. */
-  readonly path: string;
+  /** Whether the file exists. */
+  readonly exists: boolean;
   /** The parameters with a non-empty `description`. */
   readonly described: ReadonlySet<string>;
 }
@@ -82,7 +82,7 @@ export interface LintContext {
   configs(): readonly ConfigAst[];
   /** Whether the file belongs to a registry module, which documents itself in `meta.yml` (F-312). */
   readonly registry: boolean;
-  /** The project's parameter schema; null when it can't be read (invalid JSON). */
+  /** The schema for the params block of this file: null when the file is not the entry file or the schema isn't valid JSON. */
   schema(): LintSchema | null;
 }
 

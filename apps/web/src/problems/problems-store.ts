@@ -4,6 +4,7 @@
 import {
   type ApplyOutcome,
   type Diagnostic,
+  type DocumentationTarget,
   type EngineApi,
   nodeAtRange,
   type ProblemSections,
@@ -44,6 +45,8 @@ export interface ProblemsState {
   readonly sections: ProblemSections;
   /** The registry module folders, for the workflow summary's registry list (F-405). */
   readonly registry: readonly RegistryFolder[];
+  /** Where each diagnostic's Describe action goes, by problem key (F-312). */
+  readonly documentation: Readonly<Record<string, DocumentationTarget>>;
   readonly message: string | null;
   /** The panel is open (session only: no stored format). */
   readonly open: boolean;
@@ -82,6 +85,7 @@ const INITIAL: ProblemsState = {
   diagnostics: [],
   sections: NONE,
   registry: [],
+  documentation: {},
   message: null,
   open: false,
   view: "problems",
@@ -142,6 +146,7 @@ export function createProblemsStore(options: {
                 diagnostics: result.diagnostics,
                 sections: problemSections(result.diagnostics, result.registry),
                 registry: result.registry,
+                documentation: result.documentation,
                 message: null,
               };
             }
@@ -246,20 +251,8 @@ export function createProblemsStore(options: {
       },
 
       async describe(d) {
-        if (d.open === undefined || readOnly()) return;
-        const mine = workspace.getState().session;
-        let target: Awaited<ReturnType<EngineApi["documentationTarget"]>>;
-        try {
-          target = await engine().documentationTarget(d);
-        } catch (error) {
-          set({ notice: messageOf(error) });
-          return;
-        }
-        if (workspace.getState().session !== mine) return;
-        if ("ok" in target) {
-          set({ notice: target.message });
-          return;
-        }
+        const target = get().documentation[problemKey(d)];
+        if (d.open === undefined || target === undefined || readOnly()) return;
         const ws = () => workspace.getState();
         if (target.kind === "popup") {
           const opener =

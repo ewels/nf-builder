@@ -10,6 +10,7 @@ import type {
 } from "@nf-builder/lang-core";
 import type { RegistryFolder } from "../files/types";
 import type { ProjectModel } from "../model/project";
+import { defaultWorkflowRef } from "../navigation";
 import { registryModuleOf } from "../problems/sections";
 import type { Projector } from "../projection/project";
 import { SCHEMA_PATH, schemaParams } from "./schema";
@@ -77,6 +78,10 @@ export function lintContext(options: {
     includes,
     registry: registryModuleOf(path, registry) !== null,
     schema: () => {
+      // only the entry file's params block is documented by the schema (LA-53), not an included pipeline's
+      const entry =
+        defaultWorkflowRef(projector.workflows())?.path ?? "main.nf";
+      if (entry !== path) return null;
       const schema = model.file(SCHEMA_PATH)?.source;
       return schemaParams(schema?.language === "json" ? schema.text : null);
     },

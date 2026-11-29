@@ -98,10 +98,7 @@ import {
   pluginsKey,
 } from "../plugins/config-scopes";
 import { declaredPlugins } from "../plugins/declared";
-import {
-  type DocumentationTarget,
-  documentationTarget,
-} from "../problems/doc-target";
+import { documentationTargets } from "../problems/doc-target";
 import { createProjector, type Projector } from "../projection/project";
 import { type ProjectReport, projectReport } from "../report/report";
 import { createSourceFile } from "../source/source-file";
@@ -1026,11 +1023,19 @@ export function createEngineService(
 
     diagnostics: () =>
       guarded((open): DiagnosticsResult => {
+        const diagnostics = diagnoserOf(open).all();
+        const projector = projectorOf(open);
         return {
           revision,
-          diagnostics: diagnoserOf(open).all(),
+          diagnostics,
           registry: registryOf(open),
           pluginsKey: pluginsKey(pluginScopes),
+          documentation: documentationTargets(diagnostics, () =>
+            projector
+              .workflows()
+              .filter((w) => w.modelled)
+              .flatMap((w) => projector.project(w.path, w.name) ?? []),
+          ),
         };
       }),
 
@@ -1389,21 +1394,6 @@ export function createEngineService(
             to,
           );
         return { revision, trail: trail ?? [] };
-      }),
-
-    documentationTarget: (d) =>
-      guarded((open): DocumentationTarget | EngineRefusal => {
-        if (d.open === undefined)
-          return refusal("not-found", "This finding has no action.");
-        const projector = projectorOf(open);
-        const projections = projector
-          .workflows()
-          .filter((w) => w.modelled)
-          .flatMap((w) => projector.project(w.path, w.name) ?? []);
-        return (
-          documentationTarget(d, projections) ??
-          refusal("not-found", "This finding has no action.")
-        );
       }),
 
     copy: (request) =>

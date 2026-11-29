@@ -8,6 +8,7 @@ import type {
   WorkflowRef,
 } from "@nf-builder/lang-core";
 import { popupTarget } from "../form/popup-target";
+import { problemKey } from "./sections";
 
 export type DocumentationTarget =
   | {
@@ -43,7 +44,7 @@ export function documentationTarget(
       if (
         node.kind === "call" &&
         node.callee.path === open.path &&
-        node.callee.name === open.declaration &&
+        (node.callee.declared ?? node.callee.name) === open.declaration &&
         popupTarget(node).kind === "typedProcess"
       )
         return {
@@ -57,4 +58,20 @@ export function documentationTarget(
     path: open.path,
     range: open.path === d.path ? d.range : START,
   };
+}
+
+/** The targets of the diagnostics that have an action, by `problemKey` (F-312): the page words each action from its target. */
+export function documentationTargets(
+  diagnostics: readonly Diagnostic[],
+  projections: () => readonly Projection[],
+): Readonly<Record<string, DocumentationTarget>> {
+  const out: Record<string, DocumentationTarget> = {};
+  let all: readonly Projection[] | undefined;
+  for (const d of diagnostics) {
+    if (d.open === undefined) continue;
+    all ??= projections();
+    const target = documentationTarget(d, all);
+    if (target !== null) out[problemKey(d)] = target;
+  }
+  return out;
 }

@@ -32,7 +32,6 @@ describe("F-312 LA-54 documentation suggestions", () => {
     const process = run(undocumentedProcess, text);
     expect(at(text, process)).toEqual(["hello"]);
     expect(process[0]?.open).toEqual({
-      title: "Describe…",
       path: "main.nf",
       declaration: "hello",
       field: { section: "description", row: null, part: null },
@@ -80,11 +79,12 @@ describe("F-312 LA-54 documentation suggestions", () => {
       "a: String",
       "r = a",
     ]);
+    // a workflow's rows are `takes` and `emits`, as F-316's form names them
     expect(ports.map((f) => f.open?.field)).toEqual([
       { section: "inputs", row: 1, part: "description" },
       { section: "outputs", row: 1, part: "description" },
-      { section: "inputs", row: 0, part: "description" },
-      { section: "outputs", row: 0, part: "description" },
+      { section: "takes", row: 0, part: "description" },
+      { section: "emits", row: 0, part: "description" },
     ]);
     expect(ports.map((f) => f.open?.declaration)).toEqual([
       "hello",
@@ -129,26 +129,20 @@ describe("F-312 LA-54 documentation suggestions", () => {
     expect(run(undocumentedPort, text)).toEqual([]);
   });
 
-  it("F-312 F-307 LA-54: a take with no description raises undocumented-port", () => {
-    const text = `${TYPED}/** Runs. */\nworkflow flow {\n    take:\n    added: String\n    main:\n    println added\n}\n`;
-    expect(at(text, run(undocumentedPort, text))).toEqual(["added: String"]);
-  });
-
-  it("F-312 LA-54: a parameter with no schema description gives one suggestion that opens the schema", () => {
+  it("F-312 LA-54 LA-53: a parameter with no schema description gives one suggestion that opens the schema", () => {
     const text = `${TYPED}params {\n    input: String\n    outdir: String = 'out'\n}\n`;
-    const schema = {
-      path: "nextflow_schema.json",
-      described: new Set(["outdir"]),
-    };
+    const schema = { exists: true, described: new Set(["outdir"]) };
     const found = run(undocumentedParam, text, "script", {
       schema: () => schema,
     });
     expect(at(text, found)).toEqual(["input"]);
-    expect(found[0]?.open).toMatchObject({
+    expect(found[0]?.open).toEqual({
       path: "nextflow_schema.json",
       declaration: "input",
+      field: { section: "description", row: null, part: null },
     });
     expect(found[0]?.message).toContain(" -- add ");
+    // a schema that doesn't apply (not the entry file's, or invalid) raises nothing
     expect(run(undocumentedParam, text)).toEqual([]);
     expect(
       run(undocumentedParam, text, "script", {
@@ -156,5 +150,15 @@ describe("F-312 LA-54 documentation suggestions", () => {
         schema: () => schema,
       }),
     ).toEqual([]);
+  });
+
+  it("F-312 LA-53 LA-54: with no schema file the suggestion stays and has no action", () => {
+    const text = `${TYPED}params {\n    input: String\n}\n`;
+    const found = run(undocumentedParam, text, "script", {
+      schema: () => ({ exists: false, described: new Set() }),
+    });
+    expect(at(text, found)).toEqual(["input"]);
+    expect(found[0]?.open).toBeUndefined();
+    expect(found[0]?.message).toContain(" -- add ");
   });
 });

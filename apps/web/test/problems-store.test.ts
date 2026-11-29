@@ -83,7 +83,7 @@ function fake(
     workflows?: WorkflowRef[];
     nodes?: unknown[];
     registry?: { path: string; module: string }[];
-    target?: DocumentationTarget | null;
+    documentation?: Record<string, DocumentationTarget>;
   } = {},
 ) {
   const calls: string[] = [];
@@ -115,6 +115,7 @@ function fake(
         revision: at,
         diagnostics: list,
         registry: options.registry ?? [],
+        documentation: options.documentation ?? {},
       };
     },
     applyFix: async (...args: unknown[]) => {
@@ -126,12 +127,6 @@ function fake(
     },
     history: async () => EMPTY_HISTORY,
     details: async () => refusal("no-project", "none"),
-    documentationTarget: async () => {
-      calls.push("documentationTarget");
-      return (
-        options.target ?? refusal("not-found", "This finding has no action.")
-      );
-    },
   } as unknown as EngineApi;
   return { engine, calls };
 }
@@ -479,17 +474,19 @@ describe("problems store", () => {
   it("F-312 LA-54: describe opens the process's tab, selects its node and opens the popup on the field", async () => {
     const field = { section: "inputs", row: 1, part: "description" } as const;
     const requests: PopupRequest[] = [];
-    const { workspace, problems, calls } = await shown({
+    const d: Diagnostic = {
+      ...suggestion,
+      open: { path: "lib.nf", declaration: "P", field },
+    };
+    const { workspace, problems } = await shown({
       nodes: [whole, numbers],
-      target: { kind: "popup", tab: lib, node: numbers.id, field },
+      diagnose: () => [d],
+      documentation: {
+        [problemKey(d)]: { kind: "popup", tab: lib, node: numbers.id, field },
+      },
       openPopup: async (request) => void requests.push(request),
     });
-    const d = {
-      ...suggestion,
-      open: { title: "Describe…", path: "lib.nf", declaration: "P", field },
-    };
     await problems.getState().describe(d);
-    expect(calls).toContain("documentationTarget");
     expect(workspace.getState().activeTab).toBe("lib.nf#LIB");
     expect(workspace.getState().selected).toBe(numbers.id);
     expect(requests).toMatchObject([
@@ -501,25 +498,27 @@ describe("problems store", () => {
     const field = { section: "description", row: null, part: null } as const;
     const requests: PopupRequest[] = [];
     let readOnly = false;
-    const { workspace, problems, calls } = await shown({
-      target: { kind: "code", path: "main.nf", range: suggestion.range },
+    const d: Diagnostic = {
+      ...suggestion,
+      open: { path: "main.nf", declaration: "", field },
+    };
+    const { workspace, problems } = await shown({
+      diagnose: () => [d],
+      documentation: {
+        [problemKey(d)]: { kind: "code", path: "main.nf", range: d.range },
+      },
       readOnly: () => readOnly,
       openPopup: async (request) => void requests.push(request),
     });
-    const d = {
-      ...suggestion,
-      open: { title: "Describe…", path: "main.nf", declaration: "", field },
-    };
     await problems.getState().describe(suggestion);
-    expect(calls).not.toContain("documentationTarget");
     readOnly = true;
     await problems.getState().describe(d);
-    expect(calls).not.toContain("documentationTarget");
+    expect(workspace.getState().reveal).toBeNull();
     readOnly = false;
     await problems.getState().describe(d);
     expect(workspace.getState().reveal).toMatchObject({
       path: "main.nf",
-      start: suggestion.range.start,
+      start: d.range.start,
     });
     expect(requests).toEqual([]);
   });

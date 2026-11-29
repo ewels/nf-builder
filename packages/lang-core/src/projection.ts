@@ -56,6 +56,8 @@ export interface Callee {
   readonly path: string | null;
   /** The registry module name, for a registry include. */
   readonly module: string | null;
+  /** The name the declaration has in its own file, set when an include alias gives `name` another one. */
+  readonly declared?: string;
 }
 
 export interface ChainStep {

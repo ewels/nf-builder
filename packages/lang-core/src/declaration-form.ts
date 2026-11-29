@@ -9,6 +9,8 @@ export type FormSection =
   | "inputs"
   | "stage"
   | "outputs"
+  | "takes"
+  | "emits"
   | "topics"
   | "directives"
   | "script"

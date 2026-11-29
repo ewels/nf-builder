@@ -25,16 +25,31 @@ const MAIN = `nextflow.enable.types = true
 
 include { hello } from './modules/hello.nf'
 include { old } from './modules/old.nf'
+include { aliased as renamed } from './modules/aliased.nf'
 
 workflow flow {
     main:
     hello('a')
+    renamed('b')
     old(channel.of(1))
 }
 
 workflow {
     main:
     flow()
+}
+`;
+const ALIASED = `nextflow.enable.types = true
+
+process aliased {
+    input:
+    name: String
+
+    output:
+    text: String = name
+
+    exec:
+    println name
 }
 `;
 const OLD = `process old {
@@ -50,6 +65,7 @@ async function setup() {
     { path: "main.nf", text: MAIN },
     { path: "modules/hello.nf", text: MODULE },
     { path: "modules/old.nf", text: OLD },
+    { path: "modules/aliased.nf", text: ALIASED },
   ]);
   const projector = await projectorFor(model);
   const projections = projector
@@ -81,6 +97,15 @@ describe("F-312 documentation targets", () => {
     });
   });
 
+  it("F-312 LA-54: a process called through an include alias is found by its declared name", async () => {
+    const { find, projections } = await setup();
+    const d = find("undocumented-process", "`aliased`");
+    expect(documentationTarget(d, projections)).toMatchObject({
+      kind: "popup",
+      node: "main.nf#flow/renamed@1",
+    });
+  });
+
   it("F-312 LA-54: a workflow, a legacy process or an uncalled process gives a code target at the finding", async () => {
     const { find, projections } = await setup();
     for (const [code, text] of [
@@ -103,6 +128,7 @@ describe("F-312 documentation targets", () => {
         path: "main.nf",
         text: "nextflow.enable.types = true\nparams {\n    input: String\n}\nworkflow {\n}\n",
       },
+      { path: "nextflow_schema.json", text: "{}" },
     ]);
     void model;
     const d = diagnoser.all().find((x) => x.code === "undocumented-param");

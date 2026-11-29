@@ -1,5 +1,5 @@
-import type { Diagnostic } from "@nf-builder/engine";
-import type { JSX } from "react";
+import type { Diagnostic, DocumentationTarget } from "@nf-builder/engine";
+import type { JSX, ReactNode } from "react";
 import { QuotedText } from "./quoted-text";
 import { SEVERITY_GLYPHS, SEVERITY_WORDS } from "./severity";
 
@@ -17,6 +17,7 @@ export function ProblemRow({
   onGo,
   onFix,
   onDescribe,
+  target,
   onFocusPart,
   readOnly = false,
 }: {
@@ -28,10 +29,27 @@ export function ProblemRow({
   readonly onGo: () => void;
   readonly onFix: () => void;
   readonly onDescribe: () => void;
+  /** Where the row's Describe action goes, when it has one (F-312); it words the button. */
+  readonly target?: DocumentationTarget;
   readonly onFocusPart: (part: "go" | "fix") => void;
   /** Below 1024 px (F-703, UX-04): the quick-fix and Describe… buttons aren't offered. */
   readonly readOnly?: boolean;
 }): JSX.Element {
+  const messageId = `problem-message-${index}`;
+  const action: {
+    label: ReactNode;
+    run: () => void;
+    popup: boolean;
+  } | null =
+    d.fix !== undefined
+      ? { label: <QuotedText text={d.fix.title} />, run: onFix, popup: false }
+      : d.open !== undefined && target !== undefined
+        ? {
+            label: target.kind === "popup" ? "Describe…" : "Show in code",
+            run: onDescribe,
+            popup: target.kind === "popup",
+          }
+        : null;
   return (
     <li className={`problem-row is-${d.severity}`}>
       <button
@@ -47,7 +65,9 @@ export function ProblemRow({
           <span aria-hidden="true">{SEVERITY_GLYPHS[d.severity]} </span>
           {SEVERITY_WORDS[d.severity]}
         </span>
-        <span className="problem-message">{d.message}</span>
+        <span className="problem-message" id={messageId}>
+          {d.message}
+        </span>
         <span
           className="problem-location"
           title={`Line ${d.range.line}, column ${d.range.column}`}
@@ -56,31 +76,20 @@ export function ProblemRow({
         </span>
         <span className="problem-code">{d.code}</span>
       </button>
-      {d.fix === undefined || readOnly ? null : (
+      {action === null || readOnly ? null : (
         <button
           type="button"
           className="problem-fix"
           data-problem-index={index}
           data-part="fix"
           tabIndex={tabIndexFix}
-          aria-disabled={applying ? true : undefined}
-          onClick={applying ? undefined : onFix}
+          aria-disabled={d.fix !== undefined && applying ? true : undefined}
+          aria-haspopup={action.popup ? "dialog" : undefined}
+          aria-describedby={d.fix === undefined ? messageId : undefined}
+          onClick={d.fix !== undefined && applying ? undefined : action.run}
           onFocus={() => onFocusPart("fix")}
         >
-          <QuotedText text={d.fix.title} />
-        </button>
-      )}
-      {d.open === undefined || readOnly ? null : (
-        <button
-          type="button"
-          className="problem-fix"
-          data-problem-index={index}
-          data-part="fix"
-          tabIndex={tabIndexFix}
-          onClick={onDescribe}
-          onFocus={() => onFocusPart("fix")}
-        >
-          {d.open.title}
+          {action.label}
         </button>
       )}
     </li>

@@ -213,6 +213,7 @@ export {
 export {
   type DocumentationTarget,
   documentationTarget,
+  documentationTargets,
   nodeAtRange,
   type ProblemCounts,
   type ProblemGroup,
