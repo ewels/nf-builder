@@ -42,7 +42,7 @@ describe("F-309 fixtures", () => {
         "modules/local/legacy_count/main.nf",
         "legacy-process",
         "suggestion",
-        "1:9",
+        "2:9",
       ],
     ]);
     expect(all.filter((d) => d.fix).map((d) => d.code)).toEqual([
@@ -55,7 +55,7 @@ describe("F-309 fixtures", () => {
         "modules/local/legacy_count/main.nf",
         "legacy-process",
         "suggestion",
-        "1:9",
+        "2:9",
       ],
     ]);
   });

@@ -289,7 +289,7 @@ test("F-309 UX-20: activating a problem in a file without a workflow opens a Cod
   await expect(page.getByRole("radiogroup", { name: "View mode" })).toHaveCount(
     0,
   );
-  await expect.poll(() => editorSelection(page)).toBe("1:9-1:21");
+  await expect.poll(() => editorSelection(page)).toBe("2:9-2:21");
   await expect(go).toBeFocused();
   // G, S and C do nothing on a file tab
   await page.locator("body").press("s");

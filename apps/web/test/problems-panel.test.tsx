@@ -53,6 +53,7 @@ const render = (
       onClose={() => undefined}
       onGo={() => undefined}
       onFix={() => undefined}
+      onDescribe={() => undefined}
       {...over}
     />,
   );
@@ -97,6 +98,59 @@ describe("problems panel", () => {
     const narrow = render([warning, error], { readOnly: true });
     expect(narrow).not.toContain("problem-fix");
     expect(narrow.match(/class="problem-go"/g)).toHaveLength(2);
+  });
+
+  it("F-312 LA-54 QA-11: one action button takes the fix's place, worded from the resolved target, with its own description and a popup hint", () => {
+    const field = { section: "description", row: null, part: null } as const;
+    const undocumented: Diagnostic = {
+      ...hint,
+      code: "undocumented-process",
+      message:
+        "Process `P` has no doc comment -- write a description of what it does",
+      open: { path: "main.nf", declaration: "P", field },
+    };
+    const other: Diagnostic = {
+      ...undocumented,
+      range: at(9, 1, 200),
+      message:
+        "Workflow `W` has no doc comment -- write a description of what it does",
+      code: "undocumented-workflow",
+    };
+    const documentation = {
+      [problemKey(undocumented)]: {
+        kind: "popup" as const,
+        at: { kind: "declaration" as const, path: "main.nf", name: "P" },
+        field,
+      },
+      [problemKey(other)]: {
+        kind: "code" as const,
+        path: "main.nf",
+        range: at(9, 1, 200),
+      },
+    };
+    const html = render([undocumented, other], {
+      view: "suggestions",
+      documentation,
+    });
+    expect(html.match(/class="problem-fix"/g)).toHaveLength(2);
+    expect(html).toMatch(
+      /class="problem-fix"[^>]*aria-haspopup="dialog"[^>]*>Describe…</,
+    );
+    expect(html.match(/aria-haspopup/g)).toHaveLength(1);
+    expect(html).toMatch(/class="problem-fix"[^>]*>Show in code</);
+    // each button is described by its own row's message
+    const described = [
+      ...html.matchAll(/class="problem-fix"[^>]*aria-describedby="([^"]+)"/g),
+    ].map((m) => m[1]);
+    expect(new Set(described).size).toBe(2);
+    for (const id of described) expect(html).toContain(`id="${id}"`);
+    const narrow = render([undocumented, other], {
+      view: "suggestions",
+      documentation,
+      readOnly: true,
+    });
+    expect(narrow).not.toContain("problem-fix");
+    expect(narrow).not.toContain("Show in code");
   });
 
   it('F-309 UX-03: the tabs show their counts, and an empty tab reads "No problems" or "No suggestions"', () => {

@@ -145,6 +145,8 @@ export const READ_ONLY_ALLOWED: readonly RegExp[] = [
   /^button: .*\b(problems?|suggestions?)$/,
   /^problem$/, // a row of the panel, which goes to its place
   /^button: Close problems panel$/,
+  // the details pane's link to its problems and suggestions (the entry workflow now lists one, F-312): navigation only
+  /^button: Show in problems panel$/,
 ];
 
 /** Sends `command` through the store's apply, as the UI does, and reports what came back instead of throwing. */

@@ -292,6 +292,18 @@ describe("F-303 popup store", () => {
     expect(s.choices.types).toEqual(["String"]);
   });
 
+  it("F-312 LA-54: openPopup with a focus records the field, and without one records none", async () => {
+    const { popup, request } = await opened();
+    const field = { section: "inputs", row: 0, part: "description" } as const;
+    await popup.getState().openPopup({ ...request, focus: field });
+    const s = popup.getState();
+    expect(s.status === "editing" && s.focus).toEqual(field);
+    popup.getState().closePopup();
+    await popup.getState().openPopup(request);
+    const again = popup.getState();
+    expect(again.status === "editing" && again.focus).toBeNull();
+  });
+
   it("F-303 UX-44 F-209: Apply sends one updateDeclaration labelled Edit process GREET when the name is unchanged", async () => {
     const { popup, request, applies, canvas } = await opened();
     await popup.getState().openPopup(request);
