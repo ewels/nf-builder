@@ -1,13 +1,15 @@
-// The Configure tab of the edit popup (F-303, F-316, UX-41): one form per kind of declaration, chosen by the form's kind.
+// The Configure tab of the edit popup (F-303, F-316, F-306, UX-41): one form per kind of declaration, chosen by the form's kind.
 // Presentational: it edits the draft through `onChange` and knows nothing of the engine (AR-31).
 import type {
   DeclarationForm,
   FieldProblem,
   FormChoices,
+  LegacyProcessForm,
   TypedProcessForm,
   WorkflowForm,
 } from "@nf-builder/engine";
 import type { JSX } from "react";
+import { LegacyProcessFormView } from "./legacy-process-form";
 import { ProcessForm } from "./process-form";
 import { WorkflowFormView } from "./workflow-form";
 
@@ -38,6 +40,20 @@ export function ConfigureForm({
           onChange={(change) =>
             onChange((d) =>
               d.kind === "typedProcess" ? change(d as TypedProcessForm) : d,
+            )
+          }
+        />
+      );
+    case "legacyProcess":
+      return (
+        <LegacyProcessFormView
+          draft={draft}
+          choices={choices}
+          fields={fields}
+          disabled={disabled}
+          onChange={(change) =>
+            onChange((d) =>
+              d.kind === "legacyProcess" ? change(d as LegacyProcessForm) : d,
             )
           }
         />

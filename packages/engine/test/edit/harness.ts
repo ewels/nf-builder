@@ -7,6 +7,7 @@ import {
   EDIT_COMMAND_KINDS,
   type EditCommand,
   type ExpressionStatement,
+  type LegacyProcessForm,
   MIXED_DEFINITIONS,
   type NamedOutput,
   type Projection,
@@ -31,6 +32,7 @@ import { applyPatches } from "../../src/edit/patches";
 import { itemSpan } from "../../src/edit/splice";
 import { folderOf, isManagedPath } from "../../src/files/paths";
 import { declarationSource } from "../../src/form/declaration-text";
+import { legacyProcessForm } from "../../src/form/read-legacy";
 import { processForm } from "../../src/form/read-process";
 import { createProjector } from "../../src/projection/project";
 import { diffNodes } from "../../src/source/equivalent";
@@ -502,17 +504,89 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
       };
     }
     case "updateDeclaration": {
-      // a typed process, its form read back, with one random change to a row or a text
+      // a process, its form read back, with one random change to a row or a text
       const procs = scripts.flatMap((path) =>
         [...(state.model.file(path)?.declarations.entries() ?? [])].flatMap(
           ([name, { declaration }]) =>
-            declaration.kind === "Process" && declaration.typed
-              ? [{ path, name, declaration }]
-              : [],
+            declaration.kind === "Process" ? [{ path, name, declaration }] : [],
         ),
       );
       const p = pick(procs, c.a);
       if (!p) return null;
+      if (!p.declaration.typed) {
+        // F-306: a legacy process's form, with one change that keeps it legacy
+        const legacy = legacyProcessForm(
+          state.model.file(p.path)?.source as ScriptSourceFile,
+          p.declaration,
+          state.catalogue,
+        );
+        const lower = c.name.toLowerCase();
+        const edited = (
+          [
+            { ...legacy, description: `Note ${c.name}.` },
+            {
+              ...legacy,
+              inputs: [
+                ...legacy.inputs,
+                {
+                  origin: null,
+                  kind: "qualified",
+                  qualifier: "val",
+                  arg: lower,
+                  options: "",
+                  components: [],
+                  description: "",
+                },
+              ],
+            },
+            {
+              ...legacy,
+              directives: [
+                ...legacy.directives,
+                {
+                  origin: null,
+                  kind: "named",
+                  name: "cpus",
+                  mode: "expression",
+                  args: String(c.snippet + 1),
+                  deprecated: false,
+                  known: true,
+                },
+              ],
+            },
+            { ...legacy, inputs: legacy.inputs.slice(0, -1) },
+            { ...legacy, outputs: legacy.outputs.slice(0, -1) },
+            { ...legacy, stub: legacy.stub === null ? "'stub'" : null },
+            {
+              ...legacy,
+              script: {
+                ...legacy.script,
+                text: `${legacy.script.text}\n// note`,
+              },
+            },
+            {
+              ...legacy,
+              outputs: [
+                ...legacy.outputs,
+                {
+                  origin: null,
+                  kind: "qualified",
+                  qualifier: "path",
+                  arg: `'${lower}.txt'`,
+                  options: "",
+                  components: [],
+                  emit: lower,
+                  optional: c.snippet % 2 === 0,
+                  topic: "",
+                  description: "",
+                },
+              ],
+            },
+          ] as LegacyProcessForm[]
+        )[c.b % 8] as LegacyProcessForm;
+        if (JSON.stringify(edited) === JSON.stringify(legacy)) return null;
+        return { kind, path: p.path, name: p.name, form: edited };
+      }
       const form = processForm(
         state.model.file(p.path)?.source as ScriptSourceFile,
         p.declaration,
@@ -894,6 +968,29 @@ function checkAccepted(
             }),
             `${label}: edit in ${patch.path} lies within one item`,
           ).toBe(true);
+      }
+      // F-306 UX-45: a legacy process stays legacy, in a file that gains no types flag
+      if (
+        command.kind === "updateDeclaration" &&
+        command.form.kind === "legacyProcess"
+      ) {
+        const file = parsed.get(command.path);
+        const def =
+          file?.ast?.kind === "Script"
+            ? file.ast.body.find(
+                (i) => i.kind === "Process" && i.name.name === command.name,
+              )
+            : undefined;
+        expect(
+          def?.kind === "Process" && def.typed,
+          `${label}: stays legacy`,
+        ).toBe(false);
+        if (
+          !state.model.file(command.path)?.source.text.includes("enable.types")
+        )
+          expect(file?.text, `${label}: no types flag added`).not.toContain(
+            "enable.types",
+          );
       }
       break;
     }

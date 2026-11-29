@@ -98,6 +98,38 @@ export const refuse = (
   );
 };
 
+/**
+ * Refuses with the parse problems of a form's synthetic script, each on the row its line came from (`lines`); a problem
+ * often shows up on a later line (an unclosed bracket), so the nearest row above it is the likeliest culprit. Does
+ * nothing when there are none.
+ */
+export function refuseParseProblems(
+  problems: readonly { readonly line: number; readonly message: string }[],
+  lines: ReadonlyMap<number, FormField>,
+  partOf: (field: FormField) => string | null,
+  path: string,
+): void {
+  if (problems.length === 0) return;
+  const fields: FieldProblem[] = [];
+  for (const p of problems) {
+    let at = p.line;
+    while (at > 0 && !lines.has(at)) at -= 1;
+    const field = lines.get(at);
+    if (field)
+      fields.push({
+        field: { ...field, part: field.part ?? partOf(field) },
+        message: p.message,
+      });
+  }
+  if (fields.length === 0)
+    throw new EditRefusal(
+      "invalid",
+      `${problems[0]?.message}. Nothing was changed.`,
+      path,
+    );
+  refuse(fields, path);
+}
+
 /** Rebuilds a section from its rows: kept rows are the original items, the others the parsed ones. */
 export function rebuild<T extends AstNode>(
   original: Section<T> | null,

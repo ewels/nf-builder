@@ -8,20 +8,14 @@ import {
   type TypedProcessForm,
   type ValueMode,
 } from "@nf-builder/engine";
-import { type JSX, useEffect, useRef } from "react";
-import { DirectivePicker } from "./directive-picker";
-import {
-  fieldName,
-  moved,
-  replaceAt,
-  useFormFields,
-  withoutAt,
-} from "./form-fields";
+import type { JSX } from "react";
+import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { DirectivesSection, ScriptSections } from "./process-sections";
 import { RowList } from "./row-list";
 
 type Draft = TypedProcessForm;
 export type DraftChange = (draft: Draft) => Draft;
-type RowSection = "inputs" | "stage" | "outputs" | "topics" | "directives";
+type RowSection = "inputs" | "stage" | "outputs" | "topics";
 
 const OUTPUT_MODES: readonly ValueMode[] = [
   "file",
@@ -45,20 +39,10 @@ export function ProcessForm({
   readonly onChange: (change: DraftChange) => void;
   readonly disabled?: boolean;
 }): JSX.Element {
-  const { root, id, text, valued, area } = useFormFields(fields);
+  const ff = useFormFields(fields);
+  const { root, id, text, valued, area } = ff;
   const typesId = `${id}-types`;
   const stageId = `${id}-stage`;
-  // a directive just added from the list gets the focus on its value
-  const focusNext = useRef<string | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when a row has been added
-  useEffect(() => {
-    const name = focusNext.current;
-    focusNext.current = null;
-    if (name !== null)
-      root.current
-        ?.querySelector<HTMLElement>(`[data-field="${name}"]`)
-        ?.focus();
-  }, [draft.directives.length]);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     onChange((d) => ({ ...d, [key]: value }));
@@ -312,104 +296,22 @@ export function ProcessForm({
             )
           }
         />
-        <RowList
-          legend="Directives"
-          noun="directive"
+        <DirectivesSection
+          fields={ff}
           rows={draft.directives}
-          label={(row, i) => (row.kind === "named" ? row.name : `${i + 1}`)}
-          code={(row) => (row.kind === "code" ? row.text : null)}
-          onAdd={() => {
-            const first = document.getElementById(`${id}-picker`);
-            first?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
-          }}
-          addLabel="Choose a directive"
-          onRemove={(i) => set("directives", withoutAt(draft.directives, i))}
-          render={(row, i) =>
-            row.kind !== "named" ? null : (
-              <>
-                <span className="popup-directive-name">
-                  <code>{row.name}</code>
-                  {row.deprecated ? (
-                    <span className="popup-badge">Deprecated</span>
-                  ) : null}
-                </span>
-                {valued(
-                  "directives",
-                  i,
-                  "args",
-                  `Value of ${row.name}`,
-                  { mode: row.mode, text: row.args },
-                  STRING_MODES,
-                  (next) =>
-                    setRow("directives", i, {
-                      ...row,
-                      mode: next.mode as "string" | "expression",
-                      args: next.text,
-                    }),
-                )}
-              </>
-            )
-          }
-        >
-          <div id={`${id}-picker`}>
-            <DirectivePicker
-              choices={choices.directives}
-              onPick={(choice) => {
-                focusNext.current = fieldName(
-                  "directives",
-                  draft.directives.length,
-                  "args",
-                );
-                append("directives", {
-                  origin: null,
-                  kind: "named",
-                  name: choice.name,
-                  mode: choice.mode,
-                  args: choice.defaultArgs,
-                  deprecated: false,
-                  known: true,
-                });
-              }}
-            />
-          </div>
-        </RowList>
+          choices={choices.directives}
+          onChange={(rows) => set("directives", rows)}
+        />
       </div>
 
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Script</legend>
-        <p className="popup-note">{`The ${draft.script.label}: section`}</p>
-        {area(
-          "script",
-          "Script",
-          draft.script.text,
-          (v) => set("script", { ...draft.script, text: v }),
-          true,
-          8,
-        )}
-      </fieldset>
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Stub</legend>
-        {draft.stub === null ? (
-          <button
-            type="button"
-            className="popup-add"
-            onClick={() => set("stub", "")}
-          >
-            Add stub
-          </button>
-        ) : (
-          <>
-            {area("stub", "Stub", draft.stub, (v) => set("stub", v), true, 4)}
-            <button
-              type="button"
-              className="popup-add"
-              onClick={() => set("stub", null)}
-            >
-              Remove stub
-            </button>
-          </>
-        )}
-      </fieldset>
+      <ScriptSections
+        fields={ff}
+        script={draft.script}
+        stub={draft.stub}
+        disabled={disabled}
+        onScript={(script) => set("script", script)}
+        onStub={(stub) => set("stub", stub)}
+      />
     </div>
   );
 }

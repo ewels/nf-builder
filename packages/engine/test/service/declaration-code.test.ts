@@ -222,6 +222,62 @@ describe("F-316 engine service workflow forms", () => {
     expect(shown.text).toContain("reads: Channel<String>");
   });
 
+  it("F-306 UX-43 ADR-0069: a legacy process opens on its call, its code parses as legacy, typed text for it is refused with WRONG_KIND, and the Code tab text for a form keeps it legacy", async () => {
+    const service = createEngineService();
+    await service.open({
+      version,
+      files: readTree(join(cases, "f306-start")),
+    });
+    const projection = (
+      (await service.project("main.nf", null)) as { projection: Projection }
+    ).projection;
+    const node =
+      projection.nodes.find((n) => n.label === "LEGACY_COUNT")?.id ?? "";
+    const read = must(
+      await service.declarationForm("main.nf", null, node),
+    ) as DeclarationFormResult;
+    expect(read.form.kind).toBe("legacyProcess");
+    expect(read.choices.qualifiers?.inputs).toContain("tuple");
+    const at = read.at;
+    const parsed = must(
+      await service.parseDeclaration({ at, text: read.text }),
+    );
+    expect(parsed).toMatchObject({
+      name: "LEGACY_COUNT",
+      form: { kind: "legacyProcess" },
+    });
+    const wrong = await service.parseDeclaration({
+      at,
+      text: "nextflow.enable.types = true\n\nprocess LEGACY_COUNT {\n    input:\n    x: String\n\n    script:\n    'x'\n}",
+    });
+    expect(wrong).toMatchObject({ ok: false });
+    // typed text without the flag doesn't parse as legacy; a workflow's text is another kind
+    expect(
+      await service.parseDeclaration({
+        at,
+        text: "process LEGACY_COUNT {\n    input:\n    x: String\n\n    script:\n    'x'\n}",
+      }),
+    ).toMatchObject({ ok: false });
+    const other = await service.parseDeclaration({
+      at,
+      text: "workflow LEGACY_COUNT {\n    main:\n    println('x')\n}",
+    });
+    expect((other as EngineRefusal).message).toContain(
+      "can't change what kind",
+    );
+    const form = read.form as import("@nf-builder/lang-core").LegacyProcessForm;
+    const shown = must(
+      await service.declarationText({
+        at,
+        base: null,
+        form: { ...form, description: "Counts reads." },
+      }),
+    );
+    expect(shown.text).toContain("Counts reads.");
+    expect(shown.text).not.toContain("nextflow.enable.types");
+    expect(shown.text).toContain("tuple val(meta), path(reads)");
+  });
+
   it("F-316 UX-32: declarationForm on an aliased call (ALIGN as MAP) addresses the declared name", async () => {
     const service = createEngineService();
     await service.open({

@@ -8,6 +8,7 @@ import {
   type FormChoices,
   formChanged,
   isIdentifier,
+  legacyDeclared,
   type ParseProblem,
 } from "@nf-builder/engine";
 import { useStore } from "zustand";
@@ -171,6 +172,40 @@ export function draftProblems(draft: DeclarationForm): FieldProblem[] {
     });
     if (!isIdentifier(draft.name))
       add("name", null, null, invalid("The name", draft.name));
+    return problems;
+  }
+  if (draft.kind === "legacyProcess") {
+    if (!isIdentifier(draft.name))
+      add("name", null, null, invalid("The name", draft.name));
+    // a line declares the names the script reads: a repeated one is a clash, and an emit has to be a name (UX-44, LA-21)
+    const declared = new Set<string>();
+    draft.inputs.forEach((row, i) => {
+      if (row.kind !== "qualified") return;
+      const own = legacyDeclared(row).filter((n) => n !== "");
+      for (const n of own) {
+        if (declared.has(n))
+          add("inputs", i, "arg", `Another input is already called ${n}.`);
+        declared.add(n);
+      }
+    });
+    const emits = new Set<string>();
+    draft.outputs.forEach((row, i) => {
+      if (row.kind !== "qualified" || row.emit === "") return;
+      if (!isIdentifier(row.emit))
+        add("outputs", i, "emit", invalid("The emit name", row.emit));
+      else if (emits.has(row.emit))
+        add(
+          "outputs",
+          i,
+          "emit",
+          `Another output is already called ${row.emit}.`,
+        );
+      emits.add(row.emit);
+    });
+    draft.directives.forEach((row, i) => {
+      if (row.kind === "named" && row.args.trim() === "")
+        add("directives", i, "args", `Enter a value for ${row.name}.`);
+    });
     return problems;
   }
   if (!isIdentifier(draft.name))

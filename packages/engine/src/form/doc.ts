@@ -10,6 +10,7 @@ import {
   renameDocEntry,
   unnamedReturn,
 } from "@nf-builder/lang-core";
+import { legacyInputName } from "./read-legacy";
 
 interface DocRow {
   readonly origin: number | null;
@@ -33,6 +34,34 @@ function docRows(form: DeclarationForm): DocRows {
       docKept: form.docKept,
       params: form.takes,
       returns: form.emits.flatMap((row) => (row.kind === "named" ? [row] : [])),
+    };
+  if (form.kind === "legacyProcess")
+    return {
+      description: form.description,
+      docKept: form.docKept,
+      // a line that declares one identifier is described by its tag; the emit names an output (LA-21)
+      params: form.inputs.flatMap((row) =>
+        row.kind === "qualified" && legacyInputName(row) !== ""
+          ? [
+              {
+                origin: row.origin,
+                name: legacyInputName(row),
+                description: row.description,
+              },
+            ]
+          : [],
+      ),
+      returns: form.outputs.flatMap((row) =>
+        row.kind === "qualified"
+          ? [
+              {
+                origin: row.origin,
+                name: row.emit,
+                description: row.description,
+              },
+            ]
+          : [],
+      ),
     };
   return {
     description: form.description,
