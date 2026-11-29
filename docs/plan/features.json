@@ -1490,7 +1490,7 @@
         "Change a type in the schema: a diagnostic with quick fix appears on the params block"
       ],
       "passes": false,
-      "notes": "From F-703: editors aren't shown in read-only; F-605 decides on previews. From F-605: JSON files open in Monaco as JSON and are never refused for their content; validating `nextflow_schema.json` is F-602's (ADR 0059). From F-601: the config form's `params` card edits config params only; keeping them in step with the schema builder and the script params block is F-602's (ADR 0061)."
+      "notes": "From F-703: editors aren't shown in read-only; F-605 decides on previews. From F-605: JSON files open in Monaco as JSON and are never refused for their content; validating `nextflow_schema.json` is F-602's (ADR 0059). From F-601: the config form's `params` card edits config params only; keeping them in step with the schema builder and the script params block is F-602's (ADR 0061). From F-305 (ADR 0084): renaming a param in the Configure form rewrites only the `params.x` reads in scripts; `nextflow_schema.json` and config files stay as they were (configs read params too, such as `outputDir = params.outdir`). Syncing the schema and rewriting config reads on a param rename is yours."
     },
     {
       "id": "F-603",

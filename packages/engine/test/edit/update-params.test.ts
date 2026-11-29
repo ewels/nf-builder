@@ -149,7 +149,7 @@ const times = row("times", "Integer", "1");
 const extra = row("extra", "String?", null);
 
 describe("F-305 UpdateParams", () => {
-  it("F-305 step 1 LA-26: renaming a param rewrites its reads in every script, one patch per file; the inverse restores the bytes", async () => {
+  it("F-305 step 1 UX-41: renaming a param rewrites its reads in every script, one patch per file; the inverse restores the bytes", async () => {
     const other =
       "nextflow.enable.types = true\n\nworkflow OTHER {\n    main:\n    ch = channel.of(params.greeting)\n    ch.view()\n}\n";
     const files = { "main.nf": reads, "hello.nf": hello, "other.nf": other };
@@ -278,7 +278,7 @@ describe("F-305 UpdateParams", () => {
     expect(text).toContain("params.greeting");
   });
 
-  it("F-305 LA-26: a read inside a string, a closure and an include's process is renamed, and a similarly named property is left alone", async () => {
+  it("F-305 UX-41: a read inside a string and a closure is renamed, and a similarly named property is left alone", async () => {
     const text = [
       "nextflow.enable.types = true",
       "",

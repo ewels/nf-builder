@@ -32,6 +32,16 @@ import { problem, refuse as refuseFields } from "./update-common";
 
 const OPERAND = "operand_";
 
+/** `run`'s result, or the message of the refusal it throws. */
+function tryParse<T>(run: () => T): { value: T } | { why: string } {
+  try {
+    return { value: run() };
+  } catch (e) {
+    if (e instanceof EditRefusal) return { why: e.message };
+    throw e;
+  }
+}
+
 /** The call `text` is, parsed under the file's flags without positions; null with the reason when it isn't one call. */
 function parseCall(
   state: EditState,
@@ -39,19 +49,16 @@ function parseCall(
   text: string,
   receiver: string,
 ): { call: MethodCall } | { why: string } {
-  let why = "";
-  const statements = (() => {
-    try {
-      return parseStatements(state, file, text, (m) => {
-        why = m;
-        return new EditRefusal("invalid", m);
-      });
-    } catch (e) {
-      if (e instanceof EditRefusal) return null;
-      throw e;
-    }
-  })();
-  if (statements === null) return { why };
+  const parsed = tryParse(() =>
+    parseStatements(
+      state,
+      file,
+      text,
+      (why) => new EditRefusal("invalid", why),
+    ),
+  );
+  if ("why" in parsed) return parsed;
+  const statements = parsed.value;
   const [statement, ...rest] = statements;
   const call =
     statement?.kind === "ExpressionStatement" ? statement.expression : null;

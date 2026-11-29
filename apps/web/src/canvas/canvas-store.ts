@@ -466,6 +466,8 @@ export interface DeclarationTextEdit {
   readonly workflow?: boolean;
   /** The label of the undo step for a block or a statement (F-305); the popup's title. */
   readonly title?: string;
+  /** The form the text parsed to; for a chain or factory it finds the node again when its key changes (F-305). */
+  readonly form?: DeclarationForm;
 }
 
 export type EditOutcome =
@@ -2337,7 +2339,10 @@ export function createCanvasStore(
             request,
             { kind: "replaceDeclaration", at: request.at, text },
             request.title ?? "Edit code",
-            () => request.node,
+            (content) =>
+              request.form === undefined
+                ? request.node
+                : nodeAfterStatementEdit(request.node, request.form, content),
           );
         const workflow = request.workflow === true;
         // the name the declaration ends with: a rename made in Configure after the code was edited comes last

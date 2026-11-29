@@ -458,6 +458,7 @@ export function createPopupStore(deps: {
         ...(last === parsed.name ? {} : { newName: last }),
         ...(s.original.kind === "workflow" ? { workflow: true } : {}),
         title: formTitle(s.at, s.original.kind),
+        form: parsed.form,
         node: s.node,
       });
       if (mine !== generation) return;

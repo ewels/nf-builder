@@ -12,6 +12,14 @@ export interface ClosureEditorProps {
   /** The `data-field` of the editor's host, so a refusal can mark it. */
   readonly field: string;
   readonly invalid?: string;
+  /** The id of the element holding `invalid`, for `aria-describedby`. */
+  readonly messageId: string;
+  /** Whether the editor is on show; until then it loads out of sight and its host has no `data-field`. */
+  readonly visible: boolean;
+  /** The editor exists. */
+  readonly onReady: () => void;
+  /** The editor couldn't be made: the text area stays. */
+  readonly onFail: () => void;
 }
 
 export default function ClosureEditor(props: ClosureEditorProps): JSX.Element {
@@ -24,6 +32,14 @@ export default function ClosureEditor(props: ClosureEditorProps): JSX.Element {
     let cancelled = false;
     const cleanup: (() => void)[] = [];
     void (async () => {
+      try {
+        await mount();
+        if (!cancelled) latest.current.onReady();
+      } catch {
+        if (!cancelled) latest.current.onFail();
+      }
+    })();
+    async function mount(): Promise<void> {
       await registerLanguage("nextflow");
       if (cancelled || host.current === null) return;
       const text = monaco.editor.createModel(latest.current.value, "nextflow");
@@ -63,7 +79,7 @@ export default function ClosureEditor(props: ClosureEditorProps): JSX.Element {
         latest.current.onChange(text.getValue()),
       );
       cleanup.push(() => onContent.dispose());
-    })();
+    }
     return () => {
       cancelled = true;
       for (const undo of cleanup.reverse()) undo();
@@ -77,15 +93,21 @@ export default function ClosureEditor(props: ClosureEditorProps): JSX.Element {
   }, [props.value]);
 
   return (
-    <span className="closure-field">
+    <span className="closure-field" hidden={!props.visible}>
       <div
         className="closure-editor-host"
-        data-field={props.field}
+        data-field={props.visible ? props.field : undefined}
         data-invalid={props.invalid === undefined ? undefined : true}
+        aria-invalid={props.invalid === undefined ? undefined : true}
+        aria-describedby={
+          props.invalid === undefined ? undefined : props.messageId
+        }
         ref={host}
       />
       {props.invalid === undefined ? null : (
-        <span className="popup-problem">{props.invalid}</span>
+        <span id={props.messageId} className="popup-problem">
+          {props.invalid}
+        </span>
       )}
     </span>
   );

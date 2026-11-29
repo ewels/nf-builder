@@ -98,7 +98,7 @@ describe("F-314 UpdateOutputs", () => {
     expect(state.model.file("main.nf")?.source.problems).toEqual([]);
   });
 
-  it("F-314: a named workflow's file, a changed row and a taken name are refused", async () => {
+  it("F-314: a named workflow's file, a taken name, a bad path, an empty list with no block and an unknown origin are refused", async () => {
     const state = await stateFor({
       "main.nf": withStatements,
       "sub.nf":
@@ -173,7 +173,7 @@ const namesRow = {
 };
 
 describe("F-305 UpdateOutputs", () => {
-  it("F-305 step 1 LA-26: renaming an output renames its publish entry, keeping both comments", async () => {
+  it("F-305 step 1 UX-41: renaming an output renames its publish entry, keeping both comments", async () => {
     const state = await stateFor({ "main.nf": published });
     const r = accepted(state, {
       kind: "updateOutputs",
@@ -235,7 +235,7 @@ describe("F-305 UpdateOutputs", () => {
     expect(state.model.file("main.nf")?.source.problems).toEqual([]);
   });
 
-  it("F-305 step 1 LA-26: removing the last output removes the output block and publish: together", async () => {
+  it("F-305 step 1 UX-41: removing the last output removes the output block and publish: together", async () => {
     const one = published
       .replace("    names = channel.of('y')\n", "")
       .replace("    names_file = names\n", "")

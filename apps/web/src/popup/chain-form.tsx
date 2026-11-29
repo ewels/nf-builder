@@ -81,7 +81,7 @@ export function ChainFormView({
                   "steps",
                   i,
                   "operator",
-                  "Operator",
+                  `Operator of step ${i + 1}`,
                   row.operator,
                   (v) =>
                     set(replaceAt(draft.steps, i, { ...row, operator: v })),

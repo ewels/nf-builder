@@ -205,6 +205,42 @@ describe("F-305 the Code tab for params, outputs, chains and factories", () => {
     );
   });
 
+  it("F-305 UX-43: text that closes the wrapper workflow and injects declarations is refused for a chain and a factory, by parse, format and apply", async () => {
+    const { service, projection } = await opened();
+    const injected =
+      "names.view()\n}\n\nworkflow INJECTED {\n    main:\n    channel.of(1).view()";
+    for (const suffix of ["/shout", "/names"]) {
+      const at = {
+        kind: "statement",
+        target,
+        node: nodeId(projection, suffix),
+      } as const;
+      const text =
+        suffix === "/shout"
+          ? injected
+          : injected.replace("names.view()", "channel.of(1)");
+      expect(await service.parseDeclaration({ at, text })).toMatchObject({
+        ok: false,
+      });
+      expect(await service.formatDeclaration({ at, text })).toMatchObject({
+        ok: false,
+      });
+      const rev = must(await service.formAt(at)).revision;
+      expect(
+        await service.apply({ kind: "replaceDeclaration", at, text }, rev),
+      ).toMatchObject({ ok: false, code: "invalid" });
+    }
+    // trailing text after the expression is refused too
+    const at = {
+      kind: "statement",
+      target,
+      node: nodeId(projection, "/shout"),
+    } as const;
+    expect(
+      await service.parseDeclaration({ at, text: "names.view() names.view()" }),
+    ).toMatchObject({ ok: false });
+  });
+
   it("F-305 UX-44: declarationText renders an outputs form edit, a removed row and the empty block", async () => {
     const { service } = await opened();
     const at = { kind: "outputs", path: "main.nf" } as const;

@@ -1391,7 +1391,7 @@ describe("F-305 oracle goldens", () => {
     await golden("f305-forms", await run("f305-forms-start", FORMS));
   });
 
-  it("F-305 step 1 LA-26: f305-forms plus removing the last output equals oracle case f305-output-removed (the output block and publish: go together)", async () => {
+  it("F-305 step 1 UX-41: f305-forms plus removing the last output equals oracle case f305-output-removed (the output block and publish: go together)", async () => {
     await golden(
       "f305-output-removed",
       await run("f305-forms", [

@@ -259,18 +259,23 @@ export function parseStatementText(
       problems,
     };
   }
-  const workflow = (file.ast?.body ?? []).find(
-    (i): i is WorkflowDef => i.kind === "Workflow",
+  // the wrapper is the only item after the flags: text that closes it and declares more is refused
+  const items = (file.ast?.body ?? []).filter(
+    (i) => i.range.start >= head.length - STATEMENT_HEAD.length,
   );
-  const statements = workflow?.main?.items ?? [];
+  const workflow = items[0];
+  if (items.length !== 1 || workflow?.kind !== "Workflow")
+    return refusal(ONE_STATEMENT);
+  const statements = workflow.main?.items ?? [];
   const only = statements[0];
-  if (
-    workflow === undefined ||
-    statements.length !== 1 ||
-    only?.kind !== "ExpressionStatement"
-  )
+  if (statements.length !== 1 || only?.kind !== "ExpressionStatement")
     return refusal(ONE_STATEMENT);
   const expression = only.expression;
+  // the expression is all of the text, so nothing else rides along
+  const from = head.length + (text.length - text.trimStart().length);
+  const to = head.length + text.trimEnd().length;
+  if (expression.range.start !== from || expression.range.end !== to)
+    return refusal(ONE_STATEMENT);
   const kind =
     unwrapped(expression).kind === "MethodCall"
       ? statementKind(expression)

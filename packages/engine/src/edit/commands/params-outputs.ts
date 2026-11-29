@@ -215,27 +215,6 @@ export function updateParams(
   const patches: { path: string; edit: TextEdit }[] = [...reads];
   if (params.length === 0) {
     patches.push({ path, edit: removalOf(file, block) });
-  } else if (
-    old.length > 0 &&
-    old.every((p, i) => {
-      const row = params[i];
-      return row !== undefined && row.origin === p.name.name && sameAs(row, p);
-    })
-  ) {
-    // only new rows after the old ones
-    const last = old.at(-1) as (typeof old)[number];
-    patches.push({
-      path,
-      edit: appendToBlock(
-        file,
-        block,
-        last,
-        params
-          .slice(old.length)
-          .map(line)
-          .join(`\n${indentAt(file.text, last.range.start)}`),
-      ),
-    });
   } else if (old.length === 0) {
     patches.push({
       path,

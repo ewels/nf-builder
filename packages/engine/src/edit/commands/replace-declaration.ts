@@ -125,14 +125,8 @@ function outputRenames(
         : f.outputs.map((o) => o.name);
   const was = names(before);
   const now = names(after);
-  const out = new Map<string, string>();
-  if (was.length < 2 || was.length !== now.length) return out;
-  now.forEach((name, i) => {
-    const old = was[i] ?? "";
-    if (old !== "" && name !== "" && old !== name) out.set(old, name);
-  });
-  const olds = new Set(was);
-  return [...out.values()].some((n) => olds.has(n)) ? new Map() : out;
+  // a sole output is read without its name, so there is nothing to follow
+  return was.length < 2 ? new Map() : renamesInPlace(was, now);
 }
 
 /** The parse problems of a text that sat at `start` in `file`, on the file's lines. */
@@ -197,7 +191,10 @@ function replaceItem(
   item: Parameters<typeof itemSpan>[0],
   text: string,
   label: string,
-): { path: string; edit: TextEdit }[] {
+): {
+  edits: { path: string; edit: TextEdit }[];
+  item: Extract<ReturnType<typeof parseDeclarationText>, { ok: true }>["item"];
+} {
   const path = file.path;
   const { start, end } = itemSpan(item);
   const expected = expectedOf(item);
@@ -220,11 +217,14 @@ function replaceItem(
       path,
       inFile(file, start, parsed.problems),
     );
-  return replaceSpan(
-    file,
-    { start, end, text: file.text.slice(start, end) },
-    text,
-  );
+  return {
+    edits: replaceSpan(
+      file,
+      { start, end, text: file.text.slice(start, end) },
+      text,
+    ),
+    item: parsed.item,
+  };
 }
 
 function replaceStatement(
@@ -294,18 +294,17 @@ export function replaceDeclaration(
     const block = paramsBlockOf(file);
     if (block === null)
       throw new EditRefusal("not-found", `${path} has no params block.`, path);
-    const parsed = parseDeclarationText(
-      state.parser,
-      flagPrefix(file, block),
+    const { edits, item } = replaceItem(
+      state,
+      file,
+      block,
       text,
-      { kind: "ParamsBlock", typed: null },
+      "the params block",
     );
-    const edits = replaceItem(state, file, block, text, "the params block");
-    if (!parsed.ok || parsed.item.kind !== "ParamsBlock")
-      return mergePatches(edits);
+    if (item.kind !== "ParamsBlock") return mergePatches(edits);
     const renames = renamesInPlace(
       block.params.map((p) => p.name.name),
-      parsed.item.params.map((p) => p.name.name),
+      item.params.map((p) => p.name.name),
     );
     return mergePatches([
       ...edits,
@@ -316,18 +315,18 @@ export function replaceDeclaration(
     const block = outputBlockOf(file);
     if (block === null)
       throw new EditRefusal("not-found", `${path} has no output block.`, path);
-    const edits = replaceItem(state, file, block, text, "the output block");
-    const parsed = parseDeclarationText(
-      state.parser,
-      flagPrefix(file, block),
+    const { edits, item } = replaceItem(
+      state,
+      file,
+      block,
       text,
-      { kind: "OutputBlock", typed: null },
+      "the output block",
     );
-    if (!parsed.ok || parsed.item.kind !== "OutputBlock" || edits.length === 0)
+    if (item.kind !== "OutputBlock" || edits.length === 0)
       return mergePatches(edits);
     const renames = renamesInPlace(
       block.outputs.map((o) => o.name.name),
-      parsed.item.outputs.map((o) => o.name.name),
+      item.outputs.map((o) => o.name.name),
     );
     const published = renamePublishEntries(state, file, renames);
     return mergePatches([
@@ -345,7 +344,9 @@ export function replaceDeclaration(
         `${path} has no include number ${at.index + 1}.`,
         path,
       );
-    return mergePatches(replaceItem(state, file, include, text, "the include"));
+    return mergePatches(
+      replaceItem(state, file, include, text, "the include").edits,
+    );
   }
   if (at.kind !== "declaration")
     throw new EditRefusal("invalid", "That can't be replaced here.", path);

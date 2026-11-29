@@ -40,14 +40,14 @@ Checked on Nextflow 26.10.7 (oracle cases `f305-*`, built from the Hello world t
 
 ## Consequences
 
-AR-21 names `UpdateStatement` and the full `UpdateParams` and `UpdateOutputs`; UX-32, UX-41, UX-43 and LA-26 are updated. `features.json` gains F-323 and changes F-305's description and F-319's step 6, so the PR carries the label. Checked by `packages/engine/test/edit/update-params.test.ts`, `update-outputs.test.ts`, `update-statement.test.ts`, `oracle-goldens.test.ts` (`f305-forms`, `f305-output-removed`), the property harness (`updateStatement`, with `addFactory` as its prelude), `service/blocks-code.test.ts`, `form/popup-target.test.ts`, `apps/web/test/block-forms.test.tsx`, `closure-field.test.tsx`, `popup-store.test.ts`, `e2e/popup-kinds.spec.ts` and the oracle job (`f305-*`). No new dependency, package boundary or stored or exported format.
+AR-21 names `UpdateStatement` and the full `UpdateParams` and `UpdateOutputs`; UX-32, UX-41 and UX-43 are updated. `features.json` gains F-323 and changes F-305's description and F-319's step 6, so the PR carries the label. Checked by `packages/engine/test/edit/update-params.test.ts`, `update-outputs.test.ts`, `update-statement.test.ts`, `oracle-goldens.test.ts` (`f305-forms`, `f305-output-removed`), the property harness (`updateStatement`, with `addFactory` as its prelude), `service/blocks-code.test.ts`, `form/popup-target.test.ts`, `apps/web/test/block-forms.test.tsx`, `closure-field.test.tsx`, `popup-store.test.ts`, `e2e/popup-kinds.spec.ts` and the oracle job (`f305-*`). No new dependency, package boundary or stored or exported format.
 
 A renamed param leaves `nextflow_schema.json` (and a config's `params.x`) stale until F-602. Record field renames, function parameter changes and include alias changes have no form until F-323. A chain written with pipes can only be edited in the Code tab. A step with two closures is shown as code.
 
 ## Alternatives
 
 - **One branch for all seven kinds**: records, functions and includes need `UpdateInclude`, function call-site rules and a file-details entry point; together with the four canvas kinds it is too large to review as one.
-- **Rewrite `schema` and config reads on a param rename**: F-602 owns the schema, and a config `params.x` is an assignment, not a read; guessing at either is worse than saying it is stale.
+- **Rewrite the schema and config reads on a param rename**: F-602 owns the schema. Configs do read params (`outputDir = params.outdir`), but which config files and which reads belong to the pipeline needs the config model, so config files are not rewritten and the form's note warns about it; F-602 is told in its notes.
 - **Disable the Code tab for chains and factories**: contradicts the F-304 note that Code is enabled wherever Configure is, and the text is easy to parse as one statement.
 - **Allow Add in the outputs form**: a new output needs a `publish:` source and, in a blank project, a placeholder channel; the palette (F-314) already does both.
 - **Per-argument nodes for a factory**: a literal's text is the only thing the form edits; re-parsing the call keeps one code path, and a graph argument is just expression text that keeps its port.
