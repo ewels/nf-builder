@@ -65,7 +65,7 @@ Every lint message says what to do. Mechanical fixes are offered as quick fixes.
 
 | ID | Default |
 |---|---|
-| LA-40 | Pipelines use a typed `params` block and an `output` block. No `publishDir`. The blank template has an empty `output` block if that lints clean on the pinned release; otherwise the first output added creates it (F-314, ADR 0071). |
+| LA-40 | Pipelines use a typed `params` block and an `output` block. No `publishDir`. The blank template has an empty `output` block if that lints clean on the pinned release; otherwise the first output added creates it (F-314, ADR 0071). Nextflow needs a statement in `main:` before `publish:`, so in a workflow with none the first output also writes `<name> = channel.empty()` in `main:` and publishes `<name> = <name>`; with statements it publishes `<name> = null` (ADR 0076). |
 | LA-41 | Structured data uses `record` types; processes take and emit records where there is more than one related value. |
 | LA-42 | Tool versions go to the `versions` topic from a `topic:` section. |
 | LA-43 | Channel factories use lower-case `channel.`; closures name their parameters. |

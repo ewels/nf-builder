@@ -672,6 +672,8 @@ export function createCanvasStore(
       before: ReadonlySet<string>;
       match: PlacementMatch;
       at: Point;
+      /** The revision the add ends at: a view of it or a later one that holds no such node uses the placement up (F-314). */
+      until: number;
     } | null = null;
     let adds = 0;
     let edits = 0;
@@ -809,10 +811,14 @@ export function createCanvasStore(
         pending === null ||
         pending.session !== get().session ||
         pending.tab !== tab.id
-      )
+      ) {
         return null;
+      }
       const planned = plannedNode(pending, content.projection);
-      if (planned === undefined) return null;
+      if (planned === undefined) {
+        if (content.revision >= pending.until) pendingPlacement = null;
+        return null;
+      }
       pendingPlacement = null;
       const box = canvasView(content.projection, {
         portLabels: true,
@@ -1910,8 +1916,10 @@ export function createCanvasStore(
                     ),
                     match: plan.node,
                     at: request.at,
+                    until: Number.POSITIVE_INFINITY,
                   };
             pendingPlacement = pending;
+            let endRevision: number | null = null;
             if (plan.commands.length > 0) {
               const applied = await applyGroup(
                 mine,
@@ -1925,6 +1933,29 @@ export function createCanvasStore(
                   `Couldn't add ${plan.name}: ${applied.message} Nothing was changed.`,
                 );
               }
+              endRevision = applied.revision;
+              // the views of this revision are the last that may place the node (they load after this returns)
+              if (pending !== null) {
+                pending.until = applied.revision;
+                const seen = get().content;
+                if (
+                  seen.status === "ready" &&
+                  seen.revision >= applied.revision
+                )
+                  pendingPlacement = null;
+              }
+            } else pendingPlacement = null;
+            // the engine announces a change to the page on its own, so the view of the last revision may still be on its
+            // way: wait for it (bounded), so it is drawn while the add is pending (no refit) and holds the node to select
+            for (
+              let waited = 0;
+              endRevision !== null && waited < 100;
+              waited++
+            ) {
+              const seen = get().content;
+              if (seen.status === "ready" && seen.revision >= endRevision)
+                break;
+              await new Promise((resolve) => setTimeout(resolve, 5));
             }
             // the node the add shows, found in the view the group ended with (the placement may have used it up)
             const shown = get().content;
@@ -1948,7 +1979,6 @@ export function createCanvasStore(
               open: plan.open,
             };
           } finally {
-            pendingPlacement = null;
             addsPending--;
           }
         });
