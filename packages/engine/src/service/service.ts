@@ -48,6 +48,7 @@ import { connectionTargets } from "../edit/connection-targets";
 import { freshDefinitionName } from "../edit/fresh-name";
 import { definitionPath } from "../edit/names";
 import { PatchError } from "../edit/patches";
+import { portDropPlan } from "../edit/port-drop";
 import { EditRefusal } from "../edit/refusal";
 import { registryFolders } from "../files/registry";
 import type { RegistryFolder } from "../files/types";
@@ -125,6 +126,7 @@ import type {
   PastePlanned,
   PasteRequest,
   PluginsResult,
+  PortDropResult,
   ProjectChange,
   ProjectionResult,
   ProjectSummary,
@@ -1330,6 +1332,17 @@ export function createEngineService(
               request.from,
             ),
           };
+        } catch (error) {
+          if (error instanceof EditRefusal)
+            return refusal(error.code, error.message);
+          throw error;
+        }
+      }),
+
+    portDropPlan: (request) =>
+      guarded((open): PortDropResult | EngineRefusal => {
+        try {
+          return { revision, ...portDropPlan(open.state, request) };
         } catch (error) {
           if (error instanceof EditRefusal)
             return refusal(error.code, error.message);

@@ -738,3 +738,27 @@ cases:
       - https://docs.seqera.io/nextflow/config
     lint: { expect: ok, clean: true }
     run: { expect: ok }
+  # F-320: drop on a node to add a take or input. The goldens in oracle-goldens.test.ts write the two result trees from
+  # the start tree.
+  - id: f320-drop-start
+    about: The Hello world tree plus COUNT (a typed process with no input, called as COUNT()) and TALLY (a typed workflow with no take, called as TALLY()); the start of the drop steps.
+    spec: [F-320, UX-25, UX-51]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f320-drop-input
+    about: "f320-drop-start after greeting_file is dropped on COUNT; COUNT gains the input `greeting_file: Path` and the call reads greeting_file."
+    spec: [F-320, UX-25, AR-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f320-drop-take
+    about: "f320-drop-start after greeting_file is dropped on TALLY; TALLY gains the take `greeting_file: Channel<Path>` and the call reads greeting_file; lint warns that the take is not used."
+    spec: [F-320, UX-25, UX-51, AR-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok }
+    run: { expect: ok }
