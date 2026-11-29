@@ -86,6 +86,7 @@ export {
   type AddConfigPlugin,
   type AddEmit,
   type AddInclude,
+  type AddStatements,
   type AddTake,
   type CommandResult,
   type ConfigContext,

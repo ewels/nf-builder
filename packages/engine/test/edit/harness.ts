@@ -193,6 +193,19 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
       );
       return callee ? { kind, target: w.target, callee } : null;
     }
+    case "addStatements": {
+      // text that parses under any file's flags; `snippet` varies it (a read of a take or a variable the file lacks is fine)
+      const w = workflow();
+      if (!w) return null;
+      const name = `${c.name.toLowerCase()}_v`;
+      const text = [
+        `${name} = channel.of(${c.snippet})`,
+        `${name} = channel.of(1, 2).map { n -> n * ${c.snippet} }\n${name}.view()`,
+        `def ${name} = ${c.snippet}`,
+        "",
+      ][c.snippet % 4] as string;
+      return { kind, target: w.target, text };
+    }
     case "connect": {
       const w = workflow((p) => p.nodes.some((n) => n.inputs.length > 0));
       if (!w) return null;
@@ -585,6 +598,7 @@ function checkAccepted(
   }
   switch (command.kind) {
     case "addCall":
+    case "addStatements":
     case "addTake":
     case "addEmit":
     case "connect":
@@ -613,6 +627,19 @@ function checkAccepted(
         const old = def.main?.items ?? [];
         const now = after?.main?.items ?? [];
         expect(now.length, "addCall adds one statement").toBe(old.length + 1);
+        expect(structure(now.slice(0, old.length))).toEqual(structure(old));
+      }
+      // F-315: AddStatements keeps the other statements and adds the text's
+      if (command.kind === "addStatements") {
+        const after = workflowDef(
+          parsed.get(command.target.path),
+          command.target.workflow,
+        );
+        const old = def.main?.items ?? [];
+        const now = after?.main?.items ?? [];
+        expect(now.length, "addStatements adds statements").toBeGreaterThan(
+          old.length,
+        );
         expect(structure(now.slice(0, old.length))).toEqual(structure(old));
       }
       // F-307: AddTake and AddEmit add exactly one item to their section and keep the rest of the workflow

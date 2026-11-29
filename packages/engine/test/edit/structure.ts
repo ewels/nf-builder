@@ -32,6 +32,16 @@ export function structure(node: unknown): unknown {
     (args.at(-1) as { kind?: string } | undefined)?.kind === "Closure"
   )
     record = { ...record, args: args.slice(0, -1), closures: [args.at(-1)] };
+  // a call of a call, `f(1)(2)`, is printed `f(1).call(2)` (F-315: the first reprint of a workflow holding one)
+  if (record.kind === "Call" && record.callee !== undefined)
+    record = {
+      kind: "MethodCall",
+      receiver: record.callee,
+      navigation: ".",
+      method: { kind: "Identifier", name: "call" },
+      args: record.args,
+      closures: record.closures,
+    };
   // and one `catch` per type of a multi-catch (formatter.ts, `catchClause`, ~L467)
   if (record.kind === "TryCatch" && Array.isArray(record.catches))
     record = {
