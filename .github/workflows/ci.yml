@@ -186,9 +186,16 @@ jobs:
         with:
           path: .cache/nextflow
           key: nextflow-v1-${{ hashFiles('packages/lang-2610/upstream.json') }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install nf-docs (ADR 0072)
+        run: |
+          python -m venv .cache/nf-docs-venv
+          .cache/nf-docs-venv/bin/pip install --require-hashes -r tools/oracle/nf-docs-requirements.txt
       - name: Nextflow version (LA-03)
         run: pnpm nextflow -- -version
-      - run: pnpm oracle
+      - run: pnpm oracle --nf-docs "$PWD/.cache/nf-docs-venv/bin/nf-docs"
       - name: Upload the oracle logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

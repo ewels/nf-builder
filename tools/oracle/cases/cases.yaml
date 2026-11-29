@@ -541,6 +541,33 @@ cases:
     run:
       expect: ok
       tools: [tool]
+  # F-311: doc comments written by the Configure form, kept in step on a rename, and read in the legacy list style.
+  - id: f311-doc-described
+    about: The f303-configure-start tree after one Configure edit that describes GREET, its input and its output; the doc comment is the tag-style block of LA-50 and the nf-docs JSON of the tree has every description.
+    spec: [F-311, LA-50, UX-46, ADR-0013, ADR-0072]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
+      - https://github.com/ewels/nf-docs/blob/v0.4.0/src/nf_docs/extractor.py
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+    docs: { expect: ok }
+  - id: f311-doc-renamed
+    about: The f311-doc-described tree after the Configure form renames the input name to who; the @param tag follows and the script's use of the input is renamed.
+    spec: [F-311, LA-52, UX-46, ADR-0072]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
+      - https://github.com/ewels/nf-docs/blob/v0.4.0/src/nf_docs/extractor.py
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+    docs: { expect: ok }
+  - id: f311-doc-lists
+    about: A legacy process documented with Inputs and Outputs lists (a plain input, a tuple input whose components are bullets, one output); read by the details pane and never rewritten until its content is edited.
+    spec: [F-311, LA-51, UX-46, ADR-0072]
+    sources:
+      - https://github.com/ewels/nf-docs/blob/v0.4.0/src/nf_docs/extractor.py
+      - https://docs.seqera.io/nextflow/process
+    lint: { expect: ok }
+    run: { expect: ok }
   # F-318: value modes of the Configure form.
   - id: f318-value-modes
     about: The f303-configure-start tree after one Configure edit with container, publishDir and tag in string mode (the tag holds an apostrophe), the process's one output changed to a file pattern (File mode, file('*.html')) and a string topic; the stub creates the file the output expects. Lints clean.

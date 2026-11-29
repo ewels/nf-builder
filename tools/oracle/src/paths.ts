@@ -9,6 +9,8 @@ const TOOL_DIR = `${REPO_ROOT}/tools/oracle`;
 export const PIN_FILE = `${REPO_ROOT}/packages/lang-2610/upstream.json`;
 const CACHE_DIR = `${REPO_ROOT}/.cache`;
 export const NEXTFLOW_CACHE = `${CACHE_DIR}/nextflow`;
+/** Where `pnpm gen:catalogue` keeps the pinned language server jar; the docs check reads the same files. */
+export const LANGUAGE_SERVER_CACHE = `${CACHE_DIR}/language-server`;
 export const ORACLE_CACHE = `${CACHE_DIR}/oracle`;
 export const DEFAULT_MANIFEST = `${TOOL_DIR}/cases/cases.yaml`;
 /** Read by path, never imported: tools stay standalone. */
