@@ -82,3 +82,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0076](0076-palette-items.md) | Add every palette item from one worker plan, ask for an include's source in a dialog, and write the first output with a placeholder channel | Accepted (agent) |
 | [0077](0077-drop-to-add-port.md) | Add an input or take by dropping an output on a node, planned in the worker as existing commands | Accepted (agent) |
 | [0078](0078-workflow-configure.md) | Configure workflows in the edit popup, remove and rename takes and emits with their call sites, and address every form | Accepted (agent) |
+| [0081](0081-legacy-process-configure.md) | Configure legacy processes with qualifier lines that stay legacy, and move Migrate to typed to its own feature | Accepted (agent) |

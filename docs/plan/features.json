@@ -837,8 +837,8 @@
         "Edit a legacy nf-core process's inputs in a local copy: code stays legacy and lint-clean",
         "No silent migration happens on any edit"
       ],
-      "passes": false,
-      "notes": "From F-703: don't open the popup on double-click or Enter in read-only. From F-303 (ADR 0066): extend the `DeclarationForm` union (`packages/lang-core/src/declaration-form.ts`), `popupTarget` (`packages/engine/src/form/popup-target.ts`, which now gives the reason shown on the disabled Edit button), `EngineApi.declarationForm` and `UpdateDeclaration`'s apply. Reuse the row `origin` scheme so untouched rows keep their text and comments, the `fields` refusal for row problems, and the call-site rules (reorder, drop, append `null`, refuse pipe-fed calls). From F-304 (ADR 0069): the popup's Code tab is enabled for whatever `popupTarget` allows. When you extend it, check `parseDeclaration` and `ReplaceDeclaration` for the new kind (a declaration is parsed alone under its file's feature flags, so legacy declarations parse as legacy; a change of kind or style is refused), `declarationText` for the new form, and the call-site rules (remap by input name, refuse piped calls on an input change)."
+      "passes": true,
+      "notes": "From F-703: don't open the popup on double-click or Enter in read-only. From F-303 (ADR 0066): extend the `DeclarationForm` union (`packages/lang-core/src/declaration-form.ts`), `popupTarget` (`packages/engine/src/form/popup-target.ts`, which now gives the reason shown on the disabled Edit button), `EngineApi.declarationForm` and `UpdateDeclaration`'s apply. Reuse the row `origin` scheme so untouched rows keep their text and comments, the `fields` refusal for row problems, and the call-site rules (reorder, drop, append `null`, refuse pipe-fed calls). From F-304 (ADR 0069): the popup's Code tab is enabled for whatever `popupTarget` allows. When you extend it, check `parseDeclaration` and `ReplaceDeclaration` for the new kind (a declaration is parsed alone under its file's feature flags, so legacy declarations parse as legacy; a change of kind or style is refused), `declarationText` for the new form, and the call-site rules (remap by input name, refuse piped calls on an input change). Migrate to typed (UX-45) moved to F-322 on 2026-11-29 (ADR 0081, `scope-change`): F-306 ships no Migrate action, and its steps test only that edits stay legacy and that nothing migrates silently. Done 2026-11-29 (ADR 0081): the legacy Configure form (`LegacyProcessForm`, `read-legacy.ts`, `write-legacy.ts`, `update-legacy.ts`, `legacy-process-form.tsx`, `qualifier-row.tsx`). Step 1 by \"F-306 step 1\" in `e2e/popup-legacy.spec.ts` (from oracle case `f306-start`, rename the tuple component `reads` to `fastq` and add `val args`, Apply: one undo step, the stored scripts equal `f306-legacy-inputs` byte for byte, the file has no types flag, the problems are those of the start, one Ctrl+Z restores the start) and `packages/engine/test/edit/update-legacy.test.ts` and `oracle-goldens.test.ts`; CI's `oracle` job lints and runs every `f306-*` case, `f306-legacy-inputs` expecting the run error \"A process input channel evaluates to null\" (upstream bug 35). Step 2 by \"F-306 step 2\" in the same spec (every section edited, no file gained `nextflow.enable.types`, the node is still the legacy form and offers no Migrate) and the property harness (`updateDeclaration` edits legacy processes and asserts they stay legacy). Also covered: `form/read-legacy.test.ts`, `form/popup-target.test.ts` (the reason \"arrives with Migrate to typed\" is gone), `service/declaration-code.test.ts` (legacy code parses as legacy), `apps/web/test/legacy-process-form.test.tsx`."
     },
     {
       "id": "F-307",
@@ -1172,6 +1172,27 @@
       ],
       "passes": false,
       "notes": "Split from F-317 (ADR 0069 deferred lints of the unapplied draft; ADR 0073 keeps them out of the hover feature). Needs a what-if model in the worker: the project's files with the declaration's span replaced by the draft, diagnosed with the pack's lints, shown only where the diagnostics fall in the draft or on its call sites. Reuse `parseDeclaration`'s problem channel for the syntax errors F-304 already shows, and the engine's `diagnostics()` service. Needs its own ADR when built (a new engine API method amends ADR 0043's list)."
+    },
+    {
+      "id": "F-322",
+      "milestone": "M3",
+      "description": "Migrate to typed (UX-45): a legacy process shows a \"Migrate to typed\" action only when a migration is available; it shows the typed code as a diff and applies it only on confirmation, as one undo step.",
+      "spec": [
+        "UX-45",
+        "LA-10",
+        "LA-35",
+        "ADR-0081"
+      ],
+      "depends_on": [
+        "F-306"
+      ],
+      "steps": [
+        "Availability: the action is offered only for a legacy process whose input lines are `val` or `path` lines that declare a name (or a `tuple` of such lines), whose output lines are `val` or `path` lines (or a `tuple` of them) with an `emit:` or a sole unnamed output, and that has no `when:` section, no `each`, `env`, `stdin`, `stdout`, `eval` or deprecated `file` line and no `topic:` or `optional:` option; a process with any other line shows no action, and a unit test names one process for each of those reasons",
+        "Migrate the process LEGACY_COUNT of oracle case `f306-start` from its popup: a dialog shows the legacy and the typed text as a diff, Confirm applies it as one undo step, the project's files equal oracle case `f322-migrated` (which passes `nextflow lint` clean and `nextflow run -stub`, and whose typed caller still reads `txt` and `versions`), and one undo restores the legacy bytes",
+        "Cancel in the dialog changes nothing, no other edit migrates a process (F-306 step 2), and in read-only mode the action isn't rendered"
+      ],
+      "passes": false,
+      "notes": "Split from F-306 on 2026-11-29 (ADR 0081, `scope-change`). UX-45 needs a migrator and a rule for when one is available; neither exists (the vendored `migrate-nextflow-code` skill says a migration needs judgement: `Path` or `List<Path>`, records, the order of callers and callees), and F-306's steps don't test it. The first release's rule is narrow on purpose (step 1); the user picks the types in the dialog. The LA-35 suggestion in `packages/lang-2610/src/lints/legacy.ts` says \"offer Migrate to typed when available\": offer it where step 1's rule holds. Reuse `LegacyProcessForm` and `legacyProcessForm` (F-306) to read the legacy lines, write the typed text, check it with the pack, and apply it as one command or one group; the oracle case `f322-migrated` is written by a golden in `packages/engine/test/edit/oracle-goldens.test.ts` and checked by `pnpm oracle`. Typed code builds a legacy tuple with `tuple(...)` (spike S1). Settle in the feature whether a process that legacy code calls is offered the action (LA-14)."
     },
     {
       "id": "F-401",
