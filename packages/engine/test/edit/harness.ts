@@ -331,6 +331,18 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
       const port = pick(fed, c.b);
       return port ? { kind, target: w.target, port } : null;
     }
+    case "insertOperator": {
+      // an input fed by a direct edge of a channel or value; the operators are ones both can take, and `filter` and
+      // `collect` keep the refusals for the other kind in play
+      const fed = (p: Projection) =>
+        p.edges.filter((e) => e.direct && e.type.dataflow !== "plain");
+      const w = workflow((p) => fed(p).length > 0);
+      const edge = w && pick(fed(w.projection), c.b);
+      const operator = ["map", "view", "filter", "collect"][c.snippet % 4];
+      return w && edge && operator
+        ? { kind, target: w.target, to: edge.to, operator }
+        : null;
+    }
     case "deleteNode": {
       const w = workflow((p) => p.nodes.length > 0);
       const n = w && pick(w.projection.nodes, c.b);
@@ -785,6 +797,7 @@ function checkAccepted(
     case "addCall":
     case "addStatements":
     case "addFactory":
+    case "insertOperator":
     case "addTake":
     case "addEmit":
     case "connect":

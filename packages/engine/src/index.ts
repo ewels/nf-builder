@@ -211,6 +211,7 @@ export { defaultWorkflowRef } from "./navigation";
 export { installedPackVersions } from "./packs";
 export { loadPalette } from "./palette";
 export {
+  isOperatorKey,
   needsPicker,
   type PaletteAction,
   paletteAction,

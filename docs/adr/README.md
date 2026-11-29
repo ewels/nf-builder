@@ -83,4 +83,5 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0077](0077-drop-to-add-port.md) | Add an input or take by dropping an output on a node, planned in the worker as existing commands | Accepted (agent) |
 | [0078](0078-workflow-configure.md) | Configure workflows in the edit popup, remove and rename takes and emits with their call sites, and address every form | Accepted (agent) |
 | [0079](0079-describe-action.md) | Give documentation suggestions a Describe action that opens the field, kept apart from quick fixes | Accepted (agent) |
+| [0080](0080-operator-chains.md) | Insert an operator into an edge as one command, keep the selected edge in the store, and expand chains in place | Accepted (agent) |
 | [0081](0081-legacy-process-configure.md) | Configure legacy processes with qualifier lines that stay legacy, and move Migrate to typed to its own feature | Accepted (agent) |

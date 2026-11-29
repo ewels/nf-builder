@@ -21,6 +21,8 @@ type CanvasEdgeData = {
   selected: boolean;
   /** The message of the type-mismatch diagnostic on the target port, or null (UX-24, LA-32). */
   mismatch: string | null;
+  /** An operator is being dragged over the edge (F-308): a cue, not a selection. */
+  dropTarget: boolean;
 } & Record<string, unknown>;
 export type CanvasFlowEdge = Edge<CanvasEdgeData, "flow">;
 
@@ -68,7 +70,11 @@ export function toFlowEdges(
   view: CanvasView,
   selected: string | null,
   mismatches: ReadonlyMap<string, string> = NO_MISMATCHES,
-  options: { selectedEdge?: string | null; deletable?: boolean } = {},
+  options: {
+    selectedEdge?: string | null;
+    deletable?: boolean;
+    dropTarget?: string | null;
+  } = {},
 ): CanvasFlowEdge[] {
   const edges = view.edges.map((e): CanvasFlowEdge => {
     const highlighted =
@@ -88,6 +94,7 @@ export function toFlowEdges(
         highlighted,
         selected: options.selectedEdge === e.id,
         mismatch,
+        dropTarget: options.dropTarget === e.id,
       },
       ariaLabel:
         options.deletable === true

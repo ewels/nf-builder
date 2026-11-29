@@ -501,6 +501,26 @@ describe("F-310 carry", () => {
     const undone = stepPatches(state, cut.doc, cut.inverse, removed);
     expect(undone.doc).toEqual(start);
   });
+
+  it("F-308: a prepended operator carries the chain's position, and the other chains keep theirs", async () => {
+    const state = await fixtureState("f111-start-typed", {
+      "main.nf": VIEWS(
+        "    ch = channel.of('a')\n    ch.map { v -> v }.view()\n    ch.unique().collect()\n",
+      ),
+    });
+    const start = seedLayout(snapshot(state));
+    const [mapped, unique] = ["main.nf#/.map@1", "main.nf#/.unique@1"] as const;
+    expect(start.nodes[mapped]).toBeDefined();
+    const next = step(state, start, {
+      kind: "insertOperator",
+      target: entry,
+      to: port(state, ".map@1", "in"),
+      operator: "filter",
+    });
+    expect(next.doc.nodes["main.nf#/.filter@1"]).toEqual(start.nodes[mapped]);
+    expect(next.doc.nodes[mapped]).toBeUndefined();
+    expect(next.doc.nodes[unique]).toEqual(start.nodes[unique]);
+  });
 });
 
 describe("F-316 carry", () => {

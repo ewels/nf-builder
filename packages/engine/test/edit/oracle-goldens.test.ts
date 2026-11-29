@@ -996,6 +996,26 @@ describe("F-320 oracle goldens", () => {
   });
 });
 
+describe("F-308 oracle goldens", () => {
+  it("F-308 step 1 UX-15: f308-insert-start plus filter on the SAY_HELLO to COUNT edge equals oracle case f308-insert-filter", async () => {
+    const result = await run("f308-insert-start", [
+      (s) => ({
+        kind: "insertOperator",
+        target: entry,
+        to: port(s, "COUNT@1", "greeting"),
+        operator: "filter",
+      }),
+    ]);
+    for (const [path, text] of Object.entries(result))
+      await expect(text).toMatchFileSnapshot(
+        join(cases, "f308-insert-filter", path),
+      );
+    expect(
+      readTree(join(cases, "f308-insert-filter")).map((f) => f.path),
+    ).toEqual(Object.keys(result).sort());
+  });
+});
+
 describe("F-316 oracle goldens", () => {
   const align = { path: "subworkflows/local/align/main.nf", workflow: "ALIGN" };
   const sort = { path: "subworkflows/local/sort/main.nf", workflow: "SORT" };

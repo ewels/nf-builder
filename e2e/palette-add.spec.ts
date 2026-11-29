@@ -132,12 +132,17 @@ test("F-301 UX-15: an item with no action says so and changes nothing", async ({
   await blank(page, "palette-none");
   const before = await historyStatus(page);
   const main = await readFile(page, "main.nf");
-  const item = paletteItem(page, "map");
+  // the plugins item is added from the registry (F-505), not here; operators are inserted into an edge (F-308)
+  await page
+    .getByRole("tabpanel", { name: "Components" })
+    .getByRole("searchbox", { name: "Search components" })
+    .fill("plugins");
+  const item = paletteItem(page, "plugins");
   await item.focus();
   await expect(item).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Enter");
   await expect(addStatus(page)).toHaveText(
-    "map can't be added from the palette yet.",
+    "plugins can't be added from the palette yet.",
   );
   expect(await historyStatus(page)).toEqual(before);
   expect(await readFile(page, "main.nf")).toBe(main);
