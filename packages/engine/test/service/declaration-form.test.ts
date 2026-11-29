@@ -1,5 +1,9 @@
 import { join } from "node:path";
-import type { Projection, TypedProcessForm } from "@nf-builder/lang-core";
+import {
+  formName,
+  type Projection,
+  type TypedProcessForm,
+} from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
 import {
   createEngineService,
@@ -50,7 +54,7 @@ describe("F-303 engine service declarationForm", () => {
       path: MODULE,
       name: "GREET",
     });
-    expect(result.form.name).toBe("GREET");
+    expect(formName(result.form)).toBe("GREET");
     expect((result.form as TypedProcessForm).inputs).toHaveLength(1);
     expect(result.choices.directives.length).toBeGreaterThan(20);
     expect(result.choices.types).toEqual(
@@ -61,19 +65,34 @@ describe("F-303 engine service declarationForm", () => {
 
   it("F-303: declarationForm refuses an unknown node, a node that isn't a typed process, and a call with no project", async () => {
     const { service, projection } = await opened();
-    const view = projection.nodes.find((n) => n.label.includes("view"));
+    // a node with no form: a code node (F-305 gave chains and factories theirs)
+    const lone = createEngineService();
+    await lone.open({
+      version,
+      files: [
+        {
+          path: "main.nf",
+          text: "nextflow.enable.types = true\n\nworkflow {\n    println('hi')\n}\n",
+        },
+      ],
+    });
+    const codeNode = (
+      (await lone.project("main.nf", null)) as { projection: Projection }
+    ).projection.nodes.find((n) => n.kind === "code");
+    expect(codeNode).toBeDefined();
     const unknown = await service.declarationForm(
       "main.nf",
       null,
       "main.nf#/nope@1",
     );
     expect(unknown).toMatchObject({ ok: false, code: "not-found" });
-    const other = await service.declarationForm(
+    const other = await lone.declarationForm(
       "main.nf",
       null,
-      view?.id ?? "x",
+      codeNode?.id ?? "x",
     );
     expect(other).toMatchObject({ ok: false });
+    await lone.close();
     await service.close();
     expect(await service.declarationForm("main.nf", null, "x")).toMatchObject({
       ok: false,
@@ -106,7 +125,10 @@ describe("F-303 engine service update and rename", () => {
           kind: "updateDeclaration",
           path: MODULE,
           name: "GREET",
-          form: { ...form.form, description: "Says hello." },
+          form: {
+            ...(form.form as TypedProcessForm),
+            description: "Says hello.",
+          },
         },
         form.revision,
         group,

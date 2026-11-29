@@ -803,7 +803,7 @@
     {
       "id": "F-305",
       "milestone": "M3",
-      "description": "Configure forms for operator chains, channel factories, params block, output block, records, functions, includes.",
+      "description": "Configure forms for operator chains, channel factories, the params block and the output block. Records, functions and includes moved to F-323 (ADR 0084).",
       "spec": [
         "UX-41",
         "LA-24",
@@ -817,8 +817,8 @@
         "For each kind, change one property through the form and verify the code and lint result",
         "Operator closures are editable in a small Monaco field"
       ],
-      "passes": false,
-      "notes": "From F-111: takes, emits, params and outputs have no edit commands yet. From F-703: don't open the popup on double-click or Enter in read-only. From F-303 (ADR 0066): extend the `DeclarationForm` union (`packages/lang-core/src/declaration-form.ts`), `popupTarget` (`packages/engine/src/form/popup-target.ts`, which now gives the reason shown on the disabled Edit button), `EngineApi.declarationForm` and `UpdateDeclaration`'s apply. Reuse the row `origin` scheme so untouched rows keep their text and comments, the `fields` refusal for row problems, and the call-site rules (reorder, drop, append `null`, refuse pipe-fed calls). From F-304 (ADR 0069): the popup's Code tab is enabled for whatever `popupTarget` allows. When you extend it, check `parseDeclaration` and `ReplaceDeclaration` for the new kind (a declaration is parsed alone under its file's feature flags, so legacy declarations parse as legacy; a change of kind or style is refused), `declarationText` for the new form, and the call-site rules (remap by input name, refuse piped calls on an input change)."
+      "passes": true,
+      "notes": "From F-111: takes, emits, params and outputs have no edit commands yet. From F-703: don't open the popup on double-click or Enter in read-only. From F-303 (ADR 0066): extend the `DeclarationForm` union (`packages/lang-core/src/declaration-form.ts`), `popupTarget` (`packages/engine/src/form/popup-target.ts`, which now gives the reason shown on the disabled Edit button), `EngineApi.declarationForm` and `UpdateDeclaration`'s apply. Reuse the row `origin` scheme so untouched rows keep their text and comments, the `fields` refusal for row problems, and the call-site rules (reorder, drop, append `null`, refuse pipe-fed calls). From F-304 (ADR 0069): the popup's Code tab is enabled for whatever `popupTarget` allows. When you extend it, check `parseDeclaration` and `ReplaceDeclaration` for the new kind (a declaration is parsed alone under its file's feature flags, so legacy declarations parse as legacy; a change of kind or style is refused), `declarationText` for the new form, and the call-site rules (remap by input name, refuse piped calls on an input change). Split on 2026-11-29 (ADR 0084, `scope-change`): records, functions and includes (`UpdateInclude`, the function call-site rules and an Edit button on their rows of the file details Declarations list, FI-31) moved to F-323; both steps stay here for the four canvas kinds. Done 2026-11-29 (ADR 0084): `ParamsForm`, `OutputsForm`, `ChainForm` and `FactoryForm` (`read-blocks.ts`, `read-statement.ts`, `form-command.ts`), `UpdateParams` and `UpdateOutputs` made full (change, rename, reorder, remove; a param rename follows the `params.x` reads in every script and leaves `nextflow_schema.json` stale until F-602; removing the last output removes the `output` block and `publish:` together), the new `UpdateStatement` (`update-statement.ts`), `ReplaceDeclaration` for every kind of `FormAddress` and the Code tab for the four canvas kinds (`code-text.ts`), and the web forms `params-form.tsx`, `outputs-form.tsx`, `chain-form.tsx`, `factory-form.tsx` and `closure-field.tsx` (a text area until the lazy `closure-editor.tsx` Monaco chunk loads). Step 1 by \"F-305 step 1\" in `e2e/popup-kinds.spec.ts` (from oracle case `f305-forms-start` one edit of each kind through the popup, the .nf files equal `f305-forms`, no lint-level problems, four undo steps) and `packages/engine/test/edit/oracle-goldens.test.ts` (`f305-forms`, `f305-output-removed`); step 2 by \"F-305 step 2\" in the same spec (the closure is edited in a `.monaco-editor` inside the form). Also covered: `edit/update-params.test.ts`, `update-outputs.test.ts`, `update-statement.test.ts`, the property harness (`updateStatement`, prelude `addFactory`), `service/blocks-code.test.ts`, `form/popup-target.test.ts`, `apps/web/test/block-forms.test.tsx`, `closure-field.test.tsx`, `popup-store.test.ts`. CI's `oracle` job lints and runs every `f305-*` case."
     },
     {
       "id": "F-306",
@@ -1126,10 +1126,10 @@
         "Focus each canvas control: its tooltip shows at once; Shift+F10 on a focused node opens the context menu, and Delete there removes the node as one undo step",
         "Delete the last project: the welcome screen shows; From template opens the New project dialog on that route and creates a project",
         "Import a zip: the dialog goes Source, Review (summary and skipped files in plain words), Create, then the report",
-        "Press Enter on a params node: a toast says \"Params nodes have no Configure form yet.\" and clears, and the details header shows no notice"
+        "Press Enter on a code node: a toast says \"Code nodes have no Configure form yet.\" and clears, and the details header shows no notice"
       ],
       "passes": true,
-      "notes": "Plan: `docs/plan/handoff/plan-mvp-feedback.md` (branch B; section 8 settles its open points; ADR 0071). Builds in parallel with F-318; don't edit `configure-form.tsx`, `config/*`, `registry/*` or `files-panel.tsx`. Don't run in parallel with F-406 (`app-header.tsx`, `project-store.ts`); F-406 later detects a backup zip on the Import route, so Import keeps one meaning. Toasts must show above modal dialogs (top layer); verify it in e2e, and until then toast a dialog's outcome after it closes. No toast for autosave; failed saves raise an error toast. Links to github.com need `scripts/non-fetched-urls.ts` entries (nf-docs, Open on GitHub, the issues page). Existing tests in the plan's section 1.3 change their locators, never their assertions. Check `pnpm check:budget` after build (QA-01). Visual polish waits for the design pass: shared components in `apps/web/src/ui/`, minimal CSS."
+      "notes": "Plan: `docs/plan/handoff/plan-mvp-feedback.md` (branch B; section 8 settles its open points; ADR 0071). Builds in parallel with F-318; don't edit `configure-form.tsx`, `config/*`, `registry/*` or `files-panel.tsx`. Don't run in parallel with F-406 (`app-header.tsx`, `project-store.ts`); F-406 later detects a backup zip on the Import route, so Import keeps one meaning. Toasts must show above modal dialogs (top layer); verify it in e2e, and until then toast a dialog's outcome after it closes. No toast for autosave; failed saves raise an error toast. Links to github.com need `scripts/non-fetched-urls.ts` entries (nf-docs, Open on GitHub, the issues page). Existing tests in the plan's section 1.3 change their locators, never their assertions. Check `pnpm check:budget` after build (QA-01). Visual polish waits for the design pass: shared components in `apps/web/src/ui/`, minimal CSS. Step 6 retargeted on 2026-11-29 from a params node to a code node (ADR 0084, `scope-change`): F-305 gave params nodes a Configure form, so the toast now names a node that still has none; its e2e test and the context-menu unit test follow."
     },
     {
       "id": "F-320",
@@ -1214,6 +1214,28 @@
       ],
       "passes": false,
       "notes": "Split from F-306 on 2026-11-29 (ADR 0081, `scope-change`). UX-45 needs a migrator and a rule for when one is available; neither exists (the vendored `migrate-nextflow-code` skill says a migration needs judgement: `Path` or `List<Path>`, records, the order of callers and callees), and F-306's steps don't test it. The first release's rule is narrow on purpose (step 1); the user picks the types in the dialog. The LA-35 suggestion in `packages/lang-2610/src/lints/legacy.ts` says \"offer Migrate to typed when available\": offer it where step 1's rule holds. Reuse `LegacyProcessForm` and `legacyProcessForm` (F-306) to read the legacy lines, write the typed text, check it with the pack, and apply it as one command or one group; the oracle case `f322-migrated` is written by a golden in `packages/engine/test/edit/oracle-goldens.test.ts` and checked by `pnpm oracle`. Typed code builds a legacy tuple with `tuple(...)` (spike S1). Settle in the feature whether a process that legacy code calls is offered the action (LA-14)."
+    },
+    {
+      "id": "F-323",
+      "milestone": "M3",
+      "description": "Configure forms for records, functions and includes, opened from an Edit button on their rows of the file details Declarations list; the Code tab works for each. Split from F-305 (ADR 0084).",
+      "spec": [
+        "UX-41",
+        "UX-43",
+        "FI-31",
+        "AR-21"
+      ],
+      "depends_on": [
+        "F-305"
+      ],
+      "steps": [
+        "Edit a record from its row of the file details Declarations list: add a field, rename another and change a type through the form; the code and lint result match an oracle case; renamed fields don't rewrite `x.field` reads (the form says so and lint reports any break)",
+        "Edit a function from its row: add a parameter, change a type, the return type and the body (a text area); a parameter change updates the call sites as for a process (reorder, drop, append `null`), and legacy-typed parameters stay code rows",
+        "Edit an include from its row: change an alias (the uses in the file are renamed) and add or remove an entry; the source must resolve and declare every entry, removing a used entry refuses, and a registry source is read-only",
+        "`UpdateInclude {path, index, form}` is added to AR-21 and `EDIT_COMMAND_KINDS`; each edit is one undo step; the Edit buttons are not rendered in read-only mode (FI-31); the Code tab (`ReplaceDeclaration`, already generic) works for a record, a function and an include"
+      ],
+      "passes": false,
+      "notes": "Split from F-305 on 2026-11-29 (ADR 0084, `scope-change`). Plan: `docs/plan/handoff/plan-F-305-F-306-F-316.md` (sections 2.4, 3.3 and 4.3, the record, function and include parts). Records, functions and includes have no canvas node, so their only entry point is an Edit button on their rows of the file details Declarations list (`apps/web/src/details/file-details.tsx`, `OutlineItem`; FI-31 gets the clause). F-305 already built what they share: `FormAddress` has `declaration` and `include` addresses, `ReplaceDeclaration` takes any address (records, enums, functions, agents and includes parse alone and are replaced as written), `formAt`, `parseCodeText` and `renderCodeText` in `packages/engine/src/form/` are the places to extend, and `read-blocks.ts` and `update-params`/`update-outputs` show the row-origin scheme. `UpdateDeclaration` handles processes and workflows only. Extend `declarationFormOf` and the `DeclarationForm` union, `popupTarget`/`outlineTarget` (an address for the details list), and the property harness (prelude `createRecord`/`createFunction`/`addInclude` for the new kind). Call sites of a function come from `declarationCalls` (it already matches any includable declaration). Syntax of records, functions and includes is checked against `docs/reference/syntax.mdx` of the pinned release through oracle cases."
     },
     {
       "id": "F-401",
@@ -1490,7 +1512,7 @@
         "Change a type in the schema: a diagnostic with quick fix appears on the params block"
       ],
       "passes": false,
-      "notes": "From F-703: editors aren't shown in read-only; F-605 decides on previews. From F-605: JSON files open in Monaco as JSON and are never refused for their content; validating `nextflow_schema.json` is F-602's (ADR 0059). From F-601: the config form's `params` card edits config params only; keeping them in step with the schema builder and the script params block is F-602's (ADR 0061)."
+      "notes": "From F-703: editors aren't shown in read-only; F-605 decides on previews. From F-605: JSON files open in Monaco as JSON and are never refused for their content; validating `nextflow_schema.json` is F-602's (ADR 0059). From F-601: the config form's `params` card edits config params only; keeping them in step with the schema builder and the script params block is F-602's (ADR 0061). From F-305 (ADR 0084): renaming a param in the Configure form rewrites only the `params.x` reads in scripts; `nextflow_schema.json` and config files stay as they were (configs read params too, such as `outputDir = params.outdir`). Syncing the schema and rewriting config reads on a param rename is yours."
     },
     {
       "id": "F-603",

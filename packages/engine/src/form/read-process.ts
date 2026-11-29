@@ -336,7 +336,11 @@ export function formChoices(
   for (const name of local) types.add(name);
   const qualifiers = (list: readonly CatalogueEntry[]): string[] =>
     list.filter((e) => !e.deprecated).map((e) => e.name);
+  const names = (list: readonly CatalogueEntry[]): string[] =>
+    [...new Set(list.filter((e) => !e.deprecated).map((e) => e.name))].sort();
   return {
+    operators: names(catalogue.operators),
+    factories: names(catalogue.factories),
     directives,
     stage,
     types: [...types].sort(),

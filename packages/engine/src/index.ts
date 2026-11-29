@@ -7,8 +7,10 @@ export type {
   AddTake,
   Callee,
   CallNode,
+  ChainForm,
   ChainNode,
   ChainStep,
+  ChainStepRow,
   CodeNode,
   CodeRow,
   CommandResult,
@@ -32,6 +34,8 @@ export type {
   EditCommand,
   EmitNode,
   EmitRow,
+  FactoryArgRow,
+  FactoryForm,
   FactoryNode,
   FieldProblem,
   FileText,
@@ -52,14 +56,18 @@ export type {
   LintRule,
   NodeKey,
   NodeKeyLocal,
+  OutputFormRow,
   OutputNode,
   OutputRow,
+  OutputsForm,
   PackLints,
   PaletteCategoryId,
   PaletteIcon,
   PaletteView,
   PaletteViewCategory,
   PaletteViewItem,
+  ParamFormRow,
+  ParamsForm,
   ParamsNode,
   ParseProblem,
   ParseStatus,
@@ -90,13 +98,14 @@ export type {
   TypedProcessForm,
   TypeExpr,
   UpdateDeclaration,
+  UpdateStatement,
   ValueMode,
   WorkflowForm,
   WorkflowRef,
   WorkflowTarget,
 } from "@nf-builder/lang-core";
 // paths that clash in an export (F-404): the page reads them through the engine package, which owns the lang-core dependency
-export { exportClashes } from "@nf-builder/lang-core";
+export { exportClashes, formName } from "@nf-builder/lang-core";
 export type {
   CanvasAppearance,
   CanvasEdgeView,
@@ -179,6 +188,7 @@ export type {
   FileTreeRow,
   ReadOnlyReason,
 } from "./files/types";
+export { formCommand, formTitle } from "./form/form-command";
 export { formChanged } from "./form/form-diff";
 export { type PopupTarget, popupTarget } from "./form/popup-target";
 export { legacyDeclared, legacyInputName } from "./form/read-legacy";

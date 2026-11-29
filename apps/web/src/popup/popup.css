@@ -274,3 +274,20 @@
 .popup-declaration-lines {
   background: var(--tone-blue-bg);
 }
+
+/* a closure in a small Monaco field (F-305): a few lines high, the text area it stands in for the same size */
+.closure-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 16rem;
+}
+
+.closure-editor-host {
+  height: 5.5rem;
+  border: 1px solid var(--color-border, currentColor);
+}
+
+.closure-editor-host[data-invalid] {
+  border-color: var(--color-error, currentColor);
+}

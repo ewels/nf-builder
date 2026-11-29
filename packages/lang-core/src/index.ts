@@ -64,11 +64,15 @@ export type {
   ConfigValueKind,
 } from "./config.ts";
 export type {
+  ChainForm,
+  ChainStepRow,
   CodeRow,
   DeclarationForm,
   DirectiveChoice,
   DirectiveRow,
   EmitRow,
+  FactoryArgRow,
+  FactoryForm,
   FieldProblem,
   FormAddress,
   FormChoices,
@@ -78,7 +82,11 @@ export type {
   LegacyInputRow,
   LegacyOutputRow,
   LegacyProcessForm,
+  OutputFormRow,
   OutputRow,
+  OutputsForm,
+  ParamFormRow,
+  ParamsForm,
   QualifiedItem,
   StageChoice,
   StageRow,
@@ -88,6 +96,7 @@ export type {
   ValueMode,
   WorkflowForm,
 } from "./declaration-form.ts";
+export { formName } from "./declaration-form.ts";
 export type {
   DescribeAction,
   Diagnostic,
@@ -155,6 +164,7 @@ export {
   type UpdateDeclaration,
   type UpdateOutputs,
   type UpdateParams,
+  type UpdateStatement,
   type WorkflowTarget,
 } from "./edit.ts";
 export type {

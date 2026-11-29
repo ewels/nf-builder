@@ -103,5 +103,9 @@ export function commandLabel(command: EditCommand): string {
       return `Create agent ${command.name}`;
     case "insertOperator":
       return `Insert ${command.operator}`;
+    case "updateStatement":
+      return command.form.kind === "factory"
+        ? "Edit channel factory"
+        : "Edit operator chain";
   }
 }

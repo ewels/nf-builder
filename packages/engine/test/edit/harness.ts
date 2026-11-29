@@ -32,6 +32,7 @@ import { applyPatches } from "../../src/edit/patches";
 import { itemSpan } from "../../src/edit/splice";
 import { folderOf, isManagedPath } from "../../src/files/paths";
 import { declarationSource } from "../../src/form/declaration-text";
+import { formAt } from "../../src/form/read-form";
 import { legacyProcessForm } from "../../src/form/read-legacy";
 import { processForm } from "../../src/form/read-process";
 import { createProjector } from "../../src/projection/project";
@@ -291,6 +292,63 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
               { origin: null, name, type: "Channel<Path>", path: name },
             ],
           };
+    }
+    case "updateStatement": {
+      // a chain gets one more operator step; a factory's first literal argument changes (F-305)
+      const w = workflow((p) =>
+        p.nodes.some((n) => n.kind === "chain" || n.kind === "factory"),
+      );
+      const nodes =
+        w?.projection.nodes.filter(
+          (n) => n.kind === "chain" || n.kind === "factory",
+        ) ?? [];
+      const node = pick(nodes, c.b);
+      if (!w || !node) return null;
+      const at = {
+        kind: "statement",
+        target: w.target,
+        node: node.id,
+      } as const;
+      const read = formAt(state, at);
+      if (!("form" in read)) return null;
+      const { form } = read;
+      if (form.kind === "chain")
+        return {
+          kind,
+          target: w.target,
+          node: node.id,
+          form: {
+            ...form,
+            steps: [
+              ...form.steps,
+              {
+                origin: null,
+                kind: "step",
+                operator: ["view", "collect", "flatten", "first"][
+                  c.snippet % 4
+                ] as string,
+                args: "",
+                closure: null,
+              },
+            ],
+          },
+        };
+      if (form.kind !== "factory") return null;
+      const first = form.args[0];
+      return first && first.mode === "string"
+        ? {
+            kind,
+            target: w.target,
+            node: node.id,
+            form: {
+              ...form,
+              args: [
+                { ...first, value: `${first.value}_x` },
+                ...form.args.slice(1),
+              ],
+            },
+          }
+        : null;
     }
     case "connect": {
       const w = workflow((p) => p.nodes.some((n) => n.inputs.length > 0));
@@ -798,6 +856,7 @@ function checkAccepted(
     case "addStatements":
     case "addFactory":
     case "insertOperator":
+    case "updateStatement":
     case "addTake":
     case "addEmit":
     case "connect":
@@ -1126,6 +1185,8 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
   createFunction: ["createFile"],
   updateParams: ["createFile"],
   updateOutputs: ["createFile"],
+  // F-305: a workflow with a factory gives it a chain or a factory to edit
+  updateStatement: ["addFactory"],
 };
 
 /**

@@ -2,7 +2,12 @@
 // the welcome screen and the import Review step.
 import { expect, type Page, test } from "@playwright/test";
 import { canvasReady, layoutSettled, node, selectNode } from "./canvas.ts";
-import { F310_DELETE_START, STAMP } from "./clipboard.ts";
+import {
+  F310_DELETE_START,
+  F315_SOURCE,
+  LOG_CODE,
+  STAMP,
+} from "./clipboard.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { reviewGithub } from "./github-import.ts";
 import { mockGithub, reportRepo } from "./github-mock.ts";
@@ -74,16 +79,16 @@ test("F-319 step 1 IO-33: a plugin chip opens nextflow.config", async ({
   await expect(page.locator('[data-config-state="ready"]')).toBeVisible();
 });
 
-test("F-319 B7 UX-40: Enter on a params node gives a short toast that clears, and the details header holds no notice", async ({
+test("F-319 B7 UX-40: Enter on a code node gives a short toast that clears, and the details header holds no notice", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
-  await blankProject(page, "params-toast");
-  const params = node(page, "main.nf#/:params");
-  await params.locator(".canvas-node-title").first().click();
+  await openStoredFixture(page, "code-toast", F315_SOURCE);
+  const code = node(page, LOG_CODE);
+  await code.locator(".canvas-node-title").first().click();
   await page.keyboard.press("Enter");
   await expect(toasts(page)).toHaveText(
-    /Params nodes have no Configure form yet\./,
+    /Code nodes have no Configure form yet\./,
   );
   await expect(page.locator(".popup-notice")).toHaveCount(0);
   // a toast holds while the pointer is over it, so the pointer leaves

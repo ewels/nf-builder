@@ -30,13 +30,61 @@ describe("F-303 popup target", () => {
     expect(
       popupTarget({
         ...base("b", "x", [port("in")], [port("out")]),
+        kind: "code",
+        text: "x = 1",
+      }),
+    ).toEqual({
+      kind: "unavailable",
+      reason: "Code nodes have no Configure form yet.",
+    });
+  });
+
+  it("F-305 UX-32: params, output, chain and factory nodes give forms; code nodes stay unavailable", () => {
+    const at = (local: string) => ({
+      ...base(`main.nf#/${local}`, local, [port("in")], [port("out")]),
+    });
+    expect(popupTarget({ ...at(":params"), kind: "params" })).toEqual({
+      kind: "form",
+      at: { kind: "params", path: "main.nf" },
+    });
+    expect(popupTarget({ ...at(":output"), kind: "output" })).toEqual({
+      kind: "form",
+      at: { kind: "outputs", path: "main.nf" },
+    });
+    expect(popupTarget({ ...at("ch"), kind: "chain", steps: [] })).toEqual({
+      kind: "form",
+      at: {
+        kind: "statement",
+        target: { path: "main.nf", workflow: null },
+        node: "main.nf#/ch",
+      },
+    });
+    expect(
+      popupTarget({
+        ...at("channel.of@1"),
+        id: "sub/w.nf#ALIGN/channel.of@1",
         kind: "factory",
         namespace: "channel",
         factory: "of",
       }),
-    ).toEqual({
+    ).toMatchObject({
+      kind: "form",
+      at: {
+        kind: "statement",
+        target: { path: "sub/w.nf", workflow: "ALIGN" },
+      },
+    });
+    // params are declared in the entry script only
+    expect(
+      popupTarget({
+        ...at(":params"),
+        id: "sub/w.nf#ALIGN/:params",
+        kind: "params",
+      }),
+    ).toMatchObject({ kind: "unavailable" });
+    expect(popupTarget({ ...at(":code@1"), kind: "code", text: "x" })).toEqual({
       kind: "unavailable",
-      reason: "Factory nodes have no Configure form yet.",
+      reason: "Code nodes have no Configure form yet.",
     });
   });
 

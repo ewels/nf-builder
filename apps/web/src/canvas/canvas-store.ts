@@ -16,6 +16,9 @@ import {
   type FieldProblem,
   type FormAddress,
   formatNodeKey,
+  formCommand,
+  formName,
+  formTitle,
   type HistoryOutcome,
   type HistoryStatus,
   type IncludeCandidate,
@@ -461,6 +464,10 @@ export interface DeclarationTextEdit {
   readonly node: string | null;
   /** The declaration is a workflow, not a process: its folder is `subworkflows/local/<name>` (F-316). */
   readonly workflow?: boolean;
+  /** The label of the undo step for a block or a statement (F-305); the popup's title. */
+  readonly title?: string;
+  /** The form the text parsed to; for a chain or factory it finds the node again when its key changes (F-305). */
+  readonly form?: DeclarationForm;
 }
 
 export type EditOutcome =
@@ -699,6 +706,30 @@ function nodeAfterRename(
     content.projection.nodes.some((n) => n.id === renamed)
     ? renamed
     : node;
+}
+
+/**
+ * The node a chain or factory edit leaves selected (F-305): an unassigned node is keyed by its first operator or its
+ * factory, so changing either renames the key; the node keeps its key otherwise.
+ */
+function nodeAfterStatementEdit(
+  node: string | null,
+  form: DeclarationForm,
+  content: CanvasContent,
+): string | null {
+  if (node === null) return null;
+  const key = parseNodeKey(node);
+  if (key?.local.kind !== "unassigned") return node;
+  const first = form.kind === "chain" ? form.steps[0] : undefined;
+  const to =
+    form.kind === "factory"
+      ? `${form.namespace}.${form.factory}`
+      : first?.kind === "step"
+        ? `.${first.operator}`
+        : null;
+  return to === null
+    ? node
+    : nodeAfterRename(node, key.local.callee, to, content);
 }
 
 export type CanvasStore = StoreApi<WorkspaceState & WorkspaceActions>;
@@ -1226,6 +1257,52 @@ export function createCanvasStore(
             : nodeAfterRename(request.node, target.name, name, get().content);
         if (node !== null) await get().select(node);
         return { ok: true, node } as const;
+      });
+    }
+
+    /**
+     * One popup edit of the params or output block, a chain or a channel factory (F-305): one command, one undo step.
+     * Refused as `applyDeclarationGroup` is: a stale session or revision, or read-only.
+     */
+    function applyFormGroup(
+      session: number | undefined,
+      request: { readonly revision: number },
+      command: EditCommand | null,
+      label: string,
+      /** The node to select afterwards, found in the content the edit leaves. */
+      settle: (content: CanvasContent) => string | null,
+    ): Promise<EditOutcome> {
+      const mine = session ?? get().session;
+      const fail = (
+        message: string,
+        fields: readonly FieldProblem[] = [],
+      ): EditOutcome => ({ ok: false, message, fields });
+      if (command === null)
+        return Promise.resolve(fail("That form can't be applied here."));
+      if (mine !== get().session || get().summary === null)
+        return Promise.resolve(fail(NO_PROJECT_EDIT));
+      if (readOnly()) return Promise.resolve(fail(READ_ONLY_REFUSAL));
+      return enqueue(async () => {
+        if (get().summary?.revision !== request.revision)
+          return fail(
+            "The project changed since the popup opened. Close it and open it again.",
+          );
+        const outcome = await applyGroup(
+          mine,
+          `popup-${mine}-${++edits}`,
+          [command],
+          label,
+        );
+        if (!outcome.ok)
+          return fail(
+            /Nothing was changed\.$/.test(outcome.message)
+              ? `Couldn't apply: ${outcome.message}`
+              : `Couldn't apply: ${outcome.message} Nothing was changed.`,
+            outcome.fields ?? [],
+          );
+        const next = settle(get().content);
+        if (next !== null) await get().select(next);
+        return { ok: true, node: next } as const;
       });
     }
 
@@ -2214,12 +2291,21 @@ export function createCanvasStore(
       },
 
       editDeclaration(request, session) {
-        const { form } = request;
+        const { form, at } = request;
+        // the params and output blocks and the chain and factory statements are one command each (F-305)
+        if (at.kind !== "declaration")
+          return applyFormGroup(
+            session,
+            request,
+            formCommand(at, form),
+            formTitle(at, form.kind),
+            (content) => nodeAfterStatementEdit(request.node, form, content),
+          );
         const workflow = form.kind === "workflow";
         return applyDeclarationGroup(
           session,
           request,
-          form.name,
+          formName(form),
           workflow,
           async (target) => {
             const commands: EditCommand[] = [
@@ -2230,14 +2316,14 @@ export function createCanvasStore(
                 form,
               },
             ];
-            if (form.name !== target.name) {
+            if (formName(form) !== target.name) {
               commands.push({
                 kind: "renameDeclaration",
                 path: target.path,
                 name: target.name,
-                newName: form.name,
+                newName: formName(form),
               });
-              const move = await moveParts(target, form.name, workflow);
+              const move = await moveParts(target, formName(form), workflow);
               if (move) commands.push(move);
             }
             return commands;
@@ -2247,6 +2333,17 @@ export function createCanvasStore(
 
       editDeclarationText(request, session) {
         const { name, text } = request;
+        if (request.at.kind !== "declaration")
+          return applyFormGroup(
+            session,
+            request,
+            { kind: "replaceDeclaration", at: request.at, text },
+            request.title ?? "Edit code",
+            (content) =>
+              request.form === undefined
+                ? request.node
+                : nodeAfterStatementEdit(request.node, request.form, content),
+          );
         const workflow = request.workflow === true;
         // the name the declaration ends with: a rename made in Configure after the code was edited comes last
         const last = request.newName ?? name;

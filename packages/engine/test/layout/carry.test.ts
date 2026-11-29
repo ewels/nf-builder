@@ -4,6 +4,7 @@ import {
   type WorkflowDef,
 } from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
+import { formAt } from "../../src/form/read-form";
 import { workflowForm } from "../../src/form/read-workflow";
 import {
   type LayoutDocument,
@@ -516,6 +517,40 @@ describe("F-310 carry", () => {
       target: entry,
       to: port(state, ".map@1", "in"),
       operator: "filter",
+    });
+    expect(next.doc.nodes["main.nf#/.filter@1"]).toEqual(start.nodes[mapped]);
+    expect(next.doc.nodes[mapped]).toBeUndefined();
+    expect(next.doc.nodes[unique]).toEqual(start.nodes[unique]);
+  });
+});
+
+describe("F-305 carry", () => {
+  it("F-305 ADR-0052: changing the first operator of an unassigned chain keeps its position, and the other chains keep theirs", async () => {
+    const state = await fixtureState("f111-start-typed", {
+      "main.nf": VIEWS(
+        "    ch = channel.of('a')\n    ch.map { v -> v }.view()\n    ch.unique().collect()\n    channel.of('b').view()\n",
+      ),
+    });
+    const start = seedLayout(snapshot(state));
+    const [mapped, unique] = ["main.nf#/.map@1", "main.nf#/.unique@1"] as const;
+    expect(start.nodes[mapped]).toBeDefined();
+    const chain = formAt(state, {
+      kind: "statement",
+      target: entry,
+      node: mapped,
+    });
+    if (!("form" in chain) || chain.form.kind !== "chain")
+      throw new Error("no chain");
+    const next = step(state, start, {
+      kind: "updateStatement",
+      target: entry,
+      node: mapped,
+      form: {
+        ...chain.form,
+        steps: chain.form.steps.map((s, i) =>
+          i === 0 && s.kind === "step" ? { ...s, operator: "filter" } : s,
+        ),
+      },
     });
     expect(next.doc.nodes["main.nf#/.filter@1"]).toEqual(start.nodes[mapped]);
     expect(next.doc.nodes[mapped]).toBeUndefined();

@@ -1,0 +1,45 @@
+// The command that applies a form (F-305, AR-21): what the popup sends through the canvas store, one per address. A
+// declaration's rename is a separate command of the same group.
+import type {
+  DeclarationForm,
+  EditCommand,
+  FormAddress,
+} from "@nf-builder/lang-core";
+import { outputRowsOf, paramRowsOf } from "./read-blocks";
+
+/** The command that writes `form` at `at`; null when the form doesn't belong to the address. */
+export function formCommand(
+  at: FormAddress,
+  form: DeclarationForm,
+): EditCommand | null {
+  if (at.kind === "declaration")
+    return { kind: "updateDeclaration", path: at.path, name: at.name, form };
+  if (at.kind === "params" && form.kind === "params")
+    return { kind: "updateParams", path: at.path, params: paramRowsOf(form) };
+  if (at.kind === "outputs" && form.kind === "outputs")
+    return {
+      kind: "updateOutputs",
+      path: at.path,
+      outputs: outputRowsOf(form),
+    };
+  if (
+    at.kind === "statement" &&
+    (form.kind === "chain" || form.kind === "factory")
+  )
+    return { kind: "updateStatement", target: at.target, node: at.node, form };
+  return null;
+}
+
+/** The popup's title and the label of its undo step: "Edit process GREET", "Edit params", "Edit operator chain". */
+export function formTitle(
+  at: FormAddress,
+  kind: DeclarationForm["kind"],
+): string {
+  if (at.kind === "params") return "Edit params";
+  if (at.kind === "outputs") return "Edit outputs";
+  if (at.kind === "statement")
+    return kind === "factory" ? "Edit channel factory" : "Edit operator chain";
+  if (at.kind === "include") return "Edit include";
+  if (at.kind !== "declaration") return "Edit";
+  return `Edit ${kind === "workflow" ? "workflow" : "process"} ${at.name}`;
+}

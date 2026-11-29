@@ -17,8 +17,8 @@ interface RowListProps<T> {
   readonly onRemove: (index: number) => void;
   /** Moves a row up (-1) or down (1); left out where the order doesn't matter. */
   readonly onMove?: (index: number, by: -1 | 1) => void;
-  /** Appends a new row. */
-  readonly onAdd: () => void;
+  /** Appends a new row; left out where rows can't be added in the form (the output block, F-305). */
+  readonly onAdd?: () => void;
   readonly addLabel?: string;
   /** The section's `data-field`, so a refusal about the section as a whole (a removed take still read) can mark and focus it (F-316). */
   readonly field?: string;
@@ -97,9 +97,11 @@ export function RowList<T>({
         })}
       </ul>
       {children}
-      <button type="button" className="popup-add" onClick={onAdd}>
-        {addLabel ?? `Add ${noun}`}
-      </button>
+      {onAdd ? (
+        <button type="button" className="popup-add" onClick={onAdd}>
+          {addLabel ?? `Add ${noun}`}
+        </button>
+      ) : null}
     </fieldset>
   );
 }

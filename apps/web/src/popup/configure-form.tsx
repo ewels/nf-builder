@@ -9,7 +9,11 @@ import type {
   WorkflowForm,
 } from "@nf-builder/engine";
 import type { JSX } from "react";
+import { ChainFormView } from "./chain-form";
+import { FactoryFormView } from "./factory-form";
 import { LegacyProcessFormView } from "./legacy-process-form";
+import { OutputsFormView } from "./outputs-form";
+import { ParamsFormView } from "./params-form";
 import { ProcessForm } from "./process-form";
 import { WorkflowFormView } from "./workflow-form";
 
@@ -69,6 +73,54 @@ export function ConfigureForm({
             onChange((d) =>
               d.kind === "workflow" ? change(d as WorkflowForm) : d,
             )
+          }
+        />
+      );
+    case "params":
+      return (
+        <ParamsFormView
+          draft={draft}
+          choices={choices}
+          fields={fields}
+          disabled={disabled}
+          onChange={(change) =>
+            onChange((d) => (d.kind === "params" ? change(d) : d))
+          }
+        />
+      );
+    case "outputs":
+      return (
+        <OutputsFormView
+          draft={draft}
+          choices={choices}
+          fields={fields}
+          disabled={disabled}
+          onChange={(change) =>
+            onChange((d) => (d.kind === "outputs" ? change(d) : d))
+          }
+        />
+      );
+    case "chain":
+      return (
+        <ChainFormView
+          draft={draft}
+          choices={choices}
+          fields={fields}
+          disabled={disabled}
+          onChange={(change) =>
+            onChange((d) => (d.kind === "chain" ? change(d) : d))
+          }
+        />
+      );
+    case "factory":
+      return (
+        <FactoryFormView
+          draft={draft}
+          choices={choices}
+          fields={fields}
+          disabled={disabled}
+          onChange={(change) =>
+            onChange((d) => (d.kind === "factory" ? change(d) : d))
           }
         />
       );

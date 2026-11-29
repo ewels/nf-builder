@@ -1,5 +1,9 @@
 import { join } from "node:path";
-import type { Projection } from "@nf-builder/lang-core";
+import {
+  formName,
+  type Projection,
+  type TypedProcessForm,
+} from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
 import {
   createEngineService,
@@ -132,7 +136,10 @@ describe("F-304 engine service declaration code", () => {
       await service.declarationText({
         at: AT,
         base,
-        form: { ...parsed.form, description: "Says hello." },
+        form: {
+          ...(parsed.form as TypedProcessForm),
+          description: "Says hello.",
+        },
       }),
     );
     expect(shown.text).toContain("// only in the code");
@@ -292,6 +299,6 @@ describe("F-316 engine service workflow forms", () => {
       path: "subworkflows/local/align/main.nf",
       name: "ALIGN",
     });
-    expect(form.form.name).toBe("ALIGN");
+    expect(formName(form.form)).toBe("ALIGN");
   });
 });

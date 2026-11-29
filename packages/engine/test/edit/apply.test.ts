@@ -142,6 +142,12 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
     to: port,
     operator: "filter",
   },
+  updateStatement: {
+    kind: "updateStatement",
+    target,
+    node: "main.nf#/x",
+    form: { kind: "chain", receiver: "x", steps: [] },
+  },
 };
 
 describe("F-111 applyCommand", () => {

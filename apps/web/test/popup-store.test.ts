@@ -7,10 +7,14 @@ import type {
   TypedProcessForm,
   WorkflowRef,
 } from "@nf-builder/engine";
-import { EMPTY_HISTORY } from "@nf-builder/engine";
+import { EMPTY_HISTORY, formName } from "@nf-builder/engine";
 import { describe, expect, it } from "vitest";
 import { createCanvasStore } from "../src/canvas/canvas-store";
-import { canApply, createPopupStore } from "../src/popup/popup-store";
+import {
+  canApply,
+  createPopupStore,
+  draftProblems,
+} from "../src/popup/popup-store";
 import { toastStore } from "../src/ui/toast-store";
 
 const range = {
@@ -95,6 +99,8 @@ interface Options {
   formRevision?: number;
   /** What the engine's parseDeclaration gives for a code text (F-304); default: the form with the name found in the text. */
   parse?: (text: string) => Promise<unknown> | unknown;
+  /** The form `formAt` gives for an address kind other than a declaration (F-305). */
+  forms?: Record<string, unknown>;
 }
 
 const CODE = "process GREET {\n    cpus 1\n}";
@@ -162,7 +168,7 @@ function setup(options: Options = {}) {
       return {
         revision: options.formRevision ?? revision,
         at,
-        form,
+        form: options.forms?.[at.kind] ?? form,
         choices,
         text: CODE,
         span: { start: 10, end: 10 + CODE.length },
@@ -371,7 +377,7 @@ describe("F-303 popup store", () => {
     expect(s.message).toBe(
       "Couldn't apply: No renameDeclaration. Nothing was changed.",
     );
-    expect(s.draft.name).toBe("SAY");
+    expect(formName(s.draft)).toBe("SAY");
   });
 
   it("F-303 AR-24 UX-44: a refused update keeps the popup open with the field problems and undoes nothing", async () => {
@@ -504,7 +510,7 @@ describe("F-304 popup store: Code tab", () => {
     expect(code(popup).code.check).toBe("valid");
     await popup.getState().showSection("configure");
     expect(code(popup).section).toBe("configure");
-    expect(code(popup).draft.description).toBe("parsed");
+    expect((code(popup).draft as TypedProcessForm).description).toBe("parsed");
   });
 
   it("F-304 UX-44: untouched Code keeps F-303's Apply (one updateDeclaration)", async () => {
@@ -605,7 +611,7 @@ describe("F-304 popup store: Code tab", () => {
     await popup.getState().showSection("code");
     // the rename is still pending after the render, and survives a trip back to Configure
     await popup.getState().showSection("configure");
-    expect(code(popup).draft.name).toBe("SAY");
+    expect(formName(code(popup).draft)).toBe("SAY");
     await popup.getState().applyPopup();
     expect(applies.map((a) => a.command.kind)).toEqual([
       "replaceDeclaration",
@@ -681,5 +687,182 @@ describe("F-304 popup store: Code tab", () => {
     expect(code(popup).code.check).toBe("valid");
     expect(applies).toEqual([]);
     expect(log.filter((l) => l.startsWith("parse"))).toHaveLength(1);
+  });
+});
+
+describe("F-305 popup store for blocks and statements", () => {
+  const params = {
+    kind: "params",
+    params: [
+      {
+        origin: "greeting",
+        name: "greeting",
+        type: "String",
+        mode: "string",
+        value: "Hello",
+      },
+    ],
+  } as const;
+  const chain = {
+    kind: "chain",
+    receiver: "names",
+    steps: [
+      {
+        origin: 0,
+        kind: "step",
+        operator: "map",
+        args: "",
+        closure: "n -> n",
+      },
+    ],
+  } as const;
+  const at = {
+    params: { kind: "params", path: "main.nf" },
+    chain: {
+      kind: "statement",
+      target: { path: "main.nf", workflow: null },
+      node: "main.nf#/shout",
+    },
+  } as const;
+
+  it("F-305 UX-41: a params form applies as one UpdateParams, one undo step labelled Edit params, with the rows' own shape", async () => {
+    const { popup, applies } = await opened({ forms: { params } });
+    await popup.getState().openPopup({ at: at.params, opener: null });
+    popup.getState().updateDraft((d) =>
+      d.kind === "params"
+        ? {
+            ...d,
+            params: [
+              { ...(d.params[0] as (typeof params)["params"][0]), value: "Hi" },
+            ],
+          }
+        : d,
+    );
+    await popup.getState().applyPopup();
+    expect(popup.getState().status).toBe("closed");
+    expect(applies).toHaveLength(1);
+    expect(applies[0]?.command).toEqual({
+      kind: "updateParams",
+      path: "main.nf",
+      params: [
+        { origin: "greeting", name: "greeting", type: "String", value: "'Hi'" },
+      ],
+    });
+    expect(applies[0]?.options).toMatchObject({ label: "Edit params" });
+  });
+
+  it("F-305 UX-41: a chain form applies as one UpdateStatement labelled Edit operator chain", async () => {
+    const { popup, applies } = await opened({ forms: { statement: chain } });
+    await popup
+      .getState()
+      .openPopup({ at: at.chain, node: "main.nf#/shout", opener: null });
+    popup.getState().updateDraft((d) =>
+      d.kind === "chain"
+        ? {
+            ...d,
+            steps: [
+              {
+                ...(d.steps[0] as (typeof chain)["steps"][0]),
+                closure: "n -> n * 2",
+              },
+            ],
+          }
+        : d,
+    );
+    await popup.getState().applyPopup();
+    expect(applies[0]?.command).toMatchObject({
+      kind: "updateStatement",
+      node: "main.nf#/shout",
+    });
+    expect(applies[0]?.options).toMatchObject({ label: "Edit operator chain" });
+  });
+
+  it("F-305: an unchanged block form closes without a step, and a refusal keeps the popup open with its fields", async () => {
+    const { popup, applies } = await opened({
+      forms: { params },
+      refuse: ["updateParams"],
+      fields: [
+        {
+          field: { section: "params", row: 0, part: "name" },
+          message: "No.",
+        },
+      ],
+    });
+    await popup.getState().openPopup({ at: at.params, opener: null });
+    await popup.getState().applyPopup();
+    expect(popup.getState().status).toBe("closed");
+    expect(applies).toHaveLength(0);
+    await popup.getState().openPopup({ at: at.params, opener: null });
+    popup.getState().updateDraft((d) =>
+      d.kind === "params"
+        ? {
+            ...d,
+            params: [
+              {
+                ...(d.params[0] as (typeof params)["params"][0]),
+                type: "Integer",
+              },
+            ],
+          }
+        : d,
+    );
+    await popup.getState().applyPopup();
+    const s = popup.getState();
+    expect(s.status).toBe("editing");
+    if (s.status !== "editing") return;
+    expect(s.message).toMatch(/No updateParams/);
+  });
+
+  it("F-305 UX-44: draftProblems marks bad names, an empty chain and a bad factory name on their rows", () => {
+    expect(
+      draftProblems({
+        kind: "params",
+        params: [
+          {
+            origin: null,
+            name: "a b",
+            type: "String",
+            mode: "string",
+            value: null,
+          },
+          { origin: null, name: "ok", type: "", mode: "string", value: null },
+          {
+            origin: null,
+            name: "ok",
+            type: "String",
+            mode: "string",
+            value: null,
+          },
+        ],
+      }).map((p) => `${p.field.section}.${p.field.row}.${p.field.part}`),
+    ).toEqual(["params.0.name", "params.1.type", "params.2.name"]);
+    expect(
+      draftProblems({ kind: "chain", receiver: "x", steps: [] }).map(
+        (p) => p.field.section,
+      ),
+    ).toEqual(["steps"]);
+    expect(
+      draftProblems({
+        kind: "factory",
+        namespace: "channel",
+        factory: "of it",
+        args: [],
+      }).map((p) => p.field.section),
+    ).toEqual(["factory"]);
+    expect(
+      draftProblems({
+        kind: "outputs",
+        outputs: [
+          {
+            origin: "a",
+            name: "a",
+            type: "",
+            path: "",
+            custom: false,
+            source: null,
+          },
+        ],
+      }).map((p) => p.field.part),
+    ).toEqual(["path"]);
   });
 });
