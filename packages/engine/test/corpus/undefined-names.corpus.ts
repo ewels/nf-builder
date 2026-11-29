@@ -37,6 +37,7 @@ interface Result {
   id: string;
   theirs: string[];
   ours: string[];
+  matched: string[];
   missing: string[];
   extra: string[];
   unparsedGaps: string[];
@@ -107,6 +108,7 @@ beforeAll(async () => {
       id,
       theirs,
       ours,
+      matched: theirs.filter((k) => oursSet.has(k)),
       missing: missing.map((e) => `${e.filename}:${e.startLine} ${e.message}`),
       extra: ours.filter((k) => !theirsSet.has(k)),
       unparsedGaps: theirsEntries
@@ -131,14 +133,16 @@ describe("F-324 corpus undefined names", () => {
     expect(fixtures?.theirs.length).toBeGreaterThan(0);
     // the three errors inside declarations our parser keeps as text (builder errors)
     expect(fixtures?.unparsedGaps.length).toBe(3);
+    // the errors outside unparsed items (undefined-names.nf) are matched, so the comparison fails if the rule is off
+    expect(fixtures?.matched.length).toBeGreaterThanOrEqual(4);
     const lines = [
       "# Undefined names (F-324)",
       "",
-      "| source | nf-lang errors | ours | in unparsed items |",
-      "|---|---|---|---|",
+      "| source | nf-lang errors | matched | ours | in unparsed items |",
+      "|---|---|---|---|---|",
       ...results.map(
         (r) =>
-          `| ${r.id} | ${r.theirs.length} | ${r.ours.length} | ${r.unparsedGaps.length} |`,
+          `| ${r.id} | ${r.theirs.length} | ${r.matched.length} | ${r.ours.length} | ${r.unparsedGaps.length} |`,
       ),
       "",
     ];

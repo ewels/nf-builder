@@ -167,10 +167,11 @@
 
 ## undefined-name
 
-- `INC` is not defined -- check the spelling, or declare it with `def`
-- `INMISS` is not defined -- check the spelling, or declare it with `def`
+- `INC` is not defined -- check the spelling, or include or define it
+- `INMISS` is not defined -- check the spelling, or include or define it
+- `NEVER` is not defined -- check the spelling, or include or define it
 - `blockLocal` is not defined -- check the spelling, or declare it with `def`
-- `cl` is not defined -- check the spelling, or declare it with `def`
+- `cl` is not defined -- check the spelling, or include or define it
 - `e` is not defined -- check the spelling, or declare it with `def`
 - `fn` is not defined -- check the spelling, or declare it with `def`
 - `hidden` is not defined -- check the spelling, or declare it with `def`
@@ -185,7 +186,7 @@
 - `zz11` is not defined -- check the spelling, or declare it with `def`
 - `zz12` is not defined -- check the spelling, or declare it with `def`
 - `zz13` is not defined -- check the spelling, or declare it with `def`
-- `zz14` is not defined -- check the spelling, or declare it with `def`
+- `zz14` is not defined -- check the spelling, or include or define it
 - `zz15` is not defined -- check the spelling, or declare it with `def`
 - `zz16` is not defined -- check the spelling, or declare it with `def`
 - `zz18` is not defined -- check the spelling, or declare it with `def`

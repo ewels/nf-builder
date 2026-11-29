@@ -76,6 +76,7 @@ workflow {
     INMISS(2)
     println(INMISS)
     println(INC.out)
+    println(NEVER.out.zip)
     zc += 1
     zd.b += 1
     println("${zz22} ${zz23.size()}")

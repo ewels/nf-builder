@@ -49,11 +49,11 @@ interface Frame {
 type Definition = "workflow" | "process" | "agent" | "function" | "output";
 
 const EMPTY: ReadonlySet<string> = new Set();
-const set = (...lists: (readonly string[])[]): ReadonlySet<string> =>
-  new Set(lists.flat());
-/** nf-lang's `KEYWORDS`: calls it never reports. */
-const KEYWORDS = new Set(["case", "for", "switch", "while"]);
 const METHOD_KINDS = new Set(["Process", "Workflow", "Agent", "Function"]);
+
+/** `emit:` and `topic:` entries of a legacy output are not read (`visitMapEntryExpression`, L458-L466). */
+const isEmitOrTopic = (key: string): boolean =>
+  key === "emit" || key === "topic";
 
 const isClassName = (name: string): boolean => /^[A-Z]/.test(name);
 /** The first segment of a fully qualified class name, `groovy.json.JsonOutput`. */
@@ -146,53 +146,54 @@ class Checker {
     const ops = this.typed ? [] : names(c.operators);
     const sec = c.processSections;
     this.sections = {
-      directives: { vars: EMPTY, calls: set(names(c.directives)) },
-      inputs: { vars: set(["stdin"]), calls: set(names(sec.inputs)) },
+      directives: { vars: new Set(), calls: new Set(names(c.directives)) },
+      inputs: { vars: new Set(["stdin"]), calls: new Set(names(sec.inputs)) },
       outputs: {
-        vars: set(["stdout"]),
-        calls: set(names(sec.outputs)),
+        vars: new Set(["stdout"]),
+        calls: new Set(names(sec.outputs)),
         skipEmitTopic: true,
       },
       typedOutputs: {
-        vars: set(["stdout"]),
-        calls: set(names(sec.typedOutputs), ["file", "files"]),
+        vars: new Set(["stdout"]),
+        calls: new Set([...names(sec.typedOutputs), "file", "files"]),
       },
-      stage: { vars: EMPTY, calls: set(names(sec.stage)) },
-      agentDirectives: { vars: EMPTY, calls: set(names(c.agentDirectives)) },
+      stage: { vars: new Set(), calls: new Set(names(sec.stage)) },
+      agentDirectives: {
+        vars: new Set(),
+        calls: new Set(names(c.agentDirectives)),
+      },
       agentOutputs: {
-        vars: set(["stdout"]),
-        calls: set(["stdout", "file", "files"]),
+        vars: new Set(["stdout"]),
+        calls: new Set(["stdout", "file", "files"]),
         leaveToAgentOutput: true,
       },
       workflow: {
-        vars: set(ops, [...this.workflowVars]),
-        calls: set(ops),
+        vars: new Set([...ops, ...this.workflowVars]),
+        calls: new Set(ops),
       },
       // `template` is ProcessDsl.java#L45, the one function the process scope adds that the catalogue does not list
-      process: { vars: set(["task"]), calls: set(["template"]) },
-      output: { vars: EMPTY, calls: EMPTY, lenientCalls: true },
+      process: { vars: new Set(["task"]), calls: new Set(["template"]) },
+      output: { vars: new Set(), calls: new Set(), lenientCalls: true },
     };
   }
 
   /** Names a top-level item declares for the whole file (`declareMethod`, `declareTypes`). */
   declare(item: ScriptAst["body"][number]): void {
+    const method = (name: string, asVariable: boolean): void => {
+      this.methods.add(name);
+      this.rootCalls.add(name);
+      if (asVariable) this.rootVars.add(name);
+    };
     switch (item.kind) {
       case "Process":
       case "Agent":
-        this.methods.add(item.name.name);
-        this.rootVars.add(item.name.name);
-        this.rootCalls.add(item.name.name);
+        method(item.name.name, true);
         return;
       case "Workflow":
-        if (item.name !== null) {
-          this.methods.add(item.name.name);
-          this.rootVars.add(item.name.name);
-          this.rootCalls.add(item.name.name);
-        }
+        if (item.name !== null) method(item.name.name, true);
         return;
       case "Function":
-        this.methods.add(item.name.name);
-        this.rootCalls.add(item.name.name);
+        method(item.name.name, false);
         return;
       case "Record":
       case "Enum":
@@ -239,10 +240,15 @@ class Checker {
     return undefined;
   }
 
-  report(range: Range, name: string): void {
+  /** A call, or a name that looks like a process, workflow or function, is advised to be included or defined. */
+  report(range: Range, name: string, declared = false): void {
+    const advice =
+      declared || isClassName(name)
+        ? "check the spelling, or include or define it"
+        : "check the spelling, or declare it with `def`";
     this.out.push({
       range,
-      message: `\`${name}\` is not defined -- check the spelling, or declare it with \`def\``,
+      message: `\`${name}\` is not defined -- ${advice}`,
     });
   }
 
@@ -305,14 +311,10 @@ class Checker {
     [this.definition, this.definitionFrame] = saved;
   }
 
-  items<T extends AstNode>(section: Section<T> | null): readonly T[] {
-    return section?.items ?? [];
-  }
-
   /** A section of statements is one block: its `def`s end with it. */
   block(section: Section<Statement> | null): void {
     this.scoped({ names: new Set() }, () => {
-      for (const s of this.items(section)) this.statement(s);
+      for (const s of section?.items ?? []) this.statement(s);
     });
   }
 
@@ -334,16 +336,16 @@ class Checker {
     this.define("process", frame, () => {
       this.declareLegacyInputs(node.inputs?.items ?? []);
       this.scoped({ names: new Set(), dsl: this.sections.inputs }, () =>
-        this.directives(this.items(node.inputs)),
+        this.directives(node.inputs?.items ?? []),
       );
-      for (const e of this.items(node.when)) this.expression(e);
+      for (const e of node.when?.items ?? []) this.expression(e);
       this.block(node.exec);
       this.block(node.stub);
       this.scoped({ names: new Set(), dsl: this.sections.directives }, () =>
-        this.directives(this.items(node.directives)),
+        this.directives(node.directives?.items ?? []),
       );
       this.scoped({ names: new Set(), dsl: this.sections.outputs }, () =>
-        this.directives(this.items(node.outputs)),
+        this.directives(node.outputs?.items ?? []),
       );
     });
   }
@@ -382,18 +384,18 @@ class Checker {
   ): void {
     const frame: Frame = { names: new Set(), dsl: this.sections.process };
     this.define("process", frame, () => {
-      this.declareInputs(this.items(node.inputs));
+      this.declareInputs(node.inputs?.items ?? []);
       this.scoped({ names: new Set(), dsl: this.sections.stage }, () =>
-        this.directives(this.items(node.stage)),
+        this.directives(node.stage?.items ?? []),
       );
       this.block(node.exec);
       this.block(node.stub);
       this.scoped({ names: new Set(), dsl: this.sections.directives }, () =>
-        this.directives(this.items(node.directives)),
+        this.directives(node.directives?.items ?? []),
       );
       this.scoped({ names: new Set(), dsl: this.sections.typedOutputs }, () => {
-        this.typedOutputs(this.items(node.outputs), true);
-        for (const t of this.items(node.topics)) this.statement(t);
+        this.typedOutputs(node.outputs?.items ?? [], true);
+        for (const t of node.topics?.items ?? []) this.statement(t);
       });
     });
   }
@@ -401,14 +403,14 @@ class Checker {
   agent(node: Extract<ScriptAst["body"][number], { kind: "Agent" }>): void {
     const frame: Frame = { names: new Set() };
     this.define("agent", frame, () => {
-      this.declareInputs(this.items(node.inputs));
+      this.declareInputs(node.inputs?.items ?? []);
       this.scoped(
         { names: new Set(), dsl: this.sections.agentDirectives },
-        () => this.directives(this.items(node.directives)),
+        () => this.directives(node.directives?.items ?? []),
       );
       this.block(node.prompt);
       this.scoped({ names: new Set(), dsl: this.sections.agentOutputs }, () =>
-        this.typedOutputs(this.items(node.outputs), false),
+        this.typedOutputs(node.outputs?.items ?? [], false),
       );
     });
   }
@@ -417,17 +419,17 @@ class Checker {
     node: Extract<ScriptAst["body"][number], { kind: "Workflow" }>,
   ): void {
     const frame: Frame = {
-      names: new Set(this.items(node.takes).map((t) => t.name.name)),
+      names: new Set((node.takes?.items ?? []).map((t) => t.name.name)),
       dsl: this.sections.workflow,
     };
     this.define("workflow", frame, () => {
       const main: Frame = { names: new Set() };
       this.scoped(main, () => {
-        for (const s of this.items(node.main)) this.statement(s);
+        for (const s of node.main?.items ?? []) this.statement(s);
       });
       for (const n of main.names) frame.names.add(n);
-      this.typedOutputs(this.items(node.emits), true);
-      this.typedOutputs(this.items(node.publishers), true);
+      this.typedOutputs(node.emits?.items ?? [], true);
+      this.typedOutputs(node.publishers?.items ?? [], true);
       this.block(node.onComplete);
       this.block(node.onError);
     });
@@ -453,16 +455,6 @@ class Checker {
       if (s.kind !== "ExpressionStatement") continue;
       const e = s.expression;
       if (e.kind !== "MethodCall") continue;
-      const index =
-        e.method.kind === "Identifier" &&
-        e.method.name === "index" &&
-        e.args.length + e.closures.length === 1
-          ? [...e.args, ...e.closures][0]
-          : undefined;
-      if (index?.kind === "Closure" && this.definition === "output") {
-        this.directives(index.body);
-        continue;
-      }
       if (e.receiver !== null) this.expression(e.receiver);
       this.callArguments(e);
     }
@@ -522,11 +514,13 @@ class Checker {
 
   // expressions
 
-  read(name: string, at: Range): void {
+  /** `certain`: the name cannot be a class (`X.out` reads the results of a call). */
+  read(name: string, at: Range, certain = false): void {
     if (name === "params" || name === "args") return;
     if (this.hasVar(name) || PACKAGE_ROOTS.has(name)) return;
     if (
       isClassName(name) &&
+      !certain &&
       !this.unresolved.has(name) &&
       !this.methods.has(name)
     )
@@ -553,7 +547,7 @@ class Checker {
       if (arg.kind === "NamedArgument") {
         const key =
           arg.name.kind === "Identifier" ? arg.name.name : arg.name.value;
-        if (skip && (key === "emit" || key === "topic")) continue;
+        if (skip && isEmitOrTopic(key)) continue;
         this.expression(arg.value);
       } else this.expression(arg);
     }
@@ -578,7 +572,13 @@ class Checker {
         this.closure(e);
         return;
       case "Property":
-        this.expression(e.object);
+        if (
+          e.object.kind === "Variable" &&
+          e.property.kind === "Identifier" &&
+          e.property.name === "out"
+        )
+          this.read(e.object.name, e.object.range, true);
+        else this.expression(e.object);
         return;
       case "Index":
         this.expression(e.object);
@@ -653,10 +653,10 @@ class Checker {
   implicitCall(call: Extract<Expression, { kind: "MethodCall" }>): void {
     if (call.method.kind !== "Identifier") return;
     const name = call.method.name;
-    if (KEYWORDS.has(name) || this.hasCall(name)) return;
+    if (this.hasCall(name)) return;
     const dsl = this.dsl();
     if (dsl?.lenientCalls) return;
     if (dsl?.leaveToAgentOutput && (name === "eval" || name === "env")) return;
-    this.report(call.method.range, name);
+    this.report(call.method.range, name, true);
   }
 }

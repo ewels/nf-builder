@@ -927,27 +927,32 @@
           "message": "`INMISS` is not defined"
         },
         {
-          "line": 80,
+          "line": 79,
+          "column": 13,
+          "message": "`NEVER` is not defined"
+        },
+        {
+          "line": 81,
           "column": 5,
           "message": "`zd` is not defined"
         },
         {
-          "line": 81,
+          "line": 82,
           "column": 16,
           "message": "`zz22` is not defined"
         },
         {
-          "line": 81,
+          "line": 82,
           "column": 24,
           "message": "`zz23` is not defined"
         },
         {
-          "line": 83,
+          "line": 84,
           "column": 38,
           "message": "`zz24` is not defined"
         },
         {
-          "line": 84,
+          "line": 85,
           "column": 10,
           "message": "`zz25` is not defined"
         }
@@ -989,7 +994,7 @@
           "message": "Variable was declared but not used"
         },
         {
-          "line": 79,
+          "line": 80,
           "column": 5,
           "message": "Variable was declared but not used"
         }

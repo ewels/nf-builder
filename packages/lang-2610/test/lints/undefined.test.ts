@@ -175,3 +175,105 @@ describe("F-324 LA-55 undefined names", () => {
     expect(names(text)).toEqual(["$zz1", "zz2"]);
   });
 });
+
+describe("F-324 LA-55 undefined names, edge rules", () => {
+  it("F-324 LA-55: stdin and stdout are values in the process input and output sections only", () => {
+    const text = [
+      "process P {",
+      "    input:",
+      "    tuple val(x), stdin",
+      "    output:",
+      "    tuple val(x), stdout",
+      "    script:",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: Nextflow source, not a template
+      '    "${stdin} ${stdout}"',
+      "}",
+    ].join("\n");
+    expect(names(text)).toEqual(["stdin", "stdout"]);
+  });
+
+  it("F-324 LA-55: calls inside an output block are not checked, its values are", () => {
+    const text = [
+      "workflow {",
+      "    main:",
+      "    println(1)",
+      "}",
+      "output {",
+      "    foo {",
+      "        path zzcall()",
+      "        index {",
+      "            path 'x'",
+      "            header zz1",
+      "        }",
+      "    }",
+      "}",
+    ].join("\n");
+    expect(names(text)).toEqual(["zz1"]);
+  });
+
+  it("F-324 LA-55: eval and env in an agent output are left to the agent-output rule, other unknown calls are not", () => {
+    const text = [
+      "nextflow.enable.types = true",
+      "agent A {",
+      "    input:",
+      "    q: String",
+      "    output:",
+      "    thing = env('X')",
+      "    prompt:",
+      '    "x"',
+      "}",
+      "agent B {",
+      "    input:",
+      "    q: String",
+      "    output:",
+      "    thing = zzcall()",
+      "    prompt:",
+      '    "x"',
+      "}",
+    ].join("\n");
+    expect(names(text)).toEqual(["zzcall"]);
+  });
+
+  it("F-324 LA-55: a builder error in one declaration does not stop the others being checked", () => {
+    const text = [
+      "process P {",
+      "    input:",
+      "    x: String",
+      "    script:",
+      '    "x"',
+      "}",
+      "workflow {",
+      "    println(zz1)",
+      "}",
+    ].join("\n");
+    expect(names(text)).toEqual(["zz1"]);
+  });
+
+  it("F-324 LA-55: in a function an assignment declares nothing, so the read is reported", () => {
+    const text = "def f(a) {\n    x = 1\n    return x + a\n}\n";
+    expect(names(text)).toEqual(["x"]);
+  });
+
+  it("F-324 LA-55: reading the results of a name nothing declares is reported even in uppercase, a bare uppercase name is not", () => {
+    const text = [
+      "workflow {",
+      "    x = FASTQC.out.zip",
+      "    println(UUID.randomUUID())",
+      "    println(Math.max(1, 2))",
+      "}",
+    ].join("\n");
+    expect(names(text)).toEqual(["FASTQC"]);
+  });
+
+  it("F-324 LA-55: the advice says to include or define a call or an uppercase name, and to declare a lowercase variable", () => {
+    const text =
+      "workflow {\n    zzcall(1)\n    x = FASTQC.out\n    println(zzvar)\n}\n";
+    expect(
+      run(undefinedName, text).map((f) => f.message.split(" -- ")[1]),
+    ).toEqual([
+      "check the spelling, or include or define it",
+      "check the spelling, or include or define it",
+      "check the spelling, or declare it with `def`",
+    ]);
+  });
+});
