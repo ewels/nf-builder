@@ -1437,6 +1437,65 @@ describe("F-209 history", () => {
     expect(store.getState().content.status).toBe("ready");
   });
 
+  it("F-313 UX-20: a deleted script's workflow and file tabs close, and a moved file's tab follows", async () => {
+    const wf = [ref("main.nf", null), ref("flows/sub.nf", "SUB")];
+    const store = createCanvasStore(() => fake(wf).engine);
+    await store.getState().open(request);
+    await store.getState().openWorkflow("flows/sub.nf", "SUB");
+    await store.getState().openFile("notes/a.md");
+    await store.getState().openFile("flows/helper.nf");
+    await store.getState().changed({
+      revision: 2,
+      workflows: [ref("main.nf", null)],
+      files: [
+        { path: "flows/sub.nf", text: null },
+        { path: "flows/helper.nf", text: null },
+      ],
+      history: EMPTY_HISTORY,
+    } as never);
+    expect(store.getState().tabs.map((t) => t.id)).toEqual([
+      "main.nf#",
+      "file:notes/a.md",
+    ]);
+    // a move: the file tab follows the file
+    await store.getState().changed({
+      revision: 3,
+      workflows: [ref("main.nf", null)],
+      files: [
+        { path: "notes/a.md", text: null },
+        { path: "docs/a.md", text: "x" },
+      ],
+      moves: [{ from: "notes/a.md", to: "docs/a.md" }],
+      history: EMPTY_HISTORY,
+    } as never);
+    expect(store.getState().tabs.map((t) => t.id)).toEqual([
+      "main.nf#",
+      "file:docs/a.md",
+    ]);
+  });
+
+  it("F-313 UX-20: a moved script's workflow tab follows it", async () => {
+    const wf = [ref("main.nf", null), ref("flows/sub.nf", "SUB")];
+    const store = createCanvasStore(() => fake(wf).engine);
+    await store.getState().open(request);
+    await store.getState().openWorkflow("flows/sub.nf", "SUB");
+    await store.getState().changed({
+      revision: 2,
+      workflows: [ref("main.nf", null), ref("lib/sub.nf", "SUB")],
+      files: [
+        { path: "flows/sub.nf", text: null },
+        { path: "lib/sub.nf", text: "x" },
+      ],
+      moves: [{ from: "flows", to: "lib" }],
+      history: EMPTY_HISTORY,
+    } as never);
+    expect(store.getState().tabs.map((t) => t.id)).toEqual([
+      "main.nf#",
+      "lib/sub.nf#SUB",
+    ]);
+    expect(store.getState().activeTab).toBe("lib/sub.nf#SUB");
+  });
+
   it("F-210 UX-20: closeTab closes a file tab and activates its previous neighbour, else the next, else none; workflow tabs stay", async () => {
     const wf = [ref("main.nf", null)];
     const { engine, calls } = fake(wf);

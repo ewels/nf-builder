@@ -1370,9 +1370,23 @@ export function createCanvasStore(
         // a stale tab that already holds a new id gives way to the renamed one
         const taken = new Set([...renamed.values()].map((w) => tabFor(w).id));
         // a file tab follows its file when the change moved it (F-303)
+        const moves = change.moves ?? [];
         const following = (t: WorkflowTab): WorkflowTab => {
-          if (!isFileLike(t)) return t;
-          const to = movedPath(t.path, change.moves ?? []);
+          if (moves.length === 0) return t;
+          if (!isFileLike(t)) {
+            // a workflow tab follows its script, and so do the crumbs that name it (F-313)
+            const trail = (t.trail ?? []).map((c) => ({
+              ...c,
+              path: movedPath(c.path, moves),
+            }));
+            const at = movedPath(t.path, moves);
+            if (at === t.path) return { ...t, trail };
+            return {
+              ...tabFor({ path: at, name: t.workflow }, trail),
+              mode: t.mode,
+            };
+          }
+          const to = movedPath(t.path, moves);
           if (to === t.path) return t;
           return {
             ...(t.kind === "config" ? configTabFor(to) : fileTabFor(to)),
@@ -1391,7 +1405,8 @@ export function createCanvasStore(
         const before = get().tabs.map(following);
         const tabs = before
           .filter((t) => renamed.has(t.id) || !taken.has(t.id))
-          .filter((t) => !(isFileLike(t) && deleted.has(t.path)))
+          // a script's workflow tabs go with it too (F-313)
+          .filter((t) => !deleted.has(t.path))
           .map((t) => {
             const to = renamed.get(t.id);
             if (isFileLike(t)) return t;
@@ -1412,7 +1427,7 @@ export function createCanvasStore(
           activeTab !== null && !tabs.some((t) => t.id === activeTab)
             ? before.find((t) => t.id === activeTab)
             : undefined;
-        if (closed !== undefined && isFileLike(closed)) {
+        if (closed !== undefined) {
           const at = before.indexOf(closed);
           const left = before
             .slice(0, at)
@@ -1436,11 +1451,8 @@ export function createCanvasStore(
           },
         });
         const active = tabs.find((t) => t.id === activeTab);
-        if (
-          closed !== undefined &&
-          isFileLike(closed) &&
-          active !== undefined
-        ) {
+        if (closed !== undefined && active !== undefined) {
+          if (!isFileLike(closed)) set({ selected: null });
           await load(active);
           return;
         }

@@ -163,3 +163,54 @@ export const engineFileList = (page: Page) =>
     ).nfBuilderEngine.listFiles();
     return result;
   });
+
+/** The context menu of the Files view's row of `path`: opens it with the right mouse button. */
+export async function rowMenu(page: Page, path: string): Promise<Locator> {
+  await treeRow(page, path).click({ button: "right" });
+  const menu = page.getByRole("menu", { name: /^Actions for / });
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** F2 on the row of `path`, the new name and Rename. */
+export async function renameRow(
+  page: Page,
+  path: string,
+  name: string,
+): Promise<void> {
+  await treeRow(page, path).focus();
+  await page.keyboard.press("F2");
+  const dialog = page.getByRole("dialog", { name: /^Rename / });
+  await dialog.getByLabel("Name").fill(name);
+  await dialog.getByRole("button", { name: "Rename" }).click();
+  await dialog.waitFor({ state: "hidden" });
+}
+
+/** Menu Move to…, the folder (`""` is the top of the project) and Move. */
+export async function moveRow(
+  page: Page,
+  path: string,
+  folder: string,
+): Promise<void> {
+  const menu = await rowMenu(page, path);
+  await menu.getByRole("menuitem", { name: /^Move to…/ }).click();
+  const dialog = page.getByRole("dialog", { name: /^Move / });
+  await dialog.getByLabel("Move to").selectOption(folder);
+  await dialog.getByRole("button", { name: "Move", exact: true }).click();
+  await dialog.waitFor({ state: "hidden" });
+}
+
+/** Deletes the row of `path`: the Delete key on a file row, the menu on a folder row. */
+export async function deleteRow(
+  page: Page,
+  path: string,
+  how: "key" | "menu",
+): Promise<void> {
+  if (how === "key") {
+    await treeRow(page, path).focus();
+    await page.keyboard.press("Delete");
+    return;
+  }
+  const menu = await rowMenu(page, path);
+  await menu.getByRole("menuitem", { name: /^Delete/ }).click();
+}

@@ -107,6 +107,7 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
     text: "process B {\n}",
   },
   moveFile: { kind: "moveFile", path: "b.nf", newPath: "moved/b.nf" },
+  deleteFile: { kind: "deleteFile", path: "b.nf" },
 };
 
 describe("F-111 applyCommand", () => {
