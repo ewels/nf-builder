@@ -497,7 +497,7 @@ describe("F-315 engine clipboard statements", () => {
     expect(chain.snapshot()).toEqual(sorted(caseFiles("f315-paste-code")));
   });
 
-  it("F-315 ADR-0060: a paste the target refuses changes nothing and the message ends 'Nothing was changed.'", async () => {
+  it("F-315 ADR-0060: a statement paste that would make a workflow call itself is refused in the plan, changes nothing and ends 'Nothing was changed.'", async () => {
     const service = createEngineService();
     const files = {
       "main.nf":
@@ -527,6 +527,40 @@ describe("F-315 engine clipboard statements", () => {
     for (const [path, text] of Object.entries(before))
       expect(await service.readFile(path)).toBe(text);
     expect((await service.history()).undoCount).toBe(0);
+  });
+
+  it("F-315 ADR-0060 AR-23: a statement paste refused after CreateFile and AddInclude ran is discarded: no undo step, every byte restored", async () => {
+    const service = createEngineService();
+    await copiedStatements(service, ["greeting_file"]);
+    // the include can't be written into a script with statements outside its workflow blocks
+    const files = {
+      "main.nf": "nextflow.enable.types = true\n\nworkflow {\n}\n",
+      "sub.nf":
+        "println 'loaded'\n\nworkflow W {\n    take:\n    x\n\n    main:\n    println('w')\n}\n",
+    };
+    const target = await open(service, files);
+    const before = target.snapshot();
+    const where = { path: "sub.nf", workflow: "W" };
+    const plan = ok(await service.planPaste({ target: where }));
+    const r = refusal(
+      await service.paste(
+        { target: where, aliases: plan.aliases, at: null },
+        plan.revision,
+      ),
+    );
+    expect(r.message).toContain("statements outside a workflow block");
+    expect(r.message).toMatch(/^Couldn't paste: .*Nothing was changed\.$/);
+    for (const [path, text] of Object.entries(before))
+      expect(await service.readFile(path)).toBe(text);
+    expect(
+      await service.readFile("modules/local/say_hello/main.nf"),
+    ).toBeNull();
+    expect(await service.history()).toEqual({
+      undo: null,
+      redo: null,
+      undoCount: 0,
+      redoCount: 0,
+    });
   });
 
   it("F-315 ADR-0052: pasted factory, chain and call get positions from `at` plus offsets", async () => {

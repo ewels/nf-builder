@@ -40,6 +40,20 @@ export interface FragmentCallee extends TextSpan {
   readonly declared: string;
 }
 
+/**
+ * A name the statement uses that the source file's scope binds (a function, or a process or workflow read as `P.out`)
+ * and the copy doesn't carry as a node. The target has to bind it to the same definition (ADR 0074).
+ */
+export interface FragmentScoped extends TextSpan {
+  /** Same for every use of one definition: `scoped:<file>#<declared name>`. */
+  readonly key: string;
+  readonly declared: string;
+  /** The project path of the file that declares it. */
+  readonly definition: string;
+  /** The definition sits in the file of the workflow the statement was copied from. */
+  readonly inline: boolean;
+}
+
 /** A replacement made to the text before anything else: an argument fed from outside the copy is removed or `null`. */
 export interface ClearedArgument {
   readonly start: number;
@@ -64,6 +78,9 @@ export interface FragmentStatement {
   readonly writes: readonly TextSpan[];
   readonly reads: readonly FragmentRead[];
   readonly callees: readonly FragmentCallee[];
+  readonly scoped: readonly FragmentScoped[];
+  /** Names bound inside the text (closure parameters, local variables): a renamed variable must not take one. */
+  readonly locals: readonly string[];
   readonly clearedArguments: readonly ClearedArgument[];
   /** `x = ` before a call, when the statement is only that: dropped if nothing in the copy reads `x`. */
   readonly assignment: { readonly start: number; readonly end: number } | null;
@@ -77,6 +94,8 @@ export interface StatementNames {
   readonly callees: ReadonlyMap<string, string>;
   /** The same by the name the source called it by, for reads such as `P.out.x`. */
   readonly calleeReads: ReadonlyMap<string, string>;
+  /** The name each scoped definition has in the target, by `FragmentScoped.key`. */
+  readonly scoped: ReadonlyMap<string, string>;
   readonly dropAssignment: boolean;
 }
 
@@ -245,6 +264,32 @@ export function statementUnits(
     }
     const { reads, writes } = statementVariables(ast);
     const fragmentReads: FragmentRead[] = [];
+    const scoped: FragmentScoped[] = [];
+    const scopedAt = (name: string, range: Range): boolean => {
+      const binding = state.model.lookup(workflow.path, name);
+      if (!binding) return false;
+      let declared = name;
+      let definition = workflow.path;
+      if (binding.kind === "include") {
+        const { target } = binding.include;
+        if (target.kind !== "file" || binding.entry.declaration === null)
+          throw new EditRefusal(
+            "invalid",
+            `${name} can't be copied: it isn't defined in a file of this project.`,
+          );
+        declared = binding.entry.entry.name.name;
+        definition = target.path;
+      }
+      scoped.push({
+        ...rel(range),
+        name,
+        key: `scoped:${definition}#${declared}`,
+        declared,
+        definition,
+        inline: definition === workflow.path,
+      });
+      return true;
+    };
     for (const r of reads) {
       if (cleared.some((c) => within(c, r.range))) continue;
       let cls: ReadClass | null = null;
@@ -252,6 +297,10 @@ export function statementUnits(
       else if (written.has(r.name)) cls = "internal";
       else if (r.name === "params") cls = "params";
       else if (known.has(r.name)) cls = "external";
+      else {
+        scopedAt(r.name, r.range);
+        continue;
+      }
       if (cls === null) continue;
       fragmentReads.push({
         ...rel(r.range),
@@ -260,6 +309,35 @@ export function statementUnits(
         property: r.properties[0] ?? null,
       });
     }
+    // functions and other names called without a receiver
+    const calleeStarts = new Set(callees.map((c) => c.start));
+    walk(ast, (n) => {
+      const c = n as MethodCall;
+      if (
+        c.kind === "MethodCall" &&
+        c.receiver === null &&
+        c.method.kind === "Identifier" &&
+        !calleeStarts.has(c.method.range.start - base) &&
+        !known.has(c.method.name) &&
+        !cleared.some((r) => within(r, c.method.range))
+      )
+        scopedAt(c.method.name, c.method.range);
+      return undefined;
+    });
+    const locals = new Set<string>();
+    walk(ast, (n, parent) => {
+      const a = n as AstNode & {
+        params?: readonly { name: { name: string } }[] | null;
+        targets?: readonly { name: { name: string } }[];
+        variable?: { name: string };
+      };
+      if (a.kind === "Closure")
+        for (const p of a.params ?? []) locals.add(p.name.name);
+      if (a.kind === "VariableDeclaration" && parent !== null)
+        for (const t of a.targets ?? []) locals.add(t.name.name);
+      if (a.kind === "Catch" && a.variable) locals.add(a.variable.name);
+      return undefined;
+    });
     const fragmentWrites = writes.map((w) => ({
       ...rel(w.range),
       name: w.name,
@@ -300,6 +378,8 @@ export function statementUnits(
       writes: fragmentWrites,
       reads: fragmentReads,
       callees,
+      scoped,
+      locals: [...locals],
       clearedArguments: clearedEdits,
       assignment,
     });
@@ -333,6 +413,11 @@ export function statementText(
           : undefined;
     if (to !== undefined && to !== r.name)
       edits.push({ start: r.start, end: r.end, text: to });
+  }
+  for (const c of unit.scoped) {
+    const to = names.scoped.get(c.key);
+    if (to !== undefined && to !== c.name)
+      edits.push({ start: c.start, end: c.end, text: to });
   }
   for (const c of unit.callees) {
     const to = names.callees.get(c.node);

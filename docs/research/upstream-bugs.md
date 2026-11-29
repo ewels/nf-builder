@@ -458,5 +458,5 @@ workflow {
 ```
 
 - **What happens:** `nextflow lint -o json main.nf` (26.10.7) reports the error "Unrecognized parameter `loud`" (line 9) with this block. With an empty `params {}` block it reports nothing, and a run only warns ("Access to undefined parameter").
-- **Expected:** the docs for the typed `params` block (`docs/workflow.mdx`, "Typed parameters") say nothing about undeclared reads; either both cases are errors or neither is.
+- **Expected:** the docs for the typed `params` block (`docs/typed-parameters.mdx`) say nothing about undeclared reads; either both cases are errors or neither is.
 - **nf-builder:** pasting a node that reads `params.x` into a typed project refuses the paste, naming the parameter, when the target's `params` block doesn't declare it (F-315, ADR 0074); a target with an empty block, or none, takes the text as written.

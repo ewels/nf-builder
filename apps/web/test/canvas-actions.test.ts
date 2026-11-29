@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   actionsFor,
   type CanvasActionState,
+  nodeFacts,
 } from "../src/canvas/canvas-actions";
 
 function state(over: Partial<CanvasActionState> = {}): CanvasActionState {
@@ -55,6 +56,30 @@ describe("F-315 canvas actions", () => {
         (a) => a.id === "copy",
       )?.disabled,
     ).toBe("x can't be copied: takes belong to their workflow.");
+  });
+});
+
+describe("F-315 node facts", () => {
+  it("F-315 UX-26: the menu built from real take, emit, params, output and chain nodes disables Copy only on the first four", () => {
+    const base = { inputs: [], outputs: [], guards: [] };
+    const nodes = [
+      { ...base, id: "t", kind: "take", label: "reads", name: "reads" },
+      { ...base, id: "e", kind: "emit", label: "out", name: "out" },
+      { ...base, id: "p", kind: "params", label: "params" },
+      { ...base, id: "o", kind: "output", label: "output" },
+      { ...base, id: "c", kind: "chain", label: ".map", steps: [] },
+    ] as never as Parameters<typeof nodeFacts>[0][];
+    const menu = (id: string) => {
+      const found = nodes.find((n) => n.id === id);
+      return actionsFor(
+        { kind: "node", id },
+        state({ node: () => (found ? nodeFacts(found, false) : undefined) }),
+      ).find((a) => a.id === "copy");
+    };
+    for (const id of ["t", "e", "p", "o"])
+      expect(menu(id)?.disabled, id).toMatch(/can't be copied/);
+    expect(menu("t")?.disabled).toContain("reads");
+    expect(menu("c")?.disabled ?? null).toBeNull();
   });
 });
 

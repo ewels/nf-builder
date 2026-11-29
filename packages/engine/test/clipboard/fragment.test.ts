@@ -314,3 +314,20 @@ describe("F-310 buildFragment", () => {
     expect(f.files).toEqual([]);
   });
 });
+
+describe("F-315 copy refuses calls it can't carry", () => {
+  it("F-315 UX-26: a chain whose statement calls an unresolved include is refused naming the callee, not crashed on", async () => {
+    const state = await stateFor({
+      "main.nf":
+        "include { P } from './missing.nf'\n\nworkflow {\n    ch = channel.of(1)\n    r = P(ch).map { x -> x }\n    r.view()\n}\n",
+    });
+    const chain = projection(state).nodes.find(
+      (n) => n.kind === "chain" && n.label.includes("map"),
+    );
+    const r = refusal(() =>
+      buildFragment(state, request([chain?.id ?? ""]), VERSION),
+    );
+    expect(r.code).toBe("invalid");
+    expect(r.message).toContain("P can't be copied");
+  });
+});

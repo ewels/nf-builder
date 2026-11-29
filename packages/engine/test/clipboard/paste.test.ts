@@ -297,3 +297,102 @@ describe("F-315 planPaste statements", () => {
     ]);
   });
 });
+
+const P_LEGACY =
+  "process P {\n    input:\n    val x\n\n    output:\n    val x, emit: out\n\n    script:\n    'echo'\n}\n";
+
+/** The fragment of the nodes of `files`' main.nf whose id ends in one of `locals`. */
+async function fragmentOf(files: Record<string, string>, locals: string[]) {
+  const state = await stateFor(files);
+  return buildFragment(
+    state,
+    {
+      path: "main.nf",
+      workflow: null,
+      nodes: locals.map((l) => node(state, l).id),
+      positions: {},
+    },
+    VERSION,
+  );
+}
+
+describe("F-315 step 2 planPaste names the copy uses from the source's scope", () => {
+  it("F-315 step 2: a chain reading `P.out` brings the include of P along, and an existing include is reused", async () => {
+    const f = await fragmentOf(
+      {
+        "main.nf":
+          "include { P } from './p.nf'\n\nworkflow {\n    ch = channel.of(1)\n    P(ch)\n    P.out.view()\n}\n",
+        "p.nf": P_LEGACY,
+      },
+      [".view@1"],
+    );
+    expect(f.statements.map((s) => s.text)).toEqual(["P.out.view()"]);
+    const blank = await stateFor(blankFiles());
+    const plan = planPaste(blank, f, entry, false);
+    expect(plan.statements).toEqual(["P.out.view()"]);
+    expect(plan.includes).toEqual([
+      { name: "P", alias: null, source: "./p.nf" },
+    ]);
+    expect(plan.creates.map((c) => c.path)).toEqual(["p.nf"]);
+    // a target that includes P already reuses it, and one that binds P to something else offers P_2
+    const same = await stateFor({
+      "main.nf":
+        "include { P } from './p.nf'\n\nworkflow {\n    ch = channel.of(1)\n    P(ch)\n}\n",
+      "p.nf": P_LEGACY,
+    });
+    const reuse = planPaste(same, f, entry, false);
+    expect(reuse.includes).toEqual([]);
+    expect(reuse.statements).toEqual(["P.out.view()"]);
+  });
+
+  it("F-315 step 2: a `def` of the source's own file is refused in other files, naming it, and passes in its own", async () => {
+    const files = {
+      "main.nf":
+        "def twice(v) {\n    v * 2\n}\n\nworkflow {\n    ch = channel.of(1)\n    y = ch.map { v -> twice(v) }\n    y.view()\n}\n",
+    };
+    const f = await fragmentOf(files, ["ch", "y"]);
+    const blank = await stateFor(blankFiles());
+    const r = refusal(() => planPaste(blank, f, entry, false));
+    expect(r.message).toContain("`twice`");
+    expect(r.message).toMatch(/Nothing was changed\.$/);
+    const own = await stateFor(files);
+    expect(planPaste(own, f, entry, true).statements).toEqual([
+      "ch_2 = channel.of(1)",
+      "y_2 = ch_2.map { v -> twice(v) }",
+    ]);
+  });
+
+  it("F-315 step 2: an included function is included again in the target, its file created", async () => {
+    const f = await fragmentOf(
+      {
+        "main.nf":
+          "include { helper } from './lib.nf'\n\nworkflow {\n    ch = channel.of(helper())\n    ch.view()\n}\n",
+        "lib.nf": "def helper() {\n    1\n}\n",
+      },
+      ["ch"],
+    );
+    const blank = await stateFor(blankFiles());
+    const plan = planPaste(blank, f, entry, false);
+    expect(plan.statements).toEqual(["ch = channel.of(helper())"]);
+    expect(plan.includes).toEqual([
+      { name: "helper", alias: null, source: "./lib.nf" },
+    ]);
+    expect(plan.creates.map((c) => c.path)).toEqual(["lib.nf"]);
+  });
+
+  it("F-315: a closure parameter named like the renamed variable is not taken as the new name", async () => {
+    const f = await fragmentOf(
+      {
+        "main.nf":
+          "workflow {\n    greetings = channel.of(1).map { greetings_2 -> greetings_2 }\n    greetings.view()\n}\n",
+      },
+      ["greetings"],
+    );
+    const target = await stateFor(helloWorld());
+    const plan = planPaste(target, f, entry, false);
+    expect(plan.renames).toEqual([{ from: "greetings", to: "greetings_3" }]);
+    expect(plan.statements[0]).toBe(
+      "greetings_3 = channel.of(1).map { greetings_2 -> greetings_2 }",
+    );
+  });
+});

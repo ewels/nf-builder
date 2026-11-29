@@ -41,7 +41,8 @@ export interface FragmentNode {
   readonly source: string;
   /** The declared name of the process or workflow (not the alias it was called by). */
   readonly callee: string;
-  readonly kind: "process" | "workflow";
+  /** `other`: a function, or a process or workflow a statement only reads (F-315). */
+  readonly kind: "process" | "workflow" | "other";
   /** The project path of the file that declares it. */
   readonly definition: string;
   /** The definition sits in the file of the workflow it was copied from, so there is no file to copy. */
@@ -211,6 +212,9 @@ export function buildFragment(
   const callOf = (node: GraphNode): Omit<FragmentNode, "offset"> => {
     if (node.kind !== "call")
       throw new EditRefusal("internal", "Not a call.", request.path);
+    // a statement brings calls that weren't selected: they must be copyable too
+    const reason = copyReason(node);
+    if (reason !== null) throw invalid(reason);
     const { callee } = node;
     const binding = state.model.lookup(request.path, callee.name);
     const declared =
@@ -224,26 +228,37 @@ export function buildFragment(
     };
   };
   const statementMode = nodes.some((n) => n.kind !== "call");
-  let units: readonly FragmentStatement[] = [];
-  let copied = new Set(ids);
-  let fragmentNodes: Omit<FragmentNode, "offset">[];
-  if (statementMode) {
-    // the statements, whole; the offsets of a node that wasn't selected come from its statement's other nodes
-    units = statementUnits(
-      state,
-      { path: request.path, workflow: request.workflow },
-      copied,
-      (id) => {
-        const p = request.positions[id];
-        return p ? { x: p.x, y: p.y } : null;
-      },
-      (node) => ({ declared: callOf(node).callee }),
-    );
-    copied = new Set(units.flatMap((u) => u.nodes.map((n) => n.source)));
-    fragmentNodes = projection.nodes
-      .filter((n) => copied.has(n.id) && n.kind === "call")
-      .map(callOf);
-  } else fragmentNodes = nodes.map(callOf);
+  // the nodes the copy holds: the selection, or every node of the statements that hold it
+  const copied = new Set(
+    statementMode
+      ? projection.statements
+          .filter((s) => s.nodes.some((id) => ids.includes(id)))
+          .flatMap((s) => s.nodes)
+      : ids,
+  );
+  // offsets from the top-left corner of the nodes that have a position
+  const placed = [...copied].flatMap((id) => request.positions[id] ?? []);
+  const left = Math.min(...placed.map((p) => p.x));
+  const top = Math.min(...placed.map((p) => p.y));
+  const placedOffset = (id: string): Point | null => {
+    const p = request.positions[id];
+    return p ? { x: p.x - left, y: p.y - top } : null;
+  };
+  const offsetOf = (id: string): Point => placedOffset(id) ?? { x: 0, y: 0 };
+  const units: readonly FragmentStatement[] = statementMode
+    ? statementUnits(
+        state,
+        { path: request.path, workflow: request.workflow },
+        new Set(ids),
+        placedOffset,
+        (node) => ({ declared: callOf(node).callee }),
+      )
+    : [];
+  const fragmentNodes: Omit<FragmentNode, "offset">[] = statementMode
+    ? projection.nodes
+        .filter((n) => copied.has(n.id) && n.kind === "call")
+        .map(callOf)
+    : nodes.map(callOf);
   const edges: FragmentEdge[] = projection.edges
     .filter(
       (e) =>
@@ -255,33 +270,17 @@ export function buildFragment(
       from: { node: e.from.node, port: e.from.port },
       to: { node: e.to.node, port: e.to.port },
     }));
-  // offsets from the top-left corner of the nodes that have a position
-  const placed = [...copied].flatMap((id) => request.positions[id] ?? []);
-  const left = Math.min(...placed.map((p) => p.x));
-  const top = Math.min(...placed.map((p) => p.y));
-  const offsetOf = (id: string): Point => {
-    const p = request.positions[id];
-    return p ? { x: p.x - left, y: p.y - top } : { x: 0, y: 0 };
-  };
-  // the offsets the statements hold are positions, or NaN for a statement none of whose nodes has one
-  const toOffsets = (u: FragmentStatement): FragmentStatement => ({
-    ...u,
-    nodes: u.nodes.map((n) => ({
-      ...n,
-      offset: Number.isNaN(n.offset.x)
-        ? { x: 0, y: 0 }
-        : { x: n.offset.x - left, y: n.offset.y - top },
-    })),
-  });
   return {
     languageVersion,
     nodes: fragmentNodes.map((n) => ({ ...n, offset: offsetOf(n.source) })),
     edges,
-    files: collectFiles(
-      state,
-      fragmentNodes.filter((n) => !n.inline).map((n) => n.definition),
-    ),
-    statements: units.map(toOffsets),
+    files: collectFiles(state, [
+      ...fragmentNodes.filter((n) => !n.inline).map((n) => n.definition),
+      ...units.flatMap((u) =>
+        u.scoped.filter((c) => !c.inline).map((c) => c.definition),
+      ),
+    ]),
+    statements: units,
     widened: units
       .filter((u) => u.nodes.some((n) => !ids.includes(n.source)))
       .map((u) => u.binds[0] ?? u.nodes[0]?.label ?? ""),

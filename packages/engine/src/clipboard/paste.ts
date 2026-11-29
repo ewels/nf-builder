@@ -141,7 +141,35 @@ export function planPaste(
   const aliases: PasteAlias[] = [];
   const includes: PlannedInclude[] = [];
   const nodes: PlannedNode[] = [];
-  for (const node of ordered(fragment)) {
+  // F-315: the definitions a statement uses without calling a copied node, planned like the callees
+  const scopedNodes = new Map<string, FragmentNode>();
+  for (const unit of fragment.statements)
+    for (const c of unit.scoped)
+      scopedNodes.set(c.key, {
+        source: c.key,
+        callee: c.declared,
+        kind: "other",
+        definition: c.definition,
+        inline: c.inline,
+        offset: { x: 0, y: 0 },
+      });
+  const lost = [...scopedNodes.values()].filter(
+    (n) =>
+      n.inline &&
+      !(
+        sameProject &&
+        file.path === n.definition &&
+        scope.get(n.callee)?.kind === "declaration"
+      ),
+  );
+  if (lost.length > 0) {
+    const names = lost.map((n) => n.callee);
+    throw invalid(
+      `Couldn't paste: ${listed(names)} ${names.length === 1 ? "isn't" : "aren't"} defined in ${def.name ? `workflow \`${def.name.name}\`` : "the entry workflow"}'s file. ${names.length === 1 ? "It is" : "They are"} defined in the file the nodes were copied from; move ${names.length === 1 ? "it" : "them"} to a module of their own to copy them. Nothing was changed.`,
+      file.path,
+    );
+  }
+  for (const node of [...ordered(fragment), ...scopedNodes.values()]) {
     const { callee, definition } = node;
     if (node.inline) {
       const local = scope.get(callee);
@@ -175,7 +203,7 @@ export function planPaste(
     ].sort((a, b) => Number(b === callee) - Number(a === callee));
     const free = candidates.find(
       (name) =>
-        node.kind === "workflow" ||
+        node.kind !== "process" ||
         (!used.has(name) && !callsAlready(def, name)),
     );
     if (free !== undefined) {
@@ -299,6 +327,8 @@ function planStatements(
       const bound = calleesByNode.get(c.node);
       if (bound !== undefined) calleeReads.set(c.name, bound);
     }
+  for (const unit of fragment.statements)
+    for (const local of unit.locals) taken.add(local);
   const writes = new Map<string, string>();
   const renames: { from: string; to: string }[] = [];
   const dropped = (u: NodeFragment["statements"][number]) =>
@@ -321,6 +351,7 @@ function planStatements(
         writes,
         callees: calleesByNode,
         calleeReads,
+        scoped: calleesByNode,
         dropAssignment: dropped(unit),
       }),
     ),
