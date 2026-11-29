@@ -37,6 +37,8 @@ export function CanvasHost(): JSX.Element {
   const connect = useWorkspace((s) => s.connect);
   const disconnect = useWorkspace((s) => s.disconnect);
   const connectionTargets = useWorkspace((s) => s.connectionTargets);
+  const portDropPlan = useWorkspace((s) => s.portDropPlan);
+  const addPortAndConnect = useWorkspace((s) => s.addPortAndConnect);
   const openCallee = useWorkspace((s) => s.openCallee);
   const setViewport = useWorkspace((s) => s.setViewport);
   const clipboard = useWorkspace((s) => s.clipboard);
@@ -87,6 +89,8 @@ export function CanvasHost(): JSX.Element {
             mismatches={mismatches}
             onConnectionTargets={connectionTargets}
             onConnect={(from, to) => void connect(from, to)}
+            onPortDropPlan={portDropPlan}
+            onPortDrop={(answer) => void addPortAndConnect(answer)}
             onDisconnect={(port) => void disconnect(port)}
             onOpenCallee={(node) => void openCallee(node)}
             onOpenNode={

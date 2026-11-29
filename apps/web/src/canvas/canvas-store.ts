@@ -25,6 +25,7 @@ import {
   type Pasted,
   type PlacementMatch,
   type Point,
+  type PortDropResult,
   type PortRef,
   type Positions,
   type ProjectChange,
@@ -335,6 +336,26 @@ export interface WorkspaceActions {
     from: PortRef,
     session?: number,
   ): Promise<readonly ConnectionTarget[] | null>;
+  /**
+   * What holding the output `from` over the call node `node` of the active workflow would add and connect (F-320,
+   * UX-25): the plan, or the engine's reason there is none. Null when the project or tab moved on, nothing is offered
+   * (read-only, no workflow tab) or the engine failed twice. A plan made at an older revision is still returned: the
+   * drop checks the revision (`addPortAndConnect`).
+   */
+  portDropPlan(
+    from: PortRef,
+    node: string,
+    session?: number,
+  ): Promise<PortDropResult | EngineRefusal | null>;
+  /**
+   * Applies a drop plan's commands as one undo step labelled with its `label`, discarding the add when the connect is
+   * refused; the view keeps the viewport. A refusal, the engine's reason for offering nothing or a refused part,
+   * raises a toast (F-320, AR-23, ADR 0060).
+   */
+  addPortAndConnect(
+    answer: PortDropResult | EngineRefusal,
+    session?: number,
+  ): Promise<ApplyOutcome>;
 }
 
 /** A layout run on the canvas: every node's position, and what to save (`saved`, merged, or replacing the workflow's entries). */
@@ -716,6 +737,21 @@ export function createCanvasStore(
       } finally {
         addsPending--;
       }
+    }
+
+    /** The toast of a drop that added nothing: the engine's reason for offering nothing, or a refused part (F-320). */
+    function dropFailed(
+      message: string,
+      plan?: { readonly offer: string; readonly name: string },
+    ): void {
+      toast({
+        text:
+          plan === undefined
+            ? message
+            : `Couldn't add ${plan.offer} ${plan.name}: ${message} Nothing was changed.`,
+        tone: "error",
+        key: "canvas",
+      });
     }
 
     function clearSelection(): void {
@@ -2185,6 +2221,66 @@ export function createCanvasStore(
         } catch {
           return null;
         }
+      },
+
+      async portDropPlan(from, node, session) {
+        const mine = session ?? get().session;
+        const tab = workflowTab();
+        if (mine !== get().session || tab === undefined || readOnly())
+          return null;
+        // an engine error is tried once more; a plan from an older revision is kept, the drop checks it
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const result = await engine().portDropPlan({
+              path: tab.path,
+              workflow: tab.workflow,
+              from,
+              node,
+            });
+            // another project or tab makes the answer stale
+            if (mine !== get().session || workflowTab()?.id !== tab.id)
+              return null;
+            return result;
+          } catch {
+            // fall through to the second attempt
+          }
+        }
+        return null;
+      },
+
+      addPortAndConnect(answer, session) {
+        const mine = session ?? get().session;
+        if (readOnly())
+          return Promise.resolve(refusal("read-only", READ_ONLY_REFUSAL));
+        if ("ok" in answer) {
+          dropFailed(answer.message);
+          return Promise.resolve(answer);
+        }
+        const plan = answer;
+        addsPending++;
+        return enqueue(async () => {
+          try {
+            if (get().summary?.revision !== plan.revision) {
+              const stale = refusal(
+                "internal",
+                "The project changed while you were dropping.",
+              );
+              dropFailed(stale.message, plan);
+              return stale;
+            }
+            const outcome = await applyGroup(
+              mine,
+              `drop-${mine}-${++adds}`,
+              plan.commands,
+              plan.label,
+            );
+            if (!outcome.ok && outcome.code !== "read-only")
+              dropFailed(outcome.message, plan);
+            return outcome;
+          } finally {
+            addsPending--;
+          }
+        });
       },
     };
   });

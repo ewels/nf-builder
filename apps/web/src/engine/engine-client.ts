@@ -55,6 +55,7 @@ export function connectEngine(
     readFile: (path) => race(remote.readFile(path)),
     listFiles: () => race(remote.listFiles()),
     connectionTargets: (request) => race(remote.connectionTargets(request)),
+    portDropPlan: (request) => race(remote.portDropPlan(request)),
     freshName: (request) => race(remote.freshName(request)),
     paletteAddPlan: (request) => race(remote.paletteAddPlan(request)),
     includeCandidates: (request) => race(remote.includeCandidates(request)),

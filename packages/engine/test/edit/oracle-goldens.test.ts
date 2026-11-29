@@ -7,6 +7,7 @@ import type {
 } from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
 import type { EditState } from "../../src/edit/apply";
+import { portDropPlan } from "../../src/edit/port-drop";
 import { declarationSource } from "../../src/form/declaration-text";
 import { processForm } from "../../src/form/read-process";
 import { type PaletteAddRequest, paletteAddPlan } from "../../src/palette-add";
@@ -945,5 +946,42 @@ describe("F-314 operator inserts golden", () => {
     expect(
       readTree(join(cases, "f314-operator-inserts")).map((f) => f.path),
     ).toEqual(Object.keys(result).sort());
+  });
+});
+
+describe("F-320 oracle goldens", () => {
+  /** The two commands of the drop plan for greeting_file over `to`, the plan made once from the start state. */
+  const drop = (to: string): ((s: EditState) => EditCommand)[] => {
+    let commands: readonly EditCommand[] = [];
+    return [0, 1].map((i) => (s: EditState): EditCommand => {
+      if (i === 0)
+        commands = portDropPlan(s, {
+          ...entry,
+          from: port(s, "greeting_file", "out"),
+          node: node(s, to).id,
+        }).commands;
+      return commands[i] as EditCommand;
+    });
+  };
+  const golden = async (expected: string, result: Record<string, string>) => {
+    for (const [path, text] of Object.entries(result))
+      await expect(text).toMatchFileSnapshot(join(cases, expected, path));
+    expect(readTree(join(cases, expected)).map((f) => f.path)).toEqual(
+      Object.keys(result).sort(),
+    );
+  };
+
+  it("F-320 step 1 UX-25: f320-drop-start plus the drop plan over COUNT equals oracle case f320-drop-input", async () => {
+    await golden(
+      "f320-drop-input",
+      await run("f320-drop-start", drop("COUNT@1")),
+    );
+  });
+
+  it("F-320 step 2 UX-51: f320-drop-start plus the drop plan over TALLY equals oracle case f320-drop-take", async () => {
+    await golden(
+      "f320-drop-take",
+      await run("f320-drop-start", drop("TALLY@1")),
+    );
   });
 });
