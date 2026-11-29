@@ -18,9 +18,16 @@ const form: TypedProcessForm = {
   kind: "typedProcess",
   name: "GREET",
   description: "Says hello.",
-  docTags: null,
+  docKept: [],
   inputs: [
-    { origin: 0, kind: "named", name: "name", type: "String", nullable: false },
+    {
+      origin: 0,
+      kind: "named",
+      name: "name",
+      type: "String",
+      nullable: false,
+      description: "",
+    },
     { origin: 1, kind: "code", text: "record(id: String)" },
   ],
   stage: [{ origin: 0, directive: "stageAs", args: "'x'" }],
@@ -31,6 +38,7 @@ const form: TypedProcessForm = {
       type: "Path",
       mode: "expression",
       value: "file('a.txt')",
+      description: "",
     },
   ],
   topics: [
@@ -191,6 +199,7 @@ describe("F-303 configure form", () => {
       origin: null,
       kind: "named",
       nullable: false,
+      description: "",
     });
     await act(async () => button("Remove input name").click());
     const removed = onChange.mock.calls.at(-1)?.[0](form) as TypedProcessForm;
@@ -198,6 +207,59 @@ describe("F-303 configure form", () => {
     await act(async () => button("Move input name down").click());
     const moved = onChange.mock.calls.at(-1)?.[0](form) as TypedProcessForm;
     expect(moved.inputs.map((r) => r.origin)).toEqual([1, 0]);
+  });
+
+  it("F-311 UX-46: every named input and output row has a one-line Description field, and typing in it updates the draft", async () => {
+    const onChange = vi.fn();
+    await render({ onChange });
+    const draftOf = (): TypedProcessForm =>
+      (
+        onChange.mock.calls.at(-1) as unknown as [
+          (d: TypedProcessForm) => TypedProcessForm,
+        ]
+      )[0](form);
+    const typeInto = async (name: string, value: string) => {
+      const input = host.querySelector(
+        `[data-field="${name}"]`,
+      ) as HTMLInputElement;
+      expect(input.tagName).toBe("INPUT");
+      expect(input.type).toBe("text");
+      await act(async () => {
+        const set = Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )?.set;
+        set?.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    await typeInto("inputs.0.description", "Who to greet");
+    expect(draftOf().inputs[0]).toMatchObject({ description: "Who to greet" });
+    await typeInto("outputs.0.description", "The file");
+    expect(draftOf().outputs[0]).toMatchObject({ description: "The file" });
+    // the record input is a code row: no field
+    expect(
+      host.querySelector('[data-field="inputs.1.description"]'),
+    ).toBeNull();
+    expect(
+      host
+        .querySelector('[data-field="inputs.0.description"]')
+        ?.getAttribute("aria-label"),
+    ).toBe("Input description");
+  });
+
+  it("F-311 LA-50 UX-44: a refusal about a row's description marks that field", async () => {
+    await render({
+      fields: [
+        {
+          field: { section: "inputs", row: 0, part: "description" },
+          message: "A description can't contain */.",
+        },
+      ],
+    });
+    const field = host.querySelector('[data-field="inputs.0.description"]');
+    expect(field?.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(field);
   });
 
   it("F-303 UX-44: a disabled form (while applying) disables its fields and buttons", async () => {
@@ -229,6 +291,7 @@ describe("F-318 configure form value modes", () => {
     expect(last(onChange).outputs[1]).toMatchObject({
       mode: "file",
       value: "",
+      description: "",
     });
     await act(async () => button("Add topic").click());
     expect(last(onChange).topics[1]).toMatchObject({
@@ -300,6 +363,7 @@ describe("F-303 draft problems", () => {
           name: "a",
           type: "String",
           nullable: false,
+          description: "",
         },
         {
           origin: null,
@@ -307,6 +371,7 @@ describe("F-303 draft problems", () => {
           name: "a",
           type: "String",
           nullable: false,
+          description: "",
         },
         {
           origin: null,
@@ -314,11 +379,26 @@ describe("F-303 draft problems", () => {
           name: "",
           type: "String",
           nullable: false,
+          description: "",
         },
       ],
       outputs: [
-        { origin: null, name: "o", type: "", mode: "expression", value: "x" },
-        { origin: null, name: "o", type: "", mode: "expression", value: "y" },
+        {
+          origin: null,
+          name: "o",
+          type: "",
+          mode: "expression",
+          value: "x",
+          description: "",
+        },
+        {
+          origin: null,
+          name: "o",
+          type: "",
+          mode: "expression",
+          value: "y",
+          description: "",
+        },
       ],
       directives: [
         {

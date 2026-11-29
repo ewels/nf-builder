@@ -23,5 +23,9 @@
     "nfLang": "26.10.4",
     "url": "https://github.com/nextflow-io/language-server/releases/download/v26.10.2/language-server-all.jar",
     "sha256": "20326778651c5c5e5f40a570c2275d1f520419941624386a2b1a111f1dfa4b26"
+  },
+  "nfDocs": {
+    "version": "0.4.0",
+    "sha256": "97046e2887a1a2e603e8b4f6a03f484f0652abb6cbe7424aeada8aa89b379541"
   }
 }

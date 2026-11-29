@@ -64,6 +64,7 @@ describe("F-303 call sites", () => {
             name: "c",
             type: "String",
             nullable: true,
+            description: "",
           },
         ],
       }),

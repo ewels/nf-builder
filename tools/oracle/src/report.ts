@@ -44,7 +44,7 @@ export function formatReport(run: OracleRun): string {
       "",
       `## ${r.caseId} ${r.kind}`,
       "",
-      `Command: \`nextflow ${r.command.join(" ")}\``,
+      `Command: \`${r.kind === "docs" ? "nf-docs" : "nextflow"} ${r.command.join(" ")}\``,
     );
     for (const [label, items] of [
       ["Problem", r.problems],

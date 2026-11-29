@@ -3,7 +3,7 @@ nextflow.enable.types = true
 /**
  * Joins two words with a tag.
  *
- * @param left the first word
+ * @param first the first word
  */
 process JOIN {
     storeDir 'cache'

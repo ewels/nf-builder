@@ -64,7 +64,7 @@ describe("F-303 read process", () => {
     const form = processForm(file, declaration, state.catalogue);
     expect(form.name).toBe("ALIGN");
     expect(form.description).toBe("Aligns reads.");
-    expect(form.docTags).toBe("@param reads the reads");
+    expect(form.docKept).toEqual([]);
     expect(form.inputs.slice(0, 2)).toEqual([
       {
         origin: 0,
@@ -72,6 +72,7 @@ describe("F-303 read process", () => {
         name: "reads",
         type: "Path",
         nullable: false,
+        description: "the reads",
       },
       {
         origin: 1,
@@ -79,6 +80,7 @@ describe("F-303 read process", () => {
         name: "index",
         type: "String",
         nullable: true,
+        description: "",
       },
     ]);
     expect(form.stage).toEqual([
@@ -91,6 +93,7 @@ describe("F-303 read process", () => {
         type: "Path",
         mode: "file",
         value: "out.bam",
+        description: "",
       },
       {
         origin: 1,
@@ -98,6 +101,7 @@ describe("F-303 read process", () => {
         type: "String",
         mode: "expression",
         value: "eval('tool --version')",
+        description: "",
       },
     ]);
     expect(form.directives[0]).toEqual({
@@ -139,6 +143,83 @@ describe("F-303 read process", () => {
       known: true,
     });
     expect(form.kept).toEqual(["when: section"]);
+  });
+
+  it("F-311 UX-46 LA-51: each named input and output carries its description from tags or from lists; docKept holds unknown tags, orphan tags and the tags of record and tuple inputs", async () => {
+    const tagged = `nextflow.enable.types = true
+
+/**
+ * Describes things.
+ *
+ * @param name Who to greet,
+ *   by name
+ * @param meta The sample
+ * @param gone Not an input
+ * @since 1.0
+ * @return text The greeting file
+ */
+process TAGGED {
+    input:
+    name: String
+    tuple(meta: Map, reads: Path)
+
+    output:
+    text: Path = file('a.txt')
+    log: Path = file('b.txt')
+
+    script:
+    'x'
+}
+
+/**
+ * Counts.
+ *
+ * Inputs:
+ *   - n: how many
+ * Outputs:
+ *   - count: the count
+ */
+process LISTED {
+    input:
+    n: Integer
+
+    output:
+    count: Path = file('c.txt')
+
+    script:
+    'y'
+}
+`;
+    const state = await createEditState(version, [
+      { path: "t.nf", text: tagged },
+    ]);
+    const file = state.model.file("t.nf")?.source as ScriptSourceFile;
+    const read = (name: string) =>
+      processForm(
+        file,
+        state.model.file("t.nf")?.declarations.get(name)
+          ?.declaration as TypedProcess,
+        state.catalogue,
+      );
+    const a = read("TAGGED");
+    expect(a.description).toBe("Describes things.");
+    expect(a.inputs[0]).toMatchObject({
+      name: "name",
+      description: "Who to greet, by name",
+    });
+    expect(a.outputs.map((o) => o.description)).toEqual([
+      "The greeting file",
+      "",
+    ]);
+    expect(a.docKept).toEqual([
+      "@param meta The sample",
+      "@param gone Not an input",
+      "@since 1.0",
+    ]);
+    const b = read("LISTED");
+    expect(b.inputs[0]).toMatchObject({ description: "how many" });
+    expect(b.outputs[0]).toMatchObject({ description: "the count" });
+    expect(b.docKept).toEqual([]);
   });
 
   it("F-303 step 3 UX-41 LA-34: directive choices are every non-deprecated catalogue directive; storeDir isn't one", async () => {

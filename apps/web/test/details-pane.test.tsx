@@ -135,6 +135,10 @@ const details: NodeDetails = {
     path: "modules/local/trim/main.nf",
     line: 12,
     description: "Trims each name.",
+    ports: {
+      inputs: { names: "The names to trim" },
+      outputs: { out: "The trimmed names" },
+    },
     directives: [
       { name: "tag", value: "name" },
       { name: "cpus", value: "2" },
@@ -193,6 +197,28 @@ describe("F-206 details pane", () => {
     expect(out).toContain("Showing the first lines only");
   });
 
+  it("F-311 UX-46: a port's description is shown next to the port, in its own element, and ports without one have none", () => {
+    const shown = html(ready);
+    expect(shown).toContain(
+      '<p class="details-port-description">The names to trim</p>',
+    );
+    expect(shown).toContain(
+      '<p class="details-port-description">The trimmed names</p>',
+    );
+    expect(shown.match(/details-port-description/g)).toHaveLength(2);
+    const none = html({
+      ...ready,
+      details: {
+        ...details,
+        declaration: {
+          ...details.declaration,
+          ports: { inputs: {}, outputs: {} },
+        },
+      },
+    });
+    expect(none).not.toContain("details-port-description");
+  });
+
   it('F-206 UX-30: sections with nothing to show are omitted; "Loading details…" until the worker answers', () => {
     const loading = html({ status: "loading", node: view.id });
     expect(loading).toContain("Loading details…");
@@ -206,6 +232,7 @@ describe("F-206 details pane", () => {
         declaration: {
           ...details.declaration,
           description: null,
+          ports: { inputs: {}, outputs: {} },
           directives: [],
           topics: [],
           preview: null,

@@ -134,6 +134,7 @@ function fake(
                 path: null,
                 line: null,
                 description: null,
+                ports: { inputs: {}, outputs: {} },
                 directives: [],
                 topics: [],
                 operators: [],

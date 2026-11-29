@@ -27,6 +27,13 @@ export const FORM_PROCESS = "__NF_BUILDER_FORM__";
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
+/** A row without its description: that lives in the doc comment, so editing it doesn't change the row's code (ADR 0072). */
+const code = (row: unknown): unknown => {
+  if (typeof row !== "object" || row === null) return row;
+  const { description: _description, ...rest } = row as Record<string, unknown>;
+  return rest;
+};
+
 /** Which rows of each list changed against the original form, by row index; and whether the script and stub did. */
 export interface RowChanges {
   readonly rows: Readonly<Record<ListSection, readonly boolean[]>>;
@@ -57,7 +64,7 @@ export function rowChanges(
         const before = (
           original[section] as readonly { origin: number | null }[]
         ).find((r) => r.origin === row.origin);
-        return !same(row, before);
+        return !same(code(row), code(before));
       }),
     ]),
   ) as unknown as RowChanges["rows"];
