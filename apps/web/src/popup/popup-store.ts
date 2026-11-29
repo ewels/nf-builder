@@ -6,6 +6,7 @@ import {
   type FieldProblem,
   type FormAddress,
   type FormChoices,
+  type FormField,
   formChanged,
   isIdentifier,
   legacyDeclared,
@@ -33,6 +34,8 @@ export interface PopupRequest {
   readonly opener: HTMLElement | null;
   /** The tab to open on; Configure when absent (F-304). */
   readonly section?: Section;
+  /** The Configure field to focus once the popup shows (F-312). */
+  readonly focus?: FormField;
 }
 
 export type Section = "configure" | "code";
@@ -68,6 +71,8 @@ interface Opened {
   readonly revision: number;
   readonly original: DeclarationForm;
   readonly section: Section;
+  /** The Configure field to focus on opening; null for none (F-312). */
+  readonly focus: FormField | null;
   readonly code: CodeDraft;
   /** The file span of the declaration, for Show whole file. */
   readonly span: { readonly start: number; readonly end: number };
@@ -459,6 +464,7 @@ export function createPopupStore(deps: {
           draft: result.form,
           choices: result.choices,
           section: request.section ?? "configure",
+          focus: request.focus ?? null,
           span: result.span,
           discarding: false,
           code: {

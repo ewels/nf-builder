@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pipeline parameters",
+  "type": "object",
+  "properties": {
+    "input": {
+      "type": "string",
+      "default": "a"
+    },
+    "outdir": {
+      "type": "string",
+      "default": "results",
+      "description": "Where the results go."
+    }
+  }
+}

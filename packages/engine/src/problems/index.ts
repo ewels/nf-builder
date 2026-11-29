@@ -1,4 +1,9 @@
 export {
+  type DocumentationTarget,
+  documentationTarget,
+  documentationTargets,
+} from "./doc-target";
+export {
   problemCounts,
   problemKey,
   problemSections,

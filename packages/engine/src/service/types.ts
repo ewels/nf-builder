@@ -47,6 +47,7 @@ import type {
 } from "../palette-add";
 import type { PluginScopes } from "../plugins/config-scopes";
 import type { DeclaredPlugin } from "../plugins/declared";
+import type { DocumentationTarget } from "../problems/doc-target";
 import type { ProjectReport } from "../report/report";
 import type { TemplateList } from "../templates";
 
@@ -243,6 +244,8 @@ export interface DiagnosticsResult {
   readonly registry: readonly RegistryFolder[];
   /** The plugin scopes the lints used (`EngineApi.setPluginScopes`); the page pulls again when it changes (F-505). */
   readonly pluginsKey: string;
+  /** Where each diagnostic with an action goes, by `problemKey`: the page words the action from it (F-312, ADR 0079). */
+  readonly documentation: Readonly<Record<string, DocumentationTarget>>;
 }
 
 /** The Configure form of a node's declaration, read at `revision` (F-303, UX-41). */

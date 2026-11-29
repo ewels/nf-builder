@@ -103,6 +103,7 @@ import {
   pluginsKey,
 } from "../plugins/config-scopes";
 import { declaredPlugins } from "../plugins/declared";
+import { documentationTargets } from "../problems/doc-target";
 import { createProjector, type Projector } from "../projection/project";
 import { type ProjectReport, projectReport } from "../report/report";
 import { createSourceFile } from "../source/source-file";
@@ -361,6 +362,7 @@ export function createEngineService(
         projector: projectorOf(open),
         catalogue: open.catalogue,
         lints: open.lints,
+        registry: registryOf(open),
       });
     return open.diagnoser;
   };
@@ -1045,11 +1047,13 @@ export function createEngineService(
 
     diagnostics: () =>
       guarded((open): DiagnosticsResult => {
+        const diagnostics = diagnoserOf(open).all();
         return {
           revision,
-          diagnostics: diagnoserOf(open).all(),
+          diagnostics,
           registry: registryOf(open),
           pluginsKey: pluginsKey(pluginScopes),
+          documentation: documentationTargets(diagnostics, open.state.model),
         };
       }),
 

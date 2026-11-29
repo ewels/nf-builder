@@ -1,6 +1,7 @@
 import {
   type ApplyOutcome,
   type Diagnostic,
+  type DocumentationTarget,
   EMPTY_HISTORY,
   type EngineApi,
   type EngineRefusal,
@@ -12,6 +13,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { createCanvasStore } from "../src/canvas/canvas-store";
+import type { PopupRequest } from "../src/popup/popup-store";
 import { createProblemsStore } from "../src/problems/problems-store";
 
 const range = {
@@ -81,6 +83,7 @@ function fake(
     workflows?: WorkflowRef[];
     nodes?: unknown[];
     registry?: { path: string; module: string }[];
+    documentation?: Record<string, DocumentationTarget>;
   } = {},
 ) {
   const calls: string[] = [];
@@ -112,6 +115,7 @@ function fake(
         revision: at,
         diagnostics: list,
         registry: options.registry ?? [],
+        documentation: options.documentation ?? {},
       };
     },
     applyFix: async (...args: unknown[]) => {
@@ -128,7 +132,10 @@ function fake(
 }
 
 function setup(
-  options: Parameters<typeof fake>[0] & { readOnly?: () => boolean } = {},
+  options: Parameters<typeof fake>[0] & {
+    readOnly?: () => boolean;
+    openPopup?: (request: PopupRequest) => Promise<void>;
+  } = {},
 ) {
   const { engine, calls } = fake(options);
   const workspace = createCanvasStore(() => engine);
@@ -142,6 +149,9 @@ function setup(
     pluginsKey: plugins,
     schedule: (fn) => queue.push(fn),
     ...(options.readOnly === undefined ? {} : { readOnly: options.readOnly }),
+    ...(options.openPopup === undefined
+      ? {}
+      : { openPopup: options.openPopup }),
   });
   /** Runs what was scheduled, then lets the pulls settle. */
   const settle = async () => {
@@ -459,5 +469,51 @@ describe("problems store", () => {
     await problems.getState().goTo(suggestion);
     s = workspace.getState();
     expect(s.tabs.find((t) => t.id === s.activeTab)?.mode).toBe("split");
+  });
+
+  it("F-312 F-316 LA-54: describe opens the popup of the declaration, addressed by name, on the field", async () => {
+    const field = { section: "takes", row: 1, part: "description" } as const;
+    const requests: PopupRequest[] = [];
+    const d: Diagnostic = {
+      ...suggestion,
+      open: { path: "lib.nf", declaration: "LIB", field },
+    };
+    const at = { kind: "declaration", path: "lib.nf", name: "LIB" } as const;
+    const { problems } = await shown({
+      diagnose: () => [d],
+      documentation: { [problemKey(d)]: { kind: "popup", at, field } },
+      openPopup: async (request) => void requests.push(request),
+    });
+    await problems.getState().describe(d);
+    expect(requests).toMatchObject([{ at, focus: field }]);
+  });
+
+  it("F-312 LA-54: describe shows the code for a code target, and does nothing in read-only or without an action", async () => {
+    const field = { section: "description", row: null, part: null } as const;
+    const requests: PopupRequest[] = [];
+    let readOnly = false;
+    const d: Diagnostic = {
+      ...suggestion,
+      open: { path: "main.nf", declaration: "", field },
+    };
+    const { workspace, problems } = await shown({
+      diagnose: () => [d],
+      documentation: {
+        [problemKey(d)]: { kind: "code", path: "main.nf", range: d.range },
+      },
+      readOnly: () => readOnly,
+      openPopup: async (request) => void requests.push(request),
+    });
+    await problems.getState().describe(suggestion);
+    readOnly = true;
+    await problems.getState().describe(d);
+    expect(workspace.getState().reveal).toBeNull();
+    readOnly = false;
+    await problems.getState().describe(d);
+    expect(workspace.getState().reveal).toMatchObject({
+      path: "main.nf",
+      start: d.range.start,
+    });
+    expect(requests).toEqual([]);
   });
 });

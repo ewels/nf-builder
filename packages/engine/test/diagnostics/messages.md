@@ -145,3 +145,22 @@
 ## multiple-channels
 
 - Process `pair` was called with multiple channel arguments which can lead to non-deterministic behavior -- make sure that at most one argument is a channel and that all other arguments are dataflow values
+
+## undocumented-process
+
+- Process `hello` has no doc comment -- write a description of what it does
+
+## undocumented-workflow
+
+- The entry workflow has no doc comment -- write a description of what it does
+- Workflow `greet` has no doc comment -- write a description of what it does
+
+## undocumented-port
+
+- Input `title` of process `hello` has no description -- add `@param title <description>` to its doc comment
+- Output `text` of process `hello` has no description -- add `@return text <description>` to its doc comment
+- Take `name` of workflow `greet` has no description -- add `@param name <description>` to its doc comment
+
+## undocumented-param
+
+- Parameter `input` has no description in nextflow_schema.json -- add one to its entry there

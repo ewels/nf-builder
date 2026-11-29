@@ -16,6 +16,12 @@ import {
   implicitIt,
 } from "./deprecated.ts";
 import {
+  undocumentedParam,
+  undocumentedPort,
+  undocumentedProcess,
+  undocumentedWorkflow,
+} from "./docs.ts";
+import {
   legacyParams,
   legacyProcess,
   legacyWorkflow,
@@ -71,6 +77,10 @@ export const lints: PackLints = {
     typeMismatch,
     multipleChannels,
     tupleArity,
+    undocumentedProcess,
+    undocumentedWorkflow,
+    undocumentedPort,
+    undocumentedParam,
   ],
   advise,
   connection,

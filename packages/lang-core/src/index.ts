@@ -88,7 +88,12 @@ export type {
   ValueMode,
   WorkflowForm,
 } from "./declaration-form.ts";
-export type { Diagnostic, DiagnosticSeverity, QuickFix } from "./diagnostic.ts";
+export type {
+  DescribeAction,
+  Diagnostic,
+  DiagnosticSeverity,
+  QuickFix,
+} from "./diagnostic.ts";
 export {
   type DocContent,
   type DocEntry,
@@ -168,6 +173,7 @@ export type {
   LintFix,
   LintInclude,
   LintRule,
+  LintSchema,
   PackLints,
 } from "./lint.ts";
 export type {

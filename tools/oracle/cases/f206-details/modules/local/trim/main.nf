@@ -9,7 +9,7 @@ nextflow.enable.types = true
  *
  * @param name the name to trim
  * @param greeting the greeting to prepend
- * @return the trimmed greeting
+ * @return line the trimmed greeting
  */
 process TRIM {
     tag "${name}"
