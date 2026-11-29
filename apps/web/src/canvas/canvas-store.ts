@@ -22,6 +22,7 @@ import {
   type PasteAlias,
   type Pasted,
   type Point,
+  type PortDropResult,
   type PortRef,
   type Positions,
   type ProjectChange,
@@ -323,7 +324,30 @@ export interface WorkspaceActions {
     from: PortRef,
     session?: number,
   ): Promise<readonly ConnectionTarget[] | null>;
+  /**
+   * What holding the output `from` over the call node `node` of the active workflow would add and connect (F-320,
+   * UX-25): the plan, or the engine's reason there is none. Null when the project, tab or revision moved on, or nothing
+   * is offered (read-only, no workflow tab).
+   */
+  portDropPlan(
+    from: PortRef,
+    node: string,
+    session?: number,
+  ): Promise<PortDropOffer | null>;
+  /**
+   * Applies a drop plan's commands as one undo step labelled with its `label`, discarding the add when the connect is
+   * refused; the view keeps the viewport. A refusal raises a toast (F-320, AR-23, ADR 0060).
+   */
+  addPortAndConnect(
+    plan: PortDropResult,
+    session?: number,
+  ): Promise<ApplyOutcome>;
 }
+
+/** The answer to holding an output over a node: what a drop would do, or why the node takes nothing (F-320). */
+export type PortDropOffer =
+  | { readonly ok: true; readonly plan: PortDropResult }
+  | { readonly ok: false; readonly message: string };
 
 /** A layout run on the canvas: every node's position, and what to save (`saved`, merged, or replacing the workflow's entries). */
 export interface Placement {
@@ -2055,6 +2079,67 @@ export function createCanvasStore(
         } catch {
           return null;
         }
+      },
+
+      async portDropPlan(from, node, session) {
+        const mine = session ?? get().session;
+        const tab = workflowTab();
+        if (mine !== get().session || tab === undefined || readOnly())
+          return null;
+        try {
+          const result = await engine().portDropPlan({
+            path: tab.path,
+            workflow: tab.workflow,
+            from,
+            node,
+          });
+          // a newer revision or project, or another tab, makes the answer stale
+          if (mine !== get().session || workflowTab()?.id !== tab.id)
+            return null;
+          if ("ok" in result) return { ok: false, message: result.message };
+          if (result.revision !== get().summary?.revision) return null;
+          return { ok: true, plan: result };
+        } catch {
+          return null;
+        }
+      },
+
+      addPortAndConnect(plan, session) {
+        const mine = session ?? get().session;
+        if (readOnly())
+          return Promise.resolve(refusal("read-only", READ_ONLY_REFUSAL));
+        addsPending++;
+        return enqueue(async () => {
+          try {
+            if (get().summary?.revision !== plan.revision) {
+              const stale = refusal(
+                "internal",
+                "The project changed while you were dropping.",
+              );
+              toast({
+                text: `Couldn't add ${plan.offer} ${plan.name}: ${stale.message} Nothing was changed.`,
+                tone: "error",
+                key: "canvas",
+              });
+              return stale;
+            }
+            const outcome = await applyGroup(
+              mine,
+              `drop-${mine}-${++adds}`,
+              plan.commands,
+              plan.label,
+            );
+            if (!outcome.ok && outcome.code !== "read-only")
+              toast({
+                text: `Couldn't add ${plan.offer} ${plan.name}: ${outcome.message} Nothing was changed.`,
+                tone: "error",
+                key: "canvas",
+              });
+            return outcome;
+          } finally {
+            addsPending--;
+          }
+        });
       },
     };
   });

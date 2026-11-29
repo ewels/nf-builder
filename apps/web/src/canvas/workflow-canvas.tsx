@@ -2,6 +2,7 @@
 import {
   type ConnectionTarget,
   canvasView,
+  type PortDropResult,
   type PortRef,
   type Positions,
   type Projection,
@@ -19,6 +20,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   SelectionMode,
+  useConnection,
   useNodesInitialized,
   useNodesState,
   useReactFlow,
@@ -48,7 +50,7 @@ import {
   nodeFacts,
 } from "./canvas-actions";
 import { NODE_TYPES } from "./canvas-nodes";
-import type { Placement, TabViewport } from "./canvas-store";
+import type { Placement, PortDropOffer, TabViewport } from "./canvas-store";
 import {
   ConnectTargetsContext,
   portRefOfHandle,
@@ -63,7 +65,9 @@ import {
   toFlowEdges,
   toFlowNodes,
 } from "./flow-elements";
+import { nodeAt } from "./node-at";
 import { openNode, opensPopup } from "./node-keys";
+import { useDropDwell } from "./use-drop-dwell";
 import { useRefitOnResize } from "./use-refit-on-resize";
 import { registerViewport, sameStructure } from "./viewport";
 
@@ -166,6 +170,15 @@ interface WorkflowCanvasProps {
   ) => Promise<readonly ConnectionTarget[] | null>;
   /** An output port was dropped on an input port (F-302, UX-25). */
   readonly onConnect: (from: PortRef, to: PortRef) => void;
+  /** What an output held over a call node would add and connect; null when nothing is offered (F-320, UX-25). */
+  readonly onPortDropPlan: (
+    from: PortRef,
+    node: string,
+  ) => Promise<PortDropOffer | null>;
+  /** An output was dropped on a node whose offer was shown: add the input or take and connect (F-320). */
+  readonly onPortDrop: (plan: PortDropResult) => void;
+  /** An output was dropped on a node that offers nothing: say why (F-320). */
+  readonly onPortDropRefused: (message: string) => void;
   /** The selected or focused edge's target port is disconnected (F-302, UX-70). */
   readonly onDisconnect: (port: PortRef) => void;
   /** A workflow call was double-clicked, or Enter was pressed on it once selected: open its canvas tab; also read-only (F-307, UX-50). */
@@ -207,6 +220,9 @@ function CanvasInner({
   mismatches,
   onConnectionTargets,
   onConnect,
+  onPortDropPlan,
+  onPortDrop,
+  onPortDropRefused,
   onDisconnect,
   onOpenCallee,
   onOpenNode,
@@ -348,21 +364,57 @@ function CanvasInner({
   // while an output port is dragged: the engine's status for every input port. Until it answers, every target looks normal
   const [targets, setTargets] = useState<TargetStatusMap | null>(null);
   const dragging = useRef(0);
+  // the output being dragged, the node under the pointer, and the offer shown after the pointer rests there (F-320)
+  const [dragFrom, setDragFrom] = useState<PortRef | null>(null);
+  const [overNode, setOverNode] = useState<string | null>(null);
+  const nearHandle = useConnection((c) => c.inProgress && c.toHandle !== null);
+  const held = useDropDwell(dragFrom !== null && !nearHandle ? overNode : null);
+  const [offer, setOffer] = useState<{
+    node: string;
+    answer: PortDropOffer;
+    x: number;
+    y: number;
+  } | null>(null);
+  const offerNow = useRef(offer);
+  offerNow.current = offer;
+  const clientPointer = useRef({ x: 0, y: 0 });
+  useEffect(() => {
+    if (held === null || dragFrom === null) {
+      setOffer(null);
+      return;
+    }
+    let cancelled = false;
+    void onPortDropPlan(dragFrom, held).then((answer) => {
+      if (!cancelled && answer !== null)
+        setOffer({ node: held, answer, ...clientPointer.current });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [held, dragFrom, onPortDropPlan]);
   const onConnectStart: OnConnectStart = (_event, params) => {
     const from =
       params.handleType === "source" && params.nodeId !== null
         ? portRefOfHandle(params.nodeId, params.handleId)
         : null;
     const mine = ++dragging.current;
+    setDragFrom(from);
     if (from === null) return;
     void onConnectionTargets(from).then((answer) => {
       if (mine === dragging.current && answer !== null)
         setTargets(targetStatusMap(answer));
     });
   };
-  const endDrag = () => {
+  const endDrag = (state: { readonly toHandle: unknown }) => {
+    // an offer that was showing when the pointer was released away from every handle is taken (F-320)
+    const shown = offerNow.current;
     dragging.current++;
     setTargets(null);
+    setDragFrom(null);
+    setOverNode(null);
+    if (shown === null || state.toHandle !== null) return;
+    if (shown.answer.ok) onPortDrop(shown.answer.plan);
+    else onPortDropRefused(shown.answer.message);
   };
   // a target the dry run refused can't take the drop; mismatched ones can (LA-29)
   const isValidConnection = (c: {
@@ -483,6 +535,19 @@ function CanvasInner({
       y: event.clientY,
     });
   };
+  // the offer of a drop on a node takes the tooltip's place while it is shown (F-320, UX-25)
+  const shownTooltip =
+    offer !== null && dragFrom !== null
+      ? {
+          text: !offer.answer.ok
+            ? offer.answer.message
+            : offer.answer.plan.offer === "take"
+              ? "Drop to add take and connect"
+              : "Drop to add input and connect",
+          x: offer.x,
+          y: offer.y,
+        }
+      : tooltip;
   const initialized = useNodesInitialized();
   const {
     fitView,
@@ -679,6 +744,10 @@ function CanvasInner({
           x: event.clientX,
           y: event.clientY,
         });
+        if (dragFrom === null) return;
+        clientPointer.current = { x: event.clientX, y: event.clientY };
+        const over = nodeAt(pointer.current, nodes)?.id ?? null;
+        setOverNode(over === dragFrom.node ? null : over);
       }}
       onPointerLeave={() => {
         pointer.current = null;
@@ -715,7 +784,7 @@ function CanvasInner({
           isValidConnection={isValidConnection}
           onConnectStart={onConnectStart}
           onConnect={connected}
-          onConnectEnd={endDrag}
+          onConnectEnd={(_event, state) => endDrag(state)}
           multiSelectionKeyCode={MULTI_SELECT_KEYS}
           selectionKeyCode="Shift"
           selectionMode={SelectionMode.Partial}
@@ -830,13 +899,13 @@ function CanvasInner({
           onClose={() => setMenu(null)}
         />
       )}
-      {tooltip === null ? null : (
+      {shownTooltip === null ? null : (
         <div
           role="tooltip"
           className="edge-tooltip"
-          style={{ left: tooltip.x + 12, top: tooltip.y + 12 }}
+          style={{ left: shownTooltip.x + 12, top: shownTooltip.y + 12 }}
         >
-          {tooltip.text}
+          {shownTooltip.text}
         </div>
       )}
     </div>
