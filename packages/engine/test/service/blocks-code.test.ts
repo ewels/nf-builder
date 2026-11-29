@@ -205,6 +205,42 @@ describe("F-305 the Code tab for params, outputs, chains and factories", () => {
     );
   });
 
+  it("F-305 UX-44: declarationText renders an outputs form edit, a removed row and the empty block", async () => {
+    const { service } = await opened();
+    const at = { kind: "outputs", path: "main.nf" } as const;
+    const read = must(await service.formAt(at));
+    const form = read.form as OutputsForm;
+    const edited = must(
+      await service.declarationText({
+        at,
+        base: null,
+        form: {
+          ...form,
+          outputs: form.outputs.map((o) => ({
+            ...o,
+            name: "hello_file",
+            path: "hello",
+          })),
+        },
+      }),
+    );
+    expect(edited.text).toBe(
+      "output {\n    hello_file: Channel<String> {\n        path 'hello'\n    }\n}",
+    );
+    expect(
+      must(await service.declarationText({ at, base: null, form })).text,
+    ).toBe(read.text);
+    expect(
+      must(
+        await service.declarationText({
+          at,
+          base: null,
+          form: { ...form, outputs: [] },
+        }),
+      ).text,
+    ).toBe("output {\n}");
+  });
+
   it("F-305 UX-43: formatDeclaration prints a statement and a block as nextflow lint -format does", async () => {
     const { service, projection } = await opened();
     const at = {

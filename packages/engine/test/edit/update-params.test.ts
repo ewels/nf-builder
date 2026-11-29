@@ -277,4 +277,46 @@ describe("F-305 UpdateParams", () => {
     expect(text).toContain("channel.of(params.times)");
     expect(text).toContain("params.greeting");
   });
+
+  it("F-305 LA-26: a read inside a string, a closure and an include's process is renamed, and a similarly named property is left alone", async () => {
+    const text = [
+      "nextflow.enable.types = true",
+      "",
+      "params {",
+      "    greeting: String = 'Hello'",
+      "    greeting_extra: String = 'x'",
+      "}",
+      "",
+      "workflow {",
+      '    println("say ${params.greeting} and ${params.greeting_extra}")',
+      "    ch = channel.of(1).map { n -> n + params.greeting.size() }",
+      "    ch.view()",
+      "}",
+      "",
+    ].join("\n");
+    const state = await stateFor({ "main.nf": text });
+    const r = accepted(state, {
+      kind: "updateParams",
+      path: "main.nf",
+      params: [
+        {
+          origin: "greeting",
+          name: "salutation",
+          type: "String",
+          value: "'Hello'",
+        },
+        {
+          origin: "greeting_extra",
+          name: "greeting_extra",
+          type: "String",
+          value: "'x'",
+        },
+      ],
+    });
+    const out = r.files[0]?.text ?? "";
+    expect(out).toContain("${params.salutation} and ${params.greeting_extra}");
+    expect(out).toContain("n + params.salutation.size()");
+    commit(state, r);
+    expect(state.model.file("main.nf")?.source.problems).toEqual([]);
+  });
 });

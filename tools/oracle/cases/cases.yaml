@@ -918,6 +918,32 @@ cases:
       - https://docs.seqera.io/nextflow/reference/operator
     lint: { expect: ok, clean: true }
     run: { expect: ok }
+  # F-305: the Configure forms for the params block, the output block, operator chains and channel factories. The goldens in
+  # oracle-goldens.test.ts write f305-forms and f305-output-removed from f305-forms-start. nextflow_schema.json keeps naming
+  # the renamed param: lint does not look at it (ADR 0084, F-602 syncs it).
+  - id: f305-forms-start
+    about: The Hello world tree with a params block (greeting, suffix), a factory with a graph and a literal argument, a map chain, SAY_HELLO fed by the chain and one published output; the start of the form edits.
+    spec: [F-305, UX-41, LA-24, LA-25, LA-26]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-outputs.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f305-forms
+    about: "f305-forms-start after one edit of each kind: param greeting renamed salutation (its read follows), suffix defaulted to '!' and times added; the output renamed salutation_file with the path salutations (its publish entry follows); the map closure reading params.suffix; the factory with Salut and a new Hola. Lint is clean."
+    spec: [F-305, UX-41, LA-24, LA-25, LA-26, AR-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-outputs.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f305-output-removed
+    about: f305-forms with the last output removed, which removes the output block and the publish section together; the channel variable is then unused, so lint warns.
+    spec: [F-305, LA-26, LA-40, AR-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-outputs.mdx
+    lint: { expect: ok }
+    run: { expect: ok }
   # F-306: the Configure tab for legacy processes. The goldens in oracle-goldens.test.ts write the three result trees from
   # f306-start. Qualifier and option syntax is from the legacy inputs and outputs reference.
   - id: f306-start

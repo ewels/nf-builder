@@ -1,8 +1,14 @@
 import { join } from "node:path";
 import type {
+  ChainForm,
+  DeclarationForm,
   EditCommand,
+  FactoryForm,
+  FormAddress,
   LegacyProcess,
   LegacyProcessForm,
+  OutputsForm,
+  ParamsForm,
   ScriptSourceFile,
   TypedProcess,
   TypedProcessForm,
@@ -13,6 +19,8 @@ import { describe, expect, it } from "vitest";
 import type { EditState } from "../../src/edit/apply";
 import { portDropPlan } from "../../src/edit/port-drop";
 import { declarationSource } from "../../src/form/declaration-text";
+import { formCommand } from "../../src/form/form-command";
+import { formAt } from "../../src/form/read-form";
 import { legacyProcessForm } from "../../src/form/read-legacy";
 import { processForm } from "../../src/form/read-process";
 import { workflowForm } from "../../src/form/read-workflow";
@@ -1293,6 +1301,103 @@ describe("F-306 oracle goldens", () => {
               ? { ...o, emit: "counts" }
               : o,
           ),
+        })),
+      ]),
+    );
+  });
+});
+
+describe("F-305 oracle goldens", () => {
+  const golden = async (expected: string, result: Record<string, string>) => {
+    for (const [path, text] of Object.entries(result))
+      await expect(text).toMatchFileSnapshot(join(cases, expected, path));
+    expect(readTree(join(cases, expected)).map((f) => f.path)).toEqual(
+      Object.keys(result).sort(),
+    );
+  };
+  /** The command the popup would send for the form at `at`, changed by `change`. */
+  const edit =
+    <F extends DeclarationForm>(
+      at: FormAddress | ((s: EditState) => FormAddress),
+      change: (form: F) => F,
+    ) =>
+    (s: EditState): EditCommand => {
+      const where = typeof at === "function" ? at(s) : at;
+      const read = formAt(s, where);
+      if (!("form" in read)) throw new Error(read.message);
+      const command = formCommand(where, change(read.form as F));
+      if (command === null) throw new Error("no command");
+      return command;
+    };
+  const statement = (local: string) => (s: EditState) =>
+    ({
+      kind: "statement",
+      target: entry,
+      node: node(s, local).id,
+    }) as const;
+
+  const FORMS: ((state: EditState) => EditCommand)[] = [
+    // the params block: a rename (the reads follow), a changed default and a new param
+    edit<ParamsForm>({ kind: "params", path: "main.nf" }, (f) => ({
+      ...f,
+      params: [
+        ...f.params.map((p) =>
+          p.name === "greeting"
+            ? { ...p, name: "salutation" }
+            : p.name === "suffix"
+              ? { ...p, value: "!" }
+              : p,
+        ),
+        {
+          origin: null,
+          name: "times",
+          type: "Integer",
+          mode: "expression" as const,
+          value: "2",
+        },
+      ],
+    })),
+    // the output block: a rename (the publish entry follows) and a new path
+    edit<OutputsForm>({ kind: "outputs", path: "main.nf" }, (f) => ({
+      ...f,
+      outputs: f.outputs.map((o) => ({
+        ...o,
+        name: "salutation_file",
+        path: "salutations",
+      })),
+    })),
+    // the chain's closure
+    edit<ChainForm>(statement("shouted"), (f) => ({
+      ...f,
+      steps: f.steps.map((step) =>
+        step.kind === "step"
+          ? { ...step, closure: "g -> g.toUpperCase() + params.suffix" }
+          : step,
+      ),
+    })),
+    // the factory: a literal changed and one added
+    edit<FactoryForm>(statement("greetings"), (f) => ({
+      ...f,
+      args: [
+        ...f.args.map((a) =>
+          a.mode === "string" ? { ...a, value: "Salut" } : a,
+        ),
+        { origin: null, name: "", mode: "string" as const, value: "Hola" },
+      ],
+    })),
+  ];
+
+  it("F-305 step 1 UX-41 LA-24 LA-25 LA-26: f305-forms-start plus one edit of each kind (params, output, chain, factory) equals oracle case f305-forms", async () => {
+    await golden("f305-forms", await run("f305-forms-start", FORMS));
+  });
+
+  it("F-305 step 1 LA-26: f305-forms plus removing the last output equals oracle case f305-output-removed (the output block and publish: go together)", async () => {
+    await golden(
+      "f305-output-removed",
+      await run("f305-forms", [
+        edit<OutputsForm>({ kind: "outputs", path: "main.nf" }, (f) => ({
+          ...f,
+          outputs: [],
         })),
       ]),
     );
