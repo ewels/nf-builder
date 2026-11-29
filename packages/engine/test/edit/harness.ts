@@ -131,7 +131,8 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
   };
   switch (kind) {
     case "createProcess":
-    case "createWorkflow": {
+    case "createWorkflow":
+    case "createAgent": {
       const caller = pick(scripts, c.a);
       return caller ? { kind, name: c.name, caller } : null;
     }
@@ -205,6 +206,66 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
         "",
       ][c.snippet % 4] as string;
       return { kind, target: w.target, text };
+    }
+    case "addFactory": {
+      const w = workflow();
+      const factory = ["of", "fromPath", "empty", "topic"][c.snippet % 4];
+      return w && factory ? { kind, target: w.target, factory } : null;
+    }
+    case "createRecord":
+    case "createFunction": {
+      // a script the command can write to; the name varies with the choice, and a taken one is a refusal
+      const path = pick(scripts, c.a);
+      if (!path) return null;
+      const name = `${kind === "createRecord" ? "Rec" : "fn"}_${c.name}`;
+      return kind === "createRecord"
+        ? { kind, path, name, type: c.snippet % 2 === 0 ? "record" : "enum" }
+        : { kind, path, name };
+    }
+    case "updateParams":
+    case "updateOutputs": {
+      // the script's current rows, unchanged, then one new row (the commands append only)
+      const path = pick(scripts, c.a);
+      const file = path ? state.model.file(path)?.source : undefined;
+      if (!path || file?.language !== "nextflow" || !file.ast) return null;
+      const text = (r: { start: number; end: number }) =>
+        file.text.slice(r.start, r.end);
+      const name = `x_${c.name.toLowerCase()}`;
+      if (kind === "updateParams") {
+        const block = file.ast.body.find((i) => i.kind === "ParamsBlock");
+        const old =
+          block?.kind === "ParamsBlock"
+            ? block.params.map((p) => ({
+                origin: p.name.name,
+                name: p.name.name,
+                type: p.type ? text(p.type.range) : "",
+                value: p.defaultValue ? text(p.defaultValue.range) : null,
+              }))
+            : [];
+        return {
+          kind,
+          path,
+          params: [...old, { origin: null, name, type: "String", value: "''" }],
+        };
+      }
+      const block = file.ast.body.find((i) => i.kind === "OutputBlock");
+      const old =
+        block?.kind === "OutputBlock"
+          ? block.outputs.map((o) => ({
+              origin: o.name.name,
+              name: o.name.name,
+              type: o.type ? text(o.type.range) : null,
+              path: /path\s*\(?\s*'([^']*)'/.exec(text(o.range))?.[1] ?? name,
+            }))
+          : [];
+      return {
+        kind,
+        path,
+        outputs: [
+          ...old,
+          { origin: null, name, type: "Channel<Path>", path: name },
+        ],
+      };
     }
     case "connect": {
       const w = workflow((p) => p.nodes.some((n) => n.inputs.length > 0));
@@ -599,6 +660,7 @@ function checkAccepted(
   switch (command.kind) {
     case "addCall":
     case "addStatements":
+    case "addFactory":
     case "addTake":
     case "addEmit":
     case "connect":
@@ -662,10 +724,13 @@ function checkAccepted(
     }
     case "createProcess":
     case "createWorkflow":
+    case "createAgent":
+    case "createRecord":
+    case "createFunction":
     case "addInclude": {
-      const patch = patches.find((p) => p.path === command.caller);
-      const before = state.model.file(command.caller)
-        ?.source as ScriptSourceFile;
+      const at = "caller" in command ? command.caller : command.path;
+      const patch = patches.find((p) => p.path === at);
+      const before = state.model.file(at)?.source as ScriptSourceFile;
       const boundaries = new Set<number>([0, before.text.length]);
       for (const item of before.ast?.body ?? []) {
         boundaries.add(itemSpan(item).start);

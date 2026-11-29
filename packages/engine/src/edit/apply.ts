@@ -4,6 +4,7 @@ import type {
   CommandResult,
   EditCommand,
   FileText,
+  PaletteDefinition,
   Scaffold,
   ScriptCatalogue,
   SourceParser,
@@ -18,6 +19,7 @@ import {
 import { installedPacks } from "../packs";
 import { loadParser } from "../source/parser";
 import { addCall } from "./commands/add-call";
+import { addFactory } from "./commands/add-factory";
 import { addInclude } from "./commands/add-include";
 import { addStatements } from "./commands/add-statements";
 import {
@@ -28,11 +30,17 @@ import {
   setConfigOption,
 } from "./commands/config";
 import { connect, disconnect } from "./commands/connect";
-import { createProcess, createWorkflow } from "./commands/create-definition";
+import {
+  createAgent,
+  createProcess,
+  createWorkflow,
+} from "./commands/create-definition";
 import { createFile } from "./commands/create-file";
+import { createFunction, createRecord } from "./commands/declarations";
 import { deleteNode } from "./commands/delete-node";
 import { deleteNodes } from "./commands/delete-nodes";
 import { moveFile } from "./commands/move-file";
+import { updateOutputs, updateParams } from "./commands/params-outputs";
 import { renameDeclaration } from "./commands/rename";
 import { replaceDeclaration } from "./commands/replace-declaration";
 import { replaceFileText } from "./commands/replace-file-text";
@@ -47,6 +55,7 @@ export interface EditState {
   readonly parser: SourceParser;
   readonly catalogue: ScriptCatalogue;
   readonly scaffold: Scaffold;
+  readonly palette: PaletteDefinition;
 }
 
 /** Opens the project with the installed pack for `version`; `trace` is passed to `openProject` (F-113). */
@@ -67,6 +76,7 @@ export async function createEditState(
     parser,
     catalogue: catalogue.script,
     scaffold: pack.scaffold,
+    palette: pack.palette,
   };
 }
 
@@ -116,6 +126,18 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return replaceDeclaration(state, command);
     case "moveFile":
       return moveFile(state, command);
+    case "addFactory":
+      return addFactory(state, command);
+    case "createRecord":
+      return createRecord(state, command);
+    case "createFunction":
+      return createFunction(state, command);
+    case "createAgent":
+      return createAgent(state, command);
+    case "updateParams":
+      return updateParams(state, command);
+    case "updateOutputs":
+      return updateOutputs(state, command);
     default:
       throw new EditRefusal(
         "invalid",

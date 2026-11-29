@@ -1,10 +1,39 @@
-import type { AddInclude, TextPatch } from "@nf-builder/lang-core";
+import type {
+  AddInclude,
+  ScriptSourceFile,
+  TextPatch,
+} from "@nf-builder/lang-core";
 import type { EditState } from "../apply";
 import { isIdentifier, resolveSource } from "../names";
 import { includeOf } from "../nodes";
 import { EditRefusal } from "../refusal";
 import { includeInsertion } from "../splice";
 import { includableScript } from "./create-definition";
+
+/** `include { workflow as NAME }` names a pipeline (F-314): it needs an alias, and typed code on both sides. */
+function checkPipeline(
+  state: EditState,
+  command: AddInclude,
+  caller: ScriptSourceFile,
+  path: string,
+): void {
+  const refuse = (why: string) =>
+    new EditRefusal("invalid", why, command.caller);
+  if (command.alias === null)
+    throw refuse(
+      "A pipeline is included as `workflow as NAME`; give it a name.",
+    );
+  const source = state.model.file(path)?.source;
+  const entry =
+    source?.language === "nextflow" &&
+    source.ast?.body.some((i) => i.kind === "Workflow" && i.name === null);
+  if (!entry)
+    throw refuse(`${path} has no entry workflow, so it isn't a pipeline.`);
+  if (!caller.ast?.typesEnabled || !source?.ast?.typesEnabled)
+    throw refuse(
+      "Including a pipeline needs typed code (nextflow.enable.types = true) in both scripts.",
+    );
+}
 
 /**
  * Adds `include { name as alias } from 'source'` to the caller as a statement of its own, after the last include (F-310,
@@ -27,6 +56,28 @@ export function addInclude(state: EditState, command: AddInclude): TextPatch[] {
       `${bound} is already defined or included in ${caller}. Pick another name.`,
       caller,
     );
+  // a plugin's functions come from `plugin/<id>`, which is no file (F-314)
+  if (source.startsWith("plugin/")) {
+    if (!/^plugin\/[A-Za-z0-9._-]+$/.test(source))
+      throw new EditRefusal(
+        "invalid",
+        `${source} isn't a plugin source. Use plugin/<id>.`,
+        caller,
+      );
+    return [
+      {
+        kind: "edit",
+        path: caller,
+        edits: [
+          includeInsertion(
+            file,
+            includeOf(name, source, alias),
+            state.parser.printer,
+          ),
+        ],
+      },
+    ];
+  }
   const path = resolveSource(caller, source);
   if (path === null)
     throw new EditRefusal(
@@ -40,6 +91,7 @@ export function addInclude(state: EditState, command: AddInclude): TextPatch[] {
       `There is no file ${path} to include ${name} from.`,
       caller,
     );
+  if (name === "workflow") checkPipeline(state, command, file, path);
   const include = includeOf(name, source, alias);
   return [
     {

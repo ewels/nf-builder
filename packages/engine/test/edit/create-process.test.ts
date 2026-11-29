@@ -109,3 +109,53 @@ describe("F-111 CreateProcess", () => {
     expect(texts(state)["main.nf"]).toBe(text);
   });
 });
+
+describe("F-314 CreateProcess exec variant and CreateAgent", () => {
+  const files = { "main.nf": typedMain, "modules/local/a/main.nf": a };
+
+  it("F-314 step 5: the exec variant writes Scaffold.execProcess", async () => {
+    const state = await stateFor(files);
+    const r = accepted(state, {
+      kind: "createProcess",
+      name: "NEW_EXEC_PROCESS",
+      caller: "main.nf",
+      variant: "exec",
+    });
+    expect(
+      r.files.find((f) => f.path === "modules/local/new_exec_process/main.nf")
+        ?.text,
+    ).toBe(pack.scaffold.execProcess("NEW_EXEC_PROCESS"));
+    commit(state, r);
+    expect(
+      state.model.file("modules/local/new_exec_process/main.nf")?.source
+        .problems,
+    ).toEqual([]);
+  });
+
+  it("F-314 step 5: CreateAgent writes modules/local/new_agent/main.nf and its include", async () => {
+    const state = await stateFor(files);
+    const r = accepted(state, {
+      kind: "createAgent",
+      name: "NEW_AGENT",
+      caller: "main.nf",
+    });
+    expect(
+      r.files.find((f) => f.path === "modules/local/new_agent/main.nf")?.text,
+    ).toBe(pack.scaffold.agent("NEW_AGENT"));
+    expect(r.files.find((f) => f.path === "main.nf")?.text).toContain(
+      "include { NEW_AGENT } from './modules/local/new_agent/main.nf'",
+    );
+    commit(state, r);
+    expect(state.model.lookup("main.nf", "NEW_AGENT")?.kind).toBe("include");
+  });
+
+  it("F-314: a taken agent name is refused", async () => {
+    const state = await stateFor(files);
+    const before = texts(state);
+    expect(
+      refused(state, { kind: "createAgent", name: "A", caller: "main.nf" })
+        .code,
+    ).toBe("invalid");
+    expect(texts(state)).toEqual(before);
+  });
+});

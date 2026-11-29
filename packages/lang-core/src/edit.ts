@@ -15,6 +15,8 @@ export interface CreateProcess {
   readonly kind: "createProcess";
   readonly name: string;
   readonly caller: string;
+  /** `exec` writes a process with an `exec:` section and no script (F-314); absent or `script` is the usual one. */
+  readonly variant?: "script" | "exec";
 }
 
 /** Create `subworkflows/local/<name>/main.nf` with a named workflow and include it from `caller` (LA-12). */
@@ -51,6 +53,8 @@ export interface AddCall {
   readonly kind: "addCall";
   readonly target: WorkflowTarget;
   readonly callee: string;
+  /** The text between the call's parentheses (F-314); it must parse under the file's feature flags. Absent: none. */
+  readonly arguments?: string;
 }
 
 /**
@@ -251,6 +255,79 @@ export interface MoveFile {
   readonly newPath: string;
 }
 
+/**
+ * Append a bare `channel.<factory>(<insert>)` statement to the target workflow's `main` (F-314, UX-15). `factory` names a
+ * palette factory of the pack, which supplies the argument text.
+ */
+export interface AddFactory {
+  readonly kind: "addFactory";
+  readonly target: WorkflowTarget;
+  readonly factory: string;
+}
+
+/** Add a record with one field, or an enum with one constant, to the script `path` (F-314, UX-12). */
+export interface CreateRecord {
+  readonly kind: "createRecord";
+  readonly path: string;
+  readonly name: string;
+  readonly type: "record" | "enum";
+}
+
+/** Add a function with an empty body to the script `path` (F-314, UX-12). */
+export interface CreateFunction {
+  readonly kind: "createFunction";
+  readonly path: string;
+  readonly name: string;
+}
+
+/** One row of a script's `params` block. `origin` is the name of the param it was read as, null for a new row. */
+export interface ParamRow {
+  readonly origin: string | null;
+  readonly name: string;
+  readonly type: string;
+  /** The default as source text; null for none. */
+  readonly value: string | null;
+}
+
+/**
+ * Replace the `params` block of the script `path` with these rows (F-314, UX-12), creating the block after the includes
+ * when there is none. Until F-305 only appends are implemented: existing rows must come first and unchanged, and stay
+ * byte for byte; a changed, removed or reordered row is refused.
+ */
+export interface UpdateParams {
+  readonly kind: "updateParams";
+  readonly path: string;
+  readonly params: readonly ParamRow[];
+}
+
+/** One declaration of a script's `output` block. `origin` is the name it was read as, null for a new row. */
+export interface OutputDeclRow {
+  readonly origin: string | null;
+  readonly name: string;
+  readonly type: string | null;
+  /** The published path (`path '...'`). */
+  readonly path: string;
+}
+
+/**
+ * Replace the `output` block of the script `path` with these rows (F-314, UX-12, LA-40) and publish each new one from the
+ * entry workflow, creating the block after the entry workflow and the `publish:` section when missing. An entry
+ * workflow with no `main:` statements gets `<name> = channel.empty()` in `main:` and publishes it, because Nextflow
+ * needs a statement before `publish:`; otherwise a new output publishes `null`. Appends only until F-305, as `UpdateParams`.
+ */
+export interface UpdateOutputs {
+  readonly kind: "updateOutputs";
+  readonly path: string;
+  readonly outputs: readonly OutputDeclRow[];
+}
+
+/** Create `modules/local/<name>/main.nf` with an agent and include it from `caller` (F-314, LA-12). It adds no call. */
+export interface CreateAgent {
+  readonly kind: "createAgent";
+  readonly name: string;
+  readonly caller: string;
+}
+
 export type EditCommand =
   | CreateProcess
   | AddCall
@@ -273,7 +350,13 @@ export type EditCommand =
   | ReplaceDeclaration
   | MoveFile
   | AddTake
-  | AddEmit;
+  | AddEmit
+  | AddFactory
+  | CreateRecord
+  | CreateFunction
+  | UpdateParams
+  | UpdateOutputs
+  | CreateAgent;
 
 export const EDIT_COMMAND_KINDS = [
   "createProcess",
@@ -298,6 +381,12 @@ export const EDIT_COMMAND_KINDS = [
   "moveFile",
   "addTake",
   "addEmit",
+  "addFactory",
+  "createRecord",
+  "createFunction",
+  "updateParams",
+  "updateOutputs",
+  "createAgent",
 ] as const satisfies readonly EditCommand["kind"][];
 
 /** Replace `text.slice(start, end)`: UTF-16 offsets into the file as it was before the patch. */

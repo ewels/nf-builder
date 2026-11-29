@@ -4,6 +4,7 @@
 import {
   type AddStatements,
   NO_RANGE,
+  type ScriptSourceFile,
   type Section,
   type Statement,
   type TextPatch,
@@ -34,20 +35,19 @@ function withoutRanges<T>(node: T): T {
   return out as T;
 }
 
-export function addStatements(
+/**
+ * The statements `text` holds, without positions, parsed under `file`'s feature flags; refuses text that doesn't parse
+ * or isn't only statements (AR-24). `refuse` builds the refusal from a reason.
+ */
+export function parseStatements(
   state: EditState,
-  command: AddStatements,
-): TextPatch[] {
-  const { file, def } = locateWorkflow(state, command.target);
-  const refuse = (why: string) =>
-    new EditRefusal(
-      "invalid",
-      `These statements can't be added: ${why}. Nothing was changed.`,
-      file.path,
-    );
-  if (command.text.trim() === "") throw refuse("there are none");
+  file: ScriptSourceFile,
+  text: string,
+  refuse: (why: string) => EditRefusal,
+): Statement[] {
+  if (text.trim() === "") throw refuse("there are none");
   const head = withPrefix(flagPrefix(file), "");
-  const host = `${head}workflow {\n    main:\n${command.text}\n}\n`;
+  const host = `${head}workflow {\n    main:\n${text}\n}\n`;
   const parsed = createSourceFile(HOST_PATH, host, state.parser);
   if (parsed.language !== "nextflow" || parsed.problems.length > 0)
     throw refuse(parsed.problems[0]?.message ?? "the text doesn't parse");
@@ -68,7 +68,21 @@ export function addStatements(
     host_def.main.items.length === 0
   )
     throw refuse("the text isn't only statements");
-  const added = withoutRanges(host_def.main.items) as Statement[];
+  return withoutRanges(host_def.main.items) as Statement[];
+}
+
+export function addStatements(
+  state: EditState,
+  command: AddStatements,
+): TextPatch[] {
+  const { file, def } = locateWorkflow(state, command.target);
+  const refuse = (why: string) =>
+    new EditRefusal(
+      "invalid",
+      `These statements can't be added: ${why}. Nothing was changed.`,
+      file.path,
+    );
+  const added = parseStatements(state, file, command.text, refuse);
   const main: Section<Statement> = def.main
     ? { ...def.main, items: [...def.main.items, ...added] }
     : {
