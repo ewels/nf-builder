@@ -7,6 +7,7 @@ import type {
   ConfigValueKind,
   DirectiveChoice,
   DirectiveRow,
+  Expression,
   ExpressionStatement,
   FormChoices,
   InputRow,
@@ -21,8 +22,10 @@ import type {
   TypedName,
   TypedProcess,
   TypedProcessForm,
+  ValueMode,
 } from "@nf-builder/lang-core";
 import { firstParagraph, plainText } from "../palette-view";
+import { readValueMode } from "./value-mode";
 
 const slice = (file: ScriptSourceFile, node: AstNode): string =>
   file.text.slice(node.range.start, node.range.end);
@@ -58,11 +61,11 @@ export function docParts(comment: Comment | null): {
   return { description: before.join("\n"), tags: lines.slice(at).join("\n") };
 }
 
-/** `name args` of a statement that is a plain directive-style call; null for anything else. */
+/** `name args` of a statement that is a plain directive-style call (`only`: its one plain argument, if it has just one); null for anything else. */
 export function callParts(
   file: ScriptSourceFile,
   statement: ExpressionStatement,
-): { name: string; args: string } | null {
+): { name: string; args: string; only: Expression | null } | null {
   const e = statement.expression;
   if (e.kind !== "MethodCall" || e.receiver !== null) return null;
   if (e.method.kind !== "Identifier") return null;
@@ -71,18 +74,22 @@ export function callParts(
     if (e.closures.length > 0) return null;
     args = args.slice(1, -1).trim();
   }
-  return { name: e.method.name, args };
+  const [first] = e.args;
+  const only =
+    e.args.length === 1 && first !== undefined && first.kind !== "NamedArgument"
+      ? first
+      : null;
+  return { name: e.method.name, args, only };
 }
 
 /** The `value >> 'topic'` parts of a topic statement; null for anything else. */
 export function emitParts(
-  file: ScriptSourceFile,
   statement: ExpressionStatement,
-): { value: string; topic: string } | null {
+): { topic: string; left: Expression } | null {
   const e = statement.expression;
   if (e.kind !== "Binary" || e.operator !== ">>" || e.right.kind !== "String")
     return null;
-  return { value: slice(file, e.left), topic: e.right.value };
+  return { topic: e.right.value, left: e.left };
 }
 
 const noQuestion = (text: string): string => text.replace(/\?$/, "");
@@ -140,27 +147,35 @@ export function processForm(
     },
   );
   const outputs = (process.outputs?.items ?? []).map(
-    (item, origin): OutputRow =>
-      item.kind === "NamedOutput"
-        ? {
-            origin,
-            name: item.name.name,
-            type: item.type ? slice(file, item.type) : "",
-            value: item.value ? slice(file, item.value) : "",
-          }
-        : {
-            origin,
-            name: "",
-            type: "",
-            value: slice(file, item.expression),
-          },
+    (item, origin): OutputRow => {
+      if (item.kind === "NamedOutput") {
+        const read = item.value
+          ? readValueMode(item.value, file, true)
+          : { mode: "expression" as const, text: "" };
+        return {
+          origin,
+          name: item.name.name,
+          type: item.type ? slice(file, item.type) : "",
+          mode: read.mode,
+          value: read.text,
+        };
+      }
+      const read = readValueMode(item.expression, file, true);
+      return { origin, name: "", type: "", mode: read.mode, value: read.text };
+    },
   );
   const topics = (process.topics?.items ?? []).map(
     (statement, origin): TopicRow => {
-      const parts = emitParts(file, statement);
-      return parts
-        ? { origin, kind: "emit", ...parts }
-        : { origin, kind: "code", text: slice(file, statement) };
+      const parts = emitParts(statement);
+      if (!parts) return { origin, kind: "code", text: slice(file, statement) };
+      const value = readValueMode(parts.left, file, false);
+      return {
+        origin,
+        kind: "emit",
+        mode: value.mode,
+        value: value.text,
+        topic: parts.topic,
+      };
     },
   );
   const directives = (process.directives?.items ?? []).map(
@@ -169,11 +184,16 @@ export function processForm(
       if (parts === null)
         return { origin, kind: "code", text: slice(file, statement) };
       const entry = known.get(parts.name);
+      const value =
+        parts.only === null
+          ? { mode: "expression" as const, text: parts.args }
+          : readValueMode(parts.only, file, false);
       return {
         origin,
         kind: "named",
         name: parts.name,
-        args: parts.args,
+        mode: value.mode,
+        args: value.mode === "expression" ? parts.args : value.text,
         deprecated: entry?.deprecated ?? false,
         known: entry !== undefined,
       };
@@ -224,6 +244,7 @@ const directiveChoice = (
     name: entry.name,
     summary: firstParagraph(plainText(entry.description)),
     kind,
+    mode: kind === "string" ? "string" : "expression",
     defaultArgs: DEFAULTS[kind] ?? "",
   };
 };

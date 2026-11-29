@@ -85,11 +85,18 @@ describe("F-303 read process", () => {
       { origin: 0, directive: "env", args: "'FOO', index" },
     ]);
     expect(form.outputs).toEqual([
-      { origin: 0, name: "bam", type: "Path", value: "file('out.bam')" },
+      {
+        origin: 0,
+        name: "bam",
+        type: "Path",
+        mode: "file",
+        value: "out.bam",
+      },
       {
         origin: 1,
         name: "versions",
         type: "String",
+        mode: "expression",
         value: "eval('tool --version')",
       },
     ]);
@@ -97,6 +104,7 @@ describe("F-303 read process", () => {
       origin: 0,
       kind: "named",
       name: "cpus",
+      mode: "expression",
       args: "2",
       deprecated: false,
       known: true,
@@ -118,6 +126,7 @@ describe("F-303 read process", () => {
       {
         origin: 0,
         kind: "emit",
+        mode: "expression",
         value: "eval('tool --version')",
         topic: "versions",
       },

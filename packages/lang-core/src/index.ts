@@ -78,6 +78,7 @@ export type {
   StageRow,
   TopicRow,
   TypedProcessForm,
+  ValueMode,
 } from "./declaration-form.ts";
 export type { Diagnostic, DiagnosticSeverity, QuickFix } from "./diagnostic.ts";
 export {

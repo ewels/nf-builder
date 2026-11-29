@@ -10,6 +10,7 @@ import type {
   TopicRow,
   TypedProcessForm,
 } from "@nf-builder/lang-core";
+import { quote, retypeOutput, valueSource } from "./value-mode";
 
 type Rows = {
   readonly directives: readonly DirectiveRow[];
@@ -73,23 +74,26 @@ const indent = (text: string): string =>
     .map((l) => (l === "" ? l : `    ${l}`))
     .join("\n");
 
-const quote = (text: string): string =>
-  `'${text.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
-
 const rowText = {
   directives: (r: DirectiveRow) =>
-    r.kind === "named" ? `${r.name} ${r.args}` : r.text,
+    r.kind === "named" ? `${r.name} ${valueSource(r.mode, r.args)}` : r.text,
   inputs: (r: InputRow) =>
     r.kind === "named"
       ? `${r.name}: ${r.type}${r.nullable ? "?" : ""}`
       : r.text,
   stage: (r: StageRow) => `${r.directive} ${r.args}`,
-  outputs: (r: OutputRow) =>
-    r.name === ""
-      ? r.value
-      : `${r.name}${r.type === "" ? "" : `: ${r.type}`} = ${r.value}`,
+  outputs: (r: OutputRow) => {
+    const value = valueSource(r.mode, r.value);
+    // `files(...)` gives a set: a plain Path type follows the mode
+    const type = retypeOutput(r.type, "file", r.mode);
+    return r.name === ""
+      ? value
+      : `${r.name}${type === "" ? "" : `: ${type}`} = ${value}`;
+  },
   topics: (r: TopicRow) =>
-    r.kind === "emit" ? `${r.value} >> ${quote(r.topic)}` : r.text,
+    r.kind === "emit"
+      ? `${valueSource(r.mode, r.value)} >> ${quote(r.topic)}`
+      : r.text,
 } as const;
 
 const LABELS: Record<Exclude<ListSection, "directives">, string> = {

@@ -3,6 +3,7 @@
 import type { ConfigSchema, ConfigSchemaNode } from "@nf-builder/engine";
 import { type JSX, useId, useState } from "react";
 import { useModal } from "../project/project-dialogs";
+import { inline } from "./catalogue-text";
 
 export interface PickItem {
   /** What the list shows: a scope's name, or an option's dotted name under its scope. */
@@ -76,6 +77,34 @@ export function optionItems(
   return out;
 }
 
+/** The description sits beside the button, not in it: it may hold links, which can't be inside a button. */
+function PickRow({
+  item,
+  onPick,
+}: {
+  readonly item: PickItem;
+  readonly onPick: (item: PickItem) => void;
+}): JSX.Element {
+  const id = useId();
+  return (
+    <li className="config-pick-item">
+      <button
+        type="button"
+        className="config-pick"
+        disabled={item.inUse}
+        aria-describedby={id}
+        onClick={() => onPick(item)}
+      >
+        <span className="config-pick-name">{item.name}</span>
+        {item.inUse ? <span className="config-pick-tag">In use</span> : null}
+      </button>
+      <span id={id} className="config-pick-description">
+        {inline(item.description)}
+      </span>
+    </li>
+  );
+}
+
 function PickList({
   title,
   items,
@@ -94,18 +123,7 @@ function PickList({
       {title === null ? null : <h3>{title}</h3>}
       <ul className="config-pick-list">
         {shown.map((i) => (
-          <li key={i.node.path.join(".")}>
-            <button
-              type="button"
-              className="config-pick"
-              disabled={i.inUse}
-              onClick={() => onPick(i)}
-            >
-              <span className="config-pick-name">{i.name}</span>
-              {i.inUse ? <span className="config-pick-tag">In use</span> : null}
-              <span className="config-pick-description">{i.description}</span>
-            </button>
-          </li>
+          <PickRow key={i.node.path.join(".")} item={i} onPick={onPick} />
         ))}
       </ul>
     </section>
@@ -202,19 +220,34 @@ export function AddScopeDialog({
 export function AddOptionDialog({
   scope,
   taken,
+  pinned = [],
   onPick,
   onClose,
 }: {
   readonly scope: ConfigSchemaNode;
   readonly taken: ReadonlySet<string>;
+  /** The pack's pinned names for the scope, listed first as suggestions (FI-02). */
+  readonly pinned?: readonly string[];
   readonly onPick: (item: PickItem) => void;
   readonly onClose: () => void;
 }): JSX.Element {
+  const items = optionItems(scope, taken);
+  const suggested = pinned.flatMap((name) => {
+    const item = items.find((i) => i.name === name);
+    return item === undefined ? [] : [item];
+  });
   return (
     <PickDialog
       title={`Add option to ${scope.name}`}
       filterLabel="Filter options"
-      groups={[{ title: null, items: optionItems(scope, taken) }]}
+      groups={
+        suggested.length === 0
+          ? [{ title: null, items }]
+          : [
+              { title: "Suggested", items: suggested },
+              { title: "All options", items },
+            ]
+      }
       onPick={onPick}
       onClose={onClose}
     />

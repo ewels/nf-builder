@@ -67,6 +67,26 @@ export async function addScope(page: Page, scope: string): Promise<void> {
   await dialog.waitFor({ state: "hidden" });
 }
 
+/** Add option… in `card` (a scope card), then the option's button in the dialog: it appears as an empty pending row (FI-02, F-318). */
+export async function addOption(
+  page: Page,
+  card: Locator,
+  scope: string,
+  option: string,
+): Promise<void> {
+  await card
+    .locator(":scope > .config-card-body > .config-add", {
+      hasText: "Add option…",
+    })
+    .click();
+  const dialog = page.getByRole("dialog", { name: `Add option to ${scope}` });
+  await dialog
+    .getByRole("button", { name: new RegExp(`^${option}\\b`) })
+    .first()
+    .click();
+  await dialog.waitFor({ state: "hidden" });
+}
+
 /** Add selector… on the process card, then its kind and pattern. */
 export async function addSelector(
   page: Page,

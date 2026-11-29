@@ -39,7 +39,7 @@ const form: TypedProcessForm = {
     { origin: 0, kind: "named", name: "name", type: "String", nullable: false },
   ],
   stage: [],
-  outputs: [{ origin: 0, name: "", type: "", value: "file('x.txt')" }],
+  outputs: [{ origin: 0, name: "", type: "", mode: "file", value: "x.txt" }],
   topics: [],
   directives: [],
   script: { label: "script", text: "echo hi" },

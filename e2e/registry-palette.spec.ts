@@ -27,6 +27,11 @@ const sourceLine = (scope: Page | FrameLocator): Locator =>
 const refreshButton = (scope: Page | FrameLocator): Locator =>
   registry(scope).getByRole("button", { name: "Refresh registry data" });
 /** Module rows carry the full name in data-name; the visible label is the short name (F-503). */
+const searchBox = (scope: Page | FrameLocator): Locator =>
+  scope.getByRole("searchbox", { name: "Search components" });
+/** The registry lists nothing until a query is typed (UX-14); "o" matches every fixture module. */
+const listAll = (scope: Page | FrameLocator): Promise<void> =>
+  searchBox(scope).fill("o");
 const moduleRows = (scope: Page | FrameLocator): Locator =>
   registry(scope).locator("#registry-modules [data-name]");
 const moduleNames = (scope: Page | FrameLocator): Promise<string[]> =>
@@ -111,6 +116,10 @@ test("F-502 step 1 IO-30 UX-14: with registry.nextflow.io blocked, the palette l
   await page.route(REGISTRY_ROUTE, (route) => route.abort());
   await page.goto("./");
   await expect(sourceLine(page)).toHaveText("Snapshot · updated 5 hours ago");
+  await expect(registry(page)).toContainText(
+    "Type to search modules and plugins",
+  );
+  await listAll(page);
   await expect
     .poll(() => moduleNames(page))
     .toEqual(["nf-core/bam_applybqsr", "nf-core/fastqc", "nextflow-io/hello"]);
@@ -128,6 +137,7 @@ test("F-502 step 1 IO-30 ADR-0009: with live forced on and the registry blocked,
   await page.route(REGISTRY_ROUTE, (route) => route.abort());
   await page.goto("./");
   await expect(sourceLine(page)).toHaveText("Snapshot · updated 5 hours ago");
+  await listAll(page);
   await page.evaluate(() => window.nfBuilderRegistry?.reload({ live: true }));
   await expect(registry(page)).toContainText(
     "The live registry couldn't be reached.",
@@ -145,6 +155,7 @@ test("F-502 step 2 UX-14: with live forced on and the registry routed with Acces
   await routeLiveRegistry(page);
   await page.goto("./");
   await expect(sourceLine(page)).toHaveText("Snapshot · updated 5 hours ago");
+  await listAll(page);
   await page.evaluate(() => window.nfBuilderRegistry?.reload({ live: true }));
   await expect(sourceLine(page)).toHaveText("Live · updated just now");
   await expect
@@ -165,6 +176,7 @@ test("F-502 UX-14: refresh re-reads the snapshot and shows its new age; offline,
   const errors = watchConsole(page);
   await page.goto("./");
   await expect(sourceLine(page)).toHaveText("Snapshot · updated 5 hours ago");
+  await listAll(page);
 
   await page.route("**/registry/index.json", async (route) => {
     const response = await route.fetch();
@@ -223,6 +235,7 @@ test("F-502 ADR-0044 QA-30: inside a cross-origin iframe the palette shows the r
   );
   const frame = page.frameLocator("#app");
   await expect(sourceLine(frame)).toHaveText(/^Snapshot · /);
+  await listAll(frame);
   await expect(moduleRows(frame)).toHaveCount(3);
   expect(watch.consoleErrors).toEqual([]);
   // The init script also runs in the frame, so its violations are readable there.
