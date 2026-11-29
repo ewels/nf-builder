@@ -138,12 +138,13 @@ export function readProcessDocs(dir: string): Map<string, SourceDoc> {
   return docs;
 }
 
+/** Lines trimmed and blank lines dropped: nf-docs' docstring has no paragraph breaks (docs/research/upstream-bugs.md). */
 const norm = (text: string): string =>
   text
     .split("\n")
     .map((l) => l.trim())
-    .join("\n")
-    .trim();
+    .filter((l) => l !== "")
+    .join("\n");
 
 const list = (value: unknown): Record<string, unknown>[] =>
   Array.isArray(value) ? value.filter(isRecord) : [];
