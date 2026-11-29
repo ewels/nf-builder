@@ -17,7 +17,7 @@ const unavailable = (reason: string): PopupTarget => ({
 const noForm = (kind: string): string =>
   `${kind.charAt(0).toUpperCase()}${kind.slice(1)} nodes have no Configure form yet.`;
 
-/** The popup a node opens: Configure for a call of a modelled typed process or a named workflow, else nothing, with the reason why. */
+/** The popup a node opens: Configure for a call of a modelled process or a named workflow, else nothing, with the reason why. */
 export function popupTarget(node: GraphNode): PopupTarget {
   if (node.kind !== "call") return unavailable(noForm(node.kind));
   const { callee } = node;
@@ -34,11 +34,8 @@ export function popupTarget(node: GraphNode): PopupTarget {
     name: callee.declared ?? callee.name,
   };
   if (callee.kind === "workflow") return { kind: "workflow", at };
-  if (callee.kind === "process" && callee.typed === false)
-    return unavailable(
-      "Editing legacy processes arrives with Migrate to typed.",
-    );
-  if (callee.kind === "process" && callee.typed === true)
+  // typed and legacy processes both have a form (F-306); a legacy one stays legacy (UX-45)
+  if (callee.kind === "process" && callee.typed !== null)
     return { kind: "form", at };
   return unavailable(noForm(callee.kind ?? "unknown"));
 }

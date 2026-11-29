@@ -182,8 +182,79 @@ export interface WorkflowForm {
   readonly emits: readonly EmitRow[];
 }
 
-/** F-305 and F-306 extend this union. */
-export type DeclarationForm = TypedProcessForm | WorkflowForm;
+/**
+ * One qualifier call of a legacy process: `val(meta)`, `path(reads, stageAs: 'r*')` (F-306, UX-41). `arg` is the
+ * positional argument as written (an identifier, a quoted or GString pattern, or for `each` the inner qualifier);
+ * `options` the named arguments as written, joined by a comma.
+ */
+export interface QualifiedItem {
+  readonly qualifier: string;
+  readonly arg: string;
+  readonly options: string;
+}
+
+/** An `input:` line of a legacy process: a qualifier with an argument, or a `tuple` of components. */
+export type LegacyInputRow =
+  | {
+      readonly origin: number | null;
+      readonly kind: "qualified";
+      readonly qualifier: string;
+      /** Empty for a `tuple`, whose components are in `components`, and for `stdin`. */
+      readonly arg: string;
+      /** The named arguments of the line as written, such as `stageAs: 'x'`. */
+      readonly options: string;
+      readonly components: readonly QualifiedItem[];
+      /** The doc comment's `@param` text; only a line that declares one identifier has one (UX-46, LA-50). */
+      readonly description: string;
+    }
+  | CodeRow;
+
+/** An `output:` line of a legacy process; the named options `emit`, `optional` and `topic` have fields of their own. */
+export type LegacyOutputRow =
+  | {
+      readonly origin: number | null;
+      readonly kind: "qualified";
+      readonly qualifier: string;
+      readonly arg: string;
+      readonly options: string;
+      readonly components: readonly QualifiedItem[];
+      /** The `emit:` name; empty for none (the port is `out` or its index, LA-21). */
+      readonly emit: string;
+      readonly optional: boolean;
+      /** The `topic:` name as written; empty for none. */
+      readonly topic: string;
+      /** The doc comment's `@return` text for this output (UX-46, LA-50). */
+      readonly description: string;
+    }
+  | CodeRow;
+
+/**
+ * The Configure form of a legacy process (F-306, UX-41, LA-10, LA-21): qualifier-based inputs and outputs, directives,
+ * script and stub. Editing it never changes the process's style (UX-45).
+ */
+export interface LegacyProcessForm {
+  readonly kind: "legacyProcess";
+  readonly name: string;
+  readonly description: string;
+  /** The doc comment's tags the form has no row for, as written (ADR 0072). */
+  readonly docKept: readonly string[];
+  readonly inputs: readonly LegacyInputRow[];
+  readonly outputs: readonly LegacyOutputRow[];
+  readonly directives: readonly DirectiveRow[];
+  readonly script: {
+    readonly label: "script" | "exec" | "shell";
+    readonly text: string;
+  };
+  readonly stub: string | null;
+  /** What the form keeps as written without a row ("when: section"). */
+  readonly kept: readonly string[];
+}
+
+/** F-305 extends this union. */
+export type DeclarationForm =
+  | TypedProcessForm
+  | LegacyProcessForm
+  | WorkflowForm;
 
 export interface DirectiveChoice {
   readonly name: string;
@@ -205,4 +276,9 @@ export interface FormChoices {
   readonly stage: readonly StageChoice[];
   /** Type names to suggest for an input. */
   readonly types: readonly string[];
+  /** The qualifiers a legacy process's input and output lines can use: the catalogue's, minus the deprecated ones (F-306). */
+  readonly qualifiers?: {
+    readonly inputs: readonly string[];
+    readonly outputs: readonly string[];
+  };
 }

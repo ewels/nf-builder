@@ -13,7 +13,7 @@
 
 | ID | Requirement |
 |---|---|
-| LA-10 | Parsing, projection, editing and export work for both typed and legacy processes and workflows (ADR 0007). |
+| LA-10 | Parsing, projection, editing and export work for both typed and legacy processes and workflows (ADR 0007); the Configure form edits each in its own style and never changes it (ADR 0081). |
 | LA-11 | Anything created from the palette or a template is typed and follows the best practices in LA-40. |
 | LA-12 | A new process or named workflow is written to its own file, with `nextflow.enable.types = true` at the top: `modules/local/<name>/main.nf` or `subworkflows/local/<name>/main.nf`. The app adds the `include` to the calling script. The directory is the name in lower case and the include path is explicit (ADR 0039). Renaming a process in the popup moves `modules/local/<old>/` to the new name's folder when that file declares only the process, and renaming a named workflow moves `subworkflows/local/<old>/` the same way; the include paths follow. A rename that only changes case, or one whose target folder exists, leaves the folder where it is (ADRs 0066, 0078). |
 | LA-13 | The app never puts typed and legacy process or workflow definitions in the same script, because Nextflow forbids it. An edit that would do so is refused with an explanation. Nextflow 26.10.7's lint misses some mixing that depends on position, so the app checks this itself (ADR 0039). |
@@ -24,7 +24,7 @@
 | ID | Requirement |
 |---|---|
 | LA-20 | **Typed process:** one input port per `input:` declaration, typed as declared. One output port per named output; a single unnamed output gives one port named `out`. Topic emissions are not ports; they are listed in details. |
-| LA-21 | **Legacy process:** one input port per input line. A `tuple` is one port whose label lists its components. One output port per output line, named by `emit:`, else `out` when it is the only output, else by index (ADR 0038). |
+| LA-21 | **Legacy process:** one input port per input line. A `tuple` is one port whose label lists its components. One output port per output line, named by `emit:`, else `out` when it is the only output, else by index (ADR 0038). Renaming an `emit:` in the popup renames its readers: `P.out.name` in legacy callers, and `r.name` in typed callers when the process has two or more outputs; dropping an `emit:` a caller reads refuses (ADR 0081). |
 | LA-22 | **Workflow (either style):** ports from `take:` and `emit:`. Typed workflows carry declared types. |
 | LA-23 | **Registry module not yet in the project:** ports from `meta.yml` until inserted. After insertion, from its parsed source. |
 | LA-24 | **Operator chain:** input ports for the receiver and each channel argument, and one for each `params.x` its closures read (a dashed read edge, ADR 0070). One output. |

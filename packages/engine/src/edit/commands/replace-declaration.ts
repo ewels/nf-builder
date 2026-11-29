@@ -1,7 +1,9 @@
 // ReplaceDeclaration (F-304, UX-43, UX-44, AR-21): the Code tab's text for one declaration, applied as written. It must
-// parse alone as one declaration of the same kind and name (a typed process or a named workflow); calls follow changed
+// parse alone as one declaration of the same kind, style and name (a process or a named workflow); calls follow changed
 // inputs and takes by name (ADR 0039).
 import type {
+  LegacyInputRow,
+  LegacyProcessForm,
   ParseProblem,
   ProcessDef,
   ReplaceDeclaration,
@@ -18,15 +20,32 @@ import {
   parseDeclarationText,
 } from "../../form/declaration-text";
 import { declarationFormOf } from "../../form/read-form";
+import { legacyInputName } from "../../form/read-legacy";
 import type { EditState } from "../apply";
 import { EditRefusal } from "../refusal";
 import { withEndings } from "../splice";
 import { callSiteEdits, mergePatches } from "./update-common";
 
+type ProcessOrWorkflowForm =
+  | TypedProcessForm
+  | LegacyProcessForm
+  | WorkflowForm;
+
+/**
+ * The line a legacy input is: the identifier it declares, else its qualifier and arguments, so a reordered line is the
+ * same line. A line the form keeps as code is its text.
+ */
+const legacyKey = (row: LegacyInputRow): string =>
+  row.kind === "code"
+    ? `code:${row.text}`
+    : legacyInputName(row) !== ""
+      ? `name:${legacyInputName(row)}`
+      : `line:${JSON.stringify([row.qualifier, row.arg, row.components])}`;
+
 /** Where each input or take of `after` was in `before`: the one of the same name (a code row: the same text), else null. */
 function inputOrigins(
-  before: TypedProcessForm | WorkflowForm,
-  after: TypedProcessForm | WorkflowForm,
+  before: ProcessOrWorkflowForm,
+  after: ProcessOrWorkflowForm,
 ): (number | null)[] {
   if (before.kind === "workflow" || after.kind === "workflow") {
     const was = before.kind === "workflow" ? before.takes : [];
@@ -35,6 +54,38 @@ function inputOrigins(
       const at = was.findIndex((b) => b.name === t.name);
       return at < 0 ? null : at;
     });
+  }
+  if (before.kind === "legacyProcess" || after.kind === "legacyProcess") {
+    const was = before.kind === "legacyProcess" ? before.inputs : [];
+    const now = after.kind === "legacyProcess" ? after.inputs : [];
+    const keys = was.map(legacyKey);
+    const found = now.map((row) => {
+      const at = keys.indexOf(legacyKey(row));
+      return at < 0 ? null : at;
+    });
+    // a line that matches nothing is the same line edited in place (a renamed component) only when it sits at the same
+    // position with the same shape; any other new line is new, and gets `null` as for a typed process
+    const shape = (row: LegacyInputRow): string =>
+      row.kind === "code"
+        ? `code:${row.text}`
+        : JSON.stringify([
+            row.qualifier,
+            row.components.map((c) => c.qualifier),
+          ]);
+    const used = new Set(found.filter((o): o is number => o !== null));
+    now.forEach((row, i) => {
+      const at = was[i];
+      if (
+        found[i] === null &&
+        at !== undefined &&
+        !used.has(i) &&
+        shape(row) === shape(at)
+      ) {
+        found[i] = i;
+        used.add(i);
+      }
+    });
+    return found;
   }
   return after.inputs.map((row) => {
     const at = before.inputs.findIndex((b) =>
@@ -52,13 +103,15 @@ function inputOrigins(
  * or removed output can't be matched with certainty. A swap of names is left too.
  */
 function outputRenames(
-  before: TypedProcessForm | WorkflowForm,
-  after: TypedProcessForm | WorkflowForm,
+  before: ProcessOrWorkflowForm,
+  after: ProcessOrWorkflowForm,
 ): Map<string, string> {
-  const names = (f: TypedProcessForm | WorkflowForm): string[] =>
+  const names = (f: ProcessOrWorkflowForm): string[] =>
     f.kind === "workflow"
       ? f.emits.map((e) => (e.kind === "named" ? e.name : ""))
-      : f.outputs.map((o) => o.name);
+      : f.kind === "legacyProcess"
+        ? f.outputs.map((o) => (o.kind === "qualified" ? o.emit : ""))
+        : f.outputs.map((o) => o.name);
   const was = names(before);
   const now = names(after);
   const out = new Map<string, string>();
@@ -97,7 +150,7 @@ export function replaceDeclaration(
   )
     throw new EditRefusal(
       "invalid",
-      `${name} isn't a typed process or a named workflow, so the Code tab can't replace it.`,
+      `${name} isn't a process or a named workflow, so the Code tab can't replace it.`,
       path,
     );
   const file = model.source as ScriptSourceFile;
