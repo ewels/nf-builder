@@ -79,3 +79,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0073](0073-hover-help.md) | Resolve hover help in the engine worker and register one hover provider for every Nextflow editor | Accepted (agent) |
 | [0074](0074-copy-statements.md) | Copy factory, chain and code nodes as whole statements, and paste them with renamed variables, resolved names and one AddStatements command | Accepted (agent) |
 | [0075](0075-files-rename-move-delete.md) | Rename, move and delete files and folders from the Files view as edit commands | Accepted (agent) |
+| [0078](0078-workflow-configure.md) | Configure workflows in the edit popup, remove and rename takes and emits with their call sites, and address every form | Accepted (agent) |

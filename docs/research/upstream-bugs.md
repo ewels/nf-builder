@@ -36,6 +36,7 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 27 | nf-lang lint | A workflow emit named `log` passes lint, but `nextflow run` fails with "No such variable: log" | F-307 | no |
 | 29 | nf-docs | An unnamed `@return` with more than one word is read as an output name, so the output has no description | F-311 | no |
 | 30 | nf-docs | The `docstring` of a process loses the blank lines between its paragraphs | F-311 | no |
+| 34 | nf-lang lint | A typed caller reading `s.sorted` from a legacy workflow with one emit passes lint, but `nextflow run` fails with "No such variable: sorted" | F-316 plan | no |
 
 ## Details
 
@@ -531,3 +532,39 @@ workflow {
 - **What happens:** `processes[0].docstring` is `"First paragraph.\nSecond paragraph with `code`."`: the blank line is gone. `parse_hover_content` (`lsp_client.py`) rebuilds the docstring from the language server's hover text line by line and keeps only the lines that aren't empty and don't start with `@`.
 - **Expected:** the paragraph break stays, because a description is Markdown text and a blank line separates its paragraphs.
 - **nf-builder:** the docs oracle compares descriptions with blank lines ignored (F-311). The comment itself keeps its blank lines.
+
+### 34. A typed caller reading a legacy workflow's only emit by name passes lint but fails at run time
+
+`legacy.nf` (no `nextflow.enable.types`):
+
+```nextflow
+workflow SORT {
+    take:
+    reads
+
+    main:
+    sorted = reads.map { r -> r.toUpperCase() }
+
+    emit:
+    sorted = sorted
+}
+```
+
+`main.nf`:
+
+```nextflow
+nextflow.enable.types = true
+
+include { SORT } from './legacy.nf'
+
+workflow {
+    main:
+    reads = channel.of('a', 'b')
+    s = SORT(reads)
+    s.sorted.view()
+}
+```
+
+- **What happens:** `nextflow lint .` (26.10.7) reports no errors, but `nextflow run main.nf -stub` fails with `ERROR ~ No such variable: sorted` at the line of `s.sorted.view()`. A legacy workflow with one emit gives its caller the emitted channel itself, so `s` is the channel and has no property `sorted`. A legacy caller can read it as `SORT.out.sorted` (or `SORT.out`), and both lint and run accept that.
+- **Expected:** lint reports the read, or the run accepts `s.sorted` as it does for a typed workflow with two emits.
+- **nf-builder:** `RemoveEmit` and the workflow form keep a legacy caller's `WF.out.<name>` when one emit is left, and rewrite only typed readers to the call result (ADR 0078). The oracle cases `f316-*` use typed workflows.
