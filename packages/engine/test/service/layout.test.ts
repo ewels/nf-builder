@@ -490,4 +490,37 @@ describe("F-303 LA-12 F-207 engine service layout with moved files", () => {
     const after = projected(await service.project("new/sub.nf", "SUB"));
     expect(Object.values(after.positions)).toEqual(Object.values(at));
   });
+
+  it("F-313 F-207 ADR-0052: deleting a script drops its workflow's positions from the sidecar, and undo brings the file back unplaced (as for undo of CreateProcess)", async () => {
+    const service = createEngineService();
+    const summary = await service.open({ version, files: subFiles });
+    const first = projected(await service.project("sub.nf", "SUB"));
+    const at = Object.fromEntries(
+      first.projection.nodes.map((n, i) => [n.id, { x: i + 1, y: i + 2 }]),
+    );
+    const placed = must(
+      await service.setLayout({
+        path: "sub.nf",
+        workflow: "SUB",
+        positions: at,
+        replace: false,
+        revision: summary.revision,
+      }),
+    );
+    const start = formatLayout({ version: 1, nodes: at });
+    expect(await service.readFile(LAYOUT_PATH)).toBe(start);
+    const deleted = must(
+      (await service.apply(
+        { kind: "deleteFile", path: "sub.nf" },
+        placed.revision,
+      )) as ApplyOutcome,
+    ) as ProjectChange;
+    expect(texts(deleted)[LAYOUT_PATH] ?? "").not.toContain("sub.nf#SUB");
+    const undone = must(await service.undo(deleted.revision)) as ProjectChange;
+    expect(await service.readFile(LAYOUT_PATH)).not.toContain("sub.nf#SUB");
+    expect(await service.readFile("sub.nf")).toBe(sub);
+    expect(texts(undone)["sub.nf"]).toBe(sub);
+    const again = projected(await service.project("sub.nf", "SUB"));
+    expect(again.positions).toEqual({});
+  });
 });

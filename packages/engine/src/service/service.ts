@@ -542,7 +542,12 @@ export function createEngineService(
         moves: hints.moves ?? [],
         deleted: hints.deleted ?? [],
       },
-      options?.label ?? commandLabel(command),
+      options?.label ??
+        commandLabel(
+          command,
+          command.kind === "deleteFile" &&
+            result.patches.some((p) => p.path !== command.path),
+        ),
       options?.group ?? null,
     );
     return accept(open, result, before, hints);

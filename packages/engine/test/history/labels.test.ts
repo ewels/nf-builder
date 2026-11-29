@@ -145,9 +145,14 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     {
       kind: "moveFile",
       path: "modules/local/a",
-      newPath: "modules/local/b",
+      newPath: "modules/shared/a",
     },
-    "Move modules/local/a to modules/local/b",
+    "Move modules/local/a to modules/shared/a",
+  ],
+  // F-313 AR-23: deleteFile is labelled with the path, a folder with a trailing slash (see the test below)
+  deleteFile: [
+    { kind: "deleteFile", path: "docs/notes.txt" },
+    "Delete docs/notes.txt",
   ],
 };
 
@@ -208,5 +213,28 @@ describe("F-209 labels", () => {
       const [command, label] = samples[kind];
       expect(commandLabel(command), kind).toBe(label);
     }
+  });
+});
+
+describe("F-313 file labels", () => {
+  it("F-313 AR-23: 'Rename a to b.nf', 'Move a to b', 'Delete x', 'Delete dir/'", () => {
+    const move = (path: string, newPath: string): EditCommand => ({
+      kind: "moveFile",
+      path,
+      newPath,
+    });
+    expect(commandLabel(move("a/main.nf", "a/hello.nf"))).toBe(
+      "Rename a/main.nf to hello.nf",
+    );
+    expect(commandLabel(move("a.nf", "b.nf"))).toBe("Rename a.nf to b.nf");
+    expect(commandLabel(move("a/x.nf", "b/x.nf"))).toBe(
+      "Move a/x.nf to b/x.nf",
+    );
+    expect(commandLabel({ kind: "deleteFile", path: "x.md" })).toBe(
+      "Delete x.md",
+    );
+    expect(commandLabel({ kind: "deleteFile", path: "dir" }, true)).toBe(
+      "Delete dir/",
+    );
   });
 });

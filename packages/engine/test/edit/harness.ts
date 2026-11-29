@@ -369,6 +369,7 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
         paths.filter(
           (p) =>
             !isManagedPath(p) &&
+            p !== "main.nf" &&
             state.model.file(p)?.source.problems.length === 0,
         ),
         c.a,
@@ -380,6 +381,19 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
         kind,
         path: from,
         newPath: `moved_${c.name.toLowerCase()}/${from.split("/").pop()}`,
+      };
+    }
+    case "deleteFile": {
+      // F-313: a file, or the folder holding it (never the root main.nf or .nf-builder/)
+      const path = pick(
+        paths.filter((p) => !isManagedPath(p) && p !== "main.nf"),
+        c.a,
+      );
+      if (!path) return null;
+      const folder = folderOf(path);
+      return {
+        kind,
+        path: c.b % 2 === 0 && folder !== "" ? folder : path,
       };
     }
     case "updateDeclaration": {
@@ -683,6 +697,17 @@ function checkAccepted(
       expect(deleted.length).toBeGreaterThan(0);
       for (const p of created)
         expect(p.path.startsWith(command.newPath)).toBe(true);
+      break;
+    }
+    case "deleteFile": {
+      // F-313: only deletes, each of a file at or under the path
+      expect(patches.length).toBeGreaterThan(0);
+      for (const p of patches) {
+        expect(p.kind).toBe("delete");
+        expect(
+          p.path === command.path || p.path.startsWith(`${command.path}/`),
+        ).toBe(true);
+      }
       break;
     }
     case "replaceDeclaration":
