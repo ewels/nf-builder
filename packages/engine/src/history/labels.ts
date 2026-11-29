@@ -23,6 +23,8 @@ export function commandLabel(command: EditCommand, isFolder = false): string {
       return `Add emit ${command.name} to ${command.target.workflow ?? "the entry workflow"}`;
     case "addCall":
       return `Add call to ${command.callee}`;
+    case "addStatements":
+      return "Add statements";
     case "connect":
       return "Connect";
     case "disconnect":

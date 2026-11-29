@@ -10,6 +10,10 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     "Create process REPORT",
   ],
   addCall: [{ kind: "addCall", target, callee: "ALIGN" }, "Add call to ALIGN"],
+  addStatements: [
+    { kind: "addStatements", target, text: "x = 1" },
+    "Add statements",
+  ],
   connect: [{ kind: "connect", target, from: port, to: port }, "Connect"],
   disconnect: [{ kind: "disconnect", target, port }, "Disconnect"],
   addInclude: [

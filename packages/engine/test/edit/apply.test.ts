@@ -19,6 +19,7 @@ const port = { node: "n", port: "p" };
 const commands: Record<EditCommand["kind"], EditCommand> = {
   createProcess: { kind: "createProcess", name: "HELLO", caller: "main.nf" },
   addCall: { kind: "addCall", target, callee: "B" },
+  addStatements: { kind: "addStatements", target, text: "x = 1" },
   connect: { kind: "connect", target, from: port, to: port },
   disconnect: { kind: "disconnect", target, port },
   addInclude: {

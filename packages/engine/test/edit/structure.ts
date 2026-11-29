@@ -1,7 +1,7 @@
 // Based on packages/lang-2610/test/printer/structure.ts (F-110), but looser on purpose. F-111's reprint comparison
 // parses real corpus workflows, which the formatter rewrites in ways F-110's synthetic trees never hit: a last closure
 // argument becomes a trailing closure, a multi-catch becomes one catch per type, `catch` clauses are typed, `if` branches
-// are braced and an empty `else` is dropped. Those are normalised here and nowhere else, so F-110's own test stays strict.
+// are braced and an empty `else` is dropped, and a call of a call `f(1)(2)` is printed `f(1).call(2)` (F-315). Those are normalised here and nowhere else, so F-110's own test stays strict.
 // The structure of an AST node for the round-trip tests: what the printer must keep. It drops ranges, comment slots and
 // the flags the printer derives (`parens`, `braced`, `trailingComma`, an empty closure parameter list).
 const DROPPED = new Set([
@@ -32,6 +32,16 @@ export function structure(node: unknown): unknown {
     (args.at(-1) as { kind?: string } | undefined)?.kind === "Closure"
   )
     record = { ...record, args: args.slice(0, -1), closures: [args.at(-1)] };
+  // a call of a call, `f(1)(2)`, is printed `f(1).call(2)` (F-315: the first reprint of a workflow holding one)
+  if (record.kind === "Call" && record.callee !== undefined)
+    record = {
+      kind: "MethodCall",
+      receiver: record.callee,
+      navigation: ".",
+      method: { kind: "Identifier", name: "call" },
+      args: record.args,
+      closures: record.closures,
+    };
   // and one `catch` per type of a multi-catch (formatter.ts, `catchClause`, ~L467)
   if (record.kind === "TryCatch" && Array.isArray(record.catches))
     record = {

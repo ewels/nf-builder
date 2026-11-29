@@ -52,6 +52,8 @@ function setup(
     nodes?: () => string[];
     aliases?: { name: string; alias: string; reason: "called" | "taken" }[];
     copyRefusal?: string;
+    renames?: { from: string; to: string }[];
+    widened?: string[];
     readOnly?: boolean;
   } = {},
 ) {
@@ -98,12 +100,17 @@ function setup(
           connections: 1,
           labels: ["A", "B"],
           languageVersion: "26.10",
+          widened: options.widened ?? [],
         },
       };
     },
     planPaste: async (req: unknown) => {
       note("planPaste", req);
-      return { revision, aliases: options.aliases ?? [] };
+      return {
+        revision,
+        aliases: options.aliases ?? [],
+        renames: options.renames ?? [],
+      };
     },
     paste: async (req: unknown, rev: number) => {
       note("paste", req, rev);
@@ -206,6 +213,7 @@ describe("F-310 copy and paste", () => {
       connections: 1,
       labels: ["A", "B"],
       languageVersion: "26.10",
+      widened: [],
     });
     expect(lastToast()).toBe("Copied 2 nodes.");
   });
@@ -257,6 +265,50 @@ describe("F-310 copy and paste", () => {
       aliases,
       at: null,
     });
+  });
+
+  it("F-315: the copy toast says which statements came whole, and the paste toast names renamed variables", async () => {
+    const { store } = setup({
+      widened: ["upper"],
+      renames: [{ from: "greetings", to: "greetings_2" }],
+    });
+    await store.getState().open(request);
+    await store.getState().selectNodes([A, B]);
+    await store.getState().copySelection();
+    expect(lastToast()).toBe("Copied 2 nodes: the whole statement of upper.");
+    await store.getState().paste(null);
+    expect(lastToast()).toBe(
+      "Pasted 2 nodes and 1 connection. Renamed greetings to greetings_2.",
+    );
+  });
+
+  it("F-315: the renames survive the aliases dialog", async () => {
+    const { store } = setup({
+      aliases: [{ name: "A", alias: "A_2", reason: "called" }],
+      renames: [
+        { from: "a", to: "a_2" },
+        { from: "b", to: "b_2" },
+      ],
+    });
+    await store.getState().open(request);
+    await store.getState().selectNodes([A, B]);
+    await store.getState().copySelection();
+    await store.getState().paste(null);
+    await store.getState().confirmPaste();
+    expect(lastToast()).toBe(
+      "Pasted 2 nodes and 1 connection. Renamed a to a_2 and b to b_2.",
+    );
+  });
+
+  it("F-315 ADR-0056: read-only paste and delete make no engine call", async () => {
+    const { store, names } = setup({ readOnly: true });
+    await store.getState().open(request);
+    await store.getState().selectNodes([A, B]);
+    await store.getState().copySelection();
+    const before = names().length;
+    expect((await store.getState().paste(null)).ok).toBe(false);
+    expect((await store.getState().deleteSelection()).ok).toBe(false);
+    expect(names().length).toBe(before);
   });
 
   it("F-310: paste with no project refuses without calling the engine", async () => {

@@ -19,6 +19,7 @@ import { installedPacks } from "../packs";
 import { loadParser } from "../source/parser";
 import { addCall } from "./commands/add-call";
 import { addInclude } from "./commands/add-include";
+import { addStatements } from "./commands/add-statements";
 import {
   addConfigBlock,
   addConfigPlugin,
@@ -82,6 +83,8 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return addEmit(state, command);
     case "addCall":
       return addCall(state, command);
+    case "addStatements":
+      return addStatements(state, command);
     case "replaceFileText":
       return replaceFileText(state, command);
     case "renameDeclaration":

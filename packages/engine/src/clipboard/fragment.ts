@@ -1,10 +1,25 @@
 // The nodes a copy carries (F-310, UX-26): the call nodes of one workflow with their definitions and the connections
 // between them, as plain data that survives a close and an open of another project. It is the engine's own, never a
 // stored or exported format; the clipboard holds it in the worker (AR-30).
+
+import type { GraphNode } from "@nf-builder/lang-core";
 import type { EditState } from "../edit/apply";
 import { EditRefusal } from "../edit/refusal";
 import { graphNode, locateWorkflow } from "../edit/workflow";
 import type { Point, Positions } from "../layout";
+import { type FragmentStatement, statementUnits } from "./statements";
+
+export type {
+  ClearedArgument,
+  FragmentCallee,
+  FragmentRead,
+  FragmentStatement,
+  FragmentStatementNode,
+  ReadClass,
+  StatementNames,
+  TextSpan,
+} from "./statements";
+export { statementText } from "./statements";
 
 /** IO-12 for one file, and the limits of one copy (1 MB is 1,000,000 bytes). */
 const MAX_FILE_BYTES = 1_000_000;
@@ -26,7 +41,8 @@ export interface FragmentNode {
   readonly source: string;
   /** The declared name of the process or workflow (not the alias it was called by). */
   readonly callee: string;
-  readonly kind: "process" | "workflow";
+  /** `other`: a function, or a process or workflow a statement only reads (F-315). */
+  readonly kind: "process" | "workflow" | "other";
   /** The project path of the file that declares it. */
   readonly definition: string;
   /** The definition sits in the file of the workflow it was copied from, so there is no file to copy. */
@@ -53,9 +69,15 @@ export interface FragmentFile {
 
 export interface NodeFragment {
   readonly languageVersion: string;
+  /** The copied calls; in a fragment with statements, the calls those statements make. */
   readonly nodes: readonly FragmentNode[];
+  /** The connections between copied nodes, by port id. */
   readonly edges: readonly FragmentEdge[];
   readonly files: readonly FragmentFile[];
+  /** F-315: the copied statements; empty when only calls were copied, which paste as calls and connections (F-310). */
+  readonly statements: readonly FragmentStatement[];
+  /** F-315: the names bound by statements copied whole though only some of their nodes were selected. */
+  readonly widened: readonly string[];
 }
 
 /** What the page may know about the clipboard: no file text (AR-30). */
@@ -64,14 +86,23 @@ export interface ClipboardSummary {
   readonly connections: number;
   readonly labels: readonly string[];
   readonly languageVersion: string;
+  /** F-315: the names bound by statements that came whole though only some of their nodes were selected. */
+  readonly widened: readonly string[];
 }
 
-export const summarise = (f: NodeFragment): ClipboardSummary => ({
-  nodes: f.nodes.length,
-  connections: f.edges.length,
-  labels: f.nodes.map((n) => n.callee),
-  languageVersion: f.languageVersion,
-});
+export const summarise = (f: NodeFragment): ClipboardSummary => {
+  const inStatements = f.statements.flatMap((s) => s.nodes);
+  return {
+    nodes: f.statements.length > 0 ? inStatements.length : f.nodes.length,
+    connections: f.edges.length,
+    labels:
+      f.statements.length > 0
+        ? inStatements.map((n) => n.label)
+        : f.nodes.map((n) => n.callee),
+    languageVersion: f.languageVersion,
+    widened: f.widened,
+  };
+};
 
 const invalid = (message: string, path?: string) =>
   new EditRefusal("invalid", message, path);
@@ -129,10 +160,36 @@ function collectFiles(
   return files;
 }
 
+const WORKFLOW_PART =
+  "takes, emits, params and outputs belong to their workflow.";
+
+/** Why a node can't be copied, or null (F-315, UX-26): what the page shows as the reason Copy is disabled. */
+export function copyReason(node: GraphNode): string | null {
+  switch (node.kind) {
+    case "take":
+    case "emit":
+    case "params":
+    case "output":
+      return `${node.label} can't be copied: ${WORKFLOW_PART}`;
+    case "call": {
+      const { callee } = node;
+      return (callee.kind !== "process" && callee.kind !== "workflow") ||
+        callee.path === null ||
+        callee.status === "unresolved"
+        ? `${callee.name} can't be copied: it isn't a process or workflow defined in a file of this project.`
+        : null;
+    }
+    default:
+      return null;
+  }
+}
+
 /**
- * Builds the fragment of the selected call nodes of a workflow: the nodes with their offsets, the direct connections
- * between them by port id, and the files of their definitions. Connections to nodes outside the selection are
- * dropped. Refuses a node that isn't a process or workflow call, or whose definition isn't a file of the project.
+ * Builds the fragment of the selected nodes of a workflow: the nodes with their offsets, the connections between them
+ * by port id, and the files of their definitions. Connections to nodes outside the selection are dropped. Only calls:
+ * the calls and their connections (F-310). Any factory, chain or code node: the statements that make the selected
+ * nodes, whole, with the calls among them (F-315). Refuses a node that copyReason names, and a call whose definition
+ * isn't a file of the project.
  */
 export function buildFragment(
   state: EditState,
@@ -144,59 +201,88 @@ export function buildFragment(
     workflow: request.workflow,
   });
   const ids = [...new Set(request.nodes)];
-  if (ids.length === 0)
-    throw invalid("Select at least one process or workflow call to copy.");
+  if (ids.length === 0) throw invalid("Select at least one node to copy.");
   for (const id of ids) graphNode(projection, id);
   // in the order the workflow shows them, so a paste calls them in that order
   const nodes = projection.nodes.filter((n) => ids.includes(n.id));
-  const fragmentNodes: Omit<FragmentNode, "offset">[] = [];
   for (const node of nodes) {
+    const reason = copyReason(node);
+    if (reason !== null) throw invalid(reason);
+  }
+  const callOf = (node: GraphNode): Omit<FragmentNode, "offset"> => {
     if (node.kind !== "call")
-      throw invalid(
-        `${node.label} can't be copied yet: only process and workflow calls can.`,
-      );
+      throw new EditRefusal("internal", "Not a call.", request.path);
+    // a statement brings calls that weren't selected: they must be copyable too
+    const reason = copyReason(node);
+    if (reason !== null) throw invalid(reason);
     const { callee } = node;
-    if (
-      (callee.kind !== "process" && callee.kind !== "workflow") ||
-      callee.path === null ||
-      callee.status === "unresolved"
-    )
-      throw invalid(
-        `${callee.name} can't be copied: it isn't a process or workflow defined in a file of this project.`,
-      );
     const binding = state.model.lookup(request.path, callee.name);
     const declared =
       binding?.kind === "include" ? binding.entry.entry.name.name : callee.name;
-    fragmentNodes.push({
+    return {
       source: node.id,
       callee: declared,
-      kind: callee.kind,
-      definition: callee.path,
+      kind: callee.kind as "process" | "workflow",
+      definition: callee.path as string,
       inline: callee.path === request.path,
-    });
-  }
-  const copied = new Set(ids);
+    };
+  };
+  const statementMode = nodes.some((n) => n.kind !== "call");
+  // the nodes the copy holds: the selection, or every node of the statements that hold it
+  const copied = new Set(
+    statementMode
+      ? projection.statements
+          .filter((s) => s.nodes.some((id) => ids.includes(id)))
+          .flatMap((s) => s.nodes)
+      : ids,
+  );
+  // offsets from the top-left corner of the nodes that have a position
+  const placed = [...copied].flatMap((id) => request.positions[id] ?? []);
+  const left = Math.min(...placed.map((p) => p.x));
+  const top = Math.min(...placed.map((p) => p.y));
+  const placedOffset = (id: string): Point | null => {
+    const p = request.positions[id];
+    return p ? { x: p.x - left, y: p.y - top } : null;
+  };
+  const offsetOf = (id: string): Point => placedOffset(id) ?? { x: 0, y: 0 };
+  const units: readonly FragmentStatement[] = statementMode
+    ? statementUnits(
+        state,
+        { path: request.path, workflow: request.workflow },
+        new Set(ids),
+        placedOffset,
+        (node) => ({ declared: callOf(node).callee }),
+      )
+    : [];
+  const fragmentNodes: Omit<FragmentNode, "offset">[] = statementMode
+    ? projection.nodes
+        .filter((n) => copied.has(n.id) && n.kind === "call")
+        .map(callOf)
+    : nodes.map(callOf);
   const edges: FragmentEdge[] = projection.edges
-    .filter((e) => e.direct && copied.has(e.from.node) && copied.has(e.to.node))
+    .filter(
+      (e) =>
+        (statementMode || e.direct) &&
+        copied.has(e.from.node) &&
+        copied.has(e.to.node),
+    )
     .map((e) => ({
       from: { node: e.from.node, port: e.from.port },
       to: { node: e.to.node, port: e.to.port },
     }));
-  // offsets from the top-left corner of the nodes that have a position
-  const placed = ids.flatMap((id) => request.positions[id] ?? []);
-  const left = Math.min(...placed.map((p) => p.x));
-  const top = Math.min(...placed.map((p) => p.y));
-  const offsetOf = (id: string): Point => {
-    const p = request.positions[id];
-    return p ? { x: p.x - left, y: p.y - top } : { x: 0, y: 0 };
-  };
   return {
     languageVersion,
     nodes: fragmentNodes.map((n) => ({ ...n, offset: offsetOf(n.source) })),
     edges,
-    files: collectFiles(
-      state,
-      fragmentNodes.filter((n) => !n.inline).map((n) => n.definition),
-    ),
+    files: collectFiles(state, [
+      ...fragmentNodes.filter((n) => !n.inline).map((n) => n.definition),
+      ...units.flatMap((u) =>
+        u.scoped.filter((c) => !c.inline).map((c) => c.definition),
+      ),
+    ]),
+    statements: units,
+    widened: units
+      .filter((u) => u.nodes.some((n) => !ids.includes(n.source)))
+      .map((u) => u.binds[0] ?? u.nodes[0]?.label ?? ""),
   };
 }

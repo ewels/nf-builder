@@ -159,6 +159,8 @@ export interface WorkspaceState {
   /** A paste that needs new names, waiting for the user to confirm them (F-310, ADR 0039). */
   readonly pendingPaste: {
     readonly aliases: readonly PasteAlias[];
+    /** Variables the paste renames, for the toast it ends in (F-315). */
+    readonly renames: readonly { readonly from: string; readonly to: string }[];
     readonly at: Point | null;
   } | null;
 }
@@ -1224,6 +1226,11 @@ export function createCanvasStore(
     }
 
     const nodesOf = (n: number): string => `${n} node${n === 1 ? "" : "s"}`;
+    /** `a`, `a and b`, `a, b and c`. */
+    const listOf = (items: readonly string[]): string =>
+      items.length < 2
+        ? items.join("")
+        : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
     const failed = (message: string): ClipboardOutcome => ({
       ok: false,
       message,
@@ -1233,6 +1240,7 @@ export function createCanvasStore(
     async function pasteNow(
       tab: WorkflowTab,
       aliases: readonly PasteAlias[],
+      renames: readonly { readonly from: string; readonly to: string }[],
       at: Point | null,
       mine: number,
     ): Promise<ClipboardOutcome> {
@@ -1258,10 +1266,16 @@ export function createCanvasStore(
         const { pasted } = outcome;
         await get().selectNodes(pasted);
         const connections = get().clipboard?.connections ?? 0;
+        const renamed =
+          renames.length === 0
+            ? ""
+            : ` Renamed ${listOf(renames.map((r) => `${r.from} to ${r.to}`))}.`;
         say(
-          connections === 0
-            ? `Pasted ${nodesOf(pasted.length)}.`
-            : `Pasted ${nodesOf(pasted.length)} and ${connections} connection${connections === 1 ? "" : "s"}.`,
+          `${
+            connections === 0
+              ? `Pasted ${nodesOf(pasted.length)}.`
+              : `Pasted ${nodesOf(pasted.length)} and ${connections} connection${connections === 1 ? "" : "s"}.`
+          }${renamed}`,
         );
         return { ok: true };
       } finally {
@@ -1689,7 +1703,12 @@ export function createCanvasStore(
               return failed(result.message);
             }
             set({ clipboard: result.summary });
-            say(`Copied ${nodesOf(result.summary.nodes)}.`);
+            const { widened } = result.summary;
+            say(
+              widened.length === 0
+                ? `Copied ${nodesOf(result.summary.nodes)}.`
+                : `Copied ${nodesOf(result.summary.nodes)}: the whole statement of ${listOf(widened)}.`,
+            );
             return { ok: true } as const;
           } catch (error) {
             say(`Couldn't copy: ${messageOf(error)}`, "error");
@@ -1722,10 +1741,16 @@ export function createCanvasStore(
             return failed(plan.message);
           }
           if (plan.aliases.length > 0) {
-            set({ pendingPaste: { aliases: plan.aliases, at } });
+            set({
+              pendingPaste: {
+                aliases: plan.aliases,
+                renames: plan.renames,
+                at,
+              },
+            });
             return { ok: true } as const;
           }
-          return pasteNow(tab, [], at, mine);
+          return pasteNow(tab, [], plan.renames, at, mine);
         });
       },
 
@@ -1736,7 +1761,9 @@ export function createCanvasStore(
         if (pending === null || tab === undefined)
           return failed("Nothing is waiting to be pasted.");
         const mine = get().session;
-        return enqueue(() => pasteNow(tab, pending.aliases, pending.at, mine));
+        return enqueue(() =>
+          pasteNow(tab, pending.aliases, pending.renames, pending.at, mine),
+        );
       },
 
       cancelPaste() {
