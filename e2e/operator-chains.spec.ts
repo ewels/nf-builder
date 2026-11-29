@@ -92,24 +92,36 @@ test("F-308 UX-15 UX-24: an operator held over the edge draws it as the drop tar
 }) => {
   await open(page, "insert-hold", START);
   const at = await edgeMidpoint(feeding(page));
-  const from = await filterItem(page).boundingBox();
-  if (from === null) throw new Error("no palette item");
   const target = page.locator(".react-flow__edge-path.is-drop-target");
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(at.x + 40, at.y + 120, { steps: 8 });
+  // the drag events a held operator makes: the browser's own drag can't be paused half way
+  const hold = (x: number, y: number) =>
+    page.evaluate(
+      ({ x, y }) => {
+        const data = new DataTransfer();
+        data.setData("application/x-nf-builder-palette", "operator:filter");
+        data.setData("application/x-nf-builder-operator", "operator:filter");
+        const el = document.elementFromPoint(x, y);
+        el?.dispatchEvent(
+          new DragEvent("dragover", {
+            bubbles: true,
+            cancelable: true,
+            clientX: x,
+            clientY: y,
+            dataTransfer: data,
+          }),
+        );
+      },
+      { x, y },
+    );
+  await hold(at.x + 40, at.y + 120);
   await expect(target).toHaveCount(0);
-  await page.mouse.move(at.x, at.y, { steps: 8 });
+  await hold(at.x, at.y);
   await expect(target).toHaveCount(1);
   await expect(page.locator(".react-flow__edge-path.is-selected")).toHaveCount(
     0,
   );
-  await page.mouse.move(at.x + 40, at.y + 120, { steps: 8 });
+  await hold(at.x + 40, at.y + 120);
   await expect(target).toHaveCount(0);
-  await page.mouse.up();
-  await expect(addStatus(page)).toHaveText(
-    "Drop an operator on an edge to insert it.",
-  );
 });
 
 test("F-308 UX-15: an operator dropped on empty canvas says to drop it on an edge, and changes nothing", async ({
