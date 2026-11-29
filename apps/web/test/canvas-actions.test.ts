@@ -17,6 +17,7 @@ function state(over: Partial<CanvasActionState> = {}): CanvasActionState {
     paste: vi.fn(),
     layoutAll: vi.fn(),
     fit: vi.fn(),
+    toggleChain: vi.fn(),
   };
   return {
     readOnly: false,
@@ -174,5 +175,65 @@ describe("F-319 canvas actions", () => {
       const item = items.find((a) => a.id === id);
       expect(item?.disabled).toBe("Params nodes have no Configure form yet.");
     }
+  });
+});
+
+describe("F-308 chain actions", () => {
+  const chain = (expanded: boolean) =>
+    state({
+      node: () => ({
+        opens: false,
+        editReason: null,
+        copyReason: null,
+        chain: { expanded },
+      }),
+    });
+  const toggle = (s: CanvasActionState) =>
+    actionsFor({ kind: "node", id: "c" }, s).find(
+      (a) => a.id === "toggle-chain",
+    );
+
+  it("F-308 UX-28: Expand chain and Collapse chain appear on chain nodes, also in read-only", () => {
+    expect(toggle(chain(false))?.label).toBe("Expand chain");
+    expect(toggle(chain(true))?.label).toBe("Collapse chain");
+    const readOnly = { ...chain(false), readOnly: true };
+    expect(toggle(readOnly)?.label).toBe("Expand chain");
+    expect(toggle(readOnly)?.disabled ?? null).toBeNull();
+    expect(ids(actionsFor({ kind: "node", id: "c" }, readOnly))).toEqual([
+      "toggle-chain",
+      "copy",
+    ]);
+  });
+
+  it("F-308 UX-28: the item runs the toggle for the node, and other nodes have none", () => {
+    const s = chain(false);
+    toggle(s)?.run();
+    expect(s.run.toggleChain).toHaveBeenCalledWith("c");
+    expect(
+      actionsFor({ kind: "node", id: "a" }, state()).some(
+        (a) => a.id === "toggle-chain",
+      ),
+    ).toBe(false);
+  });
+
+  it("F-308 UX-28: nodeFacts marks a chain with whether it is expanded", () => {
+    const base = { inputs: [], outputs: [], guards: [] };
+    const node = {
+      ...base,
+      id: "c",
+      kind: "chain",
+      label: ".map",
+      steps: [],
+    } as never as Parameters<typeof nodeFacts>[0];
+    expect(nodeFacts(node, false, true).chain).toEqual({ expanded: true });
+    expect(nodeFacts(node, false).chain).toEqual({ expanded: false });
+    const call = {
+      ...base,
+      id: "a",
+      kind: "code",
+      label: "x",
+      text: "x",
+    } as never as Parameters<typeof nodeFacts>[0];
+    expect(nodeFacts(call, false).chain).toBeNull();
   });
 });

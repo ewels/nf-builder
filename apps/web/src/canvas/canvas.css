@@ -210,6 +210,13 @@
   stroke-width: 5;
 }
 
+/* An operator held over the edge (F-308): thick and accented, with a dash pattern as the second cue (QA-12). */
+.react-flow__edge .react-flow__edge-path.is-drop-target {
+  stroke: var(--color-accent);
+  stroke-width: 5;
+  stroke-dasharray: 8 4;
+}
+
 .edge-mismatch-glyph {
   position: absolute;
   display: flex;
@@ -312,4 +319,51 @@
 .plugin-chip[data-new] {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
+}
+
+/* An operator chain (F-308, UX-28): the disclosure button, and the rows of an expanded chain's steps. */
+.canvas-chain-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  color: var(--color-text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.canvas-chain-toggle:hover,
+.canvas-chain-toggle:focus-visible {
+  border-color: var(--tone-amber-fg);
+}
+.canvas-chain-toggle svg {
+  transition: transform 0.1s;
+}
+.canvas-chain-toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.canvas-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.canvas-step {
+  display: flex;
+  align-items: center;
+  height: var(--port-row);
+  padding: 0 var(--space-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  border-top: 1px dotted var(--tone-amber-fg);
+}
+.canvas-step:first-child {
+  border-top: 0;
+}
+.canvas-node.is-chain.is-card .canvas-node-header {
+  justify-content: space-between;
 }

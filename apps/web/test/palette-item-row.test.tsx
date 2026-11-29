@@ -44,10 +44,10 @@ describe("F-301 palette item row", () => {
     expect(addable).toContain(
       `<span id="${describedBy}" class="visually-hidden">About Process.</span>`,
     );
-    const other = html(item("operator:map", "map"));
+    const other = html(item("config:plugins", "plugins"));
     expect(other).toMatch(/<button[^>]*aria-disabled="true"/);
     expect(other).not.toMatch(/draggable="true"/);
-    expect(other).toContain("About map.");
+    expect(other).toContain("About plugins.");
   });
 
   it("F-301 UX-70: Enter on an item calls add with the viewport centre", () => {
@@ -90,5 +90,16 @@ describe("F-301 palette item row", () => {
     expect(props.onKeyDown).toBeUndefined();
     expect(props.onKeyUp).toBeUndefined();
     expect(props.onKeyPress).toBeUndefined();
+  });
+
+  it("F-308 UX-15 QA-11: an operator row is addable like the others, and its drag also carries the operator type", () => {
+    const html = renderToStaticMarkup(
+      <PaletteItemRow
+        item={item("operator:map", "map")}
+        onAdd={() => undefined}
+      />,
+    );
+    expect(html).toMatch(/<button[^>]*draggable="true"/);
+    expect(html).not.toMatch(/aria-disabled/);
   });
 });

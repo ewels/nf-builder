@@ -137,6 +137,13 @@ export interface WorkspaceState {
   readonly selected: string | null;
   /** The selected nodes' ids, in the order selected; `selected` is the one of them when there is exactly one (F-310). */
   readonly selection: readonly string[];
+  /**
+   * The id of the edge selected on the canvas, in the active tab's projection (F-302, F-308). It is the store's so the
+   * palette can insert an operator into it by keyboard; cleared when the project or tab changes.
+   */
+  readonly selectedEdge: string | null;
+  /** The chains drawn expanded, by tab id then node id; for the session only, cleared when a project opens or closes (F-308, UX-28). */
+  readonly expandedChains: ReadonlyMap<string, ReadonlySet<string>>;
   readonly details: DetailsContent;
   /**
    * The layout file's own problem, shown for the session: it was unreadable (and is replaced at the first save) or
@@ -288,6 +295,19 @@ export interface WorkspaceActions {
     session?: number,
   ): Promise<PaletteAddOutcome>;
   /**
+   * Inserts the operator `request.item` into the edge `request.edge` (an edge id of the tab's projection) as one undo
+   * step, planned by the worker like any palette add; the chain it makes is placed at `request.at` (F-308, UX-15).
+   * Refused read-only, with no project, on a file tab or when the edge is gone, without calling the engine.
+   */
+  insertOperator(
+    request: OperatorInsert,
+    session?: number,
+  ): Promise<PaletteAddOutcome>;
+  /** Selects the edge with this id on the canvas, or none (F-308); a node's selection is separate. */
+  selectEdge(id: string | null): void;
+  /** Expands or collapses the chain `id` of the active tab in place (F-308, UX-28); the code and history are untouched. */
+  toggleChain(id: string): void;
+  /**
    * What the Include or Include pipeline dialog lists for the workflow tab `tab` (F-314). Refused read-only, on a file
    * tab and with no project, without calling the engine.
    */
@@ -377,6 +397,20 @@ export interface PaletteAdd {
   /** The workflow tab's id. */
   readonly tab: string;
   /** Where the node's centre goes, in flow coordinates; null leaves the placement to the layout. */
+  readonly at: Point | null;
+  /** The input port whose edge an operator is inserted into (F-308). */
+  readonly edge?: PortRef;
+}
+
+/** An operator inserted into an edge (F-308, UX-15). */
+export interface OperatorInsert {
+  /** The palette item's key: `operator:<name>` or a plugin's operator. */
+  readonly item: string;
+  readonly label?: string;
+  /** The workflow tab's id. */
+  readonly tab: string;
+  /** The id of the edge, in the tab's projection. */
+  readonly edge: string;
   readonly at: Point | null;
 }
 
@@ -545,6 +579,8 @@ const NO_PROJECT_ADD = "Open or create a project to add components.";
 const FILE_TAB_ADD = "Open a workflow tab to add components to it.";
 const NO_PROJECT_EDIT = "Open a project to edit it.";
 const NO_ACTION_ADD = "That item can't be added from the palette yet.";
+const OPERATOR_NEEDS_EDGE = "Drop an operator on an edge to insert it.";
+const EDGE_GONE = "That edge isn't on the canvas any more.";
 
 const REPLACED_NOTICE = "The layout file couldn't be read and was replaced.";
 
@@ -764,10 +800,13 @@ export function createCanvasStore(
       // a file tab has no projection: its code pane reads the file itself
       if (isFileLike(tab)) {
         clearSelection();
-        set({ activeTab: tab.id, content: EMPTY });
+        set({ activeTab: tab.id, content: EMPTY, selectedEdge: null });
         return;
       }
-      if (!quiet) clearSelection();
+      if (!quiet) {
+        clearSelection();
+        set({ selectedEdge: null });
+      }
       // a refresh keeps the canvas on screen (and its viewport) until the new projection arrives
       set(
         quiet
@@ -1400,6 +1439,8 @@ export function createCanvasStore(
       lastChange: null,
       selected: null,
       selection: [],
+      selectedEdge: null,
+      expandedChains: new Map(),
       details: IDLE,
       layoutNotice: null,
       history: EMPTY_HISTORY,
@@ -1441,6 +1482,8 @@ export function createCanvasStore(
           focusNode: null,
           pendingPaste: null,
           viewports: new Map(),
+          selectedEdge: null,
+          expandedChains: new Map(),
         });
         if (tab !== null) await load(tab);
       },
@@ -1465,6 +1508,8 @@ export function createCanvasStore(
           focusNode: null,
           pendingPaste: null,
           viewports: new Map(),
+          selectedEdge: null,
+          expandedChains: new Map(),
         });
       },
 
@@ -1662,7 +1707,9 @@ export function createCanvasStore(
         const rest = tabs.filter((t) => t.id !== id);
         const viewports = new Map(get().viewports);
         viewports.delete(id);
-        set({ tabs: rest, viewports });
+        const expandedChains = new Map(get().expandedChains);
+        expandedChains.delete(id);
+        set({ tabs: rest, viewports, expandedChains });
         if (activeTab !== id) return;
         const next = rest[at - 1] ?? rest[at];
         if (next !== undefined) {
@@ -1953,6 +2000,12 @@ export function createCanvasStore(
         if (needsWorkflow && (tab === undefined || tab.kind !== "workflow"))
           return Promise.resolve(fail(FILE_TAB_ADD));
         if (action === null) return Promise.resolve(fail(NO_ACTION_ADD));
+        // an operator needs an edge to go into (F-308); a drop on the pane or a key with none selected says so
+        const operator =
+          action.kind === "operator" ||
+          (action.kind === "plugin" && action.item === "operator");
+        if (operator && request.edge === undefined)
+          return Promise.resolve(fail(OPERATOR_NEEDS_EDGE));
         const called = request.label ?? request.item;
         addsPending++;
         return enqueue(async () => {
@@ -1965,6 +2018,7 @@ export function createCanvasStore(
                   workflow: tab?.kind === "workflow" ? tab.workflow : null,
                 },
                 ...(request.choice ? { choice: request.choice } : {}),
+                ...(request.edge ? { edge: request.edge } : {}),
               })
               .catch((error: unknown) => refusal("internal", messageOf(error)));
             // an `invalid` refusal is a reason about this item (read as "Couldn't add X: <reason>"); the others say what's wrong
@@ -2046,6 +2100,46 @@ export function createCanvasStore(
             addsPending--;
           }
         });
+      },
+
+      async insertOperator(request, session) {
+        const { content, activeTab } = get();
+        const edge =
+          content.status === "ready" && activeTab === request.tab
+            ? content.projection.edges.find((e) => e.id === request.edge)
+            : undefined;
+        const outcome = await get().addFromPalette(
+          {
+            item: request.item,
+            tab: request.tab,
+            at: request.at,
+            ...(request.label === undefined ? {} : { label: request.label }),
+            ...(edge === undefined ? {} : { edge: edge.to }),
+          },
+          session,
+        );
+        if (!outcome.ok)
+          return outcome.message === OPERATOR_NEEDS_EDGE
+            ? { ok: false, message: EDGE_GONE }
+            : outcome;
+        // the edge the operator went into is gone: it is now two
+        if (get().selectedEdge === request.edge) set({ selectedEdge: null });
+        return outcome;
+      },
+
+      selectEdge(id) {
+        if (get().selectedEdge !== id) set({ selectedEdge: id });
+      },
+
+      toggleChain(id) {
+        const tab = get().activeTab;
+        if (tab === null) return;
+        const all = new Map(get().expandedChains);
+        const open = new Set(all.get(tab));
+        if (!open.delete(id)) open.add(id);
+        if (open.size === 0) all.delete(tab);
+        else all.set(tab, open);
+        set({ expandedChains: all });
       },
 
       async includeCandidates(tab, kind, session) {

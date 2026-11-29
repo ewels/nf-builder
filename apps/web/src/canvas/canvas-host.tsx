@@ -2,7 +2,7 @@ import { edgeMismatches } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { lazy, Suspense, useMemo } from "react";
 import { IncludeDialogHost } from "../palette/include-dialog";
-import { paletteAdd } from "../palette/use-palette-add";
+import { paletteAdd, paletteDropOperator } from "../palette/use-palette-add";
 import { openPopup } from "../popup/popup-store";
 import { useProblems } from "../problems/problems-store";
 import { CanvasPlaceholder } from "../project/project-status";
@@ -11,6 +11,8 @@ import { useReadOnly } from "../read-only/read-only-store";
 import { CanvasErrorBoundary } from "./canvas-error-boundary";
 import { canvasStore, useWorkspace } from "./canvas-store";
 import { PasteAliasDialog } from "./paste-dialog";
+
+const NO_CHAINS: ReadonlySet<string> = new Set();
 
 // React Flow is in this chunk only (QA-01, ADR 0003).
 const WorkflowCanvas = lazy(() => import("./workflow-canvas"));
@@ -42,6 +44,10 @@ export function CanvasHost(): JSX.Element {
   const openCallee = useWorkspace((s) => s.openCallee);
   const setViewport = useWorkspace((s) => s.setViewport);
   const clipboard = useWorkspace((s) => s.clipboard);
+  const selectedEdge = useWorkspace((s) => s.selectedEdge);
+  const selectEdge = useWorkspace((s) => s.selectEdge);
+  const toggleChain = useWorkspace((s) => s.toggleChain);
+  const expandedChains = useWorkspace((s) => s.expandedChains);
   const diagnostics = useProblems((s) => s.diagnostics);
   const diagnosedAt = useProblems((s) => s.revision);
   const shownRevision = content.status === "ready" ? content.revision : null;
@@ -71,6 +77,13 @@ export function CanvasHost(): JSX.Element {
             tab={activeTab ?? ""}
             refit={content.refit}
             onPaletteDrop={(key, at) => void paletteAdd({ key }, at)}
+            onOperatorDrop={(key, edge, at) =>
+              void paletteDropOperator({ key }, edge, at)
+            }
+            selectedEdge={selectedEdge}
+            onSelectEdge={selectEdge}
+            expanded={expandedChains.get(activeTab ?? "") ?? NO_CHAINS}
+            onToggleChain={toggleChain}
             projection={content.projection}
             readOnly={readOnly}
             portLabels={portLabels}

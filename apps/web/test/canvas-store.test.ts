@@ -2916,3 +2916,189 @@ describe("F-307 workflow tabs", () => {
     expect(outcome).toMatchObject({ ok: false, code: "read-only" });
   });
 });
+
+describe("F-308 operator chains in the store", () => {
+  const wf = [ref("main.nf", null)];
+  const to = { node: "main.nf#/B@1", port: "x" };
+  const EDGE = "main.nf#/A@1[out] -> main.nf#/B@1[x]";
+  const target = { path: "main.nf", workflow: null };
+  const callNode = (id: string) => ({
+    id,
+    kind: "call",
+    label: id.slice(id.indexOf("/") + 1, id.indexOf("@")),
+    callee: { status: "unparsed" },
+    inputs: [],
+    outputs: [],
+  });
+
+  function inserting() {
+    const asked: unknown[] = [];
+    const applied: { command: unknown; options: unknown }[] = [];
+    let revision = 1;
+    let chain = false;
+    const engine = {
+      open: async () => summaryOf(wf),
+      project: async (): Promise<ProjectionResult> => ({
+        revision,
+        projection: {
+          ...projectionOf(wf[0] as WorkflowRef),
+          nodes: [
+            callNode("main.nf#/A@1"),
+            callNode("main.nf#/B@1"),
+            ...(chain
+              ? [
+                  {
+                    ...callNode("main.nf#/.filter@1"),
+                    kind: "chain",
+                    steps: [{ operator: "filter" }],
+                  },
+                ]
+              : []),
+          ],
+          edges: [
+            {
+              id: EDGE,
+              from: { node: "main.nf#/A@1", port: "out" },
+              to,
+              type: { dataflow: "channel", element: null },
+              variable: null,
+              direct: true,
+            },
+          ],
+        } as never,
+        positions: {},
+      }),
+      paletteAddPlan: async (request: unknown) => {
+        asked.push(request);
+        return {
+          revision,
+          label: "Insert filter",
+          name: "filter",
+          path: null,
+          commands: [
+            { kind: "insertOperator", target, to, operator: "filter" },
+          ],
+          node: { kind: "chain", notIn: ["main.nf#/A@1", "main.nf#/B@1"] },
+          open: null,
+          summary: "Inserted filter into the edge to B.",
+        };
+      },
+      apply: async (command: unknown, rev: number, options: unknown) => {
+        applied.push({ command, options });
+        revision = rev + 1;
+        chain = true;
+        return changeAt(revision, wf);
+      },
+      history: async () => EMPTY_HISTORY,
+      setLayout: async (write: LayoutWrite) => ({
+        revision: write.revision,
+        files: [{ path: ".nf-builder/layout.json", text: "{}" }],
+        layout: { state: "ok", message: null },
+      }),
+      details: async (_p: string, _w: string | null, node: string) => ({
+        revision,
+        details: { node, diagnostics: [] },
+      }),
+    } as unknown as EngineApi;
+    return { engine, asked, applied };
+  }
+  const at = { x: 40, y: 50 };
+
+  it("F-308 UX-15 AR-23: insertOperator asks the worker for the plan with the edge's input port and applies it as one step that keeps the viewport", async () => {
+    const { engine, asked, applied } = inserting();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    const out = await store.getState().insertOperator({
+      item: "operator:filter",
+      label: "filter",
+      tab: "main.nf#",
+      edge: EDGE,
+      at,
+    });
+    expect(out).toMatchObject({ ok: true, name: "filter" });
+    expect(asked).toEqual([{ item: "operator:filter", target, edge: to }]);
+    expect(applied.map((a) => a.command)).toEqual([
+      { kind: "insertOperator", target, to, operator: "filter" },
+    ]);
+    expect(applied[0]?.options).toMatchObject({ label: "Insert filter" });
+    const c = store.getState().content;
+    expect(c.status === "ready" && c.refit).toBe(false);
+    expect(store.getState().selectedEdge).toBeNull();
+    expect(store.getState().selected).toBe("main.nf#/.filter@1");
+  });
+
+  it("F-308 ADR-0056: insertOperator in read-only makes no engine call", async () => {
+    const { engine, asked, applied } = inserting();
+    const store = createCanvasStore(
+      () => engine,
+      () => true,
+    );
+    await store.getState().open(request);
+    const out = await store.getState().insertOperator({
+      item: "operator:filter",
+      tab: "main.nf#",
+      edge: EDGE,
+      at,
+    });
+    expect(out).toEqual({
+      ok: false,
+      message: "Editing needs a larger screen or a wider window.",
+    });
+    expect(asked).toEqual([]);
+    expect(applied).toEqual([]);
+  });
+
+  it("F-308: an edge that is gone, and an operator with no edge, are refused without calling the engine", async () => {
+    const { engine, asked } = inserting();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    const gone = await store.getState().insertOperator({
+      item: "operator:filter",
+      tab: "main.nf#",
+      edge: "nope",
+      at,
+    });
+    expect(gone.ok).toBe(false);
+    const none = await store
+      .getState()
+      .addFromPalette({ item: "operator:filter", tab: "main.nf#", at });
+    expect(none).toEqual({
+      ok: false,
+      message: "Drop an operator on an edge to insert it.",
+    });
+    expect(asked).toEqual([]);
+  });
+
+  it("F-308 ADR-0064: the selected edge lives in the store, and a new project or tab clears it", async () => {
+    const { engine } = inserting();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    store.getState().selectEdge(EDGE);
+    expect(store.getState().selectedEdge).toBe(EDGE);
+    store.getState().selectEdge(null);
+    expect(store.getState().selectedEdge).toBeNull();
+    store.getState().selectEdge(EDGE);
+    await store.getState().open(request);
+    expect(store.getState().selectedEdge).toBeNull();
+    await store.getState().show(summaryOf(wf), "project");
+    store.getState().selectEdge(EDGE);
+    store.getState().projectGone();
+    expect(store.getState().selectedEdge).toBeNull();
+  });
+
+  it("F-308 UX-28: toggleChain expands and collapses a chain of the active tab, for the session only", async () => {
+    const { engine } = inserting();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    const open = () => store.getState().expandedChains.get("main.nf#");
+    expect(open()).toBeUndefined();
+    store.getState().toggleChain("c1");
+    store.getState().toggleChain("c2");
+    expect([...(open() ?? [])]).toEqual(["c1", "c2"]);
+    store.getState().toggleChain("c1");
+    expect([...(open() ?? [])]).toEqual(["c2"]);
+    // the engine is never asked: the code and history stay as they are
+    await store.getState().open(request);
+    expect(store.getState().expandedChains.size).toBe(0);
+  });
+});

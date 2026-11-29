@@ -6,7 +6,7 @@ import {
   portY,
 } from "@nf-builder/engine";
 import { Handle, type NodeProps, Position } from "@xyflow/react";
-import { type CSSProperties, type JSX, useContext } from "react";
+import { type CSSProperties, createContext, type JSX, useContext } from "react";
 import { type Glyph, GlyphIcon, PALETTE_GLYPHS } from "../glyphs";
 import { ConnectTargetsContext } from "./connect-targets";
 import {
@@ -36,6 +36,53 @@ const APPEARANCE_GLYPHS: Record<CanvasAppearance, Glyph> = {
 };
 
 type NodeData = CanvasFlowNode["data"];
+
+/** Expands or collapses a chain by its node id (F-308, UX-28); null where the canvas offers no toggle. */
+export const ChainToggleContext = createContext<((id: string) => void) | null>(
+  null,
+);
+
+/**
+ * The disclosure button of a chain node (F-308, UX-28, QA-10): a real button, so Tab, Enter and Space work, and the menu
+ * item does the same. Its own keys and clicks don't reach the node, so it neither selects, drags nor opens the popup.
+ */
+function ChainToggle({ data }: { data: NodeData }): JSX.Element | null {
+  const toggle = useContext(ChainToggleContext);
+  const { view } = data;
+  if (toggle === null || view.steps === undefined) return null;
+  const expanded = view.expanded === true;
+  const label = expanded ? "Collapse chain" : "Expand chain";
+  return (
+    <button
+      type="button"
+      className="canvas-chain-toggle nodrag nopan"
+      aria-expanded={expanded}
+      aria-label={label}
+      title={label}
+      onClick={(event) => {
+        event.stopPropagation();
+        toggle(view.id);
+      }}
+      onKeyDown={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+    >
+      <svg
+        width="10"
+        height="10"
+        viewBox="0 0 10 10"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path d="M3.5 1.5 7 5 3.5 8.5" />
+      </svg>
+    </button>
+  );
+}
 
 function NodeGlyph({
   appearance,
@@ -97,7 +144,7 @@ function Handles({ data }: { data: NodeData }): JSX.Element {
           type="source"
           position={Position.Right}
           isConnectableEnd={false}
-          style={{ top: portY(view, i) }}
+          style={{ top: portY(view, i, p.row) }}
         />
       ))}
     </>
@@ -122,7 +169,7 @@ function InputHandle({
       position={Position.Left}
       isConnectableStart={false}
       className={status === null ? undefined : TARGET_CLASSES[status]}
-      style={{ top: portY(view, index) }}
+      style={{ top: portY(view, index, p.row) }}
     />
   );
 }
@@ -149,9 +196,25 @@ function useDimmed({ view }: NodeData): boolean {
   });
 }
 
+/** An expanded chain: one row per step with its operator name, the step's ports on its row (F-308, UX-28). */
+function StepRows({ data }: { data: NodeData }): JSX.Element | null {
+  const { view } = data;
+  if (view.expanded !== true || view.steps === undefined) return null;
+  return (
+    <ol className="canvas-steps" aria-label="Operators in the chain">
+      {view.steps.map((step, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: steps have no id, and their order is their identity
+        <li className="canvas-step" key={i}>
+          {step.operator}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function PortRows({ data }: { data: NodeData }): JSX.Element | null {
   const { view, portLabels } = data;
-  if (!portLabels) return null;
+  if (!portLabels || view.expanded === true) return null;
   const rows = Math.max(view.inputs.length, view.outputs.length);
   return (
     <div className="canvas-ports">
@@ -223,7 +286,9 @@ export function CardNode({
             </span>
           )}
         </span>
+        <ChainToggle data={data} />
       </div>
+      <StepRows data={data} />
       <PortRows data={data} />
       <Handles data={data} />
       <OpenHint data={data} selected={selected} />
@@ -244,6 +309,7 @@ export function PillNode({ data }: NodeProps<CanvasFlowNode>): JSX.Element {
       <span className="canvas-node-title" title={view.title}>
         {view.title}
       </span>
+      <ChainToggle data={data} />
       <Handles data={data} />
     </div>
   );

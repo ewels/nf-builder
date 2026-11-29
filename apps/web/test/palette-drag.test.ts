@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  hasOperatorDrag,
   hasPaletteDrag,
+  isOperatorKey,
   PALETTE_MIME,
   readPaletteDrag,
   writePaletteDrag,
@@ -32,5 +34,28 @@ describe("F-301 palette drag", () => {
     const files = transfer(["Files"]);
     expect(hasPaletteDrag(files)).toBe(false);
     expect(readPaletteDrag(files)).toBeNull();
+  });
+
+  it("F-308 UX-15: an operator's drag says so in its types, which can be read over an edge before the drop", () => {
+    for (const key of [
+      "operator:filter",
+      "plugin:nf-example:operator:shuffle",
+    ]) {
+      const dt = transfer();
+      writePaletteDrag(dt, key);
+      expect(hasOperatorDrag(dt), key).toBe(true);
+      expect(readPaletteDrag(dt), key).toBe(key);
+      expect(isOperatorKey(key)).toBe(true);
+    }
+    for (const key of [
+      "process",
+      "factory:of",
+      "plugin:nf-schema:function:x",
+    ]) {
+      const dt = transfer();
+      writePaletteDrag(dt, key);
+      expect(hasOperatorDrag(dt), key).toBe(false);
+      expect(isOperatorKey(key)).toBe(false);
+    }
   });
 });

@@ -163,6 +163,20 @@ describe("F-205 flow elements", () => {
   });
 });
 
+describe("F-308 UX-15: the drop target", () => {
+  it("F-308 UX-15: the edge an operator is held over carries dropTarget, which is not a selection", () => {
+    const [edge] = toFlowEdges(view, null, undefined, {
+      deletable: true,
+      dropTarget: "e1",
+    });
+    expect(edge?.data?.dropTarget).toBe(true);
+    expect(edge?.data?.selected).toBe(false);
+    expect(edge?.selectable).toBe(false);
+    expect(edge?.domAttributes).toEqual({ "aria-pressed": false });
+    expect(toFlowEdges(view, null)[0]?.data?.dropTarget).toBe(false);
+  });
+});
+
 describe("F-307 UX-50: the open hint", () => {
   it("F-307 UX-50: a workflow call's node is described by the default description and the hint; other nodes keep the default", () => {
     const [first] = view.nodes;
