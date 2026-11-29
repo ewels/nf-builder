@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pipeline parameters",
+  "type": "object",
+  "$defs": {
+    "options": {
+      "title": "Options",
+      "type": "object",
+      "properties": {
+        "input": {
+          "type": "string",
+          "default": "a",
+          "description": "The input."
+        },
+        "outdir": {
+          "type": "string",
+          "default": "results",
+          "description": "Where the results go."
+        }
+      }
+    }
+  }
+}

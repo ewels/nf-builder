@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { showModalOnce } from "../project/project-dialogs";
 import { CodeTab } from "./code-tab";
 import { ConfigureForm } from "./configure-form";
+import { fieldName } from "./form-fields";
 import "./popup.css";
 import {
   canApply,
@@ -45,6 +46,19 @@ function PopupDialog(): JSX.Element | null {
   const opener = state.status === "closed" ? null : state.opener;
   const node = state.status === "closed" ? null : state.node;
   useEffect(() => showModalOnce(dialog.current), []);
+  // the field the opener asked for (a documentation suggestion, F-312), focused once the popup shows
+  const focus =
+    state.status === "editing" || state.status === "applying"
+      ? state.focus
+      : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: acts once, when the popup opens
+  useEffect(() => {
+    if (focus === null) return;
+    const name = fieldName(focus.section, focus.row, focus.part);
+    dialog.current
+      ?.querySelector<HTMLElement>(`[data-field="${CSS.escape(name)}"]`)
+      ?.focus();
+  }, []);
   // the focus goes back to what opened the popup, or to its node if that was replaced
   useEffect(
     () => () => {

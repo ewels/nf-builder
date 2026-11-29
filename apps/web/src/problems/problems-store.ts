@@ -4,6 +4,7 @@
 import {
   type ApplyOutcome,
   type Diagnostic,
+  type DocumentationTarget,
   type EngineApi,
   nodeAtRange,
   type ProblemSections,
@@ -22,6 +23,10 @@ import {
   type WorkspaceState,
 } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
+import {
+  openPopup as openPopupDefault,
+  type PopupRequest,
+} from "../popup/popup-store";
 import { isReadOnly } from "../read-only/read-only-store";
 import { pluginStore } from "../registry/plugin-store";
 
@@ -40,6 +45,8 @@ export interface ProblemsState {
   readonly sections: ProblemSections;
   /** The registry module folders, for the workflow summary's registry list (F-405). */
   readonly registry: readonly RegistryFolder[];
+  /** Where each diagnostic's Describe action goes, by problem key (F-312). */
+  readonly documentation: Readonly<Record<string, DocumentationTarget>>;
   readonly message: string | null;
   /** The panel is open (session only: no stored format). */
   readonly open: boolean;
@@ -63,6 +70,11 @@ export interface ProblemsActions {
   goTo(d: Diagnostic): Promise<void>;
   /** Applies the problem's quick fix as one undo step; null when it has none or no diagnostics are held. */
   applyFix(d: Diagnostic): Promise<ApplyOutcome | null>;
+  /**
+   * Takes a documentation suggestion to where it is put right (F-312, LA-54): the popup field of a typed process, else
+   * its code. Nothing in read-only, or for a problem with no action.
+   */
+  describe(d: Diagnostic): Promise<void>;
 }
 
 const NONE = problemSections([]);
@@ -73,6 +85,7 @@ const INITIAL: ProblemsState = {
   diagnostics: [],
   sections: NONE,
   registry: [],
+  documentation: {},
   message: null,
   open: false,
   view: "problems",
@@ -93,9 +106,12 @@ export function createProblemsStore(options: {
   schedule?: (fn: () => void) => void;
   /** Whether the app is read-only (F-703): navigation then never changes a tab's mode or asks for the code. */
   readOnly?: () => boolean;
+  /** Opens the edit popup; the popup store's by default. */
+  openPopup?: (request: PopupRequest) => Promise<void>;
 }): StoreApi<ProblemsState & ProblemsActions> {
   const { engine, workspace } = options;
   const readOnly = options.readOnly ?? isReadOnly;
+  const openPopup = options.openPopup ?? openPopupDefault;
   const schedule = options.schedule ?? ((fn) => void setTimeout(fn, 0));
   return createStore<ProblemsState & ProblemsActions>()((set, get) => {
     let inFlight = false;
@@ -130,6 +146,7 @@ export function createProblemsStore(options: {
                 diagnostics: result.diagnostics,
                 sections: problemSections(result.diagnostics, result.registry),
                 registry: result.registry,
+                documentation: result.documentation,
                 message: null,
               };
             }
@@ -231,6 +248,27 @@ export function createProblemsStore(options: {
         if (readOnly()) return;
         if (tab.mode === "graph") ws().setMode(tab.id, "split");
         ws().revealCode(d.path, d.range);
+      },
+
+      async describe(d) {
+        const target = get().documentation[problemKey(d)];
+        if (d.open === undefined || target === undefined || readOnly()) return;
+        const ws = () => workspace.getState();
+        if (target.kind === "popup") {
+          const opener =
+            typeof document === "undefined"
+              ? null
+              : (document.activeElement as HTMLElement | null);
+          await openPopup({ at: target.at, opener, focus: target.field });
+          return;
+        }
+        if ((await ws().openPath(target.path)) === "missing") {
+          set({ notice: `${target.path} doesn't exist in this project yet.` });
+          return;
+        }
+        const tab = ws().tabs.find((t) => t.id === ws().activeTab);
+        if (tab?.mode === "graph") ws().setMode(tab.id, "split");
+        ws().revealCode(target.path, target.range);
       },
 
       async applyFix(d) {

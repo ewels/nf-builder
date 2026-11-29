@@ -79,6 +79,10 @@ describe("F-112 lint registry", () => {
         "unused-output",
         "type-mismatch",
         "multiple-channels",
+        "undocumented-process",
+        "undocumented-workflow",
+        "undocumented-port",
+        "undocumented-param",
       ].sort(),
     );
     // every code but the parser and model ones has a rule, and every rule a code

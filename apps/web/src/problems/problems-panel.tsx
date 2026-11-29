@@ -1,5 +1,6 @@
 import {
   type Diagnostic,
+  type DocumentationTarget,
   type ProblemSections,
   type ProblemsView,
   problemKey,
@@ -52,6 +53,10 @@ interface PanelProps {
   onClose(): void;
   onGo(d: Diagnostic): void;
   onFix(d: Diagnostic): void;
+  /** Opens the place to describe a documentation suggestion (F-312). */
+  onDescribe(d: Diagnostic): void;
+  /** Where each action goes, by problem key; it words the action's button. */
+  readonly documentation?: Readonly<Record<string, DocumentationTarget>>;
   /** Below 1024 px (F-703, UX-04): rows have no quick-fix button. */
   readonly readOnly?: boolean;
 }
@@ -68,6 +73,8 @@ export function ProblemsPanelView({
   onClose,
   onGo,
   onFix,
+  onDescribe,
+  documentation = {},
   readOnly = false,
 }: PanelProps): JSX.Element {
   const groups = sections[view];
@@ -131,7 +138,7 @@ export function ProblemsPanelView({
     const next = nextRowFocus(
       rows.map((d, i) => ({
         key: keys[i] ?? "",
-        fixable: d.fix !== undefined && !readOnly,
+        fixable: (d.fix !== undefined || d.open !== undefined) && !readOnly,
       })),
       key === undefined ? null : { key, part },
       event.key,
@@ -275,6 +282,11 @@ export function ProblemsPanelView({
                         fixed.current = { key, before: keys };
                         onFix(d);
                       }}
+                      target={documentation[key]}
+                      onDescribe={() => {
+                        fixed.current = null;
+                        onDescribe(d);
+                      }}
                       onFocusPart={(part) => setActive({ key, part })}
                     />
                   );
@@ -305,6 +317,8 @@ export function ProblemsPanel(): JSX.Element | null {
   }, [open]);
   const goTo = useProblems((s) => s.goTo);
   const applyFix = useProblems((s) => s.applyFix);
+  const describe = useProblems((s) => s.describe);
+  const documentation = useProblems((s) => s.documentation);
   const readOnly = useReadOnly();
   if (!open) return null;
   return (
@@ -326,6 +340,8 @@ export function ProblemsPanel(): JSX.Element | null {
       }}
       onGo={(d) => void goTo(d)}
       onFix={(d) => void applyFix(d)}
+      onDescribe={(d) => void describe(d)}
+      documentation={documentation}
       readOnly={readOnly}
     />
   );

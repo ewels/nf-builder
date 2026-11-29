@@ -6,6 +6,7 @@ import {
   type Diagnoser,
 } from "../../src/diagnostics/diagnose";
 import { loadLints } from "../../src/diagnostics/lints";
+import type { RegistryFolder } from "../../src/files/types";
 import type { ProjectFile, ProjectModel } from "../../src/model/project";
 import { openProject } from "../../src/model/project";
 import { installedPacks } from "../../src/packs";
@@ -24,6 +25,7 @@ export const FIXTURES = join(
 export async function diagnoseFiles(
   files: readonly ProjectFile[],
   lints?: PackLints,
+  registry?: readonly RegistryFolder[],
 ): Promise<{ model: ProjectModel; diagnoser: Diagnoser; lints: PackLints }> {
   const model = await openProject(version, files);
   const catalogue = await pack.loadCatalogue();
@@ -34,7 +36,13 @@ export async function diagnoseFiles(
   return {
     model,
     lints: used,
-    diagnoser: createDiagnoser({ model, projector, catalogue, lints: used }),
+    diagnoser: createDiagnoser({
+      model,
+      projector,
+      catalogue,
+      lints: used,
+      registry,
+    }),
   };
 }
 

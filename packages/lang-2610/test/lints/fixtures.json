@@ -718,6 +718,46 @@
       ]
     },
     {
+      "file": "undocumented-param/negative/main.nf",
+      "lint": [],
+      "warnings": []
+    },
+    {
+      "file": "undocumented-param/positive/main.nf",
+      "lint": [],
+      "warnings": []
+    },
+    {
+      "file": "undocumented-port/negative/main.nf",
+      "lint": [],
+      "warnings": []
+    },
+    {
+      "file": "undocumented-port/positive/main.nf",
+      "lint": [],
+      "warnings": []
+    },
+    {
+      "file": "undocumented-process/negative/main.nf",
+      "lint": [],
+      "warnings": []
+    },
+    {
+      "file": "undocumented-process/positive/main.nf",
+      "lint": [],
+      "warnings": []
+    },
+    {
+      "file": "undocumented-workflow/negative/main.nf",
+      "lint": [],
+      "warnings": []
+    },
+    {
+      "file": "undocumented-workflow/positive/main.nf",
+      "lint": [],
+      "warnings": []
+    },
+    {
       "file": "unused-output/negative/main.nf",
       "lint": [],
       "warnings": []

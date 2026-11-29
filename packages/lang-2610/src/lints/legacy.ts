@@ -33,7 +33,7 @@ export const legacyProcess: LintRule = {
 };
 
 /** The `workflow` keyword of a workflow: its definition starts there. */
-const keywordRange = (range: Range): Range => ({
+export const keywordRange = (range: Range): Range => ({
   start: range.start,
   end: range.start + "workflow".length,
   line: range.line,

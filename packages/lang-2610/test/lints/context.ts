@@ -20,6 +20,7 @@ export const catalogue: Catalogue = {
 export function context(
   text: string,
   language: "script" | "config" = "script",
+  extra: Partial<LintContext> = {},
 ): LintContext {
   const file =
     language === "script"
@@ -56,6 +57,9 @@ export function context(
     includes: [],
     projections: () => [],
     configs: () => [],
+    registry: false,
+    schema: () => null,
+    ...extra,
   };
 }
 
@@ -64,7 +68,8 @@ export const run = (
   rule: LintRule,
   text: string,
   language?: "script" | "config",
-) => rule.check(context(text, language));
+  extra?: Partial<LintContext>,
+) => rule.check(context(text, language, extra));
 
 /** The source text each finding covers. */
 export const at = (text: string, findings: readonly LintFinding[]) =>

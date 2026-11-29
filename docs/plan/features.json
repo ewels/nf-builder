@@ -958,8 +958,8 @@
       "steps": [
         "A fresh process from the palette shows a documentation suggestion; filling the description clears it"
       ],
-      "passes": false,
-      "notes": "From F-203: templates produce no documentation suggestion; when this lands, turn the template test's doc-comment check into an engine check. From F-703: documentation fixes are hidden in read-only. From F-307 (ADR 0068): takes and emits added by AddTake and AddEmit have no doc comment, so they should raise documentation suggestions."
+      "passes": true,
+      "notes": "From F-203: templates produce no documentation suggestion; when this lands, turn the template test's doc-comment check into an engine check. From F-703: documentation fixes are hidden in read-only. From F-307 (ADR 0068): takes and emits added by AddTake and AddEmit have no doc comment, so they should raise documentation suggestions. From F-312 (ADR 0079): F-306 retargets the code action of legacy processes in `documentationTarget` to its popup, and F-602 retargets the `undocumented-param` action (now `nextflow_schema.json` in the code view) to the schema builder."
     },
     {
       "id": "F-313",
