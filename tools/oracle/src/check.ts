@@ -75,7 +75,7 @@ export function parseFormatJson(stdout: string): FormatReport | null {
   }
 }
 
-export type CheckKind = "lint" | "run" | "format" | "fixed-point";
+export type CheckKind = "lint" | "run" | "docs" | "format" | "fixed-point";
 export type Evaluation = {
   actual: Outcome;
   matched: boolean;

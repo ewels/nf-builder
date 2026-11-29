@@ -8,6 +8,7 @@ import {
   previewText,
   resolveCallee,
 } from "../../src/details/declaration";
+import { readTree } from "../model/read-tree";
 import { detailsOf, nodeNamed } from "./open";
 
 const TYPED = "nextflow.enable.types = true\n";
@@ -349,5 +350,67 @@ describe("F-206 declaration details", () => {
     expect(declarationDetails(withBlock, params, null).preview?.text).toContain(
       "input: String",
     );
+  });
+});
+
+describe("F-311 port descriptions", () => {
+  it("F-311 step 3 UX-46 LA-51: the details of f311-doc-lists' call give the process description and each port's description, and a tuple port joins its components", async () => {
+    const files = Object.fromEntries(
+      readTree(
+        join(
+          import.meta.dirname,
+          "../../../../tools/oracle/cases/f311-doc-lists",
+        ),
+      ).map((f) => [f.path, f.text]),
+    );
+    const d = await detail(files, "LEGACY_COUNT");
+    expect(d.description).toBe("Counts numbers.");
+    expect(d.ports).toEqual({
+      inputs: {
+        numbers: "the numbers to count",
+        $2: "`meta`: the sample id; `label`: the sample label",
+      },
+      outputs: { count: "the count file" },
+    });
+  });
+
+  it("F-311 UX-46 LA-50: a typed process's inputs and outputs are described by name, an unnamed @return fits every output, and a comment-less process has no ports", async () => {
+    const typed = `${TYPED}
+/**
+ * Does P.
+ *
+ * @param x the x
+ * @return Done
+ */
+process P {
+    input:
+    x: String
+    y: String
+
+    output:
+    a: Path = file('a')
+    b: Path = file('b')
+
+    script:
+    'true'
+}
+
+process Q {
+    input:
+    x: String
+
+    script:
+    'true'
+}
+`;
+    const call = (name: string) =>
+      `${TYPED}include { ${name} } from './p.nf'\nworkflow {\n    main:\n    ${name}('a'${name === "P" ? ", 'b'" : ""})\n}\n`;
+    const p = await detail({ "main.nf": call("P"), "p.nf": typed }, "P");
+    expect(p.ports).toEqual({
+      inputs: { x: "the x" },
+      outputs: { a: "Done", b: "Done" },
+    });
+    const q = await detail({ "main.nf": call("Q"), "p.nf": typed }, "Q");
+    expect(q.ports).toEqual({ inputs: {}, outputs: {} });
   });
 });

@@ -64,8 +64,16 @@ export function NodeDetailsView({
       {declaration?.description == null ? null : (
         <p className="details-description">{declaration.description}</p>
       )}
-      <PortList title="Inputs" ports={view.inputs} />
-      <PortList title="Outputs" ports={view.outputs} />
+      <PortList
+        title="Inputs"
+        ports={view.inputs}
+        descriptions={declaration?.ports.inputs}
+      />
+      <PortList
+        title="Outputs"
+        ports={view.outputs}
+        descriptions={declaration?.ports.outputs}
+      />
       {declaration === null ? (
         <p className="details-note" role="status">
           {details.status === "unavailable"

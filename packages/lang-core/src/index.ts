@@ -82,6 +82,19 @@ export type {
 } from "./declaration-form.ts";
 export type { Diagnostic, DiagnosticSeverity, QuickFix } from "./diagnostic.ts";
 export {
+  type DocContent,
+  type DocEntry,
+  describeNames,
+  docTextProblem,
+  type ParsedDoc,
+  parseDocComment,
+  printDocComment,
+  removeDocEntry,
+  renameDocEntry,
+  returnFor,
+  unnamedReturn,
+} from "./doc-comment.ts";
+export {
   type AddCall,
   type AddConfigBlock,
   type AddConfigPlugin,

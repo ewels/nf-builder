@@ -18,6 +18,12 @@ export type RunSpec = {
   /** Set only when not empty: tools the run gets a version-printing shim for, first on PATH. */
   tools?: string[];
 };
+/** Run `nf-docs generate` on the case and check its JSON against the doc comments (F-311, ADR 0072). */
+export type DocsSpec = {
+  expect: "ok";
+  /** Problems the check must report, as "<process> input|output <name>": quirks of nf-docs recorded in docs/research/upstream-bugs.md. */
+  known: string[];
+};
 export type OracleCase = {
   id: string;
   dir: string;
@@ -26,6 +32,7 @@ export type OracleCase = {
   sources: string[];
   lint?: LintSpec;
   run?: RunSpec;
+  docs?: DocsSpec;
 };
 export type Manifest = { file: string; cases: OracleCase[] };
 
@@ -37,7 +44,16 @@ const isStrings = (value: unknown): value is string[] =>
 const nonEmptyStrings = (value: unknown): value is string[] =>
   isStrings(value) && value.length > 0;
 
-const CASE_KEYS = ["id", "dir", "about", "spec", "sources", "lint", "run"];
+const CASE_KEYS = [
+  "id",
+  "dir",
+  "about",
+  "spec",
+  "sources",
+  "lint",
+  "run",
+  "docs",
+];
 
 /**
  * Collects every problem and throws one Error listing them as "<file>: case <id>: <problem>".
@@ -152,8 +168,18 @@ export function loadManifest(
       }
       if (tools.length > 0) run.tools = tools;
     }
-    if (!lint && !run) {
-      problem("needs a lint or a run check");
+    let docs: DocsSpec | undefined;
+    if (entry.docs !== undefined) {
+      const d = isRecord(entry.docs) ? entry.docs : {};
+      unknownKeys(d, ["expect", "known"], "docs.");
+      if (d.expect !== "ok") {
+        problem(`docs.expect must be ok, got ${JSON.stringify(d.expect)}`);
+      } else {
+        docs = { expect: "ok", known: strings("docs.known", d.known) };
+      }
+    }
+    if (!lint && !run && !docs) {
+      problem("needs a lint, a run or a docs check");
     }
     cases.push({
       id,
@@ -163,6 +189,7 @@ export function loadManifest(
       sources: isStrings(entry.sources) ? entry.sources : [],
       ...(lint && { lint }),
       ...(run && { run }),
+      ...(docs && { docs }),
     });
   });
   if (problems.length > 0) throw new Error(problems.join("\n"));

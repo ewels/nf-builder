@@ -1,0 +1,53 @@
+{
+  "pipeline": {
+    "name": "f311-doc-described.docs"
+  },
+  "inputs": [],
+  "config_params": [],
+  "workflows": [
+    {
+      "name": "",
+      "docstring": "",
+      "file": "main.nf",
+      "line": 5,
+      "end_line": 8,
+      "inputs": [],
+      "outputs": [],
+      "calls": [],
+      "is_entry": true
+    }
+  ],
+  "processes": [
+    {
+      "name": "GREET",
+      "docstring": "Writes a greeting to a file.",
+      "file": "modules/local/greet/main.nf",
+      "line": 9,
+      "end_line": 25,
+      "inputs": [
+        {
+          "name": "name",
+          "type": "val",
+          "description": "Who to greet",
+          "qualifier": "String"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "text",
+          "type": "path",
+          "description": "The greeting file",
+          "emit": "text"
+        }
+      ],
+      "directives": {}
+    }
+  ],
+  "functions": [],
+  "generated_by": {
+    "nf_docs_version": "0.4.0",
+    "generated_at": "2026-11-29T01:17:27.400334+00:00",
+    "nextflow_url": "https://nextflow.io",
+    "nf_docs_url": "https://github.com/ewels/nf-docs"
+  }
+}

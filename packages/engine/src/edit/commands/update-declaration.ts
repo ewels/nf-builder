@@ -7,11 +7,17 @@ import {
   childFields,
   childNodes,
   type Declaration,
+  type DocContent,
+  docTextProblem,
   type FieldProblem,
   type FormField,
   isAstNode,
   type MethodCall,
   NO_RANGE,
+  parseDocComment,
+  printDocComment,
+  removeDocEntry,
+  renameDocEntry,
   type ScriptSourceFile,
   type Section,
   type TextEdit,
@@ -19,10 +25,11 @@ import {
   type TypedProcess,
   type TypedProcessForm,
   type UpdateDeclaration,
+  unnamedReturn,
   walk,
 } from "@nf-builder/lang-core";
 import { formChanged, inputOrigins } from "../../form/form-diff";
-import { docComment, docParts, processForm } from "../../form/read-process";
+import { docComment, processForm } from "../../form/read-process";
 import {
   FORM_PROCESS,
   formSource,
@@ -94,6 +101,17 @@ function checkForm(
 ): FieldProblem[] {
   const out: FieldProblem[] = [];
   const seen = new Set<string>();
+  const docProblem = docTextProblem(form.description, true);
+  if (docProblem) out.push(problem("description", null, null, docProblem));
+  form.inputs.forEach((row, i) => {
+    const text =
+      row.kind === "named" ? docTextProblem(row.description, false) : null;
+    if (text) out.push(problem("inputs", i, "description", text));
+  });
+  form.outputs.forEach((row, i) => {
+    const text = docTextProblem(row.description, false);
+    if (text) out.push(problem("outputs", i, "description", text));
+  });
   form.inputs.forEach((row, i) => {
     if (row.kind !== "named" || !changes.rows.inputs[i]) {
       if (row.kind === "named") seen.add(row.name);
@@ -260,12 +278,169 @@ function swap<T extends AstNode>(
   return { ...original, items };
 }
 
-const docText = (description: string, tags: string | null): string => {
-  const lines = description === "" ? [] : description.split("\n");
-  if (tags !== null)
-    lines.push(...(lines.length > 0 ? [""] : []), ...tags.split("\n"));
-  return `/**\n${lines.map((l) => (l === "" ? " *" : ` * ${l}`)).join("\n")}\n */`;
+/** A kept tag that names an input or output: `@param x text` or `@return x text`. */
+const keptTag = (
+  line: string,
+): { kind: "param" | "return"; name: string; text: string } | null => {
+  const m = /^@(param|returns?)\s+(\w+)\s*([\s\S]*)$/.exec(line);
+  return m
+    ? {
+        kind: m[1] === "param" ? "param" : "return",
+        name: m[2] as string,
+        text: (m[3] ?? "").replace(/\s*\n\s*/g, " ").trim(),
+      }
+    : null;
 };
+
+/**
+ * What the form says the doc comment holds (ADR 0072): the text, a tag per described row, and the tags it keeps. A kept
+ * tag that names a row now (an orphan the row was renamed onto) is dropped, and its text is the row's when the row has
+ * none, so no name has two tags.
+ */
+function docContent(form: TypedProcessForm): DocContent {
+  const kept = form.docKept.map((line) => ({ line, tag: keptTag(line) }));
+  const own = (kind: "param" | "return", name: string, text: string): string =>
+    text !== ""
+      ? text
+      : (kept.find((k) => k.tag?.kind === kind && k.tag.name === name)?.tag
+          ?.text ?? "");
+  const params = form.inputs.flatMap((row) =>
+    row.kind === "named"
+      ? [{ name: row.name, text: own("param", row.name, row.description) }]
+      : [],
+  );
+  const returns = form.outputs.map((row) => ({
+    name: row.name === "" ? null : row.name,
+    text:
+      row.name === ""
+        ? row.description
+        : own("return", row.name, row.description),
+  }));
+  const taken = (kind: "param" | "return", name: string): boolean =>
+    kind === "param"
+      ? params.some((p) => p.name === name)
+      : returns.some((r) => r.name === name);
+  return {
+    description: form.description,
+    params,
+    returns,
+    kept: kept
+      .filter((k) => !(k.tag && taken(k.tag.kind, k.tag.name)))
+      .map((k) => k.line),
+  };
+}
+
+/** Whether the form changes what the comment says: its text, a row's description, or the kept tags. A rename or removal alone doesn't: the tag follows it in place. */
+function docEdited(
+  original: TypedProcessForm,
+  form: TypedProcessForm,
+): boolean {
+  if (
+    form.description !== original.description ||
+    JSON.stringify(form.docKept) !== JSON.stringify(original.docKept)
+  )
+    return true;
+  const changed = (
+    rows: readonly {
+      origin: number | null;
+      kind?: string;
+      description?: string;
+    }[],
+    before: readonly { origin: number | null; description?: string }[],
+  ): boolean =>
+    rows.some((row) => {
+      if (row.kind === "code") return false;
+      const was = before.find((r) => r.origin === row.origin);
+      return (row.description ?? "") !== (was?.description ?? "");
+    });
+  return (
+    changed(form.inputs, original.inputs) ||
+    changed(form.outputs, original.outputs)
+  );
+}
+
+/**
+ * The comment with each renamed input and output's tag renamed, and each removed one's tag removed, in place and in
+ * either style (LA-52). Null when nothing is left to say. Undefined when the tags can't follow in place: the renames
+ * overlap (a swap, or a new name any tag already has) or an unnamed output got a name; the caller then writes the
+ * whole comment.
+ */
+function followRenames(
+  text: string,
+  original: TypedProcessForm,
+  form: TypedProcessForm,
+): string | null | undefined {
+  type Tag = {
+    kind: "param" | "return";
+    from: string | null;
+    to: string | null;
+  };
+  const doc = parseDocComment(text);
+  const unnamed = unnamedReturn(
+    doc,
+    original.outputs.map((r) => r.name),
+  );
+  const tags: Tag[] = [];
+  for (const row of original.inputs) {
+    if (row.kind !== "named") continue;
+    const now = form.inputs.find((r) => r.origin === row.origin);
+    tags.push({
+      kind: "param",
+      from: row.name,
+      to: now?.kind === "named" ? now.name : null,
+    });
+  }
+  for (const row of original.outputs) {
+    const now = form.outputs.find((r) => r.origin === row.origin);
+    if (row.name === "") {
+      if (!unnamed) continue;
+      if (now && now.name !== "") return undefined;
+      if (!now) tags.push({ kind: "return", from: unnamed.name, to: null });
+      continue;
+    }
+    tags.push({ kind: "return", from: row.name, to: now ? now.name : null });
+  }
+  const moving = tags.filter((t) => t.to !== t.from);
+  for (const kind of ["param", "return"] as const) {
+    const existing = new Set(
+      (kind === "param" ? doc.params : doc.returns).map((e) => e.name),
+    );
+    const targets = moving
+      .filter((t) => t.kind === kind && t.to !== null && t.to !== "")
+      .map((t) => t.to as string);
+    if (
+      new Set(targets).size !== targets.length ||
+      targets.some((to) => existing.has(to))
+    )
+      return undefined;
+  }
+  let result: string | null = text;
+  for (const t of moving) {
+    if (result === null) break;
+    result =
+      t.to === null || t.to === ""
+        ? removeDocEntry(result, t.kind, t.from)
+        : t.from === null
+          ? result
+          : renameDocEntry(result, t.kind, t.from, t.to);
+  }
+  return result;
+}
+
+/** The text of the doc comment after the edit, null for none (ADR 0072). */
+function nextDoc(
+  doc: Comment | null,
+  original: TypedProcessForm,
+  form: TypedProcessForm,
+): string | null {
+  if (!docEdited(original, form) && doc !== null) {
+    const followed = followRenames(doc.text, original, form);
+    if (followed !== undefined) return followed;
+  }
+  return !docEdited(original, form) && doc === null
+    ? null
+    : printDocComment(docContent(form));
+}
 
 export function updateDeclaration(
   state: EditState,
@@ -407,24 +582,17 @@ export function updateDeclaration(
 
   let leading = process.leadingComments;
   const doc = docComment(process);
-  const parts = docParts(doc);
-  if (
-    wanted.description !== parts.description ||
-    wanted.docTags !== parts.tags
-  ) {
+  const docNext = nextDoc(doc, original, wanted);
+  if ((doc?.text ?? null) !== docNext) {
     const rest = (leading ?? []).filter((c) => c !== doc);
     if (doc) removed.push(holder([doc]));
-    if (wanted.description === "" && wanted.docTags === null) leading = rest;
-    else
-      leading = [
-        ...rest,
-        {
-          kind: "doc",
-          text: docText(wanted.description, wanted.docTags),
-          range: NO_RANGE,
-          ownLine: true,
-        },
-      ];
+    leading =
+      docNext === null
+        ? rest
+        : [
+            ...rest,
+            { kind: "doc", text: docNext, range: NO_RANGE, ownLine: true },
+          ];
   }
 
   const updated: TypedProcess = {

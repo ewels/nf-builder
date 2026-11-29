@@ -440,6 +440,7 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
                 name: lower,
                 type: "String",
                 nullable: c.snippet % 2 === 0,
+                description: "",
               },
             ],
           },

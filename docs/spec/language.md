@@ -55,9 +55,9 @@ Every lint message says what to do. Mechanical fixes are offered as quick fixes.
 
 | ID | Requirement |
 |---|---|
-| LA-50 | Descriptions are stored as a Groovydoc `/** … */` block before the process, workflow or function, in the format nf-docs reads (ADR 0013): Markdown text, then `@param <name> <text>` per input or take, then `@return <name> <text>` per named output or emit (`@return <text>` when unnamed). |
-| LA-51 | Existing doc comments are parsed in both styles nf-docs accepts: tags, or `Inputs:` / `Outputs:` bullet lists. A comment is rewritten, in tag style, only when the user edits its content. Unknown tags are kept. |
-| LA-52 | Renaming an input, output, take or emit through the app renames its tag. Deleting one removes its tag. |
+| LA-50 | Descriptions are stored as a Groovydoc `/** … */` block before the process, workflow or function, in the format nf-docs reads (ADR 0013): Markdown text, then `@param <name> <text>` per input or take, then `@return <name> <text>` per named output or emit (`@return <text>` when unnamed). A row with no description gets no tag, and a comment with nothing to say is removed (ADR 0072). |
+| LA-51 | Existing doc comments are parsed in both styles nf-docs accepts: tags, or `Inputs:` / `Outputs:` bullet lists. A comment is rewritten, in tag style, only when the user edits its content (the text or a row's description), and its multi-line tag text is then joined to one line. Unknown tags, and tags that name no input or output, are kept (ADR 0072). |
+| LA-52 | Renaming an input, output, take or emit through the app renames its tag. Deleting one removes its tag. The tag is edited in place, in either style, leaving the rest of the comment byte for byte (ADR 0072). |
 | LA-53 | Pipeline parameters are documented in `nextflow_schema.json` (`description`, `help_text`), not in comments. |
 | LA-54 | Suggestion-level lints: a process or workflow with no doc comment; an input, output, take or emit with no description; a parameter with no schema description. |
 

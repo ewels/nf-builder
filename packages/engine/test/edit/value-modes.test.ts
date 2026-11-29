@@ -88,6 +88,7 @@ describe("F-318 UpdateDeclaration value modes", () => {
             type: "Path",
             mode: "file",
             value: "*.html",
+            description: "",
           },
         ],
         topics: [
@@ -122,6 +123,7 @@ describe("F-318 UpdateDeclaration value modes", () => {
             type: "Path",
             mode: "files",
             value: "*.{html,zip}",
+            description: "",
           },
         ],
       }),
@@ -141,7 +143,14 @@ describe("F-318 UpdateDeclaration value modes", () => {
       update({
         ...form,
         inputs: [
-          { origin: null, kind: "named", name: "y", type: "", nullable: false },
+          {
+            origin: null,
+            kind: "named",
+            name: "y",
+            type: "",
+            nullable: false,
+            description: "",
+          },
           ...form.inputs,
         ],
       }),
@@ -163,7 +172,14 @@ describe("F-318 UpdateDeclaration value modes", () => {
         ...form,
         outputs: [
           ...form.outputs,
-          { origin: null, name: "z", type: "Path", mode: "file", value: "" },
+          {
+            origin: null,
+            name: "z",
+            type: "Path",
+            mode: "file",
+            value: "",
+            description: "",
+          },
         ],
       }),
     );
@@ -209,7 +225,13 @@ describe("F-318 UpdateDeclaration value modes", () => {
       update({
         ...form,
         outputs: form.outputs.map((o, i) =>
-          i === 0 ? { ...o, mode: "expression", value: "file('a.bam')" } : o,
+          i === 0
+            ? {
+                ...o,
+                mode: "expression",
+                value: "file('a.bam')",
+              }
+            : o,
         ),
       }),
     );
