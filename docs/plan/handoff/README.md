@@ -394,3 +394,26 @@ Paused at the maintainer's request after F-304 for MVP testing. To resume:
 
 ### MVP feedback (F-318, F-319) — [plan](plan-mvp-feedback.md)
 - The plan's open points are settled in its section 8, which overrides section 6 where they differ. Records: ADR 0071, the spec rows it cites, and F-318, F-319 and F-320 in `features.json` (F-320, drop on a node to add a take or input, needs its own plan and ADR). ADR 0070 is reserved for `fix/factory-inputs`. Build F-318 and F-319 in parallel; don't run F-319 beside F-406.
+
+## Paused on 2026-11-29 (session 3, Phase 2 nearly done)
+
+Paused at the maintainer's request ("finish what's started, then summarise"). There are no open PRs and no worktrees, and `main` is clean. 66 of 84 features pass.
+
+- **Merged since the MVP feedback:**
+  - Phase 1: F-318 and F-319, plus the factory-inputs fix.
+  - Phase 2: F-305, F-306, F-308, F-311, F-312, F-313, F-314, F-315, F-316, F-317, F-320 and F-324.
+- **Left in Phase 2:**
+  - F-323: records, functions and includes forms, plus an Edit button in the file details Declarations list. Plan: the F-305 parts of `plan-F-305-F-306-F-316.md` and ADR 0084.
+  - F-322: Migrate to typed. Plan: `plan-F-322.md`, settled.
+  - F-321: draft lints in the Code tab. Plan: `plan-F-321.md`, settled. It now depends on F-324.
+- **After Phase 2:**
+  - Phase 3: F-406, F-504 and F-506 (plans ready for F-406 and F-504) and F-407.
+  - Phase 4: M6.
+  - Phase 5: the design handover and implementation.
+  - Phase 6: M7, including F-704 and F-705.
+- **Next free numbers:** ADR 0082 is reserved for F-321, so the next free ADR is 0085. The next upstream bug is 38.
+- **Process notes:**
+  - Builders can't push, so the orchestrator pushes.
+  - Ports 4173 and 5173 are shared between worktrees. Check `/proc/net/tcp` for hex 104D and 1435.
+  - A `.cache` symlink breaks the corpus git-ignore test, so remove it before `pnpm check`.
+  - To merge `progress.md`, take main's file and append the branch's entry.
