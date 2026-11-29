@@ -204,6 +204,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     readFile: (path) => engine.readFile(path),
     listFiles: () => engine.listFiles(),
     connectionTargets: (request) => engine.connectionTargets(request),
+    portDropPlan: (request) => engine.portDropPlan(request),
     freshName: (request) => engine.freshName(request),
     calleeWorkflow: (request) => engine.calleeWorkflow(request),
     callPath: (ref) => engine.callPath(ref),

@@ -5,6 +5,7 @@ import {
   type EngineApi,
   type EngineRefusal,
   type LayoutWrite,
+  type PortDropResult,
   type Positions,
   type Projection,
   type ProjectionResult,
@@ -2296,6 +2297,181 @@ describe("F-302 connect and disconnect", () => {
     expect(await store.getState().connectionTargets(from)).toBeNull();
     expect(applied).toEqual([]);
     expect(asked).toEqual([]);
+  });
+});
+
+describe("F-320 drop on a node to add a take or input", () => {
+  const wf = [ref("main.nf", null)];
+  const from = { node: "main.nf#/A@1", port: "out" };
+  const to = { node: "main.nf#/B@1", port: "x" };
+  const target = { path: "main.nf", workflow: null };
+  const plan: PortDropResult = {
+    revision: 1,
+    offer: "input",
+    name: "x",
+    type: "Path",
+    label: "Add input x and connect",
+    commands: [
+      { kind: "addTake", target, name: "x", type: "Path" },
+      { kind: "connect", target, from, to },
+    ],
+  };
+
+  function dropping(options: { refuseAt?: number; throws?: number } = {}) {
+    let throwsLeft = options.throws ?? 0;
+    const applied: { command: unknown; options: unknown }[] = [];
+    const undone: unknown[] = [];
+    const asked: unknown[] = [];
+    let revision = 1;
+    const engine = {
+      open: async () => summaryOf(wf),
+      project: async (): Promise<ProjectionResult> => ({
+        revision,
+        projection: projectionOf(wf[0] as WorkflowRef),
+        positions: {},
+      }),
+      portDropPlan: async (req: unknown) => {
+        asked.push(req);
+        if (throwsLeft-- > 0) throw new Error("worker hiccup");
+        return plan;
+      },
+      apply: async (command: unknown, rev: number, opts: unknown) => {
+        applied.push({ command, options: opts });
+        if (options.refuseAt === applied.length)
+          return {
+            ok: false,
+            revision: rev,
+            code: "invalid",
+            message: "No can do.",
+            path: null,
+            problems: [],
+          };
+        revision = rev + 1;
+        return changeAt(revision, wf);
+      },
+      undo: async (rev: number, opts: unknown) => {
+        undone.push(opts);
+        revision = rev + 1;
+        return changeAt(revision, wf, statusOf(0));
+      },
+      history: async () => EMPTY_HISTORY,
+    } as unknown as EngineApi;
+    return { engine, applied, undone, asked };
+  }
+
+  it("F-320 UX-25: portDropPlan asks the engine for the active workflow tab and drops a stale answer", async () => {
+    const { engine, asked } = dropping();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    const offer = await store.getState().portDropPlan(from, "main.nf#/B@1");
+    expect(offer).toEqual(plan);
+    expect(asked).toEqual([
+      { path: "main.nf", workflow: null, from, node: "main.nf#/B@1" },
+    ]);
+    expect(
+      await store
+        .getState()
+        .portDropPlan(from, "main.nf#/B@1", store.getState().session + 1),
+    ).toBeNull();
+  });
+
+  it("F-320 UX-25: a plan made while the revision moved on is still offered, and the drop then refuses it with a toast", async () => {
+    const { engine, applied } = dropping();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    // the engine answers at revision 1 while the page is already at revision 9
+    await store.getState().changed(changeAt(9, wf) as never);
+    const offer = await store.getState().portDropPlan(from, "main.nf#/B@1");
+    expect(offer).toEqual(plan);
+    const outcome = await store.getState().addPortAndConnect(plan);
+    expect(outcome.ok).toBe(false);
+    expect(applied).toEqual([]);
+    expect(lastToast()).toBe(
+      "Couldn't add input x: The project changed while you were dropping. Nothing was changed.",
+    );
+  });
+
+  it("F-320 UX-25: an engine error is tried once more, and twice gives nothing", async () => {
+    const once = dropping({ throws: 1 });
+    const a = createCanvasStore(() => once.engine);
+    await a.getState().open(request);
+    expect(await a.getState().portDropPlan(from, "main.nf#/B@1")).toEqual(plan);
+    expect(once.asked).toHaveLength(2);
+    const twice = dropping({ throws: 2 });
+    const b = createCanvasStore(() => twice.engine);
+    await b.getState().open(request);
+    expect(await b.getState().portDropPlan(from, "main.nf#/B@1")).toBeNull();
+  });
+
+  it("F-320 UX-25: dropping on a node that offers nothing toasts the engine's reason and applies nothing", async () => {
+    const { engine, applied } = dropping();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    const reason = {
+      ok: false,
+      revision: 1,
+      code: "invalid",
+      message:
+        "Registry modules are read-only. Make a local copy first, then add the take.",
+      path: null,
+      problems: [],
+    } as never;
+    const outcome = await store.getState().addPortAndConnect(reason);
+    expect(outcome.ok).toBe(false);
+    expect(lastToast()).toBe(
+      "Registry modules are read-only. Make a local copy first, then add the take.",
+    );
+    expect(applied).toEqual([]);
+  });
+
+  it("F-320 ADR-0056: read-only offers nothing and makes no engine call", async () => {
+    const { engine, applied, asked } = dropping();
+    const store = createCanvasStore(
+      () => engine,
+      () => true,
+    );
+    await store.getState().open(request);
+    expect(
+      await store.getState().portDropPlan(from, "main.nf#/B@1"),
+    ).toBeNull();
+    const outcome = await store.getState().addPortAndConnect(plan);
+    expect(outcome.ok).toBe(false);
+    expect(asked).toEqual([]);
+    expect(applied).toEqual([]);
+  });
+
+  it("F-320 AR-23: addPortAndConnect applies both commands under one group with the plan's label and keeps the viewport", async () => {
+    const { engine, applied } = dropping();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    const outcome = await store.getState().addPortAndConnect(plan);
+    expect(outcome.ok).toBe(true);
+    expect(applied.map((a) => a.command)).toEqual(plan.commands);
+    const [first, second] = applied.map(
+      (a) => a.options as { group: string; label: string },
+    );
+    expect(first?.label).toBe("Add input x and connect");
+    expect(second).toEqual(first);
+    const c = store.getState().content;
+    expect(c.status === "ready" && c.refit).toBe(false);
+  });
+
+  it("F-320 ADR-0060: a refused Connect undoes the add with discard and toasts; a stale plan changes nothing", async () => {
+    const { engine, applied, undone } = dropping({ refuseAt: 2 });
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    const outcome = await store.getState().addPortAndConnect(plan);
+    expect(outcome.ok).toBe(false);
+    expect(undone).toEqual([{ discard: true }]);
+    expect(lastToast()).toBe(
+      "Couldn't add input x: No can do. Nothing was changed.",
+    );
+    applied.length = 0;
+    const stale = await store
+      .getState()
+      .addPortAndConnect({ ...plan, revision: 99 });
+    expect(stale.ok).toBe(false);
+    expect(applied).toEqual([]);
   });
 });
 

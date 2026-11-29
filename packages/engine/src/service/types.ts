@@ -25,6 +25,7 @@ import type { ConfigSchema, ConfigView } from "../config/types";
 import type { NodeDetails, OutlineItem } from "../details/types";
 import type { ConnectionTarget } from "../edit/connection-targets";
 import type { FreshNameRequest } from "../edit/fresh-name";
+import type { PortDropPlan, PortDropRequest } from "../edit/port-drop";
 import type { ProjectFiles, RegistryFolder } from "../files/types";
 import type { HistoryStatus } from "../history/history";
 import type { HoverResult } from "../hover/hover";
@@ -133,6 +134,11 @@ export interface ConnectionTargetsResult {
   readonly revision: number;
   readonly from: PortRef;
   readonly targets: readonly ConnectionTarget[];
+}
+
+/** What dropping the output `from` on the call node `node` would add and connect, at `revision` (F-320, UX-25, UX-51). */
+export interface PortDropResult extends PortDropPlan {
+  readonly revision: number;
 }
 
 /** The call node to open: a node of the projection of `path`/`workflow` (F-307, UX-50). */
@@ -389,6 +395,13 @@ export interface EngineApi {
   connectionTargets(
     request: ConnectionTargetsRequest,
   ): Promise<ConnectionTargetsResult | EngineRefusal>;
+  /**
+   * For an output port held over a call node, the commands that add a matching input or take there and connect it, or
+   * a refusal saying why the node offers nothing (UX-25, UX-51, F-320; amends ADR 0043's API list).
+   */
+  portDropPlan(
+    request: PortDropRequest,
+  ): Promise<PortDropResult | EngineRefusal>;
   /** A name for a new process or workflow added from the palette, free in `caller`'s scope and directory (F-301). */
   freshName(request: FreshNameRequest): Promise<FreshName | EngineRefusal>;
   /** The definition a call node opens (aliases resolved), or a `not-found` refusal saying why it has no canvas (F-307, UX-50; amends ADR 0043's API list). */

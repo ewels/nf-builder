@@ -144,6 +144,11 @@ export {
 } from "./edit/connection-targets";
 export { isIdentifier } from "./edit/names";
 export { applyPatches, PatchError } from "./edit/patches";
+export {
+  type PortDropPlan,
+  type PortDropRequest,
+  portDropPlan,
+} from "./edit/port-drop";
 export { planAdd } from "./files/add";
 export {
   ancestorsOf,
@@ -279,6 +284,7 @@ export type {
   Pasted,
   PasteRequest,
   PluginsResult,
+  PortDropResult,
   ProjectChange,
   ProjectFiles,
   ProjectionResult,
