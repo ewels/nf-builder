@@ -5,6 +5,7 @@ import type { JSX } from "react";
 import { Component, lazy, Suspense, useEffect, useState } from "react";
 import { getEngine } from "../engine/engine-client";
 import type { WholeFile } from "./declaration-editor";
+import { currentHoverHint } from "./hover-hint";
 
 const DeclarationEditor = lazy(() => import("./declaration-editor"));
 
@@ -100,6 +101,7 @@ export function CodeTab(props: CodeTabProps): JSX.Element {
           </Suspense>
         </LoadBoundary>
       </div>
+      <p className="muted code-tab-hint">{currentHoverHint()}</p>
       <p role="status" className="code-tab-problem">
         {check === "invalid" ? props.message : null}
       </p>

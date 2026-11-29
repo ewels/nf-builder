@@ -8,6 +8,7 @@ import { canvasStore } from "../canvas/canvas-store";
 import { NEXTFLOW_THEME, registerLanguage } from "../code/languages";
 import { problemsToMarkers } from "../code/markers";
 import { monaco } from "../code/monaco";
+import { currentHoverHint } from "./hover-hint";
 import { popupStore } from "./popup-store";
 
 const MARKER_OWNER = "nf-builder-popup";
@@ -93,7 +94,7 @@ export default function DeclarationEditor(
         fixedOverflowWidgets: true,
         minimap: { enabled: false },
         renderLineHighlightOnlyWhenFocus: true,
-        ariaLabel: `Code of ${name}`,
+        ariaLabel: `Code of ${name}. ${currentHoverHint()}`,
         cursorBlinking: reduced ? "solid" : "blink",
         smoothScrolling: !reduced,
         scrollBeyondLastLine: false,
@@ -108,6 +109,20 @@ export default function DeclarationEditor(
           host.current.dataset.selection = `${r.startLineNumber}:${r.startColumn}-${r.endLineNumber}:${r.endColumn}`;
       };
       publishSelection();
+      // Escape hides an open hover and must not also close the dialog (the browser closes a modal dialog on an
+      // Escape keydown nobody cancelled); the capture phase sees the hover still shown, before Monaco hides it (F-317, QA-11)
+      const hoverOpen = (el: HTMLElement) =>
+        [...el.querySelectorAll<HTMLElement>(".monaco-hover")].some(
+          (h) =>
+            h.getClientRects().length > 0 &&
+            getComputedStyle(h).visibility !== "hidden",
+        );
+      const hostEl = host.current;
+      const onEscape = (event: KeyboardEvent) => {
+        if (event.key === "Escape" && hoverOpen(hostEl)) event.preventDefault();
+      };
+      hostEl.addEventListener("keydown", onEscape, true);
+      cleanup.push(() => hostEl.removeEventListener("keydown", onEscape, true));
       const onSelection = editor.onDidChangeCursorSelection(publishSelection);
       const onContent = declaration.onDidChangeContent(() =>
         latest.current.onChange(declaration.getValue()),

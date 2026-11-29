@@ -27,6 +27,7 @@ import type { ConnectionTarget } from "../edit/connection-targets";
 import type { FreshNameRequest } from "../edit/fresh-name";
 import type { ProjectFiles, RegistryFolder } from "../files/types";
 import type { HistoryStatus } from "../history/history";
+import type { HoverResult } from "../hover/hover";
 import type {
   LayoutChange,
   LayoutStatus,
@@ -238,6 +239,14 @@ export interface DeclarationCode {
   readonly text: string;
 }
 
+/** A hover question about text an editor holds: the offset in `text`, which is a declaration of the file at `path` or that whole file (F-317, UX-43). */
+export interface HoverRequest {
+  readonly path: string;
+  readonly text: string;
+  readonly offset: number;
+  readonly scope: "declaration" | "file";
+}
+
 /** The Configure form of a Code tab text (F-304, UX-44). */
 export interface DeclarationCodeResult {
   readonly revision: number;
@@ -349,6 +358,8 @@ export interface EngineApi {
   }): Promise<
     { readonly revision: number; readonly text: string } | EngineRefusal
   >;
+  /** The catalogue help for the word at `offset` in an editor's text, or null when there is none or no project is open (F-317, UX-43; amends ADR 0043's API list). Read-only. */
+  hover(request: HoverRequest): Promise<HoverResult | null>;
   /** The config editor's view of a config file: cards, rows, selector counts and the diagnostics in them (F-601). `not-found` for a path that isn't a config file. */
   configView(path: string): Promise<ConfigViewResult | EngineRefusal>;
   /** The config catalogue as a clone-safe tree, for descriptions and Add scope (F-601). Needs no open project; rejects for an unknown version. */

@@ -59,4 +59,11 @@ describe("F-304 code tab", () => {
     );
     expect(html).toMatch(/role="status"[^>]*>Unexpected token\./);
   });
+
+  it("F-317 QA-11 UX-43: the tab says how to show help at the cursor from the keyboard", () => {
+    const html = renderToStaticMarkup(<CodeTab {...base} />);
+    expect(html).toContain(
+      "Ctrl+K then Ctrl+I shows help for the code at the cursor.",
+    );
+  });
 });

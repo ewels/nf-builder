@@ -7,7 +7,11 @@ const register = vi.fn();
 vi.mock("../src/code/monaco", () => ({
   NEXTFLOW_LANGUAGE_ID: "nextflow",
   monaco: {
-    languages: { register, setLanguageConfiguration: vi.fn() },
+    languages: {
+      register,
+      setLanguageConfiguration: vi.fn(),
+      registerHoverProvider: vi.fn(),
+    },
   },
 }));
 vi.mock("shiki/core", () => ({ createHighlighterCore }));

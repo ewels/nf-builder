@@ -7,7 +7,9 @@ import { createHighlighterCore, type HighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import nextflow from "shiki/langs/nextflow.mjs";
 import githubLight from "shiki/themes/github-light.mjs";
+import { getEngine } from "../engine/engine-client";
 import type { EditorLanguage } from "../files/file-kinds";
+import { registerNextflowHover } from "./hover";
 import { monaco, NEXTFLOW_LANGUAGE_ID } from "./monaco";
 
 export const NEXTFLOW_THEME = "github-light";
@@ -92,4 +94,6 @@ function registerNextflowLanguage(): void {
       { open: '"', close: '"' },
     ],
   });
+  // hover help for every Nextflow model, the popup's and the Code view's (F-317, UX-43)
+  registerNextflowHover(getEngine);
 }

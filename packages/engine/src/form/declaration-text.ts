@@ -20,10 +20,14 @@ export function declarationSource(
   return { text: file.text.slice(start, end), start, end };
 }
 
-/** The file's feature-flag statements before `d`, one per line: what the declaration needs in front of it to parse as written. */
-export function flagPrefix(file: ScriptSourceFile, d: Declaration): string {
+/** The file's feature-flag statements before `d` (all of them without `d`), one per line: what a declaration needs in front of it to parse as written. */
+export function flagPrefix(file: ScriptSourceFile, d?: Declaration): string {
   return (file.ast?.body ?? [])
-    .filter((i) => i.kind === "FeatureFlag" && i.range.start < d.range.start)
+    .filter(
+      (i) =>
+        i.kind === "FeatureFlag" &&
+        (d === undefined || i.range.start < d.range.start),
+    )
     .map((i) => {
       const { start, end } = itemSpan(i);
       return file.text.slice(start, end);
