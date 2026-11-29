@@ -22,6 +22,10 @@ import {
   type WorkspaceState,
 } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
+import {
+  openPopup as openPopupDefault,
+  type PopupRequest,
+} from "../popup/popup-store";
 import { isReadOnly } from "../read-only/read-only-store";
 import { pluginStore } from "../registry/plugin-store";
 
@@ -63,6 +67,11 @@ export interface ProblemsActions {
   goTo(d: Diagnostic): Promise<void>;
   /** Applies the problem's quick fix as one undo step; null when it has none or no diagnostics are held. */
   applyFix(d: Diagnostic): Promise<ApplyOutcome | null>;
+  /**
+   * Takes a documentation suggestion to where it is put right (F-312, LA-54): the popup field of a typed process, else
+   * its code. Nothing in read-only, or for a problem with no action.
+   */
+  describe(d: Diagnostic): Promise<void>;
 }
 
 const NONE = problemSections([]);
@@ -93,9 +102,12 @@ export function createProblemsStore(options: {
   schedule?: (fn: () => void) => void;
   /** Whether the app is read-only (F-703): navigation then never changes a tab's mode or asks for the code. */
   readOnly?: () => boolean;
+  /** Opens the edit popup; the popup store's by default. */
+  openPopup?: (request: PopupRequest) => Promise<void>;
 }): StoreApi<ProblemsState & ProblemsActions> {
   const { engine, workspace } = options;
   const readOnly = options.readOnly ?? isReadOnly;
+  const openPopup = options.openPopup ?? openPopupDefault;
   const schedule = options.schedule ?? ((fn) => void setTimeout(fn, 0));
   return createStore<ProblemsState & ProblemsActions>()((set, get) => {
     let inFlight = false;
@@ -231,6 +243,46 @@ export function createProblemsStore(options: {
         if (readOnly()) return;
         if (tab.mode === "graph") ws().setMode(tab.id, "split");
         ws().revealCode(d.path, d.range);
+      },
+
+      async describe(d) {
+        if (d.open === undefined || readOnly()) return;
+        const mine = workspace.getState().session;
+        let target: Awaited<ReturnType<EngineApi["documentationTarget"]>>;
+        try {
+          target = await engine().documentationTarget(d);
+        } catch (error) {
+          set({ notice: messageOf(error) });
+          return;
+        }
+        if (workspace.getState().session !== mine) return;
+        if ("ok" in target) {
+          set({ notice: target.message });
+          return;
+        }
+        const ws = () => workspace.getState();
+        if (target.kind === "popup") {
+          const opener =
+            typeof document === "undefined"
+              ? null
+              : (document.activeElement as HTMLElement | null);
+          await ws().openWorkflow(target.tab.path, target.tab.name);
+          await ws().select(target.node);
+          await openPopup({
+            tab: tabFor(target.tab).id,
+            node: target.node,
+            opener,
+            focus: target.field,
+          });
+          return;
+        }
+        if ((await ws().openPath(target.path)) === "missing") {
+          set({ notice: `${target.path} doesn't exist in this project yet.` });
+          return;
+        }
+        const tab = ws().tabs.find((t) => t.id === ws().activeTab);
+        if (tab?.mode === "graph") ws().setMode(tab.id, "split");
+        ws().revealCode(target.path, target.range);
       },
 
       async applyFix(d) {

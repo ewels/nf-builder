@@ -207,6 +207,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     freshName: (request) => engine.freshName(request),
     calleeWorkflow: (request) => engine.calleeWorkflow(request),
     callPath: (ref) => engine.callPath(ref),
+    documentationTarget: (d) => engine.documentationTarget(d),
     history: () => engine.history(),
     copy: (request) => engine.copy(request),
     clipboard: () => engine.clipboard(),

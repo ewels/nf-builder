@@ -1,6 +1,7 @@
 import {
   type ApplyOutcome,
   type Diagnostic,
+  type DocumentationTarget,
   EMPTY_HISTORY,
   type EngineApi,
   type EngineRefusal,
@@ -12,6 +13,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { createCanvasStore } from "../src/canvas/canvas-store";
+import type { PopupRequest } from "../src/popup/popup-store";
 import { createProblemsStore } from "../src/problems/problems-store";
 
 const range = {
@@ -81,6 +83,7 @@ function fake(
     workflows?: WorkflowRef[];
     nodes?: unknown[];
     registry?: { path: string; module: string }[];
+    target?: DocumentationTarget | null;
   } = {},
 ) {
   const calls: string[] = [];
@@ -123,12 +126,21 @@ function fake(
     },
     history: async () => EMPTY_HISTORY,
     details: async () => refusal("no-project", "none"),
+    documentationTarget: async () => {
+      calls.push("documentationTarget");
+      return (
+        options.target ?? refusal("not-found", "This finding has no action.")
+      );
+    },
   } as unknown as EngineApi;
   return { engine, calls };
 }
 
 function setup(
-  options: Parameters<typeof fake>[0] & { readOnly?: () => boolean } = {},
+  options: Parameters<typeof fake>[0] & {
+    readOnly?: () => boolean;
+    openPopup?: (request: PopupRequest) => Promise<void>;
+  } = {},
 ) {
   const { engine, calls } = fake(options);
   const workspace = createCanvasStore(() => engine);
@@ -142,6 +154,9 @@ function setup(
     pluginsKey: plugins,
     schedule: (fn) => queue.push(fn),
     ...(options.readOnly === undefined ? {} : { readOnly: options.readOnly }),
+    ...(options.openPopup === undefined
+      ? {}
+      : { openPopup: options.openPopup }),
   });
   /** Runs what was scheduled, then lets the pulls settle. */
   const settle = async () => {
@@ -459,5 +474,53 @@ describe("problems store", () => {
     await problems.getState().goTo(suggestion);
     s = workspace.getState();
     expect(s.tabs.find((t) => t.id === s.activeTab)?.mode).toBe("split");
+  });
+
+  it("F-312 LA-54: describe opens the process's tab, selects its node and opens the popup on the field", async () => {
+    const field = { section: "inputs", row: 1, part: "description" } as const;
+    const requests: PopupRequest[] = [];
+    const { workspace, problems, calls } = await shown({
+      nodes: [whole, numbers],
+      target: { kind: "popup", tab: lib, node: numbers.id, field },
+      openPopup: async (request) => void requests.push(request),
+    });
+    const d = {
+      ...suggestion,
+      open: { title: "Describe…", path: "lib.nf", declaration: "P", field },
+    };
+    await problems.getState().describe(d);
+    expect(calls).toContain("documentationTarget");
+    expect(workspace.getState().activeTab).toBe("lib.nf#LIB");
+    expect(workspace.getState().selected).toBe(numbers.id);
+    expect(requests).toMatchObject([
+      { tab: "lib.nf#LIB", node: numbers.id, focus: field },
+    ]);
+  });
+
+  it("F-312 LA-54: describe shows the code for a code target, and does nothing in read-only or without an action", async () => {
+    const field = { section: "description", row: null, part: null } as const;
+    const requests: PopupRequest[] = [];
+    let readOnly = false;
+    const { workspace, problems, calls } = await shown({
+      target: { kind: "code", path: "main.nf", range: suggestion.range },
+      readOnly: () => readOnly,
+      openPopup: async (request) => void requests.push(request),
+    });
+    const d = {
+      ...suggestion,
+      open: { title: "Describe…", path: "main.nf", declaration: "", field },
+    };
+    await problems.getState().describe(suggestion);
+    expect(calls).not.toContain("documentationTarget");
+    readOnly = true;
+    await problems.getState().describe(d);
+    expect(calls).not.toContain("documentationTarget");
+    readOnly = false;
+    await problems.getState().describe(d);
+    expect(workspace.getState().reveal).toMatchObject({
+      path: "main.nf",
+      start: suggestion.range.start,
+    });
+    expect(requests).toEqual([]);
   });
 });

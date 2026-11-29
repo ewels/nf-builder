@@ -53,6 +53,7 @@ const render = (
       onClose={() => undefined}
       onGo={() => undefined}
       onFix={() => undefined}
+      onDescribe={() => undefined}
       {...over}
     />,
   );
@@ -97,6 +98,31 @@ describe("problems panel", () => {
     const narrow = render([warning, error], { readOnly: true });
     expect(narrow).not.toContain("problem-fix");
     expect(narrow.match(/class="problem-go"/g)).toHaveLength(2);
+  });
+
+  it("F-312 LA-54: a suggestion with an action shows Describe… in the fix button's place, and read-only hides it", () => {
+    const undocumented: Diagnostic = {
+      ...hint,
+      code: "undocumented-process",
+      message:
+        "Process `P` has no doc comment -- write a description of what it does",
+      open: {
+        title: "Describe…",
+        path: "main.nf",
+        declaration: "P",
+        field: { section: "description", row: null, part: null },
+      },
+    };
+    const html = render([undocumented], { view: "suggestions" });
+    expect(html).toMatch(
+      /class="problem-fix"[^>]*data-part="fix"[^>]*>Describe…</,
+    );
+    const narrow = render([undocumented], {
+      view: "suggestions",
+      readOnly: true,
+    });
+    expect(narrow).not.toContain("problem-fix");
+    expect(narrow).not.toContain("Describe…");
   });
 
   it('F-309 UX-03: the tabs show their counts, and an empty tab reads "No problems" or "No suggestions"', () => {

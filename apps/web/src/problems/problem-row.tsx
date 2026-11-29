@@ -5,7 +5,8 @@ import { SEVERITY_GLYPHS, SEVERITY_WORDS } from "./severity";
 
 /**
  * One problem: a button that goes to it (severity, message, line and column, code) and, when the problem is fixable, a
- * button that applies its quick fix. `index` is the row's place in the list, for the panel's focus handling.
+ * button that applies its quick fix or, for a documentation suggestion, opens the place to describe it (F-312; it takes the
+ * fix button's place, so the row has one extra stop at most). `index` is the row's place in the list, for the panel's focus handling.
  */
 export function ProblemRow({
   diagnostic: d,
@@ -15,6 +16,7 @@ export function ProblemRow({
   applying,
   onGo,
   onFix,
+  onDescribe,
   onFocusPart,
   readOnly = false,
 }: {
@@ -25,8 +27,9 @@ export function ProblemRow({
   readonly applying: boolean;
   readonly onGo: () => void;
   readonly onFix: () => void;
+  readonly onDescribe: () => void;
   readonly onFocusPart: (part: "go" | "fix") => void;
-  /** Below 1024 px (F-703, UX-04): the quick-fix button isn't offered. */
+  /** Below 1024 px (F-703, UX-04): the quick-fix and Describe… buttons aren't offered. */
   readonly readOnly?: boolean;
 }): JSX.Element {
   return (
@@ -65,6 +68,19 @@ export function ProblemRow({
           onFocus={() => onFocusPart("fix")}
         >
           <QuotedText text={d.fix.title} />
+        </button>
+      )}
+      {d.open === undefined || readOnly ? null : (
+        <button
+          type="button"
+          className="problem-fix"
+          data-problem-index={index}
+          data-part="fix"
+          tabIndex={tabIndexFix}
+          onClick={onDescribe}
+          onFocus={() => onFocusPart("fix")}
+        >
+          {d.open.title}
         </button>
       )}
     </li>
