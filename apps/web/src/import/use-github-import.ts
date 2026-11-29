@@ -10,7 +10,7 @@ import {
   type Review,
   replan,
 } from "./github-import";
-import { importErrorMessage } from "./messages";
+import { type ImportErrorAction, importErrorView } from "./messages";
 
 export type GithubImportState =
   | { readonly status: "idle" }
@@ -22,7 +22,14 @@ export type GithubImportState =
       readonly ignore: string;
       readonly plan: ImportPlan;
     }
-  | { readonly status: "failed"; readonly message: string };
+  | {
+      readonly status: "failed";
+      readonly message: string;
+      /** What can be done about it (F-319, UX-61). */
+      readonly actions: readonly ImportErrorAction[];
+      /** The repository as owner/name when it parsed, else the text typed. */
+      readonly repo: string;
+    };
 
 export interface GithubImportView {
   readonly state: GithubImportState;
@@ -100,10 +107,11 @@ export function useGithubImport(): GithubImportView {
         if (mine === run.current)
           setState({
             status: "failed",
-            message: importErrorMessage(error, {
+            ...importErrorView(error, {
               repo: name,
               ref: "error" in parsed ? null : parsed.ref,
             }),
+            repo: name,
           });
       }
     },

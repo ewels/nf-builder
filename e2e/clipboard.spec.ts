@@ -74,7 +74,7 @@ test("F-310 step 1 UX-26: copy two connected processes to another project: both 
   await shiftClick(page, SIZE);
   expect(await selectedNodes(page)).toEqual([MAKE, SIZE].sort());
   await pressCopy(page);
-  await expect(page.locator("[data-clipboard-notice]")).toHaveText(
+  await expect(page.locator("[data-toast] .toast-text").last()).toHaveText(
     "Copied 2 nodes.",
   );
   await createProjectInUi(page, "Target");
@@ -83,7 +83,7 @@ test("F-310 step 1 UX-26: copy two connected processes to another project: both 
   const before = await engineTree(page);
   await clickEmptyCanvas(page);
   await pressPaste(page);
-  await expect(page.locator("[data-clipboard-notice]")).toHaveText(
+  await expect(page.locator("[data-toast] .toast-text").last()).toHaveText(
     "Pasted 2 nodes and 1 connection.",
   );
   await undoCountIs(page, 1);
@@ -107,7 +107,7 @@ test("F-310 F-111 ADR-0039: pasting a process into the workflow that calls it of
   const start = await readFile(page, "main.nf");
   await selectNode(page, MAKE);
   await pressCopy(page);
-  await expect(page.locator("[data-clipboard-notice]")).toHaveText(
+  await expect(page.locator("[data-toast] .toast-text").last()).toHaveText(
     "Copied 1 node.",
   );
   await pressPaste(page);
@@ -196,7 +196,7 @@ test("F-310 ADR-0056 UX-04: read-only: Delete and paste keys change nothing, cop
   await selectNode(page, SIZE);
   await shiftClick(page, STAMP);
   await pressCopy(page);
-  await expect(page.locator("[data-clipboard-notice]")).toHaveText(
+  await expect(page.locator("[data-toast] .toast-text").last()).toHaveText(
     "Copied 2 nodes.",
   );
   await page.setViewportSize({ width: 390, height: 844 });
@@ -223,7 +223,7 @@ test("F-310 ADR-0056 UX-04: copying while read-only still fills the clipboard, a
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
   await pressCopy(page);
-  await expect(page.locator("[data-clipboard-notice]")).toHaveText(
+  await expect(page.locator("[data-toast] .toast-text").last()).toHaveText(
     "Copied 2 nodes.",
   );
   await page.setViewportSize(wide);
@@ -285,7 +285,7 @@ test("F-310 ADR-0044 UX-26: copy and paste work in a cross-origin iframe without
     .first()
     .click({ modifiers: ["Shift"] });
   await pressCopy(page);
-  await expect(frame.locator("[data-clipboard-notice]")).toHaveText(
+  await expect(frame.locator("[data-toast] .toast-text").last()).toHaveText(
     "Copied 2 nodes.",
   );
   await switcher(frame).click();
@@ -293,7 +293,7 @@ test("F-310 ADR-0044 UX-26: copy and paste work in a cross-origin iframe without
   await expect(switcher(frame)).toHaveText(/Framed target/);
   await frame.locator(".react-flow__pane").click({ position: { x: 8, y: 8 } });
   await pressPaste(page);
-  await expect(frame.locator("[data-clipboard-notice]")).toHaveText(
+  await expect(frame.locator("[data-toast] .toast-text").last()).toHaveText(
     "Pasted 2 nodes and 1 connection.",
   );
   const main = await appFrame.evaluate(() =>

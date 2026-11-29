@@ -1128,7 +1128,7 @@
         "Import a zip: the dialog goes Source, Review (summary and skipped files in plain words), Create, then the report",
         "Press Enter on a params node: a toast says \"Params nodes have no Configure form yet.\" and clears, and the details header shows no notice"
       ],
-      "passes": false,
+      "passes": true,
       "notes": "Plan: `docs/plan/handoff/plan-mvp-feedback.md` (branch B; section 8 settles its open points; ADR 0071). Builds in parallel with F-318; don't edit `configure-form.tsx`, `config/*`, `registry/*` or `files-panel.tsx`. Don't run in parallel with F-406 (`app-header.tsx`, `project-store.ts`); F-406 later detects a backup zip on the Import route, so Import keeps one meaning. Toasts must show above modal dialogs (top layer); verify it in e2e, and until then toast a dialog's outcome after it closes. No toast for autosave; failed saves raise an error toast. Links to github.com need `scripts/non-fetched-urls.ts` entries (nf-docs, Open on GitHub, the issues page). Existing tests in the plan's section 1.3 change their locators, never their assertions. Check `pnpm check:budget` after build (QA-01). Visual polish waits for the design pass: shared components in `apps/web/src/ui/`, minimal CSS."
     },
     {

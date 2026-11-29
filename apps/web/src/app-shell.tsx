@@ -21,6 +21,8 @@ import { LeftColumn } from "./shell/left-column";
 import { SideColumn } from "./shell/side-column";
 import { StatusBar, type StatusProblems } from "./shell/status-bar";
 import { TabStrip } from "./shell/tab-strip";
+import { showWelcome, WelcomeScreen } from "./shell/welcome-screen";
+import { ToastRegion } from "./ui/toast";
 import { TabPanel } from "./views/tab-panel";
 import { useViewModeKeys } from "./views/use-view-mode-keys";
 
@@ -87,6 +89,16 @@ export function AppShell(): JSX.Element {
   const storageWarning = useProjects((s) => s.storageWarning);
   const persisted = useProjects((s) => s.persisted);
   const showDialog = useProjects((s) => s.showDialog);
+  const newRoute = useProjects((s) => s.newRoute);
+  const openProject = useProjects((s) => s.open);
+  const started = useProjects((s) => s.started);
+  // no project open or opening, once the stored projects are loaded: the welcome screen fills the centre (F-319, UX-60)
+  const welcome = showWelcome({
+    readOnly,
+    hasProject,
+    started,
+    status: projects,
+  });
   const rightWidth = right.collapsed ? COLLAPSED_WIDTH : right.width;
   return (
     <div className={readOnly ? "app-shell is-read-only" : "app-shell"}>
@@ -100,7 +112,8 @@ export function AppShell(): JSX.Element {
         }
         storageWarning={storageWarning}
         storageNote={persisted === false}
-        onTemplates={() => showDialog({ kind: "new", route: "template" })}
+        onNewProject={() => showDialog({ kind: "new", route: newRoute })}
+        onImport={() => showDialog({ kind: "new", route: "import" })}
         onExport={() => showDialog({ kind: "export" })}
         canExport={projects.current !== null && projects.opening === null}
       />
@@ -120,9 +133,19 @@ export function AppShell(): JSX.Element {
           <ColumnSeparator side="left" label="Resize components and files" />
         )}
         <main className="column column-centre" aria-label="Canvas and editor">
-          <TabStrip />
-          <TabPanel />
-          <ProblemsPanel />
+          {welcome ? (
+            <WelcomeScreen
+              projects={projects.projects}
+              onNew={(route) => showDialog({ kind: "new", route })}
+              onOpen={(id) => void openProject(id).catch(() => undefined)}
+            />
+          ) : (
+            <>
+              <TabStrip />
+              <TabPanel />
+              <ProblemsPanel />
+            </>
+          )}
         </main>
         {readOnly || right.collapsed ? null : (
           <ColumnSeparator side="right" label="Resize details" />
@@ -137,6 +160,7 @@ export function AppShell(): JSX.Element {
         </SideColumn>
       </div>
       <PopupHost />
+      <ToastRegion />
       <StatusBar
         diagnostics={diagnostics}
         nodes={counts?.nodes ?? null}

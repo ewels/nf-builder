@@ -2,7 +2,7 @@
 // projects stored in this browser. A native <dialog> opened modally; native controls only, so it works by keyboard
 // (QA-10, QA-11) and inside a cross-origin frame (ADR 0044). An error shows inline and the dialog stays open.
 import { BLANK_TEMPLATE, type TemplateList } from "@nf-builder/engine";
-import { importProblem } from "@nf-builder/sources";
+import { type ImportSummary, importProblem } from "@nf-builder/sources";
 import { repoSlug } from "@nf-builder/sources/github";
 import {
   type FormEvent,
@@ -16,7 +16,8 @@ import {
   githubImportProblem,
   githubProjectName,
 } from "../import/github-import";
-import { importErrorMessage } from "../import/messages";
+import { ImportErrorActions } from "../import/import-error-actions";
+import { type ImportErrorAction, importErrorView } from "../import/messages";
 import type { GithubImportView } from "../import/use-github-import";
 import {
   DEFAULT_PROJECT_NAME,
@@ -24,6 +25,7 @@ import {
   PROJECT_NAME_MAX,
 } from "../workspace/project-name";
 import type { ImportChoice, ProjectMeta } from "../workspace/types";
+import { ImportReview } from "./import-review";
 import { ImportSection, type ImportSource } from "./import-section";
 import { useModal } from "./project-dialogs";
 import type { GithubImportRun } from "./project-store";
@@ -43,6 +45,8 @@ export interface NewProjectRequest {
   readonly template?: string;
   /** The staged zip and the ignore list to select its files with (F-403). */
   readonly import?: ImportChoice;
+  /** What the Review step showed, for the import report once the project is open (session-only, F-319). */
+  readonly importSummary?: ImportSummary;
   /** Carried with the request; it has no effect until F-606. */
   readonly publishDocs: boolean;
 }
@@ -80,6 +84,7 @@ export function newProjectRequest(
       languageVersion: form.languageVersion,
       publishDocs: false, // hidden on the Import route (UX-60)
       import: { id: zip.id, ignore: zip.ignore },
+      importSummary: zip.summary,
     };
   }
   let template: string | null = BLANK_TEMPLATE;
@@ -126,8 +131,12 @@ export interface NewProjectDialogProps {
   readonly projects: readonly ProjectMeta[];
   readonly currentId: string | null;
   readonly initialRoute: NewProjectRoute;
+  /** The route chosen in the dialog, remembered for the next time it opens (F-319, UX-01). */
+  readonly onRouteChange?: (route: NewProjectRoute) => void;
   /** The Import route's source when the dialog opens; Zip file when not given. */
   readonly initialSource?: ImportSource;
+  /** The Import route's step when the dialog opens; Source when not given (F-319). */
+  readonly initialStep?: "source" | "review";
   /** The zip import hook (`useZipImport`): its stage is discarded when the dialog closes. */
   readonly useZipImport: () => ZipImportView;
   /** The GitHub import hook (`useGithubImport`): its listing is dropped when the dialog closes. */
@@ -188,16 +197,50 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
     setAutoRepoName(repoName);
   }, [repoName, autoRepoName]);
   const githubSelected = route === "import" && source === "github";
+  // the Import route has two steps: Source, then Review with Back and Create (F-319, UX-61)
+  const [step, setStep] = useState<"source" | "review">(
+    props.initialStep ?? "source",
+  );
+  const reviewing = route === "import" && step === "review";
+  // a GitHub Review was asked for: the Review step opens once the repository has been listed
+  const [wantReview, setWantReview] = useState(false);
+  useEffect(() => {
+    if (!wantReview) return;
+    if (github.state.status === "ready") {
+      setWantReview(false);
+      setStep("review");
+    } else if (github.state.status === "failed") setWantReview(false);
+  }, [wantReview, github.state]);
+  // what a failed GitHub download offers; shown with the inline message
+  const [failure, setFailure] = useState<readonly ImportErrorAction[] | null>(
+    null,
+  );
+  // focus to move once the step has rendered
+  const focusAfter = useRef<string | null>(null);
+  useEffect(() => {
+    if (focusAfter.current === null) return;
+    modal.ref.current?.querySelector<HTMLElement>(focusAfter.current)?.focus();
+    focusAfter.current = null;
+  });
+  const goTo = (next: "source" | "review", focus?: string) => {
+    modal.setError(null);
+    setFailure(null);
+    focusAfter.current = focus ?? null;
+    setStep(next);
+  };
   const chooseRoute = (next: NewProjectRoute) => {
     if (next !== "import") {
       zipView.reset();
       github.reset();
     }
+    setStep("source");
     setRoute(next);
+    props.onRouteChange?.(next);
   };
   const chooseSource = (next: ImportSource) => {
     if (next === "github") zipView.reset();
     else github.reset();
+    setStep("source");
     setSource(next);
   };
 
@@ -208,16 +251,20 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
       modal.setError(`Enter a name of 1 to ${PROJECT_NAME_MAX} characters.`);
       return;
     }
-    if (state.status !== "ready") {
+    if (step === "source" || state.status !== "ready") {
       modal.setError(null);
+      setWantReview(true);
       await github.review();
       return;
     }
     const problem = githubImportProblem(state.plan);
     if (problem !== null) {
+      // a limit breached: the ignore list on this Review step is the way out
+      setFailure(["add-ignore"]);
       modal.setError(problem);
       return;
     }
+    setFailure(null);
     const controller = new AbortController();
     abort.current = controller;
     setProgress({ done: 0, total: state.plan.files.length });
@@ -238,12 +285,12 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
       } catch (failure) {
         setProgress(null);
         const { repo, ref } = state.review.input;
-        throw new Error(
-          importErrorMessage(failure, {
-            repo: repoSlug(repo),
-            ref,
-          }),
-        );
+        const view = importErrorView(failure, {
+          repo: repoSlug(repo),
+          ref,
+        });
+        setFailure(view.actions);
+        throw new Error(view.message);
       }
     });
   };
@@ -265,6 +312,11 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
     }
     if ("error" in outcome) {
       modal.setError(outcome.error);
+      return;
+    }
+    // Source goes on to Review; Create is pressed there (F-319)
+    if (route === "import" && step === "source") {
+      goTo("review");
       return;
     }
     await modal.run(() => props.onCreate(outcome.request));
@@ -304,114 +356,140 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
             ))}
           </select>
         </label>
-        <fieldset className="dialog-group">
-          <legend>How to start</legend>
-          <label className="dialog-choice">
-            <input
-              type="radio"
-              name={`${ids}-route`}
-              checked={route === "blank"}
-              onChange={() => chooseRoute("blank")}
-            />
-            <span>Start blank</span>
-          </label>
-          <label className="dialog-choice">
-            <input
-              type="radio"
-              name={`${ids}-route`}
-              checked={route === "template"}
-              onChange={() => chooseRoute("template")}
-            />
-            <span>From a template</span>
-          </label>
-          <label className="dialog-choice">
-            <input
-              type="radio"
-              name={`${ids}-route`}
-              checked={route === "import"}
-              onChange={() => chooseRoute("import")}
-            />
-            <span>Import</span>
-          </label>
-        </fieldset>
-        {route === "import" ? (
-          <ImportSection
-            view={zipView}
-            github={github}
-            source={source}
-            busy={modal.busy}
-            onSource={chooseSource}
-          />
-        ) : null}
-        {route === "template" ? (
-          <fieldset className="dialog-group">
-            <legend>Template</legend>
-            {templates.status === "loading" ? (
-              <p className="muted">Loading templates…</p>
-            ) : null}
-            {templates.status === "error" ? (
-              <p className="muted">Templates couldn't be loaded.</p>
-            ) : null}
-            {list?.templates.map((template) => (
-              <div className="dialog-choice" key={template.id}>
+        {reviewing ? (
+          <ImportReview source={source} zip={zipView} github={github} />
+        ) : (
+          <>
+            <fieldset className="dialog-group">
+              <legend>How to start</legend>
+              <label className="dialog-choice">
                 <input
                   type="radio"
-                  id={`${ids}-t-${template.id}`}
-                  name={`${ids}-template`}
-                  checked={templateId === template.id}
-                  onChange={() => setChosen(template.id)}
-                  aria-describedby={`${ids}-d-${template.id}`}
+                  name={`${ids}-route`}
+                  checked={route === "blank"}
+                  onChange={() => chooseRoute("blank")}
                 />
-                <label htmlFor={`${ids}-t-${template.id}`}>
-                  {template.name}
+                <span>Start blank</span>
+              </label>
+              <label className="dialog-choice">
+                <input
+                  type="radio"
+                  name={`${ids}-route`}
+                  checked={route === "template"}
+                  onChange={() => chooseRoute("template")}
+                />
+                <span>From a template</span>
+              </label>
+              <label className="dialog-choice">
+                <input
+                  type="radio"
+                  name={`${ids}-route`}
+                  checked={route === "import"}
+                  onChange={() => chooseRoute("import")}
+                />
+                <span>Import</span>
+              </label>
+            </fieldset>
+            {route === "import" ? (
+              <ImportSection
+                view={zipView}
+                github={github}
+                source={source}
+                busy={modal.busy}
+                onSource={chooseSource}
+              />
+            ) : null}
+            {route === "template" ? (
+              <fieldset className="dialog-group">
+                <legend>Template</legend>
+                {templates.status === "loading" ? (
+                  <p className="muted">Loading templates…</p>
+                ) : null}
+                {templates.status === "error" ? (
+                  <p className="muted">Templates couldn't be loaded.</p>
+                ) : null}
+                {list?.templates.map((template) => (
+                  <div className="dialog-choice" key={template.id}>
+                    <input
+                      type="radio"
+                      id={`${ids}-t-${template.id}`}
+                      name={`${ids}-template`}
+                      checked={templateId === template.id}
+                      onChange={() => setChosen(template.id)}
+                      aria-describedby={`${ids}-d-${template.id}`}
+                    />
+                    <label htmlFor={`${ids}-t-${template.id}`}>
+                      {template.name}
+                    </label>
+                    <span
+                      className="muted dialog-description"
+                      id={`${ids}-d-${template.id}`}
+                    >
+                      {template.description}
+                    </span>
+                  </div>
+                ))}
+              </fieldset>
+            ) : null}
+            {route === "import" ? null : (
+              <div className="dialog-choice">
+                <input
+                  type="checkbox"
+                  id={`${ids}-docs`}
+                  checked={publishDocs}
+                  onChange={(event) => setPublishDocs(event.target.checked)}
+                  aria-describedby={`${ids}-docs-description`}
+                />
+                <label htmlFor={`${ids}-docs`}>
+                  Publish docs to GitHub Pages
                 </label>
                 <span
                   className="muted dialog-description"
-                  id={`${ids}-d-${template.id}`}
+                  id={`${ids}-docs-description`}
                 >
-                  {template.description}
+                  Adds docs/usage.md, docs/output.md and a GitHub Actions
+                  workflow that builds documentation with nf-docs and publishes
+                  it to GitHub Pages.{" "}
+                  <a
+                    href="https://github.com/ewels/nf-docs"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    About nf-docs
+                  </a>
+                  . Takes effect in a later version.
                 </span>
               </div>
-            ))}
-          </fieldset>
-        ) : null}
-        {route === "import" ? null : (
-          <label className="dialog-choice">
-            <input
-              type="checkbox"
-              checked={publishDocs}
-              onChange={(event) => setPublishDocs(event.target.checked)}
-            />
-            <span>Publish docs to GitHub Pages</span>
-          </label>
+            )}
+            <section className="dialog-projects" aria-labelledby={projectsId}>
+              <h3 id={projectsId}>Projects in this browser</h3>
+              {props.projects.length === 0 ? (
+                <p className="muted">No projects in this browser yet.</p>
+              ) : (
+                <div className="project-list">
+                  {props.projects.map((project) => (
+                    <button
+                      type="button"
+                      key={project.id}
+                      className="project-item"
+                      aria-current={
+                        project.id === props.currentId ? "true" : undefined
+                      }
+                      disabled={modal.busy}
+                      onClick={() => modal.run(() => props.onOpen(project.id))}
+                    >
+                      {project.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className="muted">
+                Projects are stored in this browser only. Clearing site data
+                deletes them.
+              </p>
+            </section>
+          </>
         )}
-        <section className="dialog-projects" aria-labelledby={projectsId}>
-          <h3 id={projectsId}>Projects in this browser</h3>
-          {props.projects.length === 0 ? (
-            <p className="muted">No projects in this browser yet.</p>
-          ) : (
-            <div className="project-list">
-              {props.projects.map((project) => (
-                <button
-                  type="button"
-                  key={project.id}
-                  className="project-item"
-                  aria-current={
-                    project.id === props.currentId ? "true" : undefined
-                  }
-                  disabled={modal.busy}
-                  onClick={() => modal.run(() => props.onOpen(project.id))}
-                >
-                  {project.name}
-                </button>
-              ))}
-            </div>
-          )}
-          <p className="muted">
-            Projects are stored in this browser only. Clearing site data deletes
-            them.
-          </p>
-        </section>
         {/* one live region that stays in the page, so the progress is announced */}
         <p className="muted" role="status">
           {modal.busy && githubSelected && progress !== null
@@ -425,7 +503,26 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
             {modal.error}
           </p>
         ) : null}
+        {modal.error && failure !== null && githubSelected ? (
+          <ImportErrorActions
+            actions={failure}
+            // a download or limit failure has no Open on GitHub action
+            repo=""
+            onRetry={() => void submitGithub()}
+            onChangeRef={() => goTo("source", '[data-field="ref"]')}
+            onAddIgnore={() => goTo("review", ".import-ignore")}
+          />
+        ) : null}
         <div className="dialog-buttons">
+          {reviewing ? (
+            <button
+              type="button"
+              disabled={modal.busy}
+              onClick={() => goTo("source")}
+            >
+              Back
+            </button>
+          ) : null}
           {modal.busy && githubSelected ? (
             <button type="button" onClick={() => abort.current?.abort()}>
               Cancel import
@@ -440,14 +537,12 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
             className="primary"
             disabled={modal.busy || github.state.status === "checking"}
           >
-            {githubSelected
-              ? modal.busy
-                ? "Importing…"
-                : github.state.status === "ready"
-                  ? `Import ${github.state.plan.summary.files} ${github.state.plan.summary.files === 1 ? "file" : "files"}`
-                  : "Review"
+            {route === "import" && !reviewing
+              ? "Review"
               : modal.busy
-                ? "Creating…"
+                ? githubSelected
+                  ? "Importing…"
+                  : "Creating…"
                 : "Create"}
           </button>
         </div>

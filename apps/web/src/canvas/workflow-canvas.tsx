@@ -39,8 +39,16 @@ import "./canvas.css";
 import { runElk } from "../layout/elk-client";
 import { autoLayout, placedNodes, placeMissing } from "../layout/layout-flow";
 import { hasPaletteDrag, readPaletteDrag } from "../palette/palette-drag";
+import { ContextMenu } from "../ui/context-menu";
+import { Tooltip } from "../ui/tooltip";
+import {
+  type ActionTarget,
+  actionsFor,
+  type CanvasActionState,
+  editReason,
+} from "./canvas-actions";
 import { NODE_TYPES } from "./canvas-nodes";
-import type { Placement } from "./canvas-store";
+import type { Placement, TabViewport } from "./canvas-store";
 import {
   ConnectTargetsContext,
   portRefOfHandle,
@@ -57,7 +65,7 @@ import {
 } from "./flow-elements";
 import { openNode, opensPopup } from "./node-keys";
 import { useRefitOnResize } from "./use-refit-on-resize";
-import { registerViewport } from "./viewport";
+import { registerViewport, sameStructure } from "./viewport";
 
 const NODE_DESCRIPTION =
   "Press enter or space to select this node, then use the arrow keys to move it.";
@@ -94,6 +102,24 @@ const READ_ONLY_ARIA_LABELS = {
 } as const;
 
 const FIT = { maxZoom: 1 } as const;
+function ControlIcon({ d }: { readonly d: string }): JSX.Element {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={d} />
+    </svg>
+  );
+}
 /** Held while clicking, these add a node to the selection; Shift also drags a marquee (F-310, UX-26). */
 const MULTI_SELECT_KEYS = ["Shift", "Meta", "Control"];
 
@@ -117,6 +143,13 @@ interface WorkflowCanvasProps {
   readonly onSelectNodes: (ids: readonly string[]) => void;
   /** A request to centre a node (F-309); each `seq` is acted on once, by whichever canvas is ready first. */
   readonly focus: { readonly id: string; readonly seq: number } | null;
+  /** Where this tab's canvas was left earlier in the session: it mounts there, with no first fit (F-319, UX-27). */
+  readonly viewport?: TabViewport;
+  /** The viewport changed; `user` is true while it is the user's own pan or zoom, not a fit (F-319, UX-27). */
+  readonly onViewportChange: (
+    viewport: { readonly x: number; readonly y: number; readonly zoom: number },
+    user: boolean,
+  ) => void;
   /** The stored positions, kept up to date by the store (F-207). */
   readonly positions: Positions;
   /** Layout messages to show, oldest problem first. */
@@ -139,6 +172,14 @@ interface WorkflowCanvasProps {
   readonly onOpenCallee: (id: string) => void;
   /** Any other node: open its edit popup. Left out in read-only (F-303, UX-40, F-703). */
   readonly onOpenNode?: (id: string, opener: HTMLElement | null) => void;
+  /** The same popup on its Code tab (F-304); left out in read-only. */
+  readonly onOpenCode?: (id: string, opener: HTMLElement | null) => void;
+  /** Nodes on the engine's clipboard, for the menu's Paste (F-310, F-319). */
+  readonly clipboardNodes: number;
+  /** The context menu's Copy, Delete and Paste act on the selection, as the keys do (F-310, UX-26). */
+  readonly onCopy: () => void;
+  readonly onDelete: () => void;
+  readonly onPaste: (at: { x: number; y: number }) => void;
 }
 
 // the newest focus request acted on: a canvas mounted later (another tab) doesn't repeat it
@@ -157,6 +198,8 @@ function CanvasInner({
   selection,
   onSelectNodes,
   focus,
+  viewport,
+  onViewportChange,
   positions,
   notices,
   onMove,
@@ -167,6 +210,11 @@ function CanvasInner({
   onDisconnect,
   onOpenCallee,
   onOpenNode,
+  onOpenCode,
+  clipboardNodes,
+  onCopy,
+  onDelete,
+  onPaste,
 }: WorkflowCanvasProps): JSX.Element {
   const view = useMemo(
     () => canvasView(projection, { portLabels }),
@@ -332,6 +380,22 @@ function CanvasInner({
     const to = portRefOfHandle(c.target, c.targetHandle);
     if (from !== null && to !== null) onConnect(from, to);
   };
+  // the context menu: right-click or Shift+F10 on a node, an edge or the pane. Opening it selects what it is about first
+  const [menu, setMenu] = useState<{
+    target: ActionTarget;
+    at: { x: number; y: number };
+  } | null>(null);
+  const openMenu = (target: ActionTarget, at: { x: number; y: number }) => {
+    if (target.kind === "node") {
+      setSelectedEdge(null);
+      if (!chosenIds.current.includes(target.id)) onSelect(target.id);
+    } else if (target.kind === "edge") {
+      if (readOnly) return;
+      setSelectedEdge(target.id);
+      onSelect(null);
+    }
+    setMenu({ target, at });
+  };
   // double-click and Enter share one route: a workflow call opens its tab, any other node its popup (F-307, F-303)
   const open = (id: string, opener: HTMLElement | null) =>
     openNode(view.nodes.find((n) => n.id === id)?.opens === true, id, opener, {
@@ -340,6 +404,29 @@ function CanvasInner({
     });
   const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
+    // Shift+F10 and the ContextMenu key open the menu of the focused node, edge or the pane (UX-70)
+    if (
+      event.key === "ContextMenu" ||
+      (event.key === "F10" && event.shiftKey)
+    ) {
+      const part = target.closest<HTMLElement>(
+        ".react-flow__node, .react-flow__edge",
+      );
+      const id = part?.getAttribute("data-id") ?? null;
+      const what: ActionTarget =
+        part === null || id === null
+          ? { kind: "pane" }
+          : {
+              kind: part.classList.contains("react-flow__node")
+                ? "node"
+                : "edge",
+              id,
+            };
+      const box = (part ?? target).getBoundingClientRect();
+      event.preventDefault();
+      openMenu(what, { x: box.left + 8, y: box.top + 8 });
+      return;
+    }
     // Enter on the node that is already selected opens its popup; the first Enter only selects it (F-303, UX-40)
     const opens = opensPopup(event, selected);
     if (opens !== null) {
@@ -397,20 +484,41 @@ function CanvasInner({
     });
   };
   const initialized = useNodesInitialized();
-  const { fitView, getNode, getZoom, setCenter, screenToFlowPosition } =
-    useReactFlow();
+  const {
+    fitView,
+    getNode,
+    getZoom,
+    setCenter,
+    screenToFlowPosition,
+    zoomIn,
+    zoomOut,
+  } = useReactFlow();
   const keepViewport = useRef(!refit);
   keepViewport.current = !refit;
+  // a tab that was left with its own pan or zoom comes back as it was, and its first fit is skipped (F-319, UX-27)
+  // (React Flow measures the nodes again at mount, so "first" means: until the projection changes)
+  const restored = useRef(viewport !== undefined);
+  const mountedProjection = useRef(projection);
+  // only a change to the nodes or edges ends it: a node that was moved arrives as a new projection too
+  if (!sameStructure(projection, mountedProjection.current))
+    restored.current = false;
+  // true while the viewport is the user's own: a resize doesn't refit it, and any fit clears it
+  const userSet = useRef(viewport?.user === true);
+  const fit = () => {
+    userSet.current = false;
+    return fitView(FIT);
+  };
   const [ready, setReady] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fit only reads refs and fitView
   useEffect(() => {
     if (!initialized) return;
     // a node dropped or added from the palette keeps the viewport where the user has it (F-301)
-    if (keepViewport.current) {
+    if (keepViewport.current || restored.current) {
       setReady(true);
       return;
     }
     let cancelled = false;
-    void fitView(FIT).then(() => {
+    void fit().then(() => {
       if (!cancelled) setReady(true);
     });
     return () => {
@@ -434,7 +542,7 @@ function CanvasInner({
     });
   }, [ready, focus, getNode, getZoom, setCenter]);
   const host = useRef<HTMLDivElement>(null);
-  useRefitOnResize(host, FIT);
+  useRefitOnResize(host, FIT, userSet);
   // where the pointer is over the canvas, so a paste key lands the nodes there (F-310)
   const pointer = useRef<{ x: number; y: number } | null>(null);
   // the palette reaches the viewport through this bridge (F-301)
@@ -469,25 +577,29 @@ function CanvasInner({
   };
   // Auto-layout moves nodes in place, so the viewport is fitted again once React Flow has them
   const fitNext = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: nodes is the trigger: it changes when the layout lands
+  // biome-ignore lint/correctness/useExhaustiveDependencies: nodes is the trigger: it changes when the layout lands; fit reads refs
   useEffect(() => {
     if (!fitNext.current) return;
     fitNext.current = false;
-    void fitView(FIT);
+    void fit();
   }, [nodes, fitView]);
   const chosen = nodes.filter((n) => n.selected).map((n) => n.id);
   const several = chosen.length >= 2;
-  const runAutoLayout = async () => {
+  const autoLayoutLabel = several
+    ? "Auto-layout selected nodes"
+    : "Auto-layout all nodes";
+  // `only` is the nodes to arrange; fewer than two means all of them
+  const runAutoLayout = async (only: readonly string[] = chosen) => {
     setArranging(true);
     try {
       const result = await autoLayout(
         projection,
         latest.current.positions,
-        chosen,
+        only,
         runElk,
       );
       const saved: Record<string, { x: number; y: number }> = {};
-      for (const id of result.replace ? Object.keys(result.positions) : chosen)
+      for (const id of result.replace ? Object.keys(result.positions) : only)
         saved[id] = result.positions[id] as { x: number; y: number };
       fitNext.current = true;
       setNodes((current) =>
@@ -515,11 +627,50 @@ function CanvasInner({
       setArranging(false);
     }
   };
+  const nodeElement = (id: string) =>
+    host.current?.querySelector<HTMLElement>(
+      `.react-flow__node[data-id="${CSS.escape(id)}"]`,
+    ) ?? null;
+  const menuActions =
+    menu === null
+      ? []
+      : actionsFor(menu.target, {
+          readOnly,
+          selection: chosen,
+          clipboardNodes,
+          node: (id) => {
+            const node = projection.nodes.find((n) => n.id === id);
+            return node === undefined
+              ? undefined
+              : {
+                  opens: view.nodes.find((n) => n.id === id)?.opens === true,
+                  editReason: editReason(node),
+                };
+          },
+          run: {
+            edit: (id) => onOpenNode?.(id, nodeElement(id)),
+            code: (id) => onOpenCode?.(id, nodeElement(id)),
+            openCallee: onOpenCallee,
+            copy: onCopy,
+            remove: onDelete,
+            layoutSelected: () => void runAutoLayout(),
+            disconnect: (edgeId) => {
+              const found = view.edges.find((e) => e.id === edgeId);
+              if (found === undefined) return;
+              setSelectedEdge(null);
+              onDisconnect({ node: found.target, port: found.targetPort });
+            },
+            paste: () => onPaste(screenToFlowPosition(menu.at)),
+            layoutAll: () => void runAutoLayout([]),
+            fit: () => void fit(),
+          },
+        } satisfies CanvasActionState);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a drop target for palette drags (the keyboard way is Enter on the palette item, UX-15) and the keys of a focused or selected edge (F-302)
     <div
       ref={host}
       className="workflow-canvas"
+      tabIndex={-1}
       onDragOver={onDragOver}
       onDrop={onDrop}
       onKeyDown={onKeyDown}
@@ -551,8 +702,13 @@ function CanvasInner({
           nodeTypes={NODE_TYPES}
           edgeTypes={EDGE_TYPES}
           forceColorMode="light"
-          fitView
+          fitView={viewport === undefined}
           fitViewOptions={FIT}
+          defaultViewport={viewport}
+          onMoveStart={(event) => {
+            if (event !== null) userSet.current = true;
+          }}
+          onMoveEnd={(_event, v) => onViewportChange(v, userSet.current)}
           nodesDraggable={!readOnly}
           nodesConnectable={!readOnly}
           connectionMode={ConnectionMode.Strict}
@@ -578,6 +734,24 @@ function CanvasInner({
             setSelectedEdge(edge.id);
             onSelect(null);
           }}
+          onNodeContextMenu={(event, n) => {
+            event.preventDefault();
+            openMenu(
+              { kind: "node", id: n.id },
+              { x: event.clientX, y: event.clientY },
+            );
+          }}
+          onEdgeContextMenu={(event, edge) => {
+            event.preventDefault();
+            openMenu(
+              { kind: "edge", id: edge.id },
+              { x: event.clientX, y: event.clientY },
+            );
+          }}
+          onPaneContextMenu={(event) => {
+            event.preventDefault();
+            openMenu({ kind: "pane" }, { x: event.clientX, y: event.clientY });
+          }}
           onPaneClick={() => {
             setSelectedEdge(null);
             onSelect(null);
@@ -592,61 +766,70 @@ function CanvasInner({
           onEdgeMouseLeave={() => setTooltip(null)}
         >
           <Background />
-          <Controls showInteractive={false} fitViewOptions={FIT}>
-            <ControlButton
-              onClick={() => onPortLabelsChange(!portLabels)}
-              aria-pressed={portLabels}
-              title="Port labels"
-              aria-label="Port labels"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                aria-hidden="true"
-                focusable="false"
-              >
-                <path d="M2 4h3M7 4h7M2 8h3M7 8h7M2 12h3M7 12h7" />
-              </svg>
-            </ControlButton>
-            {readOnly ? null : (
+          <Controls
+            showZoom={false}
+            showFitView={false}
+            showInteractive={false}
+          >
+            <Tooltip text="Zoom in" side="right">
               <ControlButton
-                onClick={() => void runAutoLayout()}
-                title={
-                  several
-                    ? "Auto-layout selected nodes"
-                    : "Auto-layout all nodes"
-                }
-                aria-label={
-                  several
-                    ? "Auto-layout selected nodes"
-                    : "Auto-layout all nodes"
-                }
+                onClick={() => void zoomIn()}
+                aria-label="Zoom in"
+                className="react-flow__controls-zoomin"
               >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <path d="M2 3h4v3H2zM10 2h4v3h-4zM10 11h4v3h-4zM2 10h4v3H2zM6 4.5h4M6 11.5h4" />
-                </svg>
+                <ControlIcon d="M8 3v10M3 8h10" />
               </ControlButton>
+            </Tooltip>
+            <Tooltip text="Zoom out" side="right">
+              <ControlButton
+                onClick={() => void zoomOut()}
+                aria-label="Zoom out"
+                className="react-flow__controls-zoomout"
+              >
+                <ControlIcon d="M3 8h10" />
+              </ControlButton>
+            </Tooltip>
+            <Tooltip text="Fit view" side="right">
+              <ControlButton
+                onClick={() => void fit()}
+                aria-label="Fit view"
+                className="react-flow__controls-fitview"
+              >
+                <ControlIcon d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
+              </ControlButton>
+            </Tooltip>
+            <Tooltip text="Port labels" side="right">
+              <ControlButton
+                onClick={() => onPortLabelsChange(!portLabels)}
+                aria-pressed={portLabels}
+                aria-label="Port labels"
+              >
+                <ControlIcon d="M2 4h3M7 4h7M2 8h3M7 8h7M2 12h3M7 12h7" />
+              </ControlButton>
+            </Tooltip>
+            {readOnly ? null : (
+              <Tooltip text={autoLayoutLabel} side="right">
+                <ControlButton
+                  onClick={() => void runAutoLayout()}
+                  aria-label={autoLayoutLabel}
+                >
+                  <ControlIcon d="M2 3h4v3H2zM10 2h4v3h-4zM10 11h4v3h-4zM2 10h4v3H2zM6 4.5h4M6 11.5h4" />
+                </ControlButton>
+              </Tooltip>
             )}
           </Controls>
           {readOnly ? null : <MiniMap pannable zoomable />}
         </ReactFlow>
       </ConnectTargetsContext.Provider>
+      {menu === null || menuActions.length === 0 ? null : (
+        <ContextMenu
+          items={menuActions}
+          label="Canvas actions"
+          at={menu.at}
+          fallbackFocus={() => host.current}
+          onClose={() => setMenu(null)}
+        />
+      )}
       {tooltip === null ? null : (
         <div
           role="tooltip"

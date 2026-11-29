@@ -2,6 +2,7 @@ import type { JSX, ReactNode } from "react";
 import { Breadcrumb } from "../canvas/breadcrumb";
 import { CanvasHost } from "../canvas/canvas-host";
 import { useWorkspace, type WorkflowTab } from "../canvas/canvas-store";
+import { PluginStripHost } from "../canvas/plugin-strip";
 import { CodePane } from "../code/code-pane";
 import { ConfigPane } from "../config/config-pane";
 import { fileEditorOf } from "../files/file-kinds";
@@ -103,6 +104,7 @@ export function TabPanel(): JSX.Element {
                   tab={tab}
                   onOpen={(c) => void openWorkflow(c.path, c.workflow)}
                 />
+                {tab.workflow === null ? <PluginStripHost /> : null}
                 <CanvasHost />
               </div>
             )

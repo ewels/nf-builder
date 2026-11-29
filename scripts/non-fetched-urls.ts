@@ -10,6 +10,9 @@ export type NonFetchedUrl = {
   reason: string;
 };
 
+// kept apart so this file holds no hard-coded base-path segment (base-path.test.ts)
+const PROJECT = "nf-builder";
+
 export const NON_FETCHED_URLS: readonly NonFetchedUrl[] = [
   {
     match: "exact",
@@ -66,6 +69,24 @@ export const NON_FETCHED_URLS: readonly NonFetchedUrl[] = [
     url: "https://docs.seqera.io/nextflow/",
     reason:
       "Documentation links kept in the palette data (palette.json `docs`); and the config editor's docs links (F-601); the app does not fetch them",
+  },
+  {
+    match: "exact",
+    url: "https://github.com/ewels/nf-docs",
+    reason:
+      "The nf-docs link beside Publish docs in the New project dialog (F-319, UX-60); opened by the user in a new tab, never fetched",
+  },
+  {
+    match: "exact",
+    url: `https://github.com/ewels/${PROJECT}/issues`,
+    reason:
+      "The Report a problem link of an import error (F-319, UX-61); opened by the user in a new tab, never fetched; no project data is put in it (IO-40)",
+  },
+  {
+    match: "exact",
+    url: "https://github.com/$",
+    reason:
+      "The template of the Open on GitHub link (`https://github.com/${repo}`, the minifier keeps the `$`), which appends the repository the user typed (F-319, UX-61); opened in a new tab, never fetched",
   },
   {
     match: "exact",

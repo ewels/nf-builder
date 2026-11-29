@@ -7,6 +7,11 @@ import {
 } from "@nf-builder/engine";
 import { describe, expect, it } from "vitest";
 import { createCanvasStore } from "../src/canvas/canvas-store";
+import { toastStore } from "../src/ui/toast-store";
+
+/** The text of the newest toast (F-319): what used to be a notice in the store. */
+const lastToast = (): string | undefined =>
+  toastStore.getState().toasts.at(-1)?.text.trim();
 
 const range = {
   start: 0,
@@ -164,7 +169,7 @@ describe("F-310 delete", () => {
       },
     ]);
     expect(store.getState().selection).toEqual([]);
-    expect(store.getState().clipboardNotice).toBe("Deleted 2 nodes.");
+    expect(lastToast()).toBe("Deleted 2 nodes.");
     const content = store.getState().content;
     expect(content.status === "ready" && content.refit).toBe(false);
   });
@@ -202,7 +207,7 @@ describe("F-310 copy and paste", () => {
       labels: ["A", "B"],
       languageVersion: "26.10",
     });
-    expect(store.getState().clipboardNotice).toBe("Copied 2 nodes.");
+    expect(lastToast()).toBe("Copied 2 nodes.");
   });
 
   it("F-310: a refused copy says why and keeps the clipboard", async () => {
@@ -211,9 +216,7 @@ describe("F-310 copy and paste", () => {
     await store.getState().selectNodes([A, B]);
     expect((await store.getState().copySelection()).ok).toBe(false);
     expect(store.getState().clipboard).toBeNull();
-    expect(store.getState().clipboardNotice).toBe(
-      "Couldn't copy: X can't be copied yet.",
-    );
+    expect(lastToast()).toBe("Couldn't copy: X can't be copied yet.");
   });
 
   it("F-310 UX-26: paste plans, pastes at the point in one call, selects the pasted nodes and says what it did", async () => {
@@ -229,9 +232,7 @@ describe("F-310 copy and paste", () => {
       1,
     ]);
     expect(store.getState().selection).toEqual([A, B]);
-    expect(store.getState().clipboardNotice).toBe(
-      "Pasted 2 nodes and 1 connection.",
-    );
+    expect(lastToast()).toBe("Pasted 2 nodes and 1 connection.");
     const content = store.getState().content;
     expect(content.status === "ready" && content.refit).toBe(false);
   });

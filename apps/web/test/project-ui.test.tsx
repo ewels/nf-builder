@@ -201,7 +201,8 @@ describe("F-202 project UI", () => {
         saveFailed="disk full"
         storageWarning={null}
         storageNote={false}
-        onTemplates={noop}
+        onNewProject={noop}
+        onImport={noop}
         onExport={noop}
         canExport={false}
       />,

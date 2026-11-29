@@ -8,6 +8,7 @@ import {
   type ProjectStoreDeps,
 } from "../src/project/project-store";
 import { resetPersistenceRequest } from "../src/project/storage-health";
+import { clearToasts, toastStore } from "../src/ui/toast-store";
 import {
   INITIAL_STATUS,
   type ProjectMeta,
@@ -162,6 +163,36 @@ describe("F-202 F-205 project store and canvas", () => {
     expect(f.calls).toContain("openProject:new");
   });
 
+  it("F-319 UX-61: a zip import sets the import report after the project opens, and the toast reads 'Imported <name>: N files.'", async () => {
+    const f = fixture(ready());
+    const summary = {
+      source: "rnaseq-nf-main.zip",
+      stripped: null,
+      files: 22,
+      bytes: 100,
+      skipped: [{ reason: "binary", count: 1, bytes: 5, paths: ["logo.png"] }],
+      ignore: "data/\n",
+      ignoreProblems: [],
+    } as const;
+    await f.store.getState().create({
+      name: "Zip",
+      languageVersion: "26.10",
+      publishDocs: false,
+      import: { id: "stage-1", ignore: "data/\n" },
+      importSummary: summary,
+    });
+    expect(f.calls.slice(-2)).toEqual(["openProject:new", "report"]);
+    expect(f.store.getState().importReport).toMatchObject({
+      source: { kind: "zip", name: "rnaseq-nf-main.zip" },
+      projectName: "Zip",
+      imported: 22,
+      skipped: summary.skipped,
+    });
+    expect(toastStore.getState().toasts.map((t) => t.text)).toContain(
+      "Imported Zip: 22 files.",
+    );
+  });
+
   it("F-202 F-205 UX-20: a failed open shows nothing", async () => {
     const f = fixture(ready());
     (f.workspace.openProject as ReturnType<typeof vi.fn>).mockRejectedValue(
@@ -308,6 +339,31 @@ describe("F-202 project store", () => {
     expect(f.store.getState().dialog).toEqual({ kind: "rename" });
     closeDialog();
     expect(f.store.getState().dialog).toBeNull();
+  });
+
+  it("F-319 UX-60: started turns true only after the first open was tried, so the welcome screen doesn't flash on reload", async () => {
+    const f = fixture(ready({ projects: [meta("p")] }));
+    expect(f.store.getState().started).toBe(false);
+    const starting = f.store.getState().start();
+    expect(f.store.getState().started).toBe(false);
+    await starting;
+    expect(f.calls).toContain("openProject:p");
+    expect(f.store.getState().started).toBe(true);
+    const none = fixture(ready());
+    await none.store.getState().start();
+    expect(none.store.getState().started).toBe(true);
+  });
+
+  it("F-319 UX-01 UX-60: the New project dialog remembers its last route for the header and the switcher", () => {
+    const f = fixture(ready());
+    const { showDialog, setNewRoute } = f.store.getState();
+    expect(f.store.getState().newRoute).toBe("blank");
+    showDialog({ kind: "new", route: "import" });
+    expect(f.store.getState().newRoute).toBe("import");
+    setNewRoute("template");
+    expect(f.store.getState().newRoute).toBe("template");
+    showDialog({ kind: "rename" });
+    expect(f.store.getState().newRoute).toBe("template");
   });
 
   it("F-202 IO-03: create requests persistence and checks the quota; each saved push and each delete checks it again", async () => {
@@ -532,6 +588,31 @@ describe("F-404 project store export", () => {
     );
     await f.store.getState().exportProject(false);
     expect(order).toEqual(["flush", "export:false", "download:P.zip:1"]);
+  });
+
+  it("F-319 UX-05: a finished export raises a success toast; a save failure raises an error toast and a save does not", async () => {
+    clearToasts();
+    const f = fixture(ready(), undefined, undefined, {
+      flushEdits: async () => undefined,
+      download: () => undefined,
+    });
+    (f.workspace as unknown as Record<string, unknown>).exportProject = vi.fn(
+      async () => zip,
+    );
+    await f.store.getState().exportProject(false);
+    expect(toastStore.getState().toasts.map((t) => t.text)).toEqual([
+      "Exported P.zip.",
+    ]);
+    clearToasts();
+    await f.store.getState().start();
+    f.push(ready({ save: { status: "saving", error: null } }));
+    f.push(ready({ save: { status: "saved", error: null } }));
+    expect(toastStore.getState().toasts).toEqual([]);
+    f.push(ready({ save: { status: "failed", error: "Disk full." } }));
+    const [t] = toastStore.getState().toasts;
+    expect(t?.tone).toBe("error");
+    expect(t?.text).toBe("Couldn't save the project: Disk full.");
+    clearToasts();
   });
 
   it("F-404: a refused export throws its message and downloads nothing", async () => {
