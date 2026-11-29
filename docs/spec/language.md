@@ -48,6 +48,7 @@ Severity levels: **error** (Nextflow would reject it), **warning** (deprecated o
 | LA-35 | Legacy process or workflow (offer "Migrate to typed" when available) | suggestion |
 | LA-36 | `tuple` where a record would fit; `publishDir` where workflow outputs would fit; legacy `params.x =` assignments; `params` used outside the entry workflow and `output` block | suggestion |
 | LA-37 | Typed-code warnings that `nextflow lint` reports: missing type annotations, several typed process outputs, a type in `publish:` (ADR 0042) | warning |
+| LA-55 | A name that is read but not defined in scope, as nf-lang's "`x` is not defined": a variable read or an implicit call in a workflow, process, function, closure or output that resolves to no variable, DSL name, declaration or include; undecidable constructs are left alone (ADR 0083) | error |
 
 Every lint message says what to do. Mechanical fixes are offered as quick fixes.
 

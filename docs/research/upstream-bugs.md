@@ -40,6 +40,8 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 32 | Nextflow | A pipeline whose params all have defaults can't be called with no arguments (`NAME()` is a lint error) | F-314 | no |
 | 33 | Nextflow | `enum X {}` and `def f() {}` pass lint though the docs ask for one or more items | F-314 | no |
 | 34 | nf-lang lint | A typed caller reading `s.sorted` from a legacy workflow with one emit passes lint, but `nextflow run` fails with "No such variable: sorted" | F-316 | no |
+| 36 | nf-lang lint | The "`x` is not defined" error is reported one column early (at `(` or `[`) for a bare `if` condition, a bare single index and a parenthesised map key, and at the `$` of a bare `$x` interpolation | F-324 | no |
+| 37 | nf-lang lint | An undefined name in a function parameter default, a closure parameter default or a `params` block default passes lint, but `nextflow run` fails with "No such variable" | F-324 | no |
 
 ## Details
 
@@ -647,3 +649,34 @@ workflow {
 - **What happens:** `nextflow lint .` (26.10.7) reports no errors, but `nextflow run main.nf -stub` fails with `ERROR ~ No such variable: sorted` at the line of `s.sorted.view()`. A legacy workflow with one emit gives its caller the emitted channel itself, so `s` is the channel and has no property `sorted`. A legacy caller can read it as `SORT.out.sorted` (or `SORT.out`), and both lint and run accept that.
 - **Expected:** lint reports the read, or the run accepts `s.sorted` as it does for a typed workflow with two emits.
 - **nf-builder:** `RemoveEmit` and the workflow form keep a legacy caller's `WF.out.<name>` when one emit is left, and rewrite only typed readers to the call result (ADR 0078). The oracle cases `f316-*` use typed workflows.
+
+### 36. "`x` is not defined" is reported at the wrong column for some bare variables
+
+```nextflow
+workflow {
+    if (typo) { println(1) }
+    println(items[idx])
+    println([(key): 1])
+    println("$name")
+}
+```
+
+- **What happens:** `nextflow lint .` (26.10.7) reports four errors, at 2:8 (the `(` of the condition, not `typo` at 2:9), 3:18 (the `[`, not `idx` at 3:19), 4:14 (the `(` before `key`, not 4:15) and 5:14 (the `$` of the interpolation, not 5:15 where `name` starts). A variable that is not alone in its parentheses, brackets or interpolation (`if (a && b)`, `x[i + 1]`, `$name.size()`, `${name}`) is reported at its own column.
+- **Expected:** the error at the variable's own column, as for every other read.
+- **nf-builder:** `undefined-name` (ADR 0083) ranges the name itself, or the whole `$name` interpolation; the corpus comparison matches by line and name, and the fixtures avoid the first three forms.
+
+### 37. An undefined name in a parameter default passes lint
+
+```nextflow
+def greet(name, suffix = typo) {
+    return "${name}${suffix}"
+}
+
+workflow {
+    println(greet('a'))
+}
+```
+
+- **What happens:** `nextflow lint .` (26.10.7) reports no error, but `nextflow run main.nf` fails with `ERROR ~ No such variable: typo` at the call. The same holds for a closure parameter default (`ch.map { v = typo -> v }`) and a `params` block default (`other: Integer = typo`): lint reports nothing for them (the run was checked for the function only). `VariableScopeVisitor` visits the default, but `ScriptResolveVisitor`'s `DynamicVariablesVisitor` doesn't reach it, so the unresolved variable is never reported.
+- **Expected:** lint reports `typo` is not defined.
+- **nf-builder:** `undefined-name` reports nothing there, as lint doesn't (ADR 0083).
