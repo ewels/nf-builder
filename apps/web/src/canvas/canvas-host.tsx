@@ -1,6 +1,7 @@
 import { edgeMismatches } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { lazy, Suspense, useMemo } from "react";
+import { IncludeDialogHost } from "../palette/include-dialog";
 import { paletteAdd } from "../palette/use-palette-add";
 import { openPopup } from "../popup/popup-store";
 import { useProblems } from "../problems/problems-store";
@@ -135,6 +136,7 @@ export function CanvasHost(): JSX.Element {
   return (
     <div className="canvas-area">
       {body}
+      <IncludeDialogHost />
       {pendingPaste === null ? null : (
         <PasteAliasDialog
           aliases={pendingPaste.aliases}

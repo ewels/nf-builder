@@ -3,6 +3,7 @@ import {
   type MethodCall,
   NO_RANGE,
   type ScriptNode,
+  type ScriptSourceFile,
   type Section,
   type Statement,
   type TextPatch,
@@ -14,6 +15,7 @@ import { call, expressionStatement } from "../nodes";
 import { EditRefusal } from "../refusal";
 import { reprintDeclaration } from "../splice";
 import { locateWorkflow, mentionedNames } from "../workflow";
+import { parseStatements } from "./add-statements";
 
 const CALLABLE = new Set(["Process", "Workflow", "Agent"]);
 const CALLABLE_HEADS = new Set(["process", "workflow", "agent"]);
@@ -45,6 +47,45 @@ export function callsAlready(def: WorkflowDef, name: string): boolean {
   return found;
 }
 
+/** Whether the script a pipeline include points to declares params. */
+function pipelineHasParams(
+  state: EditState,
+  target: { readonly kind: string; readonly path?: string | null },
+): boolean {
+  if (target.kind !== "file" || !target.path) return false;
+  const ast = state.model.file(target.path)?.source.ast;
+  if (ast?.kind !== "Script") return false;
+  const block = ast.body.find((i) => i.kind === "ParamsBlock");
+  return block?.kind === "ParamsBlock" && block.params.length > 0;
+}
+
+/** `callee(arguments)` parsed under the file's feature flags; refuses arguments that don't parse (AR-24). */
+function callWithArguments(
+  state: EditState,
+  file: ScriptSourceFile,
+  callee: string,
+  args: string,
+  refuse: (why: string) => EditRefusal,
+): Statement {
+  const [statement, ...rest] = parseStatements(
+    state,
+    file,
+    `${callee}(${args})`,
+    (why) => refuse(`its arguments can't be used: ${why}`),
+  );
+  const only =
+    statement?.kind === "ExpressionStatement" ? statement.expression : null;
+  if (
+    rest.length > 0 ||
+    only?.kind !== "MethodCall" ||
+    only.receiver !== null ||
+    only.method.kind !== "Identifier" ||
+    only.method.name !== callee
+  )
+    throw refuse("its arguments must be the arguments of one call");
+  return statement as Statement;
+}
+
 /** Appends a bare `CALLEE()` to the target workflow's `main`, creating the section when it has none. */
 export function addCall(state: EditState, command: AddCall): TextPatch[] {
   const { file, def } = locateWorkflow(state, command.target);
@@ -64,7 +105,6 @@ export function addCall(state: EditState, command: AddCall): TextPatch[] {
   } else {
     if (binding.include.target.kind === "plugin")
       throw refuse("it comes from a plugin");
-    if (binding.entry.pipeline) throw refuse("it is a pipeline");
     const d = binding.entry.declaration;
     if (d !== null && !callable(d))
       throw refuse("it isn't a process, workflow or agent");
@@ -73,6 +113,16 @@ export function addCall(state: EditState, command: AddCall): TextPatch[] {
     binding.kind === "declaration"
       ? binding.declaration
       : binding.entry.declaration;
+  // lint wants a record for a pipeline that has params (`GREET()` is an error, upstream bug 32), so a bare call is refused
+  if (
+    binding.kind === "include" &&
+    binding.entry.pipeline &&
+    (command.arguments ?? "").trim() === "" &&
+    pipelineHasParams(state, binding.include.target)
+  )
+    throw refuse(
+      "it is a pipeline with params, which lint wants called with a record of them (use Include pipeline, or give the arguments)",
+    );
   // Nextflow fails at run time when a process is called twice in one workflow; lint doesn't (oracle case f111-addcall-twice)
   if (isProcess(target) && callsAlready(def, callee))
     throw new EditRefusal(
@@ -80,7 +130,10 @@ export function addCall(state: EditState, command: AddCall): TextPatch[] {
       `\`${callee}\` is already called in ${def.name ? `workflow \`${def.name.name}\`` : "the entry workflow"}; Nextflow can call a process only once per workflow. Include it again under another name (\`include { ${callee} as ${callee}_2 }\`) to call it twice.`,
       file.path,
     );
-  const statement: Statement = expressionStatement(call(callee, []));
+  const statement: Statement =
+    command.arguments === undefined || command.arguments.trim() === ""
+      ? expressionStatement(call(callee, []))
+      : callWithArguments(state, file, callee, command.arguments, refuse);
   const main: Section<Statement> = def.main
     ? { ...def.main, items: [...def.main.items, statement] }
     : {

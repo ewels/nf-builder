@@ -107,6 +107,25 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
     text: "process B {\n}",
   },
   moveFile: { kind: "moveFile", path: "b.nf", newPath: "moved/b.nf" },
+  addFactory: { kind: "addFactory", target, factory: "of" },
+  createRecord: {
+    kind: "createRecord",
+    path: "main.nf",
+    name: "R",
+    type: "record",
+  },
+  createFunction: { kind: "createFunction", path: "main.nf", name: "f" },
+  updateParams: {
+    kind: "updateParams",
+    path: "main.nf",
+    params: [{ origin: null, name: "p", type: "String", value: "''" }],
+  },
+  updateOutputs: {
+    kind: "updateOutputs",
+    path: "main.nf",
+    outputs: [{ origin: null, name: "o", type: "Channel<Path>", path: "o" }],
+  },
+  createAgent: { kind: "createAgent", name: "AGENT", caller: "main.nf" },
   deleteFile: { kind: "deleteFile", path: "b.nf" },
 };
 

@@ -70,3 +70,66 @@ describe("F-310 AddInclude", () => {
     expect(texts(state)["main.nf"]).toBe(files["main.nf"]);
   });
 });
+
+describe("F-314 AddInclude pipelines and plugins", () => {
+  const typedFiles = {
+    "pipelines/greet/main.nf":
+      "nextflow.enable.types = true\n\nworkflow {\n    main:\n    channel.of('Hello').view()\n}\n",
+    "lib.nf":
+      "nextflow.enable.types = true\n\ndef shout(text: String) -> String {\n    text.toUpperCase()\n}\n",
+    "main.nf":
+      "nextflow.enable.types = true\n\nworkflow {\n    channel.of(1).view()\n}\n",
+    "legacy.nf": "workflow {\n    channel.of(1).view()\n}\n",
+  };
+
+  it("F-314: `workflow as GREET` is accepted only with an alias and a typed source", async () => {
+    const state = await stateFor(typedFiles);
+    const r = accepted(state, {
+      kind: "addInclude",
+      caller: "main.nf",
+      name: "workflow",
+      alias: "GREET",
+      source: "./pipelines/greet/main.nf",
+    });
+    expect(main(r)).toContain(
+      "include { workflow as GREET } from './pipelines/greet/main.nf'",
+    );
+    commit(state, r);
+    expect(state.model.file("main.nf")?.source.problems).toEqual([]);
+    const before = texts(state);
+    for (const command of [
+      { alias: null, caller: "main.nf", source: "./pipelines/greet/main.nf" },
+      { alias: "G", caller: "main.nf", source: "./lib.nf" },
+      { alias: "G", caller: "legacy.nf", source: "./pipelines/greet/main.nf" },
+    ])
+      expect(
+        refused(state, { kind: "addInclude", name: "workflow", ...command })
+          .code,
+        JSON.stringify(command),
+      ).toBe("invalid");
+    expect(texts(state)).toEqual(before);
+  });
+
+  it("F-314: `plugin/nf-schema` is accepted as a source", async () => {
+    const state = await stateFor(typedFiles);
+    const r = accepted(state, {
+      kind: "addInclude",
+      caller: "main.nf",
+      name: "samplesheetToList",
+      alias: null,
+      source: "plugin/nf-schema",
+    });
+    expect(main(r)).toContain(
+      "include { samplesheetToList } from 'plugin/nf-schema'",
+    );
+    expect(
+      refused(state, {
+        kind: "addInclude",
+        caller: "main.nf",
+        name: "x",
+        alias: null,
+        source: "plugin/../etc",
+      }).code,
+    ).toBe("invalid");
+  });
+});

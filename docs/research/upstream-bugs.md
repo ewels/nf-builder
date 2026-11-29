@@ -36,6 +36,9 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 27 | nf-lang lint | A workflow emit named `log` passes lint, but `nextflow run` fails with "No such variable: log" | F-307 | no |
 | 29 | nf-docs | An unnamed `@return` with more than one word is read as an output name, so the output has no description | F-311 | no |
 | 30 | nf-docs | The `docstring` of a process loses the blank lines between its paragraphs | F-311 | no |
+| 31 | Nextflow | `record()` with no arguments passes lint but fails at run time | F-314 | no |
+| 32 | Nextflow | A pipeline whose params all have defaults can't be called with no arguments (`NAME()` is a lint error) | F-314 | no |
+| 33 | Nextflow | `enum X {}` and `def f() {}` pass lint though the docs ask for one or more items | F-314 | no |
 
 ## Details
 
@@ -531,3 +534,79 @@ workflow {
 - **What happens:** `processes[0].docstring` is `"First paragraph.\nSecond paragraph with `code`."`: the blank line is gone. `parse_hover_content` (`lsp_client.py`) rebuilds the docstring from the language server's hover text line by line and keeps only the lines that aren't empty and don't start with `@`.
 - **Expected:** the paragraph break stays, because a description is Markdown text and a blank line separates its paragraphs.
 - **nf-builder:** the docs oracle compares descriptions with blank lines ignored (F-311). The comment itself keeps its blank lines.
+
+### 31. `record()` with no arguments passes lint but fails at run time
+
+`pipelines/greet/main.nf`:
+
+```nextflow
+nextflow.enable.types = true
+
+params {
+    name: String = 'world'
+}
+
+workflow {
+    main:
+    channel.of(params.name).view()
+}
+```
+
+`main.nf`:
+
+```nextflow
+nextflow.enable.types = true
+
+include { workflow as GREET } from './pipelines/greet/main.nf'
+
+workflow {
+    main:
+    GREET(record())
+}
+```
+
+- **What happens:** `nextflow lint -o json .` (26.10.7) reports no errors, but `nextflow run main.nf` fails with `ERROR ~ Missing process or function record()` at the call. `GREET(record(name: 'world'))`, which omits nothing the pipeline needs, runs.
+- **Expected:** an empty `record()` builds an empty record, so the call runs with every parameter at its default (`docs/workflow-typed.mdx` says a pipeline's parameters with defaults can be omitted), or lint rejects it.
+- **nf-builder:** Include pipeline writes `record(<first param>: <its default>)` when every parameter has a default, never `record()` (F-314, ADR 0076).
+
+### 32. A pipeline whose parameters all have defaults can't be called with no arguments
+
+Same `pipelines/greet/main.nf` as in 31, and:
+
+```nextflow
+nextflow.enable.types = true
+
+include { workflow as GREET } from './pipelines/greet/main.nf'
+
+workflow {
+    main:
+    GREET()
+}
+```
+
+- **What happens:** `nextflow lint -o json .` (26.10.7) reports the error "Pipeline `GREET` should be called with a record" (line 7), though `name` has a default. A pipeline with no `params` block is called as `GREET()` without complaint.
+- **Expected:** `docs/workflow-typed.mdx` says parameters with defaults can be omitted from the record; together with 31 there is then no way to call such a pipeline with its defaults only.
+- **nf-builder:** the call Include pipeline writes depends on the pipeline's params: none, `record(<required>: null)` or `record(<first>: <default>)` (F-314, ADR 0076).
+
+### 33. `enum X {}` and `def f() {}` pass lint though the docs ask for one or more items
+
+`main.nf`:
+
+```nextflow
+nextflow.enable.types = true
+
+enum Empty {
+}
+
+def nothing() {
+}
+
+workflow {
+    main:
+    channel.of(1).view()
+}
+```
+
+- **What happens:** `nextflow lint -o json .` (26.10.7) reports nothing. `record Empty {\n}` in the same place is a syntax error ("Missing record body").
+- **Expected:** `docs/reference/syntax.mdx` describes an enum as one or more constants and a function as having a body of one or more statements; either the grammar and lint reject the empty forms like the record, or the docs allow them.
+- **nf-builder:** the palette's Function item writes `def new_function() {}`, which lints clean, and its Enum item an enum with one constant, as `lint -format` prints it; its Record item writes a record with one field, as an empty one is a syntax error (F-314, ADR 0076).

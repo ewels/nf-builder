@@ -10,6 +10,7 @@ import type { EditState } from "../../src/edit/apply";
 import { portDropPlan } from "../../src/edit/port-drop";
 import { declarationSource } from "../../src/form/declaration-text";
 import { processForm } from "../../src/form/read-process";
+import { type PaletteAddRequest, paletteAddPlan } from "../../src/palette-add";
 import { diagnoseFiles } from "../diagnostics/open";
 import { readTree } from "../model/read-tree";
 import { accepted, commit, node, port, stateFor, texts } from "./helpers";
@@ -757,6 +758,194 @@ describe("F-310 oracle goldens", () => {
   it("F-310 ADR-0064: DeleteNodes of SIZE on f310-delete-start turns `make = MAKE()` into `MAKE()`, equal to f310-delete-unread", async () => {
     const result = await run("f310-delete-start", [delete_("SIZE@1")]);
     expect(result).toEqual(tree("f310-delete-unread"));
+  });
+});
+
+/** Applies the plan of each palette add in turn, as the page does, and returns the files. */
+async function runPlans(
+  start: string | Record<string, string>,
+  requests: readonly PaletteAddRequest[],
+): Promise<Record<string, string>> {
+  const state = await stateFor(
+    typeof start === "string"
+      ? Object.fromEntries(
+          readTree(join(cases, start)).map((f) => [f.path, f.text]),
+        )
+      : start,
+  );
+  for (const request of requests)
+    for (const command of paletteAddPlan(state, request).commands)
+      commit(state, accepted(state, command));
+  expect(state.model.diagnostics()).toEqual([]);
+  return texts(state);
+}
+
+const BLANK = "../../../packages/lang-2610/templates/blank";
+const add = (
+  item: string,
+  choice?: PaletteAddRequest["choice"],
+): PaletteAddRequest => ({
+  item,
+  target: entry,
+  ...(choice ? { choice } : {}),
+});
+
+const paletteGoldens: Record<
+  string,
+  { start: string; expected: string; requests: PaletteAddRequest[] }
+> = {
+  "f314-palette-start -> f314-palette-adds": {
+    start: "f314-palette-start",
+    expected: "f314-palette-adds",
+    requests: [
+      add("factory:of"),
+      add("record"),
+      add("enum"),
+      add("function"),
+      add("include", { path: "lib/greetings.nf", name: "shout" }),
+      add("params"),
+      add("output"),
+      add("exec-process"),
+      add("include-pipeline", { path: "pipelines/greet/main.nf" }),
+    ],
+  },
+  "f314-include-start -> f314-include-calls": {
+    start: "f314-include-start",
+    expected: "f314-include-calls",
+    requests: [
+      add("include", { path: "modules/local/count/main.nf", name: "COUNT" }),
+      add("include", {
+        path: "subworkflows/local/tally/main.nf",
+        name: "TALLY",
+      }),
+      add("include-pipeline", { path: "pipelines/defaults/main.nf" }),
+    ],
+  },
+  "template-blank -> f314-blank-output": {
+    start: BLANK,
+    expected: "f314-blank-output",
+    requests: [add("output")],
+  },
+  "template-blank -> f314-agent": {
+    start: BLANK,
+    expected: "f314-agent",
+    requests: [add("agent")],
+  },
+  "template-blank -> f314-config-blocks": {
+    start: BLANK,
+    expected: "f314-config-blocks",
+    requests: [
+      "process",
+      "profiles",
+      "params",
+      "env",
+      "manifest",
+      "executor",
+      "docker",
+      "singularity",
+      "apptainer",
+      "conda",
+      "wave",
+    ].map((scope) => add(`config:${scope}`)),
+  },
+  "template-blank -> f314-factories-lint": {
+    start: BLANK,
+    expected: "f314-factories-lint",
+    requests: [
+      "of",
+      "fromPath",
+      "fromList",
+      "value",
+      "empty",
+      "topic",
+      "interval",
+      "watchPath",
+      "fromLineage",
+    ].map((name) => add(`factory:${name}`)),
+  },
+};
+
+describe("F-314 oracle goldens", () => {
+  for (const [name, g] of Object.entries(paletteGoldens))
+    it(`F-314 step 6 UX-12: the palette adds on ${g.start} produce tools/oracle/cases/${g.expected} byte for byte (${name})`, async () => {
+      const result = await runPlans(g.start, g.requests);
+      for (const [path, text] of Object.entries(result))
+        await expect(text).toMatchFileSnapshot(join(cases, g.expected, path));
+      expect(readTree(join(cases, g.expected)).map((f) => f.path)).toEqual(
+        Object.keys(result).sort(),
+      );
+    });
+});
+
+describe("F-314 plugin include goldens", () => {
+  for (const [expected, plugin, item] of [
+    [
+      "f314-plugin-include",
+      "nf-schema@3.1.0",
+      "plugin:nf-schema:function:samplesheetToList",
+    ],
+    [
+      "f314-plugin-factory-include",
+      "nf-sqldb@0.7.0",
+      "plugin:nf-sqldb:factory:fromQuery",
+    ],
+  ] as const)
+    it(`F-314 step 6 UX-12: ${item} added to the blank template with its plugin declared produces tools/oracle/cases/${expected} byte for byte`, async () => {
+      const state = await stateFor(tree(BLANK));
+      commit(
+        state,
+        accepted(state, {
+          kind: "addConfigPlugin",
+          path: "nextflow.config",
+          id: plugin,
+        }),
+      );
+      for (const command of paletteAddPlan(state, { item, target: entry })
+        .commands)
+        commit(state, accepted(state, command));
+      const result = texts(state);
+      for (const [path, text] of Object.entries(result))
+        await expect(text).toMatchFileSnapshot(join(cases, expected, path));
+      expect(readTree(join(cases, expected)).map((f) => f.path)).toEqual(
+        Object.keys(result).sort(),
+      );
+    });
+});
+
+describe("F-314 operator inserts golden", () => {
+  // what each operator is called on: most take a channel of paths; join and groupBy need records and tuples
+  const RECEIVERS: Record<string, string> = {
+    join: "channel.of(record(id: 'a'))",
+    groupBy: "channel.of(tuple('a', 1))",
+  };
+
+  it("F-314 step 6 UX-12: every operator insert text of palette.yaml, on a suitable channel, produces tools/oracle/cases/f314-operator-inserts byte for byte", async () => {
+    const state = await stateFor(tree(BLANK));
+    const operators = state.palette.categories
+      .flatMap((c) => [
+        ...(c.items ?? []),
+        ...(c.groups ?? []).flatMap((g) => g.items),
+      ])
+      .filter((i) => i.kind === "operator");
+    expect(operators.length).toBeGreaterThan(10);
+    const text = operators
+      .map(
+        (o) =>
+          `${RECEIVERS[o.name] ?? "channel.fromPath('*.txt')"}.${o.name}${"insert" in o ? o.insert : ""}`,
+      )
+      .join("\n");
+    commit(
+      state,
+      accepted(state, { kind: "addStatements", target: entry, text }),
+    );
+    const result = texts(state);
+    for (const [path, body] of Object.entries(result))
+      await expect(body).toMatchFileSnapshot(
+        join(cases, "f314-operator-inserts", path),
+      );
+    expect(
+      readTree(join(cases, "f314-operator-inserts")).map((f) => f.path),
+    ).toEqual(Object.keys(result).sort());
   });
 });
 

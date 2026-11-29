@@ -1854,6 +1854,7 @@ describe("F-301 addFromPalette", () => {
       throwCall?: boolean;
       name?: string;
       fresh?: EngineRefusal;
+      node?: { kind: string; notIn: string[] };
     } = {},
   ) {
     const name = options.name ?? "NEW_PROCESS";
@@ -1873,15 +1874,33 @@ describe("F-301 addFromPalette", () => {
         } as never,
         positions: {},
       }),
-      freshName: async (request: { kind: string; caller: string }) => {
-        log.push(`fresh:${request.kind}:${request.caller}`);
-        return (
-          options.fresh ?? {
-            revision,
-            name,
-            path: `modules/local/${name.toLowerCase()}/main.nf`,
-          }
-        );
+      // the worker's plan for a process or workflow add (F-314): the same commands the page built itself before
+      paletteAddPlan: async (request: {
+        item: string;
+        target: { path: string; workflow: string | null };
+      }) => {
+        log.push(`fresh:${request.item}:${request.target.path}`);
+        if (options.fresh) return options.fresh;
+        return {
+          revision,
+          label: `Add ${request.item} ${name}`,
+          name,
+          path: `modules/local/${name.toLowerCase()}/main.nf`,
+          commands: [
+            {
+              kind:
+                request.item === "workflow"
+                  ? "createWorkflow"
+                  : "createProcess",
+              name,
+              caller: request.target.path,
+            },
+            { kind: "addCall", target: request.target, callee: name },
+          ],
+          node: options.node ?? { key: `${request.target.path}#/${name}@1` },
+          open: null,
+          summary: `Added ${request.item} ${name} to the entry workflow.`,
+        };
       },
       apply: async (
         command: { kind: string },
@@ -1943,6 +1962,8 @@ describe("F-301 addFromPalette", () => {
       name: "NEW_PROCESS",
       path: "modules/local/new_process/main.nf",
       node: NODE,
+      summary: "Added process NEW_PROCESS to the entry workflow.",
+      open: null,
     });
     expect(log.slice(0, 3)).toEqual([
       "fresh:process:main.nf",
@@ -2127,6 +2148,96 @@ describe("F-301 addFromPalette", () => {
     });
     expect(await add("process", "main.nf#", 0)).toMatchObject({ ok: false });
     expect(log).toEqual([]);
+  });
+
+  it("F-314 ADR-0060: a placement by kind puts the first new node of that kind at the drop point and selects it", async () => {
+    const { engine, writes } = adding({ node: { kind: "call", notIn: [] } });
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    const out = await store
+      .getState()
+      .addFromPalette({ item: "process", tab: "main.nf#", at: where });
+    expect(out).toMatchObject({ ok: true, node: NODE });
+    const c = store.getState().content;
+    if (c.status !== "ready") throw new Error("not ready");
+    expect(c.positions[NODE]).toBeDefined();
+    expect(writes).toHaveLength(1);
+    expect(store.getState().selected).toBe(NODE);
+  });
+
+  it("F-314 ADR-0060: a node that was already shown is not moved by a placement that names it", async () => {
+    const { engine, writes } = adding({
+      node: { kind: "call", notIn: [] },
+    });
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    // the first add shows the node; the second finds it among the nodes shown before and moves nothing
+    await store
+      .getState()
+      .addFromPalette({ item: "process", tab: "main.nf#", at: where });
+    writes.length = 0;
+    await store
+      .getState()
+      .addFromPalette({ item: "process", tab: "main.nf#", at: { x: 5, y: 5 } });
+    expect(writes).toEqual([]);
+  });
+
+  it("F-314 ADR-0056: includeCandidates in read-only, with no project and on a file tab makes no engine call", async () => {
+    const { engine, log } = adding();
+    const counted = {
+      ...engine,
+      includeCandidates: async () => {
+        log.push("includeCandidates");
+        return { revision: 1, candidates: [] };
+      },
+    } as unknown as EngineApi;
+    const open = createCanvasStore(
+      () => counted,
+      () => false,
+    );
+    expect(
+      await open.getState().includeCandidates("main.nf#", "include"),
+    ).toEqual({
+      ok: false,
+      message: "Open or create a project to add components.",
+    });
+    const ro = createCanvasStore(
+      () => counted,
+      () => true,
+    );
+    await ro.getState().open(request);
+    expect(
+      await ro.getState().includeCandidates("main.nf#", "include"),
+    ).toMatchObject({
+      ok: false,
+    });
+    await open.getState().open(request);
+    await open.getState().openFile("README.md");
+    expect(
+      await open.getState().includeCandidates("file:README.md", "pipeline"),
+    ).toEqual({
+      ok: false,
+      message: "Open a workflow tab to add components to it.",
+    });
+    expect(log).toEqual([]);
+  });
+
+  it("F-314 UX-12: a config scope is added from a file tab, which needs no workflow; other items still refuse it", async () => {
+    const { engine, log } = adding();
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    await store.getState().openFile("README.md");
+    const onFile = (item: string) =>
+      store
+        .getState()
+        .addFromPalette({ item, tab: "file:README.md", at: where });
+    expect(await onFile("process")).toEqual({
+      ok: false,
+      message: "Open a workflow tab to add components to it.",
+    });
+    expect(log).toEqual([]);
+    await onFile("config:docker");
+    expect(log).toContain("fresh:config:docker:README.md");
   });
 
   it("F-301 F-703 UX-04: a read-only add is refused with the read-only message and calls no engine method", async () => {

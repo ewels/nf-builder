@@ -1,11 +1,17 @@
-import type { PluginPaletteGroup, PluginPaletteItem } from "@nf-builder/engine";
+import {
+  type PluginPaletteGroup,
+  type PluginPaletteItem,
+  paletteAction,
+} from "@nf-builder/engine";
 import { type JSX, useState } from "react";
 import { GlyphIcon, PALETTE_GLYPHS } from "../glyphs";
 import { ChevronIcon } from "../shell/icons";
+import { writePaletteDrag } from "./palette-drag";
 
 /**
- * One plugin function, operator or factory (F-505, IO-33): a focusable button described by its summary (QA-11). It is
- * `aria-disabled` and not draggable, because nothing inserts it into a workflow yet; pressing it says so.
+ * One plugin function, operator or factory (F-505, IO-33): a focusable button described by its summary (QA-11). A
+ * function or factory adds its include by Enter, a click or a drag onto the canvas (F-314); an operator is
+ * `aria-disabled` and not draggable until F-308 inserts it on an edge, and pressing it says so.
  */
 export function PluginItemRow({
   item,
@@ -15,14 +21,20 @@ export function PluginItemRow({
   readonly onPress: (item: PluginPaletteItem) => void;
 }): JSX.Element {
   const describedBy = `palette-item-${item.key.replace(/[^A-Za-z0-9_-]/g, "-")}-summary`;
+  const addable = paletteAction(item) !== null;
   return (
     <li className="palette-item" title={item.signatures.join("\n")}>
       <button
         type="button"
         className="palette-item-button"
-        aria-disabled="true"
+        draggable={addable ? true : undefined}
+        aria-disabled={addable ? undefined : "true"}
         aria-describedby={describedBy}
         onClick={() => onPress(item)}
+        onDragStart={(event) => {
+          if (addable) writePaletteDrag(event.dataTransfer, item.key);
+          else event.preventDefault();
+        }}
       >
         <GlyphIcon
           glyph={PALETTE_GLYPHS[item.kind]}

@@ -752,6 +752,56 @@ cases:
       - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow.mdx
     lint: { expect: ok, clean: true }
     run: { expect: ok }
+  # F-314: the palette adds. The trees are written by the F-314 golden tests in packages/engine.
+  - id: f314-palette-start
+    about: The Hello world template plus lib/greetings.nf (a typed function) and pipelines/greet/main.nf (a typed entry workflow with no params); the start of the palette adds.
+    spec: [F-314, UX-12, UX-15]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f314-palette-adds
+    about: The f314-palette-start tree after one add each of channel.of, Record, Enum, Function, Include (shout), Params, Output (published as null, as main has statements), Exec process and Include pipeline (GREET(), as the pipeline has no params).
+    spec: [F-314, UX-12, UX-15, AR-21, LA-40]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/syntax.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f314-blank-output
+    about: The blank template after the first output is added; main gets `new_output = channel.empty()` and publish gets `new_output = new_output`, because Nextflow needs a statement in main before publish, and the output block is created (LA-40).
+    spec: [F-314, UX-12, LA-40]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/syntax.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f314-agent
+    about: The blank template after an Agent is added (modules/local/new_agent/main.nf, its include and call). Lint is clean; the run fails because no agent runner plugin is available and agents have no stub section.
+    spec: [F-314, UX-12, UX-13]
+    sources:
+      - https://docs.seqera.io/nextflow/agent
+    lint: { expect: ok, clean: true }
+    run: { expect: error, output: ["No agent runner available"] }
+  - id: f314-config-blocks
+    about: The blank template's nextflow.config after every empty scope block of Plugins & config is added from the palette (the manifest was already there).
+    spec: [F-314, UX-12, FI-02]
+    sources:
+      - https://docs.seqera.io/nextflow/reference/config
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f314-factories-lint
+    about: The blank template with one bare statement per palette channel factory; lint only, as interval and watchPath never finish.
+    spec: [F-314, UX-12, UX-15]
+    sources:
+      - https://docs.seqera.io/nextflow/reference/channel
+    lint: { expect: ok, clean: true }
+  - id: f314-plugin-include
+    about: The blank template with nf-schema in the plugins block and `include { samplesheetToList } from 'plugin/nf-schema'`; lint only, as a run would download the plugin.
+    spec: [F-314, UX-12, F-505, IO-33]
+    sources:
+      - https://docs.seqera.io/nextflow/plugins/developing-plugins
+    lint: { expect: ok, clean: true }
   # F-313: rename, move and delete in the Files view.
   - id: f313-move-module
     about: The Hello world tree after its module file is renamed to hello.nf and moved to modules/greetings/; the include source in main.nf follows. Lints clean and stub-runs.
@@ -773,6 +823,13 @@ cases:
     sources:
       - https://docs.seqera.io/nextflow/config
     lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f314-include-start
+    about: The blank template plus a typed process with a nullable input (COUNT; a non-nullable one fails the run at the placeholder null until it is connected), a typed workflow with a take it doesn't use (TALLY, so lint warns "Parameter was not used"; a null take would fail a read at run time) and a pipeline whose params all have defaults (pipelines/defaults); the start of the include adds.
+    spec: [F-314, UX-12, UX-15]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok }
     run: { expect: ok }
   # F-320: drop on a node to add a take or input. The goldens in oracle-goldens.test.ts write the two result trees from
   # the start tree.
@@ -798,3 +855,22 @@ cases:
       - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
     lint: { expect: ok }
     run: { expect: ok }
+  - id: f314-include-calls
+    about: "The f314-include-start tree after Include of COUNT and TALLY (each called with one null per input or take) and Include pipeline of the defaulted pipeline (called as DEFAULTS(record(name: 'world')), since DEFAULTS() is a lint error and record() fails at run time)."
+    spec: [F-314, UX-12, UX-15, AR-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok }
+    run: { expect: ok }
+  - id: f314-plugin-factory-include
+    about: The blank template with nf-sqldb in the plugins block and `include { fromQuery } from 'plugin/nf-sqldb'`, as a plugin factory's palette add writes it; lint only, as a run would download the plugin.
+    spec: [F-314, UX-12, F-505, IO-33]
+    sources:
+      - https://docs.seqera.io/nextflow/plugins/developing-plugins
+    lint: { expect: ok, clean: true }
+  - id: f314-operator-inserts
+    about: One statement per operator of the palette, each written as `.<name><insert>` from palette.yaml on a channel it accepts (join on records, groupBy on tuples, the rest on file paths); lint only, so F-308 starts from checked syntax.
+    spec: [F-314, UX-12, UX-15]
+    sources:
+      - https://docs.seqera.io/nextflow/reference/operator
+    lint: { expect: ok, clean: true }
