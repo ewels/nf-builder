@@ -41,6 +41,7 @@ export function connectEngine(
       race(remote.details(path, workflow, node)),
     declarationForm: (path, workflow, node) =>
       race(remote.declarationForm(path, workflow, node)),
+    formAt: (at) => race(remote.formAt(at)),
     parseDeclaration: (request) => race(remote.parseDeclaration(request)),
     formatDeclaration: (request) => race(remote.formatDeclaration(request)),
     declarationText: (request) => race(remote.declarationText(request)),

@@ -1,0 +1,60 @@
+// The Configure tab of the edit popup (F-303, F-316, UX-41): one form per kind of declaration, chosen by the form's kind.
+// Presentational: it edits the draft through `onChange` and knows nothing of the engine (AR-31).
+import type {
+  DeclarationForm,
+  FieldProblem,
+  FormChoices,
+  TypedProcessForm,
+  WorkflowForm,
+} from "@nf-builder/engine";
+import type { JSX } from "react";
+import { ProcessForm } from "./process-form";
+import { WorkflowFormView } from "./workflow-form";
+
+export type DraftChange = (draft: DeclarationForm) => DeclarationForm;
+
+export function ConfigureForm({
+  draft,
+  choices,
+  fields,
+  onChange,
+  disabled = false,
+}: {
+  readonly draft: DeclarationForm;
+  readonly choices: FormChoices;
+  /** The fields a refusal is about; each is marked and the first focused. */
+  readonly fields: readonly FieldProblem[];
+  readonly onChange: (change: DraftChange) => void;
+  readonly disabled?: boolean;
+}): JSX.Element {
+  switch (draft.kind) {
+    case "typedProcess":
+      return (
+        <ProcessForm
+          draft={draft}
+          choices={choices}
+          fields={fields}
+          disabled={disabled}
+          onChange={(change) =>
+            onChange((d) =>
+              d.kind === "typedProcess" ? change(d as TypedProcessForm) : d,
+            )
+          }
+        />
+      );
+    case "workflow":
+      return (
+        <WorkflowFormView
+          draft={draft}
+          choices={choices}
+          fields={fields}
+          disabled={disabled}
+          onChange={(change) =>
+            onChange((d) =>
+              d.kind === "workflow" ? change(d as WorkflowForm) : d,
+            )
+          }
+        />
+      );
+  }
+}

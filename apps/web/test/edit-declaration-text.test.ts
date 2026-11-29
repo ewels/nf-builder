@@ -57,7 +57,7 @@ async function setup() {
   )) as DeclarationFormResult;
   const edit = (text: string, name = "GREET", revision?: number) =>
     store.getState().editDeclarationText({
-      target: read.target,
+      at: read.at,
       revision: revision ?? store.getState().summary?.revision ?? 0,
       text,
       name,
