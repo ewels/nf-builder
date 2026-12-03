@@ -7,10 +7,12 @@ import {
   EDIT_COMMAND_KINDS,
   type EditCommand,
   type ExpressionStatement,
+  type FunctionForm,
   type LegacyProcessForm,
   MIXED_DEFINITIONS,
   type NamedOutput,
   type Projection,
+  type RecordForm,
   type ScriptSourceFile,
   type SourceFile,
   type TextEdit,
@@ -32,6 +34,7 @@ import { applyPatches } from "../../src/edit/patches";
 import { itemSpan } from "../../src/edit/splice";
 import { folderOf, isManagedPath } from "../../src/files/paths";
 import { declarationSource } from "../../src/form/declaration-text";
+import { functionForm, recordForm } from "../../src/form/read-declarations";
 import { formAt } from "../../src/form/read-form";
 import { legacyProcessForm } from "../../src/form/read-legacy";
 import { processForm } from "../../src/form/read-process";
@@ -574,6 +577,11 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
       };
     }
     case "updateDeclaration": {
+      // F-323: a record or a function, its form read back, with one change (a third of the draws, when the tree has one)
+      if (c.b % 12 >= 8) {
+        const edit = recordOrFunctionEdit(state, scripts, c);
+        if (edit) return edit;
+      }
       // a process, its form read back, with one random change to a row or a text
       const procs = scripts.flatMap((path) =>
         [...(state.model.file(path)?.declarations.entries() ?? [])].flatMap(
@@ -739,6 +747,66 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
     default:
       return null;
   }
+}
+
+/** An `UpdateDeclaration` of a record or a function of the project: one field or parameter added, removed, renamed or reordered, or a body or return type changed (F-323). */
+function recordOrFunctionEdit(
+  state: EditState,
+  scripts: readonly string[],
+  c: Choice,
+): EditCommand | null {
+  const items = scripts.flatMap((path) =>
+    [...(state.model.file(path)?.declarations.entries() ?? [])].flatMap(
+      ([name, { declaration }]) =>
+        declaration.kind === "Record" || declaration.kind === "Function"
+          ? [{ path, name, declaration }]
+          : [],
+    ),
+  );
+  const d = pick(items, c.a);
+  if (!d) return null;
+  const file = state.model.file(d.path)?.source as ScriptSourceFile;
+  const lower = c.name.toLowerCase();
+  const kind = "updateDeclaration";
+  if (d.declaration.kind === "Record") {
+    const form = recordForm(file, d.declaration);
+    const fields = form.fields;
+    const edited = [
+      {
+        ...form,
+        fields: [
+          ...fields,
+          { origin: null, name: `f_${lower}`, type: "String" },
+        ],
+      },
+      { ...form, fields: fields.slice(0, -1) },
+      {
+        ...form,
+        fields: fields.map((f, i) =>
+          i === 0 ? { ...f, name: `${f.name}_x` } : f,
+        ),
+      },
+      { ...form, fields: [...fields].reverse() },
+    ][c.snippet % 4] as RecordForm;
+    if (JSON.stringify(edited) === JSON.stringify(form)) return null;
+    return { kind, path: d.path, name: d.name, form: edited };
+  }
+  if (d.declaration.kind !== "Function") return null;
+  const form = functionForm(file, d.declaration);
+  const edited = [
+    {
+      ...form,
+      params: [
+        ...form.params,
+        { origin: null, kind: "named", name: `p_${lower}`, type: "" },
+      ],
+    },
+    { ...form, body: `${form.body}\n// note` },
+    { ...form, returnType: form.legacyReturn ? form.returnType : "String" },
+    { ...form, params: [...form.params].reverse() },
+  ][c.snippet % 4] as FunctionForm;
+  if (JSON.stringify(edited) === JSON.stringify(form)) return null;
+  return { kind, path: d.path, name: d.name, form: edited };
 }
 
 const mixedStyle = (file: SourceFile | undefined): boolean => {
@@ -1196,8 +1264,20 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
  */
 function runFixedExamples(state: EditState, stats: Stats) {
   const base = snapshot(state);
-  EDIT_COMMAND_KINDS.forEach((kind, index) => {
-    const before = (PRELUDE[kind] ?? []).map((k) =>
+  // F-323: a record and a function edited after they were created (the choice's `b` picks them over a process, mod 12)
+  const examples: [(typeof EDIT_COMMAND_KINDS)[number], readonly string[]][] = [
+    ...EDIT_COMMAND_KINDS.map(
+      (kind): [(typeof EDIT_COMMAND_KINDS)[number], readonly string[]] => [
+        kind,
+        PRELUDE[kind] ?? [],
+      ],
+    ),
+    ["updateDeclaration", ["createFile", "createRecord"]],
+    ["updateDeclaration", ["createFile", "createFunction"]],
+  ];
+  examples.forEach(([kind, prelude], n) => {
+    const index = EDIT_COMMAND_KINDS.indexOf(kind);
+    const before = prelude.map((k) =>
       EDIT_COMMAND_KINDS.indexOf(k as (typeof EDIT_COMMAND_KINDS)[number]),
     );
     for (let i = 0; i < 40; i++) {
@@ -1209,6 +1289,7 @@ function runFixedExamples(state: EditState, stats: Stats) {
         name: `FIX${i}`,
         snippet: i,
       };
+      if (n >= EDIT_COMMAND_KINDS.length && choice.b % 12 < 8) continue;
       const sequence = [...before.map((k) => ({ ...choice, kind: k })), choice];
       // search on a scratch tally; a sequence that accepted the kind is run again for the real one
       const scratch = new Stats();
