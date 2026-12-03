@@ -1083,4 +1083,5 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Decisions: [ADR 0086](../adr/0086-migrate-to-typed.md) (amends ADRs 0043 and 0081). LA-14 settled: legacy callers are offered the migration (oracle cases `f322-legacy-callers-migrated`, `f322-sole-legacy-callers-migrated`).
 - State: all three steps pass. `pnpm check`; `pnpm oracle` on the four f322 cases (26.10.7, lint clean, `run -stub`); `pnpm test:e2e -- --grep "F-322|F-306"` (Chromium).
 - Review fixes: a sole named output broke legacy callers at run time (lint was clean), whole uses of a several-output result migrated to broken code, glob outputs, a duplicate flag, the harness carve-out narrowed, more block-reason tests, simplifications.
+- Upstream: bug 38 (lint rejects a typed caller reading a legacy sole output that runs). Review round 2: a destructured `(u, v) = P(...)` result now blocks the migration; oracle cases `f322-sole-typed-caller` and `-migrated`.
 - Blockers: none.

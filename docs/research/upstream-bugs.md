@@ -43,6 +43,7 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 35 | nf-lang lint | A call that passes `null` for a legacy `val` input passes lint, but `nextflow run` fails with "A process input channel evaluates to null" | F-306 | no |
 | 36 | nf-lang lint | The "`x` is not defined" error is reported one column early (at `(` or `[`) for a bare `if` condition, a bare single index and a parenthesised map key, and at the `$` of a bare `$x` interpolation, and a bare `when:` expression on the label's line | F-324 | no |
 | 37 | nf-lang lint | An undefined name in a function parameter default, a closure parameter default or a `params` block default passes lint, but `nextflow run` fails with "No such variable" | F-324 | no |
+| 38 | nf-lang lint | A typed caller of a legacy process with a sole `emit:` output that reads the call itself (`out.view`) fails lint ("Unrecognized method `view` for type Record"), but `nextflow run` succeeds | F-322 | no |
 
 ## Details
 
@@ -727,3 +728,37 @@ workflow {
 - **What happens:** `nextflow lint .` (26.10.7) reports no error, but `nextflow run main.nf` fails with `ERROR ~ No such variable: typo` at the call. The same holds for a closure parameter default (`ch.map { v = typo -> v }`) and a `params` block default (`other: Integer = typo`): lint reports nothing for them (the run was checked for the function only). `VariableScopeVisitor` visits these defaults, but the final pass that reports unresolved variables (`ScriptResolveVisitor`'s `DynamicVariablesVisitor`) doesn't reach them, so the variable is never reported. A legacy `params.x = typo` value is not visited at all.
 - **Expected:** lint reports `typo` is not defined.
 - **nf-builder:** `undefined-name` reports nothing there, as lint doesn't (ADR 0083).
+
+### 38. A typed caller can't read a legacy sole output, yet the run works
+
+```nextflow
+// modules/local/legacy_sole/main.nf
+process LEGACY_SOLE {
+    input:
+    path reads
+
+    output:
+    path 'versions.txt', emit: versions
+
+    script:
+    """
+    wc -l < ${reads} > versions.txt
+    """
+}
+```
+
+```nextflow
+// main.nf
+nextflow.enable.types = true
+
+include { LEGACY_SOLE } from './modules/local/legacy_sole/main.nf'
+
+workflow {
+    legacy_out = LEGACY_SOLE(channel.fromPath("${projectDir}/data/*.txt"))
+    legacy_out.view { v -> "versions: ${v}" }
+}
+```
+
+- **What happens:** `nextflow lint .` (26.10.7) reports `main.nf:10:16: Unrecognized method `view` for type Record { versions: ? }`, but `nextflow run main.nf -stub` succeeds and prints the file. Reading `legacy_out.versions` instead passes lint but fails at run time with "No such variable: versions" (bug 34). So a typed caller has no lint-clean way to read a legacy process's sole named output.
+- **Expected:** lint types the call of a legacy process with one output as that output's channel, as the run does.
+- **nf-builder:** oracle case `f322-sole-typed-caller` records the lint error (`expect: error`) and the successful run; Migrate to typed (ADR 0086) gives a lint-clean typed caller.
