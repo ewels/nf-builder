@@ -759,6 +759,6 @@ workflow {
 }
 ```
 
-- **What happens:** `nextflow lint .` (26.10.7) reports `main.nf:10:16: Unrecognized method `view` for type Record { versions: ? }`, but `nextflow run main.nf -stub` succeeds and prints the file. Reading `legacy_out.versions` instead passes lint but fails at run time with "No such variable: versions" (bug 34). So a typed caller has no lint-clean way to read a legacy process's sole named output.
+- **What happens:** `nextflow lint .` (26.10.7) reports ``main.nf:10:16: Unrecognized method `view` for type Record { versions: ? }``, but `nextflow run main.nf -stub` succeeds and prints the file. Reading `legacy_out.versions` instead passes lint but fails at run time with "No such variable: versions" (bug 34). So a typed caller has no lint-clean way to read a legacy process's sole named output.
 - **Expected:** lint types the call of a legacy process with one output as that output's channel, as the run does.
 - **nf-builder:** oracle case `f322-sole-typed-caller` records the lint error (`expect: error`) and the successful run; Migrate to typed (ADR 0086) gives a lint-clean typed caller.

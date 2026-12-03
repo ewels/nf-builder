@@ -216,6 +216,9 @@ describe("F-322 Migrate to typed popup", () => {
         ],
       }),
     );
-    expect(host.textContent).toContain("main.nf (2 reads)");
+    // the preview answer renders after a state update, so wait for it
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("main.nf (2 reads)"),
+    );
   });
 });
