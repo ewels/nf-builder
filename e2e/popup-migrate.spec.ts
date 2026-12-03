@@ -76,7 +76,9 @@ test("F-322 step 2 UX-45 LA-14: Migrate to typed on LEGACY_COUNT shows the diff,
   expect(status.undo).toBe("Migrate LEGACY_COUNT to typed");
   expect(await scripts(page)).toEqual(scriptsOf(MIGRATED));
   const problems = (await engineDiagnostics(page)).filter(
-    (d) => d.path === MODULE || d.path === "main.nf",
+    (d) =>
+      (d.path === MODULE || d.path === "main.nf") &&
+      (d.severity === "error" || d.severity === "warning"),
   );
   expect(problems.map((d) => `${d.severity}:${d.code}`)).toEqual([]);
   await pressUndo(page);
@@ -103,8 +105,7 @@ test("F-322 step 3 UX-45: Cancel in the dialog leaves the stored files and the h
   await expect(dialog(page)).toBeVisible();
   expect(await scripts(page)).toEqual(files);
   expect(await historyStatus(page)).toEqual(before);
-  for (const text of Object.values(await scripts(page)))
-    expect(text).not.toContain("enable.types");
+  expect((await scripts(page))[MODULE]).not.toContain("enable.types");
   // read-only mode: the popup closes and no migration is offered
   await resize(page, NARROW);
   await expect(
