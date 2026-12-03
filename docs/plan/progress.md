@@ -1068,3 +1068,11 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Next: F-323, F-322 and F-321, which close Phase 2. Then F-406, F-504, F-506 and F-407, then M6 and M7.
 - Decisions: ADRs 0070 to 0084 (one per PR; see each). New features F-321 to F-324 (`scope-change`). Upstream bugs 28 to 37.
 - Blockers: none. Open maintainer issues #6 and #7 are unchanged.
+
+## 2026-12-03 · F-321 draft lints in the Code tab · Claude (autonomous)
+- Did: the edit popup's Code tab checks the unapplied draft against the project before Apply. Engine: `ProjectModel.fork()` (with `FileTree.files()`), `draftLints` in `packages/engine/src/diagnostics/draft.ts` (the project with the declaration's span replaced through `ReplaceDeclaration`, diagnosed with the pack's lints; problems inside the draft, and new problems on the declaration's call sites, with a rename read back to the old name so existing problems are not blamed on the draft), and `EngineApi.draftDiagnostics`. Web: the popup store asks after a valid touched check, keeps one request in flight and drops stale results; the Code tab shows inline markers (a second marker owner) and one problem line, including "Apply would refuse this: …". Apply still applies as written (ADR 0069).
+- Where the plan was adapted: its task 2 (an unknown-name pass) was not needed, as F-324's `undefined-name` lint supplies it; F-305 generalised `FormAddress`, so the what-if works for every form kind, with call sites for declarations only; the span after the edit comes from the replace patch.
+- Decisions: [ADR 0082](../adr/0082-draft-lints.md) (amends ADR 0043's engine API list).
+- State: all three steps pass. `pnpm check`; `pnpm test:e2e -- --grep "F-321|F-304|F-113"` (Chromium). No new Nextflow cases. `pnpm bench` not run (QA-04 is reported, not gated).
+- Review fixes: swapped rename normalisation (pre-existing call problems were blamed on a rename), a stale-result test that could not fail, one request in flight, the refusal shown, and marker and cast simplifications.
+- Blockers: none.
