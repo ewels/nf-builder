@@ -179,6 +179,7 @@ function PopupDialog(): JSX.Element | null {
               check={state.code.check}
               problems={state.code.problems}
               message={state.code.message}
+              lints={state.code.lints}
               showWhole={showWhole}
               onToggleWhole={() => setShowWhole((on) => !on)}
               onChange={(text) => actions.editCode(text)}

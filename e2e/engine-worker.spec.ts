@@ -88,6 +88,17 @@ test("F-113 step 2 QA-01 ADR-0033: the parser and the catalogue are built only i
   expect(entry?.dynamicImports.some((f) => parser.includes(f))).toBe(true);
 });
 
+test("F-321 step 3 ADR-0043: the pack's lints are built only into the worker", () => {
+  const manifest = JSON.parse(
+    readFileSync(join(WEB_DIST, ".vite/manifest.json"), "utf8"),
+  ) as Manifest;
+  const isLints = (src: string | null | undefined) =>
+    /lang-2610\/src\/lints\/index\.ts$/.test(src ?? "");
+  for (const [key, chunk] of Object.entries(manifest))
+    expect(isLints((chunk as { src?: string }).src ?? key), key).toBe(false);
+  expect(readWorkerManifest(WEB_DIST).some((c) => isLints(c.src))).toBe(true);
+});
+
 test("F-113 step 2 AR-04: the main thread does no parsing (Chromium performance trace)", async ({
   page,
   browser,

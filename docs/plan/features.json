@@ -1170,7 +1170,7 @@
         "Change an input's name or type so that a call site in the project would stop type-checking: the Code tab names the call site and file before Apply, and Apply still applies the edit as written (ADR 0069)",
         "Undo in the editor back to valid code: the markers clear; the checks run in the worker off the typing path, and the page never loads the pack (ADR 0043)"
       ],
-      "passes": false,
+      "passes": true,
       "notes": "Split from F-317 (ADR 0069 deferred lints of the unapplied draft; ADR 0073 keeps them out of the hover feature). Needs a what-if model in the worker: the project's files with the declaration's span replaced by the draft, diagnosed with the pack's lints, shown only where the diagnostics fall in the draft or on its call sites. Reuse `parseDeclaration`'s problem channel for the syntax errors F-304 already shows, and the engine's `diagnostics()` service. Needs its own ADR when built (a new engine API method amends ADR 0043's list). F-324 (undefined-name lint, ADR 0083) supplies the unknown-name check for step 1; F-321 starts after F-306 and F-324 merge."
     },
     {
