@@ -195,7 +195,7 @@ export type {
   FileTreeRow,
   ReadOnlyReason,
 } from "./files/types";
-export { formCommand, formTitle } from "./form/form-command";
+export { declarationNoun, formCommand, formTitle } from "./form/form-command";
 export { formChanged } from "./form/form-diff";
 export { type PopupTarget, popupTarget } from "./form/popup-target";
 export { legacyDeclared, legacyInputName } from "./form/read-legacy";

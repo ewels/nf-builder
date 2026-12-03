@@ -33,7 +33,7 @@ Checked on Nextflow 26.10.7 with the pinned dist, in scratch trees and in the or
 
 - A function library or record file can be edited without hand-writing code, and a renamed alias follows its uses. The form's rules are as strict as a process's: nothing is changed on a refusal.
 - Overloaded functions, recursive ones and ones called with a closure can't have their parameters changed in the form; they are edited in the Code tab. A field rename can leave reads of a typed record broken, which lint reports only on typed values.
-- Reprinting a function writes legacy-typed parameters in the printer's style (`String b` reads `b: String`, `def a` reads `a`); the nodes are kept.
+- Reprinting a function writes legacy-typed parameters in the printer's style (`String b` reads `b: String`, `def a` reads `a`); the nodes are kept. This is the layout `nextflow lint -format` gives, so after an edit those parameters read as named rows, not code rows.
 - We'll check it with the unit, harness and end-to-end tests of F-323 and the oracle cases `f323-forms-start`, `f323-forms` and `f323-record-read-broken`.
 
 ## Alternatives

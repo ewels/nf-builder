@@ -1,6 +1,7 @@
 // Labels for undo steps (F-209): British English, sentence case. Steps keep labels, not commands, because a
 // ReplaceFileText command would duplicate a whole file.
 import type { ConfigContext, EditCommand } from "@nf-builder/lang-core";
+import { declarationNoun } from "../form/form-command";
 
 /** ` for withLabel: big_mem in profile test`: where a config command acts. */
 function where(context: ConfigContext): string {
@@ -59,11 +60,7 @@ export function commandLabel(command: EditCommand): string {
     case "createFile":
       return `Create ${command.path}`;
     case "updateDeclaration":
-      return command.form.kind === "workflow" ||
-        command.form.kind === "record" ||
-        command.form.kind === "function"
-        ? `Edit ${command.form.kind} ${command.name}`
-        : `Edit process ${command.name}`;
+      return `Edit ${declarationNoun(command.form.kind)} ${command.name}`;
     case "replaceDeclaration": {
       // the kind is the text's keyword, after its comments
       const keyword = /^\s*(process|workflow)\b/.exec(

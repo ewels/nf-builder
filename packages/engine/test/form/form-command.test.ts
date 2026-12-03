@@ -5,6 +5,7 @@ const include = {
   kind: "include" as const,
   source: "./x.nf",
   sourceReadOnly: false,
+  entriesReadOnly: false,
   entries: [],
 };
 const record = { kind: "record" as const, name: "Sample", fields: [] };

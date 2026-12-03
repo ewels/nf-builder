@@ -81,20 +81,22 @@ export const isReadOnlySource = (target: IncludeTarget): boolean =>
     target.module !== null);
 
 export const includeForm = (d: Include, target: IncludeTarget): IncludeForm =>
-  includeFormOf(d, isReadOnlySource(target));
+  includeFormOf(d, isReadOnlySource(target), target.kind === "plugin");
 
-/** The form of an include whose source's kind is known from its text alone (the Code tab, which has no project to resolve it in). */
+/** The Code tab's approximation of `isReadOnlySource`: it has no project to resolve a source in, so it goes by the text. */
 export const readOnlyText = (source: string): boolean =>
   source.startsWith("plugin/") || !/^(\.{1,2}\/|\/)/.test(source);
 
 export function includeFormOf(
   d: Include,
   sourceReadOnly: boolean,
+  entriesReadOnly: boolean,
 ): IncludeForm {
   return {
     kind: "include",
     source: d.source.value,
     sourceReadOnly,
+    entriesReadOnly,
     entries: d.entries.map((e, origin) => ({
       origin,
       name: e.name.name,

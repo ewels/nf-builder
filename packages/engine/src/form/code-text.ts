@@ -26,6 +26,7 @@ import {
   WRONG_KIND,
 } from "./declaration-text";
 import { formCommand } from "./form-command";
+import { formChanged } from "./form-diff";
 import {
   outputBlockOf,
   outputsForm,
@@ -78,7 +79,11 @@ export function parseCodeText(
       : item.kind === "OutputBlock"
         ? outputsForm(parsed.file, item)
         : item.kind === "Include"
-          ? includeFormOf(item, readOnlyText(item.source.value))
+          ? includeFormOf(
+              item,
+              readOnlyText(item.source.value),
+              item.source.value.startsWith("plugin/"),
+            )
           : declarationFormOf(parsed.file, item, state.catalogue);
   return form === null
     ? refused(WRONG_KIND)
@@ -172,13 +177,10 @@ export async function renderCodeText(
       return { ok: false, message: WRONG_KIND, problems: [] };
     const read = includeFormOf(
       parsed.item,
-      readOnlyText(parsed.item.source.value),
+      form.sourceReadOnly,
+      form.entriesReadOnly,
     );
-    if (
-      JSON.stringify({ ...read, sourceReadOnly: false }) ===
-      JSON.stringify({ ...form, sourceReadOnly: false })
-    )
-      return { ok: true, text };
+    if (!formChanged(read, form)) return { ok: true, text };
     const printed = state.parser.printer.printDeclaration(
       rewriteInclude(parsed.item, form),
       { layout: state.parser.printer.createLayout(parsed.file.text) },

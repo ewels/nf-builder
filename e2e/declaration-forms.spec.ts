@@ -256,6 +256,11 @@ test("F-323 step 4 AR-21 UX-43 FI-31: each edit is one undo step; the Code tab a
   // read-only: no Edit button
   await page.setViewportSize({ width: 1000, height: 768 });
   await expect(
+    page
+      .locator(".details-outline-row")
+      .filter({ hasText: "greet, shout as loud, Sample, Kind" }),
+  ).toBeVisible();
+  await expect(
     edit(page, "include greet, shout as loud, Sample, Kind"),
   ).toHaveCount(0);
 });

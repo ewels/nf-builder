@@ -23,7 +23,6 @@ export function IncludeFormView({
   readonly disabled?: boolean;
 }): JSX.Element {
   const { root, id, text } = useFormFields(fields);
-  const plugin = draft.source.startsWith("plugin/");
   const set = (entries: IncludeForm["entries"]) =>
     onChange((d) => ({ ...d, entries }));
   return (
@@ -45,13 +44,16 @@ export function IncludeFormView({
         )}
         {draft.sourceReadOnly ? (
           <span id={`${id}-source`} className="popup-note">
-            {plugin
+            {draft.entriesReadOnly
               ? "A plugin's source and entries can't be changed here. Edit them in the Code tab."
               : "A registry module's source can't be changed here. Edit it in the Code tab."}
           </span>
         ) : null}
       </fieldset>
-      <fieldset className="popup-bare" disabled={disabled || plugin}>
+      <fieldset
+        className="popup-bare"
+        disabled={disabled || draft.entriesReadOnly}
+      >
         <RowList
           legend="Entries"
           noun="entry"
@@ -59,7 +61,7 @@ export function IncludeFormView({
           rows={draft.entries}
           label={(row, i) => row.name || `${i + 1}`}
           onAdd={
-            plugin
+            draft.entriesReadOnly
               ? undefined
               : () =>
                   set([...draft.entries, { origin: null, name: "", alias: "" }])

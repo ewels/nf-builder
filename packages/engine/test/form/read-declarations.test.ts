@@ -93,6 +93,7 @@ describe("F-323 reading records, functions and includes", () => {
       kind: "include",
       source: "./x.nf",
       sourceReadOnly: false,
+      entriesReadOnly: false,
       entries: [
         { origin: 0, name: "a", alias: "" },
         { origin: 1, name: "b", alias: "c" },

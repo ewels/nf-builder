@@ -34,6 +34,14 @@ export function formCommand(
   return null;
 }
 
+/** The word the labels and titles use for a declaration's form: "Edit record Sample". Any process form is a process. */
+export const declarationNoun = (
+  kind: DeclarationForm["kind"],
+): "process" | "workflow" | "record" | "function" =>
+  kind === "workflow" || kind === "record" || kind === "function"
+    ? kind
+    : "process";
+
 /** The popup's title and the label of its undo step: "Edit process GREET", "Edit params", "Edit operator chain". */
 export function formTitle(
   at: FormAddress,
@@ -45,9 +53,5 @@ export function formTitle(
     return kind === "factory" ? "Edit channel factory" : "Edit operator chain";
   if (at.kind === "include") return "Edit include";
   if (at.kind !== "declaration") return "Edit";
-  const what =
-    kind === "workflow" || kind === "record" || kind === "function"
-      ? kind
-      : "process";
-  return `Edit ${what} ${at.name}`;
+  return `Edit ${declarationNoun(kind)} ${at.name}`;
 }

@@ -316,6 +316,7 @@ const include: IncludeForm = {
   kind: "include",
   source: "./lib/x.nf",
   sourceReadOnly: false,
+  entriesReadOnly: false,
   entries: [
     { origin: 0, name: "greet", alias: "" },
     { origin: 1, name: "shout", alias: "loud" },
@@ -341,7 +342,12 @@ describe("F-323 include form", () => {
     render({ ...include, source: "nf-core/fastqc", sourceReadOnly: true });
     expect(field("source")?.matches(":disabled")).toBe(true);
     expect(host.textContent).toContain("registry module");
-    render({ ...include, source: "plugin/nf-x", sourceReadOnly: true });
+    render({
+      ...include,
+      source: "plugin/nf-x",
+      sourceReadOnly: true,
+      entriesReadOnly: true,
+    });
     expect(field("entries.0.alias")?.matches(":disabled")).toBe(true);
     expect(button("Add entry")).toBeUndefined();
   });

@@ -156,6 +156,7 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
       kind: "include",
       source: "./a.nf",
       sourceReadOnly: false,
+      entriesReadOnly: false,
       entries: [{ origin: 0, name: "x", alias: "" }],
     },
   },

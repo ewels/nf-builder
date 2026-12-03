@@ -256,6 +256,7 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
         kind: "include",
         source: "./x.nf",
         sourceReadOnly: false,
+        entriesReadOnly: false,
         entries: [],
       },
     },

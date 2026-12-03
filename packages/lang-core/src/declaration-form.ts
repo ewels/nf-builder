@@ -383,6 +383,8 @@ export interface IncludeForm {
   readonly source: string;
   /** A registry module reference or a `plugin/` source: the source is shown, not edited. */
   readonly sourceReadOnly: boolean;
+  /** A plugin's entries can't be checked against anything, so they are shown, not edited. */
+  readonly entriesReadOnly: boolean;
   readonly entries: readonly IncludeEntryRow[];
 }
 

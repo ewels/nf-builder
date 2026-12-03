@@ -78,11 +78,16 @@ export function updateInclude(
   const wanted: IncludeForm = {
     ...command.form,
     sourceReadOnly: original.sourceReadOnly,
+    entriesReadOnly: original.entriesReadOnly,
   };
   if (!formChanged(original, wanted)) return [];
 
   const problems: FieldProblem[] = [];
   const sourceChanged = wanted.source !== original.source;
+  const entriesChanged = formChanged(
+    { ...original, source: "" },
+    { ...wanted, source: "" },
+  );
   // what the entries are checked against: the declarations of the file the source names
   let declared: ReadonlyMap<
     string,
@@ -127,12 +132,23 @@ export function updateInclude(
       else declared = declarationsOf(state, next.path, problems);
     }
   } else if (target.kind === "file")
-    declared = declarationsOf(state, target.path, []);
-  // a plugin's entries can't be checked against anything
-  if (
-    target.kind === "plugin" &&
-    JSON.stringify(wanted.entries) !== JSON.stringify(original.entries)
+    declared = declarationsOf(state, target.path, problems);
+  else if (
+    (target.kind === "missing" || target.kind === "external") &&
+    entriesChanged
   )
+    problems.push(
+      problem(
+        "source",
+        null,
+        null,
+        target.kind === "missing"
+          ? target.message
+          : "That source can't be checked here. Edit it in the Code tab.",
+      ),
+    );
+  // a plugin's entries can't be checked against anything
+  if (original.entriesReadOnly && entriesChanged)
     problems.push(
       problem(
         "entries",

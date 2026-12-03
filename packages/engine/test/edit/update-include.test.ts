@@ -304,4 +304,71 @@ describe("F-323 UpdateInclude", () => {
     );
     expect(blocked.fields?.[0]?.field.section).toBe("entries");
   });
+
+  it("F-323 step 3 AR-22: an alias change leaves a parameter or closure parameter of the same name alone", async () => {
+    const state = await stateFor({
+      "lib/samples.nf": LIB,
+      "main.nf": `include { shout as loud ; whisper } from './lib/samples.nf'
+
+def twice(loud) {
+    return loud + loud
+}
+
+def again(xs) {
+    return xs.collect { loud -> loud * 2 }
+}
+
+def call() {
+    return loud('a')
+}
+`,
+    });
+    const form = formOf(state);
+    const result = accepted(
+      state,
+      update({
+        ...form,
+        entries: form.entries.map((e) =>
+          e.name === "shout" ? { ...e, alias: "yell" } : e,
+        ),
+      }),
+    );
+    commit(state, result);
+    const text = texts(state)["main.nf"] ?? "";
+    expect(text).toContain("def twice(loud)");
+    expect(text).toContain("return loud + loud");
+    expect(text).toContain("loud -> loud * 2");
+    expect(text).toContain("return yell('a')");
+    // the shadowed uses don't keep the entry: only the call does
+    const gone = refused(
+      state,
+      update({
+        ...formOf(state),
+        entries: formOf(state).entries.filter((e) => e.name !== "shout"),
+      }),
+    );
+    expect(gone.message).toContain("yell is still used on line 12");
+  });
+
+  it("F-323 step 3: an unchanged source that is missing or external refuses entry changes; an unparsable target refuses", async () => {
+    const state = await stateFor({
+      "main.nf":
+        "include { a } from './lib/none.nf'\ninclude { b } from '/abs/x.nf'\ninclude { c } from './bad.nf'\n",
+      "bad.nf": "def c( {\n",
+    });
+    for (const index of [0, 1, 2]) {
+      const form = formOf(state, index);
+      const result = refused(
+        state,
+        update(
+          {
+            ...form,
+            entries: form.entries.map((e) => ({ ...e, alias: "z" })),
+          },
+          index,
+        ),
+      );
+      expect(result.fields?.[0]?.field.section).toBe("source");
+    }
+  });
 });

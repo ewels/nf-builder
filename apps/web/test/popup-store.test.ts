@@ -859,6 +859,7 @@ describe("F-305 popup store for blocks and statements", () => {
           kind: "include",
           source: "./x.nf",
           sourceReadOnly: false,
+          entriesReadOnly: false,
           entries: [
             { origin: 0, name: "a", alias: "" },
             { origin: 1, name: "b", alias: "a" },
