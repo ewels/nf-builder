@@ -14,7 +14,6 @@ import type {
   Projection,
   QuickFix,
   TextPatch,
-  TypedProcess,
   WorkflowRef,
   WorkflowTarget,
 } from "@nf-builder/lang-core";
@@ -316,7 +315,11 @@ export function createEngineService(
     if (read instanceof EditRefusal) return refusal(read.code, read.message);
     const model = open.state.model.file(pathOf(at));
     if (!model) return refusal("not-found", "That file isn't in the project.");
-    const declaration = read.declaration as LegacyProcess | TypedProcess;
+    // a legacy form is read from a legacy process
+    const legacy =
+      read.form.kind === "legacyProcess"
+        ? (read.declaration as LegacyProcess)
+        : null;
     return {
       revision,
       at,
@@ -325,13 +328,12 @@ export function createEngineService(
       text: read.source.text,
       span: { start: read.source.start, end: read.source.end },
       migration:
+        legacy !== null &&
         read.form.kind === "legacyProcess" &&
-        declaration.kind === "Process" &&
-        !declaration.typed &&
         migrationBlock(
           open.state.model,
           pathOf(at),
-          declaration,
+          legacy,
           open.state.catalogue,
         ) === null
           ? { inputs: migrationInputs(read.form) }

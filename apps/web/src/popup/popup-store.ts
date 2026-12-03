@@ -720,14 +720,6 @@ export function createPopupStore(deps: {
       async confirmMigrate(types) {
         const s = opened();
         if (s === null || !s.migrating || deps.readOnly()) return;
-        const missing = s.migration?.inputs.find(
-          (i) =>
-            (types.find((t) => t.name === i.name)?.type ?? "").trim() === "",
-        );
-        if (missing) {
-          set({ message: `Enter a type for ${missing.name}.` });
-          return;
-        }
         const mine = generation;
         set({ status: "applying" });
         const outcome = await deps.canvas.getState().migrateProcess({

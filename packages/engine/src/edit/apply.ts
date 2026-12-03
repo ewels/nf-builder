@@ -41,7 +41,7 @@ import { deleteFile } from "./commands/delete-file";
 import { deleteNode } from "./commands/delete-node";
 import { deleteNodes } from "./commands/delete-nodes";
 import { insertOperator } from "./commands/insert-operator";
-import { migrateProcess } from "./commands/migrate-process";
+import { planMigration } from "./commands/migrate-process";
 import { moveFile } from "./commands/move-file";
 import { updateOutputs, updateParams } from "./commands/params-outputs";
 import { renameDeclaration } from "./commands/rename";
@@ -152,7 +152,7 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
     case "updateStatement":
       return updateStatement(state, command);
     case "migrateProcess":
-      return migrateProcess(state, command);
+      return planMigration(state, command).patches;
     default:
       throw new EditRefusal(
         "invalid",

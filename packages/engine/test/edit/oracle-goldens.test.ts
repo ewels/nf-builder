@@ -1432,4 +1432,18 @@ describe("F-322 oracle goldens", () => {
       await run("f306-legacy-callers", [migrate]),
     );
   });
+
+  it("F-322 LA-14: f322-sole-legacy-callers plus MigrateProcess(LEGACY_SOLE, reads Path) equals oracle case f322-sole-legacy-callers-migrated (the sole output keeps its name)", async () => {
+    await golden(
+      "f322-sole-legacy-callers-migrated",
+      await run("f322-sole-legacy-callers", [
+        () => ({
+          kind: "migrateProcess",
+          path: "modules/local/legacy_sole/main.nf",
+          name: "LEGACY_SOLE",
+          types: [{ name: "reads", type: "Path" }],
+        }),
+      ]),
+    );
+  });
 });

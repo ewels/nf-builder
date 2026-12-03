@@ -11,6 +11,7 @@ import {
   MIXED_DEFINITIONS,
   type NamedOutput,
   type Projection,
+  type ScriptItem,
   type ScriptSourceFile,
   type SourceFile,
   type TextEdit,
@@ -810,11 +811,13 @@ function checkUntouched(
   after: SourceFile,
   edits: readonly TextEdit[],
   label: string,
+  skip: (item: ScriptItem) => boolean = () => false,
 ) {
   const shift = shifter(edits);
   if (before.ast?.kind === "Script")
     for (const item of before.ast.body) {
-      if (edits.some((e) => overlaps(itemSpan(item), e))) continue;
+      if (skip(item) || edits.some((e) => overlaps(itemSpan(item), e)))
+        continue;
       const start = shift(item.range.start);
       const found =
         after.ast?.kind === "Script"
@@ -895,12 +898,19 @@ function checkAccepted(
     if (patch.kind !== "edit") continue;
     if (command.kind === "replaceFileText" && patch.path === command.path)
       continue;
-    // F-322: the types flag goes in front of the process it migrates, so its item is not "untouched" in that file
-    if (command.kind === "migrateProcess" && patch.path === command.path)
-      continue;
     const before = state.model.file(patch.path)?.source as SourceFile;
     const after = parsed.get(patch.path) as SourceFile;
-    checkUntouched(before, after, patch.edits, `${label} ${patch.path}`);
+    // F-322: the migrated process itself changes even when only the types flag is inserted in front of it
+    checkUntouched(
+      before,
+      after,
+      patch.edits,
+      `${label} ${patch.path}`,
+      (item) =>
+        command.kind === "migrateProcess" &&
+        item.kind === "Process" &&
+        item.name.name === command.name,
+    );
   }
   switch (command.kind) {
     case "addCall":

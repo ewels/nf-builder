@@ -102,13 +102,47 @@ describe("F-322 migration rule", () => {
       "when",
     ],
     ["a code row", withSections("val x", "path { x }"), "code-row"],
+    [
+      "a shell: section",
+      `    input:\n    val x\n\n    shell:\n    'echo'`,
+      "code-row",
+    ],
+    [
+      "a comment inside a tuple line",
+      withSections("tuple val(a), /* c */ path(b)", "val 1"),
+      "code-row",
+    ],
+    [
+      "an item-level output option",
+      withSections("val x", "path('a', arity: '1')"),
+      "output-options",
+    ],
+    [
+      "env inside an output tuple",
+      withSections("val x", "tuple val(x), env(y)"),
+      "output-qualifier",
+    ],
+    ["a deprecated file output", withSections("val x", "file 'a'"), "code-row"],
+    [
+      "a glob path output",
+      withSections("val x", "path '*.txt'"),
+      "output-glob",
+    ],
+    [
+      "a glob path output with a brace",
+      withSections("val x", "path 'a.{txt,log}'"),
+      "output-glob",
+    ],
   ];
   for (const [label, body, reason] of blocked)
     it(`F-322 step 1 UX-45: one process per reason shows no action: ${label} is ${reason}`, async () => {
       expect((await probe(body)).block()?.reason).toBe(reason);
     });
 
-  it("F-322 step 1: a sole unnamed path output is available", async () => {
+  it("F-322 step 1: an interpolated path output is not a glob, and a sole unnamed path output is available", async () => {
+    expect(
+      (await probe(withSections("val x", 'path "${x}.txt"'))).block(),
+    ).toBeNull();
     expect(
       (await probe(withSections("val x", "path 'a.txt'"))).block(),
     ).toBeNull();
@@ -125,28 +159,62 @@ describe("F-322 migration rule", () => {
     ).toBe("file-mixed");
   });
 
+  it("F-322 LA-13: a legacy workflow in the same file blocks (file-mixed)", async () => {
+    const state = await stateFor({
+      "main.nf": `process P {\n${withSections("val x", "val 1")}\n}\n\nworkflow {\n    P(channel.of(1))\n}\n`,
+    });
+    const process = state.model.file("main.nf")?.declarations.get("P")
+      ?.declaration as LegacyProcess;
+    expect(
+      migrationBlock(state.model, "main.nf", process, state.catalogue)?.reason,
+    ).toBe("file-mixed");
+  });
+
   const modulePath = "modules/p/main.nf";
   const caller = (body: string) =>
     `include { P } from './${modulePath}'\n\nworkflow {\n${body}\n}\n`;
   const proc = `process P {\n${withSections("val x", "path 'a', emit: a\n    path 'b', emit: b")}\n}\n`;
-  const blockOf = async (body: string) => {
-    const state = await stateFor({
-      [modulePath]: proc,
-      "main.nf": caller(body),
-    });
+  const blockText = async (text: string) => {
+    const state = await stateFor({ [modulePath]: proc, "main.nf": text });
     const process = state.model.file(modulePath)?.declarations.get("P")
       ?.declaration as LegacyProcess;
     return migrationBlock(state.model, modulePath, process, state.catalogue);
   };
+  const blockOf = (body: string) => blockText(caller(body));
 
-  it("F-322 LA-14: a process called by a legacy workflow is available; a .out[0] read and a pipe-fed call are blocked", async () => {
+  it("F-322 LA-14: a process called by a legacy workflow is available; a pipe-fed call is blocked", async () => {
     expect(
       await blockOf("    P(channel.of(1))\n    P.out.a.view()"),
     ).toBeNull();
     expect(
-      (await blockOf("    P(channel.of(1))\n    P.out[0].view()"))?.reason,
-    ).toBe("positional-read");
+      await blockOf("    r = P(channel.of(1))\n    r.a.view()\n    r.b.view()"),
+    ).toBeNull();
     expect((await blockOf("    channel.of(1) | P"))?.reason).toBe("piped-call");
+  });
+
+  const wholeReads: [string, string][] = [
+    ["a .out[0] read", "    P(channel.of(1))\n    P.out[0].view()"],
+    ["a whole .out", "    P(channel.of(1))\n    P.out.view()"],
+    ["a whole .out passed on", "    P(channel.of(1))\n    Q(P.out)"],
+    ["a whole call result", "    P(channel.of(1)).view()"],
+    [
+      "a holder used whole",
+      "    r = P(channel.of(1))\n    r.a.view()\n    r.view()",
+    ],
+  ];
+  for (const [label, body] of wholeReads)
+    it(`F-322 LA-14: with several outputs ${label} blocks (whole-read)`, async () => {
+      expect((await blockOf(body))?.reason).toBe("whole-read");
+    });
+
+  it("F-322 LA-14: with several outputs a workflow emit of .out blocks (whole-read)", async () => {
+    expect(
+      (
+        await blockText(
+          `include { P } from './${modulePath}'\n\nworkflow W {\n    main:\n    P(channel.of(1))\n\n    emit:\n    x = P.out\n}\n`,
+        )
+      )?.reason,
+    ).toBe("whole-read");
   });
 
   it("F-322 step 2 UX-45: the typed text keeps the doc comment, directives, script and stub and writes the record", async () => {

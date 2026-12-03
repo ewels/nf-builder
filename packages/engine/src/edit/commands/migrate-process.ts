@@ -17,10 +17,10 @@ import type {
 } from "@nf-builder/lang-core";
 import { parseDeclarationText } from "../../form/declaration-text";
 import {
+  applyToDeclaration,
   migrationBlock,
   migrationEdits,
   migrationInputs,
-  typedProcessText,
 } from "../../form/migrate";
 import { legacyProcessForm } from "../../form/read-legacy";
 import { docComment } from "../../form/read-process";
@@ -88,7 +88,8 @@ export function planMigration(
         path,
       );
   }
-  const typed = typedProcessText(file, process, form, types);
+  const migrated = migrationEdits(file, process, form, types);
+  const typed = applyToDeclaration(file, process, migrated);
   if (!lenient) {
     const parsed = parseDeclarationText(state.parser, TYPES_FLAG, typed, {
       kind: "Process",
@@ -102,10 +103,8 @@ export function planMigration(
         parsed.problems,
       );
   }
-  const edits: TextEdit[] = [
-    ...migrationEdits(file, process, form, types),
-    flagEdit(file, process),
-  ];
+  const flag = flagEdit(file, process);
+  const edits: TextEdit[] = flag ? [...migrated, flag] : migrated;
   const readers = followReaders(state, path, process, form.outputs);
   return {
     patches: mergePatches([
@@ -117,16 +116,31 @@ export function planMigration(
   };
 }
 
-export function migrateProcess(
-  state: EditState,
-  command: MigrateProcess,
-): TextPatch[] {
-  return planMigration(state, command).patches;
-}
-
-/** The insertion of the types flag before the file's first item, after the comments above it (a doc comment stays attached to its process). */
-function flagEdit(file: ScriptSourceFile, process: LegacyProcess): TextEdit {
-  const first = (file.ast?.body ?? [])[0] ?? process;
+/**
+ * The edit that puts the types flag before the file's first item, after the comments above it (a doc comment stays
+ * attached to its process). A file that already has the flag gets no second one: a `false` becomes `true`.
+ */
+function flagEdit(
+  file: ScriptSourceFile,
+  process: LegacyProcess,
+): TextEdit | null {
+  const body = file.ast?.body ?? [];
+  const existing = body.find(
+    (i) =>
+      i.kind === "FeatureFlag" &&
+      /^nextflow\.enable\.types\b/.test(file.text.slice(i.range.start)),
+  );
+  if (existing) {
+    const text = file.text.slice(existing.range.start, existing.range.end);
+    return /=\s*true\s*$/.test(text)
+      ? null
+      : {
+          start: existing.range.start,
+          end: existing.range.end,
+          text: TYPES_FLAG,
+        };
+  }
+  const first = body[0] ?? process;
   const doc = first === process ? docComment(process) : null;
   const at = doc ? doc.range.start : first.range.start;
   return { start: at, end: at, text: withEndings(file, `${TYPES_FLAG}\n\n`) };
@@ -191,14 +205,13 @@ function followReaders(
       }
     else {
       // a sole output is read as the call; a legacy `.out.name` stays as it is
-      const typedReads = reads.filter((r) => !r.legacy);
       updated = rewriteReads(
         updated,
         reads,
         new Map(),
         new Set(emits),
       ) as Declaration;
-      count = typedReads.length;
+      count = reads.filter((r) => !r.legacy).length;
     }
     if (updated === item) continue;
     edits.push({

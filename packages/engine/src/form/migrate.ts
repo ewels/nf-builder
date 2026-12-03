@@ -1,22 +1,24 @@
 // Migrate to typed (F-322, UX-45, LA-10, LA-14): when a legacy process can be migrated, what the user chooses, and the typed
 // text. The rule is narrow on purpose: only lines that map to typed code without a judgement call are accepted, and the
 // types of the inputs are the user's. Several `emit:` outputs become one `record(...)` output (LA-37).
+
 import type {
-  ExpressionStatement,
   LegacyInputRow,
   LegacyOutputRow,
   LegacyProcess,
   LegacyProcessForm,
+  MethodCall,
   QualifiedItem,
   ScriptCatalogue,
   ScriptSourceFile,
   TextEdit,
 } from "@nf-builder/lang-core";
 import {
-  declarationCalls,
-  legacyOutAccesses,
-  sitesByItem,
-} from "../edit/call-sites";
+  type AstNode,
+  type ExpressionStatement,
+  walk,
+} from "@nf-builder/lang-core";
+import { declarationCalls, outputReads, sitesByItem } from "../edit/call-sites";
 import { definitionStyles } from "../edit/guards";
 import { attachedComments } from "../edit/nodes";
 import { itemSpan } from "../edit/splice";
@@ -34,11 +36,12 @@ export type MigrationBlock =
   | "output-qualifier"
   | "output-unnamed"
   | "output-options"
+  | "output-glob"
   | "when"
   | "code-row"
   | "file-mixed"
   | "piped-call"
-  | "positional-read";
+  | "whole-read";
 
 /** An input the user types: the name it declares, its qualifier and the type offered (`Path` for a `path`, none for a `val`). */
 export interface MigrationInput {
@@ -139,6 +142,14 @@ export function migrationBlock(
           `An output of ${name} has options (${item.options}). Migrate it by hand in the Code tab.`,
         );
     }
+    const glob = itemsOf(row).find(
+      (item) => item.qualifier === "path" && isGlob(item.arg),
+    );
+    if (glob)
+      return block(
+        "output-glob",
+        `An output of ${name} is a glob (${glob.arg}). A typed output needs files(...), a judgement the migration doesn't make: migrate it by hand in the Code tab.`,
+      );
     if (row.options !== "" || row.optional || row.topic !== "")
       return block(
         "output-options",
@@ -162,17 +173,96 @@ export function migrationBlock(
       "piped-call",
       `${name} is called with a pipe in ${piped.path}. Change that to a plain call first.`,
     );
-  for (const [item, { path: callerPath, calls }] of sitesByItem(sites)) {
-    const locals = new Set(
-      sites.filter((s) => s.path === callerPath).map((s) => s.localName),
+  // several outputs become one record: readers other than `.<emit>` can't follow
+  if (outputs.length >= 2) {
+    const emits = new Set(
+      outputs.flatMap((o) => (o.kind === "qualified" ? [o.emit] : [])),
     );
-    if (legacyOutAccesses(item, calls, locals).some((a) => a.positional))
-      return block(
-        "positional-read",
-        `${callerPath} reads ${name}.out by position, which a typed output doesn't keep. Change that code first.`,
+    for (const [item, { path: callerPath, calls }] of sitesByItem(sites)) {
+      const locals = new Set(
+        sites.filter((s) => s.path === callerPath).map((s) => s.localName),
       );
+      if (usesWhole(item, calls, locals, emits))
+        return block(
+          "whole-read",
+          `${callerPath} uses ${name}'s result other than through one output name (${name}.out, ${name}.out[0] or a whole result), which a record output changes. Change that code first.`,
+        );
+    }
   }
   return null;
+}
+
+/** A `path` argument with a glob character outside its `${...}` interpolations. */
+const isGlob = (arg: string): boolean =>
+  /[*?[{]/.test(arg.replace(/\$\{[^}]*\}/g, ""));
+
+/** The name an input component or line declares. */
+const nameOf = (item: QualifiedItem): string =>
+  legacyInputName({ ...item, components: [] });
+
+/**
+ * Whether `item` uses the result of a call in `calls` other than as a bare statement or through `.<emit>`: a `.out` that
+ * isn't followed by an emit name, a whole call result, or a variable holding one that is used whole.
+ */
+function usesWhole(
+  item: AstNode,
+  calls: readonly MethodCall[],
+  locals: ReadonlySet<string>,
+  emits: ReadonlySet<string>,
+): boolean {
+  const called = new Set<AstNode>(calls);
+  const reads = outputReads(item, calls, locals, emits);
+  const readObjects = new Set<AstNode>(
+    reads.map((r) => (r.node as unknown as { object: AstNode }).object),
+  );
+  const holders = new Set<string>();
+  const targets = new Set<AstNode>();
+  const bare = new Set<AstNode>();
+  walk(item, (n) => {
+    const r = n as unknown as Record<string, unknown>;
+    if (n.kind === "Assignment" && called.has(r.value as AstNode)) {
+      const t = r.target as { kind: string; name?: string } & AstNode;
+      if (t.kind === "Variable" && typeof t.name === "string") {
+        holders.add(t.name);
+        targets.add(t);
+      }
+      bare.add(r.value as AstNode);
+    } else if (
+      n.kind === "VariableDeclaration" &&
+      called.has(r.initializer as AstNode)
+    ) {
+      for (const t of r.targets as { name: { name: string } }[])
+        holders.add(t.name.name);
+      bare.add(r.initializer as AstNode);
+    } else if (n.kind === "ExpressionStatement")
+      bare.add(r.expression as AstNode);
+    return undefined;
+  });
+  let whole = false;
+  walk(item, (n) => {
+    const r = n as unknown as {
+      object?: AstNode & { name?: string };
+      property?: { name?: string };
+      name?: string;
+    };
+    if (
+      (called.has(n) && !bare.has(n) && !readObjects.has(n)) ||
+      (n.kind === "Variable" &&
+        holders.has(r.name as string) &&
+        !targets.has(n) &&
+        !readObjects.has(n)) ||
+      (n.kind === "Property" &&
+        r.property?.name === "out" &&
+        r.object !== undefined &&
+        (called.has(r.object) ||
+          (r.object.kind === "Variable" &&
+            locals.has(r.object.name as string))) &&
+        !readObjects.has(n))
+    )
+      whole = true;
+    return undefined;
+  });
+  return whole;
 }
 
 const legacyDeclared = (
@@ -197,7 +287,7 @@ export function migrationInputs(form: LegacyProcessForm): MigrationInput[] {
     for (const item of itemsOf(row)) {
       const qualifier = item.qualifier === "path" ? "path" : "val";
       out.push({
-        name: legacyInputName({ ...item, components: [] }),
+        name: nameOf(item),
         qualifier,
         type: qualifier === "path" ? "Path" : "",
       });
@@ -215,6 +305,10 @@ const lineValue = (row: Extract<LegacyOutputRow, { kind: "qualified" }>) =>
   row.qualifier === "tuple"
     ? `tuple(${row.components.map(typedValue).join(", ")})`
     : typedValue(row);
+
+/** A sole output: its value, named when it has an `emit:` so a legacy caller's `.out.name` still resolves. */
+const sole = (row: Extract<LegacyOutputRow, { kind: "qualified" }>): string =>
+  row.emit === "" ? lineValue(row) : `${row.emit} = ${lineValue(row)}`;
 
 const indentAt = (text: string, offset: number): string => {
   const lineStart = text.lastIndexOf("\n", offset - 1) + 1;
@@ -234,7 +328,7 @@ export function migrationEdits(
 ): TextEdit[] {
   const edits: TextEdit[] = [];
   const typeOf = (item: QualifiedItem): string => {
-    const name = legacyInputName({ ...item, components: [] });
+    const name = nameOf(item);
     return `${name}: ${(types.get(name) ?? "").trim()}`;
   };
   const section = (
@@ -267,7 +361,7 @@ export function migrationEdits(
   );
   section(process.outputs, (indent) =>
     outputs.length === 1
-      ? lineValue(outputs[0] as (typeof outputs)[number])
+      ? sole(outputs[0] as (typeof outputs)[number])
       : `record(\n${outputs
           .map((o) => `${indent}    ${o.emit}: ${lineValue(o)}`)
           .join(",\n")}\n${indent})`,
@@ -275,19 +369,24 @@ export function migrationEdits(
   return edits;
 }
 
-/** The typed declaration text, from its doc comment to its end: the legacy text with its input and output lines migrated. */
-export function typedProcessText(
+/** The declaration text (doc comment to end) with `edits` of the file applied. */
+export function applyToDeclaration(
+  file: ScriptSourceFile,
+  process: LegacyProcess,
+  edits: readonly TextEdit[],
+): string {
+  const { start, end } = itemSpan(process);
+  let text = file.text.slice(start, end);
+  for (const e of [...edits].sort((a, b) => b.start - a.start))
+    text = text.slice(0, e.start - start) + e.text + text.slice(e.end - start);
+  return text;
+}
+
+/** The typed declaration text: the legacy text with its input and output lines migrated. */
+export const typedProcessText = (
   file: ScriptSourceFile,
   process: LegacyProcess,
   form: LegacyProcessForm,
   types: ReadonlyMap<string, string>,
-): string {
-  const { start, end } = itemSpan(process);
-  let text = file.text.slice(start, end);
-  const edits = migrationEdits(file, process, form, types).sort(
-    (a, b) => b.start - a.start,
-  );
-  for (const e of edits)
-    text = text.slice(0, e.start - start) + e.text + text.slice(e.end - start);
-  return text;
-}
+): string =>
+  applyToDeclaration(file, process, migrationEdits(file, process, form, types));

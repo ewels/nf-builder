@@ -936,19 +936,13 @@ describe("F-322 popup store Migrate to typed", () => {
     expect(canvas.getState().selected).toBe(NODE);
   });
 
-  it("F-322 step 3 UX-45: Confirm with an empty type sends nothing, and a refusal keeps the dialog open with the reason", async () => {
-    const { popup, request, applies } = await opened({
+  it("F-322 step 3 UX-45: a refusal keeps the dialog open with the reason", async () => {
+    const { popup, request } = await opened({
       migration,
       refuse: ["migrateProcess"],
     });
     await popup.getState().openPopup(request);
     popup.getState().openMigrate();
-    await popup.getState().confirmMigrate([{ name: "name", type: " " }]);
-    expect(applies).toEqual([]);
-    const empty = popup.getState();
-    expect(empty.status === "editing" && empty.message).toBe(
-      "Enter a type for name.",
-    );
     await popup.getState().confirmMigrate(types);
     const s = popup.getState();
     expect(s.status).toBe("editing");

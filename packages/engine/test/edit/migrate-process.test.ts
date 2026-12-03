@@ -115,7 +115,7 @@ describe("F-322 MigrateProcess", () => {
     ).toBe(false);
   });
 
-  it("F-322 UX-45: a sole output is read as the call, a doc comment stays on its process below the flag", async () => {
+  it("F-322 UX-45: a sole emit output keeps its name, a doc comment stays on its process below the flag", async () => {
     const state = await stateFor({
       "main.nf": `/**\n * Doc.\n */\nprocess P {\n    input:\n    val x\n\n    output:\n    path 'a.txt', emit: a\n\n    script:\n    "touch a.txt"\n}\n\n`,
     });
@@ -126,7 +126,75 @@ describe("F-322 MigrateProcess", () => {
       types: [{ name: "x", type: "String" }],
     });
     expect(result.files[0]?.text).toBe(
-      `nextflow.enable.types = true\n\n/**\n * Doc.\n */\nprocess P {\n    input:\n    x: String\n\n    output:\n    file('a.txt')\n\n    script:\n    "touch a.txt"\n}\n\n`,
+      `nextflow.enable.types = true\n\n/**\n * Doc.\n */\nprocess P {\n    input:\n    x: String\n\n    output:\n    a = file('a.txt')\n\n    script:\n    "touch a.txt"\n}\n\n`,
     );
+  });
+
+  it("F-322 LA-14: a sole emit output read by a legacy caller keeps .out.a, and a typed caller reads the call itself", async () => {
+    const module = `process P {\n    input:\n    val x\n\n    output:\n    path 'a.txt', emit: a\n\n    script:\n    "touch a.txt"\n}\n`;
+    const legacy = await stateFor({
+      "mod.nf": module,
+      "main.nf":
+        "include { P } from './mod.nf'\n\nworkflow {\n    P(channel.of('a'))\n    P.out.a.view()\n}\n",
+    });
+    const command: EditCommand = {
+      kind: "migrateProcess",
+      path: "mod.nf",
+      name: "P",
+      types: [{ name: "x", type: "String" }],
+    };
+    const result = accepted(legacy, command);
+    expect(result.files.map((f) => f.path)).toEqual(["mod.nf"]);
+    expect(result.files[0]?.text).toContain("a = file('a.txt')");
+    const typed = await stateFor({
+      "mod.nf": module,
+      "main.nf":
+        "nextflow.enable.types = true\n\ninclude { P } from './mod.nf'\n\nworkflow {\n    r = P(channel.of('a'))\n    r.a.view()\n}\n",
+    });
+    const files = accepted(typed, command).files;
+    expect(files.find((f) => f.path === "main.nf")?.text).toContain("r.view()");
+  });
+
+  it("F-322 UX-45: a glob path output is refused", async () => {
+    const state = await stateFor({
+      "main.nf":
+        "process P {\n    input:\n    val x\n\n    output:\n    path '*.txt'\n\n    script:\n    'echo'\n}\n",
+    });
+    const result = refused(state, {
+      kind: "migrateProcess",
+      path: "main.nf",
+      name: "P",
+      types: [{ name: "x", type: "String" }],
+    });
+    expect(result.message).toContain("glob");
+  });
+
+  it("F-322 UX-45: a file that already has the types flag gets no second one", async () => {
+    const state = await stateFor({
+      "main.nf":
+        "nextflow.enable.types = true\n\nprocess P {\n    input:\n    x: String\n\n    script:\n    'echo'\n}\n",
+    });
+    // such a process is typed already: the command refuses
+    expect(
+      refused(state, {
+        kind: "migrateProcess",
+        path: "main.nf",
+        name: "P",
+        types: [],
+      }).code,
+    ).toBe("invalid");
+    // a flag turned off leaves the process legacy: the flag is switched on, not repeated
+    const off = await stateFor({
+      "main.nf":
+        "nextflow.enable.types = false\n\nprocess P {\n    input:\n    val x\n\n    script:\n    'echo'\n}\n",
+    });
+    const text = accepted(off, {
+      kind: "migrateProcess",
+      path: "main.nf",
+      name: "P",
+      types: [{ name: "x", type: "String" }],
+    }).files[0]?.text as string;
+    expect(text.match(/enable\.types/g)).toHaveLength(1);
+    expect(text).toContain("nextflow.enable.types = true");
   });
 });

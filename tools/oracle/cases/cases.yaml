@@ -1014,7 +1014,7 @@ cases:
   # lints clean; a typed or legacy caller then reads a field with map { r -> r.<emit> }.
   - id: f322-migrated
     about: The f306-start tree after Migrate to typed on LEGACY_COUNT (meta Map, reads Path); the file gains the types flag, the two emit outputs become one record and the typed caller reads each field with map.
-    spec: [F-322, UX-45, LA-14]
+    spec: [F-322, UX-45, LA-14, ADR-0086]
     sources:
       - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
     lint: { expect: ok, clean: true }
@@ -1023,10 +1023,28 @@ cases:
       output: ["txt: ", "s1.count.txt", "versions: "]
   - id: f322-legacy-callers-migrated
     about: The f306-legacy-callers tree after the same migration; the legacy workflow's LEGACY_COUNT.out.txt and .out.versions reads become map reads of the record.
-    spec: [F-322, UX-45, LA-14]
+    spec: [F-322, UX-45, LA-14, ADR-0086]
     sources:
       - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
     lint: { expect: ok, clean: true }
     run:
       expect: ok
       output: ["txt: ", "s1.count.txt", "versions: "]
+  - id: f322-sole-legacy-callers
+    about: A legacy entry workflow that calls a legacy process with one path input and a sole emit output, read as LEGACY_SOLE.out.versions; the start of the sole-output migration.
+    spec: [F-322, UX-45, LA-14, ADR-0086]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/process/inputs-outputs.mdx
+    lint: { expect: ok, clean: true }
+    run:
+      expect: ok
+      output: ["versions: ", "versions.txt"]
+  - id: f322-sole-legacy-callers-migrated
+    about: The f322-sole-legacy-callers tree after Migrate to typed; the sole output keeps its name (versions = file('versions.txt')), so the legacy caller's .out.versions still resolves.
+    spec: [F-322, UX-45, LA-14, ADR-0086]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
+    lint: { expect: ok, clean: true }
+    run:
+      expect: ok
+      output: ["versions: ", "versions.txt"]
