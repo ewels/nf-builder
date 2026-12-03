@@ -1048,3 +1048,21 @@ cases:
     run:
       expect: ok
       output: ["versions: ", "versions.txt"]
+  - id: f322-sole-typed-caller
+    about: A typed entry workflow that calls a legacy process with a sole emit output and reads the call itself, which a typed caller does; nextflow lint reports an error for it on a legacy process but the run succeeds. The start of the sole-output migration with a typed caller.
+    spec: [F-322, UX-45, LA-14, ADR-0086]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/process/inputs-outputs.mdx
+    lint: { expect: error }
+    run:
+      expect: ok
+      output: ["versions: ", "versions.txt"]
+  - id: f322-sole-typed-caller-migrated
+    about: The f322-sole-typed-caller tree after Migrate to typed; the sole output keeps its name and the typed caller reads the call itself (legacy_out.view).
+    spec: [F-322, UX-45, LA-14, ADR-0086]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
+    lint: { expect: ok, clean: true }
+    run:
+      expect: ok
+      output: ["versions: ", "versions.txt"]

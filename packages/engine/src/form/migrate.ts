@@ -225,8 +225,8 @@ function usesWhole(
       if (t.kind === "Variable" && typeof t.name === "string") {
         holders.add(t.name);
         targets.add(t);
+        bare.add(r.value as AstNode);
       }
-      bare.add(r.value as AstNode);
     } else if (
       n.kind === "VariableDeclaration" &&
       called.has(r.initializer as AstNode)

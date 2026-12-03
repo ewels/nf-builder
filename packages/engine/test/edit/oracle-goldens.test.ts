@@ -1446,4 +1446,18 @@ describe("F-322 oracle goldens", () => {
       ]),
     );
   });
+
+  it("F-322 LA-14: f322-sole-typed-caller plus MigrateProcess(LEGACY_SOLE, reads Path) equals oracle case f322-sole-typed-caller-migrated (the typed caller reads the call itself)", async () => {
+    await golden(
+      "f322-sole-typed-caller-migrated",
+      await run("f322-sole-typed-caller", [
+        () => ({
+          kind: "migrateProcess",
+          path: "modules/local/legacy_sole/main.nf",
+          name: "LEGACY_SOLE",
+          types: [{ name: "reads", type: "Path" }],
+        }),
+      ]),
+    );
+  });
 });

@@ -196,6 +196,7 @@ describe("F-322 migration rule", () => {
     ["a .out[0] read", "    P(channel.of(1))\n    P.out[0].view()"],
     ["a whole .out", "    P(channel.of(1))\n    P.out.view()"],
     ["a whole .out passed on", "    P(channel.of(1))\n    Q(P.out)"],
+    ["a destructured result", "    (u, v) = P(channel.of(1))\n    v.view()"],
     ["a whole call result", "    P(channel.of(1)).view()"],
     [
       "a holder used whole",
