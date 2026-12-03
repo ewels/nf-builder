@@ -532,6 +532,13 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
     case "createFile": {
       // the fixed examples (snippet 4 and up; random draws stop at 3) also write a typed script with an entry workflow,
       // which the typed-only kinds need on a legacy tree (F-314)
+      // snippet 7 writes a legacy module with a process the migration rule accepts, for migrateProcess (F-322)
+      if (c.snippet % 8 === 7)
+        return {
+          kind,
+          path: `legacy_${c.name.toLowerCase()}.nf`,
+          text: `process ${c.name} {\n    input:\n    val x\n    path reads\n\n    output:\n    path 'out.txt', emit: out\n\n    script:\n    """\n    echo \${x} > out.txt\n    """\n}\n`,
+        };
       if (c.snippet % 8 >= 4)
         return {
           kind,
@@ -1262,6 +1269,8 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
   createFunction: ["createFile"],
   updateParams: ["createFile"],
   updateOutputs: ["createFile"],
+  // F-322: real pipelines rarely meet the narrow migration rule, so a legacy module that does is written first
+  migrateProcess: ["createFile"],
   // F-305: a workflow with a factory gives it a chain or a factory to edit
   updateStatement: ["addFactory"],
 };
