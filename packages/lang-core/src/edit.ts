@@ -5,6 +5,7 @@ import type {
   DeclarationForm,
   FieldProblem,
   FormAddress,
+  IncludeForm,
 } from "./declaration-form.ts";
 import type { PortRef } from "./projection.ts";
 
@@ -134,8 +135,9 @@ export interface RenameDeclaration {
 }
 
 /**
- * Replace a declaration's parts with the Configure form's rows (F-303, UX-44). Rows whose fields are unchanged keep their
- * text and comments; the form's `name` is not applied (a rename is `RenameDeclaration`, in the same group).
+ * Replace a declaration's parts with the Configure form's rows (F-303, F-323, UX-44). The declaration is a process, a
+ * named workflow, a record or a function. Rows whose fields are unchanged keep their text and comments; the form's `name`
+ * is not applied (a rename is `RenameDeclaration`, in the same group).
  */
 export interface UpdateDeclaration {
   readonly kind: "updateDeclaration";
@@ -143,6 +145,14 @@ export interface UpdateDeclaration {
   /** The declaration as it is now named. */
   readonly name: string;
   readonly form: DeclarationForm;
+}
+
+/** Rewrite the include at `index` (among the file's includes) from its form (F-323, AR-21). */
+export interface UpdateInclude {
+  readonly kind: "updateInclude";
+  readonly path: string;
+  readonly index: number;
+  readonly form: IncludeForm;
 }
 
 /**
@@ -422,7 +432,8 @@ export type EditCommand =
   | RemoveTake
   | RemoveEmit
   | InsertOperator
-  | UpdateStatement;
+  | UpdateStatement
+  | UpdateInclude;
 
 export const EDIT_COMMAND_KINDS = [
   "createProcess",

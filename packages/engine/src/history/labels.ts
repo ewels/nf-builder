@@ -59,8 +59,10 @@ export function commandLabel(command: EditCommand): string {
     case "createFile":
       return `Create ${command.path}`;
     case "updateDeclaration":
-      return command.form.kind === "workflow"
-        ? `Edit workflow ${command.name}`
+      return command.form.kind === "workflow" ||
+        command.form.kind === "record" ||
+        command.form.kind === "function"
+        ? `Edit ${command.form.kind} ${command.name}`
         : `Edit process ${command.name}`;
     case "replaceDeclaration": {
       // the kind is the text's keyword, after its comments
@@ -107,5 +109,7 @@ export function commandLabel(command: EditCommand): string {
       return command.form.kind === "factory"
         ? "Edit channel factory"
         : "Edit operator chain";
+    case "updateInclude":
+      return "Edit include";
   }
 }

@@ -1,6 +1,6 @@
 // The outline of a Nextflow file's declarations (F-605, FI-31): names and ranges, never text, so it can cross from the
 // worker (AR-30). Details are capped at 80 characters.
-import type { SourceFile } from "@nf-builder/lang-core";
+import type { FormAddress, SourceFile } from "@nf-builder/lang-core";
 import { type TopLevelItem, topLevelItems } from "../source/items";
 import type { OutlineItem, OutlineKind } from "./types";
 
@@ -12,13 +12,37 @@ const cap = (text: string): string =>
 /** The declarations and top-level statements of a script in source order; null unless the file is a Nextflow script. */
 export function fileOutline(file: SourceFile): readonly OutlineItem[] | null {
   if (file.language !== "nextflow") return null;
-  return topLevelItems(file).map((item) => outlineItem(file.text, item));
+  const items = topLevelItems(file);
+  // a name declared twice (function overloads) has no single declaration to edit
+  const declared = new Map<string, number>();
+  for (const item of items)
+    if (item.kind === "Record" || item.kind === "Function")
+      declared.set(item.name.name, (declared.get(item.name.name) ?? 0) + 1);
+  let includes = 0;
+  return items.map((item) => {
+    const index = item.kind === "Include" ? includes++ : -1;
+    const at: FormAddress | null =
+      item.kind === "Include"
+        ? { kind: "include", path: file.path, index }
+        : (item.kind === "Record" || item.kind === "Function") &&
+            declared.get(item.name.name) === 1
+          ? { kind: "declaration", path: file.path, name: item.name.name }
+          : null;
+    return { ...outlineItem(file.text, item), at };
+  });
 }
 
-function outlineItem(text: string, item: TopLevelItem): OutlineItem {
+function outlineItem(
+  text: string,
+  item: TopLevelItem,
+): Omit<OutlineItem, "at"> {
   const slice = (range: { start: number; end: number }) =>
     text.slice(range.start, range.end);
-  const make = (kind: OutlineKind, name: string, detail = ""): OutlineItem => ({
+  const make = (
+    kind: OutlineKind,
+    name: string,
+    detail = "",
+  ): Omit<OutlineItem, "at"> => ({
     kind,
     name: cap(name),
     detail: cap(detail),

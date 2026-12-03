@@ -12,6 +12,10 @@ export function formCommand(
   at: FormAddress,
   form: DeclarationForm,
 ): EditCommand | null {
+  if (at.kind === "include")
+    return form.kind === "include"
+      ? { kind: "updateInclude", path: at.path, index: at.index, form }
+      : null;
   if (at.kind === "declaration")
     return { kind: "updateDeclaration", path: at.path, name: at.name, form };
   if (at.kind === "params" && form.kind === "params")
@@ -41,5 +45,9 @@ export function formTitle(
     return kind === "factory" ? "Edit channel factory" : "Edit operator chain";
   if (at.kind === "include") return "Edit include";
   if (at.kind !== "declaration") return "Edit";
-  return `Edit ${kind === "workflow" ? "workflow" : "process"} ${at.name}`;
+  const what =
+    kind === "workflow" || kind === "record" || kind === "function"
+      ? kind
+      : "process";
+  return `Edit ${what} ${at.name}`;
 }

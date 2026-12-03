@@ -148,6 +148,17 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
     node: "main.nf#/x",
     form: { kind: "chain", receiver: "x", steps: [] },
   },
+  updateInclude: {
+    kind: "updateInclude",
+    path: "main.nf",
+    index: 0,
+    form: {
+      kind: "include",
+      source: "./a.nf",
+      sourceReadOnly: false,
+      entries: [{ origin: 0, name: "x", alias: "" }],
+    },
+  },
 };
 
 describe("F-111 applyCommand", () => {

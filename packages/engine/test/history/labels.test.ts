@@ -246,6 +246,21 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     },
     "Edit operator chain",
   ],
+  // F-323 AR-23
+  updateInclude: [
+    {
+      kind: "updateInclude",
+      path: "main.nf",
+      index: 0,
+      form: {
+        kind: "include",
+        source: "./x.nf",
+        sourceReadOnly: false,
+        entries: [],
+      },
+    },
+    "Edit include",
+  ],
 };
 
 const context = (

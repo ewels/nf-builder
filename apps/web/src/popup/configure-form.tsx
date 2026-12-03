@@ -124,5 +124,9 @@ export function ConfigureForm({
           }
         />
       );
+    case "record":
+    case "function":
+    case "include":
+      return <p>This form is not available yet.</p>;
   }
 }

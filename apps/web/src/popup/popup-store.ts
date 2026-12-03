@@ -218,6 +218,12 @@ export function draftProblems(draft: DeclarationForm): FieldProblem[] {
     });
     return problems;
   }
+  if (
+    draft.kind === "record" ||
+    draft.kind === "function" ||
+    draft.kind === "include"
+  )
+    return problems;
   if (draft.kind === "workflow") {
     const takes = new Set<string>();
     draft.takes.forEach((row, i) => {

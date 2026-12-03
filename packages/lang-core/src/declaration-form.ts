@@ -19,7 +19,13 @@ export type FormSection =
   | "params"
   | "steps"
   | "arguments"
-  | "factory";
+  | "factory"
+  | "fields"
+  | "parameters"
+  | "returnType"
+  | "body"
+  | "source"
+  | "entries";
 
 /**
  * What a form edits (F-316, UX-41): a named declaration, the params block, the output block, an include or a workflow
@@ -328,6 +334,58 @@ export interface FactoryForm {
   readonly args: readonly FactoryArgRow[];
 }
 
+/** A record field: `name: Type`, the type with its `?`. A field with no type reads with type "" (refused on Apply). */
+export interface RecordFieldRow {
+  readonly origin: number | null;
+  readonly name: string;
+  readonly type: string;
+}
+
+/** The Configure form of a record (F-323, UX-41, AR-21): fields to add, rename, retype, reorder and remove. */
+export interface RecordForm {
+  readonly kind: "record";
+  readonly name: string;
+  readonly fields: readonly RecordFieldRow[];
+}
+
+/** A parameter `name` or `name: Type` (type with `?`, "" for untyped); `def`, legacy-typed or defaulted parameters are code rows. */
+export type FunctionParamRow =
+  | {
+      readonly origin: number | null;
+      readonly kind: "named";
+      readonly name: string;
+      readonly type: string;
+    }
+  | CodeRow;
+
+/** The Configure form of a function (F-323, UX-41, AR-21). */
+export interface FunctionForm {
+  readonly kind: "function";
+  readonly name: string;
+  readonly params: readonly FunctionParamRow[];
+  /** The `-> Type` text, "" for none. Read-only when the function has a legacy return type (`String f()`). */
+  readonly returnType: string;
+  readonly legacyReturn: boolean;
+  /** The body between the braces, dedented as the process script is. */
+  readonly body: string;
+}
+
+export interface IncludeEntryRow {
+  readonly origin: number | null;
+  readonly name: string;
+  /** "" for none. */
+  readonly alias: string;
+}
+
+/** The Configure form of an include statement (F-323, UX-41, AR-21). */
+export interface IncludeForm {
+  readonly kind: "include";
+  readonly source: string;
+  /** A registry module reference or a `plugin/` source: the source is shown, not edited. */
+  readonly sourceReadOnly: boolean;
+  readonly entries: readonly IncludeEntryRow[];
+}
+
 export type DeclarationForm =
   | TypedProcessForm
   | LegacyProcessForm
@@ -335,13 +393,18 @@ export type DeclarationForm =
   | ParamsForm
   | OutputsForm
   | ChainForm
-  | FactoryForm;
+  | FactoryForm
+  | RecordForm
+  | FunctionForm
+  | IncludeForm;
 
-/** The name a form gives its declaration; empty for the blocks and statements, which have none. */
+/** The name a form gives its declaration; empty for the blocks, statements and includes, which have none. */
 export const formName = (form: DeclarationForm): string =>
   form.kind === "typedProcess" ||
   form.kind === "legacyProcess" ||
-  form.kind === "workflow"
+  form.kind === "workflow" ||
+  form.kind === "record" ||
+  form.kind === "function"
     ? form.name
     : "";
 

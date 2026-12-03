@@ -113,6 +113,7 @@ describe("F-605 file outline", () => {
       expect(item.detail.length).toBeLessThanOrEqual(80);
       expect(item.name.length).toBeLessThanOrEqual(80);
       expect(Object.keys(item).sort()).toEqual([
+        "at",
         "detail",
         "kind",
         "line",
@@ -121,6 +122,45 @@ describe("F-605 file outline", () => {
       ]);
     }
     expect(items?.[0]?.detail.endsWith("…")).toBe(true);
+  });
+
+  it("F-323 FI-31: record, function and include items carry a form address; an overloaded function and other kinds carry none", async () => {
+    const items = await outlineOf(
+      "lib/x.nf",
+      [
+        "include { a } from './y.nf'",
+        "include { b } from './y.nf'",
+        "record R {",
+        "    id: String",
+        "}",
+        "enum E {",
+        "    A",
+        "}",
+        "def one() {",
+        "    return 1",
+        "}",
+        "def two(x) {",
+        "    return x",
+        "}",
+        "def two(x, y) {",
+        "    return y",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    expect(items?.map((i) => [i.kind, i.name, i.at])).toEqual([
+      ["include", "a", { kind: "include", path: "lib/x.nf", index: 0 }],
+      ["include", "b", { kind: "include", path: "lib/x.nf", index: 1 }],
+      ["record", "R", { kind: "declaration", path: "lib/x.nf", name: "R" }],
+      ["enum", "E", null],
+      [
+        "function",
+        "one",
+        { kind: "declaration", path: "lib/x.nf", name: "one" },
+      ],
+      ["function", "two", null],
+      ["function", "two", null],
+    ]);
   });
 
   it("F-605: config, Markdown and plain files have no outline", async () => {

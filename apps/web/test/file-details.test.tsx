@@ -8,6 +8,7 @@ const item = (kind: never, name: string, line: number) => ({
   detail: "",
   line,
   range: { start: 0, end: 1 },
+  at: null,
 });
 
 describe("F-605 file details", () => {
