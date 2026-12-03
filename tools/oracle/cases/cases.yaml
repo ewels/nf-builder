@@ -1009,3 +1009,24 @@ cases:
     run:
       expect: ok
       output: ["txt: ", "versions: "]
+  # F-322: Migrate to typed (UX-45). The goldens in oracle-goldens.test.ts write both trees from the f306 start trees; the
+  # typed syntax (tuple input, record output) is from docs/process-typed.mdx. Several emit outputs become one record, which
+  # lints clean; a typed or legacy caller then reads a field with map { r -> r.<emit> }.
+  - id: f322-migrated
+    about: The f306-start tree after Migrate to typed on LEGACY_COUNT (meta Map, reads Path); the file gains the types flag, the two emit outputs become one record and the typed caller reads each field with map.
+    spec: [F-322, UX-45, LA-14]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
+    lint: { expect: ok, clean: true }
+    run:
+      expect: ok
+      output: ["txt: ", "s1.count.txt", "versions: "]
+  - id: f322-legacy-callers-migrated
+    about: The f306-legacy-callers tree after the same migration; the legacy workflow's LEGACY_COUNT.out.txt and .out.versions reads become map reads of the record.
+    spec: [F-322, UX-45, LA-14]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
+    lint: { expect: ok, clean: true }
+    run:
+      expect: ok
+      output: ["txt: ", "s1.count.txt", "versions: "]
