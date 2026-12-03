@@ -8,11 +8,13 @@ import type {
   EditCommand,
   FileText,
   FormAddress,
+  LegacyProcess,
   PackLints,
   ParseProblem,
   Projection,
   QuickFix,
   TextPatch,
+  TypedProcess,
   WorkflowRef,
   WorkflowTarget,
 } from "@nf-builder/lang-core";
@@ -45,6 +47,7 @@ import {
   patchResult,
   patchSequence,
 } from "../edit/apply";
+import { planMigration } from "../edit/commands/migrate-process";
 import { connectionTargets } from "../edit/connection-targets";
 import { freshDefinitionName } from "../edit/fresh-name";
 import { definitionPath } from "../edit/names";
@@ -66,6 +69,7 @@ import {
   parseDeclarationText,
   withPrefix,
 } from "../form/declaration-text";
+import { migrationBlock, migrationInputs } from "../form/migrate";
 import { popupTarget } from "../form/popup-target";
 import { formAt } from "../form/read-form";
 import { formChoices } from "../form/read-process";
@@ -128,6 +132,7 @@ import type {
   HistoryOutcome,
   IncludeCandidatesResult,
   LoadProgress,
+  MigrationPreview,
   NodeDetailsResult,
   OutlineResult,
   PaletteAddPlanResult,
@@ -311,6 +316,7 @@ export function createEngineService(
     if (read instanceof EditRefusal) return refusal(read.code, read.message);
     const model = open.state.model.file(pathOf(at));
     if (!model) return refusal("not-found", "That file isn't in the project.");
+    const declaration = read.declaration as LegacyProcess | TypedProcess;
     return {
       revision,
       at,
@@ -318,6 +324,18 @@ export function createEngineService(
       choices: choicesOf(open, model),
       text: read.source.text,
       span: { start: read.source.start, end: read.source.end },
+      migration:
+        read.form.kind === "legacyProcess" &&
+        declaration.kind === "Process" &&
+        !declaration.typed &&
+        migrationBlock(
+          open.state.model,
+          pathOf(at),
+          declaration,
+          open.state.catalogue,
+        ) === null
+          ? { inputs: migrationInputs(read.form) }
+          : null,
     };
   };
 
@@ -1099,6 +1117,38 @@ export function createEngineService(
       }),
 
     formAt: (at) => guarded((open) => formResult(open, at)),
+
+    migrationPreview: (request) =>
+      guarded((open): MigrationPreview | EngineRefusal => {
+        const { at } = request;
+        if (at.kind !== "declaration")
+          return refusal("invalid", "Only a process can be migrated.");
+        const read = formAt(open.state, at);
+        if (read instanceof EditRefusal)
+          return refusal(read.code, read.message);
+        try {
+          const plan = planMigration(
+            open.state,
+            {
+              kind: "migrateProcess",
+              path: at.path,
+              name: at.name,
+              types: request.types,
+            },
+            true,
+          );
+          return {
+            revision,
+            legacy: read.source.text,
+            typed: plan.typed,
+            files: plan.files,
+          };
+        } catch (error) {
+          if (error instanceof EditRefusal)
+            return refusal(error.code, error.message);
+          throw error;
+        }
+      }),
 
     parseDeclaration: (request) =>
       guarded((open): DeclarationCodeResult | EngineRefusal => {
