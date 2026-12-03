@@ -1,5 +1,5 @@
 // Parse problems as Monaco markers (F-208, AR-24). The engine counts columns in code points; Monaco counts UTF-16 units.
-import type { ParseProblem } from "@nf-builder/engine";
+import type { Diagnostic, ParseProblem } from "@nf-builder/engine";
 
 interface MarkerSpec {
   readonly startLineNumber: number;
@@ -25,8 +25,13 @@ function utf16Column(text: string, column: number): number {
   return units + 1;
 }
 
+type Located = Pick<
+  ParseProblem,
+  "message" | "line" | "column" | "endLine" | "endColumn"
+>;
+
 export function problemsToMarkers(
-  problems: readonly ParseProblem[],
+  problems: readonly Located[],
   lines: readonly string[],
 ): MarkerSpec[] {
   return problems.map((p) => {
@@ -44,4 +49,30 @@ export function problemsToMarkers(
       message: p.message,
     };
   });
+}
+
+export interface DiagnosticMarker extends MarkerSpec {
+  readonly severity: "error" | "warning" | "info";
+}
+
+/** Draft lints as markers (F-321, UX-43): a suggestion is shown as information. */
+export function diagnosticsToMarkers(
+  list: readonly Diagnostic[],
+  lines: readonly string[],
+): DiagnosticMarker[] {
+  return list.map((d) => ({
+    ...(problemsToMarkers(
+      [
+        {
+          message: d.message,
+          line: d.range.line,
+          column: d.range.column,
+          endLine: d.range.endLine,
+          endColumn: d.range.endColumn,
+        },
+      ],
+      lines,
+    )[0] as MarkerSpec),
+    severity: d.severity === "suggestion" ? "info" : d.severity,
+  }));
 }

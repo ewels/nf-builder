@@ -1,3 +1,4 @@
+import type { DraftLints } from "@nf-builder/engine";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { CodeTab } from "../src/popup/code-tab";
@@ -18,6 +19,7 @@ const base = {
   check: "valid" as const,
   problems: [],
   message: null,
+  lints: { draft: [], calls: [], refused: null } as DraftLints,
   showWhole: false,
   onToggleWhole: () => undefined,
   onChange: () => undefined,
@@ -65,5 +67,75 @@ describe("F-304 code tab", () => {
     expect(html).toContain(
       "Ctrl+K then Ctrl+I shows help for the code at the cursor.",
     );
+  });
+});
+
+describe("F-321 code tab draft lints", () => {
+  const range = {
+    start: 0,
+    end: 1,
+    line: 3,
+    column: 5,
+    endLine: 3,
+    endColumn: 6,
+  };
+  const draftError = {
+    path: "main.nf",
+    range,
+    severity: "error" as const,
+    message: "`nam` is not defined",
+    code: "undefined-name",
+  };
+  const call = (message: string) => ({
+    path: "main.nf",
+    line: 6,
+    column: 5,
+    severity: "error" as const,
+    code: "type-mismatch",
+    message,
+  });
+  const lints = (partial: Partial<DraftLints>): DraftLints => ({
+    draft: [],
+    calls: [],
+    refused: null,
+    ...partial,
+  });
+  const status = (props: object) =>
+    renderToStaticMarkup(<CodeTab {...base} {...props} />);
+
+  it("F-321 step 2 UX-43: the status line names the file and line of a call the draft would break, before the draft's own problems", () => {
+    const html = status({
+      lints: lints({ draft: [draftError], calls: [call("wrong type")] }),
+    });
+    expect(html).toContain(
+      "Apply would break the call in main.nf, line 6: wrong type",
+    );
+    expect(html).not.toContain("Line 3:");
+    expect(
+      status({ lints: lints({ calls: [call("one"), call("two")] }) }),
+    ).toContain("line 6: one (and 1 more)");
+  });
+
+  it("F-321 step 1 UX-43: with only draft errors the line reads Line n; warnings count, suggestions don't", () => {
+    expect(status({ lints: lints({ draft: [draftError] }) })).toContain(
+      "Line 3: `nam` is not defined",
+    );
+    expect(
+      status({
+        lints: lints({
+          draft: [{ ...draftError, severity: "suggestion" as const }],
+        }),
+      }),
+    ).not.toContain("Line 3");
+  });
+
+  it("F-321 UX-44: a parse message wins over the lints", () => {
+    const html = status({
+      check: "invalid",
+      message: "Unexpected token.",
+      lints: lints({ calls: [call("wrong type")] }),
+    });
+    expect(html).toContain("Unexpected token.");
+    expect(html).not.toContain("Apply would break");
   });
 });
