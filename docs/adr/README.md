@@ -87,3 +87,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0081](0081-legacy-process-configure.md) | Configure legacy processes with qualifier lines that stay legacy, and move Migrate to typed to its own feature | Accepted (agent) |
 | [0083](0083-undefined-name-lint.md) | Report a name that is read but not defined as a pack lint, ported from nf-lang's name resolution | Accepted (agent) |
 | [0084](0084-params-outputs-chains-factories-configure.md) | Configure the params block, the output block, operator chains and channel factories, generalise the Code tab to every kind, and split records, functions and includes into F-323 | Accepted (agent) |
+| [0085](0085-record-function-include-configure.md) | Configure records, functions and includes, add `UpdateInclude`, and open them from the file details Declarations list | Accepted (agent) |
