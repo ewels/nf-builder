@@ -12,6 +12,7 @@ import {
   formTitle,
   isIdentifier,
   legacyDeclared,
+  type MigrationInput,
   type ParseProblem,
 } from "@nf-builder/engine";
 import { useStore } from "zustand";
@@ -76,6 +77,10 @@ interface Opened {
   /** The Configure field to focus on opening; null for none (F-312). */
   readonly focus: FormField | null;
   readonly code: CodeDraft;
+  /** The inputs Migrate to typed asks the types of; null when it isn't available for the declaration (F-322, UX-45). */
+  readonly migration: { readonly inputs: readonly MigrationInput[] } | null;
+  /** The Migrate to typed dialog is open. */
+  readonly migrating: boolean;
   /** The file span of the declaration, for Show whole file. */
   readonly span: { readonly start: number; readonly end: number };
   /** Esc was pressed with an edited code draft: asking before it is discarded. */
@@ -112,6 +117,14 @@ export interface PopupActions {
   formatCode(): Promise<void>;
   /** The editor's flush (F-209): runs the pending check now. It applies nothing. */
   flushCode(): Promise<void>;
+  /** Shows the Migrate to typed dialog; nothing when it isn't available or in read-only (F-322, UX-45). */
+  openMigrate(): void;
+  /** Closes the dialog and changes nothing. */
+  cancelMigrate(): void;
+  /** Applies the migration with the user's types as one undo step and closes the popup; a refusal keeps the dialog open. */
+  confirmMigrate(
+    types: readonly { readonly name: string; readonly type: string }[],
+  ): Promise<void>;
 }
 
 export type PopupStore = PopupData & PopupActions;
@@ -538,6 +551,8 @@ export function createPopupStore(deps: {
           section: request.section ?? "configure",
           focus: request.focus ?? null,
           span: result.span,
+          migration: result.migration ?? null,
+          migrating: false,
           discarding: false,
           code: {
             original: result.text,
@@ -688,6 +703,50 @@ export function createPopupStore(deps: {
       async flushCode() {
         const s = opened();
         if (s !== null && s.code.check === "checking") await check();
+      },
+
+      openMigrate() {
+        const s = opened();
+        if (s === null || deps.readOnly() || s.migration === null) return;
+        set({ migrating: true, message: null, fields: [] });
+      },
+
+      cancelMigrate() {
+        const s = get();
+        if (s.status === "editing" && s.migrating)
+          set({ migrating: false, message: null, fields: [] });
+      },
+
+      async confirmMigrate(types) {
+        const s = opened();
+        if (s === null || !s.migrating || deps.readOnly()) return;
+        const missing = s.migration?.inputs.find(
+          (i) =>
+            (types.find((t) => t.name === i.name)?.type ?? "").trim() === "",
+        );
+        if (missing) {
+          set({ message: `Enter a type for ${missing.name}.` });
+          return;
+        }
+        const mine = generation;
+        set({ status: "applying" });
+        const outcome = await deps.canvas.getState().migrateProcess({
+          at: s.at,
+          revision: s.revision,
+          node: s.node,
+          types,
+        });
+        if (mine !== generation) return;
+        if (outcome.ok) {
+          generation++;
+          set({ status: "closed" });
+          return;
+        }
+        set({
+          status: "editing",
+          message: outcome.message,
+          fields: outcome.fields,
+        });
       },
     };
   });
