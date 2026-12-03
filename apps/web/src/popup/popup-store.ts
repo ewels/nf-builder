@@ -2,6 +2,7 @@
 // Apply, which sends one command (or one group) through the canvas store. Nothing reaches the project until Apply.
 import {
   type DeclarationForm,
+  type DraftLints,
   type EngineApi,
   type FieldProblem,
   type FormAddress,
@@ -62,7 +63,11 @@ export interface CodeDraft {
     readonly form: DeclarationForm;
     readonly choices: FormChoices;
   } | null;
+  /** What the valid, touched text would cause, found in the worker; never blocks Apply (F-321, ADR 0069, ADR 0082). */
+  readonly lints: DraftLints;
 }
+
+const NO_LINTS: DraftLints = { draft: [], calls: [], refused: null };
 
 interface Opened {
   readonly opener: HTMLElement | null;
@@ -379,8 +384,9 @@ export function createPopupStore(deps: {
           problems: result.problems,
           message: result.message,
           parsed: null,
+          lints: NO_LINTS,
         });
-      else
+      else {
         patchCode({
           check: "valid",
           problems: [],
@@ -390,7 +396,55 @@ export function createPopupStore(deps: {
             form: result.form,
             choices: result.choices,
           },
+          lints: NO_LINTS,
         });
+        // off the typing path and off Apply: the lints arrive when the worker has them (F-321)
+        void lint();
+      }
+    };
+    /**
+     * Asks the worker what the valid draft would cause, one request at a time: when one returns for text that has since
+     * changed, it asks once more for the latest text. A result for older text or another popup is dropped (F-321).
+     */
+    let linting = false;
+    const lint = async (): Promise<void> => {
+      if (linting) return;
+      linting = true;
+      try {
+        for (;;) {
+          const s = opened();
+          if (
+            s === null ||
+            s.code.check !== "valid" ||
+            s.code.text === s.code.original
+          )
+            return;
+          const mine = generation;
+          const { text } = s.code;
+          let result: Awaited<ReturnType<EngineApi["draftDiagnostics"]>>;
+          try {
+            result = await deps.engine().draftDiagnostics({ at: s.at, text });
+          } catch {
+            return;
+          }
+          const now = opened();
+          const current =
+            mine === generation &&
+            now !== null &&
+            now.code.text === text &&
+            now.code.check === "valid";
+          if (current && !("ok" in result)) {
+            const { draft, calls, refused } = result;
+            patchCode({ lints: { draft, calls, refused } });
+            return;
+          }
+          // nothing to ask again when the text is the same, or the popup is gone
+          if (now === null || (mine === generation && now.code.text === text))
+            return;
+        }
+      } finally {
+        linting = false;
+      }
     };
     /**
      * The name the declaration ends with: the code's, or the Configure draft's when the form was renamed after the
@@ -431,6 +485,7 @@ export function createPopupStore(deps: {
         problems: [],
         message: null,
         parsed: null,
+        lints: NO_LINTS,
       });
       if (s.code.touched) await check();
       return true;
@@ -563,6 +618,7 @@ export function createPopupStore(deps: {
             problems: [],
             message: null,
             parsed: null,
+            lints: NO_LINTS,
           },
           message: null,
           fields: [],
@@ -671,6 +727,7 @@ export function createPopupStore(deps: {
             check: "checking",
             message: null,
             parsed: null,
+            lints: NO_LINTS,
           },
           message: null,
           fields: [],

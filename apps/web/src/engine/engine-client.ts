@@ -46,6 +46,7 @@ export function connectEngine(
     parseDeclaration: (request) => race(remote.parseDeclaration(request)),
     formatDeclaration: (request) => race(remote.formatDeclaration(request)),
     declarationText: (request) => race(remote.declarationText(request)),
+    draftDiagnostics: (request) => race(remote.draftDiagnostics(request)),
     hover: (request) => race(remote.hover(request)),
     outline: (path) => race(remote.outline(path)),
     report: () => race(remote.report()),

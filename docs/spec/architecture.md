@@ -15,6 +15,7 @@ The main thread keeps only pack versions and palette search; parsing, modelling,
 
 - The UI never edits text or AST directly. It sends edit commands and renders projections.
 - The engine runs in a Web Worker behind a Comlink API. The UI keeps a read-only copy of the latest projection and diagnostics.
+- The popup's Code tab asks the worker to check its unapplied draft in a forked copy of the project (`draftDiagnostics`); nothing in the live project changes (ADR 0082).
 - The engine worker owns the layout sidecar and carries node positions on every change; ELK runs in its own worker, started lazily from the canvas chunk (ADR 0052).
 - Zip import reads and unpacks the file in the engine worker; the page sees only the summary (ADR 0053).
 - GitHub import fetches in the document, which lists the repository and downloads raw files, then transfers the bytes to the engine worker in one `importProject` call; the worker decodes and stores them, and never reaches the GitHub client (ADR 0057).

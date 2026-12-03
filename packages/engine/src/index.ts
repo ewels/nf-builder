@@ -146,6 +146,7 @@ export {
   type DiagnoserOptions,
   type DiagnosticCounts,
 } from "./diagnostics/diagnose";
+export type { DraftCallProblem, DraftLints } from "./diagnostics/draft";
 export { loadLints } from "./diagnostics/lints";
 export { applyTextEdits } from "./diagnostics/text-edits";
 export {
@@ -305,6 +306,8 @@ export type {
   DeclarationCodeResult,
   DeclarationFormResult,
   DiagnosticsResult,
+  DraftDiagnosticsRequest,
+  DraftDiagnosticsResult,
   EngineApi,
   EngineRefusal,
   EngineRefusalCode,

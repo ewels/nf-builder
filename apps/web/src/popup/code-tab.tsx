@@ -1,6 +1,6 @@
 // The popup's Code tab (F-304, UX-43, UX-44): the declaration's text in Monaco, Format, Show whole file, and the first
 // parse problem in a status line. The editor is a lazy chunk, so Configure-only use loads no Monaco (QA-01).
-import type { ParseProblem } from "@nf-builder/engine";
+import type { DraftLints, ParseProblem } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { Component, lazy, Suspense, useEffect, useState } from "react";
 import { getEngine } from "../engine/engine-client";
@@ -18,6 +18,8 @@ export interface CodeTabProps {
   readonly check: "valid" | "checking" | "invalid";
   readonly problems: readonly ParseProblem[];
   readonly message: string | null;
+  /** What the valid draft would cause (F-321); shown only when there is no parse message. */
+  readonly lints: DraftLints;
   readonly showWhole: boolean;
   readonly onToggleWhole: () => void;
   readonly onChange: (text: string) => void;
@@ -40,6 +42,17 @@ class LoadBoundary extends Component<
       this.props.children
     );
   }
+}
+
+/** The one line for the lints: a call Apply would break first, then a refusal Apply would give, else the draft's first error or warning (F-321, UX-43). */
+export function lintLine(lints: DraftLints): string | null {
+  const [first, ...more] = lints.calls;
+  if (first !== undefined)
+    return `Apply would break the call in ${first.path}, line ${first.line}: ${first.message}${more.length > 0 ? ` (and ${more.length} more)` : ""}`;
+  if (lints.refused !== null)
+    return `Apply would refuse this: ${lints.refused}`;
+  const own = lints.draft.find((d) => d.severity !== "suggestion");
+  return own === undefined ? null : `Line ${own.range.line}: ${own.message}`;
 }
 
 export function CodeTab(props: CodeTabProps): JSX.Element {
@@ -95,6 +108,7 @@ export function CodeTab(props: CodeTabProps): JSX.Element {
               name={name}
               text={text}
               problems={props.problems}
+              diagnostics={props.lints.draft}
               wholeFile={whole}
               onChange={props.onChange}
             />
@@ -103,7 +117,7 @@ export function CodeTab(props: CodeTabProps): JSX.Element {
       </div>
       <p className="muted code-tab-hint">{currentHoverHint()}</p>
       <p role="status" className="code-tab-problem">
-        {check === "invalid" ? props.message : null}
+        {check === "invalid" ? props.message : lintLine(props.lints)}
       </p>
     </div>
   );

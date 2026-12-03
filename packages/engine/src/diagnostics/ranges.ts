@@ -24,7 +24,7 @@ function offsetAt(
 }
 
 /** The 1-based line and code-point column of an offset; lines end at "\n" only. */
-function positionAt(text: string, offset: number) {
+export function positionAt(text: string, offset: number) {
   let line = 1;
   let lineStart = 0;
   for (
