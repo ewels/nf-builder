@@ -141,6 +141,29 @@ export class ProjectModel {
     return this.#remodel(affected);
   }
 
+  /**
+   * A copy for what-if edits (F-321): the maps and the tree are copied, the parsed files and file models are shared
+   * (they are never mutated after `#remodel` builds them), so editing the fork leaves this model untouched.
+   */
+  fork(): ProjectModel {
+    const copy = new ProjectModel([], this.#options);
+    for (const path of this.#tree.files()) copy.#tree.add(path);
+    for (const [k, v] of this.#parsed) copy.#parsed.set(k, v);
+    for (const [k, v] of this.#models) copy.#models.set(k, v);
+    for (const [k, v] of this.#watches) copy.#watches.set(k, v);
+    for (const [k, v] of this.#targets) copy.#targets.set(k, v);
+    const sets = (
+      from: Map<string, Set<string>>,
+      to: Map<string, Set<string>>,
+    ) => {
+      for (const [k, v] of from) to.set(k, new Set(v));
+    };
+    sets(this.#resolvedBy, copy.#resolvedBy);
+    sets(this.#fileWatch, copy.#fileWatch);
+    sets(this.#dirWatch, copy.#dirWatch);
+    return copy;
+  }
+
   file(path: string): FileModel | undefined {
     return this.#models.get(path);
   }

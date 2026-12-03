@@ -43,6 +43,26 @@ const same = (project: ProjectModel, files: ProjectFile[]) => {
 };
 
 describe("ProjectModel", () => {
+  it("F-321 fork: setFile on a fork re-parses only that file and leaves the original untouched", () => {
+    const { project, events, take } = open([
+      { path: "main.nf", text: inc("LIB", "./lib") },
+      { path: "lib.nf", text: proc("LIB") },
+    ]);
+    const before = describeModel(project.file("main.nf") as never);
+    const copy = project.fork();
+    expect(events).toEqual([]);
+    copy.setFile("lib.nf", proc("LIB") + proc("MORE"));
+    expect(take("parse")).toEqual(["lib.nf"]);
+    expect(copy.file("lib.nf")?.scope.has("MORE")).toBe(true);
+    expect(project.file("lib.nf")?.scope.has("MORE")).toBe(false);
+    expect(describeModel(project.file("main.nf") as never)).toEqual(before);
+    expect(project.dependants("lib.nf")).toEqual(["main.nf"]);
+    copy.deleteFile("lib.nf");
+    expect(project.paths()).toEqual(["lib.nf", "main.nf"]);
+    expect(project.dependants("lib.nf")).toEqual(["main.nf"]);
+    expect(project.tree.isFile("lib.nf")).toBe(true);
+  });
+
   it("F-105 step 2 AR-04: changing a file re-parses only it and re-models only it and its dependants", () => {
     const { project, events, take } = open([
       { path: "main.nf", text: inc("LIB", "./lib") },
