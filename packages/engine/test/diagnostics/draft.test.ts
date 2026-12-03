@@ -63,12 +63,13 @@ describe("F-321 draftLints", () => {
   });
 
   it("F-321 step 1 UX-43: an unknown name in the script is one undefined-name diagnostic on the draft's own line and column", async () => {
-    const { lints } = await draft((t) => t.replace("${name}", "${nam}"));
+    const { lints, original } = await draft((t) =>
+      t.replace("${name}", "${nam}"),
+    );
     const found = lints.draft.filter((d) => d.code === "undefined-name");
     expect(found).toHaveLength(1);
     const [d] = found;
-    const text = (await draft((t) => t.replace("${name}", "${nam}"))).original;
-    const lines = text.replace("${name}", "${nam}").split("\n");
+    const lines = original.replace("${name}", "${nam}").split("\n");
     const lineIndex = lines.findIndex((l) => l.includes("${nam}"));
     expect(d?.range.line).toBe(lineIndex + 1);
     expect(d?.range.column).toBe(
@@ -146,6 +147,20 @@ describe("F-321 draftLints", () => {
     expect(changed.lints.draft.map((d) => d.message).join()).not.toContain(
       "nope",
     );
+  });
+
+  it("F-321 UX-43 ADR-0082: a rename-only draft reports no pre-existing call problems", async () => {
+    const files = start().map((f) =>
+      f.path === "main.nf"
+        ? { ...f, text: f.text.replace("GREET('world')", "GREET('a', 'b')") }
+        : f,
+    );
+    const { lints } = await draft(
+      (t) => t.replace("process GREET", "process HELLO"),
+      { files, name: "HELLO" },
+    );
+    expect(lints.refused).toBeNull();
+    expect(lints.calls).toEqual([]);
   });
 
   it("F-321 step 3: the original text gives empty draft and calls", () => {

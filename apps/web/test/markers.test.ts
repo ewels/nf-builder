@@ -84,7 +84,7 @@ describe("F-321 markers", () => {
         endLineNumber: 2,
         endColumn: 9,
         message: "m2",
-        severity: "error",
+        severity: 8,
       },
       {
         startLineNumber: 1,
@@ -92,7 +92,7 @@ describe("F-321 markers", () => {
         endLineNumber: 1,
         endColumn: 4,
         message: "m1",
-        severity: "warning",
+        severity: 4,
       },
       {
         startLineNumber: 3,
@@ -100,7 +100,7 @@ describe("F-321 markers", () => {
         endLineNumber: 3,
         endColumn: 6,
         message: "m3",
-        severity: "info",
+        severity: 2,
       },
     ]);
   });

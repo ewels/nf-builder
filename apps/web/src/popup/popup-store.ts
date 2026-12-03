@@ -386,31 +386,52 @@ export function createPopupStore(deps: {
           lints: NO_LINTS,
         });
         // off the typing path and off Apply: the lints arrive when the worker has them (F-321)
-        if (text !== now.code.original) void lint(text);
+        void lint();
       }
     };
-    /** Asks the worker what the valid draft would cause; a result for text or a popup that has moved on is dropped. */
-    const lint = async (text: string): Promise<void> => {
-      const s = opened();
-      if (s === null) return;
-      const mine = generation;
-      let result: Awaited<ReturnType<EngineApi["draftDiagnostics"]>>;
+    /**
+     * Asks the worker what the valid draft would cause, one request at a time: when one returns for text that has since
+     * changed, it asks once more for the latest text. A result for older text or another popup is dropped (F-321).
+     */
+    let linting = false;
+    const lint = async (): Promise<void> => {
+      if (linting) return;
+      linting = true;
       try {
-        result = await deps.engine().draftDiagnostics({ at: s.at, text });
-      } catch {
-        return;
+        for (;;) {
+          const s = opened();
+          if (
+            s === null ||
+            s.code.check !== "valid" ||
+            s.code.text === s.code.original
+          )
+            return;
+          const mine = generation;
+          const { text } = s.code;
+          let result: Awaited<ReturnType<EngineApi["draftDiagnostics"]>>;
+          try {
+            result = await deps.engine().draftDiagnostics({ at: s.at, text });
+          } catch {
+            return;
+          }
+          const now = opened();
+          const current =
+            mine === generation &&
+            now !== null &&
+            now.code.text === text &&
+            now.code.check === "valid";
+          if (current && !("ok" in result)) {
+            const { draft, calls, refused } = result;
+            patchCode({ lints: { draft, calls, refused } });
+            return;
+          }
+          // nothing to ask again when the text is the same, or the popup is gone
+          if (now === null || (mine === generation && now.code.text === text))
+            return;
+        }
+      } finally {
+        linting = false;
       }
-      const now = opened();
-      if (
-        mine !== generation ||
-        now === null ||
-        now.code.text !== text ||
-        now.code.check !== "valid" ||
-        "ok" in result
-      )
-        return;
-      const { draft, calls, refused } = result;
-      patchCode({ lints: { draft, calls, refused } });
     };
     /**
      * The name the declaration ends with: the code's, or the Configure draft's when the form was renamed after the

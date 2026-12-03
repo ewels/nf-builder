@@ -51,28 +51,30 @@ export function problemsToMarkers(
   });
 }
 
+/** Monaco's `MarkerSeverity` values, kept here so this module needs no editor. */
+const SEVERITY = { error: 8, warning: 4, suggestion: 2 } as const;
+
 export interface DiagnosticMarker extends MarkerSpec {
-  readonly severity: "error" | "warning" | "info";
+  readonly severity: number;
 }
 
-/** Draft lints as markers (F-321, UX-43): a suggestion is shown as information. */
+/** Draft lints as markers with a Monaco severity (F-321, UX-43): a suggestion is shown as information. */
 export function diagnosticsToMarkers(
   list: readonly Diagnostic[],
   lines: readonly string[],
 ): DiagnosticMarker[] {
-  return list.map((d) => ({
-    ...(problemsToMarkers(
-      [
-        {
-          message: d.message,
-          line: d.range.line,
-          column: d.range.column,
-          endLine: d.range.endLine,
-          endColumn: d.range.endColumn,
-        },
-      ],
-      lines,
-    )[0] as MarkerSpec),
-    severity: d.severity === "suggestion" ? "info" : d.severity,
+  const markers = problemsToMarkers(
+    list.map((d) => ({
+      message: d.message,
+      line: d.range.line,
+      column: d.range.column,
+      endLine: d.range.endLine,
+      endColumn: d.range.endColumn,
+    })),
+    lines,
+  );
+  return markers.map((m, i) => ({
+    ...m,
+    severity: SEVERITY[(list[i] as Diagnostic).severity],
   }));
 }

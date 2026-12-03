@@ -44,11 +44,13 @@ class LoadBoundary extends Component<
   }
 }
 
-/** The one line for the lints: a call Apply would break first, else the draft's first error or warning (F-321, UX-43). */
+/** The one line for the lints: a call Apply would break first, then a refusal Apply would give, else the draft's first error or warning (F-321, UX-43). */
 export function lintLine(lints: DraftLints): string | null {
   const [first, ...more] = lints.calls;
   if (first !== undefined)
     return `Apply would break the call in ${first.path}, line ${first.line}: ${first.message}${more.length > 0 ? ` (and ${more.length} more)` : ""}`;
+  if (lints.refused !== null)
+    return `Apply would refuse this: ${lints.refused}`;
   const own = lints.draft.find((d) => d.severity !== "suggestion");
   return own === undefined ? null : `Line ${own.range.line}: ${own.message}`;
 }

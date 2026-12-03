@@ -129,6 +129,12 @@ describe("F-321 code tab draft lints", () => {
     ).not.toContain("Line 3");
   });
 
+  it("F-321 ADR-0069: a refusal Apply would give shows as a line", () => {
+    expect(
+      status({ lints: lints({ refused: "A pipe feeds GREET." }) }),
+    ).toContain("Apply would refuse this: A pipe feeds GREET.");
+  });
+
   it("F-321 UX-44: a parse message wins over the lints", () => {
     const html = status({
       check: "invalid",

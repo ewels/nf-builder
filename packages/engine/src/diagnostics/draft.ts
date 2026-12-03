@@ -2,6 +2,7 @@
 // of the project model, as Apply would apply it (a rename to the text's name, then ReplaceDeclaration), and the fork is
 // diagnosed with the pack's lints. Read-only: the live model, revision and history are never touched.
 import type {
+  AstNode,
   Catalogue,
   Diagnostic,
   DiagnosticSeverity,
@@ -14,6 +15,7 @@ import { declarationCalls } from "../edit/call-sites";
 import { EditRefusal } from "../edit/refusal";
 import type { RegistryFolder } from "../files/types";
 import { formAt } from "../form/read-form";
+import type { ProjectModel } from "../model/project";
 import { createProjector, type ProjectorOptions } from "../projection/project";
 import { createDiagnoser, type Diagnoser } from "./diagnose";
 import { positionAt } from "./ranges";
@@ -65,8 +67,7 @@ export function draftLints(options: DraftLintsOptions): DraftLints {
 
   let target = at;
   const oldName = at.kind === "declaration" ? at.name : "";
-  const renamed = at.kind === "declaration" && name !== "" && name !== oldName;
-  if (at.kind === "declaration" && renamed) {
+  if (at.kind === "declaration" && name !== "" && name !== oldName) {
     const rename = applyCommand(scratch, {
       kind: "renameDeclaration",
       path,
@@ -88,7 +89,7 @@ export function draftLints(options: DraftLintsOptions): DraftLints {
   if (!replace.ok) return { ...NONE, refused: replace.message };
   const span = newSpan(replace.patches, path, before.start);
   // the same text: nothing changes and there is nothing to check
-  if (span === null && !renamed) return NONE;
+  if (span === null && target === at) return NONE;
   commit(scratch, replace);
 
   const projector = createProjector(model, state.catalogue, {
@@ -113,15 +114,18 @@ export function draftLints(options: DraftLintsOptions): DraftLints {
   const calls = at.kind === "declaration" ? callProblems() : [];
   return { draft, calls, refused: null };
 
+  /** A message with the new name, in backticks, read as the old one. */
+  function asOld(message: string): string {
+    return name === "" || name === oldName
+      ? message
+      : message.split(`\`${name}\``).join(`\`${oldName}\``);
+  }
+
   function callProblems(): DraftCallProblem[] {
-    // item index per file: a replacement keeps the file's items, so indexes match the live files
+    // top-level item indexes per file: a replacement keeps the file's items, so they match the live files
     const items = new Map<string, Set<number>>();
     for (const site of declarationCalls(model, path, name || oldName)) {
-      const body = model.file(site.path)?.source;
-      const index =
-        body?.language === "nextflow" && body.ast
-          ? body.ast.body.indexOf(site.item as never)
-          : -1;
+      const index = bodyOf(model, site.path).indexOf(site.item);
       if (index < 0) continue;
       const set = items.get(site.path) ?? new Set<number>();
       set.add(index);
@@ -131,21 +135,22 @@ export function draftLints(options: DraftLintsOptions): DraftLints {
     for (const [file, indexes] of [...items].sort(([a], [b]) =>
       a < b ? -1 : 1,
     )) {
-      const after = itemsOf(model.file(file)?.source);
-      const live = itemsOf(state.model.file(file)?.source);
+      const after = bodyOf(model, file);
+      const live = bodyOf(state.model, file);
       const known = new Map<string, number>();
       for (const index of indexes) {
-        const was = live[index];
+        const was = live[index]?.range;
         if (was)
           for (const d of options.baseline.file(file))
-            if (within(d, was)) bump(known, key(d, name, oldName));
+            if (within(d, was)) bump(known, `${d.code}\n${d.message}`);
       }
       for (const index of [...indexes].sort((a, b) => a - b)) {
-        const now = after[index];
+        const now = after[index]?.range;
         if (!now) continue;
         for (const d of diagnoser.file(file)) {
           if (!within(d, now) || d.severity === "suggestion") continue;
-          const k = key(d, oldName, name);
+          // the new name counts as the old one, as the live diagnostics know it
+          const k = `${d.code}\n${asOld(d.message)}`;
           const left = known.get(k) ?? 0;
           if (left > 0) known.set(k, left - 1);
           else
@@ -166,22 +171,14 @@ export function draftLints(options: DraftLintsOptions): DraftLints {
 
 type Span = { readonly start: number; readonly end: number };
 
-const itemsOf = (
-  source: { language: string; ast?: unknown } | undefined,
-): Span[] =>
-  source?.language === "nextflow"
-    ? (
-        (source.ast as { body: { range: Span }[] } | null | undefined)?.body ??
-        []
-      ).map((i) => i.range)
-    : [];
+/** The top-level items of a Nextflow file. */
+const bodyOf = (model: ProjectModel, path: string): readonly AstNode[] => {
+  const source = model.file(path)?.source;
+  return source?.language === "nextflow" ? (source.ast?.body ?? []) : [];
+};
 
 const within = (d: Diagnostic, span: Span): boolean =>
   d.range.start >= span.start && d.range.end <= span.end;
-
-/** Messages compared across a rename: the new name counts as the old one. */
-const key = (d: Diagnostic, from: string, to: string): string =>
-  `${d.code}\n${from === "" || from === to ? d.message : d.message.split(from).join(to)}`;
 
 const bump = (map: Map<string, number>, k: string) =>
   map.set(k, (map.get(k) ?? 0) + 1);

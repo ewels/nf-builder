@@ -14,11 +14,6 @@ import { popupStore } from "./popup-store";
 const MARKER_OWNER = "nf-builder-popup";
 /** The draft lints get an owner of their own, so parse markers and lint markers never replace each other (F-321). */
 const LINT_OWNER = "nf-builder-popup-lints";
-const SEVERITY = {
-  error: monaco.MarkerSeverity.Error,
-  warning: monaco.MarkerSeverity.Warning,
-  info: monaco.MarkerSeverity.Info,
-} as const;
 
 export interface WholeFile {
   /** The file's text with the declaration's span replaced by the draft. */
@@ -190,7 +185,7 @@ export default function DeclarationEditor(
       diagnosticsToMarkers(
         props.diagnostics,
         mounted.declaration.getLinesContent(),
-      ).map(({ severity, ...m }) => ({ ...m, severity: SEVERITY[severity] })),
+      ),
     );
   }, [mounted, props.diagnostics]);
 

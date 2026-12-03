@@ -726,26 +726,43 @@ describe("F-321 popup store: draft lints", () => {
     return made;
   };
 
-  it("F-321 step 1: a valid touched check asks the worker and stores the lints; a result for older text is dropped", async () => {
+  it("F-321 step 1: a valid touched check asks the worker and stores the lints", async () => {
+    const { popup } = await open();
+    popup.getState().editCode(`${CODE} typed`);
+    await popup.getState().flushCode();
+    await vi.waitFor(() => expect(lintsOf(popup).calls).toEqual([call]));
+  });
+
+  it("F-321 point 6: one request is in flight; the older result is dropped and the latest text is asked once more", async () => {
     const waiting: ((value: unknown) => void)[] = [];
+    const stale = { ...call, message: "stale" };
     const { popup, log } = await open({
       lints: (text) =>
         text.endsWith("first")
           ? new Promise((resolve) =>
-              waiting.push(() => resolve(found("typed"))),
+              waiting.push(() =>
+                resolve({
+                  revision: 1,
+                  draft: [],
+                  calls: [stale],
+                  refused: null,
+                }),
+              ),
             )
-          : found(text),
+          : found("typed"),
     });
     popup.getState().editCode(`${CODE} first`);
     await popup.getState().flushCode();
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
     popup.getState().editCode(`${CODE} typed`);
     await popup.getState().flushCode();
-    await vi.waitFor(() => expect(lintsOf(popup).calls).toEqual([call]));
+    await new Promise((r) => setTimeout(r, 0));
+    // the second check finished, but the first request is still the only one asked
+    expect(log.filter((l) => l.startsWith("lints:"))).toHaveLength(1);
     waiting.forEach((w) => {
       w(null);
     });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(lintsOf(popup).calls).toEqual([call]);
+    await vi.waitFor(() => expect(lintsOf(popup).calls).toEqual([call]));
     expect(log.filter((l) => l.startsWith("lints:"))).toHaveLength(2);
   });
 
