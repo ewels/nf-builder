@@ -107,5 +107,7 @@ export function commandLabel(command: EditCommand): string {
       return command.form.kind === "factory"
         ? "Edit channel factory"
         : "Edit operator chain";
+    case "migrateProcess":
+      return `Migrate ${command.name} to typed`;
   }
 }

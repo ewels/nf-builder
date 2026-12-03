@@ -148,6 +148,12 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
     node: "main.nf#/x",
     form: { kind: "chain", receiver: "x", steps: [] },
   },
+  migrateProcess: {
+    kind: "migrateProcess",
+    path: "main.nf",
+    name: "P",
+    types: [],
+  },
 };
 
 describe("F-111 applyCommand", () => {

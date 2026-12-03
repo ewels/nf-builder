@@ -191,6 +191,7 @@ export type {
 } from "./files/types";
 export { formCommand, formTitle } from "./form/form-command";
 export { formChanged } from "./form/form-diff";
+export type { MigrationInput } from "./form/migrate";
 export { type PopupTarget, popupTarget } from "./form/popup-target";
 export { legacyDeclared, legacyInputName } from "./form/read-legacy";
 export { retypeOutput, stringHint, switchMode } from "./form/value-mode";
@@ -317,6 +318,7 @@ export type {
   IncludeCandidatesResult,
   LoadPhase,
   LoadProgress,
+  MigrationPreview,
   NodeDetailsResult,
   OpenRequest,
   OutlineResult,

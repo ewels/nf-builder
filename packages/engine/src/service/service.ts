@@ -8,6 +8,7 @@ import type {
   EditCommand,
   FileText,
   FormAddress,
+  LegacyProcess,
   PackLints,
   ParseProblem,
   Projection,
@@ -46,6 +47,7 @@ import {
   patchResult,
   patchSequence,
 } from "../edit/apply";
+import { planMigration } from "../edit/commands/migrate-process";
 import { connectionTargets } from "../edit/connection-targets";
 import { freshDefinitionName } from "../edit/fresh-name";
 import { definitionPath } from "../edit/names";
@@ -67,6 +69,7 @@ import {
   parseDeclarationText,
   withPrefix,
 } from "../form/declaration-text";
+import { migrationBlock, migrationInputs } from "../form/migrate";
 import { popupTarget } from "../form/popup-target";
 import { formAt } from "../form/read-form";
 import { formChoices } from "../form/read-process";
@@ -130,6 +133,7 @@ import type {
   HistoryOutcome,
   IncludeCandidatesResult,
   LoadProgress,
+  MigrationPreview,
   NodeDetailsResult,
   OutlineResult,
   PaletteAddPlanResult,
@@ -313,6 +317,11 @@ export function createEngineService(
     if (read instanceof EditRefusal) return refusal(read.code, read.message);
     const model = open.state.model.file(pathOf(at));
     if (!model) return refusal("not-found", "That file isn't in the project.");
+    // a legacy form is read from a legacy process
+    const legacy =
+      read.form.kind === "legacyProcess"
+        ? (read.declaration as LegacyProcess)
+        : null;
     return {
       revision,
       at,
@@ -320,6 +329,17 @@ export function createEngineService(
       choices: choicesOf(open, model),
       text: read.source.text,
       span: { start: read.source.start, end: read.source.end },
+      migration:
+        legacy !== null &&
+        read.form.kind === "legacyProcess" &&
+        migrationBlock(
+          open.state.model,
+          pathOf(at),
+          legacy,
+          open.state.catalogue,
+        ) === null
+          ? { inputs: migrationInputs(read.form) }
+          : null,
     };
   };
 
@@ -1101,6 +1121,38 @@ export function createEngineService(
       }),
 
     formAt: (at) => guarded((open) => formResult(open, at)),
+
+    migrationPreview: (request) =>
+      guarded((open): MigrationPreview | EngineRefusal => {
+        const { at } = request;
+        if (at.kind !== "declaration")
+          return refusal("invalid", "Only a process can be migrated.");
+        const read = formAt(open.state, at);
+        if (read instanceof EditRefusal)
+          return refusal(read.code, read.message);
+        try {
+          const plan = planMigration(
+            open.state,
+            {
+              kind: "migrateProcess",
+              path: at.path,
+              name: at.name,
+              types: request.types,
+            },
+            true,
+          );
+          return {
+            revision,
+            legacy: read.source.text,
+            typed: plan.typed,
+            files: plan.files,
+          };
+        } catch (error) {
+          if (error instanceof EditRefusal)
+            return refusal(error.code, error.message);
+          throw error;
+        }
+      }),
 
     parseDeclaration: (request) =>
       guarded((open): DeclarationCodeResult | EngineRefusal => {

@@ -103,6 +103,8 @@ interface Options {
   lints?: (text: string) => Promise<unknown> | unknown;
   /** The form `formAt` gives for an address kind other than a declaration (F-305). */
   forms?: Record<string, unknown>;
+  /** What the form results say Migrate to typed offers (F-322). */
+  migration?: { inputs: { name: string; qualifier: string; type: string }[] };
 }
 
 const CODE = "process GREET {\n    cpus 1\n}";
@@ -163,6 +165,7 @@ function setup(options: Options = {}) {
         choices,
         text: CODE,
         span: { start: 10, end: 10 + CODE.length },
+        migration: options.migration ?? null,
       };
     },
     formAt: async (at: { kind: string }) => {
@@ -174,6 +177,7 @@ function setup(options: Options = {}) {
         choices,
         text: CODE,
         span: { start: 10, end: 10 + CODE.length },
+        migration: options.migration ?? null,
       };
     },
     parseDeclaration: async (request: { text: string }) => {
@@ -978,5 +982,85 @@ describe("F-305 popup store for blocks and statements", () => {
         ],
       }).map((p) => p.field.part),
     ).toEqual(["path"]);
+  });
+});
+
+describe("F-322 popup store Migrate to typed", () => {
+  const migration = {
+    inputs: [{ name: "name", qualifier: "val", type: "" }],
+  };
+  const types = [{ name: "name", type: "String" }];
+
+  it("F-322 step 1 UX-45: openMigrate does nothing without a migration", async () => {
+    const { popup, request } = await opened();
+    await popup.getState().openPopup(request);
+    popup.getState().openMigrate();
+    const s = popup.getState();
+    expect(s.status === "editing" && s.migrating).toBe(false);
+    expect(s.status === "editing" && s.migration).toBeNull();
+  });
+
+  it("F-322 step 3 UX-45: Cancel sends no command and leaves the popup open", async () => {
+    const { popup, request, applies } = await opened({ migration });
+    await popup.getState().openPopup(request);
+    popup.getState().openMigrate();
+    const shown = popup.getState();
+    expect(shown.status === "editing" && shown.migrating).toBe(true);
+    popup.getState().cancelMigrate();
+    const s = popup.getState();
+    expect(s.status === "editing" && s.migrating).toBe(false);
+    expect(applies).toEqual([]);
+  });
+
+  it("F-322 step 3 F-703: read-only mode opens no dialog and sends no command", async () => {
+    const made = setup({ migration });
+    let readOnly = false;
+    const canvas = createCanvasStore(
+      () => made.engine,
+      () => readOnly,
+    );
+    await canvas.getState().open({ version: "26.10", files: [] });
+    const popup = createPopupStore({
+      canvas,
+      engine: () => made.engine,
+      readOnly: () => readOnly,
+    });
+    await popup
+      .getState()
+      .openPopup({ tab: "main.nf#", node: NODE, opener: null });
+    popup.getState().openMigrate();
+    readOnly = true;
+    await popup.getState().confirmMigrate(types);
+    expect(made.applies).toEqual([]);
+    popup.getState().cancelMigrate();
+    popup.getState().openMigrate();
+    const s = popup.getState();
+    expect(s.status === "editing" && s.migrating).toBe(false);
+  });
+
+  it("F-322 step 3 UX-45: Confirm sends one migrateProcess with the types and closes the popup", async () => {
+    const { popup, request, applies, canvas } = await opened({ migration });
+    await popup.getState().openPopup(request);
+    popup.getState().openMigrate();
+    await popup.getState().confirmMigrate(types);
+    expect(applies.map((a) => a.command)).toEqual([
+      { kind: "migrateProcess", path: MODULE, name: "GREET", types },
+    ]);
+    expect(popup.getState().status).toBe("closed");
+    expect(canvas.getState().selected).toBe(NODE);
+  });
+
+  it("F-322 step 3 UX-45: a refusal keeps the dialog open with the reason", async () => {
+    const { popup, request } = await opened({
+      migration,
+      refuse: ["migrateProcess"],
+    });
+    await popup.getState().openPopup(request);
+    popup.getState().openMigrate();
+    await popup.getState().confirmMigrate(types);
+    const s = popup.getState();
+    expect(s.status).toBe("editing");
+    expect(s.status === "editing" && s.migrating).toBe(true);
+    expect(s.status === "editing" && s.message).toContain("No migrateProcess.");
   });
 });
