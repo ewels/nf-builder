@@ -1076,3 +1076,11 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - State: all three steps pass. `pnpm check`; `pnpm test:e2e -- --grep "F-321|F-304|F-113"` (Chromium). No new Nextflow cases. `pnpm bench` not run (QA-04 is reported, not gated).
 - Review fixes: swapped rename normalisation (pre-existing call problems were blamed on a rename), a stale-result test that could not fail, one request in flight, the refusal shown, and marker and cast simplifications.
 - Blockers: none.
+
+## 2026-12-03 · F-322 Migrate to typed · Claude (autonomous)
+- Did: a legacy process's popup offers "Migrate to typed" when a migration is available. Engine: `form/migrate.ts` (the availability rule and its reasons, the typed text), `MigrateProcess` (`commands/migrate-process.ts`: input and output sections edited in place, the types flag added in the same patch unless the file has one, callers' reads rewritten) and `EngineApi.migrationPreview`. Web: a dialog with the legacy and typed text as a lazy Monaco diff, the user picks the input types, Confirm applies one undo step; the button is hidden in read-only mode and while the draft has unapplied edits.
+- Output mapping: a sole `emit:` output keeps its name (`a = file('a.txt')`), so legacy `.out.a` still runs and typed `x.a` reads become `x`; two or more become one `record(...)`, read as `x.map { r -> r.a }`; a glob `path` output, and any whole use of a several-output result, block the migration (`output-glob`, `whole-read`).
+- Decisions: [ADR 0086](../adr/0086-migrate-to-typed.md) (amends ADRs 0043 and 0081). LA-14 settled: legacy callers are offered the migration (oracle cases `f322-legacy-callers-migrated`, `f322-sole-legacy-callers-migrated`).
+- State: all three steps pass. `pnpm check`; `pnpm oracle` on the four f322 cases (26.10.7, lint clean, `run -stub`); `pnpm test:e2e -- --grep "F-322|F-306"` (Chromium).
+- Review fixes: a sole named output broke legacy callers at run time (lint was clean), whole uses of a several-output result migrated to broken code, glob outputs, a duplicate flag, the harness carve-out narrowed, more block-reason tests, simplifications.
+- Blockers: none.
