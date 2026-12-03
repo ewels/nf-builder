@@ -24,6 +24,7 @@ import type { ClipboardSummary, CopyRequest } from "../clipboard/fragment";
 import type { PasteAlias } from "../clipboard/paste";
 import type { ConfigSchema, ConfigView } from "../config/types";
 import type { NodeDetails, OutlineItem } from "../details/types";
+import type { DraftLints } from "../diagnostics/draft";
 import type { ConnectionTarget } from "../edit/connection-targets";
 import type { FreshNameRequest } from "../edit/fresh-name";
 import type { PortDropPlan, PortDropRequest } from "../edit/port-drop";
@@ -275,6 +276,15 @@ export interface HoverRequest {
   readonly scope: "declaration" | "file";
 }
 
+/** The draft the Code tab holds, to be checked against the project without applying it (F-321, UX-43). */
+export interface DraftDiagnosticsRequest {
+  readonly at: FormAddress;
+  readonly text: string;
+}
+
+/** What the unapplied draft would cause (F-321, ADR 0082). */
+export type DraftDiagnosticsResult = { readonly revision: number } & DraftLints;
+
 /** The Configure form of a Code tab text (F-304, UX-44). */
 export interface DeclarationCodeResult {
   readonly revision: number;
@@ -387,6 +397,10 @@ export interface EngineApi {
   }): Promise<
     { readonly revision: number; readonly text: string } | EngineRefusal
   >;
+  /** The problems the Code tab's draft would cause, found in a what-if copy of the project: those inside the draft and those it adds to the calls of the declaration; refused as `parseDeclaration` is, and `refused` holds what Apply would refuse. Read-only (F-321, UX-43; ADR 0082 amends ADR 0043's API list). */
+  draftDiagnostics(
+    request: DraftDiagnosticsRequest,
+  ): Promise<DraftDiagnosticsResult | EngineRefusal>;
   /** The catalogue help for the word at `offset` in an editor's text, or null when there is none or no project is open (F-317, UX-43; amends ADR 0043's API list). Read-only. */
   hover(request: HoverRequest): Promise<HoverResult | null>;
   /** The config editor's view of a config file: cards, rows, selector counts and the diagnostics in them (F-601). `not-found` for a path that isn't a config file. */

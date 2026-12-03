@@ -35,6 +35,7 @@ import { configView } from "../config/view";
 import { nodeDetails } from "../details/details";
 import { fileOutline } from "../details/outline";
 import { createDiagnoser, type Diagnoser } from "../diagnostics/diagnose";
+import { draftLints } from "../diagnostics/draft";
 import { loadLints } from "../diagnostics/lints";
 import { applyTextEdits } from "../diagnostics/text-edits";
 import {
@@ -121,6 +122,7 @@ import type {
   DeclarationCodeResult,
   DeclarationFormResult,
   DiagnosticsResult,
+  DraftDiagnosticsResult,
   EngineApi,
   EngineRefusal,
   EngineRefusalCode,
@@ -1116,6 +1118,35 @@ export function createEngineService(
           name: parsed.name,
           form: parsed.form,
           choices: choicesOf(open, target.model),
+        };
+      }),
+
+    draftDiagnostics: (request) =>
+      guarded((open): DraftDiagnosticsResult | EngineRefusal => {
+        const target = codeTarget(open, request);
+        if ("ok" in target) return target;
+        const parsed = parseCodeText(
+          open.state,
+          target.found,
+          target.prefix,
+          request.text,
+        );
+        if (!parsed.ok) return unparsed(parsed.message, parsed.problems);
+        return {
+          revision,
+          ...draftLints({
+            state: open.state,
+            catalogue: open.catalogue,
+            lints: open.lints,
+            registry: registryOf(open),
+            legacyOperators: installedPacks.find(
+              (p) => p.version === open.version,
+            )?.legacyOperators,
+            baseline: diagnoserOf(open),
+            at: request.at,
+            name: parsed.name,
+            text: request.text,
+          }),
         };
       }),
 
