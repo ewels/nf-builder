@@ -1,13 +1,13 @@
-import {
-  type AstNode,
-  type RenameDeclaration,
-  type ScriptSourceFile,
-  type TextEdit,
-  type TextPatch,
-  walk,
+import type {
+  AstNode,
+  RenameDeclaration,
+  ScriptSourceFile,
+  TextEdit,
+  TextPatch,
 } from "@nf-builder/lang-core";
 import type { EditState } from "../apply";
 import { isIdentifier } from "../names";
+import { referenceEdits } from "../references";
 import { EditRefusal } from "../refusal";
 
 const RENAMEABLE = new Set([
@@ -18,36 +18,6 @@ const RENAMEABLE = new Set([
   "Enum",
   "Agent",
 ]);
-
-/** Where `name` is used as a bare reference: implicit-receiver calls, variables and the start of type names. */
-function referenceEdits(
-  file: ScriptSourceFile,
-  name: string,
-  newName: string,
-): TextEdit[] {
-  const edits: TextEdit[] = [];
-  const at = (start: number, length: number) =>
-    edits.push({ start, end: start + length, text: newName });
-  for (const item of file.ast?.body ?? []) {
-    if (item.kind === "Unparsed") continue;
-    walk(item as AstNode, (node) => {
-      const n = node as unknown as Record<string, unknown>;
-      if (node.kind === "MethodCall" && n.receiver === null) {
-        const method = n.method as AstNode & { name?: string };
-        if (method.kind === "Identifier" && method.name === name)
-          at(method.range.start, name.length);
-      } else if (node.kind === "Variable" && n.name === name) {
-        at(node.range.start, name.length);
-      } else if (node.kind === "TypeRef") {
-        const written = n.name as string;
-        if (written === name || written.startsWith(`${name}.`))
-          at(node.range.start, name.length);
-      }
-      return undefined;
-    });
-  }
-  return edits;
-}
 
 /** Renames a declaration, its references in the declaring file, and the entries and unaliased references in includers. */
 export function renameDeclaration(

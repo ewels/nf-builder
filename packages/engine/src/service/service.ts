@@ -1199,7 +1199,9 @@ export function createEngineService(
           if (
             file?.source.language !== "nextflow" ||
             (declaration?.kind !== "Process" &&
-              declaration?.kind !== "Workflow")
+              declaration?.kind !== "Workflow" &&
+              declaration?.kind !== "Record" &&
+              declaration?.kind !== "Function")
           )
             return refusal("internal", "The form's code wasn't found.");
           return {

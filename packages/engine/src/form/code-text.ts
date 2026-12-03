@@ -1,5 +1,5 @@
-// The Code tab for the kinds the popup edits (F-304, F-305, UX-43, UX-44): text to form, text to printed text, and a
-// form to text, for a process, a workflow, the params or output block, and a chain or channel factory. A declaration's
+// The Code tab for the kinds the popup edits (F-304, F-305, F-323, UX-43, UX-44): text to form, text to printed text, and a
+// form to text, for a process, a workflow, a record, a function, an include, the params or output block, and a chain or channel factory. A declaration's
 // own rules live in `declaration-text.ts` and `UpdateDeclaration`; the blocks and statements are applied here to a copy.
 import type {
   DeclarationForm,
@@ -12,6 +12,7 @@ import {
   createEditState,
   type EditState,
 } from "../edit/apply";
+import { rewriteInclude } from "../edit/commands/update-include";
 import { rewriteStatement } from "../edit/commands/update-statement";
 import { replaceNode } from "../edit/nodes";
 import { itemSpan, reprintDeclaration } from "../edit/splice";
@@ -31,6 +32,7 @@ import {
   paramsBlockOf,
   paramsForm,
 } from "./read-blocks";
+import { includeFormOf, readOnlyText } from "./read-declarations";
 import { declarationFormOf, type FormRead } from "./read-form";
 import { statementForm } from "./read-statement";
 
@@ -75,7 +77,9 @@ export function parseCodeText(
       ? paramsForm(parsed.file, item)
       : item.kind === "OutputBlock"
         ? outputsForm(parsed.file, item)
-        : declarationFormOf(parsed.file, item, state.catalogue);
+        : item.kind === "Include"
+          ? includeFormOf(item, readOnlyText(item.source.value))
+          : declarationFormOf(parsed.file, item, state.catalogue);
   return form === null
     ? refused(WRONG_KIND)
     : { ok: true, name: itemName(item), form };
@@ -153,6 +157,33 @@ export async function renderCodeText(
         problems: [],
       };
     }
+  }
+  // an include: its text rewritten from the form, without the checks that need the project (they run on Apply)
+  if (expected.kind === "Include") {
+    if (form.kind !== "include")
+      return {
+        ok: false,
+        message: "That form is not for this include.",
+        problems: [],
+      };
+    const parsed = parseDeclarationText(state.parser, prefix, text, expected);
+    if (!parsed.ok) return parsed;
+    if (parsed.item.kind !== "Include")
+      return { ok: false, message: WRONG_KIND, problems: [] };
+    const read = includeFormOf(
+      parsed.item,
+      readOnlyText(parsed.item.source.value),
+    );
+    if (
+      JSON.stringify({ ...read, sourceReadOnly: false }) ===
+      JSON.stringify({ ...form, sourceReadOnly: false })
+    )
+      return { ok: true, text };
+    const printed = state.parser.printer.printDeclaration(
+      rewriteInclude(parsed.item, form),
+      { layout: state.parser.printer.createLayout(parsed.file.text) },
+    );
+    return { ok: true, text: printed.text.replace(/\r?\n$/, "") };
   }
   // a block: the script it is in, as a copy with `base` in place of the block, takes the command
   const { file, source } = found;

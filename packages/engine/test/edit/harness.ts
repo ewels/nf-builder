@@ -31,10 +31,15 @@ import { plugins } from "../../src/edit/config/locate";
 import { definitionStyles, problemKeys } from "../../src/edit/guards";
 import { freshName, relativeSource } from "../../src/edit/names";
 import { applyPatches } from "../../src/edit/patches";
+import { referenceEdits } from "../../src/edit/references";
 import { itemSpan } from "../../src/edit/splice";
 import { folderOf, isManagedPath } from "../../src/files/paths";
 import { declarationSource } from "../../src/form/declaration-text";
-import { functionForm, recordForm } from "../../src/form/read-declarations";
+import {
+  functionForm,
+  includeForm,
+  recordForm,
+} from "../../src/form/read-declarations";
 import { formAt } from "../../src/form/read-form";
 import { legacyProcessForm } from "../../src/form/read-legacy";
 import { processForm } from "../../src/form/read-process";
@@ -716,6 +721,56 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
       if (JSON.stringify(changed) === JSON.stringify(form)) return null;
       return { kind, path: p.path, name: p.name, form: changed };
     }
+    case "updateInclude": {
+      // F-323: an include of a project file, its form read back, with an alias given to an entry that can have one, or an
+      // unused entry removed
+      const includes = scripts.flatMap((path) =>
+        (state.model.file(path)?.includes ?? []).flatMap((inc, index) =>
+          inc.kind === "script" && inc.target.kind === "file"
+            ? [{ path, index, inc }]
+            : [],
+        ),
+      );
+      const p = pick(includes, c.a);
+      if (!p) return null;
+      const form = includeForm(p.inc.node, p.inc.target);
+      const file = state.model.file(p.path)?.source as ScriptSourceFile;
+      const lower = c.name.toLowerCase();
+      const rows = form.entries.filter((e) => {
+        const d = p.inc.entries[e.origin ?? -1];
+        return (
+          d !== undefined &&
+          !d.pipeline &&
+          d.declaration !== null &&
+          d.declaration.kind !== "Record" &&
+          d.declaration.kind !== "Enum"
+        );
+      });
+      const used = (name: string) =>
+        referenceEdits(file, name, name).length > 0;
+      const row = pick(rows, c.b);
+      const edited =
+        c.snippet % 2 === 0 && row
+          ? {
+              ...form,
+              entries: form.entries.map((e) =>
+                e === row ? { ...e, alias: `${e.name}_${lower}` } : e,
+              ),
+            }
+          : form.entries.length > 1
+            ? {
+                ...form,
+                entries: form.entries.filter(
+                  (e, i) =>
+                    i !== c.b % form.entries.length ||
+                    used(e.alias === "" ? e.name : e.alias),
+                ),
+              }
+            : null;
+      if (edited === null || JSON.stringify(edited) === JSON.stringify(form))
+        return null;
+      return { kind, path: p.path, index: p.index, form: edited };
+    }
     case "replaceDeclaration": {
       // F-304: a typed process's own text with one random change that keeps it a typed process
       const procs = scripts.flatMap((path) =>
@@ -1043,6 +1098,10 @@ function checkAccepted(
       }
       break;
     }
+    case "updateInclude":
+      // F-323: the include and the uses of a changed alias are all in the file's own text
+      expect(patches.map((p) => p.path)).toEqual([command.path]);
+      break;
     case "renameDeclaration":
       for (const patch of patches) {
         if (patch.kind !== "edit") throw new Error("rename edits only");
@@ -1255,6 +1314,8 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
   updateOutputs: ["createFile"],
   // F-305: a workflow with a factory gives it a chain or a factory to edit
   updateStatement: ["addFactory"],
+  // F-323: a function in a script, included by another, gives an include an entry that can take an alias
+  updateInclude: ["createFunction", "addInclude"],
 };
 
 /**

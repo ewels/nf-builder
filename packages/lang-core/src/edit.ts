@@ -469,6 +469,7 @@ export const EDIT_COMMAND_KINDS = [
   "removeEmit",
   "insertOperator",
   "updateStatement",
+  "updateInclude",
 ] as const satisfies readonly EditCommand["kind"][];
 
 /** Replace `text.slice(start, end)`: UTF-16 offsets into the file as it was before the patch. */
