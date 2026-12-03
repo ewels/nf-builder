@@ -246,6 +246,11 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     },
     "Edit operator chain",
   ],
+  // F-322 UX-45
+  migrateProcess: [
+    { kind: "migrateProcess", path: "main.nf", name: "P", types: [] },
+    "Migrate P to typed",
+  ],
 };
 
 const context = (

@@ -360,6 +360,21 @@ export interface UpdateStatement {
   readonly form: DeclarationForm;
 }
 
+/**
+ * Migrate the legacy process `name` of `path` to typed (F-322, UX-45, LA-14): its `input:` and `output:` lines become typed
+ * ones with the given type of each declared input name, the file gains `nextflow.enable.types = true`, and the readers of
+ * its outputs follow. Refused unless the migration is available (see `migrationBlock` in the engine).
+ */
+export interface MigrateProcess {
+  readonly kind: "migrateProcess";
+  readonly path: string;
+  readonly name: string;
+  readonly types: readonly {
+    readonly name: string;
+    readonly type: string;
+  }[];
+}
+
 /** Create `modules/local/<name>/main.nf` with an agent and include it from `caller` (F-314, LA-12). It adds no call. */
 export interface CreateAgent {
   readonly kind: "createAgent";
@@ -422,7 +437,8 @@ export type EditCommand =
   | RemoveTake
   | RemoveEmit
   | InsertOperator
-  | UpdateStatement;
+  | UpdateStatement
+  | MigrateProcess;
 
 export const EDIT_COMMAND_KINDS = [
   "createProcess",
@@ -458,6 +474,7 @@ export const EDIT_COMMAND_KINDS = [
   "removeEmit",
   "insertOperator",
   "updateStatement",
+  "migrateProcess",
 ] as const satisfies readonly EditCommand["kind"][];
 
 /** Replace `text.slice(start, end)`: UTF-16 offsets into the file as it was before the patch. */

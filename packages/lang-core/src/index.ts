@@ -146,6 +146,7 @@ export {
   type FileText,
   type InsertOperator,
   type MemoryUnitName,
+  type MigrateProcess,
   type MoveFile,
   type OutputDeclRow,
   type ParamRow,

@@ -1403,3 +1403,33 @@ describe("F-305 oracle goldens", () => {
     );
   });
 });
+
+describe("F-322 oracle goldens", () => {
+  const golden = async (expected: string, result: Record<string, string>) => {
+    for (const [path, text] of Object.entries(result))
+      await expect(text).toMatchFileSnapshot(join(cases, expected, path));
+    expect(readTree(join(cases, expected)).map((f) => f.path)).toEqual(
+      Object.keys(result).sort(),
+    );
+  };
+  const migrate = (): EditCommand => ({
+    kind: "migrateProcess",
+    path: "modules/local/legacy_count/main.nf",
+    name: "LEGACY_COUNT",
+    types: [
+      { name: "meta", type: "Map" },
+      { name: "reads", type: "Path" },
+    ],
+  });
+
+  it("F-322 step 2 LA-14: f306-start plus MigrateProcess(LEGACY_COUNT, meta Map, reads Path) equals oracle case f322-migrated byte for byte", async () => {
+    await golden("f322-migrated", await run("f306-start", [migrate]));
+  });
+
+  it("F-322 LA-14: f306-legacy-callers plus the same command equals oracle case f322-legacy-callers-migrated", async () => {
+    await golden(
+      "f322-legacy-callers-migrated",
+      await run("f306-legacy-callers", [migrate]),
+    );
+  });
+});
