@@ -687,6 +687,12 @@ function declaresOnly(
   return declared.length === 1 && declared[0]?.name === name;
 }
 
+/** "record" or "function" for the forms of those; they have no module folder (F-323). */
+const nounOf = (
+  form: DeclarationForm | undefined,
+): "record" | "function" | undefined =>
+  form?.kind === "record" || form?.kind === "function" ? form.kind : undefined;
+
 /** The key of a node after its process was renamed: an unassigned call carries the callee in its key. */
 function nodeAfterRename(
   node: string,
@@ -1218,6 +1224,8 @@ export function createCanvasStore(
       name: string,
       workflow: boolean,
       build: (target: { path: string; name: string }) => Promise<EditCommand[]>,
+      /** A record or a function (F-323): the undo step's noun, and no module folder to move. */
+      noun?: "record" | "function",
     ): Promise<EditOutcome> {
       const mine = session ?? get().session;
       const fail = (
@@ -1241,7 +1249,7 @@ export function createCanvasStore(
           mine,
           `popup-${mine}-${++edits}`,
           commands,
-          `Edit ${workflow ? "workflow" : "process"} ${name}`,
+          `Edit ${noun ?? (workflow ? "workflow" : "process")} ${name}`,
         );
         if (!outcome.ok)
           return fail(
@@ -2302,6 +2310,7 @@ export function createCanvasStore(
             (content) => nodeAfterStatementEdit(request.node, form, content),
           );
         const workflow = form.kind === "workflow";
+        const noun = nounOf(form);
         return applyDeclarationGroup(
           session,
           request,
@@ -2323,11 +2332,15 @@ export function createCanvasStore(
                 name: target.name,
                 newName: formName(form),
               });
-              const move = await moveParts(target, formName(form), workflow);
+              const move =
+                noun === undefined
+                  ? await moveParts(target, formName(form), workflow)
+                  : null;
               if (move) commands.push(move);
             }
             return commands;
           },
+          noun,
         );
       },
 
@@ -2345,6 +2358,7 @@ export function createCanvasStore(
                 : nodeAfterStatementEdit(request.node, request.form, content),
           );
         const workflow = request.workflow === true;
+        const noun = nounOf(request.form);
         // the name the declaration ends with: a rename made in Configure after the code was edited comes last
         const last = request.newName ?? name;
         return applyDeclarationGroup(
@@ -2368,12 +2382,13 @@ export function createCanvasStore(
               text,
             });
             if (last !== name) commands.push(rename(name, last));
-            if (last !== target.name) {
+            if (last !== target.name && noun === undefined) {
               const move = await moveParts(target, last, workflow);
               if (move) commands.push(move);
             }
             return commands;
           },
+          noun,
         );
       },
 

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { canvasStore, useWorkspace } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
 import { editorLanguageOf, LANGUAGE_NAMES } from "../files/file-kinds";
+import { openPopup } from "../popup/popup-store";
 import { useReadOnly } from "../read-only/read-only-store";
 
 type OutlineState =
@@ -51,12 +52,15 @@ export function FileDetailsView({
   language,
   outline,
   onReveal,
+  onEdit,
   readOnly = false,
 }: {
   readonly path: string;
   readonly language: string;
   readonly outline: OutlineState | null;
   readonly onReveal?: (item: OutlineItem) => void;
+  /** Opens the popup at the item's form address (F-323); rows with no address have no Edit button. */
+  readonly onEdit?: (item: OutlineItem, opener: HTMLElement) => void;
   /** Nothing reveals code while read-only (ADR 0056), so the rows are plain text. */
   readonly readOnly?: boolean;
 }): JSX.Element {
@@ -79,7 +83,10 @@ export function FileDetailsView({
           ) : (
             <ul className="details-list">
               {outline.items.map((item) => (
-                <li key={`${item.range.start}:${item.kind}:${item.name}`}>
+                <li
+                  key={`${item.range.start}:${item.kind}:${item.name}`}
+                  className="details-outline-item"
+                >
                   {readOnly ? (
                     <div className="details-outline-row">{row(item)}</div>
                   ) : (
@@ -89,6 +96,17 @@ export function FileDetailsView({
                       onClick={() => onReveal?.(item)}
                     >
                       {row(item)}
+                    </button>
+                  )}
+                  {readOnly || item.at === null ? null : (
+                    <button
+                      type="button"
+                      className="details-outline-edit"
+                      data-action="edit-declaration"
+                      aria-label={`Edit ${KIND_WORDS[item.kind]} ${item.name}`}
+                      onClick={(event) => onEdit?.(item, event.currentTarget)}
+                    >
+                      Edit
                     </button>
                   )}
                 </li>
@@ -147,6 +165,9 @@ export function FileDetails({ path }: { readonly path: string }): JSX.Element {
       outline={outline}
       readOnly={readOnly}
       onReveal={(item) => canvasStore.getState().revealCode(path, item.range)}
+      onEdit={(item, opener) => {
+        if (item.at !== null) void openPopup({ at: item.at, opener });
+      }}
     />
   );
 }

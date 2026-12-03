@@ -129,19 +129,18 @@ export function updateInclude(
   } else if (target.kind === "file")
     declared = declarationsOf(state, target.path, []);
   // a plugin's entries can't be checked against anything
-  const plugin = target.kind === "plugin";
-  if (plugin && wanted.entries.length > 0)
-    wanted.entries.forEach((row, i) => {
-      if (!unchanged(row, node.entries[row.origin ?? -1]))
-        problems.push(
-          problem(
-            "entries",
-            i,
-            "name",
-            "A plugin's entries can't be checked here. Edit them in the Code tab.",
-          ),
-        );
-    });
+  if (
+    target.kind === "plugin" &&
+    JSON.stringify(wanted.entries) !== JSON.stringify(original.entries)
+  )
+    problems.push(
+      problem(
+        "entries",
+        null,
+        null,
+        "A plugin's entries can't be changed here. Edit them in the Code tab.",
+      ),
+    );
 
   if (wanted.entries.length === 0)
     problems.push(

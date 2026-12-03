@@ -1,3 +1,4 @@
+import type { OutlineItem } from "@nf-builder/engine";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { FileDetailsView, isScriptPath } from "../src/details/file-details";
@@ -57,6 +58,44 @@ describe("F-605 file details", () => {
     expect(html).toContain("enum");
     expect(html).toContain("Kind");
     expect(html).toContain("line 3");
+  });
+
+  it("F-323 FI-31: record, function and include rows have an Edit button that opens the popup at their address; read-only renders none", () => {
+    const at = (name: string) =>
+      ({ kind: "declaration", path: "lib/samples.nf", name }) as const;
+    const items: OutlineItem[] = [
+      { ...item("record" as never, "Sample", 8), at: at("Sample") },
+      { ...item("function" as never, "greet", 13), at: at("greet") },
+      {
+        ...item("include" as never, "a", 1),
+        at: { kind: "include", path: "lib/samples.nf", index: 0 },
+      },
+      item("enum" as never, "Kind", 3),
+    ];
+    const html = renderToStaticMarkup(
+      <FileDetailsView
+        path="lib/samples.nf"
+        language="Nextflow"
+        outline={{ status: "ready", items }}
+      />,
+    );
+    const edits = [
+      ...html.matchAll(/<button[^>]*data-action="edit-declaration"[^>]*>/g),
+    ].map((m) => /aria-label="([^"]*)"/.exec(m[0])?.[1]);
+    expect(edits).toEqual([
+      "Edit record Sample",
+      "Edit function greet",
+      "Edit include a",
+    ]);
+    const readOnly = renderToStaticMarkup(
+      <FileDetailsView
+        path="lib/samples.nf"
+        language="Nextflow"
+        readOnly
+        outline={{ status: "ready", items }}
+      />,
+    );
+    expect(readOnly).not.toContain("edit-declaration");
   });
 
   it("F-605 FI-31 AR-01: only a lower-case .nf is a script", () => {

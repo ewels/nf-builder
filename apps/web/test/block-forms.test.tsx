@@ -4,8 +4,11 @@ import type {
   DeclarationForm,
   FactoryForm,
   FormChoices,
+  FunctionForm,
+  IncludeForm,
   OutputsForm,
   ParamsForm,
+  RecordForm,
 } from "@nf-builder/engine";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -234,5 +237,112 @@ describe("F-305 factory form", () => {
     });
     click(button("Remove argument checkIfExists"));
     expect((result(2) as FactoryForm).args).toHaveLength(1);
+  });
+});
+
+const record: RecordForm = {
+  kind: "record",
+  name: "Sample",
+  fields: [
+    { origin: 0, name: "id", type: "String" },
+    { origin: 1, name: "kind", type: "Kind" },
+  ],
+};
+
+describe("F-323 record form", () => {
+  it("F-323 UX-41: the record form adds, renames and retypes fields and shows the field-read note", () => {
+    const result = render(record);
+    expect(field("name")?.value).toBe("Sample");
+    expect(field("fields.0.name")?.value).toBe("id");
+    expect(field("fields.1.type")?.value).toBe("Kind");
+    expect(host.textContent).toContain(
+      "Renaming a field doesn't change the code that reads it.",
+    );
+    type(field("fields.0.name") as HTMLInputElement, "name");
+    expect((result(0) as RecordForm).fields[0]?.name).toBe("name");
+    type(field("fields.1.type") as HTMLInputElement, "Kind?");
+    expect((result(1) as RecordForm).fields[1]?.type).toBe("Kind?");
+    click(button("Add field"));
+    expect((result(2) as RecordForm).fields).toHaveLength(3);
+    click(button("Remove field kind"));
+    expect((result(3) as RecordForm).fields.map((f) => f.name)).toEqual(["id"]);
+    type(field("name") as HTMLInputElement, "Sample2");
+    expect((result(4) as RecordForm).name).toBe("Sample2");
+  });
+});
+
+const fn: FunctionForm = {
+  kind: "function",
+  name: "greet",
+  params: [
+    { origin: 0, kind: "named", name: "name", type: "String" },
+    { origin: 1, kind: "code", text: "def times = 2" },
+  ],
+  returnType: "String",
+  legacyReturn: false,
+  body: "return name",
+};
+
+describe("F-323 function form", () => {
+  it("F-323 UX-41: the function form edits params, return type and body; code rows are read-only", () => {
+    const result = render(fn);
+    expect(field("parameters.0.name")?.value).toBe("name");
+    expect(field("parameters.0.type")?.value).toBe("String");
+    expect(field("parameters.1.name")).toBeNull();
+    expect(host.textContent).toContain("def times = 2");
+    expect(host.textContent).toContain("Kept as written");
+    expect(field("returnType")?.value).toBe("String");
+    expect(field("body")?.value).toBe("return name");
+    type(field("parameters.0.type") as HTMLInputElement, "String?");
+    expect((result(0) as FunctionForm).params[0]).toMatchObject({
+      type: "String?",
+    });
+    type(field("returnType") as HTMLInputElement, "Integer");
+    expect((result(1) as FunctionForm).returnType).toBe("Integer");
+    type(field("body") as unknown as HTMLTextAreaElement, "return 1");
+    expect((result(2) as FunctionForm).body).toBe("return 1");
+    click(button("Add parameter"));
+    expect((result(3) as FunctionForm).params).toHaveLength(3);
+    click(button("Remove parameter name"));
+    expect((result(4) as FunctionForm).params).toHaveLength(1);
+    // a legacy return type is shown, not edited
+    render({ ...fn, legacyReturn: true, returnType: "String" });
+    expect(field("returnType")).toBeNull();
+    expect(host.textContent).toContain("Written before the name");
+  });
+});
+
+const include: IncludeForm = {
+  kind: "include",
+  source: "./lib/x.nf",
+  sourceReadOnly: false,
+  entries: [
+    { origin: 0, name: "greet", alias: "" },
+    { origin: 1, name: "shout", alias: "loud" },
+  ],
+};
+
+describe("F-323 include form", () => {
+  it("F-323 UX-41: the include form edits aliases and entries; a read-only source is disabled", () => {
+    const result = render(include);
+    expect(field("source")?.value).toBe("./lib/x.nf");
+    expect(field("source")?.matches(":disabled")).toBe(false);
+    expect(field("entries.1.alias")?.value).toBe("loud");
+    type(field("entries.0.alias") as HTMLInputElement, "hello");
+    expect((result(0) as IncludeForm).entries[0]?.alias).toBe("hello");
+    type(field("entries.1.name") as HTMLInputElement, "yell");
+    expect((result(1) as IncludeForm).entries[1]?.name).toBe("yell");
+    click(button("Add entry"));
+    expect((result(2) as IncludeForm).entries).toHaveLength(3);
+    click(button("Remove entry greet"));
+    expect((result(3) as IncludeForm).entries.map((e) => e.name)).toEqual([
+      "shout",
+    ]);
+    render({ ...include, source: "nf-core/fastqc", sourceReadOnly: true });
+    expect(field("source")?.matches(":disabled")).toBe(true);
+    expect(host.textContent).toContain("registry module");
+    render({ ...include, source: "plugin/nf-x", sourceReadOnly: true });
+    expect(field("entries.0.alias")?.matches(":disabled")).toBe(true);
+    expect(button("Add entry")).toBeUndefined();
   });
 });
