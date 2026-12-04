@@ -32,7 +32,7 @@ export type ProjectSource =
       readonly sha256?: string;
     };
 
-/** A project record as stored in IndexedDB (schema v1). `source` is optional and additive: no version bump (F-401). Times are milliseconds since the epoch. */
+/** A project record as stored in IndexedDB (schema v2). `source` is optional and additive: no version bump (F-401). Times are milliseconds since the epoch. */
 export interface ProjectMeta {
   readonly id: string;
   readonly name: string;
@@ -120,11 +120,25 @@ export interface ImportedProject {
   }[];
 }
 
-/** One file write: a `null` text deletes the file. */
+/** A stored file (schema v2, ADR 0089): text, or the bytes of a binary file. */
+export type StoredFile =
+  | {
+      readonly path: string;
+      readonly text: string;
+      readonly bytes?: undefined;
+    }
+  | {
+      readonly path: string;
+      readonly text?: undefined;
+      readonly bytes: Uint8Array;
+    };
+
+/** One file write: a `null` text without `bytes` deletes the file; `bytes` writes a binary file (ADR 0089). */
 export interface FileChange {
   readonly projectId: string;
   readonly path: string;
   readonly text: string | null;
+  readonly bytes?: Uint8Array;
 }
 
 export interface SaveState {

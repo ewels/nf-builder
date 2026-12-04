@@ -12,7 +12,11 @@ import { IDBFactory } from "fake-indexeddb";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { Timer } from "../src/workspace/autosave";
-import { openProjectDb, type ProjectDb } from "../src/workspace/project-db";
+import {
+  DB_VERSION,
+  openProjectDb,
+  type ProjectDb,
+} from "../src/workspace/project-db";
 import type { WorkspaceStatus } from "../src/workspace/types";
 import { createWorkspace, randomId } from "../src/workspace/workspace";
 
@@ -800,7 +804,7 @@ workflow OTHER {
     const seen: WorkspaceStatus[] = [];
     await workspace.watch((s) => seen.push(s));
     await new Promise<void>((resolve, reject) => {
-      const request = factory.open("nf-builder", 2);
+      const request = factory.open("nf-builder", DB_VERSION + 1);
       request.onupgradeneeded = () => undefined;
       request.onerror = () => reject(request.error);
       request.onsuccess = () => {

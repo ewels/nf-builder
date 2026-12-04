@@ -411,7 +411,12 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
         });
         try {
           const summary = await engine.open(
-            { version: stored.project.languageVersion, files: stored.files },
+            {
+              version: stored.project.languageVersion,
+              files: stored.files.filter(
+                (f): f is ProjectFile => f.text !== undefined,
+              ),
+            },
             (progress) =>
               push({ opening: { project: stored.project, progress } }),
           );
