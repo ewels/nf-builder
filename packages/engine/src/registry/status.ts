@@ -35,6 +35,8 @@ export interface RegistryStatus {
   readonly update: string | null;
   /** The folder has a `.module-info`. */
   readonly tracked: boolean;
+  /** The registry folder this one is nested in, when it is a required module of another: it can't be copied alone. */
+  readonly nestedIn: string | null;
   readonly upstream: string;
   readonly snapshot: SnapshotState;
 }
@@ -114,6 +116,7 @@ export function registryStatus(
     modified: tracked && info.current !== info.recorded,
     update: newest !== null && tracked && !known ? newest : null,
     tracked,
+    nestedIn: info.nestedIn,
     upstream: upstreamUrl(info.module, version ?? undefined),
     snapshot,
   };

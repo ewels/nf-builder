@@ -275,6 +275,7 @@ export {
   problemSections,
   problemsView,
   problemTarget,
+  registryFolderOf,
 } from "./problems";
 export { projectionCoverage } from "./projection/coverage";
 export type {
@@ -296,7 +297,11 @@ export type {
   RegistryStatus,
   SnapshotState,
 } from "./registry/status";
-export { registryStatus, upstreamUrl } from "./registry/status";
+export {
+  localCopyFolder,
+  registryStatus,
+  upstreamUrl,
+} from "./registry/status";
 export {
   legacyShare,
   type ParseFailure,

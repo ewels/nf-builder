@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyPatches } from "../../src/edit/patches";
 import { registryFoldersOf } from "../../src/files/registry";
+import { carryHints } from "../../src/layout";
 import { accepted, commit, refused, stateFor, texts } from "./helpers";
 import { bundleOf } from "./registry-bundles";
 
@@ -211,5 +212,15 @@ describe("makeLocalCopy", () => {
     ]);
     commit(state, accepted(state, copy("modules/nf-core/odd")));
     expect(texts(state)["modules/local/odd/main.nf"]).toBe(broken);
+  });
+
+  it("F-506 F-207: the layout carry and the tabs see the copy as a folder move, with the clash-free target", async () => {
+    const state = await withFastqc({
+      "modules/local/fastqc/main.nf": "// taken\n",
+    });
+    expect(carryHints(copy("modules/nf-core/fastqc"), state)).toEqual({
+      moves: [{ from: "modules/nf-core/fastqc", to: "modules/local/fastqc_2" }],
+    });
+    expect(carryHints(copy("modules/local/nope"), state)).toEqual({});
   });
 });

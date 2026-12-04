@@ -8,6 +8,7 @@ export {
   problemKey,
   problemSections,
   problemsView,
+  registryFolderOf,
   registryModuleOf,
 } from "./sections";
 export { nodeAtRange, problemTarget } from "./target";

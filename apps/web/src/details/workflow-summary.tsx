@@ -1,5 +1,6 @@
 import type {
   Diagnostic,
+  RegistryStatus,
   SummaryCoverage,
   SummaryPort,
   WorkflowSummary,
@@ -8,6 +9,7 @@ import type { JSX } from "react";
 import { useState } from "react";
 import { plural } from "../import/import-summary";
 import { PortForm } from "./port-form";
+import { versionText } from "./registry-details";
 
 function Ports({
   title,
@@ -90,6 +92,39 @@ function coverageText(c: SummaryCoverage): string {
   return `${c.modelled} of ${c.statements} statements (${c.percent}%)`;
 }
 
+const statusOf = (
+  all: ReadonlyMap<string, RegistryStatus> | "loading" | undefined,
+  path: string,
+): RegistryStatus | "loading" | null =>
+  all === undefined
+    ? null
+    : all === "loading"
+      ? "loading"
+      : (all.get(path) ?? null);
+
+/** A registry row's release, with the local edits and the newer release when there are any (F-506, UX-32). */
+function ModuleStatus({
+  status,
+}: {
+  readonly status: RegistryStatus | "loading" | null;
+}): JSX.Element | null {
+  if (status === null || status === "loading") return null;
+  return (
+    <>
+      {" "}
+      <span className="details-note" data-registry-status={status.module}>
+        {[
+          versionText(status),
+          status.modified ? "Modified locally" : null,
+          status.update ? `Update available: ${status.update}` : null,
+        ]
+          .filter((part) => part !== null)
+          .join(" · ")}
+      </span>
+    </>
+  );
+}
+
 /** The open workflow when nothing is selected (UX-31): take, emit, calls and registry modules. */
 export function WorkflowSummaryView({
   summary,
@@ -101,8 +136,11 @@ export function WorkflowSummaryView({
   pasteNodes = null,
   onPaste,
   onEditWorkflow,
+  moduleStatus,
 }: {
   readonly summary: WorkflowSummary;
+  /** The registry rows' status by folder: "loading" while it is worked out, left out when there is none (F-506, UX-31). */
+  readonly moduleStatus?: ReadonlyMap<string, RegistryStatus> | "loading";
   /** Opens the workflow's Configure popup; left out read-only and for the entry workflow, which has its own forms (F-316, UX-51). */
   readonly onEditWorkflow?: () => void;
   /** The nodes on the clipboard, or null when it is empty: the summary then offers to paste them (F-310). */
@@ -247,6 +285,7 @@ export function WorkflowSummaryView({
               <li key={m.module}>
                 <span className="details-port-name">{m.module}</span>{" "}
                 <span className="details-type">{m.calls.join(", ")}</span>
+                <ModuleStatus status={statusOf(moduleStatus, m.path)} />
               </li>
             ))}
           </ul>

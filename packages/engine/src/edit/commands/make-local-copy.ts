@@ -7,10 +7,11 @@ import type { EditState } from "../apply";
 import { EditRefusal } from "../refusal";
 import { movePatches } from "./move-file";
 
-export function makeLocalCopy(
+/** Where the copy of `command.folder` goes, or throws the refusal the command would give. */
+function target(
   state: EditState,
   command: MakeLocalCopy,
-): TextPatch[] {
+): { from: string; to: string } {
   const { model } = state;
   const registry = registryFoldersOf(model);
   const folder = registry.find((f) => f.path === command.folder);
@@ -29,10 +30,25 @@ export function makeLocalCopy(
       `${folder.module} is part of ${outer.module}. Make a local copy of ${outer.module} first.`,
       folder.path,
     );
-  return movePatches(
-    state,
-    folder.path,
-    localCopyFolder(folder, model.tree),
-    true,
-  );
+  return { from: folder.path, to: localCopyFolder(folder, model.tree) };
+}
+
+/** The folder move a `makeLocalCopy` makes, for the layout carry and the tabs (F-506); null when it would be refused. */
+export function localCopyMove(
+  state: EditState,
+  command: MakeLocalCopy,
+): { from: string; to: string } | null {
+  try {
+    return target(state, command);
+  } catch {
+    return null;
+  }
+}
+
+export function makeLocalCopy(
+  state: EditState,
+  command: MakeLocalCopy,
+): TextPatch[] {
+  const { from, to } = target(state, command);
+  return movePatches(state, from, to, true);
 }

@@ -1,6 +1,11 @@
 // What can be done on the canvas, in one list (F-319, UX-26, UX-70): the context menu shows it, and the keys and the
 // details header call the same handlers. Pure: what the canvas knows is passed in.
-import { copyReason, type GraphNode, popupTarget } from "@nf-builder/engine";
+import {
+  copyReason,
+  type GraphNode,
+  popupTarget,
+  type RegistryFolder,
+} from "@nf-builder/engine";
 import type { MenuAction } from "../ui/context-menu";
 
 export type ActionTarget =
@@ -45,10 +50,28 @@ export interface CanvasActionState {
   readonly run: CanvasActionHandlers;
 }
 
-/** Why Edit and Code can't open the popup for this node, or null when they can (UX-32, F-303). */
-export function editReason(node: GraphNode): string | null {
+/** The file a popup target edits. */
+function editedPath(
+  at: Extract<ReturnType<typeof popupTarget>, { at: unknown }>["at"],
+): string {
+  return at.kind === "statement" ? at.target.path : at.path;
+}
+
+/**
+ * Why Edit and Code can't open the popup for this node, or null when they can (UX-32, F-303). `registry` is the
+ * project's registry folders: what lies inside one is read-only until it is copied (FI-22, F-506).
+ */
+export function editReason(
+  node: GraphNode,
+  registry: readonly RegistryFolder[] = [],
+): string | null {
   const target = popupTarget(node);
-  return target.kind === "unavailable" ? target.reason : null;
+  if (target.kind === "unavailable") return target.reason;
+  const path = editedPath(target.at);
+  const folder = registry.find((f) => path.startsWith(`${f.path}/`));
+  return folder === undefined
+    ? null
+    : `${folder.module} is a registry module, so it is read-only. Make a local copy to edit it.`;
 }
 
 /** What the menu needs to know about `node`; `opens` is whether it is a workflow call with a tab of its own. */
@@ -56,10 +79,11 @@ export function nodeFacts(
   node: GraphNode,
   opens: boolean,
   expanded = false,
+  registry: readonly RegistryFolder[] = [],
 ): NodeFacts {
   return {
     opens,
-    editReason: editReason(node),
+    editReason: editReason(node, registry),
     copyReason: copyReason(node),
     chain: node.kind === "chain" ? (expanded ? "expanded" : "collapsed") : null,
   };

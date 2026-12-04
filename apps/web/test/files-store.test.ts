@@ -517,3 +517,64 @@ describe("F-313 files store rename, move and remove", () => {
     expect(toasts().at(-1)?.text).toBe("Already changed.");
   });
 });
+
+describe("F-506 files store make local copy", () => {
+  const registry = [
+    { path: "modules/nf-core/fastqc", module: "nf-core/fastqc" },
+  ] as never;
+  const list = [
+    file("main.nf"),
+    file("modules/nf-core/fastqc/main.nf"),
+    file("modules/nf-core/fastqc/meta.yml"),
+  ];
+  const ready = async (readOnly = false) => {
+    clearToasts();
+    const t = setup(readOnly);
+    t.files.getState().setVisible(true);
+    await t.show();
+    await tick();
+    await t.reply(list, registry);
+    return t;
+  };
+
+  it("F-506 step 2: makeLocalCopy sends one command, reveals the copy, and says where it went, with Undo", async () => {
+    const t = await ready();
+    t.setOutcome(() => ({
+      ok: true,
+      revision: 2,
+      workflows: [entry],
+      files: [],
+      history: EMPTY_HISTORY,
+    }));
+    const at = { folder: "", session: t.canvas.getState().session };
+    expect(
+      await t.files.getState().makeLocalCopy("modules/nf-core/fastqc", at),
+    ).toBeNull();
+    expect(t.calls).toEqual([
+      '{"kind":"makeLocalCopy","folder":"modules/nf-core/fastqc"} null',
+    ]);
+    expect(t.files.getState().selected).toBe("modules/local/fastqc");
+    const toast = toastStore.getState().toasts.at(-1);
+    expect(toast?.text).toBe(
+      "Made a local copy of nf-core/fastqc in modules/local/fastqc.",
+    );
+    expect(toast?.action?.label).toBe("Undo");
+  });
+
+  it("F-506 FI-22: a refusal returns its message", async () => {
+    const t = await ready();
+    const at = { folder: "", session: t.canvas.getState().session };
+    expect(
+      await t.files.getState().makeLocalCopy("modules/nf-core/fastqc", at),
+    ).toBe("No.");
+  });
+
+  it("F-506 F-703: refused in read-only with no engine call", async () => {
+    const t = await ready(true);
+    const at = { folder: "", session: t.canvas.getState().session };
+    expect(
+      await t.files.getState().makeLocalCopy("modules/nf-core/fastqc", at),
+    ).toBe("Editing needs a larger screen or a wider window.");
+    expect(t.calls).toEqual([]);
+  });
+});

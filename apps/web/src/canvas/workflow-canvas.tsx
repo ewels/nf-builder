@@ -47,6 +47,7 @@ import {
   hasPaletteDrag,
   readPaletteDrag,
 } from "../palette/palette-drag";
+import { useProblems } from "../problems/problems-store";
 import { ContextMenu } from "../ui/context-menu";
 import { Tooltip } from "../ui/tooltip";
 import {
@@ -255,6 +256,7 @@ function CanvasInner({
   onDelete,
   onPaste,
 }: WorkflowCanvasProps): JSX.Element {
+  const registry = useProblems((s) => s.registry);
   const view = useMemo(
     () => canvasView(projection, { portLabels, expanded }),
     [projection, portLabels, expanded],
@@ -768,6 +770,7 @@ function CanvasInner({
                   node,
                   view.nodes.find((n) => n.id === id)?.opens === true,
                   view.nodes.find((n) => n.id === id)?.expanded === true,
+                  registry,
                 );
           },
           run: {

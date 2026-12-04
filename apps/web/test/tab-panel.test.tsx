@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { fileTabFor } from "../src/canvas/canvas-store";
+import { ReadOnlyCodeNote, readOnlyText } from "../src/code/code-pane";
 import { TabStripView } from "../src/shell/tab-strip";
 import {
   PanelLayout,
@@ -132,5 +133,44 @@ describe("F-208 tab panel", () => {
     expect(markup).toContain(READ_ONLY_FILE_NOTE);
     expect(markup).not.toContain("code-pane");
     expect(markup).not.toContain("workflow-canvas");
+  });
+});
+
+describe("F-506 registry read-only note", () => {
+  const folder = { path: "modules/nf-core/fastqc", module: "nf-core/fastqc" };
+
+  it("F-506 FI-22: a registry file is read-only with the reason and the Make local copy button", () => {
+    expect(readOnlyText("registry", folder)).toBe(
+      "Read-only: registry module nf-core/fastqc. Make a local copy to edit it.",
+    );
+    expect(readOnlyText("managed", null)).toBe(
+      "Read-only: nf-builder keeps .nf-builder/ up to date itself.",
+    );
+    const note = renderToStaticMarkup(
+      <ReadOnlyCodeNote
+        reason="registry"
+        folder={folder}
+        onLocalCopy={() => undefined}
+      />,
+    );
+    expect(note).toContain("Read-only: registry module nf-core/fastqc.");
+    expect(note).toContain("Make local copy");
+    const bare = renderToStaticMarkup(
+      <ReadOnlyCodeNote reason="registry" folder={folder} />,
+    );
+    expect(bare).not.toContain("Make local copy");
+    const managed = renderToStaticMarkup(
+      <ReadOnlyCodeNote
+        reason="managed"
+        folder={null}
+        onLocalCopy={() => undefined}
+      />,
+    );
+    expect(managed).not.toContain("Make local copy");
+  });
+
+  it("F-506 FI-22: a tab keeps only the managed reason statically; the registry reason is worked out from the folders", () => {
+    expect(fileTabFor("modules/nf-core/fastqc/main.nf").readOnly).toBeNull();
+    expect(fileTabFor(".nf-builder/layout.json").readOnly).toBe("managed");
   });
 });

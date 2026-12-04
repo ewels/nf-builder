@@ -602,7 +602,7 @@ export function createEngineService(
       result.files.map((f) => f.path),
     );
     startedChanging();
-    const hints = carryHints(command);
+    const hints = carryHints(command, open.state);
     open.history.record(
       {
         patches: result.patches,
