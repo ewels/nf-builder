@@ -24,7 +24,7 @@ afterEach(() => {
 
 async function render(languages: () => Promise<void>, create: () => unknown) {
   vi.doMock("../src/code/languages", () => ({
-    NEXTFLOW_THEME: "t",
+    currentCodeTheme: () => "t",
     registerLanguage: languages,
   }));
   vi.doMock("../src/code/monaco", () => ({

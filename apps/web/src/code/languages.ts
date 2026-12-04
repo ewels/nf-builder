@@ -1,20 +1,31 @@
 // The editor languages for Monaco (F-208, F-605, ADR 0003, ADR 0048): their ids, the Nextflow editing rules and Shiki
 // highlighting. Only the lazy editor imports this. The JavaScript regex engine means no WASM and no 'wasm-unsafe-eval'
-// (QA-30); the Nextflow grammar is the MIT nextflow-io/vscode-language-nextflow one and the theme is github-light, whose
-// comments reach 4.8:1 on white (QA-13). The other grammars load in one lazy chunk on the first file that needs one.
+// (QA-30); the Nextflow grammar is the MIT nextflow-io/vscode-language-nextflow one. The two themes are built from the
+// design tokens (code-theme.ts, F-706) and follow the page theme. The other grammars load in one lazy chunk on the first
+// file that needs one.
 import { shikiToMonaco } from "@shikijs/monaco";
 import { createHighlighterCore, type HighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import nextflow from "shiki/langs/nextflow.mjs";
-import githubLight from "shiki/themes/github-light.mjs";
 import { getEngine } from "../engine/engine-client";
 import type { EditorLanguage } from "../files/file-kinds";
+import { themeStore } from "../theme/theme-store";
+import { CODE_THEME_NAMES, codeTheme, readCodeTokens } from "./code-theme";
 import { registerNextflowHover } from "./hover";
 import { monaco, NEXTFLOW_LANGUAGE_ID } from "./monaco";
 
-export const NEXTFLOW_THEME = "github-light";
+/** The Monaco theme for the page theme in force now. */
+export function currentCodeTheme(): string {
+  return CODE_THEME_NAMES[themeStore.getState().resolved];
+}
 
 type MonacoForShiki = Parameters<typeof shikiToMonaco>[1];
+
+/** shikiToMonaco ends by selecting the first loaded theme, so the page's theme is selected again after every call. */
+function bindHighlighting(highlighter: HighlighterCore): void {
+  shikiToMonaco(highlighter, monaco as unknown as MonacoForShiki);
+  monaco.editor.setTheme(currentCodeTheme());
+}
 
 let base: Promise<HighlighterCore | undefined> | undefined;
 let extra: Promise<void> | undefined;
@@ -28,10 +39,13 @@ function baseHighlighter(): Promise<HighlighterCore | undefined> {
     try {
       const highlighter = await createHighlighterCore({
         langs: [nextflow],
-        themes: [githubLight],
+        themes: [
+          codeTheme("light", readCodeTokens("light")),
+          codeTheme("dark", readCodeTokens("dark")),
+        ],
         engine: createJavaScriptRegexEngine(),
       });
-      shikiToMonaco(highlighter, monaco as unknown as MonacoForShiki);
+      bindHighlighting(highlighter);
       return highlighter;
     } catch {
       base = undefined;
@@ -58,7 +72,7 @@ export async function registerLanguage(id: EditorLanguage): Promise<void> {
       );
       for (const { id: languageId } of EXTRA_GRAMMARS)
         monaco.languages.register({ id: languageId });
-      shikiToMonaco(highlighter, monaco as unknown as MonacoForShiki);
+      bindHighlighting(highlighter);
     } catch {
       extra = undefined;
     }
@@ -94,6 +108,15 @@ function registerNextflowLanguage(): void {
       { open: '"', close: '"' },
     ],
   });
+  // the editors follow the page theme, and measure the code font again once the web fonts have loaded
+  themeStore.subscribe((state, previous) => {
+    if (state.resolved !== previous.resolved)
+      monaco.editor.setTheme(currentCodeTheme());
+  });
+  if (typeof document !== "undefined")
+    document.fonts?.addEventListener("loadingdone", () =>
+      monaco.editor.remeasureFonts(),
+    );
   // hover help for every Nextflow model, the popup's and the Code view's (F-317, UX-43)
   registerNextflowHover(getEngine);
 }

@@ -6,6 +6,11 @@ const shikiToMonaco = vi.fn();
 const register = vi.fn();
 const createModel = vi.fn(() => ({}));
 
+vi.mock("../src/code/code-theme", () => ({
+  CODE_THEME_NAMES: { light: "nf-builder-light", dark: "nf-builder-dark" },
+  codeTheme: () => ({}),
+  readCodeTokens: () => ({}),
+}));
 vi.mock("../src/code/monaco", () => ({
   NEXTFLOW_LANGUAGE_ID: "nextflow",
   monaco: {
@@ -14,7 +19,7 @@ vi.mock("../src/code/monaco", () => ({
       setLanguageConfiguration: vi.fn(),
       registerHoverProvider: vi.fn(),
     },
-    editor: { createModel },
+    editor: { createModel, setTheme: vi.fn(), remeasureFonts: vi.fn() },
     Uri: { from: (parts: unknown) => parts },
   },
 }));
@@ -29,7 +34,6 @@ vi.mock("shiki/engine/javascript", () => ({
   createJavaScriptRegexEngine: () => ({}),
 }));
 vi.mock("shiki/langs/nextflow.mjs", () => ({ default: {} }));
-vi.mock("shiki/themes/github-light.mjs", () => ({ default: {} }));
 vi.mock("@shikijs/monaco", () => ({ shikiToMonaco }));
 
 async function fresh() {

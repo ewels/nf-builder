@@ -272,17 +272,18 @@ test("F-208 UX-27 ADR-0003: Nextflow highlighting gives a keyword and an identif
   page,
 }) => {
   await openSplit(page);
-  const tokenClass = async (text: string) =>
+  // the design's code theme gives identifiers the default colour, so Monaco merges one with the text around it
+  const tokenClass = async (text: RegExp) =>
     page
       .locator(".monaco-editor .view-line span[class^='mtk']")
-      .filter({ hasText: new RegExp(`^${text}$`) })
+      .filter({ hasText: text })
       .first()
       .getAttribute("class");
   await expect(
     page.locator(".monaco-editor .view-line span[class^='mtk']").first(),
   ).toBeVisible();
-  const keyword = await tokenClass("process");
-  const identifier = await tokenClass("name");
+  const keyword = await tokenClass(/^process$/);
+  const identifier = await tokenClass(/\bname:/);
   expect(keyword).not.toBeNull();
   expect(identifier).not.toBeNull();
   expect(keyword).not.toBe(identifier);
