@@ -40,6 +40,7 @@ const switcher = (over: Partial<Parameters<typeof ProjectSwitcher>[0]> = {}) =>
       onRename={noop}
       onDelete={noop}
       onExportAll={noop}
+      onAddDocs={noop}
       {...over}
     />,
   );

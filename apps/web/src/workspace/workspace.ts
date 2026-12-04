@@ -295,6 +295,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     schemaView: (path) => engine.schemaView(path),
     moduleSpecView: (path) => engine.moduleSpecView(path),
     moduleSpecUpdatePreview: (path) => engine.moduleSpecUpdatePreview(path),
+    docsPublishingPreview: () => engine.docsPublishingPreview(),
     configSchema: (version) => engine.configSchema(version),
     plugins: () => engine.plugins(),
     setPluginScopes: (scopes) => engine.setPluginScopes(scopes),
@@ -410,6 +411,8 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
           throw new Error(
             "An import can't be combined with a template or files.",
           );
+        if (input.import !== undefined && input.publishDocs === true)
+          throw new Error("Publish docs can't be combined with an import.");
         let files = input.files;
         let source: ProjectSource | undefined;
         if (input.import !== undefined) {
@@ -424,7 +427,12 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
           files = chosen.files;
           source = chosen.source;
         } else if (input.template !== undefined)
-          files = await templateFiles(input.languageVersion, input.template);
+          files = await templateFiles(
+            input.languageVersion,
+            input.template,
+            undefined,
+            { publishDocs: input.publishDocs === true },
+          );
         const time = now();
         const meta: ProjectMeta = {
           id: newId(),

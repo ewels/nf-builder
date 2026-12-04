@@ -97,5 +97,22 @@
         }
       ]
     }
-  ]
+  ],
+  "docsPublishing": {
+    "files": [
+      {
+        "path": ".github/workflows/docs.yml",
+        "text": "name: Docs\n\non:\n  push:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: pages\n  cancel-in-progress: false\n\njobs:\n  build:\n    name: Build the docs site\n    if: github.ref_name == github.event.repository.default_branch\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0\n        with:\n          distribution: temurin\n          java-version: \"17\"\n      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2\n      - name: Download the Nextflow language server\n        run: |\n          curl -fsSL -o \"$RUNNER_TEMP/language-server-all.jar\" https://github.com/nextflow-io/language-server/releases/download/v26.10.2/language-server-all.jar\n          echo \"20326778651c5c5e5f40a570c2275d1f520419941624386a2b1a111f1dfa4b26  $RUNNER_TEMP/language-server-all.jar\" | sha256sum -c -\n      - name: Generate the site\n        run: uvx nf-docs@0.4.0 generate . --format html --output _site --language-server \"$RUNNER_TEMP/language-server-all.jar\"\n      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0\n        with:\n          path: _site\n\n  deploy:\n    name: Deploy to GitHub Pages\n    needs: build\n    runs-on: ubuntu-latest\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    steps:\n      - name: Deploy\n        id: deployment\n        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1\n"
+      },
+      {
+        "path": "docs/output.md",
+        "text": "# Output\n\nDescribe the files this pipeline writes and where to find them: one section per output directory.\n\nThis page is read on GitHub. The published site is built from the pipeline's parameters and processes.\n"
+      },
+      {
+        "path": "docs/usage.md",
+        "text": "# Usage\n\nDescribe how to run this pipeline: the command, the required parameters and an example samplesheet.\n\nThis page is read on GitHub. The published site is built from the pipeline's parameters and processes.\n"
+      }
+    ],
+    "readme": "## Documentation\n\nThe `docs/` folder holds usage and output notes. The workflow in `.github/workflows/docs.yml` builds a documentation site from the pipeline with nf-docs and publishes it to GitHub Pages when you push to the default branch.\n\nOne-time setup: in the repository's Settings → Pages, set Source to GitHub Actions.\n"
+  }
 }

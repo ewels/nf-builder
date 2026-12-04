@@ -188,4 +188,32 @@ describe("F-203 engine templates", () => {
       `No template "nope" for Nextflow ${version}`,
     );
   });
+
+  it("F-606 FI-40: templateFiles with publishDocs adds the docs files and README line, for @blank too; without it the files are the template's", async () => {
+    const docs = [
+      ".github/workflows/docs.yml",
+      "docs/output.md",
+      "docs/usage.md",
+    ];
+    for (const id of [BLANK_TEMPLATE, "hello-world"]) {
+      const plain = await templateFiles(version, id);
+      const withDocs = await templateFiles(version, id, undefined, {
+        publishDocs: true,
+      });
+      expect(plain.map((f) => f.path)).not.toContain("docs/usage.md");
+      expect(withDocs.map((f) => f.path)).toEqual(
+        [...plain.map((f) => f.path), ...docs].sort(),
+      );
+      const readme = withDocs.find((f) => f.path === "README.md")?.text;
+      expect(readme).toContain("Settings → Pages");
+      expect(
+        readme?.startsWith(
+          plain.find((f) => f.path === "README.md")?.text as string,
+        ),
+      ).toBe(true);
+      expect(
+        await templateFiles(version, id, undefined, { publishDocs: false }),
+      ).toEqual(plain);
+    }
+  });
 });

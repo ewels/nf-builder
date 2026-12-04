@@ -123,9 +123,17 @@ export {
   unnamedReturn,
 } from "./doc-comment.ts";
 export {
+  type DocsPublishingPlan,
+  pagesSetupLine,
+  planDocsPublishing,
+  README_PATH,
+  withDocsPublishing,
+} from "./docs-publishing.ts";
+export {
   type AddCall,
   type AddConfigBlock,
   type AddConfigPlugin,
+  type AddDocsPublishing,
   type AddEmit,
   type AddFactory,
   type AddInclude,
@@ -299,6 +307,7 @@ export type {
   SourceParser,
 } from "./source-file.ts";
 export type {
+  DocsPublishing,
   ProjectTemplate,
   TemplateFile,
   TemplateInfo,

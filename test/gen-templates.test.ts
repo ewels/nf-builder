@@ -2,6 +2,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -11,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import {
   genTemplates,
+  readDocsPublishing,
   readTemplateTree,
   templatePaths,
   templatesJson,
@@ -29,12 +31,26 @@ templates:
     description: A.
 `;
 
-/** A temp repo root with one pack (lang-2610) holding templates/templates.yaml and the given trees. */
+/** A temp repo root with one pack (lang-2610) holding templates/templates.yaml, the given trees and a docs-publishing tree. */
 function tempRoot(trees: Record<string, Record<string, string>>, yaml = YAML) {
   const root = mkdtempSync(join(tmpdir(), "gen-templates-"));
-  const dir = join(root, "packages", "lang-2610", "templates");
+  const pack = join(root, "packages", "lang-2610");
+  const dir = join(pack, "templates");
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "templates.yaml"), yaml);
+  mkdirSync(join(pack, "docs-publishing", "files", ".github", "workflows"), {
+    recursive: true,
+  });
+  mkdirSync(join(pack, "docs-publishing", "files", "docs"));
+  writeFileSync(join(pack, "docs-publishing", "readme.md"), "## Docs\n");
+  writeFileSync(
+    join(pack, "docs-publishing", "files", "docs", "usage.md"),
+    "u\n",
+  );
+  writeFileSync(
+    join(pack, "docs-publishing", "files", ".github", "workflows", "docs.yml"),
+    "name: Docs\n",
+  );
   for (const [id, files] of Object.entries(trees)) {
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(join(dir, id, path, ".."), { recursive: true });
@@ -67,8 +83,11 @@ describe("gen:templates", () => {
     const { status } = genTemplates({ version: "26.10", repoRoot: root });
     expect(status).toBe(0);
     const paths = templatePaths("26.10", root);
-    const json = templatesJson(YAML, paths.yaml, (id) =>
-      readTemplateTree(join(paths.dir, id)),
+    const json = templatesJson(
+      YAML,
+      paths.yaml,
+      (id) => readTemplateTree(join(paths.dir, id)),
+      readDocsPublishing(paths.docs),
     );
     const set = JSON.parse(json) as {
       blank: { id: string; files: { path: string; text: string }[] };
@@ -159,5 +178,40 @@ describe("gen:templates", () => {
     expect(run(TREES, YAML.replace("id: alpha", "id: Not_Kebab"))).toContain(
       "kebab",
     );
+  });
+
+  it("F-606 FI-40: gen:templates bundles docsPublishing (files sorted, readme) after the templates", () => {
+    const { root } = tempRoot(TREES);
+    genTemplates({ version: "26.10", repoRoot: root });
+    const json = readFileSync(templatePaths("26.10", root).json, "utf8");
+    const set = JSON.parse(json) as Record<string, unknown>;
+    expect(Object.keys(set)).toEqual(["blank", "templates", "docsPublishing"]);
+    expect(set.docsPublishing).toEqual({
+      files: [
+        { path: ".github/workflows/docs.yml", text: "name: Docs\n" },
+        { path: "docs/usage.md", text: "u\n" },
+      ],
+      readme: "## Docs\n",
+    });
+    const real = JSON.parse(
+      readFileSync(templatePaths("26.10").json, "utf8"),
+    ) as { docsPublishing: { files: { path: string }[] } };
+    expect(real.docsPublishing.files.map((f) => f.path)).toEqual([
+      ".github/workflows/docs.yml",
+      "docs/output.md",
+      "docs/usage.md",
+    ]);
+  });
+
+  it("F-606: a dot directory other than .github is refused", () => {
+    const { root, dir } = tempRoot(TREES);
+    const tree = join(dir, "blank");
+    mkdirSync(join(tree, ".github"));
+    writeFileSync(join(tree, ".github", "x.yml"), "x\n");
+    expect(() => readTemplateTree(tree)).toThrow(/\.github.*dot directory/);
+    expect(() => readTemplateTree(tree, { dotDirs: [".git"] })).toThrow(
+      /dot directory/,
+    );
+    expect(root).toBeTruthy();
   });
 });

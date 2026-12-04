@@ -18,6 +18,10 @@ export interface TemplateFile {
   readonly path: string;
   readonly text: string;
 }
+export interface DocsPublishing {
+  readonly files: readonly TemplateFile[];
+  readonly readme: string;
+}
 interface Meta {
   readonly id: string;
   readonly name: string;
@@ -31,7 +35,7 @@ const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export function templatePaths(
   version: string,
   repoRoot: string = REPO_ROOT,
-): { dir: string; yaml: string; json: string } {
+): { dir: string; yaml: string; json: string; docs: string } {
   const pack = packFor(
     version,
     "templates/templates.yaml",
@@ -43,18 +47,31 @@ export function templatePaths(
     dir,
     yaml: join(dir, "templates.yaml"),
     json: join(pack, "templates.json"),
+    docs: join(pack, "docs-publishing"),
   };
 }
 
-/** Every file under dir, sorted by path, as UTF-8 text. Throws on binary, non-UTF-8, CRLF, symlinks, dotfiles and files over 1 MB. */
-export function readTemplateTree(dir: string): TemplateFile[] {
+/** Every file under dir, sorted by path, as UTF-8 text. Throws on binary, non-UTF-8, CRLF, symlinks, dotfiles and files over 1 MB. `options.dotDirs` names dot directories that are allowed (only `.github`, for the docs-publishing tree). */
+export function readTemplateTree(
+  dir: string,
+  options: { dotDirs?: readonly string[] } = {},
+): TemplateFile[] {
+  const dotDirs = options.dotDirs ?? [];
+  for (const name of dotDirs) {
+    if (name !== ".github") throw new Error(`${name}: dot directory`);
+  }
   const files: TemplateFile[] = [];
   const walk = (relative: string): void => {
     for (const name of readdirSync(join(dir, relative)).sort()) {
       const path = relative === "" ? name : `${relative}/${name}`;
       const full = join(dir, path);
-      if (name.startsWith(".")) throw new Error(`${path}: dotfile`);
       const stat = lstatSync(full);
+      const allowed = stat.isDirectory() && dotDirs.includes(name);
+      if (name.startsWith(".") && !allowed) {
+        throw new Error(
+          stat.isDirectory() ? `${path}: dot directory` : `${path}: dotfile`,
+        );
+      }
       if (stat.isSymbolicLink()) throw new Error(`${path}: symlink`);
       if (stat.isDirectory()) {
         walk(path);
@@ -104,6 +121,7 @@ export function templatesJson(
   yamlText: string,
   file: string,
   read: (id: string) => TemplateFile[],
+  docs: DocsPublishing,
 ): string {
   const doc = parseDocument(yamlText, { schema: "core" });
   const [error] = doc.errors;
@@ -127,7 +145,24 @@ export function templatesJson(
     seen.add(id);
   }
   const bundle = (meta: Meta) => ({ ...meta, files: read(meta.id) });
-  return `${JSON.stringify({ blank: bundle(blank), templates: templates.map(bundle) }, null, 2)}\n`;
+  return `${JSON.stringify({ blank: bundle(blank), templates: templates.map(bundle), docsPublishing: docs }, null, 2)}\n`;
+}
+
+/** The pack's docs-publishing tree: files/** (with .github allowed) and readme.md (F-606). */
+export function readDocsPublishing(dir: string): DocsPublishing {
+  try {
+    const all = readTemplateTree(dir, { dotDirs: [".github"] });
+    const readme = all.find((f) => f.path === "readme.md");
+    if (readme === undefined) throw new Error("readme.md is missing");
+    const files = all
+      .filter((f) => f.path.startsWith("files/"))
+      .map((f) => ({ path: f.path.slice("files/".length), text: f.text }));
+    const extra = all.find((f) => f !== readme && !f.path.startsWith("files/"));
+    if (extra !== undefined) throw new Error(`${extra.path}: unexpected file`);
+    return { files, readme: readme.text };
+  } catch (error) {
+    throw new Error(`docs-publishing/${(error as Error).message}`);
+  }
 }
 
 export function genTemplates(opts: {
@@ -138,20 +173,26 @@ export function genTemplates(opts: {
   const paths = templatePaths(opts.version, opts.repoRoot);
   const yamlText = readFileSync(paths.yaml, "utf8");
   const listed = new Set<string>();
-  const json = templatesJson(yamlText, paths.yaml, (id) => {
-    listed.add(id);
-    const dir = join(paths.dir, id);
-    if (!existsSync(dir)) {
-      throw new Error(
-        `${paths.yaml}: template "${id}" has no directory ${dir}`,
-      );
-    }
-    try {
-      return readTemplateTree(dir);
-    } catch (error) {
-      throw new Error(`${id}/${(error as Error).message}`);
-    }
-  });
+  const docs = readDocsPublishing(paths.docs);
+  const json = templatesJson(
+    yamlText,
+    paths.yaml,
+    (id) => {
+      listed.add(id);
+      const dir = join(paths.dir, id);
+      if (!existsSync(dir)) {
+        throw new Error(
+          `${paths.yaml}: template "${id}" has no directory ${dir}`,
+        );
+      }
+      try {
+        return readTemplateTree(dir);
+      } catch (error) {
+        throw new Error(`${id}/${(error as Error).message}`);
+      }
+    },
+    docs,
+  );
   for (const entry of readdirSync(paths.dir, { withFileTypes: true })) {
     if (entry.isDirectory() && !listed.has(entry.name)) {
       throw new Error(
