@@ -987,6 +987,38 @@ cases:
       - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-outputs.mdx
     lint: { expect: ok }
     run: { expect: ok }
+  # F-602: the nextflow_schema.json builder. The goldens in oracle-goldens.test.ts write f602-param-added, f602-type-fixed and
+  # f602-renamed from f602-start. The schema files are written the way the engine writes them (two-space indent, expanded
+  # objects, keys in the order type, format, pattern, enum, default, description), so Biome leaves them alone.
+  - id: f602-start
+    about: f305-forms-start with greeting and suffix in the schema and a nextflow.config whose test profile sets params.greeting; the start of the schema builder edits.
+    spec: [F-602, FI-10, FI-11, FI-12]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/config.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f602-param-added
+    about: "f602-start after `times: Integer = 2` is added to the params block and to the schema (an integer with default 2 in the first group)."
+    spec: [F-602, FI-10, FI-11]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f602-type-fixed
+    about: "f602-param-added after the schema type of times is changed to number and the params block follows (`times: Float = 2`)."
+    spec: [F-602, FI-11]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f602-renamed
+    about: f602-start after param greeting is renamed salutation; the params block, the params.salutation read, the schema entry and the config read follow.
+    spec: [F-602, FI-11]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
   # F-323: the Configure forms for a record, a function and an include. The golden in oracle-goldens.test.ts writes f323-forms
   # from f323-forms-start. f323-record-read-broken is hand-written: a renamed record field breaks a read on a value typed
   # as the record, but not on an untyped record(...) value (the findings are in ADR 0085).

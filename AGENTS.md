@@ -43,6 +43,7 @@ This table lists every root `package.json` script that `pnpm check` doesn't alre
 | `pnpm gen:grammar 26.10` | After changing `packages/lang-2610/grammar/` (vendored `.g4` or `port.ts`): regenerate `src/generated/`; `--check` only compares |
 | `pnpm gen:catalogue 26.10` | Regenerate `packages/lang-2610/catalogue/*.json` from the pinned language server jar (needs a JDK 17+); `--check` compares; CI job `catalogue` runs it on every PR |
 | `pnpm gen:palette 26.10` | After editing `packages/lang-2610/palette.yaml`: regenerate `palette.json`; `--check` compares (a unit test runs it in `pnpm check`) |
+| `pnpm gen:schema-validator` | After bumping `ajv`: regenerate `packages/engine/src/generated/json-schema-2020-12.{js,d.ts}`, the precompiled 2020-12 meta-schema validator the schema builder uses (no `eval`, QA-30); `--check` compares (a unit test runs it in `pnpm check`) |
 | `pnpm gen:templates 26.10` | After editing `packages/lang-*/templates/`: regenerate `packages/lang-2610/templates.json`; `--check` compares (a unit test runs it in `pnpm check`) |
 | `pnpm corpus:lint` | After `pnpm corpus:fetch`: `nextflow lint -o json` on each pinned pipeline and the malformed fixtures into `.cache/corpus-lint/` (needs Java; cached per pin and Nextflow version). The launcher is `--nextflow <path>`, else `NXF_LAUNCHER`, else the pinned dist at `.cache/nextflow/<version>/nextflow-<version>-dist` (version from `packages/lang-2610/upstream.json`). The comment dump `pnpm test:corpus` needs (`<id>.comments.json`) is written only with the pinned dist |
 | `pnpm test:corpus` | After `corpus:lint`, and when touching the parser, model, projection or printer: parse every corpus file, compare with lint, compare comment attachment with nf-lang, write `.cache/reports/parse-corpus.{json,md}`, `ast-corpus.{json,md}` and `round-trip.md` (lossless round trip, F-104), `model-corpus.md` (include resolution, F-105), `projection-corpus.md` (projection, F-106), `code-nodes-corpus.md` (code nodes, F-108), `legacy-projection.md` (legacy projection share, F-107), `undefined-names-corpus.md` (nf-lang's "is not defined" errors against ours, F-324), and check the config AST snapshots and ranges; `pnpm test:corpus config-ast -u` rewrites the snapshots after an intended AST change or a pin bump (about 4 minutes); `--shard=<i>/<n>` runs a share of the test files (CI runs four shards) |
@@ -83,6 +84,7 @@ Never edit these. Regenerate them.
 
 - `packages/lang-*/src/generated/**`: `pnpm gen:grammar <version>`
 - `packages/lang-*/catalogue/*.json`: `pnpm gen:catalogue <version>` (CI job `catalogue` checks it)
+- `packages/engine/src/generated/**`: `pnpm gen:schema-validator`
 - `packages/lang-*/palette.json`: `pnpm gen:palette <version>` from the hand-edited `palette.yaml`
 - `packages/lang-*/templates.json`: `pnpm gen:templates <version>` from the hand-edited `packages/lang-*/templates/` trees
 - `packages/lang-*/test/printer/formatted*/**`: `pnpm oracle --write-format`
