@@ -54,6 +54,7 @@ const ready: ZipImportState = {
   ignore: "data/\n",
   updating: false,
   summary,
+  backup: null,
 };
 const zipView = (state: ZipImportState): ZipImportView => ({
   state,
@@ -97,6 +98,7 @@ describe("F-319 import review", () => {
         currentId={null}
         initialRoute="import"
         onCreate={vi.fn(async () => undefined)}
+        onRestore={async () => undefined}
         onOpen={async () => undefined}
         onClose={() => undefined}
       />,
@@ -152,6 +154,7 @@ describe("F-319 import review", () => {
         initialSource="github"
         initialStep="review"
         onCreate={async () => undefined}
+        onRestore={async () => undefined}
         onOpen={async () => undefined}
         onClose={() => undefined}
       />,

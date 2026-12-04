@@ -1,3 +1,4 @@
+import { installedPackVersions } from "@nf-builder/engine";
 import { zipSync } from "fflate";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -224,6 +225,41 @@ describe("F-210 import stager: loose files", () => {
       files: [
         { path: "main.nf", text: "x" },
         { path: "sub/a.txt", text: "a" },
+      ],
+    });
+  });
+
+  it("F-406: stageZip returns a backup summary for a backup and backup: null for a project zip", async () => {
+    const stager = createImportStager();
+    const plain = await stager.stageZip(zip({ "main.nf": "x" }), "p.zip");
+    expect(plain).toMatchObject({ ok: true, backup: null });
+    const backup = await stager.stageZip(
+      zip({
+        "nf-builder-backup.json": JSON.stringify({
+          format: "nf-builder-backup",
+          version: 1,
+          createdAt: "2026-11-28T10:00:00.000Z",
+          projects: [
+            {
+              folder: "A",
+              name: "A",
+              languageVersion: installedPackVersions()[0],
+            },
+            { folder: "B", name: "B", languageVersion: "1.0" },
+          ],
+        }),
+        "A/main.nf": "workflow {}\n",
+        "stray.txt": "s",
+      }),
+      "b.zip",
+    );
+    if (!backup.ok) throw new Error(backup.message);
+    expect(backup.backup).toMatchObject({
+      createdAt: "2026-11-28T10:00:00.000Z",
+      unlisted: 1,
+      projects: [
+        { name: "A", files: 1, problem: null },
+        { name: "B", files: 0, problem: expect.stringContaining("1.0") },
       ],
     });
   });

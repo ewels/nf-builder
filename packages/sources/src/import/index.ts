@@ -1,5 +1,10 @@
 // The zip import modules alone (F-403): the engine worker loads this entry, so the registry client stays out of its chunk.
 
+export type {
+  BackupRead,
+  RestoredProject,
+} from "../backup/read-backup.ts";
+export { readBackup } from "../backup/read-backup.ts";
 export type { ZipRead } from "../zip/read-zip.ts";
 export { checkArchiveSize, readZip } from "../zip/read-zip.ts";
 export { binaryByName } from "./binary.ts";

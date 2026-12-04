@@ -12,11 +12,13 @@ import {
   useRef,
   useState,
 } from "react";
+import { BackupSummaryView } from "../import/backup-summary";
 import {
   githubImportProblem,
   githubProjectName,
 } from "../import/github-import";
 import { ImportErrorActions } from "../import/import-error-actions";
+import { plural } from "../import/import-summary";
 import { type ImportErrorAction, importErrorView } from "../import/messages";
 import type { GithubImportView } from "../import/use-github-import";
 import {
@@ -142,6 +144,8 @@ export interface NewProjectDialogProps {
   /** The GitHub import hook (`useGithubImport`): its listing is dropped when the dialog closes. */
   readonly useGithubImport: () => GithubImportView;
   onCreate(request: NewProjectRequest): Promise<void>;
+  /** Restores the staged backup as new projects (F-406). */
+  onRestore(id: string): Promise<void>;
   /** Downloads, stores and opens a reviewed repository (F-401). Rejects with a `GithubError` or an `Error`. */
   onImportGithub(
     run: GithubImportRun,
@@ -197,6 +201,13 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
     setAutoRepoName(repoName);
   }, [repoName, autoRepoName]);
   const githubSelected = route === "import" && source === "github";
+  // a staged backup is restored, not created: the dialog drops the name, version and ignore list (F-406, UX-60)
+  const backup =
+    route === "import" && source === "zip" && zip.status === "ready"
+      ? zip.backup
+      : null;
+  const restorable =
+    backup?.projects.filter((p) => p.problem === null).length ?? 0;
   // the Import route has two steps: Source, then Review with Back and Create (F-319, UX-61)
   const [step, setStep] = useState<"source" | "review">(
     props.initialStep ?? "source",
@@ -297,6 +308,17 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (backup !== null && zip.status === "ready") {
+      if (restorable === 0) {
+        modal.setError(
+          "Nothing to restore: no project in this backup can be restored.",
+        );
+        return;
+      }
+      const { id } = zip;
+      await modal.run(() => props.onRestore(id));
+      return;
+    }
     if (githubSelected) {
       await submitGithub();
       return;
@@ -330,32 +352,38 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
       onClose={props.onClose}
     >
       <form onSubmit={submit}>
-        <h2 id={titleId}>New project</h2>
-        <label className="dialog-field">
-          <span>Name</span>
-          <input
-            type="text"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            onFocus={(event) => event.target.select()}
-            autoFocus
-            maxLength={PROJECT_NAME_MAX * 2}
-            required
-          />
-        </label>
-        <label className="dialog-field">
-          <span>Nextflow version</span>
-          <select
-            value={languageVersion}
-            onChange={(event) => setLanguageVersion(event.target.value)}
-          >
-            {props.languageVersions.map((version) => (
-              <option key={version} value={version}>
-                {version}
-              </option>
-            ))}
-          </select>
-        </label>
+        <h2 id={titleId}>
+          {backup === null ? "New project" : "Restore backup"}
+        </h2>
+        {backup === null ? (
+          <>
+            <label className="dialog-field">
+              <span>Name</span>
+              <input
+                type="text"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                onFocus={(event) => event.target.select()}
+                autoFocus
+                maxLength={PROJECT_NAME_MAX * 2}
+                required
+              />
+            </label>
+            <label className="dialog-field">
+              <span>Nextflow version</span>
+              <select
+                value={languageVersion}
+                onChange={(event) => setLanguageVersion(event.target.value)}
+              >
+                {props.languageVersions.map((version) => (
+                  <option key={version} value={version}>
+                    {version}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        ) : null}
         {reviewing ? (
           <ImportReview source={source} zip={zipView} github={github} />
         ) : (
@@ -431,6 +459,7 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
                 ))}
               </fieldset>
             ) : null}
+            {backup !== null ? <BackupSummaryView backup={backup} /> : null}
             {route === "import" ? null : (
               <div className="dialog-choice">
                 <input
@@ -537,13 +566,17 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
             className="primary"
             disabled={modal.busy || github.state.status === "checking"}
           >
-            {route === "import" && !reviewing
-              ? "Review"
-              : modal.busy
-                ? githubSelected
-                  ? "Importing…"
-                  : "Creating…"
-                : "Create"}
+            {backup !== null
+              ? modal.busy
+                ? "Restoring…"
+                : `Restore ${plural(restorable, "project", "projects")}`
+              : route === "import" && !reviewing
+                ? "Review"
+                : modal.busy
+                  ? githubSelected
+                    ? "Importing…"
+                    : "Creating…"
+                  : "Create"}
           </button>
         </div>
       </form>

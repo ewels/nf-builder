@@ -24,6 +24,12 @@ export interface ProjectDb {
     meta: ProjectMeta,
     files: readonly ProjectFile[],
   ): Promise<void>;
+  /** Every project with its files, from one read transaction so the copy is consistent (F-406). Most recently opened first. */
+  readAllProjects(): Promise<{ project: ProjectMeta; files: ProjectFile[] }[]>;
+  /** Stores several projects in one transaction: all or nothing (F-406). */
+  createProjects(
+    list: readonly { meta: ProjectMeta; files: readonly ProjectFile[] }[],
+  ): Promise<void>;
   renameProject(
     id: string,
     name: string,
@@ -147,6 +153,21 @@ export async function openProjectDb(
     return next;
   };
 
+  const insert = (
+    list: readonly { meta: ProjectMeta; files: readonly ProjectFile[] }[],
+  ): Promise<void> =>
+    write((tx) => {
+      for (const { meta, files } of list) {
+        tx.objectStore("projects").add(meta);
+        for (const f of files)
+          tx.objectStore("files").put({
+            projectId: meta.id,
+            path: f.path,
+            text: f.text,
+          });
+      }
+    });
+
   return {
     async listProjects() {
       const tx = db.transaction("projects");
@@ -167,16 +188,31 @@ export async function openProjectDb(
       };
     },
 
-    createProject: (meta, files) =>
-      write((tx) => {
-        tx.objectStore("projects").add(meta);
-        for (const f of files)
-          tx.objectStore("files").put({
-            projectId: meta.id,
-            path: f.path,
-            text: f.text,
-          });
-      }),
+    async readAllProjects() {
+      const tx = db.transaction(["projects", "files"]);
+      const [projects, stored] = await Promise.all([
+        req<ProjectMeta[]>(tx.objectStore("projects").getAll()),
+        req<{ projectId: string; path: string; text: string }[]>(
+          tx.objectStore("files").getAll(),
+        ),
+      ]);
+      const byProject = new Map<string, ProjectFile[]>();
+      for (const { projectId, path, text } of stored) {
+        const files = byProject.get(projectId);
+        if (files) files.push({ path, text });
+        else byProject.set(projectId, [{ path, text }]);
+      }
+      return projects
+        .sort((a, b) => b.openedAt - a.openedAt)
+        .map((project) => ({
+          project,
+          files: byProject.get(project.id) ?? [],
+        }));
+    },
+
+    createProject: (meta, files) => insert([{ meta, files }]),
+
+    createProjects: (list) => insert(list),
 
     renameProject: (id, name, now) =>
       update(id, (m) => ({ ...m, name, updatedAt: now })),
