@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { AppShell } from "./app-shell";
 import { canvasStore } from "./canvas/canvas-store";
 import { getEngine } from "./engine/engine-client";
+import { startMetro } from "./metro/metro-store";
 import { closePopup } from "./popup/popup-store";
 import { closeProjectDialog, startProjects } from "./project/project-store";
 import { readOnlyStore } from "./read-only/read-only-store";
@@ -56,6 +57,7 @@ readOnlyStore.getState().start({
 });
 
 startProjects();
+startMetro();
 // Best effort: write pending changes when the page goes away (IO-01).
 const flushNow = () =>
   void getEngine()

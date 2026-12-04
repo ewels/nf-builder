@@ -47,6 +47,7 @@ import {
 import { formAt } from "../../src/form/read-form";
 import { legacyProcessForm } from "../../src/form/read-legacy";
 import { processForm } from "../../src/form/read-process";
+import { METRO_MMD_PATH } from "../../src/metro/paths";
 import { installedPackVersions } from "../../src/packs";
 import { outermostRegistryFolder } from "../../src/problems/sections";
 import { createProjector } from "../../src/projection/project";
@@ -311,6 +312,16 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
             ],
           };
     }
+    case "addMetroMap":
+      // F-607: refused when the map exists, and real pipelines (nf-core) have one: the first draw there deletes it, so
+      // the prelude's second draw adds it
+      return state.model.file(METRO_MMD_PATH)
+        ? { kind: "deleteFile", path: METRO_MMD_PATH }
+        : { kind };
+    case "regenerateMetroMap":
+      // F-607: refused when the map is missing or current; a draw after another command's edit to the entry workflow
+      // makes the regeneration real
+      return { kind };
     case "addDocsPublishing":
       // F-606: refused once set up, so only the first draw per tree is accepted
       return { kind };
@@ -1578,6 +1589,9 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
   // F-604: a process in modules/local/<name>/main.nf and a meta.yml beside it
   updateModuleSpec: ["createProcess", "createFile"],
   setModuleSpecField: ["createFile"],
+  addMetroMap: ["addMetroMap"],
+  // F-607: a map to regenerate, and a new process called by the entry workflow so the generated map differs from it
+  regenerateMetroMap: ["addMetroMap", "createProcess", "addCall"],
   // F-305: a workflow with a factory gives it a chain or a factory to edit
   updateStatement: ["addFactory"],
   // F-323: a function in a script, included by another, gives an include an entry that can take an alias

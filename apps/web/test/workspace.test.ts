@@ -1497,4 +1497,85 @@ describe("F-407 blocked upgrade", () => {
       }),
     ).rejects.toThrow("Publish docs can't be combined with an import.");
   });
+
+  it("F-607 FI-50: createProject with metroMap writes the map files; an import with metroMap is refused", async () => {
+    const s = setup();
+    await s.watching;
+    const on = await s.workspace.createProject({
+      name: "On",
+      languageVersion: version,
+      files: [],
+      template: "samplesheet-multiqc",
+      metroMap: true,
+    });
+    await s.workspace.openProject(on.id);
+    expect(await s.workspace.readFile("assets/metro_map.mmd")).toContain(
+      "fastqc -->|main| multiqc",
+    );
+    expect(await s.workspace.readFile("nextflow.config")).toContain(
+      "diagram = 'docs/images/metro_map.svg'",
+    );
+    expect(await s.workspace.readFile("README.md")).toContain(
+      "docs/images/metro_map.svg",
+    );
+    const off = await s.workspace.createProject({
+      name: "Off",
+      languageVersion: version,
+      files: [],
+      template: "samplesheet-multiqc",
+      metroMap: false,
+    });
+    await s.workspace.openProject(off.id);
+    expect(await s.workspace.readFile("assets/metro_map.mmd")).toBeNull();
+    await expect(
+      s.workspace.createProject({
+        name: "Imp",
+        languageVersion: version,
+        files: [],
+        metroMap: true,
+        import: { id: "x", ignore: "" },
+      }),
+    ).rejects.toThrow("A metro map can't be added during an import.");
+  });
+
+  it("F-607 FI-54: metroPreview and setMetroSvg pass through; the SVG is autosaved with the marker", async () => {
+    const s = setup();
+    await s.watching;
+    const meta = await s.workspace.createProject({
+      name: "M",
+      languageVersion: version,
+      files: [],
+      template: "samplesheet-multiqc",
+      metroMap: true,
+    });
+    await s.workspace.openProject(meta.id);
+    const preview = (await s.workspace.metroPreview()) as {
+      current: string;
+      generated: string;
+      stations: number;
+      handEdited: boolean;
+    };
+    expect(preview.current).toBe(preview.generated);
+    expect(preview.stations).toBe(2);
+    expect(preview.handEdited).toBe(false);
+    await s.workspace.flush();
+    s.saves.length = 0;
+    const written = ok(
+      await s.workspace.setMetroSvg({
+        mmd: preview.current,
+        svg: '<?xml version="1.0"?>\n<svg></svg>\n',
+      }),
+    ) as { files: { path: string; text: string }[] };
+    expect(written.files.map((f) => f.path)).toEqual([
+      "docs/images/metro_map.svg",
+    ]);
+    expect(written.files[0]?.text).toContain("<!-- nf-builder: rendered from");
+    await s.workspace.flush();
+    expect(s.saves[0]?.map((c) => c.path)).toEqual([
+      "docs/images/metro_map.svg",
+    ]);
+    expect(
+      await s.workspace.setMetroSvg({ mmd: "old\n", svg: "<svg/>" }),
+    ).toMatchObject({ ok: false, code: "stale" });
+  });
 });

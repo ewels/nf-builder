@@ -49,6 +49,7 @@ export async function createProjectInUi(
   await dialog
     .getByRole("checkbox", { name: "Publish docs to GitHub Pages" })
     .uncheck();
+  await dialog.getByRole("checkbox", { name: "Generate metro map" }).uncheck();
   await dialog.getByRole("button", { name: "Create" }).click();
   await dialog.waitFor({ state: "hidden" });
   await page

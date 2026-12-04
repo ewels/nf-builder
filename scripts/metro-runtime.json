@@ -1,0 +1,67 @@
+{
+  "$comment": "F-607 (ADR 0097): the Pyodide core and the five wheels the metro map renderer loads, pinned by URL and sha256. The build fetches them into .cache/metro-runtime/<pyodide>/ and the site serves them at metro/<pyodide>/<file>. Re-pin in its own PR.",
+  "pyodide": "314.0.8",
+  "nfMetro": "2.1.0",
+  "assets": [
+    {
+      "path": "pyodide/pyodide.mjs",
+      "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs",
+      "sha256": "1bb8cc14f9405aaa7cd4e00c12edd0a8539de9cc026618d6ee5a9663f367dc70",
+      "bytes": 17758
+    },
+    {
+      "path": "pyodide/pyodide.asm.mjs",
+      "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.asm.mjs",
+      "sha256": "22514b8be6980e28a02c8b1d6387ce8dfe666fc4edf8d547cff5dce29ff4d972",
+      "bytes": 1250259
+    },
+    {
+      "path": "pyodide/pyodide.asm.wasm",
+      "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.asm.wasm",
+      "sha256": "e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329",
+      "bytes": 9597892
+    },
+    {
+      "path": "pyodide/python_stdlib.zip",
+      "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/python_stdlib.zip",
+      "sha256": "2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28",
+      "bytes": 2545550
+    },
+    {
+      "path": "pyodide/pyodide-lock.json",
+      "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide-lock.json",
+      "sha256": "5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010",
+      "bytes": 119077
+    },
+    {
+      "path": "wheels/nf_metro-2.1.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/46/6b/edf26d76843c71d5538e7f4780961eaae198fe769dee021ce2ceb71a583d/nf_metro-2.1.0-py3-none-any.whl",
+      "sha256": "d3fa5bdef156591f0dcc79b86793228fb4a8f825642941befb8729cf5c2a2f05",
+      "bytes": 1424432
+    },
+    {
+      "path": "wheels/lark-1.3.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/82/3d/14ce75ef66813643812f3093ab17e46d3a206942ce7376d31ec2d36229e7/lark-1.3.1-py3-none-any.whl",
+      "sha256": "c629b661023a014c37da873b4ff58a817398d12635d3bbb2c5a03be7fe5d1e12",
+      "bytes": 113151
+    },
+    {
+      "path": "wheels/drawsvg-2.5.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/76/b2/cc3c8f9edb007a380eeab5c5a886837e6a0575cdda1c59487cd880695285/drawsvg-2.5.1-py3-none-any.whl",
+      "sha256": "0792ffe1946e6f0d5aba1c2c90ac51cbc1a4a352a9a46b3fc56751197e6fc4e9",
+      "bytes": 44855
+    },
+    {
+      "path": "wheels/networkx-3.6.1-py3-none-any.whl",
+      "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/networkx-3.6.1-py3-none-any.whl",
+      "sha256": "58b21d3717a1c7a1a32facd972b9422b28a764abc8f2ff59b4fef03d4525cb54",
+      "bytes": 1084840
+    },
+    {
+      "path": "wheels/pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "sha256": "e29838b7a756e4ee0f27a9cfa9a387ee0dfa2e9dd44be2dd595130b9f9d93ac3",
+      "bytes": 1037806
+    }
+  ]
+}

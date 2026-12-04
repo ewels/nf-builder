@@ -241,6 +241,31 @@ export interface DocsPublishingPreview {
   readonly kept: readonly string[];
 }
 
+/** What Regenerate metro map would change, and what the map is now (F-607, FI-52). */
+export interface MetroPreview {
+  readonly revision: number;
+  /** The text of assets/metro_map.mmd; null when the project has none. */
+  readonly current: string | null;
+  /** The map generated from the entry workflow now; null when the project has no entry workflow. */
+  readonly generated: string | null;
+  /** How many stations the generated map has. */
+  readonly stations: number;
+  /** The file has the marker and its text no longer matches it. */
+  readonly handEdited: boolean;
+}
+
+/** The rendered SVG of the metro map, written beside the project's files (F-607, FI-54). */
+export interface MetroSvgWrite {
+  /** The text of the `.mmd` that was rendered; refused as `stale` when the file has changed since. */
+  readonly mmd: string;
+  readonly svg: string;
+}
+
+/** What `setMetroSvg` wrote: the SVG file, or nothing when it was already there. */
+export interface MetroSvgChange {
+  readonly files: readonly FileText[];
+}
+
 /** How `apply` records a command in the undo history (F-209). */
 export interface ApplyOptions {
   /** Commands applied in a row with the same group token make one undo step (F-301, F-310). */
@@ -448,6 +473,14 @@ export interface EngineApi {
   ): Promise<ModuleSpecUpdatePreview | EngineRefusal>;
   /** The files Add docs publishing would create or edit, and the docs files it keeps (F-606, FI-43; amends ADR 0043's API list). Paths only, no file text (AR-30). Read-only. */
   docsPublishingPreview(): Promise<DocsPublishingPreview | EngineRefusal>;
+  /** The metro map as it is and as it would be generated, for the Regenerate dialog and the map view (F-607, FI-52; amends ADR 0043's API list). Read-only. */
+  metroPreview(): Promise<MetroPreview | EngineRefusal>;
+  /**
+   * Writes the SVG the app rendered from `mmd` to docs/images/metro_map.svg with a marker naming the `.mmd`'s hash
+   * (F-607, FI-54; amends ADR 0043's API list). Like `setLayout` it keeps the revision and the history; the workspace
+   * autosaves the file. Refused as `stale` when `mmd` is no longer the file's text.
+   */
+  setMetroSvg(write: MetroSvgWrite): Promise<MetroSvgChange | EngineRefusal>;
   /** The Configure form, choices and text of what `at` names; `not-found` or `invalid` with the reason when it has none (F-316). */
   formAt(at: FormAddress): Promise<DeclarationFormResult | EngineRefusal>;
   /** The form of the text a Code tab holds; `does-not-parse` with problems on the text's own lines when it isn't one typed process of the declaration's kind (F-304, UX-44). Read-only. */

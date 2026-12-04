@@ -36,4 +36,6 @@ export interface Diagnostic {
   readonly fix?: QuickFix;
   /** Where to describe the declaration the finding is about; separate from `fix`, which edits text. */
   readonly open?: DescribeAction;
+  /** An action the page offers that is not a text edit: regenerate the metro map (F-607, FI-52). */
+  readonly action?: { readonly kind: "regenerateMetroMap" };
 }

@@ -26,6 +26,7 @@ import {
   canvasNodeIds,
   createFromTemplate,
   openNewProjectDialog,
+  setMetroMap,
 } from "./templates.ts";
 import { PREVIEW_URL } from "./urls.ts";
 import {
@@ -227,6 +228,7 @@ test("F-404 QA-30: exporting logs no CSP violation and no console error, at top 
   await dialog.getByLabel("Name").fill("Framed");
   await dialog.getByRole("radio", { name: "From a template" }).check();
   await dialog.getByRole("radio", { name: "Hello world", exact: true }).check();
+  await setMetroMap(dialog, false);
   await dialog.getByRole("button", { name: "Create" }).click();
   await dialog.waitFor({ state: "hidden" });
   await expect(switcher(frame)).toContainText("Framed");

@@ -137,7 +137,10 @@ export function WorkflowSummaryView({
   onPaste,
   onEditWorkflow,
   moduleStatus,
+  mapSlot = null,
 }: {
+  /** The metro map of the entry workflow (F-607, FI-55); the pane passes it for the entry workflow only. */
+  readonly mapSlot?: JSX.Element | null;
   readonly summary: WorkflowSummary;
   /** The registry rows' status by folder: "loading" while it is worked out, left out when there is none (F-506, UX-31). */
   readonly moduleStatus?: ReadonlyMap<string, RegistryStatus> | "loading";
@@ -277,6 +280,7 @@ export function WorkflowSummaryView({
           </button>
         </section>
       ) : null}
+      {summary.entry ? mapSlot : null}
       {summary.modules.length === 0 ? null : (
         <section className="details-section">
           <h4>Registry modules</h4>

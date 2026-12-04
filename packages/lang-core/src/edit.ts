@@ -203,6 +203,16 @@ export interface AddDocsPublishing {
   readonly kind: "addDocsPublishing";
 }
 
+/** Writes assets/metro_map.mmd from the entry workflow, sets `manifest.diagram` and embeds the SVG in README.md; refused when the map exists (F-607, FI-50, FI-53). */
+export interface AddMetroMap {
+  readonly kind: "addMetroMap";
+}
+
+/** Replaces assets/metro_map.mmd with the map generated from the entry workflow, discarding a hand edit (F-607, FI-52). */
+export interface RegenerateMetroMap {
+  readonly kind: "regenerateMetroMap";
+}
+
 /** A process selector as the form addresses it (F-601, FI-06): `withLabel: big_mem`. */
 export interface ConfigSelectorRef {
   readonly kind: "withName" | "withLabel";
@@ -562,7 +572,9 @@ export type EditCommand =
   | InsertRegistryModule
   | MakeLocalCopy
   | UpdateRegistryModule
-  | AddDocsPublishing;
+  | AddDocsPublishing
+  | AddMetroMap
+  | RegenerateMetroMap;
 
 export const EDIT_COMMAND_KINDS = [
   "createProcess",
@@ -608,6 +620,8 @@ export const EDIT_COMMAND_KINDS = [
   "makeLocalCopy",
   "updateRegistryModule",
   "addDocsPublishing",
+  "addMetroMap",
+  "regenerateMetroMap",
 ] as const satisfies readonly EditCommand["kind"][];
 
 /** Replace `text.slice(start, end)`: UTF-16 offsets into the file as it was before the patch. */

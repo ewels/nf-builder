@@ -72,6 +72,19 @@ export const NON_FETCHED_URLS: readonly NonFetchedUrl[] = [
   },
   {
     match: "exact",
+    // pyodide.mjs builds it as `https://cdn.jsdelivr.net/pyodide/v${version}/full/`, so the scan reads it up to the `$`
+    url: "https://cdn.jsdelivr.net/pyodide/v$",
+    reason:
+      "Pyodide's default package base in pyodide.mjs (F-607, ADR 0097); never used, because the worker passes indexURL and packageBaseUrl and the runtime is served from our own origin",
+  },
+  {
+    match: "exact",
+    url: "https://github.com/seqeralabs/nf-metro",
+    reason:
+      "The About nf-metro link in the New project and Add metro map dialogs (F-607); opened by the user in a new tab, never fetched",
+  },
+  {
+    match: "exact",
     url: "https://github.com/ewels/nf-docs",
     reason:
       "The nf-docs link beside Publish docs in the New project dialog (F-319, UX-60); opened by the user in a new tab, never fetched",

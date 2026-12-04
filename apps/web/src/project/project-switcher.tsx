@@ -21,6 +21,10 @@ interface ProjectSwitcherProps {
   readonly onExportAll: () => void;
   /** Opens the Add docs publishing dialog for the open project (F-606, FI-43). */
   readonly onAddDocs: () => void;
+  /** Opens the Add metro map dialog (F-607, FI-50). */
+  readonly onAddMetro?: () => void;
+  /** The open project already has assets/metro_map.mmd: Add metro map… is left out. */
+  readonly hasMetroMap?: boolean;
   readonly disabled?: boolean;
   /** Lets the owner of a dialog put focus back on the switcher button. */
   readonly buttonRef?: RefObject<HTMLButtonElement | null>;
@@ -148,6 +152,16 @@ export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
             >
               Add docs publishing…
             </button>
+            {p.hasMetroMap === true || p.onAddMetro === undefined ? null : (
+              <button
+                type="button"
+                className="project-item"
+                disabled={!hasProject}
+                onClick={act(p.onAddMetro)}
+              >
+                Add metro map…
+              </button>
+            )}
             <button
               type="button"
               className="project-item"

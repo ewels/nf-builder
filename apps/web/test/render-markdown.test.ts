@@ -140,6 +140,25 @@ describe("F-605 renderMarkdown", () => {
     expect(host.querySelector("source, [srcset]")).toBeNull();
   });
 
+  it("F-607 FI-30: a project-relative .svg image is a placeholder that names its path; other images are not", () => {
+    const host = render(
+      "![Map](assets/map.svg) ![Up](../m.svg) ![Raster](a.png) ![Out](../../../x.svg) ![Web](https://e.example/m.svg)",
+      "docs/README.md",
+    );
+    const marks = [...host.querySelectorAll(".markdown-image")].map((p) => [
+      p.textContent,
+      p.getAttribute("data-project-image"),
+    ]);
+    expect(marks).toEqual([
+      ["[Map]", "docs/assets/map.svg"],
+      ["[Up]", "m.svg"],
+      ["[Raster]", null],
+      ["[Out]", null],
+      ["[Web]", null],
+    ]);
+    expect(host.querySelector("img")).toBeNull();
+  });
+
   it("F-605 FI-30: external links open in a new tab with noopener and noreferrer, mailto has no target, project links carry their resolved path and no href, and unsafe or fragment links lose their href", () => {
     const host = render(
       "[ext](https://example.org) [mail](mailto:a@b.c) [doc](usage.md) [up](../../x.md) [frag](#top) [bad](javascript:alert(1))",

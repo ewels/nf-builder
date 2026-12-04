@@ -49,8 +49,9 @@ export interface NewProjectRequest {
   readonly import?: ImportChoice;
   /** What the Review step showed, for the import report once the project is open (session-only, F-319). */
   readonly importSummary?: ImportSummary;
-  /** Carried with the request; it has no effect until F-606. */
   readonly publishDocs: boolean;
+  /** Generate metro map (F-607, UX-60): assets/metro_map.mmd, `manifest.diagram` and the README embed. Always false for an import. */
+  readonly metroMap: boolean;
 }
 
 export interface NewProjectForm {
@@ -59,6 +60,7 @@ export interface NewProjectForm {
   readonly route: NewProjectRoute;
   readonly templateId: string | null;
   readonly publishDocs: boolean;
+  readonly metroMap: boolean;
   readonly zip: ZipImportState;
 }
 
@@ -85,6 +87,7 @@ export function newProjectRequest(
       name,
       languageVersion: form.languageVersion,
       publishDocs: false, // hidden on the Import route (UX-60)
+      metroMap: false,
       import: { id: zip.id, ignore: zip.ignore },
       importSummary: zip.summary,
     };
@@ -100,6 +103,7 @@ export function newProjectRequest(
     languageVersion: form.languageVersion,
     template,
     publishDocs: form.publishDocs,
+    metroMap: form.metroMap,
   };
 }
 
@@ -168,6 +172,7 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
   const [route, setRoute] = useState<NewProjectRoute>(props.initialRoute);
   const [chosen, setChosen] = useState<string | null>(null);
   const [publishDocs, setPublishDocs] = useState(true);
+  const [metroMap, setMetroMap] = useState(true);
   const list = templates.status === "ready" ? templates.list : null;
   const templateId = chosen ?? list?.templates[0]?.id ?? null;
   const zipView = props.useZipImport();
@@ -324,7 +329,7 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
       return;
     }
     const outcome = submitOutcome(
-      { name, languageVersion, route, templateId, publishDocs, zip },
+      { name, languageVersion, route, templateId, publishDocs, metroMap, zip },
       templates,
     );
     if ("reload" in outcome) {
@@ -487,6 +492,34 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
                     About nf-docs
                   </a>
                   . Takes effect in a later version.
+                </span>
+              </div>
+            )}
+            {route === "import" ? null : (
+              <div className="dialog-choice">
+                <input
+                  type="checkbox"
+                  id={`${ids}-metro`}
+                  checked={metroMap}
+                  onChange={(event) => setMetroMap(event.target.checked)}
+                  aria-describedby={`${ids}-metro-description`}
+                />
+                <label htmlFor={`${ids}-metro`}>Generate metro map</label>
+                <span
+                  className="muted dialog-description"
+                  id={`${ids}-metro-description`}
+                >
+                  Adds assets/metro_map.mmd, drawn from the entry workflow with
+                  nf-metro, renders it to docs/images/metro_map.svg, sets
+                  manifest.diagram and shows the map in the README.{" "}
+                  <a
+                    href="https://github.com/seqeralabs/nf-metro"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    About nf-metro
+                  </a>
+                  .
                 </span>
               </div>
             )}

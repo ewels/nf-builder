@@ -130,6 +130,8 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
     params: [{ origin: null, name: "p", type: "String", value: "''" }],
   },
   addDocsPublishing: { kind: "addDocsPublishing" },
+  addMetroMap: { kind: "addMetroMap" },
+  regenerateMetroMap: { kind: "regenerateMetroMap" },
   updateSchema: {
     kind: "updateSchema",
     path: "nextflow_schema.json",

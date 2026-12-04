@@ -15,7 +15,11 @@ import {
 import { engineDiagnostics } from "./problems.ts";
 import { switcher } from "./projects.ts";
 import { moduleButton } from "./registry-snapshots.ts";
-import { createFromTemplate, openNewProjectDialog } from "./templates.ts";
+import {
+  createFromTemplate,
+  openNewProjectDialog,
+  setMetroMap,
+} from "./templates.ts";
 import { PREVIEW_URL } from "./urls.ts";
 
 const MODULE = "nf-core/fastqc";
@@ -213,6 +217,7 @@ test("F-504 QA-30: insert logs no CSP violation at top level and in a cross-orig
   await dialog.getByLabel("Name").fill("Framed");
   await dialog.getByRole("radio", { name: "From a template" }).check();
   await dialog.getByRole("radio", { name: "Hello world", exact: true }).check();
+  await setMetroMap(dialog, false);
   await dialog.getByRole("button", { name: "Create" }).click();
   await dialog.waitFor({ state: "hidden" });
   await frame

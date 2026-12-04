@@ -17,10 +17,12 @@ import {
   checkSiteDir,
   headPolicyProblems,
 } from "../scripts/check-site.ts";
+import { readRuntimePins } from "../scripts/metro-runtime.ts";
 import { CONTENT_SECURITY_POLICY } from "../scripts/security-policy.ts";
 import { policyMetaHtml } from "../scripts/security-policy-meta.ts";
 
 const BASE = "/nf-builder/";
+const PYODIDE = readRuntimePins().pyodide;
 const cleanups: (() => void | Promise<void>)[] = [];
 afterEach(async () => {
   for (const c of cleanups.splice(0)) await c();
@@ -205,6 +207,7 @@ const siteHandler =
     context?: string;
     html?: string;
     js?: Served;
+    wasm?: Served;
   }) =>
   (path: string): Served | undefined => {
     if (path === `${BASE}version.json`)
@@ -218,6 +221,10 @@ const siteHandler =
     if (path === BASE) return { type: "text/html", body: opts.html ?? GOOD };
     if (path === `${BASE}assets/index-1.js`)
       return opts.js ?? { type: "text/javascript", body: "export {};" };
+    if (path === `${BASE}metro/${PYODIDE}/pyodide.asm.wasm`)
+      return opts.wasm ?? { type: "application/wasm", body: "\0asm" };
+    if (path === `${BASE}metro/${PYODIDE}/pyodide.mjs`)
+      return { type: "text/javascript", body: "export {};" };
     return undefined;
   };
 
@@ -285,6 +292,27 @@ describe("check:site deployed", () => {
     });
     expect(c.ok).toBe(false);
     expect(c.problems.join("\n")).toMatch(/JavaScript/);
+  });
+});
+
+describe("check:site metro runtime", () => {
+  it("F-607: --url checks the wasm and mjs content types", async () => {
+    const good = await serve(siteHandler({}));
+    expect(
+      (await checkDeployedSite(good.url, { commit: "abc", ...fast })).ok,
+    ).toBe(true);
+    expect(
+      good.requests.some((r) => r.includes(`/metro/${PYODIDE}/pyodide.mjs`)),
+    ).toBe(true);
+    const wrong = await serve(
+      siteHandler({ wasm: { type: "application/octet-stream", body: "x" } }),
+    );
+    const result = await checkDeployedSite(wrong.url, {
+      commit: "abc",
+      ...fast,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.problems.join("\n")).toContain("application/wasm");
   });
 });
 

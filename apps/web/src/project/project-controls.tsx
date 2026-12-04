@@ -1,11 +1,14 @@
 // The connected project switcher and whichever dialog is open (F-202, F-203). The dialog state is in the store, so the
 // header's Templates button opens the New project dialog too.
-import { installedPackVersions } from "@nf-builder/engine";
+import { installedPackVersions, METRO_MMD_PATH } from "@nf-builder/engine";
 import { type JSX, useEffect, useRef } from "react";
+import { useWorkspace } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
 import { BackupReportDialog } from "../import/backup-summary";
 import { ImportReportDialog } from "../import/import-report-dialog";
 import { useGithubImport } from "../import/use-github-import";
+import { AddMetroDialog } from "../metro/add-metro-dialog";
+import { RegenerateDialog } from "../metro/regenerate-dialog";
 import { useReadOnly } from "../read-only/read-only-store";
 import { AddDocsDialog } from "./add-docs-dialog";
 import { ExportAllDialog } from "./export-all-dialog";
@@ -19,6 +22,12 @@ import { useTemplates } from "./templates";
 import { useZipImport } from "./zip-import";
 
 const languageVersions = installedPackVersions();
+
+async function previewMetro() {
+  const result = await getEngine().metroPreview();
+  if ("ok" in result) throw new Error(result.message);
+  return result;
+}
 
 export function ProjectControls(): JSX.Element {
   const readOnly = useReadOnly();
@@ -38,6 +47,11 @@ export function ProjectControls(): JSX.Element {
   const exportProject = useProjects((s) => s.exportProject);
   const exportAll = useProjects((s) => s.exportAll);
   const addDocsPublishing = useProjects((s) => s.addDocsPublishing);
+  const addMetroMap = useProjects((s) => s.addMetroMap);
+  const regenerateMetroMap = useProjects((s) => s.regenerateMetroMap);
+  const hasMetroMap = useWorkspace(
+    (s) => s.summary?.files.some((f) => f.path === METRO_MMD_PATH) ?? false,
+  );
   const showDialog = useProjects((s) => s.showDialog);
   const newRoute = useProjects((s) => s.newRoute);
   const setNewRoute = useProjects((s) => s.setNewRoute);
@@ -68,6 +82,8 @@ export function ProjectControls(): JSX.Element {
         onDelete={() => showDialog({ kind: "delete" })}
         onExportAll={() => showDialog({ kind: "export-all" })}
         onAddDocs={() => showDialog({ kind: "add-docs" })}
+        onAddMetro={() => showDialog({ kind: "add-metro" })}
+        hasMetroMap={hasMetroMap}
       />
       {!readOnly && dialog?.kind === "new" ? (
         <NewProjectDialog
@@ -120,6 +136,20 @@ export function ProjectControls(): JSX.Element {
             return result;
           }}
           onAdd={addDocsPublishing}
+          onClose={closeDialog}
+        />
+      ) : null}
+      {!readOnly && dialog?.kind === "add-metro" && current ? (
+        <AddMetroDialog
+          preview={previewMetro}
+          onAdd={addMetroMap}
+          onClose={closeDialog}
+        />
+      ) : null}
+      {!readOnly && dialog?.kind === "regenerate-metro" && current ? (
+        <RegenerateDialog
+          preview={previewMetro}
+          onRegenerate={regenerateMetroMap}
           onClose={closeDialog}
         />
       ) : null}

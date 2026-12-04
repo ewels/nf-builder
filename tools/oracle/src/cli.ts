@@ -23,6 +23,13 @@ import {
   runFormatTrees,
 } from "./format.ts";
 import {
+  type MetroManifest,
+  type MetroSpawn,
+  metroCaseId,
+  readMetroFixtures,
+  runMetroFixtures,
+} from "./metro.ts";
+import {
   type Exec,
   ensureNextflow,
   nextflowEnv,
@@ -49,7 +56,7 @@ import { inShard, parseShard, type Shard } from "./shard.ts";
 import { loadTreeManifest, runTree, type TreeManifest } from "./trees.ts";
 
 export const USAGE =
-  "Usage: pnpm oracle [--case <id>]... [--manifest <file>] [--shard <i>/<n>] [--write-format] [--nf-docs <path>]";
+  "Usage: pnpm oracle [--case <id>]... [--manifest <file>] [--shard <i>/<n>] [--write-format] [--nf-docs <path>] [--nf-metro <path>] [--write-metro]";
 
 export type OracleDeps = {
   pin?: NextflowPin;
@@ -62,6 +69,8 @@ export type OracleDeps = {
   trees?: TreeManifest[];
   /** The printer fixture trees to format (`format` and `fixed-point` checks). Default: the pack's fixtures.json, on a plain run (no --case, no --manifest). */
   formatManifest?: FormatManifest;
+  /** The metro check's seams: the fixtures manifest (default: the engine's test/metro/fixtures.json, on a plain run or with a `metro-<id>` case) and how nf-metro is run. */
+  metro?: { fixtures?: MetroManifest; spawn?: MetroSpawn };
   /** The docs check's seams: the language server jar, nf-docs' version and how nf-docs is run. Default: the pinned jar from the cache, `nf-docs --version`, a spawn. */
   docs?: {
     jar?: string;
@@ -83,6 +92,8 @@ export function main(argv: readonly string[], deps: OracleDeps = {}): number {
     manifest?: string;
     "write-format"?: boolean;
     "nf-docs"?: string;
+    "nf-metro"?: string;
+    "write-metro"?: boolean;
     shard?: string;
   };
   try {
@@ -94,6 +105,8 @@ export function main(argv: readonly string[], deps: OracleDeps = {}): number {
         manifest: { type: "string" },
         "write-format": { type: "boolean" },
         "nf-docs": { type: "string" },
+        "nf-metro": { type: "string" },
+        "write-metro": { type: "boolean" },
         shard: { type: "string" },
       },
     }).values;
@@ -112,6 +125,13 @@ export function main(argv: readonly string[], deps: OracleDeps = {}): number {
     return 2;
   }
   const writeFormat = values["write-format"] === true;
+  const writeMetro = values["write-metro"] === true;
+  const nfMetro = values["nf-metro"];
+  if (writeMetro && nfMetro === undefined) {
+    write("oracle: --write-metro needs --nf-metro <path>");
+    write(USAGE);
+    return 2;
+  }
   const fixturesFile =
     values.case !== undefined
       ? undefined
@@ -123,6 +143,7 @@ export function main(argv: readonly string[], deps: OracleDeps = {}): number {
   let fixtures: FixtureManifest | undefined;
   let trees: TreeManifest[];
   let formatManifest: FormatManifest | undefined;
+  let metro: MetroManifest | undefined;
   try {
     pin = deps.pin ?? loadPin();
     manifest = loadManifest(resolve(values.manifest ?? DEFAULT_MANIFEST));
@@ -146,11 +167,19 @@ export function main(argv: readonly string[], deps: OracleDeps = {}): number {
       (plain || writeFormat
         ? loadFormatManifest(PRINTER_FIXTURES_FILE)
         : undefined);
+    const metroWanted = (values.case ?? []).some((id) =>
+      id.startsWith("metro-"),
+    );
+    metro =
+      deps.metro?.fixtures ??
+      (plain || metroWanted || writeMetro ? readMetroFixtures() : undefined);
   } catch (error) {
     write((error as Error).message);
     return 2;
   }
-  const wanted = values.case ?? [];
+  const requested = values.case ?? [];
+  const metroIds = new Set((metro?.fixtures ?? []).map(metroCaseId));
+  const wanted = requested.filter((id) => !metroIds.has(id));
   const unknown = wanted.filter(
     (id) => !manifest.cases.some((c) => c.id === id),
   );
@@ -159,18 +188,28 @@ export function main(argv: readonly string[], deps: OracleDeps = {}): number {
     write(USAGE);
     return 2;
   }
-  if (wanted.length > 0) {
+  if (requested.length > 0) {
     manifest = {
       ...manifest,
       cases: manifest.cases.filter((c) => wanted.includes(c.id)),
     };
   }
 
+  if (metro !== undefined && requested.length > 0)
+    metro = {
+      ...metro,
+      fixtures: metro.fixtures.filter((f) =>
+        requested.includes(metroCaseId(f)),
+      ),
+    };
+
   if (shard !== undefined) {
     // Each list is split by position: the cases, the fixtures, the tree manifests and the printer trees.
     manifest = { ...manifest, cases: inShard(manifest.cases, shard) };
     if (fixtures !== undefined)
       fixtures = { ...fixtures, fixtures: inShard(fixtures.fixtures, shard) };
+    if (metro !== undefined)
+      metro = { ...metro, fixtures: inShard(metro.fixtures, shard) };
     trees = inShard(trees, shard);
     if (formatManifest !== undefined) {
       const names = new Set(
@@ -182,6 +221,21 @@ export function main(argv: readonly string[], deps: OracleDeps = {}): number {
         files: formatManifest.files.filter((f) => names.has(f.tree)),
       };
     }
+  }
+
+  if (writeMetro) {
+    const rows = runMetroFixtures(metro as MetroManifest, {
+      nfMetro: nfMetro as string,
+      runsDir: `${oracleCache}/metro`,
+      write: true,
+      log: write,
+      ...(deps.metro?.spawn && { spawn: deps.metro.spawn }),
+    });
+    for (const r of rows) {
+      write(`${r.matched ? "wrote   " : "MISMATCH"} ${r.caseId} ${r.kind}`);
+      for (const problem of r.problems) write(`  ${problem}`);
+    }
+    return rows.every((r) => r.matched) ? 0 : 2;
   }
 
   let exec: Exec;
@@ -259,6 +313,21 @@ export function main(argv: readonly string[], deps: OracleDeps = {}): number {
         log: write,
       }),
     );
+  }
+  if (metro !== undefined && metro.fixtures.length > 0) {
+    if (nfMetro === undefined)
+      write(
+        `oracle: skipping the metro check on ${metro.fixtures.length} fixtures (no --nf-metro; ADR 0097)`,
+      );
+    else
+      run.results.push(
+        ...runMetroFixtures(metro, {
+          nfMetro,
+          runsDir: `${oracleCache}/metro`,
+          log: write,
+          ...(deps.metro?.spawn && { spawn: deps.metro.spawn }),
+        }),
+      );
   }
   for (const tree of trees)
     run.results.push(

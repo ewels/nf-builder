@@ -37,4 +37,14 @@ describe("F-606 project switcher", () => {
     );
     expect(html({ readOnly: true })).not.toContain("Add docs publishing…");
   });
+
+  it("F-607 FI-50: Add metro map… shows only without a map and not in read-only", () => {
+    const on = { onAddMetro: noop };
+    expect(html(on)).toMatch(/>Add metro map…</);
+    expect(html({ ...on, hasMetroMap: true })).not.toContain("Add metro map…");
+    expect(html({ ...on, readOnly: true })).not.toContain("Add metro map…");
+    expect(html({ ...on, current: null })).toMatch(
+      /disabled=""[^>]*>Add metro map…/,
+    );
+  });
 });

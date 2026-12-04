@@ -100,3 +100,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0094](0094-update-registry-module.md) | Update an unmodified registry folder to the snapshot's latest release as one command | Accepted (agent) |
 | [0095](0095-docs-publishing.md) | Ship docs publishing as a pinned pack tree, add it to any project as one command, and test the workflow in CI | Accepted (agent) |
 | [0096](0096-samplesheet-schema.md) | Edit samplesheet schemas in row mode and check them against the record a Channel param reads | Accepted (agent) |
+| [0097](0097-metro-map.md) | Generate the metro map from the entry workflow and render it in the browser with self-hosted Pyodide | Accepted (agent) |

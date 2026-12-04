@@ -1,0 +1,27 @@
+/* The Regenerate metro map dialog (F-607, FI-52): the same shape as the Migrate dialog, whose styles load with the popup. */
+.metro-dialog {
+  width: min(960px, 94vw);
+  max-height: 92vh;
+  padding: var(--space-4);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  overflow-y: auto;
+}
+
+.metro-dialog::backdrop {
+  background: rgb(20 26 38 / 0.45);
+}
+
+.metro-dialog h2 {
+  margin: 0 0 var(--space-2);
+  font-size: 16px;
+}
+
+.metro-diff {
+  position: relative;
+  height: min(46vh, 24rem);
+  margin-bottom: var(--space-2);
+  border: 1px solid var(--color-border);
+}
