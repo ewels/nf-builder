@@ -1637,6 +1637,95 @@
       "notes": "From F-010 (S5): nf-metro renders in the browser with no patches (ADR 0013 spike result): self-host Pyodide and five wheels (nf-metro, lark, drawsvg, networkx by URL, Pillow), lazy-load the worker with a boot timeout, add 'wasm-unsafe-eval' to netlify.toml, set Pyodide's package base URL (its default CDN string would trip IO-41), add licences.md entries, and delete spikes/s5-nf-metro/. From F-011: on Pages workers aren't under the meta CSP, so no `'wasm-unsafe-eval'` is needed for Pyodide in a worker; add it to `scripts/security-policy.ts` only if the document compiles WebAssembly. Take `indexURL` from `BASE_URL`. Whether github.io serves `.wasm` as `application/wasm` is unconfirmed. From F-203: the metro map checkbox in the New project dialog is F-607's; the metro title comes from `manifest.name`, which templates don't set. From F-206: the FI-55 metro map can sit in the entry workflow's summary. From F-703: editors aren't shown in read-only; F-605 decides on previews. From F-605: the Markdown preview shows only `data:` images; project and remote images are placeholders (`[alt]`). Show project SVGs such as `docs/images/metro_map.svg` in the README preview through a `blob:` URL made from the project text (`img-src` allows `blob:`; an SVG in `<img>` runs no script), revoked on unmount (ADR 0059). From F-601: set `manifest.diagram` with `setConfigOption` (`option: [\"manifest\", \"diagram\"]`, a `string` value) (ADR 0061). F-607 done (ADR 0097): generator, follow-up in the same undo step, `metro-out-of-date` with Regenerate diff, `addMetroMap` and `regenerateMetroMap`, in-browser render with Pyodide served from the site (about 17.2 MB, lazy), README preview of project SVGs, oracle metro check; spike S5 retired."
     },
     {
+      "id": "F-706",
+      "milestone": "M7",
+      "description": "Design pass foundations: the tokens of `docs/design/tokens.css` in the app, light and dark themes (system default, header override), self-hosted Inter and JetBrains Mono, Monaco and React Flow themed from the tokens.",
+      "spec": [
+        "QA-10",
+        "QA-13",
+        "ADR-0098"
+      ],
+      "depends_on": [
+        "F-703"
+      ],
+      "steps": [
+        "Every stylesheet in apps/web reads colours from the tokens only; the app follows the system colour scheme, and the header's theme control (Light, Dark, System) overrides it and is remembered after a reload",
+        "Inter and JetBrains Mono load from the site's own origin; `pnpm check:hosts` passes and the QA-30 policy is unchanged",
+        "axe reports no colour-contrast violations on the welcome screen and on the builder with a node selected, in light and in dark",
+        "Monaco and the canvas switch theme with the page without a reload"
+      ],
+      "passes": false,
+      "notes": "Design and hand-off: `docs/design/` (README, tokens.css, components.css, capture/) and ADR 0098."
+    },
+    {
+      "id": "F-707",
+      "milestone": "M7",
+      "description": "Design pass shared controls in `apps/web/src/ui/`: Select, Combobox (type-ahead), IconButton, Segmented and FormRow, per the component spec in `docs/design/README.md`; every native select moves to Select.",
+      "spec": [
+        "QA-10",
+        "QA-11",
+        "ADR-0098"
+      ],
+      "depends_on": [
+        "F-706"
+      ],
+      "steps": [
+        "Select and Combobox follow the ARIA 1.2 combobox pattern: open with Enter, Space or Alt+Down, arrows move, type-ahead jumps, Enter chooses, Escape closes and returns focus",
+        "No native <select> remains in apps/web; the config, schema, meta.yml, popup and New project forms use Select with the same choices",
+        "Icon-only buttons have an accessible name and a tooltip; view mode, value mode and the sidebar switch use Segmented with arrow keys"
+      ],
+      "passes": false,
+      "notes": "Component spec: `docs/design/README.md` (Select, Type-ahead, Icon button, Segmented control, Form row). Tests that used `selectOption` change how they reach an option, never what they assert (ADR 0098)."
+    },
+    {
+      "id": "F-708",
+      "milestone": "M7",
+      "description": "Design pass: restyle the shell and canvas: header with the Nextflow mark, sidebar (palette and Files tree), tabs, canvas nodes, edges and toolbars, details pane, problems panel and status bar, per `docs/design/`.",
+      "spec": [
+        "UX-01",
+        "UX-02",
+        "UX-03",
+        "UX-21",
+        "UX-22",
+        "QA-12",
+        "ADR-0098"
+      ],
+      "depends_on": [
+        "F-706"
+      ],
+      "steps": [
+        "The header, sidebar, tabs, canvas, details pane, problems panel and status bar match the design's Builder screen in light and dark",
+        "Nodes show the kind word and icon in a kind-coloured header strip; queue and value handles differ by shape and edges by dash pattern; selection uses the selection colour",
+        "The read-only layout below 1024 px matches the design's Read-only screen"
+      ],
+      "passes": false,
+      "notes": "Screens: Builder, Files and metro, Problems, Read-only on the design canvas (`docs/design/README.md`)."
+    },
+    {
+      "id": "F-709",
+      "milestone": "M7",
+      "description": "Design pass: restyle the forms and overlays: welcome, New project, the add and edit popup, config, schema and meta.yml forms, code, split and preview views, dialogs, menus, toasts, tooltips, and the empty, loading and error states; remove the `--color-*` aliases.",
+      "spec": [
+        "UX-05",
+        "UX-40",
+        "UX-41",
+        "UX-60",
+        "QA-10",
+        "ADR-0098"
+      ],
+      "depends_on": [
+        "F-707",
+        "F-708"
+      ],
+      "steps": [
+        "Welcome, New project, popup, schema builder, meta.yml form, code views, dialogs and states match their design screens in light and dark, with no text overflowing its control at the default size",
+        "No stylesheet reads a `--color-*` alias; every colour comes from the tokens",
+        "Dialogs, menus, toasts and tooltips use the design's elevation and layers: a toast shows above an open dialog"
+      ],
+      "passes": false,
+      "notes": "Screens: Welcome, New project, Popup, Code views, Schema, meta.yml, Dialogs, States on the design canvas (`docs/design/README.md`)."
+    },
+    {
       "id": "F-701",
       "milestone": "M7",
       "description": "Keyboard coverage and accessibility: all UX-70 shortcuts, keyboard port connection, axe clean.",
@@ -1649,8 +1738,9 @@
         "QA-14"
       ],
       "depends_on": [
+        "F-307",
         "F-310",
-        "F-307"
+        "F-709"
       ],
       "steps": [
         "Build the Hello world template from blank using only the keyboard",
