@@ -22,7 +22,7 @@ CI measures these. A breach fails the build unless the PR raises the budget with
 | QA-10 | WCAG 2.2 AA for everything outside the canvas drawing itself. |
 | QA-11 | Palette, canvas (node focus, port connection by keyboard), details pane and popup are fully keyboard-operable (UX-70). |
 | QA-12 | Colour is never the only signal. Edge kinds differ by dash pattern; node kinds by icon. |
-| QA-13 | Text contrast ≥ 4.5:1. Honours `prefers-reduced-motion`. |
+| QA-13 | Text contrast ≥ 4.5:1 in the light and dark themes (ADR 0098). Honours `prefers-reduced-motion`. |
 | QA-14 | axe checks pass on the main screens in CI. |
 
 ## Browsers
