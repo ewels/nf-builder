@@ -193,13 +193,13 @@ export function registryGuard(
 ): void {
   const registry = registryFoldersOf(model);
   if (registry.length === 0) return;
-  // the copy's own files are deleted from the folder; other registry folders stay protected
-  // an update writes inside its own folder and nowhere else (F-507)
-  const exempt =
+  // a copy deletes its own folder's files and an update writes only inside its own folder;
+  // other registry folders stay protected
+  const ownFolder =
     command.kind === "makeLocalCopy" || command.kind === "updateRegistryModule"
       ? `${command.folder}/`
       : null;
-  const exemptKinds = command.kind === "makeLocalCopy" ? ["delete"] : null;
+  const isUpdate = command.kind === "updateRegistryModule";
   if (
     command.kind === "deleteFile" &&
     registry.some(
@@ -209,9 +209,9 @@ export function registryGuard(
     return;
   for (const patch of patches) {
     if (
-      exempt !== null &&
-      (exemptKinds === null || exemptKinds.includes(patch.kind)) &&
-      patch.path.startsWith(exempt)
+      ownFolder !== null &&
+      (isUpdate || patch.kind === "delete") &&
+      patch.path.startsWith(ownFolder)
     )
       continue;
     const folder = registry.find((f) => patch.path.startsWith(`${f.path}/`));

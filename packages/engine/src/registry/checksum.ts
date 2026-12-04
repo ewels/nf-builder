@@ -95,7 +95,7 @@ export function parseModuleInfo(text: string): {
  * Writes one bundle's installed files at `folder` into `out` and, nested, those of every bundle it requires. Returns
  * the folders written, nested ones first. Throws a refusal for a bundle Nextflow wouldn't find or that we can't write.
  */
-export function collectBundle(
+function collectBundle(
   bundle: BundleFiles,
   folder: string,
   out: Map<string, string>,
@@ -144,7 +144,7 @@ export function collectBundle(
 }
 
 /** Adds each folder's `.module-info` to `files`, nested folders first: a folder's checksum covers the ones under it. */
-export function addModuleInfos(
+function addModuleInfos(
   files: Map<string, string>,
   folders: readonly string[],
 ): void {

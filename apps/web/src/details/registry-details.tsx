@@ -47,7 +47,7 @@ export function RegistryDetailsView({
   readonly readOnly: boolean;
   /** Left out for a module nested in another, which can't be copied alone. */
   readonly onLocalCopy?: () => void;
-  /** Left out for a module nested in another, which is updated with it (F-507). */
+  /** Update to the latest release (F-507). */
   readonly onUpdate?: () => void;
   /** Why Make local copy is unavailable (the engine says: another registry module includes this one). */
   readonly copyBlock?: string | null;
@@ -68,11 +68,10 @@ export function RegistryDetailsView({
       {ready?.modified ? (
         <p className="details-note">Modified locally</p>
       ) : null}
-      {ready?.update ? (
-        <p className="details-note">Update available: {ready.update}</p>
-      ) : null}
       {ready?.updateBlock ? (
         <p className="details-note">{ready.updateBlock}</p>
+      ) : ready?.update ? (
+        <p className="details-note">Update available: {ready.update}</p>
       ) : null}
       {note === null ? null : <p className="details-note">{note}</p>}
       <p>
@@ -89,7 +88,6 @@ export function RegistryDetailsView({
         <p className="details-note">{copyBlock}</p>
       )}
       {ready !== null &&
-      ready.update !== null &&
       canUpdate(ready) &&
       !readOnly &&
       onUpdate !== undefined ? (

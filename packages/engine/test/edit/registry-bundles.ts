@@ -43,6 +43,7 @@ export function bundleOf(name: string): BundleFiles {
 export const fixtureText = (name: string, path: string): string =>
   (bundleOf(name).files.find((f) => f.path === path) as { text: string }).text;
 
+const OLDER_VERSION = "0.0.0-ce17375";
 const olderRoot = new URL("./fixtures/registry-older/", import.meta.url);
 
 /**
@@ -51,13 +52,9 @@ const olderRoot = new URL("./fixtures/registry-older/", import.meta.url);
  * main.nf's three-line licence header and meta.yml's version line.
  */
 export function olderBundleOf(name: string): BundleFiles {
-  const version = OLDER_VERSIONS[name] as string;
+  const version = OLDER_VERSION;
   const raw = JSON.parse(
     readFileSync(new URL(`${name}/${version}.json`, olderRoot), "utf8"),
   ) as SnapshotModuleBundle;
   return { name, version, files: raw.files, requires: [] };
 }
-
-export const OLDER_VERSIONS: Record<string, string> = {
-  "nf-core/fastqc": "0.0.0-ce17375",
-};

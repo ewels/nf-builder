@@ -294,7 +294,7 @@ export {
   type ProjectorOptions,
 } from "./projection/project";
 export { formatFlowType, formatType } from "./projection/types";
-export { installChecksum, installFilesAt } from "./registry/checksum";
+export { installChecksum } from "./registry/checksum";
 export type {
   RegistryModuleInfo,
   RegistryStatus,

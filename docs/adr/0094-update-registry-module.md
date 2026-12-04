@@ -9,7 +9,7 @@ F-507 (UX-32, IO-32) was split from F-506 (ADR 0091): the details pane already s
 
 ## Decision
 
-- **Command.** `updateRegistryModule {folder, bundle}` (AR-21, amends ADR 0043's command list) replaces the folder's files with a fresh install of `bundle` at the same path: the same files and `.module-info` as an insert (`installFilesAt`, shared with insert), pinned requires vendored again under the folder's `modules/`, files only in the old release deleted (nested require folders included). Files outside the folder are never touched, so includes and calls stay as written. One undo step. Label "Update module <name> to <version>".
+- **Command.** `updateRegistryModule {folder, bundle}` (AR-21, amends ADR 0043's command list and ADR 0091's guard exemptions and details pane) replaces the folder's files with a fresh install of `bundle` at the same path: the same files and `.module-info` as an insert (`installFilesAt`, shared with insert), pinned requires vendored again under the folder's `modules/`, files only in the old release deleted (nested require folders included). Files outside the folder are never touched, so includes and calls stay as written. One undo step. Label "Update module <name> to <version>".
 - **Refusals** (code `invalid`, each ending "Nothing was changed."): not a registry folder; a nested require ("updated with" its outermost folder, as ADR 0091's copy rule); no `.module-info` (untracked: local changes can't be ruled out); modified locally (current checksum ≠ recorded; an edited nested require counts, as the checksum covers it); a bundle for another module; already at that release; a binary file at a path the new release writes as text; a new `main.nf` that no longer defines a name another file includes from it (that include would break in a file the command doesn't touch, which the AR-24 guard can't see).
 - **Port changes** between releases are applied; the caller's connections are reported by the usual diagnostics, not refused, as `nextflow module install` does.
 - **Engine guard.** The registry guard (ADR 0091) exempts patches under the update's own folder; other registry folders stay protected. The update's created and edited files are vendored text, exempt from AR-24 and LA-13 like an insert's.
@@ -20,6 +20,7 @@ F-507 (UX-32, IO-32) was split from F-506 (ADR 0091): the details pane already s
 
 - An unmodified folder installed by this app can follow the snapshot with one click and one undo. Modified or untracked folders must go through Make local copy or Code, so local work is never discarded silently.
 - Binary-file bundles stay refused (ADR 0088), and a binary file in the old folder at a path the new release writes as text is refused too; both are v0.1 limits.
+- Registry versions (`0.0.0-<sha>`) can't be ordered, so a folder newer than the weekly snapshot (ADR 0091) is offered "Update to" the snapshot's older release. Accepted for v0.1: the snapshot is the only release source, and the update is one undo step.
 - Plugins (F-505) are unchanged.
 - Checked by `e2e/registry-update.spec.ts` (F-507), engine unit tests, the property harness (with an insert prelude) and the oracle case.
 

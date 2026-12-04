@@ -238,9 +238,7 @@ export function DetailsPane(): JSX.Element {
               ? null
               : calleeStatus.copyBlock,
           onUpdate:
-            calleeStatus === null ||
-            calleeStatus === "loading" ||
-            calleeStatus.nestedIn !== null
+            calleeStatus === null || calleeStatus === "loading"
               ? undefined
               : () => void updateRegistryFolder(calleeStatus),
           onLocalCopy:

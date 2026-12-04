@@ -15,7 +15,7 @@ import { definedNames } from "./insert-registry-module";
 const NOTHING = "Nothing was changed.";
 
 /** The folder and the files a fresh install writes there, or throws the refusal the command would give. */
-export function updateTarget(
+function updateTarget(
   state: EditState,
   command: UpdateRegistryModule,
 ): { folder: RegistryFolder; files: Map<string, string> } {
@@ -51,12 +51,15 @@ export function updateTarget(
   if (installChecksum(bundle) === info.recorded)
     return refuse(`${folder.module} is already at ${bundle.version}.`);
   const files = installFilesAt(bundle, folder.path);
-  const names = definedNames(
-    `${folder.path}/main.nf`,
-    files.get(`${folder.path}/main.nf`) as string,
+  const main = `${folder.path}/main.nf`;
+  const names = definedNames(main, files.get(main) as string, state.parser);
+  // an include that was already broken isn't this command's business: only names the old main.nf defined count
+  const was = definedNames(
+    main,
+    model.file(main)?.source.text ?? "",
     state.parser,
   );
-  if (names) {
+  if (names && was) {
     for (const path of model.paths()) {
       if (path.startsWith(`${folder.path}/`)) continue;
       for (const include of model.file(path)?.includes ?? []) {
@@ -67,7 +70,7 @@ export function updateTarget(
         )
           continue;
         for (const { entry } of include.entries)
-          if (!names.has(entry.name.name))
+          if (was.has(entry.name.name) && !names.has(entry.name.name))
             return refuse(
               `${bundle.version} of ${folder.module} no longer defines ${entry.name.name}, which is included by ${path}.`,
             );
