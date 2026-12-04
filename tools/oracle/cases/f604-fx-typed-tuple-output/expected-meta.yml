@@ -1,0 +1,23 @@
+$schema: https://raw.githubusercontent.com/nextflow-io/schemas/refs/heads/main/module/v1/schema.json
+name: local/u1
+kind: Process
+input:
+  - name: meta
+    type: map
+    description: "TODO: Add description"
+  - name: reads
+    type: file
+    description: "TODO: Add description"
+output:
+  - - name: meta
+      type: map
+      description: "TODO: Add description"
+    - type: file
+      description: "TODO: Add description"
+    - type: string
+      description: "TODO: Add description"
+    - name: reads
+      type: file
+      description: "TODO: Add description"
+    - type: "TODO: Add type"
+      description: "TODO: Add description"

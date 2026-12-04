@@ -175,6 +175,16 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
     bundle: null,
   },
   makeLocalCopy: { kind: "makeLocalCopy", folder: "modules/nf-core/fastqc" },
+  setModuleSpecField: {
+    kind: "setModuleSpecField",
+    path: "modules/local/hello/meta.yml",
+    field: ["description"],
+    value: "Says hello",
+  },
+  updateModuleSpec: {
+    kind: "updateModuleSpec",
+    path: "modules/local/hello/meta.yml",
+  },
   updateRegistryModule: {
     kind: "updateRegistryModule",
     folder: "modules/nf-core/fastqc",

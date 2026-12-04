@@ -91,9 +91,12 @@ export type {
   ReplaceFileText,
   ScriptSourceFile,
   SetConfigOption,
+  SetModuleSpecField,
   SourceFile,
   SourceLanguage,
   SourceParser,
+  SpecJson,
+  SpecPointer,
   StageChoice,
   StageRow,
   TakeNode,
@@ -105,6 +108,7 @@ export type {
   TypeExpr,
   UpdateDeclaration,
   UpdateInclude,
+  UpdateModuleSpec,
   UpdateStatement,
   ValueMode,
   WorkflowForm,
@@ -232,6 +236,14 @@ export {
   type ProjectModelOptions,
   type TextFile,
 } from "./model/project";
+export { isModuleSpecPath } from "./module-spec/sibling";
+export type {
+  ModuleSpecUpdatePreview,
+  ModuleSpecView,
+  ParsedSpec,
+  SpecParam,
+  SpecToolRow,
+} from "./module-spec/types";
 export { defaultWorkflowRef } from "./navigation";
 export { installedPackVersions } from "./packs";
 export { loadPalette } from "./palette";

@@ -3,38 +3,13 @@
 // step. The diff is a lazy chunk (QA-01). Presentational apart from the preview it asks the engine for (AR-31).
 import type { FormAddress, MigrationPreview } from "@nf-builder/engine";
 import type { JSX } from "react";
-import {
-  Component,
-  lazy,
-  Suspense,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import { LoadBoundary } from "../code/load-boundary";
 import { getEngine } from "../engine/engine-client";
 import { showModalOnce } from "../project/project-dialogs";
 import { popupStore, usePopup } from "./popup-store";
 
-const MigrateDiff = lazy(() => import("./migrate-diff"));
-
-/** A chunk that fails to load leaves the dialog usable: the types and Confirm still work. */
-class LoadBoundary extends Component<
-  { readonly children: JSX.Element },
-  { readonly failed: boolean }
-> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    return this.state.failed ? (
-      <p className="muted">The code diff couldn't load.</p>
-    ) : (
-      this.props.children
-    );
-  }
-}
+const TextDiff = lazy(() => import("../code/text-diff"));
 
 const PREVIEW_DELAY_MS = 200;
 
@@ -133,12 +108,14 @@ export function MigrateDialog({
         {preview === null ? (
           <p className="muted">Preparing the diff…</p>
         ) : (
-          <LoadBoundary>
+          <LoadBoundary message="The code diff couldn't load.">
             <Suspense fallback={<p className="muted">Loading the diff…</p>}>
-              <MigrateDiff
+              <TextDiff
                 name={name}
-                legacy={preview.legacy}
-                typed={preview.typed}
+                language="nextflow"
+                original={preview.legacy}
+                modified={preview.typed}
+                label={`Legacy and typed code of ${name}`}
               />
             </Suspense>
           </LoadBoundary>

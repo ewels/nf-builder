@@ -1,0 +1,23 @@
+$schema: https://raw.githubusercontent.com/nextflow-io/schemas/refs/heads/main/module/v1/schema.json
+name: local/w1
+kind: Workflow
+input:
+  - name: reads
+    type: channel
+    description: "TODO: Add description"
+  - name: n
+    type: integer
+    description: "TODO: Add description"
+  - name: v
+    type: value
+    description: "TODO: Add description"
+output:
+  - name: names
+    type: channel
+    description: "TODO: Add description"
+  - name: reads
+    type: channel
+    description: "TODO: Add description"
+  - name: total
+    type: value
+    description: "TODO: Add description"

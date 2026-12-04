@@ -1,0 +1,17 @@
+$schema: https://raw.githubusercontent.com/nextflow-io/schemas/refs/heads/main/module/v1/schema.json
+name: local/typed_record
+kind: Process
+input:
+  - name: sample
+    type: record
+    description: "TODO: Add description"
+  - name: names
+    type: list
+    description: "TODO: Add description"
+output:
+  - - name: meta
+      type: "TODO: Add type"
+      description: "TODO: Add description"
+    - name: out
+      type: file
+      description: "TODO: Add description"

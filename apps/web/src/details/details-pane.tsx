@@ -254,7 +254,8 @@ export function DetailsPane(): JSX.Element {
                   }),
         };
   if (configPath !== null) return <ConfigDetails path={configPath} />;
-  if (file?.kind === "file") return <FileDetails path={file.path} />;
+  if (file?.kind === "file" || file?.kind === "moduleSpec")
+    return <FileDetails path={file.path} />;
   return (
     <DetailsBody
       content={content}

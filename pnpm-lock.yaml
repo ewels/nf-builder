@@ -117,13 +117,13 @@ importers:
       '@nf-builder/lang-core':
         specifier: workspace:*
         version: link:../lang-core
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
     devDependencies:
       fast-check:
         specifier: 4.11.0
         version: 4.11.0
-      yaml:
-        specifier: 2.9.1
-        version: 2.9.1
 
   packages/lang-2610:
     dependencies:

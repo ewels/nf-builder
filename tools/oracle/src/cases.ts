@@ -24,6 +24,19 @@ export type DocsSpec = {
   /** Problems the check must report, as "<process> input|output <name>": quirks of nf-docs recorded in docs/research/upstream-bugs.md. */
   known: string[];
 };
+export const MODULE_SPEC_SECTIONS = ["input", "output", "topics"] as const;
+/**
+ * Run `nextflow module spec -dry-run -namespace <namespace> <module>` in the case's copy and compare the `input`, `output`
+ * and `topics` sections of what it prints with those of the `expected` file (F-604, FI-21). `expected` is made absolute.
+ */
+export type ModuleSpecSpec = {
+  /** The module folder, relative to the case. */
+  module: string;
+  namespace: string;
+  expected: string;
+  /** Sections that must differ: quirks of module spec recorded in docs/research/upstream-bugs.md. */
+  known: string[];
+};
 export type OracleCase = {
   id: string;
   dir: string;
@@ -33,6 +46,7 @@ export type OracleCase = {
   lint?: LintSpec;
   run?: RunSpec;
   docs?: DocsSpec;
+  moduleSpec?: ModuleSpecSpec;
 };
 export type Manifest = { file: string; cases: OracleCase[] };
 
@@ -53,6 +67,7 @@ const CASE_KEYS = [
   "lint",
   "run",
   "docs",
+  "moduleSpec",
 ];
 
 /**
@@ -178,8 +193,57 @@ export function loadManifest(
         docs = { expect: "ok", known: strings("docs.known", d.known) };
       }
     }
-    if (!lint && !run && !docs) {
-      problem("needs a lint, a run or a docs check");
+    let moduleSpec: ModuleSpecSpec | undefined;
+    if (entry.moduleSpec !== undefined) {
+      const m = isRecord(entry.moduleSpec) ? entry.moduleSpec : {};
+      unknownKeys(
+        m,
+        ["module", "namespace", "expected", "known"],
+        "moduleSpec.",
+      );
+      if (
+        typeof m.module !== "string" ||
+        m.module === "" ||
+        !existsSync(join(dir, m.module)) ||
+        !statSync(join(dir, m.module)).isDirectory()
+      ) {
+        problem("moduleSpec.module must be a folder of the case");
+      }
+      if (
+        typeof m.namespace !== "string" ||
+        !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(m.namespace)
+      ) {
+        problem("moduleSpec.namespace must be a plain name");
+      }
+      const expected =
+        typeof m.expected === "string" ? resolve(dir, m.expected) : "";
+      const inside = relative(resolve(repoRoot), expected);
+      if (
+        expected === "" ||
+        inside.startsWith("..") ||
+        isAbsolute(inside) ||
+        !existsSync(expected) ||
+        !statSync(expected).isFile()
+      ) {
+        problem("moduleSpec.expected must be a file inside the repository");
+      }
+      const known = strings("moduleSpec.known", m.known);
+      for (const name of known) {
+        if (!(MODULE_SPEC_SECTIONS as readonly string[]).includes(name)) {
+          problem(
+            `moduleSpec.known: "${name}" is not one of ${MODULE_SPEC_SECTIONS.join(", ")}`,
+          );
+        }
+      }
+      moduleSpec = {
+        module: typeof m.module === "string" ? m.module : "",
+        namespace: typeof m.namespace === "string" ? m.namespace : "",
+        expected,
+        known,
+      };
+    }
+    if (!lint && !run && !docs && !moduleSpec) {
+      problem("needs a lint, a run, a docs or a moduleSpec check");
     }
     cases.push({
       id,
@@ -190,6 +254,7 @@ export function loadManifest(
       ...(lint && { lint }),
       ...(run && { run }),
       ...(docs && { docs }),
+      ...(moduleSpec && { moduleSpec }),
     });
   });
   if (problems.length > 0) throw new Error(problems.join("\n"));

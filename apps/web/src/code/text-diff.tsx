@@ -1,54 +1,60 @@
-// The diff of Migrate to typed (F-322, UX-45, AR-32): the legacy and the typed text of one process in Monaco's diff
-// editor, read-only. A lazy chunk, so Configure-only use loads no Monaco (QA-01). The models are its own, never a file's.
+// A read-only side-by-side diff in Monaco's diff editor (F-322, F-604, UX-45, AR-32): the legacy and typed text of one
+// process in Migrate to typed, a meta.yml before and after Update from process. A lazy chunk, so a form-only session
+// loads no Monaco (QA-01). The models are its own, never a file's.
 import type { JSX } from "react";
 import { useEffect, useRef, useState } from "react";
-import { NEXTFLOW_THEME, registerLanguage } from "../code/languages";
-import { monaco } from "../code/monaco";
+import type { EditorLanguage } from "../files/file-kinds";
+import { NEXTFLOW_THEME, registerLanguage } from "./languages";
+import { monaco } from "./monaco";
 
 interface Mounted {
   readonly original: monaco.editor.ITextModel;
   readonly modified: monaco.editor.ITextModel;
 }
 
-export default function MigrateDiff(props: {
+export default function TextDiff(props: {
+  /** Names the models and the editor's label. */
   readonly name: string;
-  readonly legacy: string;
-  readonly typed: string;
+  readonly language: EditorLanguage;
+  readonly original: string;
+  readonly modified: string;
+  /** The editor's accessible name. */
+  readonly label: string;
 }): JSX.Element {
   const host = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [mounted, setMounted] = useState<Mounted | null>(null);
   const latest = useRef(props);
   latest.current = props;
-  const { name } = props;
+  const { name, language, label } = props;
 
   useEffect(() => {
     let cancelled = false;
     const cleanup: (() => void)[] = [];
     (async () => {
-      await registerLanguage("nextflow");
+      await registerLanguage(language);
       if (cancelled || host.current === null) return;
       const uri = (kind: string) =>
         monaco.Uri.from({
-          scheme: "nf-builder-migrate",
+          scheme: "nf-builder-diff",
           path: `/${kind}`,
           fragment: name,
         });
       const original = monaco.editor.createModel(
-        latest.current.legacy,
-        "nextflow",
-        uri("legacy"),
+        latest.current.original,
+        language,
+        uri("original"),
       );
       const modified = monaco.editor.createModel(
-        latest.current.typed,
-        "nextflow",
-        uri("typed"),
+        latest.current.modified,
+        language,
+        uri("modified"),
       );
       cleanup.push(
         () => original.dispose(),
         () => modified.dispose(),
       );
-      host.current.dataset.language = "nextflow";
+      host.current.dataset.language = language;
       const editor = monaco.editor.createDiffEditor(host.current, {
         theme: NEXTFLOW_THEME,
         automaticLayout: true,
@@ -58,7 +64,7 @@ export default function MigrateDiff(props: {
         enableSplitViewResizing: false,
         minimap: { enabled: false },
         scrollBeyondLastLine: false,
-        ariaLabel: `Legacy and typed code of ${name}`,
+        ariaLabel: label,
       });
       editor.setModel({ original, modified });
       cleanup.push(() => editor.dispose());
@@ -71,13 +77,13 @@ export default function MigrateDiff(props: {
       cancelled = true;
       for (const undo of cleanup.reverse()) undo();
     };
-  }, [name]);
+  }, [name, language, label]);
 
-  // the typed side follows the types the user enters
+  // the modified side follows its prop (the types the user enters in Migrate to typed)
   useEffect(() => {
-    if (mounted !== null && mounted.modified.getValue() !== props.typed)
-      mounted.modified.setValue(props.typed);
-  }, [mounted, props.typed]);
+    if (mounted !== null && mounted.modified.getValue() !== props.modified)
+      mounted.modified.setValue(props.modified);
+  }, [mounted, props.modified]);
 
   return (
     <>

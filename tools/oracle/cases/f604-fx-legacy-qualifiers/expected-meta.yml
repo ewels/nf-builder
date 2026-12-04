@@ -1,0 +1,105 @@
+$schema: https://raw.githubusercontent.com/nextflow-io/schemas/refs/heads/main/module/v1/schema.json
+name: local/q
+kind: Process
+input:
+  - name: meta
+    type: map
+    description: "TODO: Add description"
+  - name: x
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: reads
+    type: file
+    description: "TODO: Add description"
+  - type: file
+    description: "TODO: Add description"
+  - type: file
+    description: "TODO: Add description"
+  - name: old
+    type: file
+    description: "TODO: Add description"
+  - type: string
+    description: "TODO: Add description"
+  - type: string
+    description: "TODO: Add description"
+  - name: y
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - type: "TODO: Add type"
+    description: "TODO: Add description"
+  - - name: id
+      type: "TODO: Add type"
+      description: "TODO: Add description"
+    - name: bam
+      type: file
+      description: "TODO: Add description"
+    - type: file
+      description: "TODO: Add description"
+    - type: string
+      description: "TODO: Add description"
+    - name: meta2
+      type: "TODO: Add type"
+      description: "TODO: Add description"
+  - name: paren
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: reads2
+    type: file
+    description: "TODO: Add description"
+output:
+  - type: file
+    description: "TODO: Add description"
+  - name: bee
+    type: file
+    description: "TODO: Add description"
+  - name: cee
+    type: file
+    description: "TODO: Add description"
+  - name: x
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: meta
+    type: map
+    description: "TODO: Add description"
+  - type: string
+    description: "TODO: Add description"
+  - name: foo
+    type: string
+    description: "TODO: Add description"
+  - name: ev
+    type: string
+    description: "TODO: Add description"
+  - type: string
+    description: "TODO: Add description"
+  - type: file
+    description: "TODO: Add description"
+  - - name: meta
+      type: map
+      description: "TODO: Add description"
+    - type: file
+      description: "TODO: Add description"
+  - - name: meta
+      type: map
+      description: "TODO: Add description"
+    - type: file
+      description: "TODO: Add description"
+  - name: ee
+    type: file
+    description: "TODO: Add description"
+  - name: x
+    type: file
+    description: "TODO: Add description"
+  - type: file
+    description: "TODO: Add description"
+  - type: file
+    description: "TODO: Add description"
+topics:
+  - type: file
+    description: "TODO: Add description"
+  - type: file
+    description: "TODO: Add description"
+  - - name: meta
+      type: map
+      description: "TODO: Add description"
+    - type: string
+      description: "TODO: Add description"

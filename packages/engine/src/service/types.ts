@@ -1,5 +1,6 @@
 // The engine's API as plain data (F-113, ADR 0003). Pure TypeScript: the Comlink bridge in apps/web wraps it. Every result
 // survives structuredClone, so it can cross the worker boundary unchanged.
+
 import type {
   DeclarationForm,
   Diagnostic,
@@ -45,6 +46,10 @@ import type {
   Positions,
 } from "../layout";
 import type { ProjectFile } from "../model/project";
+import type {
+  ModuleSpecUpdatePreview,
+  ModuleSpecView,
+} from "../module-spec/types";
 import type {
   IncludeCandidate,
   IncludeCandidatesRequest,
@@ -409,6 +414,14 @@ export interface EngineApi {
     readonly at: FormAddress;
     readonly types: readonly { readonly name: string; readonly type: string }[];
   }): Promise<MigrationPreview | EngineRefusal>;
+  /** The meta.yml form's data for `path` (F-604, FI-20; amends ADR 0043's API list); `not-found` for a file that isn't there. Read-only. */
+  moduleSpecView(
+    path: string,
+  ): Promise<{ revision: number; view: ModuleSpecView } | EngineRefusal>;
+  /** The meta.yml as Update from process would write it, with the file as it is now (FI-21); refused with the reason when it can't. Read-only. */
+  moduleSpecUpdatePreview(
+    path: string,
+  ): Promise<ModuleSpecUpdatePreview | EngineRefusal>;
   /** The Configure form, choices and text of what `at` names; `not-found` or `invalid` with the reason when it has none (F-316). */
   formAt(at: FormAddress): Promise<DeclarationFormResult | EngineRefusal>;
   /** The form of the text a Code tab holds; `does-not-parse` with problems on the text's own lines when it isn't one typed process of the declaration's kind (F-304, UX-44). Read-only. */

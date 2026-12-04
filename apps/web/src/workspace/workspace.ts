@@ -292,6 +292,8 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     outline: (path) => engine.outline(path),
     report: () => engine.report(),
     configView: (path) => engine.configView(path),
+    moduleSpecView: (path) => engine.moduleSpecView(path),
+    moduleSpecUpdatePreview: (path) => engine.moduleSpecUpdatePreview(path),
     configSchema: (version) => engine.configSchema(version),
     plugins: () => engine.plugins(),
     setPluginScopes: (scopes) => engine.setPluginScopes(scopes),

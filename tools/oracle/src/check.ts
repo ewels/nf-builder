@@ -75,7 +75,13 @@ export function parseFormatJson(stdout: string): FormatReport | null {
   }
 }
 
-export type CheckKind = "lint" | "run" | "docs" | "format" | "fixed-point";
+export type CheckKind =
+  | "lint"
+  | "run"
+  | "docs"
+  | "module-spec"
+  | "format"
+  | "fixed-point";
 export type Evaluation = {
   actual: Outcome;
   matched: boolean;

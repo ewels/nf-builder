@@ -1,0 +1,20 @@
+$schema: https://raw.githubusercontent.com/nextflow-io/schemas/refs/heads/main/module/v1/schema.json
+name: local/count_reads
+kind: Workflow
+description: Name each reads file
+keywords:
+  - names
+input:
+  - name: ch_reads
+    type: file
+    description: Reads files
+  - name: ch_labels
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+output:
+  - name: counts
+    type: file
+    description: File names
+  - name: labels
+    type: "TODO: Add type"
+    description: "TODO: Add description"

@@ -80,7 +80,7 @@ export function AppShell(): JSX.Element {
   const content = useWorkspace((s) => s.content);
   const onFile = useWorkspace((s) => {
     const kind = s.tabs.find((t) => t.id === s.activeTab)?.kind;
-    return kind === "file" || kind === "config";
+    return kind === "file" || kind === "config" || kind === "moduleSpec";
   });
   const counts = onFile ? null : canvasCounts(content);
   const hasProject = useWorkspace((s) => s.summary !== null);

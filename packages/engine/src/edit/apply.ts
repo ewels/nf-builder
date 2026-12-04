@@ -44,6 +44,8 @@ import { insertOperator } from "./commands/insert-operator";
 import { insertRegistryModule } from "./commands/insert-registry-module";
 import { makeLocalCopy } from "./commands/make-local-copy";
 import { planMigration } from "./commands/migrate-process";
+import { updateModuleSpec } from "./commands/module-spec";
+import { setModuleSpecField } from "./commands/module-spec-field";
 import { moveFile } from "./commands/move-file";
 import { updateOutputs, updateParams } from "./commands/params-outputs";
 import { renameDeclaration } from "./commands/rename";
@@ -163,6 +165,10 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return insertRegistryModule(state, command);
     case "makeLocalCopy":
       return makeLocalCopy(state, command);
+    case "setModuleSpecField":
+      return setModuleSpecField(state, command);
+    case "updateModuleSpec":
+      return updateModuleSpec(state, command);
     case "updateRegistryModule":
       return updateRegistryModule(state, command);
     default:
