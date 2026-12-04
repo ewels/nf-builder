@@ -298,6 +298,20 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     { kind: "updateModuleSpec", path: "modules/local/hello/meta.yml" },
     "Update meta.yml from process",
   ],
+  // F-507
+  updateRegistryModule: [
+    {
+      kind: "updateRegistryModule",
+      folder: "modules/nf-core/fastqc",
+      bundle: {
+        name: "nf-core/fastqc",
+        version: "0.0.0-6d1763b",
+        files: [],
+        requires: [],
+      },
+    },
+    "Update module nf-core/fastqc to 0.0.0-6d1763b",
+  ],
 };
 
 const context = (

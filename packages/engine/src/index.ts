@@ -312,6 +312,7 @@ export type {
   SnapshotState,
 } from "./registry/status";
 export {
+  canUpdate,
   localCopyFolder,
   registryStatus,
   upstreamUrl,

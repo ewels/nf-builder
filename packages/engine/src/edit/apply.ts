@@ -54,6 +54,7 @@ import { replaceFileText } from "./commands/replace-file-text";
 import { addEmit, addTake, withoutRow } from "./commands/take-emit";
 import { updateDeclaration } from "./commands/update-declaration";
 import { updateInclude } from "./commands/update-include";
+import { updateRegistryModule } from "./commands/update-registry-module";
 import { updateStatement } from "./commands/update-statement";
 import { checkResult, registryGuard } from "./guards";
 import { applyPatches, type FileContent } from "./patches";
@@ -168,6 +169,8 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return setModuleSpecField(state, command);
     case "updateModuleSpec":
       return updateModuleSpec(state, command);
+    case "updateRegistryModule":
+      return updateRegistryModule(state, command);
     default:
       throw new EditRefusal(
         "invalid",
@@ -205,12 +208,17 @@ export function applyCommand(
     const result = patchResult(state.model, patches);
     // vendored bundle files are text like a raw write: they are not held to AR-24 (F-504, ADR 0088); a local copy
     // holds the same text as before (F-506)
+    // (F-507: an update's edits write the new release's text over the old, so they are exempt too)
+    const update = command.kind === "updateRegistryModule";
     const vendored =
+      update ||
       command.kind === "insertRegistryModule" ||
       command.kind === "makeLocalCopy"
         ? new Set(
             result.patches.flatMap((p) =>
-              p.kind === "create" ? [p.path] : [],
+              p.kind === "create" || (update && p.kind === "edit")
+                ? [p.path]
+                : [],
             ),
           )
         : undefined;

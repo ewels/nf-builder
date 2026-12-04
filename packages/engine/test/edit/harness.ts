@@ -569,6 +569,28 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
       const folder = pick(top, c.a);
       return folder ? { kind, folder: folder.path } : null;
     }
+    case "updateRegistryModule": {
+      // F-507: a top registry folder of a fixture module gets a release that adds one file, so it differs from what is
+      // installed; refused (and so not drawn) when the folder is modified, untracked or not a fixture module
+      const folders = registryFoldersOf(state.model);
+      const top = folders.filter(
+        (f) =>
+          f.module in FIXTURE_VERSIONS &&
+          outermostRegistryFolder(f.path, folders) === null,
+      );
+      const folder = pick(top, c.a);
+      if (!folder) return null;
+      const base = bundleOf(folder.module);
+      return {
+        kind,
+        folder: folder.path,
+        bundle: {
+          ...base,
+          version: `${base.version}-next`,
+          files: [...base.files, { path: "CHANGELOG.txt", text: "next\n" }],
+        },
+      };
+    }
     case "createFile": {
       // the fixed examples (snippet 4 and up; random draws stop at 3) also write a typed script with an entry workflow,
       // which the typed-only kinds need on a legacy tree (F-314)
@@ -1461,6 +1483,7 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
   updateOutputs: ["createFile"],
   // F-506: a registry folder to copy
   makeLocalCopy: ["insertRegistryModule"],
+  updateRegistryModule: ["insertRegistryModule"],
   // F-322: real pipelines rarely meet the narrow migration rule, so a legacy module that does is written first
   migrateProcess: ["createFile"],
   // F-604: a process in modules/local/<name>/main.nf and a meta.yml beside it

@@ -32,6 +32,7 @@ import {
   useRegistryStatuses,
 } from "../registry/registry-status";
 import "./details.css";
+import { updateRegistryFolder } from "../registry/registry-update";
 import { FileDetails } from "./file-details";
 import { NodeDetailsView } from "./node-details";
 import type { RegistryDetailsView } from "./registry-details";
@@ -236,6 +237,10 @@ export function DetailsPane(): JSX.Element {
             calleeStatus === null || calleeStatus === "loading"
               ? null
               : calleeStatus.copyBlock,
+          onUpdate:
+            calleeStatus === null || calleeStatus === "loading"
+              ? undefined
+              : () => void updateRegistryFolder(calleeStatus),
           onLocalCopy:
             outermost === null ||
             (calleeStatus !== null &&

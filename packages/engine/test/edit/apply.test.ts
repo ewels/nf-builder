@@ -185,6 +185,16 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
     kind: "updateModuleSpec",
     path: "modules/local/hello/meta.yml",
   },
+  updateRegistryModule: {
+    kind: "updateRegistryModule",
+    folder: "modules/nf-core/fastqc",
+    bundle: {
+      name: "nf-core/fastqc",
+      version: "0.0.0-x",
+      files: [],
+      requires: [],
+    },
+  },
 };
 
 describe("F-111 applyCommand", () => {

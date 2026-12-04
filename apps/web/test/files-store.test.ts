@@ -621,4 +621,40 @@ describe("F-506 files store make local copy", () => {
     ).toBe("Editing needs a larger screen or a wider window.");
     expect(t.calls).toEqual([]);
   });
+
+  it("F-507: updateRegistryModule applies one command, toasts Updated with Undo, and toasts the refusal message on failure", async () => {
+    const t = await ready();
+    const bundle = {
+      name: "nf-core/fastqc",
+      version: "0.0.0-new",
+      files: [],
+      requires: [],
+    };
+    const at = { folder: "", session: t.canvas.getState().session };
+    expect(
+      await t.files
+        .getState()
+        .updateRegistryModule("modules/nf-core/fastqc", bundle, at),
+    ).toBe("No.");
+    expect(toastStore.getState().toasts.at(-1)).toMatchObject({
+      text: "No.",
+      tone: "error",
+    });
+    t.setOutcome(() => ({
+      ok: true,
+      revision: 2,
+      workflows: [entry],
+      files: [],
+      history: EMPTY_HISTORY,
+    }));
+    expect(
+      await t.files
+        .getState()
+        .updateRegistryModule("modules/nf-core/fastqc", bundle, at),
+    ).toBeNull();
+    expect(t.calls.at(-1)).toContain('"kind":"updateRegistryModule"');
+    const toast = toastStore.getState().toasts.at(-1);
+    expect(toast?.text).toBe("Updated nf-core/fastqc to 0.0.0-new.");
+    expect(toast?.action?.label).toBe("Undo");
+  });
 });

@@ -315,6 +315,21 @@ export interface MakeLocalCopy {
 }
 
 /**
+ * Replace an unmodified, tracked registry folder with a fresh install of `bundle` (F-507, UX-32, IO-32, ADR 0094):
+ * files in both releases are edited, files only in the old folder deleted and new ones created, nested required
+ * modules and every `.module-info` included. Nothing outside the folder changes. Refused for a folder that is modified,
+ * untracked, nested in another registry folder, already at `bundle`'s release, or whose new `main.nf` no longer defines
+ * a name another file includes from it.
+ */
+export interface UpdateRegistryModule {
+  readonly kind: "updateRegistryModule";
+  /** The registry folder, such as `modules/nf-core/fastqc`. */
+  readonly folder: string;
+  /** The release to install, pinned requires resolved (the page fetches it from the snapshot). */
+  readonly bundle: BundleFiles;
+}
+
+/**
  * Move a file, or every file under a folder, to `newPath` (F-303, LA-12). Include sources that name a moved script are
  * rewritten in the includers and in the moved scripts themselves.
  */
@@ -514,7 +529,8 @@ export type EditCommand =
   | SetModuleSpecField
   | UpdateModuleSpec
   | InsertRegistryModule
-  | MakeLocalCopy;
+  | MakeLocalCopy
+  | UpdateRegistryModule;
 
 export const EDIT_COMMAND_KINDS = [
   "createProcess",
@@ -556,6 +572,7 @@ export const EDIT_COMMAND_KINDS = [
   "updateModuleSpec",
   "insertRegistryModule",
   "makeLocalCopy",
+  "updateRegistryModule",
 ] as const satisfies readonly EditCommand["kind"][];
 
 /** Replace `text.slice(start, end)`: UTF-16 offsets into the file as it was before the patch. */
