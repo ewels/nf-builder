@@ -22,6 +22,7 @@ import {
 import { watchForCspViolations } from "./csp.ts";
 import { type EngineHook, readProject } from "./engine.ts";
 import { createProjectInUi, switcher } from "./projects.ts";
+import { tokenColour } from "./tokens.ts";
 import { E2E_BASE_PATH } from "./urls.ts";
 
 interface Counts {
@@ -206,7 +207,10 @@ test('F-205 UX-22: an unparsed callee draws with an error outline and "could not
     "could not be parsed",
   );
   await expect(bad).toHaveCSS("border-top-width", "2px");
-  await expect(bad).toHaveCSS("border-top-color", "rgb(155, 28, 28)");
+  await expect(bad).toHaveCSS(
+    "border-top-color",
+    await tokenColour(page, "--color-error"),
+  );
   await expect(bad.locator("[data-glyph='unparsed'] svg")).toBeVisible();
 });
 

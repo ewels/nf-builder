@@ -29,6 +29,7 @@ import {
   SHOUT_EXPECTED,
   TRIM_ID,
 } from "./details.ts";
+import { tokenColour } from "./tokens.ts";
 
 const escapeRegExp = (text: string): string =>
   text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -80,7 +81,7 @@ test("F-206 UX-24: edges touching the selected node are highlighted until the se
       getComputedStyle(el).stroke,
       getComputedStyle(el).strokeWidth,
     ]);
-  expect(stroke).toEqual(["rgb(47, 95, 208)", "3px"]);
+  expect(stroke).toEqual([await tokenColour(page, "--color-accent"), "3px"]);
   // highlighted edges paint above other edges but not above nodes (no elevation on select)
   const zIndex = (target: Locator, selector?: string) =>
     target.evaluate(

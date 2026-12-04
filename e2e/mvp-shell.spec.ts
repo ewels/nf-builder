@@ -1,5 +1,6 @@
 // MVP feedback, shell (F-319): toasts, the plugin strip, viewport per tab, tooltips, the status colour, the context menu,
 // the welcome screen and the import Review step.
+
 import { expect, type Page, test } from "@playwright/test";
 import { canvasReady, layoutSettled, node, selectNode } from "./canvas.ts";
 import {
@@ -15,6 +16,7 @@ import { historyStatus, openStoredFixture, pressUndo } from "./history.ts";
 import { dragNode } from "./layout.ts";
 import { createProjectInUi, switcher } from "./projects.ts";
 import { openNewProjectDialog } from "./templates.ts";
+import { tokenColour } from "./tokens.ts";
 import {
   ALIGN_PATH,
   ALIGNED,
@@ -236,7 +238,7 @@ test("F-319 step 3 UX-03 QA-12: with an error in the project the status bar's pr
   });
   await expect(problems).toContainText("✕");
   const colour = await problems.evaluate((el) => getComputedStyle(el).color);
-  expect(colour).toBe("rgb(155, 28, 28)");
+  expect(colour).toBe(await tokenColour(page, "--color-error"));
 });
 
 test("F-319 step 2 UX-27: a node dragged in a tab doesn't make the tab refit when it is shown again", async ({

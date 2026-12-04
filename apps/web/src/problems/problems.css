@@ -175,7 +175,7 @@
 
 .problems-tag {
   padding: 0 6px;
-  font-family: var(--font-sans, inherit);
+  font-family: var(--font-ui);
   font-size: 11px;
   font-weight: 400;
   color: var(--tone-purple-fg);

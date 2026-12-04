@@ -11,7 +11,7 @@
 }
 
 .metro-dialog::backdrop {
-  background: rgb(20 26 38 / 0.45);
+  background: var(--overlay);
 }
 
 .metro-dialog h2 {

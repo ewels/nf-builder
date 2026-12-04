@@ -175,7 +175,7 @@
   stroke-linecap: round;
 }
 .react-flow__edge-path.edge-unknown {
-  stroke: #8a93a6;
+  stroke: var(--edge);
   stroke-width: 1;
 }
 
@@ -227,7 +227,7 @@
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
-  color: #fff;
+  color: var(--text-on-accent);
   background: var(--color-error);
   border-radius: 50%;
   pointer-events: none;

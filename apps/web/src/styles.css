@@ -1,4 +1,3 @@
-
 *,
 *::before,
 *::after {
@@ -136,14 +135,14 @@ html.is-resizing body * {
   font: inherit;
   color: var(--color-header-text);
   background: transparent;
-  border: 1px solid #5b667c;
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   padding: var(--space-1) var(--space-3);
 }
 
 .header-button:disabled {
   color: var(--color-header-disabled);
-  border-color: #4a5468;
+  border-color: var(--border);
 }
 
 .save-state {
@@ -331,7 +330,7 @@ html.is-resizing body * {
   font: inherit;
   font-size: 13px;
   padding: 0 var(--space-3);
-  color: #3d4659;
+  color: var(--text-muted);
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -448,7 +447,7 @@ html.is-resizing body * {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 6px;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  box-shadow: var(--shadow-3);
 }
 
 .project-panel[hidden] {
@@ -506,7 +505,7 @@ html.is-resizing body * {
 }
 
 .save-state.is-failed {
-  color: #ffb4a8;
+  color: var(--danger);
   font-weight: 600;
 }
 
@@ -515,8 +514,8 @@ html.is-resizing body * {
   padding: 2px var(--space-2);
   font-size: 12px;
   font-weight: 600;
-  color: #4a2e00;
-  background: #ffd98a;
+  color: var(--warning-text);
+  background: var(--warning-subtle);
   border-radius: 10px;
 }
 
@@ -539,7 +538,7 @@ html.is-resizing body * {
 }
 
 .project-dialog::backdrop {
-  background: rgb(20 26 38 / 0.45);
+  background: var(--overlay);
 }
 
 .project-dialog h2 {
@@ -598,12 +597,12 @@ html.is-resizing body * {
 
 .dialog-error {
   margin: var(--space-2) 0 0;
-  color: #b42318;
+  color: var(--danger);
 }
 
 .dialog-warning {
   margin: var(--space-2) 0 0;
-  color: #93370d;
+  color: var(--warning-text);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
@@ -631,15 +630,15 @@ html.is-resizing body * {
 }
 
 .dialog-buttons .primary {
-  color: #fff;
+  color: var(--text-on-accent);
   background: var(--color-accent);
   border-color: var(--color-accent);
 }
 
 .dialog-buttons .danger {
-  color: #fff;
-  background: #b42318;
-  border-color: #b42318;
+  color: var(--text-on-accent);
+  background: var(--danger);
+  border-color: var(--danger);
 }
 
 .dialog-buttons button:disabled {
@@ -706,7 +705,7 @@ html.is-resizing body * {
   width: 20px;
   height: 20px;
   padding: 0;
-  color: #3d4659;
+  color: var(--text-muted);
   background: transparent;
   border: 0;
   border-radius: 3px;
@@ -720,7 +719,7 @@ html.is-resizing body * {
 /* the welcome screen fills the centre; the side columns stay and are empty without a project (F-319, UX-60) */
 .welcome {
   max-width: 560px;
-  margin: var(--space-6, 48px) auto;
+  margin: var(--space-12) auto;
   padding: var(--space-4);
 }
 
