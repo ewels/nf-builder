@@ -12,16 +12,12 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "yaml";
+import type {
+  DocsPublishing,
+  TemplateFile,
+} from "../packages/lang-core/src/templates.ts";
 import { isMain, packFor, REPO_ROOT } from "./check-common.ts";
 
-export interface TemplateFile {
-  readonly path: string;
-  readonly text: string;
-}
-export interface DocsPublishing {
-  readonly files: readonly TemplateFile[];
-  readonly readme: string;
-}
 interface Meta {
   readonly id: string;
   readonly name: string;
@@ -51,22 +47,21 @@ export function templatePaths(
   };
 }
 
-/** Every file under dir, sorted by path, as UTF-8 text. Throws on binary, non-UTF-8, CRLF, symlinks, dotfiles and files over 1 MB. `options.dotDirs` names dot directories that are allowed (only `.github`, for the docs-publishing tree). */
+/** Every file under dir, sorted by path, as UTF-8 text. Throws on binary, non-UTF-8, CRLF, symlinks, dotfiles and files over 1 MB. `options.allowGithubDir` allows a `.github` directory (only the docs-publishing tree has one). */
 export function readTemplateTree(
   dir: string,
-  options: { dotDirs?: readonly string[] } = {},
+  options: { allowGithubDir?: boolean } = {},
 ): TemplateFile[] {
-  const dotDirs = options.dotDirs ?? [];
-  for (const name of dotDirs) {
-    if (name !== ".github") throw new Error(`${name}: dot directory`);
-  }
   const files: TemplateFile[] = [];
   const walk = (relative: string): void => {
     for (const name of readdirSync(join(dir, relative)).sort()) {
       const path = relative === "" ? name : `${relative}/${name}`;
       const full = join(dir, path);
       const stat = lstatSync(full);
-      const allowed = stat.isDirectory() && dotDirs.includes(name);
+      const allowed =
+        stat.isDirectory() &&
+        options.allowGithubDir === true &&
+        name === ".github";
       if (name.startsWith(".") && !allowed) {
         throw new Error(
           stat.isDirectory() ? `${path}: dot directory` : `${path}: dotfile`,
@@ -151,7 +146,7 @@ export function templatesJson(
 /** The pack's docs-publishing tree: files/** (with .github allowed) and readme.md (F-606). */
 export function readDocsPublishing(dir: string): DocsPublishing {
   try {
-    const all = readTemplateTree(dir, { dotDirs: [".github"] });
+    const all = readTemplateTree(dir, { allowGithubDir: true });
     const readme = all.find((f) => f.path === "readme.md");
     if (readme === undefined) throw new Error("readme.md is missing");
     const files = all

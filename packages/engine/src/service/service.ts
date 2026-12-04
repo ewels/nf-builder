@@ -1001,21 +1001,23 @@ export function createEngineService(
       });
     },
 
-    docsPublishingPreview: () =>
-      serial(async (): Promise<DocsPublishingPreview | EngineRefusal> => {
-        if (!current) return refusal("no-project", "No project is open.");
-        const open = current;
-        const docs = await docsPublishingFor(open.version);
-        const plan = docsPublishingPlan(open.state, docs);
-        const readme = (path: string) => path === README_PATH;
+    docsPublishingPreview: async () => {
+      await loadDocsPublishing();
+      return serial((): DocsPublishingPreview | EngineRefusal => {
+        const docs = current?.state.docsPublishing;
+        if (!current || docs === undefined)
+          return refusal("no-project", "No project is open.");
+        const plan = docsPublishingPlan(current.state, docs);
         return {
           revision,
           creates: plan.creates.map((f) => f.path),
           readme:
-            plan.readme !== null || plan.creates.some((f) => readme(f.path)),
+            plan.readme !== null ||
+            plan.creates.some((f) => f.path === README_PATH),
           kept: plan.kept,
         };
-      }),
+      });
+    },
 
     applyFix: (fix, given, applyOptions) =>
       guarded((open, startedChanging): ApplyOutcome => {

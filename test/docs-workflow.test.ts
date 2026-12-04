@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { withDocsPublishing } from "../packages/lang-core/src/docs-publishing.ts";
+import type { DocsPublishing } from "../packages/lang-core/src/templates.ts";
 import {
   buildSteps,
   runDocsWorkflow,
@@ -19,7 +20,7 @@ const json = JSON.parse(
 ) as {
   blank: { files: { path: string; text: string }[] };
   templates: { id: string; files: { path: string; text: string }[] }[];
-  docsPublishing: Parameters<typeof withDocsPublishing>[1];
+  docsPublishing: DocsPublishing;
 };
 
 type Spawn = NonNullable<Parameters<typeof runDocsWorkflow>[0]["spawn"]>;

@@ -18,8 +18,12 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { parse } from "yaml";
 import { withDocsPublishing } from "../packages/lang-core/src/docs-publishing.ts";
+import type {
+  DocsPublishing,
+  TemplateFile,
+} from "../packages/lang-core/src/templates.ts";
 import { isMain, REPO_ROOT } from "./check-common.ts";
-import { type TemplateFile, templatePaths } from "./gen-templates.ts";
+import { templatePaths } from "./gen-templates.ts";
 
 export interface WorkflowStep {
   readonly name?: string;
@@ -42,7 +46,7 @@ export function templateProject(
   ) as {
     blank: { id: string; files: TemplateFile[] };
     templates: { id: string; files: TemplateFile[] }[];
-    docsPublishing: Parameters<typeof withDocsPublishing>[1];
+    docsPublishing: DocsPublishing;
   };
   const found = [set.blank, ...set.templates].find((t) => t.id === templateId);
   if (found === undefined)

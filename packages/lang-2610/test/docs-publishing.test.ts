@@ -22,11 +22,12 @@ interface Step {
 interface Workflow {
   on: Record<string, unknown>;
   permissions: Record<string, string>;
-  concurrency: { group: string };
+  concurrency?: unknown;
   jobs: Record<
     string,
     {
       if?: string;
+      concurrency?: { group: string; "cancel-in-progress": boolean };
       permissions?: Record<string, string>;
       needs?: string;
       environment?: { name: string } | string;
@@ -56,7 +57,12 @@ describe("F-606 the docs-publishing pack content", () => {
       pages: "write",
       "id-token": "write",
     });
-    expect(wf.concurrency.group).toBe("pages");
+    expect(wf.concurrency).toBeUndefined();
+    expect(wf.jobs.deploy?.concurrency).toEqual({
+      group: "pages",
+      "cancel-in-progress": false,
+    });
+    expect(wf.jobs.build?.concurrency).toBeUndefined();
     expect(wf.jobs.build?.if).toBe(
       "github.ref_name == github.event.repository.default_branch",
     );

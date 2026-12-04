@@ -62,17 +62,9 @@ export function withDocsPublishing(
   files: readonly TemplateFile[],
   docs: DocsPublishing,
 ): TemplateFile[] {
-  const out = new Map(files.map((f) => [f.path, f] as const));
-  for (const file of docs.files) out.set(file.path, file);
-  const existing = out.get(README_PATH);
-  out.set(README_PATH, {
-    path: README_PATH,
-    text:
-      existing === undefined
-        ? docs.readme
-        : existing.text.includes(pagesSetupLine(docs))
-          ? existing.text
-          : appended(existing.text, docs.readme),
-  });
-  return [...out.values()].sort(byPath);
+  const byName = new Map(files.map((f) => [f.path, f.text] as const));
+  const plan = planDocsPublishing((p) => byName.get(p), docs);
+  for (const f of [...plan.creates, ...(plan.readme ? [plan.readme] : [])])
+    byName.set(f.path, f.text);
+  return [...byName].map(([path, text]) => ({ path, text })).sort(byPath);
 }

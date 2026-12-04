@@ -209,8 +209,10 @@ describe("gen:templates", () => {
     mkdirSync(join(tree, ".github"));
     writeFileSync(join(tree, ".github", "x.yml"), "x\n");
     expect(() => readTemplateTree(tree)).toThrow(/\.github.*dot directory/);
-    expect(() => readTemplateTree(tree, { dotDirs: [".git"] })).toThrow(
-      /dot directory/,
+    mkdirSync(join(tree, ".git"));
+    writeFileSync(join(tree, ".git", "x"), "x\n");
+    expect(() => readTemplateTree(tree, { allowGithubDir: true })).toThrow(
+      /\.git.*dot directory/,
     );
     expect(root).toBeTruthy();
   });

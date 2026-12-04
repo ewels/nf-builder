@@ -230,7 +230,6 @@ export interface Pasted extends ProjectChange {
 
 export type ApplyOutcome = Applied | EngineRefusal;
 
-/** How `apply` records a command in the undo history (F-209). */
 /** What Add docs publishing would do (F-606). */
 export interface DocsPublishingPreview {
   readonly revision: number;
@@ -242,6 +241,7 @@ export interface DocsPublishingPreview {
   readonly kept: readonly string[];
 }
 
+/** How `apply` records a command in the undo history (F-209). */
 export interface ApplyOptions {
   /** Commands applied in a row with the same group token make one undo step (F-301, F-310). */
   readonly group?: string;
