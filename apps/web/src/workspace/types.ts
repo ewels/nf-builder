@@ -9,28 +9,14 @@ import type {
   ProjectFile,
   ProjectSummary,
 } from "@nf-builder/engine";
-import type { ImportRefusal, ImportSummary } from "@nf-builder/sources";
+import type {
+  GithubSource,
+  ImportRefusal,
+  ImportSummary,
+  ProjectSource,
+} from "@nf-builder/sources";
 
-/** Where an imported project came from (IO-13, ADR 0057). */
-export type GithubSource = {
-  readonly kind: "github";
-  /** `owner/name` as entered. */
-  readonly repo: string;
-  /** Null: the default branch. */
-  readonly ref: string | null;
-  /** The resolved 40-character commit SHA. */
-  readonly sha: string;
-};
-
-export type ProjectSource =
-  | GithubSource
-  | {
-      readonly kind: "zip";
-      /** The file name. */
-      readonly name: string;
-      /** Hex SHA-256 of the zip; absent where `crypto.subtle` isn't available (insecure contexts, ADR 0044). */
-      readonly sha256?: string;
-    };
+export type { GithubSource, ProjectSource };
 
 /** A project record as stored in IndexedDB (schema v1). `source` is optional and additive: no version bump (F-401). Times are milliseconds since the epoch. */
 export interface ProjectMeta {
