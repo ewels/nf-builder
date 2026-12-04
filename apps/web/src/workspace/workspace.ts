@@ -16,12 +16,14 @@ import {
   templateFiles,
 } from "@nf-builder/engine";
 import { createAutosaver, type Timer } from "./autosave";
+import { backupMeta, backupStatsOf, planRestore } from "./backup";
 import { createImportStager } from "./import-stage";
 import type { ProjectDb } from "./project-db";
 import { normaliseProjectName } from "./project-name";
 import {
   type AddChoice,
   type AddPreviewResult,
+  type BackupExportResult,
   type ExportResult,
   type ImportedProject,
   type ImportProject,
@@ -30,6 +32,7 @@ import {
   type OpenedProject,
   type ProjectMeta,
   type ProjectSource,
+  type RestoredBackup,
   type WorkspaceApi,
   type WorkspaceStatus,
 } from "./types";
@@ -161,6 +164,62 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
   const flushAll = async () => (db ? autosaver.flush() : status.save);
 
   return {
+    backupStats: () =>
+      serial(async () => {
+        const { IMPORT_LIMITS } = await import("@nf-builder/sources/import");
+        return backupStatsOf(await needDb().readAllProjects(), IMPORT_LIMITS);
+      }),
+
+    exportAll: () =>
+      serial(async (): Promise<BackupExportResult | EngineRefusal> => {
+        const store = needDb();
+        // the open project's edits may still be waiting for autosave; a backup without them would lose them
+        const saved = await flushAll();
+        if (saved.status === "failed")
+          return invalid(
+            `The open project couldn't be saved: ${saved.error ?? "unknown error"}`,
+            null,
+          );
+        const all = await store.readAllProjects();
+        if (all.length === 0) return invalid("No projects to export.", null);
+        const { zipBackup, backupFileName } = await loadExport();
+        const time = new Date(now());
+        const { bytes, files } = zipBackup(
+          all.map(({ project, files }) => ({
+            meta: backupMeta(project),
+            files,
+          })),
+          { now: time },
+        );
+        return {
+          ok: true,
+          fileName: backupFileName(time),
+          bytes,
+          projects: all.length,
+          files,
+        };
+      }),
+
+    restoreBackup: (id) =>
+      serial(async (): Promise<RestoredBackup> => {
+        const store = needDb();
+        const read = await importer.backup(id);
+        if (read === null) throw new Error("This zip isn't a backup.");
+        if ("ok" in read) throw new Error(read.message);
+        const { list, report } = planRestore(read, {
+          installed: installedPackVersions(),
+          newId,
+        });
+        if (list.length === 0)
+          throw new Error(
+            "Nothing to restore: no project in this backup can be restored.",
+          );
+        await store.createProjects(list);
+        importer.discard(id);
+        await refresh();
+        return report;
+      }),
+
     exportProject: (exportOptions) =>
       serial(async (): Promise<ExportResult | EngineRefusal> => {
         const listed = await engine.listFiles();
@@ -316,6 +375,9 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
         let files = input.files;
         let source: ProjectSource | undefined;
         if (input.import !== undefined) {
+          const staged = await importer.backup(input.import.id);
+          if (staged !== null && !("ok" in staged))
+            throw new Error("This zip is a backup. Restore it instead.");
           const chosen = await importer.files(
             input.import.id,
             input.import.ignore,

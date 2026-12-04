@@ -17,6 +17,9 @@ export function connectEngine(
     (failed ? Promise.race([call, failed]) : call) as P;
   return {
     exportProject: (options) => race(remote.exportProject(options)),
+    backupStats: () => race(remote.backupStats()),
+    exportAll: () => race(remote.exportAll()),
+    restoreBackup: (id) => race(remote.restoreBackup(id)),
     palette: (version) => race(remote.palette(version)),
     templates: (version) => race(remote.templates(version)),
     open: (request, onProgress) =>

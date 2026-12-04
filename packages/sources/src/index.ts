@@ -1,3 +1,4 @@
+export type { GithubSource, ProjectSource } from "./backup/format.ts";
 export * from "./import/index.ts";
 export { createRegistryClient, LIVE_REGISTRY } from "./registry/client.ts";
 export { RegistryError, toFailure } from "./registry/errors.ts";

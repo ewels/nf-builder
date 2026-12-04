@@ -50,7 +50,9 @@ export type ImportRefusalCode =
   | "too-slow"
   | "too-many-files"
   | "files-too-large"
-  | "gone";
+  | "gone"
+  | "newer-backup"
+  | "damaged-backup";
 
 export interface ImportRefusal {
   readonly ok: false;

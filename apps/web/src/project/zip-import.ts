@@ -9,7 +9,11 @@ import {
   DEFAULT_PROJECT_NAME,
   PROJECT_NAME_MAX,
 } from "../workspace/project-name";
-import type { ImportStageResult, WorkspaceApi } from "../workspace/types";
+import type {
+  BackupSummary,
+  ImportStageResult,
+  WorkspaceApi,
+} from "../workspace/types";
 
 const IGNORE_DEBOUNCE_MS = 300;
 
@@ -21,6 +25,8 @@ export type ZipImportState =
       readonly name: string;
       readonly id: string;
       readonly summary: ImportSummary;
+      /** Set when the zip is a backup (F-406): the dialog restores it instead of creating one project. */
+      readonly backup: BackupSummary | null;
       /** The text in the box, which may be ahead of the summary while `updating`. */
       readonly ignore: string;
       readonly updating: boolean;
@@ -112,6 +118,7 @@ export function createZipImport(
           set({
             ...state,
             summary: result.summary,
+            backup: result.backup,
             // a reply for older text leaves the newer edit pending
             updating: state.ignore !== result.summary.ignore,
           });
@@ -149,6 +156,7 @@ export function createZipImport(
                   name,
                   id: result.id,
                   summary: result.summary,
+                  backup: result.backup,
                   ignore: result.summary.ignore,
                   updating: false,
                 }

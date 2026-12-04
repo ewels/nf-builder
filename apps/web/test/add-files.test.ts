@@ -66,11 +66,21 @@ function setup(
   const workspace = {
     stageZip: async (_f: Blob, name: string): Promise<ImportStageResult> => {
       calls.push(`stageZip ${name}`);
-      return { ok: true, id: "z1", summary: summary("node_modules/\n") };
+      return {
+        ok: true,
+        id: "z1",
+        summary: summary("node_modules/\n"),
+        backup: null,
+      };
     },
     stageFiles: async (files: readonly { name: string }[]) => {
       calls.push(`stageFiles ${files.map((f) => f.name).join(",")}`);
-      return { ok: true as const, id: "f1", summary: summary() };
+      return {
+        ok: true as const,
+        id: "f1",
+        summary: summary(),
+        backup: null,
+      };
     },
     previewAdd:
       overrides.previewAdd ??
