@@ -59,7 +59,7 @@ const literal = (written: string, source: string): string => {
 export function moveFile(state: EditState, command: MoveFile): TextPatch[] {
   const { path, newPath } = command;
   const { model } = state;
-  const paths = model.paths();
+  const paths = model.allPaths();
   const moved = paths.includes(path)
     ? [path]
     : paths.filter((p) => p.startsWith(`${path}/`));
@@ -187,6 +187,12 @@ export function moveFile(state: EditState, command: MoveFile): TextPatch[] {
     else patches.push({ kind: "edit", path: file, edits: sorted });
   }
   for (const p of moved) {
+    const bytes = model.bytes(p);
+    if (bytes) {
+      patches.push({ kind: "delete", path: p });
+      patches.push({ kind: "create", path: target(p), bytes });
+      continue;
+    }
     let text = model.file(p)?.source.text ?? "";
     for (const e of [...(unmoved.get(p) ?? [])].reverse())
       text = text.slice(0, e.start) + e.text + text.slice(e.end);

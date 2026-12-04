@@ -42,10 +42,10 @@ const raw = <T>(factory: IDBFactory, fn: (db: IDBDatabase) => T): Promise<T> =>
   });
 
 describe("F-202 project database", () => {
-  it("F-202 ADR-0002 IO-01: version 1 creates the projects store keyed by id and the files store keyed by [projectId, path], and nothing else", async () => {
+  it("F-202 ADR-0002 IO-01 ADR-0089: version 2 has the projects store keyed by id and the files store keyed by [projectId, path], and nothing else", async () => {
     const { factory, db } = fresh();
     (await db).close();
-    expect(DB_VERSION).toBe(1);
+    expect(DB_VERSION).toBe(2);
     const shape = await raw(factory, (d) => {
       const tx = d.transaction([...d.objectStoreNames]);
       return {
@@ -56,7 +56,7 @@ describe("F-202 project database", () => {
       };
     });
     expect(shape).toEqual({
-      version: 1,
+      version: 2,
       stores: ["files", "projects"],
       projects: "id",
       files: ["projectId", "path"],
@@ -326,5 +326,126 @@ describe("F-401 project source", () => {
     await db.saveFiles([{ projectId: "a", path: "m.nf", text: "2" }], 4000);
     expect((await db.readProject("a"))?.project.source).toEqual(source);
     db.close();
+  });
+});
+
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 255, 1, 2]);
+const openV1 = (factory: IDBFactory, onClosed?: (r: string) => void) =>
+  openProjectDb(factory, onClosed, { version: 1 });
+const openRaw = (factory: IDBFactory, version?: number) =>
+  new Promise<IDBDatabase>((resolve, reject) => {
+    const request = factory.open(DB_NAME, version);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result);
+  });
+
+describe("F-407 schema v2 (ADR 0089)", () => {
+  it("F-407 IO-12: schema v2 stores and reads binary bytes", async () => {
+    const db = await fresh().db;
+    await db.createProject(meta("a"), [
+      { path: "main.nf", text: "x" },
+      { path: "assets/logo.png", bytes: PNG },
+    ]);
+    const read = await db.readProject("a");
+    expect(read?.files).toEqual([
+      { path: "assets/logo.png", bytes: PNG },
+      { path: "main.nf", text: "x" },
+    ]);
+    const png = read?.files[0];
+    expect(png && "bytes" in png && png.bytes).toBeInstanceOf(Uint8Array);
+    await db.saveFiles(
+      [
+        { projectId: "a", path: "assets/b.bin", text: null, bytes: PNG },
+        { projectId: "a", path: "assets/logo.png", text: null },
+      ],
+      2000,
+    );
+    expect((await db.readProject("a"))?.files).toEqual([
+      { path: "assets/b.bin", bytes: PNG },
+      { path: "main.nf", text: "x" },
+    ]);
+    db.close();
+  });
+
+  it("F-407: a v1 database migrates to v2 with every project and file", async () => {
+    const factory = new IDBFactory();
+    const v1 = await openV1(factory);
+    await v1.createProject(meta("a"), [
+      { path: "main.nf", text: "1" },
+      { path: "two.nf", text: "2" },
+    ]);
+    await v1.createProject(meta("b"), [{ path: "x.nf", text: "x" }]);
+    v1.close();
+    const db = await openProjectDb(factory);
+    expect((await db.listProjects()).map((p) => p.id).sort()).toEqual([
+      "a",
+      "b",
+    ]);
+    expect((await db.readProject("a"))?.files).toEqual([
+      { path: "main.nf", text: "1" },
+      { path: "two.nf", text: "2" },
+    ]);
+    expect((await db.readProject("b"))?.files).toHaveLength(1);
+    db.close();
+    expect(await raw(factory, (d) => d.version)).toBe(2);
+  });
+
+  it("F-407: a v1 build opening a v2 database gets StorageVersionError", async () => {
+    const factory = new IDBFactory();
+    (await openProjectDb(factory)).close();
+    const error = await openV1(factory).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(StorageVersionError);
+    expect((error as Error).message).toMatch(/Reload to update/);
+  });
+
+  it("F-407: an open v1 connection is closed with the reload message when v2 opens", async () => {
+    const factory = new IDBFactory();
+    const reasons: string[] = [];
+    const v1 = await openV1(factory, (r) => reasons.push(r));
+    await v1.createProject(meta("a"), []);
+    const v2 = await openProjectDb(factory);
+    expect(reasons).toEqual([
+      "nf-builder was updated in another tab. Reload this page.",
+    ]);
+    expect((await v2.listProjects()).map((p) => p.id)).toEqual(["a"]);
+    v2.close();
+  });
+
+  it("F-407: a blocked upgrade waits and reports it", async () => {
+    const factory = new IDBFactory();
+    (await openV1(factory)).close();
+    // an old connection that ignores versionchange keeps the upgrade waiting
+    const old = await openRaw(factory, 1);
+    const blocked: string[] = [];
+    const opening = openProjectDb(factory, undefined, {
+      onBlocked: (message) => blocked.push(message),
+    });
+    const pending = Symbol("pending");
+    const early = await Promise.race([
+      opening,
+      new Promise((r) => setTimeout(() => r(pending), 50)),
+    ]);
+    expect(early).toBe(pending);
+    expect(blocked).toEqual([
+      "Close other nf-builder tabs to finish updating.",
+    ]);
+    old.close();
+    const db = await opening;
+    expect((await db.listProjects()).length).toBe(0);
+    db.close();
+  });
+
+  it("F-407: a v1 record without text aborts the migration and leaves v1", async () => {
+    const factory = new IDBFactory();
+    (await openV1(factory)).close();
+    const old = await openRaw(factory, 1);
+    const tx = old.transaction("files", "readwrite");
+    tx.objectStore("files").put({ projectId: "a", path: "p.png", bytes: PNG });
+    await new Promise<void>((r) => {
+      tx.oncomplete = () => r();
+    });
+    old.close();
+    await expect(openProjectDb(factory)).rejects.toThrow();
+    expect(await raw(factory, (d) => d.version)).toBe(1);
   });
 });

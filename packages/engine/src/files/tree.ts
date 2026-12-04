@@ -87,6 +87,7 @@ export function fileTreeRows(input: {
           registry: null,
           problems: file.problems,
           failed: failedParse(file),
+          ...(file.binary ? { binary: true as const, size: file.size } : {}),
         });
       }
     });

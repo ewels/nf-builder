@@ -6,7 +6,9 @@
 import {
   type EngineApi,
   type EngineRefusal,
+  type FileText,
   installedPackVersions,
+  isManagedPath,
   LAYOUT_PATH,
   type LayoutChange,
   type ProjectChange,
@@ -40,7 +42,11 @@ import {
 interface WorkspaceOptions {
   readonly engine: EngineApi;
   /** `onClosed` reports a connection that closed later (another tab upgraded the database). */
-  readonly openDb: (onClosed: (reason: string) => void) => Promise<ProjectDb>;
+  readonly openDb: (
+    onClosed: (reason: string) => void,
+    /** Reports an upgrade that waits for other tabs to close (F-407, ADR 0089). */
+    onBlocked: (message: string) => void,
+  ) => Promise<ProjectDb>;
   readonly now?: () => number;
   readonly newId?: () => string;
   readonly timer?: Timer;
@@ -104,13 +110,20 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
   });
 
   const ready: Promise<void> = options
-    .openDb((reason) => {
-      db = null;
-      push({ storage: "unavailable", storageError: reason });
-    })
+    .openDb(
+      (reason) => {
+        db = null;
+        push({ storage: "unavailable", storageError: reason });
+      },
+      (blocked) => push({ storageError: blocked }),
+    )
     .then(async (opened) => {
       db = opened;
-      push({ storage: "ready", projects: await opened.listProjects() });
+      push({
+        storage: "ready",
+        storageError: null,
+        projects: await opened.listProjects(),
+      });
     })
     .catch((error: unknown) => {
       push({ storage: "unavailable", storageError: message(error) });
@@ -125,15 +138,28 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     return result;
   };
 
+  /** The result with each binary file's bytes replaced by `binary: true`: the bytes never reach the page (AR-30, ADR 0089). */
+  const withoutBytes = <R extends { readonly files: readonly FileText[] }>(
+    result: R,
+  ): R =>
+    result.files.some((f) => f.bytes)
+      ? ({
+          ...result,
+          files: result.files.map(({ bytes, ...file }) =>
+            bytes ? { ...file, binary: true as const } : file,
+          ),
+        } as R)
+      : result;
+
   /** A change that is recorded for autosave when it succeeds; a refusal has no `files`. */
   const change = <R extends ProjectChange | LayoutChange | EngineRefusal>(
     call: () => Promise<R>,
   ): Promise<R> =>
     serial(async () => {
       const result = await call();
-      if (currentId && "files" in result)
-        autosaver.record(currentId, result.files);
-      return result;
+      if (!("files" in result)) return result;
+      if (currentId) autosaver.record(currentId, result.files);
+      return withoutBytes(result) as R;
     });
 
   const invalid = (text: string, revision: number | null): EngineRefusal => ({
@@ -224,9 +250,14 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
       serial(async (): Promise<ExportResult | EngineRefusal> => {
         const listed = await engine.listFiles();
         if ("ok" in listed) return listed;
-        const entries: { path: string; text: string }[] = [];
-        for (const { path } of listed.files) {
+        const entries: ProjectFile[] = [];
+        for (const { path, binary } of listed.files) {
           if (path === LAYOUT_PATH && !exportOptions.layout) continue;
+          if (binary) {
+            const bytes = await engine.readBytes(path);
+            if (bytes !== null) entries.push({ path, bytes });
+            continue;
+          }
           const text = await engine.readFile(path);
           if (text !== null) entries.push({ path, text });
         }
@@ -264,6 +295,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     plugins: () => engine.plugins(),
     setPluginScopes: (scopes) => engine.setPluginScopes(scopes),
     readFile: (path) => engine.readFile(path),
+    readBytes: (path) => engine.readBytes(path),
     listFiles: () => engine.listFiles(),
     connectionTargets: (request) => engine.connectionTargets(request),
     portDropPlan: (request) => engine.portDropPlan(request),
@@ -313,7 +345,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     },
 
     // Staging touches neither the database nor the open project, so it stays off the queue.
-    stageZip: (file, name) => importer.stageZip(file, name),
+    stageZip: (file, name, options) => importer.stageZip(file, name, options),
     restageImport: (id, ignore) => importer.restage(id, ignore),
     discardImport: async (id) => importer.discard(id),
     stageFiles: (files) => importer.stageFiles(files),
@@ -420,15 +452,19 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
         )
           throw new Error("The import's source is not valid.");
         // loaded on first use, so the unzip code stays out of the worker's main chunk (import-stage.ts)
-        const { decodeText, entryPath, IMPORT_LIMITS } = await import(
-          "@nf-builder/sources/import"
-        );
+        const { binaryByName, decodeText, entryPath, IMPORT_LIMITS } =
+          await import("@nf-builder/sources/import");
         // IO-12 again here: the worker doesn't trust the main thread's plan
         if (input.files.length > IMPORT_LIMITS.maxEntries)
           throw new Error("The import has too many files (limit 20,000).");
         let total = 0;
         for (const f of input.files) {
-          if (f.bytes.byteLength > IMPORT_LIMITS.maxTextFileBytes)
+          if (binaryByName(f.path)) {
+            if (f.bytes.byteLength > IMPORT_LIMITS.maxBinaryFileBytes)
+              throw new Error(
+                `${f.path} is too large (limit 10 MB per binary file).`,
+              );
+          } else if (f.bytes.byteLength > IMPORT_LIMITS.maxTextFileBytes)
             throw new Error(`${f.path} is too large (limit 1 MB per file).`);
           total += f.bytes.byteLength;
         }
@@ -436,14 +472,22 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
           throw new Error("The import is too large (limit 200 MB in all).");
         const seen = new Set<string>();
         const files: ProjectFile[] = [];
-        const skipped: ImportedProject["skipped"][number][] = [];
         for (const f of input.files) {
           if (entryPath(f.path).kind !== "file" || seen.has(f.path))
             throw new Error(`${f.path} is not a unique, safe file path.`);
           seen.add(f.path);
-          const text = decodeText(new Uint8Array(f.bytes));
-          if (text === null) skipped.push({ path: f.path, reason: "not-text" });
-          else files.push({ path: f.path, text });
+          const data = new Uint8Array(f.bytes);
+          const text =
+            data.byteLength > IMPORT_LIMITS.maxTextFileBytes
+              ? null
+              : decodeText(data);
+          // not text: kept as bytes (ADR 0089); nf-builder writes `.nf-builder/` itself, as text
+          if (text !== null) files.push({ path: f.path, text });
+          else if (isManagedPath(f.path))
+            throw new Error(
+              `${f.path} is a binary file under .nf-builder/, which nf-builder writes itself as text.`,
+            );
+          else files.push({ path: f.path, bytes: data });
         }
         const time = now();
         const meta: ProjectMeta = {
@@ -457,7 +501,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
         };
         await store.createProject(meta, files);
         await refresh();
-        return { meta, skipped };
+        return { meta };
       }),
 
     openProject: (id) =>

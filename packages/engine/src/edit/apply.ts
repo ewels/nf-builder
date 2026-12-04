@@ -53,7 +53,7 @@ import { updateDeclaration } from "./commands/update-declaration";
 import { updateInclude } from "./commands/update-include";
 import { updateStatement } from "./commands/update-statement";
 import { checkResult } from "./guards";
-import { applyPatches } from "./patches";
+import { applyPatches, type FileContent } from "./patches";
 import { EditRefusal } from "./refusal";
 
 export interface EditState {
@@ -167,12 +167,24 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
   }
 };
 
+/** Commands that may name a binary file: they move or delete it whole. */
+const WHOLE_FILE = new Set(["moveFile", "deleteFile"]);
+
+/** Text commands refuse a path that holds a binary file (F-407, ADR 0089). */
+function refuseBinary(state: EditState, command: EditCommand): void {
+  if (WHOLE_FILE.has(command.kind)) return;
+  const { path } = command as { path?: unknown };
+  if (typeof path === "string" && state.model.isBinary(path))
+    throw new EditRefusal("invalid", `${path} is a binary file.`, path);
+}
+
 /** Never throws: a refusal, or an error inside a command, comes back as `ok: false`. */
 export function applyCommand(
   state: EditState,
   command: EditCommand,
 ): CommandResult {
   try {
+    refuseBinary(state, command);
     const result = patchResult(state.model, build(state, command));
     // vendored bundle files are text like a raw write: they are not held to AR-24 (F-504, ADR 0088)
     const vendored =
@@ -210,21 +222,28 @@ export function applyCommand(
   }
 }
 
+/** The `FileText` of a file's content: text, or bytes with a null text (F-407). */
+const fileText = (path: string, content: FileContent): FileText =>
+  typeof content === "string"
+    ? { path, text: content }
+    : { path, text: null, bytes: content };
+
 /** Applies `patches` to the model's current texts without writing them; throws `PatchError` when they don't apply. */
 export function patchResult(
   model: ProjectModel,
   patches: readonly TextPatch[],
 ): Extract<CommandResult, { ok: true }> {
-  const current = new Map<string, string>();
+  const current = new Map<string, FileContent>();
   for (const { path } of patches) {
-    const text = model.file(path)?.source.text;
-    if (text !== undefined) current.set(path, text);
+    const content = model.file(path)?.source.text ?? model.bytes(path);
+    if (content !== undefined) current.set(path, content);
   }
   const applied = applyPatches(current, patches);
-  const files: FileText[] = patches.map((p) => ({
-    path: p.path,
-    text: p.kind === "delete" ? null : (applied.files.get(p.path) as string),
-  }));
+  const files: FileText[] = patches.map((p) =>
+    p.kind === "delete"
+      ? { path: p.path, text: null }
+      : fileText(p.path, applied.files.get(p.path) as FileContent),
+  );
   return { ok: true, patches, inverse: applied.inverse, files };
 }
 
@@ -235,12 +254,15 @@ export function commit(
 ): readonly string[] {
   const touched = new Set<string>();
   for (const file of result.files) {
-    if (file.text === null) continue;
-    for (const p of state.model.setFile(file.path, file.text).remodelled)
-      touched.add(p);
+    if (file.text === null && !file.bytes) continue;
+    const change =
+      file.text === null
+        ? state.model.setBinary(file.path, file.bytes as Uint8Array)
+        : state.model.setFile(file.path, file.text);
+    for (const p of change.remodelled) touched.add(p);
   }
   for (const file of result.files) {
-    if (file.text !== null) continue;
+    if (file.text !== null || file.bytes) continue;
     for (const p of state.model.deleteFile(file.path).remodelled)
       touched.add(p);
   }
@@ -256,22 +278,25 @@ export function patchSequence(
   model: ProjectModel,
   lists: readonly (readonly TextPatch[])[],
 ): readonly FileText[] {
-  const working = new Map<string, string | null>();
-  const textOf = (path: string): string | null | undefined =>
-    working.has(path) ? working.get(path) : model.file(path)?.source.text;
+  const working = new Map<string, FileContent | null>();
+  const contentOf = (path: string): FileContent | null | undefined =>
+    working.has(path)
+      ? working.get(path)
+      : (model.file(path)?.source.text ?? model.bytes(path));
   for (const list of lists) {
-    const current = new Map<string, string>();
+    const current = new Map<string, FileContent>();
     for (const { path } of list) {
-      const text = textOf(path);
-      if (typeof text === "string") current.set(path, text);
+      const content = contentOf(path);
+      if (content !== null && content !== undefined) current.set(path, content);
     }
     const applied = applyPatches(current, list);
     for (const { path } of list)
       working.set(path, applied.files.get(path) ?? null);
   }
   const files: FileText[] = [];
-  for (const [path, text] of working)
-    if (text !== null || model.file(path) !== undefined)
-      files.push({ path, text });
+  for (const [path, content] of working)
+    if (content !== null) files.push(fileText(path, content));
+    else if (model.file(path) !== undefined || model.isBinary(path))
+      files.push({ path, text: null });
   return files;
 }

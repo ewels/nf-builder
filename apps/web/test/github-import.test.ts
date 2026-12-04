@@ -27,7 +27,7 @@ function setup() {
 }
 
 describe("F-401 GitHub import", () => {
-  it("F-401 step 2 UX-61: review makes the two calls once; replanning after an ignore edit makes none; download fetches only the planned files", async () => {
+  it("F-401 step 2 UX-61 ADR-0089: review makes the two calls once; replanning after an ignore edit makes none; download fetches only the planned files", async () => {
     const { urls, client } = setup();
     const r = await review(client, {
       repo: "github.com/nf-core/fetchngs",
@@ -40,9 +40,12 @@ describe("F-401 GitHub import", () => {
     expect(urls).toHaveLength(2);
     expect(some.files.length).toBeLessThan(all.files.length);
     expect(some.files.every((f) => !f.path.startsWith("docs/"))).toBe(true);
-    expect(all.summary.skipped.map((g) => g.reason)).toContain("binary");
+    // binary files are planned for download now (ADR 0089), not skipped
+    expect(all.summary.skipped.map((g) => g.reason)).not.toContain("binary");
+    expect(all.files.some((f) => f.path.endsWith(".png"))).toBe(true);
     const fixed = replan(r, "work/\n");
     expect(fixed.files.map((f) => f.path)).toEqual([
+      "docs/logo.png",
       "docs/usage.md",
       "main.nf",
     ]);

@@ -30,7 +30,8 @@ async function stored(page: Page) {
   const files = (db.stores.files?.records ?? []) as {
     projectId: string;
     path: string;
-    text: string;
+    text?: string;
+    bytes?: Uint8Array;
   }[];
   return { projects, files };
 }
@@ -63,7 +64,7 @@ test.describe("F-401", () => {
     test.skip(testInfo.project.name !== "chromium", "needs the pinned corpus");
   });
 
-  test("F-401 step 1 IO-10 IO-12 IO-13: importing nf-core/fetchngs at 1.13.0 stores the files byte for byte, skips the PNGs and records the source", async ({
+  test("F-401 step 1 IO-10 IO-12 IO-13: importing nf-core/fetchngs at 1.13.0 stores the files byte for byte, the PNGs among them, and records the source", async ({
     page,
   }) => {
     const repo = fetchngsRepo();
@@ -80,11 +81,9 @@ test.describe("F-401", () => {
     const dialog = await reviewGithub(page, "nf-core/fetchngs", "1.13.0");
     await expect(dialog.getByLabel("Name")).toHaveValue("fetchngs");
     const summary = dialog.locator(".import-summary");
-    await expect(summary).toContainText("155 files, 2.3 MB");
-    await summary.getByText(/^Skipped files/).click();
-    await expect(summary).toContainText(
-      "Images and other binary files aren't imported yet: 4 files",
-    );
+    // the 4 PNGs are planned and downloaded like the rest (F-407, ADR 0089)
+    await expect(summary).toContainText("159 files, 2.6 MB");
+    await expect(summary.getByText(/^Skipped files/)).toHaveCount(0);
     await startImport(dialog);
     await dialog.waitFor({ state: "hidden" });
     await expect(reportDialog(page)).toBeVisible();
@@ -100,16 +99,21 @@ test.describe("F-401", () => {
       (f) =>
         f.projectId === projects[0]?.id && !f.path.startsWith(".nf-builder/"),
     );
-    expect(mine).toHaveLength(155);
+    expect(mine).toHaveLength(159);
     const bySha = new Map(entries.map((e) => [e.path, e.sha]));
     for (const f of mine) {
-      const bytes = Buffer.from(f.text, "utf8");
+      const bytes =
+        f.bytes === undefined
+          ? Buffer.from(f.text ?? "", "utf8")
+          : Buffer.from(f.bytes);
       expect(sha256(bytes), f.path).toBe(
         sha256(repo.raw(f.path) ?? Buffer.alloc(0)),
       );
       expect(blobSha(bytes), f.path).toBe(bySha.get(f.path));
     }
-    expect(mine.some((f) => f.path.endsWith(".png"))).toBe(false);
+    const pngs = mine.filter((f) => f.path.endsWith(".png"));
+    expect(pngs).toHaveLength(4);
+    expect(pngs.every((f) => f.bytes !== undefined)).toBe(true);
   });
 
   test("F-401 step 2 ADR-0009 ADR-0002: the import makes exactly two api.github.com requests and one raw request per imported file, and no other cross-origin request", async ({
@@ -119,17 +123,17 @@ test.describe("F-401", () => {
     const seen = crossOrigin(page);
     await openApp(page);
     await importFromGithub(page, "nf-core/fetchngs", "1.13.0");
-    await expect(reportDialog(page)).toBeVisible();
+    await expect(reportDialog(page)).toBeVisible({ timeout: 30_000 });
     const sha = fetchngsRepo().sha;
     expect(log.api).toEqual([
       "/repos/nf-core/fetchngs/commits/1.13.0",
       `/repos/nf-core/fetchngs/git/trees/${sha}?recursive=1`,
     ]);
-    expect(log.raw).toHaveLength(155);
-    expect(new Set(log.raw).size).toBe(155);
+    expect(log.raw).toHaveLength(159);
+    expect(new Set(log.raw).size).toBe(159);
     expect(log.unexpected).toEqual([]);
     expect(onlyGithub(seen)).toBe(true);
-    expect(seen).toHaveLength(2 + 155);
+    expect(seen).toHaveLength(2 + 159);
   });
 
   test("F-401 step 3 UX-61: the report lists parse failures and the legacy share", async ({
@@ -139,11 +143,11 @@ test.describe("F-401", () => {
     await openApp(page);
     await importFromGithub(page, "nf-core/fetchngs", "1.13.0");
     const report = reportDialog(page);
-    await expect(report).toBeVisible();
+    await expect(report).toBeVisible({ timeout: 30_000 });
     await expect(report).toContainText(
       "Imported nf-core/fetchngs at 1.13.0 (955c892) as fetchngs",
     );
-    await expect(report).toContainText("155 imported, 4 skipped");
+    await expect(report).toContainText("159 imported, 0 skipped");
     await expect(
       report.getByRole("heading", { name: "Parse failures" }),
     ).toBeVisible();
@@ -174,7 +178,8 @@ test.describe("F-401", () => {
     const second = reportDialog(page);
     await expect(second).toContainText("bad.nf: process SECOND kept as text");
     await expect(second).toContainText("3 of 4 processes and workflows (75%)");
-    await expect(second).toContainText("notes.txt");
+    // notes.txt isn't text, and is kept as bytes rather than skipped (F-407, ADR 0089)
+    await expect(second).not.toContainText("notes.txt");
     await expect(second).toContainText("the default branch");
   });
 
@@ -185,8 +190,8 @@ test.describe("F-401", () => {
     await openApp(page);
     const dialog = await reviewGithub(page, "github.com/ewels/report-demo", "");
     const summary = dialog.locator(".import-summary");
-    // the shared default list leaves out /data/ and work/, so four files are left
-    await expect(summary).toContainText("4 files");
+    // the shared default list leaves out /data/ and work/, so five files are left, the PNG and notes.txt among them
+    await expect(summary).toContainText("5 files");
     await expect(dialog.getByRole("button", { name: "Back" })).toBeVisible();
     await expect(
       dialog.getByRole("button", { name: "Create", exact: true }),
@@ -196,7 +201,7 @@ test.describe("F-401", () => {
     const lines = (await list.inputValue()).split("\n");
     expect(lines).toContain("/data/");
     await list.fill(lines.filter((line) => line !== "/data/").join("\n"));
-    await expect(summary).toContainText("5 files");
+    await expect(summary).toContainText("6 files");
     expect([log.api.length, log.raw.length]).toEqual(before);
     expect(log.raw).toEqual([]);
   });
@@ -308,10 +313,15 @@ test.describe("F-401", () => {
       (f) =>
         f.projectId === projects[0]?.id && !f.path.startsWith(".nf-builder/"),
     );
-    expect(mine).toHaveLength(155);
+    expect(mine).toHaveLength(159);
     for (const f of mine)
-      expect(sha256(Buffer.from(f.text, "utf8")), f.path).toBe(
-        sha256(repo.raw(f.path) ?? Buffer.alloc(0)),
-      );
+      expect(
+        sha256(
+          f.bytes === undefined
+            ? Buffer.from(f.text ?? "", "utf8")
+            : Buffer.from(f.bytes),
+        ),
+        f.path,
+      ).toBe(sha256(repo.raw(f.path) ?? Buffer.alloc(0)));
   });
 });

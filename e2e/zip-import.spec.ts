@@ -39,19 +39,31 @@ async function stored(page: Page) {
   const files = (db.stores.files?.records ?? []) as {
     projectId: string;
     path: string;
-    text: string;
+    text?: string;
+    bytes?: Uint8Array;
   }[];
   return { projects, files };
 }
 
+/** The stored text files of a project; a binary file is checked on its own through `binaryOf`. */
 const filesOf = (
-  all: { projectId: string; path: string; text: string }[],
+  all: { projectId: string; path: string; text?: string }[],
   id: string | undefined,
 ) =>
   all
-    .filter((f) => f.projectId === id)
-    .map((f) => ({ path: f.path, text: f.text }))
+    .filter((f) => f.projectId === id && f.text !== undefined)
+    .map((f) => ({ path: f.path, text: f.text as string }))
     .sort(byPath);
+
+const binaryOf = (
+  all: { projectId: string; path: string; bytes?: Uint8Array }[],
+  id: string | undefined,
+) =>
+  all
+    .filter((f) => f.projectId === id && f.bytes !== undefined)
+    .map((f) => ({ path: f.path, bytes: Buffer.from(f.bytes as Uint8Array) }));
+
+const LOGO = "multiqc/nextflow_logo.png";
 
 test("F-403 step 1 IO-11 IO-12 QA-30: a GitHub archive zip of rnaseq-nf imports the same files as the pinned tree, without its top-level folder", async ({
   page,
@@ -66,15 +78,13 @@ test("F-403 step 1 IO-11 IO-12 QA-30: a GitHub archive zip of rnaseq-nf imports 
   await expect(switcher(page)).toBeEnabled();
   const dialog = await chooseZip(page, zip);
   const summary = dialog.locator(".import-summary");
-  await expect(summary).toContainText("22 files, 31 kB");
+  await expect(summary).toContainText("23 files, 71 kB");
   await expect(summary).toContainText(`Removed the top-level folder ${top}/.`);
   await expect(dialog.getByLabel("Name")).toHaveValue(top);
-  await summary.getByText("Skipped files (13)").click();
+  await summary.getByText("Skipped files (12)").click();
   await expect(summary).toContainText("Matched the ignore list: 12 files");
-  await expect(summary).toContainText(
-    "Images and other binary files aren't imported yet: 1 file",
-  );
-  await expect(summary).toContainText("multiqc/nextflow_logo.png");
+  // the PNG is imported with the rest (F-407, ADR 0089)
+  await expect(summary).not.toContainText("Binary files");
   await dialog.getByRole("button", { name: "Create" }).click();
   await dialog.waitFor({ state: "hidden" });
   await closeImportReport(page);
@@ -85,15 +95,18 @@ test("F-403 step 1 IO-11 IO-12 QA-30: a GitHub archive zip of rnaseq-nf imports 
   const { projects, files } = await stored(page);
   expect(projects).toHaveLength(1);
   const expected = readProject(dir)
-    .filter((f) => !RNASEQ_NF_SKIPPED(f.path))
+    .filter((f) => !RNASEQ_NF_SKIPPED(f.path) && f.path !== LOGO)
     .sort(byPath);
   expect(expected).toHaveLength(22);
   expect(filesOf(files, projects[0]?.id)).toEqual(expected);
+  expect(binaryOf(files, projects[0]?.id)).toEqual([
+    { path: LOGO, bytes: readFileSync(join(dir, LOGO)) },
+  ]);
   expect(await watch.violations()).toEqual([]);
   expect(watch.consoleErrors).toEqual([]);
 });
 
-test("F-403 IO-12: removing /data/ from the ignore list before confirming updates the summary to 34 files, and they are stored", async ({
+test("F-403 IO-12: removing /data/ from the ignore list before confirming updates the summary to 35 files, and they are stored", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "needs the pinned corpus");
@@ -103,23 +116,24 @@ test("F-403 IO-12: removing /data/ from the ignore list before confirming update
   await page.goto("./");
   await expect(switcher(page)).toBeEnabled();
   const dialog = await chooseZip(page, zip);
-  await expect(dialog.locator(".import-summary")).toContainText("22 files");
+  await expect(dialog.locator(".import-summary")).toContainText("23 files");
   const list = dialog.getByLabel("Ignore list");
   const lines = (await list.inputValue()).split("\n");
   expect(lines).toContain("/data/");
   await list.fill(lines.filter((line) => line !== "/data/").join("\n"));
   await expect(dialog.locator(".import-summary")).toContainText(
-    "34 files, 6.1 MB",
+    "35 files, 6.2 MB",
   );
   await dialog.getByRole("button", { name: "Create" }).click();
   await dialog.waitFor({ state: "hidden" });
   await closeImportReport(page);
   const { projects, files } = await stored(page);
   const expected = readProject(dir)
-    .filter((f) => f.path !== "multiqc/nextflow_logo.png")
+    .filter((f) => f.path !== LOGO)
     .sort(byPath);
   expect(expected).toHaveLength(34);
   expect(filesOf(files, projects[0]?.id)).toEqual(expected);
+  expect(binaryOf(files, projects[0]?.id).map((f) => f.path)).toEqual([LOGO]);
 });
 
 test("F-403 step 2 IO-12 QA-32: a zip with more than 20,000 entries is refused with a clear message and no project is created", async ({

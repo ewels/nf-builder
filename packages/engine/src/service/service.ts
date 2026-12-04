@@ -190,7 +190,19 @@ interface Open {
 
 /** Each file's language, parse status and whole-file problem count, sorted by path. */
 function fileSummaries(model: ProjectModel): FileSummary[] {
-  return model.paths().flatMap((path) => {
+  return model.allPaths().flatMap((path) => {
+    const bytes = model.bytes(path);
+    if (bytes)
+      return [
+        {
+          path,
+          language: "text" as const,
+          status: "plain" as const,
+          problems: 0,
+          binary: true as const,
+          size: bytes.byteLength,
+        },
+      ];
     const source = model.file(path)?.source;
     return source
       ? [
@@ -939,10 +951,16 @@ export function createEngineService(
         open.history.clear();
         const touched = new Set<string>();
         for (const file of files) {
-          const change =
-            file.text === null
-              ? open.state.model.deleteFile(file.path)
-              : open.state.model.setFile(file.path, file.text);
+          const model = open.state.model;
+          // a write replaces what is there, so a path that changes between text and binary is removed first
+          if (file.text === null || file.bytes || model.isBinary(file.path))
+            for (const p of model.deleteFile(file.path).remodelled)
+              touched.add(p);
+          const change = file.bytes
+            ? model.setBinary(file.path, file.bytes)
+            : file.text === null
+              ? { remodelled: [] }
+              : model.setFile(file.path, file.text);
           for (const p of change.remodelled) touched.add(p);
         }
         if (imported) {
@@ -1603,6 +1621,8 @@ export function createEngineService(
 
     readFile: (path) =>
       serial(() => current?.state.model.file(path)?.source.text ?? null),
+
+    readBytes: (path) => serial(() => current?.state.model.bytes(path) ?? null),
 
     close: () =>
       serial(() => {

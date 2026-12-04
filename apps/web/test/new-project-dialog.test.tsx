@@ -72,9 +72,9 @@ const readyZip = (over: Partial<ImportSummary> = {}): ZipImportState => ({
     skipped: [
       { reason: "ignored", count: 12, bytes: 6083492, paths: ["data/a.fq"] },
       {
-        reason: "binary",
+        reason: "binary-too-large",
         count: 1,
-        bytes: 40309,
+        bytes: 40_309_000,
         paths: ["multiqc/nextflow_logo.png"],
       },
     ],
@@ -386,7 +386,7 @@ describe("F-203 new project dialog", () => {
     expect(html).toContain("22 files, 31 kB");
     expect(html).toContain("Removed the top-level folder rnaseq-nf-main/.");
     expect(html).toContain("Skipped files (13)");
-    expect(html).toContain("aren&#x27;t imported yet");
+    expect(html).toContain("Binary files over 10 MB");
     expect(html).toContain("multiqc/nextflow_logo.png");
     expect(html).toMatch(/<textarea[^>]*>data\/\n?<\/textarea>/);
     const labelled = /<label[^>]*for="([^"]+)"[^>]*>Ignore list<\/label>/.exec(

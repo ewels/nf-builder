@@ -181,7 +181,9 @@ export function createAddFiles(
         message: messageOf(failure),
       });
       const staged: Promise<ImportStageResult> = zip
-        ? deps.workspace().stageZip(kind.file, kind.file.name)
+        ? deps
+            .workspace()
+            .stageZip(kind.file, kind.file.name, { binaries: false })
         : deps
             .workspace()
             .stageFiles(kind.files.map((f) => ({ blob: f, name: f.name })));

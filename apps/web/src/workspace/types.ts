@@ -19,7 +19,7 @@ import type {
 
 export type { GithubSource, ProjectSource };
 
-/** A project record as stored in IndexedDB (schema v1). `source` is optional and additive: no version bump (F-401). Times are milliseconds since the epoch. */
+/** A project record as stored in IndexedDB (schema v2). `source` is optional and additive: no version bump (F-401). Times are milliseconds since the epoch. */
 export interface ProjectMeta {
   readonly id: string;
   readonly name: string;
@@ -66,6 +66,11 @@ export type ImportStageResult =
       readonly backup: BackupSummary | null;
     }
   | ImportRefusal;
+
+/** `binaries: false` stages a zip to add to an open project, which keeps skipping binary files (UX-16, ADR 0089). */
+export interface StageZipOptions {
+  readonly binaries?: boolean;
+}
 
 /** A file chosen or dropped into the page, with its name: a cloned `Blob` loses it (F-210). */
 export interface NamedBlob {
@@ -124,18 +129,27 @@ export interface ImportProject {
 
 export interface ImportedProject {
   readonly meta: ProjectMeta;
-  /** Files whose bytes aren't text; they weren't stored. */
-  readonly skipped: readonly {
-    readonly path: string;
-    readonly reason: "not-text";
-  }[];
 }
 
-/** One file write: a `null` text deletes the file. */
+/** A stored file (schema v2, ADR 0089): text, or the bytes of a binary file. */
+export type StoredFile =
+  | {
+      readonly path: string;
+      readonly text: string;
+      readonly bytes?: undefined;
+    }
+  | {
+      readonly path: string;
+      readonly text?: undefined;
+      readonly bytes: Uint8Array;
+    };
+
+/** One file write: a `null` text without `bytes` deletes the file; `bytes` writes a binary file (ADR 0089). */
 export interface FileChange {
   readonly projectId: string;
   readonly path: string;
   readonly text: string | null;
+  readonly bytes?: Uint8Array;
 }
 
 export interface SaveState {
@@ -239,7 +253,11 @@ export interface WorkspaceApi extends EngineApi {
   exportProject(options: ExportOptions): Promise<ExportResult | EngineRefusal>;
   watch(listener: (status: WorkspaceStatus) => void): Promise<WorkspaceStatus>;
   /** Reads a zip in the worker and stages it; the page gets the summary only (F-403). `name` is the file's name, which a cloned `Blob` loses. */
-  stageZip(file: Blob, name: string): Promise<ImportStageResult>;
+  stageZip(
+    file: Blob,
+    name: string,
+    options?: StageZipOptions,
+  ): Promise<ImportStageResult>;
   /** The summary of the staged import under another ignore list. */
   restageImport(id: string, ignore: string): Promise<ImportStageResult>;
   discardImport(id: string): Promise<void>;

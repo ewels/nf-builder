@@ -9,8 +9,8 @@ import {
   installedPackVersions,
   type ModelEvent,
   openProject,
-  type ProjectFile,
   type ProjectModel,
+  type TextFile,
 } from "../../src/index";
 import { describeModel, loadPack, modelAll } from "../model/describe";
 import { readTree } from "../model/read-tree";
@@ -29,7 +29,7 @@ const IDS = [
 
 interface Pin {
   id: string;
-  files: ProjectFile[];
+  files: TextFile[];
   project: ProjectModel;
   events: ModelEvent[];
 }

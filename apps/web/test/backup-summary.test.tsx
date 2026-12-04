@@ -24,7 +24,9 @@ const summary: BackupSummary = {
       problem: "needs Nextflow 1.0, which this version doesn't have",
     },
   ],
-  skipped: [{ reason: "binary", count: 1, bytes: 5, paths: ["One/a.png"] }],
+  skipped: [
+    { reason: "binary-too-large", count: 1, bytes: 5, paths: ["One/a.png"] },
+  ],
   unlisted: 2,
   droppedSources: 1,
 };

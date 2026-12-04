@@ -114,6 +114,30 @@ describe("F-210 files panel", () => {
   });
 });
 
+describe("F-407 binary rows", () => {
+  it("F-407 FI-32: a binary file's row says Binary and its size, and a text file's does not", () => {
+    const tree = fileTreeRows({
+      files: [
+        file("main.nf"),
+        {
+          path: "assets/logo.png",
+          language: "text" as const,
+          status: "plain" as const,
+          problems: 0,
+          binary: true as const,
+          size: 2345,
+        },
+      ],
+      registry: [],
+      expanded: new Set(["assets"]),
+    });
+    const markup = html(tree);
+    expect(markup).toContain(">Binary<");
+    expect(markup).toContain("2.3 kB");
+    expect(markup.match(/>Binary</g)).toHaveLength(1);
+  });
+});
+
 describe("F-318 files configuration button", () => {
   const view = (onOpenConfig?: () => void) =>
     renderToStaticMarkup(

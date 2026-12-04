@@ -57,8 +57,9 @@ describe("F-401 import summary", () => {
     const labels = Object.entries(SKIP_LABELS);
     expect(Object.fromEntries(labels)).toEqual({
       ignored: "Matched the ignore list",
-      "too-large": "Larger than 1 MB, too big to edit here",
-      binary: "Images and other binary files aren't imported yet",
+      "too-large": "Larger than the size limits, too big to keep",
+      "binary-too-large": "Binary files over 10 MB",
+      binary: "Binary files aren't added to an open project yet",
       "unsafe-path": "Paths that aren't safe to write",
       duplicate: "Same path twice",
       unsupported: "Compressed in a way the browser can't read",
@@ -69,8 +70,17 @@ describe("F-401 import summary", () => {
       );
     const html = render(plan());
     expect(html).toContain(
-      "Images and other binary files aren&#x27;t imported yet: 4 files",
+      "Binary files aren&#x27;t added to an open project yet: 4 files",
     );
     expect(html).not.toContain("Binary or non-UTF-8");
+  });
+
+  it("F-407: copy without binary skips: the ignore-list help no longer says binary files are always skipped", () => {
+    const html = render(plan({ summary: { ...plan().summary, skipped: [] } }));
+    expect(html).not.toContain("Images and other binary files");
+    expect(html).toContain(
+      "Text files over 1 MB and binary files over 10 MB are always skipped.",
+    );
+    expect(html).not.toContain("aren&#x27;t imported yet");
   });
 });

@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import type { ProjectFile, ProjectModel } from "../../src/index";
+import type { ProjectModel, TextFile } from "../../src/index";
 import type { Projector } from "../../src/projection/project";
 import { printSourceFile } from "../../src/source/print";
 import { readTree } from "../model/read-tree";
@@ -30,7 +30,7 @@ const IDS = [
 
 interface Pin {
   id: string;
-  files: ProjectFile[];
+  files: TextFile[];
   model: ProjectModel;
   projector: Projector;
 }

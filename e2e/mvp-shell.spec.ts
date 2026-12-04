@@ -346,7 +346,14 @@ test("F-319 step 5 UX-61: a zip import goes Source, Review with Back, and Create
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   const zip = testInfo.outputPath("review.zip");
-  writeZip({ "main.nf": "workflow {}\n", "logo.png": new Uint8Array(8) }, zip);
+  // a binary file is kept now (F-407, ADR 0089), so a text file over 1 MB is what the summary skips
+  writeZip(
+    {
+      "main.nf": "workflow {}\n",
+      "big.txt": new Uint8Array(1_000_001).fill(97),
+    },
+    zip,
+  );
   await page.goto("./");
   await expect(switcher(page)).toBeEnabled();
   const dialog = await openNewProjectDialog(page);
@@ -363,7 +370,7 @@ test("F-319 step 5 UX-61: a zip import goes Source, Review with Back, and Create
   ).toBeVisible();
   await dialog.getByText(/^Skipped files/).click();
   await expect(dialog).toContainText(
-    "Images and other binary files aren't imported yet",
+    "Larger than the size limits, too big to keep",
   );
   await dialog.getByRole("button", { name: "Back" }).click();
   await expect(dialog.getByLabel("Zip file to import")).toBeVisible();

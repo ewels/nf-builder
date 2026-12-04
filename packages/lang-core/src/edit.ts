@@ -530,13 +530,31 @@ export type TextPatch =
       readonly path: string;
       readonly edits: readonly TextEdit[];
     }
-  | { readonly kind: "create"; readonly path: string; readonly text: string }
+  | {
+      readonly kind: "create";
+      readonly path: string;
+      readonly text: string;
+      readonly bytes?: undefined;
+    }
+  /** Creates a binary file, such as the undo of deleting one (F-407, ADR 0089). */
+  | {
+      readonly kind: "create";
+      readonly path: string;
+      readonly text?: undefined;
+      readonly bytes: Uint8Array;
+    }
   | { readonly kind: "delete"; readonly path: string };
 
-/** A file's text after a command; null when the command deletes it. */
+/**
+ * A file's text after a command; null when the command deletes it. A binary file that a command or an undo writes
+ * has `bytes` and a null `text` (F-407, ADR 0089): null `text` without `bytes` or `binary` is a delete.
+ */
 export interface FileText {
   readonly path: string;
   readonly text: string | null;
+  readonly bytes?: Uint8Array;
+  /** Set instead of `bytes` on results that cross to the page: the file is binary and its bytes stay in the worker. */
+  readonly binary?: true;
 }
 
 export type RefusalCode =

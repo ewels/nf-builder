@@ -1,4 +1,5 @@
 import type { FileTreeRow } from "@nf-builder/engine";
+import { formatBytes } from "@nf-builder/sources";
 import type { JSX, KeyboardEvent } from "react";
 import { ChevronIcon, GlyphIcon } from "../shell/icons";
 
@@ -97,6 +98,17 @@ export function FileTree({
               registry
             </span>
           )}
+          {row.binary ? (
+            <span
+              className="file-tag"
+              title="nf-builder keeps this file and exports it unchanged, but can't open it."
+            >
+              Binary
+            </span>
+          ) : null}
+          {row.binary && row.size !== undefined ? (
+            <span className="file-size">{formatBytes(row.size)}</span>
+          ) : null}
           {row.failed ? (
             <span
               className="file-badge"

@@ -7,7 +7,7 @@ import {
 } from "../../src/diagnostics/diagnose";
 import { loadLints } from "../../src/diagnostics/lints";
 import type { RegistryFolder } from "../../src/files/types";
-import type { ProjectFile, ProjectModel } from "../../src/model/project";
+import type { ProjectModel, TextFile } from "../../src/model/project";
 import { openProject } from "../../src/model/project";
 import { installedPacks } from "../../src/packs";
 import { createProjector } from "../../src/projection/project";
@@ -23,7 +23,7 @@ export const FIXTURES = join(
 
 /** Opens a project of in-memory files and diagnoses it with the installed pack's lints. */
 export async function diagnoseFiles(
-  files: readonly ProjectFile[],
+  files: readonly TextFile[],
   lints?: PackLints,
   registry?: readonly RegistryFolder[],
 ): Promise<{ model: ProjectModel; diagnoser: Diagnoser; lints: PackLints }> {

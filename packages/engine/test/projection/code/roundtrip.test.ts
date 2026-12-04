@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ProjectFile } from "../../../src/model/project";
+import type { TextFile } from "../../../src/model/project";
 import { equivalent } from "../../../src/source/equivalent";
 import { printSourceFile } from "../../../src/source/print";
 import { openFiles, projectorFor } from "../open";
@@ -71,7 +71,7 @@ describe("F-108 AR-11 code node identity", async () => {
   for (const kind of kinds)
     for (const seed of [1, 2, 3])
       it(`F-108 AR-11: code node ids and ports are unchanged after whitespace-only re-parses (${kind}, seed ${seed})`, async () => {
-        const perturbed: ProjectFile[] = set.files.map((f) => {
+        const perturbed: TextFile[] = set.files.map((f) => {
           const source = model.file(f.path)?.source;
           return source?.language === "nextflow"
             ? {

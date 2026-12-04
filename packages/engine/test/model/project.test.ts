@@ -3,8 +3,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ModelEvent,
   openProject,
-  type ProjectFile,
   ProjectModel,
+  type TextFile,
 } from "../../src/model/project";
 import { installedPackVersions } from "../../src/packs";
 import { describeModel, loadPack, modelAll } from "./describe";
@@ -20,7 +20,7 @@ const proc = (name: string) => `process ${name} {\n    script:\n    'x'\n}\n`;
 const inc = (name: string, from: string) =>
   `include { ${name} } from '${from}'\n`;
 
-function open(files: ProjectFile[]) {
+function open(files: TextFile[]) {
   const events: ModelEvent[] = [];
   const project = new ProjectModel(files, {
     parser,
@@ -33,7 +33,7 @@ function open(files: ProjectFile[]) {
   return { project, events, take };
 }
 
-const same = (project: ProjectModel, files: ProjectFile[]) => {
+const same = (project: ProjectModel, files: TextFile[]) => {
   const fresh = modelAll(files, parser, rules);
   expect(project.paths()).toEqual([...fresh.keys()].sort());
   for (const [path, model] of fresh)

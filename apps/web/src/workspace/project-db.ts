@@ -1,10 +1,13 @@
-// IndexedDB storage for projects (F-202, ADR 0002 as amended: no IndexedDB library). Schema v1 has two stores:
-// `projects` (keyPath `id`) and `files` (keyPath `[projectId, path]`, text only). Every write is one transaction.
-import type { ProjectFile } from "@nf-builder/engine";
-import type { FileChange, ProjectMeta } from "./types";
+// IndexedDB storage for projects (F-202, ADR 0002 as amended: no IndexedDB library). Two stores: `projects` (keyPath
+// `id`) and `files` (keyPath `[projectId, path]`). A file record holds `text` or, from schema v2, `bytes` (F-407,
+// ADR 0089). Every write is one transaction.
+import type { FileChange, ProjectMeta, StoredFile } from "./types";
 
 export const DB_NAME = "nf-builder";
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
+
+export const BLOCKED_MESSAGE =
+  "Close other nf-builder tabs to finish updating.";
 
 export class StorageVersionError extends Error {
   constructor() {
@@ -19,16 +22,13 @@ export interface ProjectDb {
   listProjects(): Promise<ProjectMeta[]>;
   readProject(
     id: string,
-  ): Promise<{ project: ProjectMeta; files: ProjectFile[] } | null>;
-  createProject(
-    meta: ProjectMeta,
-    files: readonly ProjectFile[],
-  ): Promise<void>;
+  ): Promise<{ project: ProjectMeta; files: StoredFile[] } | null>;
+  createProject(meta: ProjectMeta, files: readonly StoredFile[]): Promise<void>;
   /** Every project with its files, from one read transaction so the copy is consistent (F-406). Most recently opened first. */
-  readAllProjects(): Promise<{ project: ProjectMeta; files: ProjectFile[] }[]>;
+  readAllProjects(): Promise<{ project: ProjectMeta; files: StoredFile[] }[]>;
   /** Stores several projects in one transaction: all or nothing (F-406). */
   createProjects(
-    list: readonly { meta: ProjectMeta; files: readonly ProjectFile[] }[],
+    list: readonly { meta: ProjectMeta; files: readonly StoredFile[] }[],
   ): Promise<void>;
   renameProject(
     id: string,
@@ -52,7 +52,30 @@ export const MIGRATIONS: Record<
     db.createObjectStore("projects", { keyPath: "id" });
     db.createObjectStore("files", { keyPath: ["projectId", "path"] });
   },
+  // v1 records are valid v2 records: the step copies nothing. It refuses a store that holds anything but text, which
+  // only a newer build could have written, and the aborted upgrade leaves v1 untouched (ADR 0089).
+  2: (_db, tx) => {
+    const cursor = tx.objectStore("files").openCursor();
+    cursor.onsuccess = () => {
+      const at = cursor.result;
+      if (!at) return;
+      if (typeof (at.value as { text?: unknown }).text !== "string") {
+        tx.abort();
+        return;
+      }
+      at.continue();
+    };
+  },
 };
+
+export interface OpenOptions {
+  /** Reports an upgrade that waits for other tabs to close. */
+  onBlocked?: (message: string) => void;
+  /** For tests only: open at an older version. */
+  version?: number;
+  /** For tests only: replace the migration steps. */
+  migrations?: typeof MIGRATIONS;
+}
 
 const req = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
@@ -75,14 +98,16 @@ const filesOf = (id: string) => IDBKeyRange.bound([id], [id, []]);
 export async function openProjectDb(
   factory: IDBFactory,
   onClosed?: (reason: string) => void,
+  options: OpenOptions = {},
 ): Promise<ProjectDb> {
+  const version = options.version ?? DB_VERSION;
+  const migrations = options.migrations ?? MIGRATIONS;
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const request = factory.open(DB_NAME, DB_VERSION);
-    let blocked = false;
+    const request = factory.open(DB_NAME, version);
     request.onupgradeneeded = (event) => {
       const tx = request.transaction;
-      for (let v = event.oldVersion + 1; v <= DB_VERSION; v += 1) {
-        const step = MIGRATIONS[v];
+      for (let v = event.oldVersion + 1; v <= version; v += 1) {
+        const step = migrations[v];
         if (!step || !tx) throw new Error(`No migration to version ${v}.`);
         step(request.result, tx);
       }
@@ -93,15 +118,9 @@ export async function openProjectDb(
         error?.name === "VersionError" ? new StorageVersionError() : error,
       );
     };
-    request.onblocked = () => {
-      blocked = true;
-      reject(new Error("The project database is blocked by another tab."));
-    };
-    request.onsuccess = () => {
-      // the caller has already been told it failed: don't leave a connection open with no handlers
-      if (blocked) request.result.close();
-      else resolve(request.result);
-    };
+    // the upgrade waits for the other connections to close: report it and keep waiting
+    request.onblocked = () => options.onBlocked?.(BLOCKED_MESSAGE);
+    request.onsuccess = () => resolve(request.result);
   });
   db.onclose = () =>
     onClosed?.(
@@ -154,17 +173,13 @@ export async function openProjectDb(
   };
 
   const insert = (
-    list: readonly { meta: ProjectMeta; files: readonly ProjectFile[] }[],
+    list: readonly { meta: ProjectMeta; files: readonly StoredFile[] }[],
   ): Promise<void> =>
     write((tx) => {
       for (const { meta, files } of list) {
         tx.objectStore("projects").add(meta);
         for (const f of files)
-          tx.objectStore("files").put({
-            projectId: meta.id,
-            path: f.path,
-            text: f.text,
-          });
+          tx.objectStore("files").put({ projectId: meta.id, ...f });
       }
     });
 
@@ -179,12 +194,15 @@ export async function openProjectDb(
       const tx = db.transaction(["projects", "files"]);
       const project = await readMeta(tx, id);
       if (!project) return null;
-      const stored = await req<{ path: string; text: string }[]>(
-        tx.objectStore("files").getAll(filesOf(id)),
-      );
+      const stored = await req<
+        { path: string; text?: string; bytes?: Uint8Array }[]
+      >(tx.objectStore("files").getAll(filesOf(id)));
       return {
         project,
-        files: stored.map(({ path, text }) => ({ path, text })),
+        files: stored.map(
+          ({ path, text, bytes }): StoredFile =>
+            bytes ? { path, bytes } : { path, text: text ?? "" },
+        ),
       };
     },
 
@@ -192,15 +210,23 @@ export async function openProjectDb(
       const tx = db.transaction(["projects", "files"]);
       const [projects, stored] = await Promise.all([
         req<ProjectMeta[]>(tx.objectStore("projects").getAll()),
-        req<{ projectId: string; path: string; text: string }[]>(
-          tx.objectStore("files").getAll(),
-        ),
+        req<
+          {
+            projectId: string;
+            path: string;
+            text?: string;
+            bytes?: Uint8Array;
+          }[]
+        >(tx.objectStore("files").getAll()),
       ]);
-      const byProject = new Map<string, ProjectFile[]>();
-      for (const { projectId, path, text } of stored) {
+      const byProject = new Map<string, StoredFile[]>();
+      for (const { projectId, path, text, bytes } of stored) {
+        const file: StoredFile = bytes
+          ? { path, bytes }
+          : { path, text: text ?? "" };
         const files = byProject.get(projectId);
-        if (files) files.push({ path, text });
-        else byProject.set(projectId, [{ path, text }]);
+        if (files) files.push(file);
+        else byProject.set(projectId, [file]);
       }
       return projects
         .sort((a, b) => b.openedAt - a.openedAt)
@@ -231,7 +257,13 @@ export async function openProjectDb(
         // every request is issued before anything is awaited, so a page that is closing gets them into the transaction
         const files = tx.objectStore("files");
         for (const c of changes) {
-          if (c.text === null) files.delete([c.projectId, c.path]);
+          if (c.bytes)
+            files.put({
+              projectId: c.projectId,
+              path: c.path,
+              bytes: c.bytes,
+            });
+          else if (c.text === null) files.delete([c.projectId, c.path]);
           else
             files.put({ projectId: c.projectId, path: c.path, text: c.text });
         }

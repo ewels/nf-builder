@@ -59,6 +59,7 @@ export function connectEngine(
     setPluginScopes: (scopes) => race(remote.setPluginScopes(scopes)),
     setLayout: (write) => race(remote.setLayout(write)),
     readFile: (path) => race(remote.readFile(path)),
+    readBytes: (path) => race(remote.readBytes(path)),
     listFiles: () => race(remote.listFiles()),
     connectionTargets: (request) => race(remote.connectionTargets(request)),
     portDropPlan: (request) => race(remote.portDropPlan(request)),
@@ -70,7 +71,8 @@ export function connectEngine(
     callPath: (ref) => race(remote.callPath(ref)),
     close: () => race(remote.close()),
     watch: (listener) => race(remote.watch(proxy(listener))),
-    stageZip: (file, name) => race(remote.stageZip(file, name)),
+    stageZip: (file, name, options) =>
+      race(remote.stageZip(file, name, options)),
     restageImport: (id, ignore) => race(remote.restageImport(id, ignore)),
     discardImport: (id) => race(remote.discardImport(id)),
     stageFiles: (files) => race(remote.stageFiles(files)),

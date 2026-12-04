@@ -54,6 +54,12 @@
   border-radius: 999px;
 }
 
+.file-size {
+  flex: none;
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
 .file-badge {
   display: inline-flex;
   flex: none;

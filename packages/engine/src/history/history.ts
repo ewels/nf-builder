@@ -44,12 +44,13 @@ interface HistoryStep {
   readonly units: number;
 }
 
-/** The size of patches in UTF-16 code units: the paths, the edit texts and the created texts. */
+/** The size of patches in UTF-16 code units: the paths, the edit texts and the created texts and bytes. */
 export function patchUnits(patches: readonly TextPatch[]): number {
   let units = 0;
   for (const patch of patches) {
     units += patch.path.length;
-    if (patch.kind === "create") units += patch.text.length;
+    if (patch.kind === "create")
+      units += patch.bytes ? patch.bytes.byteLength : patch.text.length;
     else if (patch.kind === "edit")
       for (const edit of patch.edits) units += edit.text.length;
   }
