@@ -342,6 +342,14 @@ export interface WorkspaceActions {
     session?: number,
   ): Promise<EditOutcome>;
   /**
+   * Migrates the legacy process `request.at` names to typed (F-322, UX-45) as one command, one undo step labelled
+   * `Migrate NAME to typed`. Refused as `editDeclaration` is: a stale session or revision, or read-only.
+   */
+  migrateProcess(
+    request: ProcessMigration,
+    session?: number,
+  ): Promise<EditOutcome>;
+  /**
    * Adds a registry plugin to the project's `plugins` block as one undo step: `CreateFile` of `nextflow.config` first
    * when it is missing, then `AddConfigPlugin`. A refused second part is undone, so a refusal changes nothing (F-505,
    * IO-33, AR-23). Runs as one task of the queue of applies, undos and redos.
@@ -469,6 +477,14 @@ export interface DeclarationTextEdit {
   readonly title?: string;
   /** The form the text parsed to; for a chain or factory it finds the node again when its key changes (F-305). */
   readonly form?: DeclarationForm;
+}
+
+/** The popup's Migrate to typed (F-322): the process and the type of each input name. */
+export interface ProcessMigration {
+  readonly at: FormAddress;
+  readonly revision: number;
+  readonly node: string | null;
+  readonly types: readonly { readonly name: string; readonly type: string }[];
 }
 
 export type EditOutcome =
@@ -2336,6 +2352,23 @@ export function createCanvasStore(
             return commands;
           },
           noun,
+        );
+      },
+
+      migrateProcess(request, session) {
+        const { at, types } = request;
+        if (at.kind !== "declaration")
+          return Promise.resolve({
+            ok: false,
+            message: "That can't be migrated.",
+            fields: [],
+          });
+        return applyFormGroup(
+          session,
+          request,
+          { kind: "migrateProcess", path: at.path, name: at.name, types },
+          `Migrate ${at.name} to typed`,
+          () => request.node,
         );
       },
 

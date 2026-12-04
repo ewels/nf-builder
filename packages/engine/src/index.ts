@@ -153,6 +153,7 @@ export {
   type DiagnoserOptions,
   type DiagnosticCounts,
 } from "./diagnostics/diagnose";
+export type { DraftCallProblem, DraftLints } from "./diagnostics/draft";
 export { loadLints } from "./diagnostics/lints";
 export { applyTextEdits } from "./diagnostics/text-edits";
 export {
@@ -197,6 +198,7 @@ export type {
 } from "./files/types";
 export { declarationNoun, formCommand, formTitle } from "./form/form-command";
 export { formChanged } from "./form/form-diff";
+export type { MigrationInput } from "./form/migrate";
 export { type PopupTarget, popupTarget } from "./form/popup-target";
 export { legacyDeclared, legacyInputName } from "./form/read-legacy";
 export { retypeOutput, stringHint, switchMode } from "./form/value-mode";
@@ -311,6 +313,8 @@ export type {
   DeclarationCodeResult,
   DeclarationFormResult,
   DiagnosticsResult,
+  DraftDiagnosticsRequest,
+  DraftDiagnosticsResult,
   EngineApi,
   EngineRefusal,
   EngineRefusalCode,
@@ -321,6 +325,7 @@ export type {
   IncludeCandidatesResult,
   LoadPhase,
   LoadProgress,
+  MigrationPreview,
   NodeDetailsResult,
   OpenRequest,
   OutlineResult,

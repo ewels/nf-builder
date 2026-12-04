@@ -13,6 +13,7 @@ import {
   type NamedOutput,
   type Projection,
   type RecordForm,
+  type ScriptItem,
   type ScriptSourceFile,
   type SourceFile,
   type TextEdit,
@@ -35,6 +36,7 @@ import { referenceEdits } from "../../src/edit/references";
 import { itemSpan } from "../../src/edit/splice";
 import { folderOf, isManagedPath } from "../../src/files/paths";
 import { declarationSource } from "../../src/form/declaration-text";
+import { migrationBlock, migrationInputs } from "../../src/form/migrate";
 import {
   functionForm,
   includeForm,
@@ -538,6 +540,13 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
     case "createFile": {
       // the fixed examples (snippet 4 and up; random draws stop at 3) also write a typed script with an entry workflow,
       // which the typed-only kinds need on a legacy tree (F-314)
+      // snippet 7 writes a legacy module with a process the migration rule accepts, for migrateProcess (F-322)
+      if (c.snippet % 8 === 7)
+        return {
+          kind,
+          path: `legacy_${c.name.toLowerCase()}.nf`,
+          text: `process ${c.name} {\n    input:\n    val x\n    path reads\n\n    output:\n    path 'out.txt', emit: out\n\n    script:\n    """\n    echo \${x} > out.txt\n    """\n}\n`,
+        };
       if (c.snippet % 8 >= 4)
         return {
           kind,
@@ -771,6 +780,36 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
         return null;
       return { kind, path: p.path, index: p.index, form: edited };
     }
+    case "migrateProcess": {
+      // F-322: a legacy process the migration rule accepts, every input typed String (Path for a path)
+      const legacy = scripts.flatMap((path) =>
+        [...(state.model.file(path)?.declarations.entries() ?? [])].flatMap(
+          ([name, { declaration }]) =>
+            declaration.kind === "Process" &&
+            !declaration.typed &&
+            migrationBlock(state.model, path, declaration, state.catalogue) ===
+              null
+              ? [{ path, name, declaration }]
+              : [],
+        ),
+      );
+      const p = pick(legacy, c.a);
+      if (!p) return null;
+      const form = legacyProcessForm(
+        state.model.file(p.path)?.source as ScriptSourceFile,
+        p.declaration,
+        state.catalogue,
+      );
+      return {
+        kind,
+        path: p.path,
+        name: p.name,
+        types: migrationInputs(form).map((i) => ({
+          name: i.name,
+          type: i.type === "" ? "String" : i.type,
+        })),
+      };
+    }
     case "replaceDeclaration": {
       // F-304: a typed process's own text with one random change that keeps it a typed process
       const procs = scripts.flatMap((path) =>
@@ -902,11 +941,13 @@ function checkUntouched(
   after: SourceFile,
   edits: readonly TextEdit[],
   label: string,
+  skip: (item: ScriptItem) => boolean = () => false,
 ) {
   const shift = shifter(edits);
   if (before.ast?.kind === "Script")
     for (const item of before.ast.body) {
-      if (edits.some((e) => overlaps(itemSpan(item), e))) continue;
+      if (skip(item) || edits.some((e) => overlaps(itemSpan(item), e)))
+        continue;
       const start = shift(item.range.start);
       const found =
         after.ast?.kind === "Script"
@@ -964,6 +1005,23 @@ function checkAccepted(
     if (after.language === "nextflow" && mixedStyle(after))
       expect(mixedStyle(before), `${label}: ${f.path} became mixed`).toBe(true);
   }
+  // F-322 ADR-0007: no command but migrateProcess turns a legacy process into a typed one (replaceFileText writes any text)
+  if (command.kind !== "migrateProcess" && command.kind !== "replaceFileText")
+    for (const [path, after] of parsed) {
+      const was = state.model.file(path)?.source.ast;
+      if (was?.kind !== "Script" || after.ast?.kind !== "Script") continue;
+      for (const item of was.body)
+        if (item.kind === "Process" && !item.typed)
+          expect(
+            after.ast.body.some(
+              (i) =>
+                i.kind === "Process" &&
+                i.name.name === item.name.name &&
+                i.typed,
+            ),
+            `${label}: ${item.name.name} stays legacy`,
+          ).toBe(false);
+    }
   // (b) AR-22 protects what a command doesn't target. ReplaceFileText targets the whole file (plan 4.1(b)), so for it
   // the check is that every other file is untouched (asserted in the switch below: it patches only its own path).
   for (const patch of patches) {
@@ -972,7 +1030,17 @@ function checkAccepted(
       continue;
     const before = state.model.file(patch.path)?.source as SourceFile;
     const after = parsed.get(patch.path) as SourceFile;
-    checkUntouched(before, after, patch.edits, `${label} ${patch.path}`);
+    // F-322: the migrated process itself changes even when only the types flag is inserted in front of it
+    checkUntouched(
+      before,
+      after,
+      patch.edits,
+      `${label} ${patch.path}`,
+      (item) =>
+        command.kind === "migrateProcess" &&
+        item.kind === "Process" &&
+        item.name.name === command.name,
+    );
   }
   switch (command.kind) {
     case "addCall":
@@ -1145,6 +1213,22 @@ function checkAccepted(
       }
       break;
     }
+    case "migrateProcess": {
+      // F-322: the process's file is patched, and the process is typed afterwards
+      expect(patches.map((p) => p.path)).toContain(command.path);
+      const file = parsed.get(command.path);
+      const def =
+        file?.ast?.kind === "Script"
+          ? file.ast.body.find(
+              (i) => i.kind === "Process" && i.name.name === command.name,
+            )
+          : undefined;
+      expect(
+        def?.kind === "Process" && def.typed,
+        `${label}: the process is typed`,
+      ).toBe(true);
+      break;
+    }
     case "replaceDeclaration":
     case "updateDeclaration": {
       // F-303: the process's own file is patched, and each edit (it, and the call sites') is one top-level item
@@ -1312,6 +1396,8 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
   createFunction: ["createFile"],
   updateParams: ["createFile"],
   updateOutputs: ["createFile"],
+  // F-322: real pipelines rarely meet the narrow migration rule, so a legacy module that does is written first
+  migrateProcess: ["createFile"],
   // F-305: a workflow with a factory gives it a chain or a factory to edit
   updateStatement: ["addFactory"],
   // F-323: a function in a script, included by another, gives an include an entry that can take an alias

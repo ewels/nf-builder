@@ -160,6 +160,12 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
       entries: [{ origin: 0, name: "x", alias: "" }],
     },
   },
+  migrateProcess: {
+    kind: "migrateProcess",
+    path: "main.nf",
+    name: "P",
+    types: [],
+  },
 };
 
 describe("F-111 applyCommand", () => {

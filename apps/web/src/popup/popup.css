@@ -299,3 +299,46 @@
 .closure-editor-host[data-invalid] {
   border-color: var(--color-error, currentColor);
 }
+
+/* Migrate to typed (F-322, UX-45). */
+.migrate-dialog {
+  width: min(960px, 94vw);
+  max-height: 92vh;
+  padding: var(--space-4);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  overflow-y: auto;
+}
+
+.migrate-dialog::backdrop {
+  background: rgb(20 26 38 / 0.45);
+}
+
+.migrate-dialog h2 {
+  margin: 0 0 var(--space-2);
+  font-size: 16px;
+}
+
+.migrate-type {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+
+.migrate-type span {
+  min-width: 6rem;
+  font-family: var(--font-mono, monospace);
+}
+
+.migrate-diff {
+  position: relative;
+  height: min(46vh, 24rem);
+  border: 1px solid var(--color-border);
+}
+
+.migrate-readers {
+  margin: var(--space-2) 0 0;
+}

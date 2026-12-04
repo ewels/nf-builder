@@ -24,10 +24,12 @@ import type { ClipboardSummary, CopyRequest } from "../clipboard/fragment";
 import type { PasteAlias } from "../clipboard/paste";
 import type { ConfigSchema, ConfigView } from "../config/types";
 import type { NodeDetails, OutlineItem } from "../details/types";
+import type { DraftLints } from "../diagnostics/draft";
 import type { ConnectionTarget } from "../edit/connection-targets";
 import type { FreshNameRequest } from "../edit/fresh-name";
 import type { PortDropPlan, PortDropRequest } from "../edit/port-drop";
 import type { ProjectFiles, RegistryFolder } from "../files/types";
+import type { MigrationInput } from "../form/migrate";
 import type { HistoryStatus } from "../history/history";
 import type { HoverResult } from "../hover/hover";
 import type {
@@ -258,6 +260,18 @@ export interface DeclarationFormResult {
   /** The declaration's text as the Code tab shows it, doc comment included, and where it sits in its file (F-304, UX-43). */
   readonly text: string;
   readonly span: { readonly start: number; readonly end: number };
+  /** The inputs the user types to migrate a legacy process to typed (F-322, UX-45); null for any other declaration and when the migration isn't available. */
+  readonly migration: { readonly inputs: readonly MigrationInput[] } | null;
+}
+
+/** What Migrate to typed would do, without doing it (F-322, UX-45). */
+export interface MigrationPreview {
+  readonly revision: number;
+  /** The process as written, and as it would be written (doc comment to end). */
+  readonly legacy: string;
+  readonly typed: string;
+  /** The files whose readers of the process's outputs would be rewritten, and how many. */
+  readonly files: readonly { readonly path: string; readonly reads: number }[];
 }
 
 /** A declaration's text as the Code tab holds it (F-304, UX-43). */
@@ -274,6 +288,15 @@ export interface HoverRequest {
   readonly offset: number;
   readonly scope: "declaration" | "file";
 }
+
+/** The draft the Code tab holds, to be checked against the project without applying it (F-321, UX-43). */
+export interface DraftDiagnosticsRequest {
+  readonly at: FormAddress;
+  readonly text: string;
+}
+
+/** What the unapplied draft would cause (F-321, ADR 0082). */
+export type DraftDiagnosticsResult = { readonly revision: number } & DraftLints;
 
 /** The Configure form of a Code tab text (F-304, UX-44). */
 export interface DeclarationCodeResult {
@@ -367,6 +390,11 @@ export interface EngineApi {
     workflow: string | null,
     node: string,
   ): Promise<DeclarationFormResult | EngineRefusal>;
+  /** The typed text Migrate to typed would give the legacy process `at` names, with the user's `types` (an empty type is let through); `invalid` with the reason when it isn't available. Read-only (F-322, UX-45; amends ADR 0043's API list). */
+  migrationPreview(request: {
+    readonly at: FormAddress;
+    readonly types: readonly { readonly name: string; readonly type: string }[];
+  }): Promise<MigrationPreview | EngineRefusal>;
   /** The Configure form, choices and text of what `at` names; `not-found` or `invalid` with the reason when it has none (F-316). */
   formAt(at: FormAddress): Promise<DeclarationFormResult | EngineRefusal>;
   /** The form of the text a Code tab holds; `does-not-parse` with problems on the text's own lines when it isn't one typed process of the declaration's kind (F-304, UX-44). Read-only. */
@@ -387,6 +415,10 @@ export interface EngineApi {
   }): Promise<
     { readonly revision: number; readonly text: string } | EngineRefusal
   >;
+  /** The problems the Code tab's draft would cause, found in a what-if copy of the project: those inside the draft and those it adds to the calls of the declaration; refused as `parseDeclaration` is, and `refused` holds what Apply would refuse. Read-only (F-321, UX-43; ADR 0082 amends ADR 0043's API list). */
+  draftDiagnostics(
+    request: DraftDiagnosticsRequest,
+  ): Promise<DraftDiagnosticsResult | EngineRefusal>;
   /** The catalogue help for the word at `offset` in an editor's text, or null when there is none or no project is open (F-317, UX-43; amends ADR 0043's API list). Read-only. */
   hover(request: HoverRequest): Promise<HoverResult | null>;
   /** The config editor's view of a config file: cards, rows, selector counts and the diagnostics in them (F-601). `not-found` for a path that isn't a config file. */

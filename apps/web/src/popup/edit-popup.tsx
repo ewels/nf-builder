@@ -4,14 +4,17 @@
 import {
   type DeclarationForm,
   type FormAddress,
+  formChanged,
   formTitle,
 } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { showModalOnce } from "../project/project-dialogs";
+import { useReadOnly } from "../read-only/read-only-store";
 import { CodeTab } from "./code-tab";
 import { ConfigureForm } from "./configure-form";
 import { fieldName } from "./form-fields";
+import { MigrateDialog } from "./migrate-dialog";
 import "./popup.css";
 import {
   canApply,
@@ -37,6 +40,7 @@ export default function EditPopup(): JSX.Element | null {
 
 function PopupDialog(): JSX.Element | null {
   const state = usePopup((s) => s);
+  const readOnly = useReadOnly();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const section =
@@ -82,6 +86,7 @@ function PopupDialog(): JSX.Element | null {
   const applying = state.status === "applying";
   const actions = popupStore.getState();
   const codeBlocked = isCodeBlocked(state);
+  const edited = state.code.touched || formChanged(state.original, state.draft);
   return (
     <dialog
       ref={dialog}
@@ -179,6 +184,7 @@ function PopupDialog(): JSX.Element | null {
               check={state.code.check}
               problems={state.code.problems}
               message={state.code.message}
+              lints={state.code.lints}
               showWhole={showWhole}
               onToggleWhole={() => setShowWhole((on) => !on)}
               onChange={(text) => actions.editCode(text)}
@@ -207,6 +213,17 @@ function PopupDialog(): JSX.Element | null {
           </div>
         ) : null}
         <div className="dialog-buttons popup-actions">
+          {/* offered from the process as the project has it: with edits pending the draft would be left behind */}
+          {state.migration !== null && !readOnly && !edited ? (
+            <button
+              type="button"
+              className="popup-migrate"
+              onClick={() => actions.openMigrate()}
+              disabled={applying}
+            >
+              Migrate to typed
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => actions.closePopup()}
@@ -223,6 +240,9 @@ function PopupDialog(): JSX.Element | null {
           </button>
         </div>
       </form>
+      {state.migrating && state.migration !== null ? (
+        <MigrateDialog at={state.at} onClose={() => actions.cancelMigrate()} />
+      ) : null}
     </dialog>
   );
 }

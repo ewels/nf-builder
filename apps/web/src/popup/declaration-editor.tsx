@@ -1,17 +1,19 @@
 // The popup's Monaco editor on one declaration (F-304, UX-43, UX-44, AR-32). A lazy chunk: Configure-only use loads no
 // Monaco (QA-01). It owns a model of its own with the declaration's text, never the file's model (ADR 0048), so an edit
 // can't reach past the declaration. The text is the store's: typing reports it, and a Format changes it from outside.
-import type { ParseProblem } from "@nf-builder/engine";
+import type { Diagnostic, ParseProblem } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { useEffect, useRef, useState } from "react";
 import { canvasStore } from "../canvas/canvas-store";
 import { NEXTFLOW_THEME, registerLanguage } from "../code/languages";
-import { problemsToMarkers } from "../code/markers";
+import { diagnosticsToMarkers, problemsToMarkers } from "../code/markers";
 import { monaco } from "../code/monaco";
 import { currentHoverHint } from "./hover-hint";
 import { popupStore } from "./popup-store";
 
 const MARKER_OWNER = "nf-builder-popup";
+/** The draft lints get an owner of their own, so parse markers and lint markers never replace each other (F-321). */
+const LINT_OWNER = "nf-builder-popup-lints";
 
 export interface WholeFile {
   /** The file's text with the declaration's span replaced by the draft. */
@@ -25,6 +27,8 @@ export interface DeclarationEditorProps {
   readonly name: string;
   readonly text: string;
   readonly problems: readonly ParseProblem[];
+  /** The lints of the draft, on its own lines (F-321). */
+  readonly diagnostics: readonly Diagnostic[];
   /** Not null: the editor shows the whole file read-only with the declaration selected. */
   readonly wholeFile: WholeFile | null;
   readonly onChange: (text: string) => void;
@@ -171,6 +175,19 @@ export default function DeclarationEditor(
       ).map((m) => ({ ...m, severity: monaco.MarkerSeverity.Error })),
     );
   }, [mounted, props.problems]);
+
+  // the draft's lints, markers of their own (F-321)
+  useEffect(() => {
+    if (mounted === null) return;
+    monaco.editor.setModelMarkers(
+      mounted.declaration,
+      LINT_OWNER,
+      diagnosticsToMarkers(
+        props.diagnostics,
+        mounted.declaration.getLinesContent(),
+      ),
+    );
+  }, [mounted, props.diagnostics]);
 
   // Show whole file: a second, read-only model; back again restores the declaration's cursor and undo stack
   const whole = props.wholeFile;

@@ -8,7 +8,7 @@ import type {
   WorkflowRef,
 } from "@nf-builder/engine";
 import { EMPTY_HISTORY, formName } from "@nf-builder/engine";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createCanvasStore } from "../src/canvas/canvas-store";
 import {
   canApply,
@@ -99,8 +99,12 @@ interface Options {
   formRevision?: number;
   /** What the engine's parseDeclaration gives for a code text (F-304); default: the form with the name found in the text. */
   parse?: (text: string) => Promise<unknown> | unknown;
+  /** What the engine's draftDiagnostics gives for a code text (F-321); default: no problems. */
+  lints?: (text: string) => Promise<unknown> | unknown;
   /** The form `formAt` gives for an address kind other than a declaration (F-305). */
   forms?: Record<string, unknown>;
+  /** What the form results say Migrate to typed offers (F-322). */
+  migration?: { inputs: { name: string; qualifier: string; type: string }[] };
 }
 
 const CODE = "process GREET {\n    cpus 1\n}";
@@ -161,6 +165,7 @@ function setup(options: Options = {}) {
         choices,
         text: CODE,
         span: { start: 10, end: 10 + CODE.length },
+        migration: options.migration ?? null,
       };
     },
     formAt: async (at: { kind: string }) => {
@@ -172,11 +177,19 @@ function setup(options: Options = {}) {
         choices,
         text: CODE,
         span: { start: 10, end: 10 + CODE.length },
+        migration: options.migration ?? null,
       };
     },
     parseDeclaration: async (request: { text: string }) => {
       log.push(`parse:${request.text.length}`);
       return (options.parse ?? parsedOf)(request.text);
+    },
+    draftDiagnostics: async (request: { text: string }) => {
+      log.push(`lints:${request.text.length}`);
+      return (
+        options.lints ??
+        (() => ({ revision, draft: [], calls: [], refused: null }))
+      )(request.text);
     },
     formatDeclaration: async (request: { text: string }) => {
       log.push("format");
@@ -690,6 +703,111 @@ describe("F-304 popup store: Code tab", () => {
   });
 });
 
+describe("F-321 popup store: draft lints", () => {
+  const call = {
+    path: "main.nf",
+    line: 6,
+    column: 5,
+    severity: "error",
+    code: "type-mismatch",
+    message: "wrong type",
+  };
+  const found = (text: string) => ({
+    revision: 1,
+    draft: [],
+    calls: text.includes("typed") ? [call] : [],
+    refused: null,
+  });
+  const lintsOf = (popup: Awaited<ReturnType<typeof opened>>["popup"]) => {
+    const s = popup.getState();
+    if (s.status !== "editing") throw new Error(`popup is ${s.status}`);
+    return s.code.lints;
+  };
+  const open = async (options: Options = {}) => {
+    const made = await opened({ lints: found, ...options });
+    await made.popup.getState().openPopup(made.request);
+    await made.popup.getState().showSection("code");
+    return made;
+  };
+
+  it("F-321 step 1: a valid touched check asks the worker and stores the lints", async () => {
+    const { popup } = await open();
+    popup.getState().editCode(`${CODE} typed`);
+    await popup.getState().flushCode();
+    await vi.waitFor(() => expect(lintsOf(popup).calls).toEqual([call]));
+  });
+
+  it("F-321 point 6: one request is in flight; the older result is dropped and the latest text is asked once more", async () => {
+    const waiting: ((value: unknown) => void)[] = [];
+    const stale = { ...call, message: "stale" };
+    const { popup, log } = await open({
+      lints: (text) =>
+        text.endsWith("first")
+          ? new Promise((resolve) =>
+              waiting.push(() =>
+                resolve({
+                  revision: 1,
+                  draft: [],
+                  calls: [stale],
+                  refused: null,
+                }),
+              ),
+            )
+          : found("typed"),
+    });
+    popup.getState().editCode(`${CODE} first`);
+    await popup.getState().flushCode();
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    popup.getState().editCode(`${CODE} typed`);
+    await popup.getState().flushCode();
+    await new Promise((r) => setTimeout(r, 0));
+    // the second check finished, but the first request is still the only one asked
+    expect(log.filter((l) => l.startsWith("lints:"))).toHaveLength(1);
+    waiting.forEach((w) => {
+      w(null);
+    });
+    await vi.waitFor(() => expect(lintsOf(popup).calls).toEqual([call]));
+    expect(log.filter((l) => l.startsWith("lints:"))).toHaveLength(2);
+  });
+
+  it("F-321 step 2 ADR-0069: with call problems Apply is still allowed and sends the same group", async () => {
+    const { popup, applies } = await open();
+    popup.getState().editCode(`${CODE} typed`);
+    await popup.getState().flushCode();
+    await vi.waitFor(() => expect(lintsOf(popup).calls).toHaveLength(1));
+    expect(canApply(popup.getState())).toBe(true);
+    await popup.getState().applyPopup();
+    expect(applies.map((a) => a.command.kind)).toEqual(["replaceDeclaration"]);
+    expect(applies[0]?.command).toMatchObject({ text: `${CODE} typed` });
+  });
+
+  it("F-321 step 3: text back to the original clears the lints without a worker call", async () => {
+    const { popup, log } = await open();
+    popup.getState().editCode(`${CODE} typed`);
+    await popup.getState().flushCode();
+    await vi.waitFor(() => expect(lintsOf(popup).calls).toHaveLength(1));
+    const asked = log.filter((l) => l.startsWith("lints:")).length;
+    popup.getState().editCode(CODE);
+    expect(lintsOf(popup).calls).toEqual([]);
+    await popup.getState().flushCode();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(lintsOf(popup).calls).toEqual([]);
+    expect(log.filter((l) => l.startsWith("lints:"))).toHaveLength(asked);
+  });
+
+  it("F-321 step 1: text that doesn't parse has no lints", async () => {
+    const { popup } = await open({
+      parse: (text) => (text.includes("bad") ? bad("No.") : parsedOf(text)),
+    });
+    popup.getState().editCode(`${CODE} typed`);
+    await popup.getState().flushCode();
+    await vi.waitFor(() => expect(lintsOf(popup).calls).toHaveLength(1));
+    popup.getState().editCode(`${CODE} bad`);
+    await popup.getState().flushCode();
+    expect(lintsOf(popup)).toEqual({ draft: [], calls: [], refused: null });
+  });
+});
+
 describe("F-305 popup store for blocks and statements", () => {
   const params = {
     kind: "params",
@@ -926,5 +1044,85 @@ describe("F-305 popup store for blocks and statements", () => {
         ],
       }).map((p) => p.field.part),
     ).toEqual(["path"]);
+  });
+});
+
+describe("F-322 popup store Migrate to typed", () => {
+  const migration = {
+    inputs: [{ name: "name", qualifier: "val", type: "" }],
+  };
+  const types = [{ name: "name", type: "String" }];
+
+  it("F-322 step 1 UX-45: openMigrate does nothing without a migration", async () => {
+    const { popup, request } = await opened();
+    await popup.getState().openPopup(request);
+    popup.getState().openMigrate();
+    const s = popup.getState();
+    expect(s.status === "editing" && s.migrating).toBe(false);
+    expect(s.status === "editing" && s.migration).toBeNull();
+  });
+
+  it("F-322 step 3 UX-45: Cancel sends no command and leaves the popup open", async () => {
+    const { popup, request, applies } = await opened({ migration });
+    await popup.getState().openPopup(request);
+    popup.getState().openMigrate();
+    const shown = popup.getState();
+    expect(shown.status === "editing" && shown.migrating).toBe(true);
+    popup.getState().cancelMigrate();
+    const s = popup.getState();
+    expect(s.status === "editing" && s.migrating).toBe(false);
+    expect(applies).toEqual([]);
+  });
+
+  it("F-322 step 3 F-703: read-only mode opens no dialog and sends no command", async () => {
+    const made = setup({ migration });
+    let readOnly = false;
+    const canvas = createCanvasStore(
+      () => made.engine,
+      () => readOnly,
+    );
+    await canvas.getState().open({ version: "26.10", files: [] });
+    const popup = createPopupStore({
+      canvas,
+      engine: () => made.engine,
+      readOnly: () => readOnly,
+    });
+    await popup
+      .getState()
+      .openPopup({ tab: "main.nf#", node: NODE, opener: null });
+    popup.getState().openMigrate();
+    readOnly = true;
+    await popup.getState().confirmMigrate(types);
+    expect(made.applies).toEqual([]);
+    popup.getState().cancelMigrate();
+    popup.getState().openMigrate();
+    const s = popup.getState();
+    expect(s.status === "editing" && s.migrating).toBe(false);
+  });
+
+  it("F-322 step 3 UX-45: Confirm sends one migrateProcess with the types and closes the popup", async () => {
+    const { popup, request, applies, canvas } = await opened({ migration });
+    await popup.getState().openPopup(request);
+    popup.getState().openMigrate();
+    await popup.getState().confirmMigrate(types);
+    expect(applies.map((a) => a.command)).toEqual([
+      { kind: "migrateProcess", path: MODULE, name: "GREET", types },
+    ]);
+    expect(popup.getState().status).toBe("closed");
+    expect(canvas.getState().selected).toBe(NODE);
+  });
+
+  it("F-322 step 3 UX-45: a refusal keeps the dialog open with the reason", async () => {
+    const { popup, request } = await opened({
+      migration,
+      refuse: ["migrateProcess"],
+    });
+    await popup.getState().openPopup(request);
+    popup.getState().openMigrate();
+    await popup.getState().confirmMigrate(types);
+    const s = popup.getState();
+    expect(s.status).toBe("editing");
+    expect(s.status === "editing" && s.migrating).toBe(true);
+    expect(s.status === "editing" && s.message).toContain("No migrateProcess.");
   });
 });

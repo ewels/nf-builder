@@ -108,5 +108,7 @@ export function commandLabel(command: EditCommand): string {
         : "Edit operator chain";
     case "updateInclude":
       return "Edit include";
+    case "migrateProcess":
+      return `Migrate ${command.name} to typed`;
   }
 }

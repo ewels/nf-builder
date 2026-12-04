@@ -45,6 +45,11 @@ export class FileTree implements ProjectTree {
     return gone;
   }
 
+  /** Every file path. */
+  files(): IterableIterator<string> {
+    return this.#files.values();
+  }
+
   isFile(path: string): boolean {
     return this.#files.has(path);
   }
