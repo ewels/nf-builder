@@ -201,7 +201,8 @@ test("F-202 ADR-0002 IO-01: the stored records match the recorded IndexedDB form
   await editReadme(page, "x\n", "y\n");
   await expect(saveState(page)).toHaveText("Saved");
   const db = await readStoredDatabase(page);
-  expect(db.version).toBe(1);
+  // schema v2 stores binary files (F-407, ADR 0089)
+  expect(db.version).toBe(2);
   expect(Object.keys(db.stores).sort()).toEqual(["files", "projects"]);
   expect(db.stores.projects?.keyPath).toBe("id");
   expect(db.stores.files?.keyPath).toEqual(["projectId", "path"]);

@@ -54,14 +54,14 @@ export async function openF605(
 }
 
 interface PathHook {
-  openPath(path: string): Promise<"workflow" | "file" | "missing">;
+  openPath(path: string): Promise<"workflow" | "file" | "binary" | "missing">;
 }
 
 /** Opens a project file through the store, the path preview links and the Files view take. */
 export const openPathInUi = (
   page: Page,
   path: string,
-): Promise<"workflow" | "file" | "missing"> =>
+): Promise<"workflow" | "file" | "binary" | "missing"> =>
   page.evaluate(
     (p) =>
       (
