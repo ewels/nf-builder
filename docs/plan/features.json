@@ -1426,7 +1426,8 @@
       ],
       "depends_on": [
         "F-503",
-        "F-301"
+        "F-301",
+        "F-302"
       ],
       "steps": [
         "Drop nf-core/fastqc into a typed template, connect it, export: passes `nextflow lint` (M5 exit)",
