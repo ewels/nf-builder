@@ -13,6 +13,7 @@ import { type JSX, useId } from "react";
 export const SKIP_LABELS: Record<SkipReason, string> = {
   ignored: "Matched the ignore list",
   "too-large": "Larger than 1 MB, too big to edit here",
+  "binary-too-large": "Binary files over 10 MB",
   binary: "Images and other binary files aren't imported yet",
   "unsafe-path": "Paths that aren't safe to write",
   duplicate: "Same path twice",
@@ -23,6 +24,8 @@ export const SKIP_LABELS: Record<SkipReason, string> = {
 export const SKIP_HELP: Record<SkipReason, string> = {
   ignored: "Remove the matching line from the ignore list to import them.",
   "too-large": "Large files are left out to keep the project fast to edit.",
+  "binary-too-large":
+    "Binary files up to 10 MB are kept; larger ones are left out.",
   binary: "Only text files are imported in this version.",
   "unsafe-path":
     "These paths would write outside the project, so they are left out.",

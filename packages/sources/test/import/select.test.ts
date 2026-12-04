@@ -127,4 +127,52 @@ describe("import selection", () => {
     });
     expect(elapsed).toBeLessThan(500);
   });
+
+  it("F-407 IO-12: selectFiles keeps binary files", () => {
+    const bytes = new Uint8Array([137, 80, 78, 71, 0]);
+    const candidates = [
+      file("a.nf"),
+      file("img/logo.png", { text: null, bytes, size: 5 }),
+      file("work/x.png", { text: null, bytes, size: 5 }),
+      file(".nf-builder/odd.bin", { text: null, bytes, size: 5 }),
+      file("loose.png", { text: null, reason: "binary" }),
+    ];
+    expect(selectFiles(candidates, parseIgnore("work/\n"))).toEqual([
+      { path: "a.nf", text: "x" },
+      { path: "img/logo.png", bytes },
+    ]);
+    const summary = summarise({
+      source: "s.zip",
+      stripped: null,
+      candidates,
+      ignore: "work/\n",
+    });
+    expect(summary.files).toBe(2);
+    expect(summary.bytes).toBe(15);
+    const reasons = Object.fromEntries(
+      summary.skipped.map((g) => [g.reason, g.paths]),
+    );
+    expect(reasons["unsafe-path"]).toEqual([".nf-builder/odd.bin"]);
+    expect(reasons.binary).toEqual(["loose.png"]);
+    // adding to an open project keeps skipping binaries (UX-16, ADR 0089)
+    expect(
+      selectFiles(candidates, parseIgnore(""), { binaries: false }).map(
+        (f) => f.path,
+      ),
+    ).toEqual(["a.nf"]);
+    expect(
+      summarise({
+        source: "s.zip",
+        stripped: null,
+        candidates,
+        ignore: "",
+        binaries: false,
+      }).skipped.find((g) => g.reason === "binary")?.paths,
+    ).toEqual([
+      ".nf-builder/odd.bin",
+      "img/logo.png",
+      "loose.png",
+      "work/x.png",
+    ]);
+  });
 });

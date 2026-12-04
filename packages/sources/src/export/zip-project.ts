@@ -1,9 +1,13 @@
 import { type Zippable, zipSync } from "fflate";
 
-export interface ExportEntry {
-  readonly path: string;
-  readonly text: string;
-}
+/** A text file, or a binary one written unchanged (F-407, ADR 0089). */
+export type ExportEntry =
+  | { readonly path: string; readonly text: string; readonly bytes?: undefined }
+  | {
+      readonly path: string;
+      readonly text?: undefined;
+      readonly bytes: Uint8Array;
+    };
 
 export interface ZipProjectOptions {
   /** The one folder every entry sits under, so re-import (IO-11) strips exactly it. */
@@ -25,7 +29,7 @@ export function exportMode(path: string): number {
     : PLAIN;
 }
 
-/** A zip of the project's text files under one folder, UTF-8 names, no folder entries (F-404, IO-20). */
+/** A zip of the project's files, text as UTF-8 and binary ones unchanged, under one folder, UTF-8 names, no folder entries (F-404, IO-20). */
 export function zipProject(
   files: readonly ExportEntry[],
   options: ZipProjectOptions,
@@ -34,7 +38,7 @@ export function zipProject(
   const zippable: Zippable = {};
   for (const file of files) {
     zippable[`${options.folder}/${file.path}`] = [
-      encoder.encode(file.text),
+      file.bytes ?? encoder.encode(file.text),
       { os: 3, attrs: exportMode(file.path) << 16, mtime: Date.now() },
     ];
   }

@@ -1,5 +1,6 @@
 export type FixedSkipReason =
   | "too-large"
+  | "binary-too-large"
   | "binary"
   | "unsafe-path"
   | "duplicate"
@@ -10,13 +11,19 @@ export interface ImportCandidate {
   readonly path: string;
   readonly size: number;
   readonly text: string | null;
+  /** The content of a binary file that is kept (ADR 0089): `text` is null and `reason` is null. */
+  readonly bytes?: Uint8Array;
   readonly reason: FixedSkipReason | null;
 }
 
-export interface ImportedFile {
-  readonly path: string;
-  readonly text: string;
-}
+/** A selected file: text, or the bytes of a binary one (ADR 0089). */
+export type ImportedFile =
+  | { readonly path: string; readonly text: string; readonly bytes?: undefined }
+  | {
+      readonly path: string;
+      readonly text?: undefined;
+      readonly bytes: Uint8Array;
+    };
 
 export interface SkipGroup {
   readonly reason: SkipReason;

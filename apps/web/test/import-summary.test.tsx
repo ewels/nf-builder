@@ -58,6 +58,7 @@ describe("F-401 import summary", () => {
     expect(Object.fromEntries(labels)).toEqual({
       ignored: "Matched the ignore list",
       "too-large": "Larger than 1 MB, too big to edit here",
+      "binary-too-large": "Binary files over 10 MB",
       binary: "Images and other binary files aren't imported yet",
       "unsafe-path": "Paths that aren't safe to write",
       duplicate: "Same path twice",

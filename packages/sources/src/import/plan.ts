@@ -38,9 +38,11 @@ function reasonOf(c: PlanCandidate): FixedSkipReason | null {
   const path = entryPath(c.path);
   if (path.kind === "unsafe") return "unsafe-path";
   if (c.kind !== "file") return "unsupported";
-  if (binaryByName(c.path)) return "binary";
-  if ((c.size ?? 0) > IMPORT_LIMITS.maxTextFileBytes) return "too-large";
-  return null;
+  const size = c.size ?? 0;
+  // binary by name is downloaded up to the binary cap (ADR 0089); anything else is held to the text cap
+  if (binaryByName(c.path))
+    return size > IMPORT_LIMITS.maxBinaryFileBytes ? "binary-too-large" : null;
+  return size > IMPORT_LIMITS.maxTextFileBytes ? "too-large" : null;
 }
 
 /**

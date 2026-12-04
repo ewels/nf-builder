@@ -1,4 +1,5 @@
 import { unzipSync } from "fflate";
+import { binaryByName } from "../import/binary.ts";
 import { IMPORT_LIMITS } from "../import/limits.ts";
 import { refuse } from "../import/messages.ts";
 import { entryPath, stripFolder, topFolder } from "../import/paths.ts";
@@ -141,8 +142,8 @@ export function readZip(
       seen.add(stripPath);
       if (record.compression !== 0 && record.compression !== 8)
         skip("unsupported");
-      else if (record.originalSize > IMPORT_LIMITS.maxTextFileBytes)
-        skip("too-large");
+      else if (record.originalSize > IMPORT_LIMITS.maxBinaryFileBytes)
+        skip(binaryByName(stripPath) ? "binary-too-large" : "too-large");
       else if (!plausible(record)) throw new Breach("damaged", stripPath);
       else {
         admit.add(index);
@@ -155,7 +156,7 @@ export function readZip(
       }
     }
 
-    // Pass 2: inflate the admitted records, each into a buffer of its recorded size.
+    // Pass 2: inflate the admitted records, each into a buffer of its recorded size (up to the binary cap).
     let position = -1;
     const files = unzipSync(bytes, {
       filter: (info) => {
@@ -177,11 +178,21 @@ export function readZip(
       if (data === undefined)
         return { path: p.path, size: p.size, text: null, reason: "binary" };
       const text = decodeText(data);
+      // not text: kept as bytes up to the binary cap. Text over the text cap is skipped (ADR 0089).
+      if (text === null)
+        return {
+          path: p.path,
+          size: data.length,
+          text: null,
+          bytes: data,
+          reason: null,
+        };
       return {
         path: p.path,
         size: data.length,
-        text,
-        reason: text === null ? "binary" : null,
+        text: data.length > IMPORT_LIMITS.maxTextFileBytes ? null : text,
+        reason:
+          data.length > IMPORT_LIMITS.maxTextFileBytes ? "too-large" : null,
       };
     });
     candidates.sort(byPath);
