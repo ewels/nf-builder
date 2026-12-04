@@ -27,7 +27,7 @@ A researcher read `io.seqera.npr.client.ModuleChecksum.computeDirectory` and `ne
 ## Consequences
 
 - An inserted module matches what `nextflow module install` would leave, so `nextflow module list` shows it as OK and a later update can compare checksums.
-- The engine owns a SHA-256 implementation, covered by known-answer tests.
+- The engine owns a SHA-256 implementation, covered by known-answer tests. The CI `oracle` job lints and stub-runs the `f504-*` cases but does not run `nextflow module list`; the `.module-info` checksum is pinned by a unit golden (fastqc matches the checksum Nextflow wrote for the same release) and was checked with `nextflow module list` locally.
 - Checked by `e2e/registry-insert.spec.ts` (F-504 steps 1 and 2), oracle cases `f504-*`, and engine and web unit tests.
 
 ## Alternatives
