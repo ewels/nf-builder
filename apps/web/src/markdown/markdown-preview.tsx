@@ -4,9 +4,39 @@ import { canvasStore, useWorkspace } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
 import {
   MARKDOWN_PREVIEW_MARKER,
+  PROJECT_IMAGE_ATTRIBUTE,
   projectLinkOf,
   renderMarkdown,
 } from "./render-markdown";
+
+/** Swaps each project `.svg` placeholder for the file shown through a `blob:` URL; returns the URLs to revoke (F-607). */
+async function showProjectImages(
+  container: HTMLElement,
+  isCurrent: () => boolean,
+): Promise<string[]> {
+  const urls: string[] = [];
+  for (const placeholder of container.querySelectorAll(
+    `[${PROJECT_IMAGE_ATTRIBUTE}]`,
+  )) {
+    const path = placeholder.getAttribute(PROJECT_IMAGE_ATTRIBUTE) ?? "";
+    try {
+      const text = await getEngine().readFile(path);
+      if (!isCurrent()) break;
+      if (text === null) continue;
+      const url = URL.createObjectURL(
+        new Blob([text], { type: "image/svg+xml" }),
+      );
+      urls.push(url);
+      const img = placeholder.ownerDocument.createElement("img");
+      img.src = url;
+      img.alt = (placeholder.textContent ?? "").replace(/^\[|\]$/g, "");
+      placeholder.replaceWith(img);
+    } catch {
+      // the placeholder stays
+    }
+  }
+  return urls;
+}
 
 type PreviewState = "loading" | "ready" | "unavailable";
 
@@ -26,6 +56,11 @@ export default function MarkdownPreview({
   const [message, setMessage] = useState("");
   // the newest read wins: a result of an older read, or of another project, is dropped
   const reads = useRef(0);
+  const blobUrls = useRef<string[]>([]);
+  const revokeImages = useRef(() => {
+    for (const url of blobUrls.current) URL.revokeObjectURL(url);
+    blobUrls.current = [];
+  });
   const session = useRef(canvasStore.getState().session);
   const lastChange = useWorkspace((s) => s.lastChange);
   const revision = lastChange?.paths.includes(path) ? lastChange.revision : 0;
@@ -49,8 +84,16 @@ export default function MarkdownPreview({
           setState("unavailable");
           return;
         }
+        revokeImages.current();
         container.current.replaceChildren(renderMarkdown(text, { path }));
         setState("ready");
+        const urls = await showProjectImages(
+          container.current,
+          () =>
+            read === reads.current && mine === canvasStore.getState().session,
+        );
+        if (read === reads.current) blobUrls.current = urls;
+        else for (const url of urls) URL.revokeObjectURL(url);
       } catch (error) {
         if (
           read !== reads.current ||
@@ -67,7 +110,13 @@ export default function MarkdownPreview({
     })();
   }, [path, revision]);
 
-  useEffect(() => () => void reads.current++, []);
+  useEffect(
+    () => () => {
+      reads.current++;
+      revokeImages.current();
+    },
+    [],
+  );
 
   const open = (target: string) => {
     void canvasStore

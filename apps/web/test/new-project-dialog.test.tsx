@@ -142,6 +142,33 @@ const dialog = (
     />,
   );
 
+describe("F-607 Generate metro map", () => {
+  it("F-607 UX-60: Generate metro map is on by default with its description and nf-metro link, hidden on Import, and its value travels in the request", () => {
+    const html = dialog();
+    expect(html).toMatch(
+      /<input[^>]*type="checkbox"[^>]*checked=""[^>]*>[\s\S]*?Generate metro map/,
+    );
+    expect(html).toContain("assets/metro_map.mmd");
+    expect(html).toContain('href="https://github.com/seqeralabs/nf-metro"');
+    expect(dialog({ initialRoute: "import" })).not.toContain(
+      "Generate metro map",
+    );
+    const form = {
+      name: "RNA",
+      languageVersion: "26.10",
+      route: "blank" as const,
+      templateId: null,
+      publishDocs: false,
+      metroMap: true,
+      zip: EMPTY_ZIP,
+    };
+    expect(newProjectRequest(form, list)).toMatchObject({ metroMap: true });
+    expect(newProjectRequest({ ...form, metroMap: false }, list)).toMatchObject(
+      { metroMap: false },
+    );
+  });
+});
+
 describe("F-319 Publish docs", () => {
   it("F-319 UX-60: Publish docs has its description, a link to nf-docs and says it takes effect later; the Import route hides it", () => {
     const html = dialog();
@@ -244,8 +271,8 @@ describe("F-203 new project dialog", () => {
     const described = [...html.matchAll(/aria-describedby="([^"]+)"/g)].map(
       (m) => m[1],
     );
-    // the two templates and the Publish docs checkbox (F-319)
-    expect(described).toHaveLength(3);
+    // the two templates and the Publish docs and Generate metro map checkboxes (F-319, F-607)
+    expect(described).toHaveLength(4);
     for (const id of described) expect(html).toMatch(new RegExp(`id="${id}"`));
     expect(html).not.toContain("tabindex");
   });
@@ -277,6 +304,7 @@ describe("F-203 new project dialog", () => {
       route: "blank" as const,
       templateId: null,
       publishDocs: true,
+      metroMap: true,
       zip: EMPTY_ZIP,
     };
     const blank = {
@@ -285,6 +313,7 @@ describe("F-203 new project dialog", () => {
         languageVersion: "26.10",
         template: BLANK_TEMPLATE,
         publishDocs: true,
+        metroMap: true,
       },
     };
     const failed = { status: "error", message: "worker failed" } as const;
@@ -325,6 +354,7 @@ describe("F-203 new project dialog", () => {
       route: "blank" as const,
       templateId: null,
       publishDocs: true,
+      metroMap: true,
       zip: EMPTY_ZIP,
     };
     expect(newProjectRequest(form, list)).toEqual({
@@ -332,6 +362,7 @@ describe("F-203 new project dialog", () => {
       languageVersion: "26.10",
       template: BLANK_TEMPLATE,
       publishDocs: true,
+      metroMap: true,
     });
     expect(
       newProjectRequest(
@@ -343,6 +374,7 @@ describe("F-203 new project dialog", () => {
       languageVersion: "26.10",
       template: "qc",
       publishDocs: false,
+      metroMap: true,
     });
     for (const name of ["", "   ", "x".repeat(101)])
       expect(newProjectRequest({ ...form, name }, list)).toMatchObject({
@@ -443,6 +475,7 @@ describe("F-203 new project dialog", () => {
       route: "import" as const,
       templateId: null,
       publishDocs: true,
+      metroMap: true,
       zip,
     });
     const ready = readyZip();
@@ -450,6 +483,7 @@ describe("F-203 new project dialog", () => {
       name: "RNA",
       languageVersion: "26.10",
       publishDocs: false,
+      metroMap: false,
       import: { id: "stage-1", ignore: "data/\n" },
       importSummary: ready.status === "ready" ? ready.summary : undefined,
     });

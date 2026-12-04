@@ -36,7 +36,9 @@ export type ProjectDialog =
   | { readonly kind: "delete" }
   | { readonly kind: "export" }
   | { readonly kind: "export-all" }
-  | { readonly kind: "add-docs" };
+  | { readonly kind: "add-docs" }
+  | { readonly kind: "add-metro" }
+  | { readonly kind: "regenerate-metro" };
 
 interface ProjectUiState {
   readonly dialog: ProjectDialog | null;
@@ -88,6 +90,10 @@ interface ProjectActions {
   exportProject(layout: boolean): Promise<void>;
   /** Flushes pending code edits, then adds the docs files and the README section as one undo step labelled "Add docs publishing"; throws the refusal's message (F-606, FI-43). */
   addDocsPublishing(): Promise<void>;
+  /** Flushes pending code edits, then adds assets/metro_map.mmd, `manifest.diagram` and the README embed as one undo step labelled "Add metro map"; throws the refusal's message (F-607, FI-50). */
+  addMetroMap(): Promise<void>;
+  /** The same for replacing a hand-edited map with the generated one, labelled "Regenerate metro map" (F-607, FI-52). */
+  regenerateMetroMap(): Promise<void>;
   /** Flushes pending code edits, zips every stored project into one backup and downloads it; throws the refusal's message (F-406, IO-04). */
   exportAll(): Promise<void>;
 }
@@ -154,6 +160,20 @@ export function createProjectStore(
     const askPersistence = async () => {
       const granted = await requestPersistence(storage());
       if (granted !== null) set({ persisted: granted });
+    };
+    const applyMetro = async (
+      kind: "addMetroMap" | "regenerateMetroMap",
+      text: string,
+      key: string,
+    ) => {
+      refuseWhenReadOnly();
+      const before = canvasStore.getState();
+      if (before.summary === null) throw new Error("No project is open.");
+      const session = before.session;
+      await (deps.flushEdits ?? (() => canvasStore.getState().flushEdits()))();
+      const outcome = await canvasStore.getState().apply({ kind }, session);
+      if (!outcome.ok) throw new Error(outcome.message);
+      toast({ text, tone: "success", key });
     };
     const onStatus = (status: WorkspaceStatus) => {
       if (status.seq < newest) return; // overtaken: an older push arriving after a newer one
@@ -262,6 +282,7 @@ export function createProjectStore(
           template: request.template,
           import: request.import,
           publishDocs: request.publishDocs,
+          metroMap: request.metroMap,
         });
         void askPersistence();
         void checkUsage();
@@ -378,6 +399,18 @@ export function createProjectStore(
           tone: "success",
           key: "add-docs",
         });
+      },
+
+      async addMetroMap() {
+        await applyMetro("addMetroMap", "Added the metro map.", "add-metro");
+      },
+
+      async regenerateMetroMap() {
+        await applyMetro(
+          "regenerateMetroMap",
+          "Regenerated the metro map.",
+          "regenerate-metro",
+        );
       },
 
       async exportAll() {

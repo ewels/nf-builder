@@ -82,19 +82,27 @@ export async function setPublishDocs(
     .setChecked(on);
 }
 
+/** Sets the Generate metro map box (F-607); it is on by default in the dialog. */
+export async function setMetroMap(dialog: Locator, on: boolean): Promise<void> {
+  await dialog
+    .getByRole("checkbox", { name: "Generate metro map" })
+    .setChecked(on);
+}
+
 /**
- * Creates a project from a template through the dialog and waits for it to open. Publish docs is off unless asked, so a
- * project holds exactly the template's files (F-606).
+ * Creates a project from a template through the dialog and waits for it to open. Publish docs and Generate metro map are
+ * off unless asked, so a project holds exactly the template's files (F-606, F-607).
  */
 export async function createFromTemplate(
   page: Page,
   template: string,
   name: string,
-  options: { publishDocs?: boolean } = {},
+  options: { publishDocs?: boolean; metroMap?: boolean } = {},
 ): Promise<void> {
   const dialog = await openNewProjectDialog(page);
   await dialog.getByLabel("Name").fill(name);
   await setPublishDocs(dialog, options.publishDocs ?? false);
+  await setMetroMap(dialog, options.metroMap ?? false);
   await dialog.getByRole("radio", { name: "From a template" }).check();
   await dialog.getByRole("radio", { name: template, exact: true }).check();
   await dialog.getByRole("button", { name: "Create" }).click();

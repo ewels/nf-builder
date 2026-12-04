@@ -334,6 +334,7 @@ test("F-319 step 4 UX-60: deleting the last project shows the welcome screen, an
     dialog.getByRole("radio", { name: "From a template" }),
   ).toBeChecked();
   await dialog.getByLabel("Name").fill("From welcome");
+  await dialog.getByRole("checkbox", { name: "Generate metro map" }).uncheck();
   await dialog.getByRole("button", { name: "Create" }).click();
   await expect(dialog).toBeHidden();
   await expect(switcher(page)).toContainText("From welcome");

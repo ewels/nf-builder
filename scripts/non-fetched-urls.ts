@@ -71,6 +71,18 @@ export const NON_FETCHED_URLS: readonly NonFetchedUrl[] = [
       "Documentation links kept in the palette data (palette.json `docs`); and the config editor's docs links (F-601); the app does not fetch them",
   },
   {
+    match: "prefix",
+    url: "https://cdn.jsdelivr.net/pyodide/v",
+    reason:
+      "Pyodide's default package base in pyodide.mjs (F-607, ADR 0097); never used, because the worker passes indexURL and packageBaseUrl and the runtime is served from our own origin",
+  },
+  {
+    match: "exact",
+    url: "https://github.com/seqeralabs/nf-metro",
+    reason:
+      "The About nf-metro link in the New project and Add metro map dialogs (F-607); opened by the user in a new tab, never fetched",
+  },
+  {
     match: "exact",
     url: "https://github.com/ewels/nf-docs",
     reason:

@@ -16,6 +16,7 @@ import {
   reportProblems,
   WEB_DIST,
 } from "./check-common.ts";
+import { readRuntimePins } from "./metro-runtime.ts";
 import {
   CONTENT_SECURITY_POLICY,
   metaPolicyProblems,
@@ -312,6 +313,31 @@ export async function checkDeployedSite(
       await get(new URL(entry, site).href, "JavaScript", (t) =>
         t.includes("javascript"),
       );
+  }
+  // F-607, ADR 0097: the metro map runtime is served from this origin; the wasm needs its own content type
+  const { pyodide } = readRuntimePins();
+  for (const [file, expected, ok] of [
+    [
+      "pyodide.asm.wasm",
+      "application/wasm",
+      (t: string) => t.startsWith("application/wasm"),
+    ],
+    ["pyodide.mjs", "JavaScript", (t: string) => t.includes("javascript")],
+  ] as const) {
+    const url = `${site}metro/${pyodide}/${file}?ts=${Date.now()}`;
+    try {
+      const response = await fetch(url, noStore);
+      await response.body?.cancel();
+      const type = response.headers.get("content-type") ?? "";
+      if (response.status !== 200)
+        problems.push(`${url}: status is ${response.status}, expected 200`);
+      else if (!ok(type))
+        problems.push(
+          `${url}: content-type is "${type}", expected ${expected}`,
+        );
+    } catch (error) {
+      problems.push(`${url}: request failed: ${reason(error)}`);
+    }
   }
   return { ok: problems.length === 0, liveCommit: o.commit, problems };
 }

@@ -217,6 +217,21 @@ describe("CI workflows", () => {
     expect(job).toContain("name: nextflow-oracle-shard-${{ matrix.shard }}");
   });
 
+  it("F-607 ADR-0097: every job that builds the site restores .cache/metro-runtime keyed on scripts/metro-runtime.json", () => {
+    const pages = read(join(WORKFLOWS, "pages.yml"));
+    for (const job of [
+      jobOf("e2e"),
+      jobOf("budget"),
+      jobOf("hosts"),
+      jobOf("site"),
+      jobOf("bench"),
+      pages,
+    ]) {
+      expect(job).toContain("path: .cache/metro-runtime");
+      expect(job).toContain("hashFiles('scripts/metro-runtime.json')");
+    }
+  });
+
   it("F-607 step 4: the oracle job installs nf-metro with --require-hashes and passes --nf-metro", () => {
     const job = jobOf("oracle");
     expect(job).toMatch(

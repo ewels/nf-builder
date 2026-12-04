@@ -86,6 +86,14 @@ describe("IO-41 host scan", () => {
     expect(kind("https://www.w3.org/2000/svg")).toBe("forbidden");
   });
 
+  it("F-607 IO-41: pyodide.mjs's CDN default is listed as never fetched, and nothing else on that host", () => {
+    expect(kind("https://cdn.jsdelivr.net/pyodide/v314.0.8/full/")).toBe(
+      "ignored",
+    );
+    expect(kind("https://cdn.jsdelivr.net/npm/x")).toBe("forbidden");
+    expect(kind("https://github.com/seqeralabs/nf-metro")).toBe("ignored");
+  });
+
   it("IO-41: skips URLs with no literal host", () => {
     expect(kind("https://")).toBe("no-host");
     expect(kind(`https://\${h}/x`)).toBe("no-host");

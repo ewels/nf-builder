@@ -79,7 +79,7 @@ export function renderMarkdown(
     IN_PLACE: true,
   });
   rewriteLinks(root, options.path);
-  rewriteImages(root);
+  rewriteImages(root, options.path);
   rewriteInputs(root);
   const fragment = window.document.createDocumentFragment();
   for (const child of root.childNodes) {
@@ -113,15 +113,19 @@ function rewriteLinks(fragment: ParentNode, from: string): void {
   }
 }
 
-function rewriteImages(fragment: ParentNode): void {
+function rewriteImages(fragment: ParentNode, from: string): void {
   for (const img of fragment.querySelectorAll("img")) {
     const src = img.getAttribute("src") ?? "";
     if (isAllowedImageSource(src)) continue;
+    const project = projectImagePath(src, from);
     const alt = img.getAttribute("alt")?.trim();
     const placeholder = img.ownerDocument.createElement("span");
     placeholder.className = "markdown-image";
     placeholder.setAttribute("title", `Image not shown: ${src}`);
     placeholder.textContent = `[${alt === undefined || alt === "" ? "Image" : alt}]`;
+    // the preview swaps in the project's own SVG through a blob: URL (F-607, ADR 0059)
+    if (project !== null)
+      placeholder.setAttribute(PROJECT_IMAGE_ATTRIBUTE, project);
     img.replaceWith(placeholder);
   }
 }
@@ -134,6 +138,17 @@ function rewriteInputs(fragment: ParentNode): void {
     }
     input.setAttribute("disabled", "");
   }
+}
+
+/** Marks the placeholder of a project `.svg` image; the preview fills it in (F-607, FI-30). */
+export const PROJECT_IMAGE_ATTRIBUTE = "data-project-image";
+
+/** The project path an image points at when it is a project `.svg`, else null. */
+function projectImagePath(src: string, from: string): string | null {
+  const target = classifyLink(src, from);
+  return target.kind === "project" && /\.svg$/i.test(target.path)
+    ? target.path
+    : null;
 }
 
 /** The project path of the link an event came from, or null. */

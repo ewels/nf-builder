@@ -36,6 +36,7 @@ const request = (name: string, over: Partial<NewProjectRequest> = {}) => ({
   languageVersion: "26.10",
   template: "blank",
   publishDocs: true,
+  metroMap: false,
   ...over,
 });
 const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -133,6 +134,7 @@ describe("F-202 F-205 project store and canvas", () => {
       languageVersion: "26.10",
       template: "blank",
       publishDocs: true,
+      metroMap: false,
     });
     await f.store.getState().open("recent");
     await settle();
@@ -149,6 +151,7 @@ describe("F-202 F-205 project store and canvas", () => {
       name: "Zip",
       languageVersion: "26.10",
       publishDocs: false,
+      metroMap: false,
       import: { id: "stage-1", ignore: "data/\n" },
     });
     expect(f.workspace.createProject).toHaveBeenCalledWith({
@@ -156,6 +159,7 @@ describe("F-202 F-205 project store and canvas", () => {
       languageVersion: "26.10",
       files: [],
       publishDocs: false,
+      metroMap: false,
       import: { id: "stage-1", ignore: "data/\n" },
     });
     expect(f.calls).toContain("openProject:new");
@@ -178,6 +182,7 @@ describe("F-202 F-205 project store and canvas", () => {
       name: "Zip",
       languageVersion: "26.10",
       publishDocs: false,
+      metroMap: false,
       import: { id: "stage-1", ignore: "data/\n" },
       importSummary: summary,
     });
@@ -322,6 +327,7 @@ describe("F-202 project store", () => {
       files: [],
       template: "hello-world",
       publishDocs: false,
+      metroMap: false,
     });
     expect(f.calls.slice(-2)).toEqual(["createProject", "openProject:new"]);
   });
@@ -621,6 +627,45 @@ describe("F-404 project store export", () => {
     );
     canvasStore.setState({ summary: null });
     await expect(f.store.getState().addDocsPublishing()).rejects.toThrow(
+      "No project is open.",
+    );
+  });
+
+  it("F-607 FI-50 FI-52: addMetroMap and regenerateMetroMap flush edits, apply one command at the session and throw a refusal's message", async () => {
+    const order: string[] = [];
+    const f = fixture(ready(), undefined, undefined, {
+      flushEdits: async () => {
+        order.push("flush");
+      },
+    });
+    const apply = vi.fn(
+      async (
+        command: { kind: string },
+        session: number,
+      ): Promise<{ ok: boolean; message?: string }> => {
+        order.push(`apply:${command.kind}:${session}`);
+        return { ok: true };
+      },
+    );
+    canvasStore.setState({
+      summary: { revision: 1 } as never,
+      session: 2,
+      apply: apply as never,
+    });
+    await f.store.getState().addMetroMap();
+    await f.store.getState().regenerateMetroMap();
+    expect(order).toEqual([
+      "flush",
+      "apply:addMetroMap:2",
+      "flush",
+      "apply:regenerateMetroMap:2",
+    ]);
+    apply.mockResolvedValueOnce({ ok: false, message: "Already there." });
+    await expect(f.store.getState().addMetroMap()).rejects.toThrow(
+      "Already there.",
+    );
+    canvasStore.setState({ summary: null });
+    await expect(f.store.getState().regenerateMetroMap()).rejects.toThrow(
       "No project is open.",
     );
   });

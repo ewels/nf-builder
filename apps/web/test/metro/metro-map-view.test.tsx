@@ -1,0 +1,97 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MetroMapView } from "../../src/metro/metro-map-view";
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root;
+let host: HTMLElement;
+const created: string[] = [];
+const revoked: string[] = [];
+beforeEach(() => {
+  created.length = 0;
+  revoked.length = 0;
+  URL.createObjectURL = vi.fn(() => {
+    const url = `blob:test/${created.length}`;
+    created.push(url);
+    return url;
+  });
+  URL.revokeObjectURL = vi.fn((url: string) => {
+    revoked.push(url);
+  });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(() => host.remove());
+
+let revision = 0;
+const MAP = "graph LR\n    a[A]\n";
+const show = async (
+  files: Record<string, string | null>,
+  state: {
+    status?: "idle" | "loading" | "rendering" | "error";
+    message?: string | null;
+  } = {},
+) => {
+  await act(async () =>
+    root.render(
+      <MetroMapView
+        revision={++revision}
+        read={async (p) => files[p] ?? null}
+        status={state.status ?? "idle"}
+        message={state.message ?? null}
+      />,
+    ),
+  );
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
+};
+
+describe("F-607 metro map view", () => {
+  it("F-607 FI-55: shows an img with a blob: URL and revokes it on unmount", async () => {
+    await show({
+      "assets/metro_map.mmd": MAP,
+      "docs/images/metro_map.svg": "<svg/>",
+    });
+    const img = host.querySelector("img");
+    expect(img?.getAttribute("src")).toBe("blob:test/0");
+    expect(img?.getAttribute("alt")).toBe("Metro map of the pipeline");
+    await act(async () => root.unmount());
+    expect(revoked).toEqual(["blob:test/0"]);
+  });
+
+  it("F-607 FI-55: shows the .mmd text when no SVG exists; progress and error", async () => {
+    await show(
+      { "assets/metro_map.mmd": MAP },
+      {
+        status: "loading",
+        message: "Loading the metro map renderer (about 10 MB)…",
+      },
+    );
+    expect(host.querySelector("img")).toBeNull();
+    expect(host.querySelector("pre")?.textContent).toBe(MAP);
+    expect(host.textContent).toContain(
+      "Loading the metro map renderer (about 10 MB)…",
+    );
+    await show(
+      { "assets/metro_map.mmd": MAP },
+      { status: "error", message: "boom" },
+    );
+    expect(host.querySelector("[role=alert]")?.textContent).toContain("boom");
+  });
+
+  it("F-607 FI-55: with no stations it says to add a process; with no map it shows nothing", async () => {
+    await show({ "assets/metro_map.mmd": "graph LR\n" });
+    expect(host.textContent).toContain(
+      "Add a process to the entry workflow to draw the metro map.",
+    );
+    await show({});
+    expect(host.textContent).toBe("");
+  });
+});
