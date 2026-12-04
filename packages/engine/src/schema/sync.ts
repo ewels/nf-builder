@@ -154,7 +154,10 @@ export function schemaSync(input: {
     const row = loc.row;
     const typeText = param.type ? slice(file, param.type.range) : "";
     if (param.type && !typesAgree(typeText, row)) {
-      const target = nextflowTypeOf(row);
+      // a Channel<E> param is a samplesheet path: there is no typed form to change it to (F-603)
+      const target = /^Channel\b/.test(typeText.trim())
+        ? null
+        : nextflowTypeOf(row);
       const optional = typeText.trim().endsWith("?") ? "?" : "";
       const literal = param.defaultValue
         ? schemaDefaultOf(param.defaultValue)

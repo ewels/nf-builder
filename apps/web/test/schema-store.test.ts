@@ -69,6 +69,10 @@ const viewAt = (status: SchemaView["status"] = "ok"): SchemaView => ({
   offers: [{ name: "times", entry: times, range }],
   diagnostics: [],
   ranges: {},
+  mode: "params",
+  rows: null,
+  link: null,
+  samplesheets: {},
 });
 
 function setup(options: { refuse?: boolean; view?: SchemaView } = {}) {

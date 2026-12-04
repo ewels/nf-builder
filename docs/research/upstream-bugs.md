@@ -50,6 +50,9 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 42 | Nextflow `module spec` | A legacy tuple output loses its `emit:` name, and the keys of an nf-core output map are dropped; the v1 schema has nowhere to put either | F-604 | no |
 | 43 | Nextflow `module spec` | Old and new meta.yml entries are paired by position, so removing a middle input puts its description and type on the next one | F-604 | no |
 | 44 | Nextflow `module spec` | nf-core keys (`'*.html'`, `${task.process}`) are copied into `name`, and the file it writes then fails `nextflow module validate -schema <v1>` | F-604 | no |
+| 45 | Nextflow runtime | A `Channel<R>` samplesheet param can't read a `Duration` or `MemoryUnit` field from CSV or JSON: the run fails with "Cannot cast object '1h' with class 'java.lang.String'" | F-603 | no |
+| 46 | Nextflow runtime | A `List<String>` record field read from the CSV cell `x;y` becomes `[x, ;, y]`, the string split into characters, with no error | F-603 | no |
+| 47 | Nextflow docs | Typed parameters doesn't say that an empty samplesheet cell reads as null (so a non-nullable field fails), that a missing column is allowed for a `T?` field, or that extra columns are kept | F-603 | no |
 
 ## Details
 
@@ -904,3 +907,61 @@ output:
 - **What happens:** `nextflow module spec -dry-run -namespace local modules/local/h` (26.10.7) writes the second component as `name: '*.html'`: an unnamed component takes the old key as its name. With a `version`, `license`, `description` and a README added, `nextflow module validate -schema <module/v1/schema.json> modules/local/h` fails with ``$.output[0][1].name: does not match the regex pattern ^[a-zA-Z_][a-zA-Z0-9_]*$``. The same happens to `${task.process}` and the `eval` command strings of the nf-core fastqc module.
 - **Expected:** the old key is not copied into `name` unless it is an identifier.
 - **nf-builder:** the same names are written (parity, so the oracle check stays exact; case `f506-local-copy` records it); no v1 schema check is run, since every nf-core meta.yml would fail it (ADR 0093).
+
+### 45. A samplesheet can't fill a `Duration` or `MemoryUnit` record field
+
+`main.nf`, with `dur.csv` holding `id,v` and `a,1h` (the same with `MemoryUnit` and `a,2 GB`, or with a JSON file `[{"id": "a", "v": "1h"}]`):
+
+```nextflow
+nextflow.enable.types = true
+
+record R {
+    id: String
+    v: Duration
+}
+
+params {
+    input: Channel<R>
+}
+
+workflow {
+    params.input.view { r -> "v=${r.v}" }
+}
+```
+
+- **What happens:** `nextflow run main.nf --input dur.csv` (26.10.7) fails with ``Invalid record in samplesheet 'dur.csv' for parameter `input` -- Cannot cast object '1h' with class 'java.lang.String' to class 'nextflow.util.Duration'``. A `Duration` param given as `--t 1h` converts the same text.
+- **Expected:** each row is converted to the declared type, as the Typed parameters page says, so the cell is converted like a command-line value.
+- **nf-builder:** the samplesheet schema builder compares only Boolean, Integer, Float, String and Path columns with the record's fields (F-603, ADR 0096).
+
+### 46. A `List<String>` record field from a samplesheet is split into characters
+
+`main.nf`, with `list.csv` holding `id,tags` and `a,x;y`:
+
+```nextflow
+nextflow.enable.types = true
+
+record R {
+    id: String
+    tags: List<String>
+}
+
+params {
+    input: Channel<R>
+}
+
+workflow {
+    params.input.view { r -> "tags=${r.tags}" }
+}
+```
+
+- **What happens:** `nextflow run main.nf --input list.csv` (26.10.7) prints `tags=[x, ;, y]`: the cell text is converted as a collection of its characters, with no error.
+- **Expected:** an error, or a conversion that splits on a documented separator.
+- **nf-builder:** collections are not compared with samplesheet columns (F-603, ADR 0096).
+
+### 47. Typed parameters leaves out how samplesheet cells map to record fields
+
+Using the record from bug 45 with a `note: String?` field, in `main.nf`, `nextflow run main.nf --input x.csv` (26.10.7):
+
+- **What happens:** with `id,note,extra` and `a,,e` the run prints a record with `note` null and the extra column `extra` kept; with `id,extra` and `a,e` the missing `note` column is accepted (null); with `id,note` and `,n` the run fails with ``Input record [id:null, note:n] is missing field 'id' required by record type 'R'``.
+- **Expected:** the page (https://docs.seqera.io/nextflow/typed-parameters) says that an empty cell is null, that a column may be missing for a nullable field and must not be for a non-nullable one, and that extra columns are kept in the record.
+- **nf-builder:** a field is required exactly when its column is in the samplesheet schema's `items.required` (F-603, ADR 0096); oracle case `f603-empty-required-cell` records the failure.

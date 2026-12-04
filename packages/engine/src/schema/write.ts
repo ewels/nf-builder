@@ -3,6 +3,8 @@
 // nf-schema's order (type, format, pattern, enum, default, description, help_text, hidden). Structural changes (add,
 // remove, reorder, move) rebuild only the object that holds the members, from the members' own text.
 import type {
+  SamplesheetColumn,
+  SamplesheetForm,
   SchemaForm,
   SchemaGroupRow,
   SchemaParamRow,
@@ -11,6 +13,7 @@ import type {
 import type { GroupLoc, ParamLoc, SchemaDocument } from "./document";
 import { printJson, textWithin, withEndings } from "./json-edit";
 import type { JsonMember, JsonNode, JsonObject } from "./json-tree";
+import type { SamplesheetDocument } from "./samplesheet-document";
 
 const ENTRY_ORDER = [
   "type",
@@ -19,6 +22,19 @@ const ENTRY_ORDER = [
   "enum",
   "default",
   "description",
+  "help_text",
+  "hidden",
+] as const;
+/** A samplesheet column's keys: `exists` follows `format`, `errorMessage` follows `description` (F-603). */
+const COLUMN_ORDER = [
+  "type",
+  "format",
+  "exists",
+  "pattern",
+  "enum",
+  "default",
+  "description",
+  "errorMessage",
   "help_text",
   "hidden",
 ] as const;
@@ -42,10 +58,16 @@ const ROOT_ORDER = [
   "required",
 ] as const;
 
-type EntryKey = (typeof ENTRY_ORDER)[number];
+type EntryKey = (typeof COLUMN_ORDER)[number];
 
 function fieldOf(row: SchemaParamRow, key: EntryKey): unknown {
   switch (key) {
+    case "exists":
+      return (row as Partial<SamplesheetColumn>).exists === true
+        ? true
+        : undefined;
+    case "errorMessage":
+      return (row as Partial<SamplesheetColumn>).errorMessage || undefined;
     case "type":
       return row.type;
     case "format":
@@ -66,9 +88,12 @@ function fieldOf(row: SchemaParamRow, key: EntryKey): unknown {
 }
 
 /** The JSON object of a row, keys in nf-schema's order. */
-export function entryObject(row: SchemaParamRow): Record<string, unknown> {
+export function entryObject(
+  row: SchemaParamRow,
+  order: readonly EntryKey[] = ENTRY_ORDER,
+): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const key of ENTRY_ORDER) {
+  for (const key of order) {
     const v = fieldOf(row, key);
     if (v !== undefined) out[key] = v;
   }
@@ -176,12 +201,16 @@ function planObject(
 }
 
 /** Edits that turn the entry `loc` into `row` (without renaming it). */
-function entryEdits(loc: ParamLoc, row: SchemaParamRow): TextEdit[] {
+function entryEdits(
+  loc: ParamLoc,
+  row: SchemaParamRow,
+  order: readonly EntryKey[],
+): TextEdit[] {
   const obj = loc.member.value;
   if (obj.kind !== "object" || !loc.row.editable) return [];
   const ops = newOps();
   const column = indentOfObject(obj);
-  for (const key of ENTRY_ORDER) {
+  for (const key of order) {
     const a = fieldOf(loc.row, key);
     const b = fieldOf(row, key);
     if (same(a, b)) continue;
@@ -194,31 +223,26 @@ function entryEdits(loc: ParamLoc, row: SchemaParamRow): TextEdit[] {
         text: `"${key}": ${printJson(b, obj.unit, column)}`,
       });
   }
-  return planObject(obj, ops, ENTRY_ORDER);
+  return planObject(obj, ops, order);
 }
 
-class Writer {
-  readonly unit: string;
-  readonly root: JsonObject;
-  readonly source: string;
+/** Writes the members of one `properties` object and its owner's `required` array; shared by both kinds of schema. */
+class PropsWriter {
   readonly byOrigin = new Map<string, ParamLoc>();
-  readonly groupByKey = new Map<string, GroupLoc>();
 
   constructor(
-    readonly doc: SchemaDocument,
-    readonly next: SchemaForm,
+    readonly source: string,
+    readonly unit: string,
+    locs: readonly ParamLoc[],
+    readonly order: readonly EntryKey[],
   ) {
-    this.root = doc.root as JsonObject;
-    this.unit = this.root.unit;
-    this.source = doc.text;
-    for (const p of doc.params)
+    for (const p of locs)
       if (!this.byOrigin.has(p.name)) this.byOrigin.set(p.name, p);
-    for (const g of doc.groups) this.groupByKey.set(g.key, g);
   }
 
   /** `"name": { ... }` for a param that isn't in the file yet, at member indent `indent`. */
   newEntry(row: SchemaParamRow, indent: string): string {
-    return `${JSON.stringify(row.name)}: ${printJson(entryObject(row), this.unit, indent)}`;
+    return `${JSON.stringify(row.name)}: ${printJson(entryObject(row, this.order), this.unit, indent)}`;
   }
 
   /** The text of one param member in its new place, and whether anything about it changed. */
@@ -226,7 +250,12 @@ class Writer {
     const loc = row.origin === null ? undefined : this.byOrigin.get(row.origin);
     if (loc === undefined) return this.newEntry(row, indent);
     return reindent(
-      memberText(this.source, loc.member, row.name, entryEdits(loc, row)),
+      memberText(
+        this.source,
+        loc.member,
+        row.name,
+        entryEdits(loc, row, this.order),
+      ),
       indentOfObject(loc.properties),
       indent,
     );
@@ -257,7 +286,7 @@ class Writer {
             ...loc.member.keyRange,
             text: JSON.stringify(row.name),
           });
-        ops.inner.push(...entryEdits(loc, row));
+        ops.inner.push(...entryEdits(loc, row, this.order));
       });
     } else if (rows.length > 0 || propsObj) {
       const text = objectText(
@@ -299,6 +328,20 @@ class Writer {
       if (required) ops.set.set("required", text);
       else ops.add.push({ key: "required", text: `"required": ${text}` });
     }
+  }
+}
+
+class Writer extends PropsWriter {
+  readonly root: JsonObject;
+  readonly groupByKey = new Map<string, GroupLoc>();
+
+  constructor(
+    readonly doc: SchemaDocument,
+    readonly next: SchemaForm,
+  ) {
+    super(doc.text, (doc.root as JsonObject).unit, doc.params, ENTRY_ORDER);
+    this.root = doc.root as JsonObject;
+    for (const g of doc.groups) this.groupByKey.set(g.key, g);
   }
 
   groupOps(loc: GroupLoc, group: SchemaGroupRow): Ops {
@@ -468,6 +511,32 @@ export function schemaEdits(doc: SchemaDocument, next: SchemaForm): TextEdit[] {
   if (doc.status !== "ok" || doc.root === null) return [];
   return new Writer(doc, next)
     .edits()
+    .map((e) => ({ ...e, text: withEndings(doc.text, e.text) }));
+}
+
+/** The edits that turn a samplesheet schema's columns into `next`; empty when nothing changed (F-603). */
+export function samplesheetEdits(
+  doc: SamplesheetDocument,
+  next: SamplesheetForm,
+): TextEdit[] {
+  const { root, items, properties } = doc;
+  if (doc.status !== "ok" || root === null || items === null) return [];
+  const locs: ParamLoc[] = doc.columns.map((c) => ({
+    name: c.name,
+    group: null,
+    properties: properties as JsonObject,
+    member: c.member,
+    row: c.column,
+  }));
+  const ops = newOps();
+  new PropsWriter(doc.text, root.unit, locs, COLUMN_ORDER).container(
+    items,
+    locs,
+    next.columns,
+    ops,
+  );
+  return planObject(items, ops, GROUP_ORDER)
+    .sort((a, b) => a.start - b.start)
     .map((e) => ({ ...e, text: withEndings(doc.text, e.text) }));
 }
 

@@ -348,6 +348,12 @@ export interface SchemaViewResult {
   readonly view: SchemaView;
 }
 
+/** Which schema builder a file opens in (F-603): `params` for the root nextflow_schema.json, `rows` for a samplesheet schema. */
+export interface SchemaKindResult {
+  readonly revision: number;
+  readonly kind: "params" | "rows" | null;
+}
+
 /** The plugins the root `nextflow.config` declares at a revision (F-505, IO-33). */
 export interface PluginsResult {
   readonly revision: number;
@@ -459,6 +465,8 @@ export interface EngineApi {
   configView(path: string): Promise<ConfigViewResult | EngineRefusal>;
   /** The schema builder's view of `nextflow_schema.json`: form, offers and diagnostics (F-602). `not-found` for any other path. */
   schemaView(path: string): Promise<SchemaViewResult | EngineRefusal>;
+  /** Whether `path` opens in the schema builder, and in which mode: `rows` for the samplesheet schemas the project names (F-603). */
+  schemaKind(path: string): Promise<SchemaKindResult | EngineRefusal>;
   /** The config catalogue as a clone-safe tree, for descriptions and Add scope (F-601). Needs no open project; rejects for an unknown version. */
   configSchema(version: string): Promise<ConfigSchema>;
   /** The plugins declared in the root `nextflow.config`, in source order (F-505, IO-33; amends ADR 0043's API list). */

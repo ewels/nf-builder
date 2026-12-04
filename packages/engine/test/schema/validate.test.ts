@@ -2,7 +2,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readSchema } from "../../src/schema/document";
-import { validateSchema } from "../../src/schema/validate";
+import { readSamplesheetSchema } from "../../src/schema/samplesheet-document";
+import {
+  validateSamplesheetSchema,
+  validateSchema,
+} from "../../src/schema/validate";
 import { diagnoseFiles } from "../diagnostics/open";
 
 const TEMPLATES = join(__dirname, "../../../lang-2610/templates");
@@ -134,5 +138,48 @@ describe("F-602 diagnose wiring", () => {
     expect(diagnoser.file("main.nf").map((d) => d.code)).not.toContain(
       "schema-invalid",
     );
+  });
+});
+
+describe("F-603 validate a samplesheet schema", () => {
+  const sheet = (text: string) =>
+    validateSamplesheetSchema(readSamplesheetSchema(text), "assets/s.json");
+
+  it("FI-12 FI-13 the template's assets/schema_input.json validates clean", () => {
+    const text = readFileSync(
+      join(TEMPLATES, "samplesheet-multiqc/assets/schema_input.json"),
+      "utf8",
+    );
+    expect(sheet(text)).toEqual([]);
+  });
+
+  it("FI-13 a referenced non-array schema warns samplesheet-not-array", () => {
+    const text = '{\n  "type": "object"\n}\n';
+    const found = sheet(text);
+    expect(found.map((d) => [d.code, d.severity])).toEqual([
+      ["samplesheet-not-array", "warning"],
+    ]);
+    expect(text.slice(found[0]?.range.start, found[0]?.range.end)).toBe(
+      '"object"',
+    );
+    expect(sheet("{").map((d) => d.code)).toEqual(["schema-json"]);
+  });
+
+  it("FI-13 a column default not of its type warns schema-default; a duplicate column warns schema-duplicate", () => {
+    const text = `{
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "n": { "type": "integer", "default": "x" },
+      "n": { "type": "string" }
+    }
+  }
+}`;
+    expect(
+      sheet(text)
+        .map((d) => d.code)
+        .sort(),
+    ).toEqual(["schema-default", "schema-duplicate"]);
   });
 });

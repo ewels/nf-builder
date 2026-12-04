@@ -9,7 +9,7 @@ import type {
 } from "./declaration-form.ts";
 import type { PortRef } from "./projection.ts";
 import type { SnapshotFile } from "./registry-snapshot.ts";
-import type { SchemaForm } from "./schema-form.ts";
+import type { SamplesheetForm, SchemaForm } from "./schema-form.ts";
 
 /** A workflow to edit: `workflow` is its name, or null for the unnamed entry workflow. */
 export interface WorkflowTarget {
@@ -185,6 +185,17 @@ export interface UpdateSchema {
   readonly kind: "updateSchema";
   readonly path: string;
   readonly form: SchemaForm;
+}
+
+/**
+ * Rewrite the samplesheet schema at `path` (F-603, FI-13) to match `form`, the columns of `items.properties`. Only what
+ * changed is spliced; `items.required` follows each column's `required`; keys the form doesn't know (`meta`, `unique`
+ * and the like) keep their bytes. Renaming a column leaves the record that matches the schema alone.
+ */
+export interface UpdateSamplesheetSchema {
+  readonly kind: "updateSamplesheetSchema";
+  readonly path: string;
+  readonly form: SamplesheetForm;
 }
 
 /** A process selector as the form addresses it (F-601, FI-06): `withLabel: big_mem`. */
@@ -531,6 +542,7 @@ export type EditCommand =
   | CreateFunction
   | UpdateParams
   | UpdateSchema
+  | UpdateSamplesheetSchema
   | UpdateOutputs
   | CreateAgent
   | DeleteFile
@@ -574,6 +586,7 @@ export const EDIT_COMMAND_KINDS = [
   "createFunction",
   "updateParams",
   "updateSchema",
+  "updateSamplesheetSchema",
   "updateOutputs",
   "createAgent",
   "deleteFile",

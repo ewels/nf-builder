@@ -76,6 +76,10 @@ const viewOf = (over: Partial<SchemaView> = {}): SchemaView => ({
   offers: [],
   diagnostics: [],
   ranges: {},
+  mode: "params",
+  rows: null,
+  link: null,
+  samplesheets: {},
   ...over,
 });
 

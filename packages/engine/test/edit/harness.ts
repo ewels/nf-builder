@@ -50,6 +50,7 @@ import { processForm } from "../../src/form/read-process";
 import { outermostRegistryFolder } from "../../src/problems/sections";
 import { createProjector } from "../../src/projection/project";
 import { formOf, readSchema } from "../../src/schema/document";
+import { readSamplesheetSchema } from "../../src/schema/samplesheet-document";
 import { diffNodes } from "../../src/source/equivalent";
 import { createSourceFile } from "../../src/source/source-file";
 import { bundleOf, componentOf, FIXTURE_VERSIONS } from "./registry-bundles";
@@ -333,6 +334,42 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
         kind,
         path: "nextflow_schema.json",
         form: { ...form, ungrouped: [...form.ungrouped, row] },
+      };
+    }
+    case "updateSamplesheetSchema": {
+      // F-603: a samplesheet schema of the project (the fixed examples write one first), with one new column
+      const sheet = paths
+        .filter((p) => p.endsWith(".json"))
+        .flatMap((path) => {
+          const file = state.model.file(path)?.source;
+          const form =
+            file?.language === "json"
+              ? readSamplesheetSchema(file.text).form
+              : null;
+          return form ? [{ path, form }] : [];
+        });
+      const target = pick(sheet, c.a);
+      if (!target) return null;
+      const column = {
+        origin: null,
+        name: `c_${c.name.toLowerCase()}`,
+        type: "string" as const,
+        default: null,
+        description: "",
+        helpText: "",
+        enum: null,
+        pattern: "",
+        format: "" as const,
+        required: c.snippet % 2 === 0,
+        hidden: false,
+        editable: true,
+        exists: false,
+        errorMessage: "",
+      };
+      return {
+        kind,
+        path: target.path,
+        form: { columns: [...target.form.columns, column] },
       };
     }
     case "updateStatement": {
@@ -635,6 +672,13 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
           kind,
           path: `modules/local/${c.name.toLowerCase()}/meta.yml`,
           text: `name: ${c.name.toLowerCase()}\ndescription: A module\nkeywords:\n  - one\ninput:\n  - name: x\n    type: string\n    description: The first input\n`,
+        };
+      // F-603: a samplesheet schema, for updateSamplesheetSchema
+      if (c.snippet % 8 === 5)
+        return {
+          kind,
+          path: `assets/schema_${c.name.toLowerCase()}.json`,
+          text: '{\n  "type": "array",\n  "items": {\n    "type": "object",\n    "required": ["id"],\n    "properties": {\n      "id": {\n        "type": "string"\n      }\n    }\n  }\n}\n',
         };
       if (c.snippet % 8 >= 4)
         return {
@@ -1514,6 +1558,8 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
   updateRegistryModule: ["insertRegistryModule"],
   // F-322: real pipelines rarely meet the narrow migration rule, so a legacy module that does is written first
   migrateProcess: ["createFile"],
+  // F-603: a samplesheet schema written first
+  updateSamplesheetSchema: ["createFile"],
   // F-604: a process in modules/local/<name>/main.nf and a meta.yml beside it
   updateModuleSpec: ["createProcess", "createFile"],
   setModuleSpecField: ["createFile"],

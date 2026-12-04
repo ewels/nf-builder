@@ -212,6 +212,27 @@ describe("F-203 the 26.10 templates", () => {
     expect(output).toMatch(/index \{\s+path 'pipeline_info\/versions\.yml'/);
   });
 
+  it("FI-13 the samplesheet template's input entry names assets/schema_input.json, whose columns match Sample", async () => {
+    const t = (await all()).list.find((x) => x.id === "samplesheet-multiqc");
+    const schema = JSON.parse(
+      file(t as ProjectTemplate, "nextflow_schema.json") ?? "{}",
+    );
+    const input = schema.$defs.input_output_options.properties.input;
+    expect(input.schema).toBe("assets/schema_input.json");
+    const sheet = JSON.parse(file(t as ProjectTemplate, input.schema) ?? "{}");
+    expect(sheet.type).toBe("array");
+    expect(Object.keys(sheet.items.properties)).toEqual([
+      "id",
+      "fastq_1",
+      "fastq_2",
+    ]);
+    expect(sheet.items.required).toEqual(["id", "fastq_1"]);
+    const main = file(t as ProjectTemplate, "main.nf") ?? "";
+    expect(main).toMatch(
+      /record Sample \{\s+id: String\s+fastq_1: Path\s+fastq_2: Path\?\s+\}/,
+    );
+  });
+
   it("F-203 LA-42: every Samplesheet to MultiQC process has a topic: section emitting to 'versions'", async () => {
     for (const { t, path, ast } of await scripts()) {
       if (!PROCESS_WITH_TOPICS.includes(t.id)) continue;

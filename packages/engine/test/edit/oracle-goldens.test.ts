@@ -22,6 +22,7 @@ import type {
   WorkflowForm,
 } from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
+import { applyTextEdits } from "../../src/diagnostics/text-edits";
 import type { EditState } from "../../src/edit/apply";
 import { portDropPlan } from "../../src/edit/port-drop";
 import { declarationSource } from "../../src/form/declaration-text";
@@ -1794,5 +1795,50 @@ describe("F-602 schema builder goldens", () => {
         },
       ]),
     );
+  });
+});
+
+describe("F-603 samplesheet schema golden", () => {
+  const TEMPLATE = "../../../packages/lang-2610/templates/samplesheet-multiqc";
+
+  it("F-603 step 1 FI-13: the Samplesheet to MultiQC template plus strandedness: String? on Sample, then the missing-column fix, equals oracle case f603-column-added", async () => {
+    const start = tree(TEMPLATE);
+    const main = (start["main.nf"] as string).replace(
+      "    fastq_2: Path?\n",
+      "    fastq_2: Path?\n    strandedness: String?\n",
+    );
+    // the quick fix the problems panel offers on the new field
+    const { diagnoser } = await diagnoseFiles(
+      Object.entries({ ...start, "main.nf": main }).map(([path, text]) => ({
+        path,
+        text,
+      })),
+    );
+    const found = diagnoser
+      .file("main.nf")
+      .find((d) => d.code === "samplesheet-missing-column");
+    expect(found?.fix?.title).toBe(
+      "Add column `strandedness` to assets/schema_input.json",
+    );
+    const fix = found?.fix as NonNullable<typeof found>["fix"] & object;
+    const result = await run(start, [
+      (): EditCommand => ({
+        kind: "replaceFileText",
+        path: "main.nf",
+        text: main,
+      }),
+      (s): EditCommand => ({
+        kind: "replaceFileText",
+        path: fix.path,
+        text: applyTextEdits(texts(s)[fix.path] as string, fix.edits),
+      }),
+    ]);
+    for (const [path, text] of Object.entries(result))
+      await expect(text).toMatchFileSnapshot(
+        join(cases, "f603-column-added", path),
+      );
+    expect(
+      readTree(join(cases, "f603-column-added")).map((f) => f.path),
+    ).toEqual(Object.keys(result).sort());
   });
 });

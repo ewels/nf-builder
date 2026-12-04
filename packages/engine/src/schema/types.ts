@@ -1,5 +1,5 @@
 // Nextflow param types against schema types (F-602, FI-11). The table is verified against 26.10.7: Integer and Float
-// accept the numeric schema types as noted, Path wants a path format, and channels, records and tuples are not compared.
+// accept the numeric schema types as noted, Path wants a path format, a `Channel<E>` is the samplesheet path, and records and tuples are not compared.
 import type {
   Expression,
   SchemaFormat,
@@ -71,7 +71,52 @@ export function schemaTypeOf(
       ? { type: "array", format: "" }
       : null;
   if (base === "Map") return { type: "object", format: "" };
+  // a samplesheet param: the schema entry holds the path of the file (F-603, ADR 0096)
+  if (base === "Channel") return { type: "string", format: "file-path" };
   return null;
+}
+
+/**
+ * The column type a record field of this type gets (F-603, FI-13); null for a type that isn't compared with a samplesheet
+ * column. Duration and MemoryUnit can't be read from a samplesheet (upstream bug 45), and collections are split into
+ * characters (46), so neither is compared.
+ */
+export function columnTypeOf(
+  fieldType: string,
+): { type: SchemaType; format: SchemaFormat } | null {
+  switch (fieldType.trim().replace(/\?$/, "")) {
+    case "Boolean":
+      return { type: "boolean", format: "" };
+    case "Integer":
+      return { type: "integer", format: "" };
+    case "Float":
+      return { type: "number", format: "" };
+    case "String":
+      return { type: "string", format: "" };
+    case "Path":
+      return { type: "string", format: "file-path" };
+    default:
+      return null;
+  }
+}
+
+/** Whether a record field typed `fieldType` matches the samplesheet column; a type that is not compared always agrees. */
+export function columnTypesAgree(
+  fieldType: string,
+  column: SchemaParamRow,
+): boolean {
+  const mapped = columnTypeOf(fieldType);
+  if (mapped === null) return true;
+  switch (mapped.type) {
+    case "number":
+      return column.type === "number" || column.type === "integer";
+    case "string":
+      if (mapped.format !== "")
+        return column.type === "string" && PATH_FORMATS.includes(column.format);
+      return column.type === "string";
+    default:
+      return column.type === mapped.type;
+  }
 }
 
 /** The Nextflow type a schema entry means (the fix direction); null for arrays and objects. */
@@ -101,6 +146,11 @@ export function typesAgree(nfType: string, row: SchemaParamRow): boolean {
     case "number":
       return row.type === "number" || row.type === "integer";
     case "string":
+      if (base === "Channel")
+        return (
+          row.type === "string" &&
+          (row.format === "file-path" || row.format === "path")
+        );
       if (base === "Path")
         return row.type === "string" && PATH_FORMATS.includes(row.format);
       return row.type === "string";
