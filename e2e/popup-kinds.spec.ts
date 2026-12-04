@@ -57,14 +57,10 @@ const codeOf = (form: Locator): Promise<string> =>
         .join("\n"),
     );
 
-/** Replaces a closure field's text, in the text area or, once it has loaded, in Monaco. */
+/** Replaces a closure field's text in Monaco: waits for it to replace the text area, so the swap can't land mid-edit. */
 async function setClosure(form: Locator, field: string, text: string) {
-  const host = form.locator(`[data-field="${field}"]`);
+  const host = form.locator(`.closure-editor-host[data-field="${field}"]`);
   await expect(host).toBeVisible();
-  if ((await host.evaluate((el) => el.tagName)) === "TEXTAREA") {
-    await host.fill(text);
-    return;
-  }
   await host.locator(".view-lines").click();
   await form.page().keyboard.press("ControlOrMeta+a");
   await form.page().keyboard.insertText(text);
