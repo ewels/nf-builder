@@ -1,7 +1,7 @@
 // The fixture sets of F-106 steps 1 and 2: each a project of files, opened as one tree.
 
 import { fileURLToPath } from "node:url";
-import type { ProjectFile } from "../../src/model/project";
+import type { TextFile } from "../../src/model/project";
 import { readTree } from "../model/read-tree";
 import { stripProbes } from "./probes";
 
@@ -10,7 +10,7 @@ const root = (path: string) =>
 
 export interface FixtureSet {
   readonly name: string;
-  readonly files: ProjectFile[];
+  readonly files: TextFile[];
 }
 
 export function fixtureSets(): FixtureSet[] {

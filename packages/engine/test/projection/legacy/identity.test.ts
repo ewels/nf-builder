@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ProjectFile } from "../../../src/model/project";
+import type { TextFile } from "../../../src/model/project";
 import { equivalent } from "../../../src/source/equivalent";
 import { openFiles, projectorFor } from "../open";
 import { shapes } from "../shape";
@@ -16,7 +16,7 @@ describe("F-107 AR-11 legacy projection identity", async () => {
   for (const kind of KINDS)
     for (const seed of [1, 2])
       it(`F-107 AR-11: legacy ids, ports and edges are unchanged after a whitespace-only re-parse (${kind}, seed ${seed})`, async () => {
-        const perturbed: ProjectFile[] = set.files.map((f) => {
+        const perturbed: TextFile[] = set.files.map((f) => {
           const source = model.file(f.path)?.source;
           return source?.language === "nextflow"
             ? {

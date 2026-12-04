@@ -219,12 +219,14 @@ export type {
   ScriptIncludeModel,
 } from "./model/file-model";
 export {
+  type BinaryFile,
   type ModelChange,
   type ModelEvent,
   openProject,
   type ProjectFile,
   ProjectModel,
   type ProjectModelOptions,
+  type TextFile,
 } from "./model/project";
 export { defaultWorkflowRef } from "./navigation";
 export { installedPackVersions } from "./packs";

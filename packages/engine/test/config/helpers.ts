@@ -13,7 +13,7 @@ import { NO_RANGE } from "@nf-builder/lang-core";
 import { processUses } from "../../src/config/uses";
 import { configView } from "../../src/config/view";
 import type { Diagnoser } from "../../src/diagnostics/diagnose";
-import type { ProjectFile, ProjectModel } from "../../src/model/project";
+import type { ProjectModel, TextFile } from "../../src/model/project";
 import { installedPacks } from "../../src/packs";
 import { loadParser } from "../../src/source/parser";
 import { createSourceFile } from "../../src/source/source-file";
@@ -57,10 +57,10 @@ export interface Opened {
 
 /** Opens a project and gives its config views, with the diagnostics of the installed pack. */
 export async function open(
-  files: readonly ProjectFile[] | Record<string, string>,
+  files: readonly TextFile[] | Record<string, string>,
 ): Promise<Opened> {
   const list = Array.isArray(files)
-    ? (files as readonly ProjectFile[])
+    ? (files as readonly TextFile[])
     : Object.entries(files).map(([path, text]) => ({ path, text }));
   const { model, diagnoser } = await diagnoseFiles(list);
   const configRules = await rules();

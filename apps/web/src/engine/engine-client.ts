@@ -56,6 +56,7 @@ export function connectEngine(
     setPluginScopes: (scopes) => race(remote.setPluginScopes(scopes)),
     setLayout: (write) => race(remote.setLayout(write)),
     readFile: (path) => race(remote.readFile(path)),
+    readBytes: (path) => race(remote.readBytes(path)),
     listFiles: () => race(remote.listFiles()),
     connectionTargets: (request) => race(remote.connectionTargets(request)),
     portDropPlan: (request) => race(remote.portDropPlan(request)),
