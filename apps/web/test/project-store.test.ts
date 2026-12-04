@@ -641,3 +641,106 @@ describe("F-404 project store export", () => {
     expect(f.store.getState().dialog).toEqual({ kind: "export" });
   });
 });
+
+describe("F-406 project store export all", () => {
+  it("F-406: exportAll downloads the backup name", async () => {
+    const order: string[] = [];
+    const f = fixture(ready(), undefined, undefined, {
+      flushEdits: async () => {
+        order.push("flush");
+      },
+      download: (bytes, name) => order.push(`download:${name}:${bytes.length}`),
+    });
+    (f.workspace as unknown as Record<string, unknown>).exportAll = vi.fn(
+      async () => {
+        order.push("exportAll");
+        return {
+          ok: true,
+          fileName: "nf-builder-backup-2026-11-28.zip",
+          bytes: new Uint8Array([1, 2]),
+          projects: 2,
+          files: 5,
+        };
+      },
+    );
+    clearToasts();
+    await f.store.getState().exportAll();
+    expect(order).toEqual([
+      "flush",
+      "exportAll",
+      "download:nf-builder-backup-2026-11-28.zip:2",
+    ]);
+    expect(toastStore.getState().toasts.map((t) => t.text)).toEqual([
+      "Exported nf-builder-backup-2026-11-28.zip.",
+    ]);
+    clearToasts();
+  });
+
+  it("F-406: a refused Export all throws its message and downloads nothing", async () => {
+    const download = vi.fn();
+    const f = fixture(ready(), undefined, undefined, {
+      flushEdits: async () => undefined,
+      download,
+    });
+    (f.workspace as unknown as Record<string, unknown>).exportAll = vi.fn(
+      async () => ({
+        ok: false,
+        code: "invalid",
+        message: "No projects to export.",
+      }),
+    );
+    await expect(f.store.getState().exportAll()).rejects.toThrow(
+      "No projects to export.",
+    );
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it("F-406: the Export all dialog kind is held in the store", () => {
+    const f = fixture(ready());
+    f.store.getState().showDialog({ kind: "export-all" });
+    expect(f.store.getState().dialog).toEqual({ kind: "export-all" });
+  });
+});
+
+describe("F-406 project store restore", () => {
+  const restored = (ids: string[]) => ({
+    projects: ids.map((id, i) => meta(id, { openedAt: i + 1 })),
+    skipped: [],
+    files: [],
+    unlisted: [],
+    droppedSources: [],
+  });
+  it("F-406 ADR-0056: restoreBackup is refused in read-only", async () => {
+    const f = fixture(ready(), undefined, () => true);
+    (f.workspace as unknown as Record<string, unknown>).restoreBackup = vi.fn();
+    await expect(f.store.getState().restoreBackup("s")).rejects.toThrow();
+    expect(
+      (f.workspace as unknown as { restoreBackup: unknown }).restoreBackup,
+    ).not.toHaveBeenCalled();
+  });
+
+  it("F-406: after restore with nothing open, the most recently opened restored project opens", async () => {
+    clearToasts();
+    const f = fixture(ready());
+    await f.store.getState().start();
+    (f.workspace as unknown as Record<string, unknown>).restoreBackup = vi.fn(
+      async () => restored(["a", "b", "c"]),
+    );
+    await f.store.getState().restoreBackup("s");
+    expect(f.workspace.openProject).toHaveBeenCalledWith("c");
+    expect(f.store.getState().backupReport?.projects).toHaveLength(3);
+    f.store.getState().closeBackupReport();
+    expect(f.store.getState().backupReport).toBeNull();
+    clearToasts();
+  });
+
+  it("F-406: with a project already open, restore leaves it open", async () => {
+    const f = fixture(ready({ current: meta("open") }));
+    await f.store.getState().start();
+    (f.workspace as unknown as Record<string, unknown>).restoreBackup = vi.fn(
+      async () => restored(["a"]),
+    );
+    await f.store.getState().restoreBackup("s");
+    expect(f.workspace.openProject).not.toHaveBeenCalled();
+  });
+});

@@ -6,6 +6,8 @@ import {
   type CentralEntry,
   centralEntries,
 } from "../packages/sources/test/fixtures/zip-attrs.ts";
+import { switcher } from "./projects.ts";
+import { chooseZip, closeImportReport } from "./zips.ts";
 
 export interface ExportedZip {
   readonly fileName: string;
@@ -62,4 +64,23 @@ export function stripFolder(
     out[name.slice(folder.length + 1)] = bytes;
   }
   return out;
+}
+
+/** Imports a zip through the New project dialog and waits for the project to open. */
+export async function importZip(
+  page: Page,
+  zip: string,
+  name: string,
+): Promise<void> {
+  await page.goto("./");
+  await expect(switcher(page)).toBeEnabled();
+  const dialog = await chooseZip(page, zip);
+  await dialog.getByLabel("Name").fill(name);
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await closeImportReport(page);
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name, exact: true })
+    .waitFor();
 }

@@ -29,18 +29,28 @@ export function exportMode(path: string): number {
     : PLAIN;
 }
 
+/** Adds each file under `folder`, text as UTF-8 and binary files unchanged, with its Unix mode; shared by single exports and backups (ADR 0062). */
+export function addEntries(
+  zippable: Zippable,
+  folder: string,
+  files: readonly ExportEntry[],
+  mtime: number,
+): void {
+  const encoder = new TextEncoder();
+  for (const file of files) {
+    zippable[`${folder}/${file.path}`] = [
+      file.bytes ?? encoder.encode(file.text),
+      { os: 3, attrs: exportMode(file.path) << 16, mtime },
+    ];
+  }
+}
+
 /** A zip of the project's files, text as UTF-8 and binary ones unchanged, under one folder, UTF-8 names, no folder entries (F-404, IO-20). */
 export function zipProject(
   files: readonly ExportEntry[],
   options: ZipProjectOptions,
 ): Uint8Array {
-  const encoder = new TextEncoder();
   const zippable: Zippable = {};
-  for (const file of files) {
-    zippable[`${options.folder}/${file.path}`] = [
-      file.bytes ?? encoder.encode(file.text),
-      { os: 3, attrs: exportMode(file.path) << 16, mtime: Date.now() },
-    ];
-  }
+  addEntries(zippable, options.folder, files, Date.now());
   return zipSync(zippable);
 }

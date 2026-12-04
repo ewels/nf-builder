@@ -19,6 +19,7 @@ const ok = (id: string, source: string, ignore = ""): ImportStageResult => ({
   ok: true,
   id,
   summary: summary(source, ignore),
+  backup: null,
 });
 
 /** A fake timer that runs callbacks when told to. */

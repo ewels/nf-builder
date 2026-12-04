@@ -9,28 +9,15 @@ import type {
   ProjectFile,
   ProjectSummary,
 } from "@nf-builder/engine";
-import type { ImportRefusal, ImportSummary } from "@nf-builder/sources";
+import type {
+  GithubSource,
+  ImportRefusal,
+  ImportSummary,
+  ProjectSource,
+  SkipGroup,
+} from "@nf-builder/sources";
 
-/** Where an imported project came from (IO-13, ADR 0057). */
-export type GithubSource = {
-  readonly kind: "github";
-  /** `owner/name` as entered. */
-  readonly repo: string;
-  /** Null: the default branch. */
-  readonly ref: string | null;
-  /** The resolved 40-character commit SHA. */
-  readonly sha: string;
-};
-
-export type ProjectSource =
-  | GithubSource
-  | {
-      readonly kind: "zip";
-      /** The file name. */
-      readonly name: string;
-      /** Hex SHA-256 of the zip; absent where `crypto.subtle` isn't available (insecure contexts, ADR 0044). */
-      readonly sha256?: string;
-    };
+export type { GithubSource, ProjectSource };
 
 /** A project record as stored in IndexedDB (schema v2). `source` is optional and additive: no version bump (F-401). Times are milliseconds since the epoch. */
 export interface ProjectMeta {
@@ -51,9 +38,33 @@ export interface ImportChoice {
   readonly ignore: string;
 }
 
-/** What staging a zip returns: the summary of what would be imported, or why the zip is refused. */
+/** What a staged backup would restore (F-406, IO-04). */
+export interface BackupSummary {
+  readonly createdAt: string;
+  readonly projects: readonly {
+    readonly name: string;
+    readonly languageVersion: string;
+    readonly files: number;
+    readonly bytes: number;
+    /** Why this project can't be restored, or null. */
+    readonly problem: string | null;
+  }[];
+  /** Files left out under IO-12, grouped by reason across projects; paths start with the project's name. */
+  readonly skipped: readonly SkipGroup[];
+  /** How many paths the manifest doesn't account for. */
+  readonly unlisted: number;
+  /** How many projects had a source that wasn't recognised. */
+  readonly droppedSources: number;
+}
+
+/** What staging a zip returns: the summary of what would be imported, or why the zip is refused. `backup` is set when the zip is a backup (F-406). */
 export type ImportStageResult =
-  | { readonly ok: true; readonly id: string; readonly summary: ImportSummary }
+  | {
+      readonly ok: true;
+      readonly id: string;
+      readonly summary: ImportSummary;
+      readonly backup: BackupSummary | null;
+    }
   | ImportRefusal;
 
 /** `binaries: false` stages a zip to add to an open project, which keeps skipping binary files (UX-16, ADR 0089). */
@@ -199,7 +210,45 @@ export interface ExportResult {
   readonly revision: number;
 }
 
+/** What "Export all projects" would produce, from the stored projects (F-406). */
+export interface BackupStats {
+  readonly projects: number;
+  /** Zip entries: every file plus the manifest. */
+  readonly files: number;
+  readonly bytes: number;
+  /** The backup couldn't be imported back in one go under IO-12. */
+  readonly overFiles: boolean;
+  readonly overBytes: boolean;
+}
+
+/** The backup zip of every stored project (F-406). `files` counts the entries, the manifest included. */
+export interface BackupExportResult {
+  readonly ok: true;
+  readonly fileName: string;
+  readonly bytes: Uint8Array;
+  readonly projects: number;
+  readonly files: number;
+}
+
+/** What restoring a backup did. `skipped` lists projects not restored. */
+export interface RestoredBackup {
+  readonly projects: readonly ProjectMeta[];
+  readonly skipped: readonly {
+    readonly name: string;
+    readonly reason: string;
+  }[];
+  readonly files: readonly SkipGroup[];
+  readonly unlisted: readonly string[];
+  readonly droppedSources: readonly string[];
+}
+
 export interface WorkspaceApi extends EngineApi {
+  /** Counts what Export all would write, without zipping (F-406). */
+  backupStats(): Promise<BackupStats>;
+  /** Flushes autosave, then zips every stored project with a manifest (F-406, IO-04). */
+  exportAll(): Promise<BackupExportResult | EngineRefusal>;
+  /** Stores the staged backup's projects as new projects, all or nothing (F-406). */
+  restoreBackup(id: string): Promise<RestoredBackup>;
   /** A zip of every project file at the current revision, ordered after earlier changes (F-404, IO-20). */
   exportProject(options: ExportOptions): Promise<ExportResult | EngineRefusal>;
   watch(listener: (status: WorkspaceStatus) => void): Promise<WorkspaceStatus>;

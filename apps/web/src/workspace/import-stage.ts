@@ -1,11 +1,15 @@
 // Staging of an import in the engine worker (F-403, ADR 0003, ADR 0045). A zip is read here, so its file text never
 // reaches the page: the page gets a summary, and `createProject` copies the selected files from the stage. The
 // `@nf-builder/sources/import` module (fflate included) is loaded on the first `stageZip`, so it is a separate worker chunk.
+import { installedPackVersions } from "@nf-builder/engine";
 import type {
+  BackupRead,
   ImportedFile,
+  ImportRefusal,
   ImportSummary,
   ZipRead,
 } from "@nf-builder/sources/import";
+import { summariseBackup } from "./backup";
 import type {
   ImportStageResult,
   NamedBlob,
@@ -39,6 +43,8 @@ export interface ImportStager {
     ignore: string,
     options?: { readonly keepFolder?: boolean },
   ): Promise<ImportFilesResult>;
+  /** The staged zip as a backup (F-406): null when the stage isn't one, a refusal when there is no such stage. */
+  backup(id: string): Promise<BackupRead | ImportRefusal | null>;
   discard(id: string): void;
 }
 
@@ -46,6 +52,8 @@ interface Stage {
   readonly id: string;
   readonly source: string;
   readonly read: ZipRead;
+  /** Set when the zip holds a backup manifest (F-406). */
+  readonly backup: BackupRead | null;
   /** Loose files take no ignore list: the user chose each of them. */
   readonly loose: boolean;
   /** Keep binary files; false when the stage is for adding to an open project (UX-16, ADR 0089). */
@@ -101,6 +109,10 @@ export function createImportStager(options: StagerOptions = {}): ImportStager {
     ok: true,
     id: s.id,
     summary,
+    backup:
+      s.backup === null
+        ? null
+        : summariseBackup(s.backup, installedPackVersions()),
   });
 
   return {
@@ -114,12 +126,15 @@ export function createImportStager(options: StagerOptions = {}): ImportStager {
       if (mine !== generation) return m.refuse("gone");
       const read = m.readZip(bytes);
       if (!read.ok) return read;
+      const backup = m.readBackup(read);
+      if (backup !== null && "ok" in backup) return backup;
       const sha256 = await sha256Hex(bytes);
       if (mine !== generation) return m.refuse("gone");
       const staged: Stage = {
         id: newId(),
         source: name,
         read,
+        backup,
         loose: false,
         binaries: options.binaries ?? true,
         sha256,
@@ -151,6 +166,7 @@ export function createImportStager(options: StagerOptions = {}): ImportStager {
         source:
           files.length === 1 ? (files[0]?.name ?? "") : `${files.length} files`,
         read: m.looseCandidates(entries),
+        backup: null,
         loose: true,
         binaries: false,
       };
@@ -187,6 +203,12 @@ export function createImportStager(options: StagerOptions = {}): ImportStager {
           ...(stage.sha256 === undefined ? {} : { sha256: stage.sha256 }),
         },
       };
+    },
+
+    backup: async (id) => {
+      const m = await module();
+      if (stage?.id !== id) return m.refuse("gone");
+      return stage.backup;
     },
 
     discard: (id) => {

@@ -1099,3 +1099,11 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Decisions: ADR 0082 (draft lints), ADR 0085 (records, functions and includes forms), ADR 0086 (Migrate to typed). Upstream bug 38 (lint rejects a typed caller reading a legacy sole output, which runs).
 - Next: Phase 3: F-406, F-504, F-506 and F-407. Then M6, the design pass and M7.
 - Blockers: none. Open maintainer issues #6 and #7 are unchanged.
+
+## 2026-12-04 · F-406 backup zip of all projects · Claude (autonomous)
+- Did: "Export all projects" in the project switcher writes `nf-builder-backup-YYYY-MM-DD.zip`: a versioned manifest (`nf-builder-backup.json`) and one folder per project laid out as the single export (ADR 0062), layout and `ProjectMeta.source` included. The Import route's zip picker recognises a backup and restores every project as a new project (new ids, timestamps kept) with a report. Sources: `backup/format.ts`, `zipBackup`, `readBackup`; web: bulk `readAllProjects`/`createProjects`, `exportAll`, `restoreBackup`, `ExportAllDialog`.
+- Where the plan was adapted: the header's Import already opened the Import route (ADR 0071), so no header change; `ProjectSource` moved into `@nf-builder/sources` with no `BackupSource` type; a project named `__proto__` now exports to `__proto__-project` (found by the fuzz test; single exports too).
+- Decisions: [ADR 0087](../adr/0087-backup-all-projects.md): backup format v1 (a new exported format); Export all in the switcher (amends ADR 0045), refused on a flush failure, hidden in read-only; dated file name; restore always adds; IO-12 limits unchanged with a warning; over-1-MB files skipped and listed. Spec IO-04, UX-60, UX-62 amended.
+- State: step 1 passes. `pnpm check`; `pnpm test:e2e -- --grep "F-403|F-404|F-406|F-703"` (Chromium); `pnpm smoke` 19 s; `pnpm check:budget` 149.9 kB of 450 kB.
+- Review fixes: an oversized manifest staged as a project zip (now `damaged-backup`); limits in copy from `IMPORT_LIMITS`; doubled error text; a toast duplicating the report; small simplifications.
+- Blockers: none.

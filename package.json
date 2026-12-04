@@ -50,5 +50,10 @@
     "vite": "8.3.8",
     "vitest": "5.1.1",
     "yaml": "2.9.1"
+  },
+  "pnpm": {
+    "overrides": {
+      "monaco-editor>dompurify": "3.5.1"
+    }
   }
 }

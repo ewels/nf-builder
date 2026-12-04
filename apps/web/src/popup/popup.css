@@ -291,7 +291,9 @@
   min-width: 16rem;
 }
 
+.closure-field textarea,
 .closure-editor-host {
+  box-sizing: border-box;
   height: 5.5rem;
   border: 1px solid var(--color-border, currentColor);
 }

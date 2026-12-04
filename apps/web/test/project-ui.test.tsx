@@ -39,6 +39,7 @@ const switcher = (over: Partial<Parameters<typeof ProjectSwitcher>[0]> = {}) =>
       onNew={noop}
       onRename={noop}
       onDelete={noop}
+      onExportAll={noop}
       {...over}
     />,
   );
@@ -226,6 +227,31 @@ describe("F-202 project UI", () => {
     showModalOnce(dialog as unknown as HTMLDialogElement);
     expect(dialog.showModal).toHaveBeenCalledTimes(1);
     expect(dialog.close).not.toHaveBeenCalled();
+  });
+});
+
+describe("F-406 project panel export all", () => {
+  it("F-406 IO-04: the switcher offers Export all projects… after Delete, disabled with no projects", () => {
+    const a = meta("a", "Alpha");
+    const html = switcher({
+      projects: [a],
+      current: null,
+      initiallyOpen: true,
+    });
+    const panel = html.slice(html.indexOf("project-panel"));
+    expect(panel.indexOf("Export all projects…")).toBeGreaterThan(
+      panel.indexOf("Delete project…"),
+    );
+    expect(html).not.toMatch(/disabled=""[^>]*>Export all projects…/);
+    expect(switcher({ initiallyOpen: true })).toMatch(
+      /disabled=""[^>]*>Export all projects…/,
+    );
+  });
+
+  it("F-406 ADR-0056: not in read-only", () => {
+    expect(
+      switcher({ readOnly: true, projects: [meta("a", "a")] }),
+    ).not.toContain("Export all projects");
   });
 });
 
