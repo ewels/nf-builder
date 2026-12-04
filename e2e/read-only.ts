@@ -113,6 +113,10 @@ export const visibleControls = (page: Page): Promise<string[]> =>
         found.add("breadcrumb");
         continue;
       }
+      if (el.closest(".theme-control") !== null) {
+        found.add("theme");
+        continue;
+      }
       if (el.classList.contains("problem-go")) {
         found.add("problem");
         continue;
@@ -137,6 +141,7 @@ export const READ_ONLY_ALLOWED: readonly RegExp[] = [
   /^node$/,
   /^edge$/,
   /^switcher$/,
+  /^theme$/, // the Light, Dark and System choice: a reader's preference, not an edit (F-706)
   /^breadcrumb$/, // an ancestor in a workflow tab's path: opens a tab (F-307)
   /^tab: /, // the workflow tabs
   /^button: (Zoom in|Zoom out|Fit view|Port labels)$/,

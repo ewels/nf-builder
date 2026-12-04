@@ -1,3 +1,4 @@
+import "./theme/bootstrap";
 import type { ApplyOptions, EditCommand } from "@nf-builder/engine";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
