@@ -1,4 +1,4 @@
-// Text patches and their inverse (AR-20, AR-23, F-111). Pure functions over a path-to-text map; offsets are UTF-16 units
+// Text patches and their inverse (AR-20, AR-23, F-111). Pure functions over a path-to-content map; offsets are UTF-16 units
 // into the file as it was before the patch. Nothing here knows Nextflow.
 import type { TextEdit, TextPatch } from "@nf-builder/lang-core";
 
@@ -7,16 +7,27 @@ export class PatchError extends Error {
   override name = "PatchError";
 }
 
+/** A file's content: text, or the bytes of a binary file (F-407, ADR 0089). */
+export type FileContent = string | Uint8Array;
+
 /**
  * Apply patches to a copy of `files` and return the result with the inverse patches. Applying the inverse to the result
  * restores the exact previous bytes and paths. A list holds at most one patch per path. Throws `PatchError` for edits
- * that overlap, are unsorted or out of range, a path patched twice, an edit or delete of a missing file and a create of
+ * that overlap, are unsorted or out of range, a path patched twice, an edit or delete of a missing file and an edit of a binary file and a create of
  * an existing one.
  */
 export function applyPatches(
   files: ReadonlyMap<string, string>,
   patches: readonly TextPatch[],
-): { files: Map<string, string>; inverse: TextPatch[] } {
+): { files: Map<string, string>; inverse: TextPatch[] };
+export function applyPatches(
+  files: ReadonlyMap<string, FileContent>,
+  patches: readonly TextPatch[],
+): { files: Map<string, FileContent>; inverse: TextPatch[] };
+export function applyPatches(
+  files: ReadonlyMap<string, FileContent>,
+  patches: readonly TextPatch[],
+): { files: Map<string, FileContent>; inverse: TextPatch[] } {
   const out = new Map(files);
   const inverse: TextPatch[] = [];
   const seen = new Set<string>();
@@ -29,18 +40,24 @@ export function applyPatches(
       case "create":
         if (current !== undefined)
           throw new PatchError(`Cannot create ${patch.path}: it exists`);
-        out.set(patch.path, patch.text);
+        out.set(patch.path, patch.bytes ?? (patch.text as string));
         inverse.push({ kind: "delete", path: patch.path });
         break;
       case "delete":
         if (current === undefined)
           throw new PatchError(`Cannot delete ${patch.path}: it is missing`);
         out.delete(patch.path);
-        inverse.push({ kind: "create", path: patch.path, text: current });
+        inverse.push(
+          typeof current === "string"
+            ? { kind: "create", path: patch.path, text: current }
+            : { kind: "create", path: patch.path, bytes: current },
+        );
         break;
       case "edit": {
         if (current === undefined)
           throw new PatchError(`Cannot edit ${patch.path}: it is missing`);
+        if (typeof current !== "string")
+          throw new PatchError(`Cannot edit ${patch.path}: it is binary`);
         const applied = applyEdits(patch.path, current, patch.edits);
         out.set(patch.path, applied.text);
         inverse.push({
