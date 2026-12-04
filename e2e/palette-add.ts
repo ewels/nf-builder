@@ -12,10 +12,7 @@ interface Point {
 }
 
 /** The oracle case the blank template plus a palette process and workflow must equal (CI lints and stub-runs it). */
-const PALETTE_ADDS_CASE = join(
-  REPO_ROOT,
-  "tools/oracle/cases/f301-palette-adds",
-);
+const PALETTE_ADDS_CASE = "f301-palette-adds";
 
 const palettePanel = (page: Page): Locator =>
   page.getByRole("tabpanel", { name: "Components" });
@@ -88,10 +85,12 @@ export async function projectFiles(
   );
 }
 
-/** The files of `PALETTE_ADDS_CASE` as path to text. */
-export const caseFiles = (): Record<string, string> =>
+/** The files of oracle case `id` (default: the palette adds) as path to text. */
+export const caseFiles = (
+  id: string = PALETTE_ADDS_CASE,
+): Record<string, string> =>
   Object.fromEntries(
-    readProject(PALETTE_ADDS_CASE)
+    readProject(join(REPO_ROOT, "tools/oracle/cases", id))
       .map((f) => [f.path, f.text] as const)
       .sort(([a], [b]) => (a < b ? -1 : 1)),
   );
