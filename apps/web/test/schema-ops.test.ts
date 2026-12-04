@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   addGroup,
   addRow,
+  columnsAsForm,
+  columnsOfForm,
   formFromOffers,
   homeOf,
   keyOfTitle,
@@ -63,5 +65,34 @@ describe("F-602 schema ops", () => {
     );
     expect(formFromOffers([]).groups).toEqual([]);
     expect(formFromOffers([newRow("x")]).groups[0]?.params).toHaveLength(1);
+  });
+});
+
+describe("F-603 samplesheet columns as one group", () => {
+  const col = (name: string, origin: string | null) => ({
+    ...newRow(name),
+    origin,
+    exists: true,
+    errorMessage: "No",
+  });
+
+  it("FI-13: the columns are one group that a params-editor change leaves as columns again, new rows with the column keys", () => {
+    const columns = [col("id", "id"), col("fastq_1", "fastq_1")];
+    const shared = columnsAsForm({ columns });
+    expect(shared.groups.map((g) => [g.key, g.params.length])).toEqual([
+      ["columns", 2],
+    ]);
+    expect(shared.ungrouped).toEqual([]);
+    expect(columnsOfForm(shared)).toEqual({ columns });
+    const grown = columnsOfForm(addRow(shared, "columns", newRow("lane")));
+    expect(grown.columns.at(-1)).toMatchObject({
+      name: "lane",
+      origin: null,
+      exists: false,
+      errorMessage: "",
+    });
+    expect(
+      columnsOfForm(updateRow(shared, "id", { exists: false })).columns[0],
+    ).toMatchObject({ name: "id", exists: false });
   });
 });

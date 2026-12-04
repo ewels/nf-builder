@@ -76,6 +76,8 @@ function fake(
     files?: Record<string, string>;
     /** The binary files `readBytes` answers with (F-407); `readFile` answers null for them. */
     binary?: Record<string, Uint8Array>;
+    /** The paths `schemaKind` answers "rows" for (F-603); any other path answers null. */
+    sheets?: string[];
   } = {},
 ) {
   const calls: string[] = [];
@@ -86,6 +88,10 @@ function fake(
     readBytes: async () => {
       throw new Error("openPath must not read bytes");
     },
+    schemaKind: async (path: string) => ({
+      revision: 1,
+      kind: options.sheets?.includes(path) ? "rows" : null,
+    }),
     listFiles: async () => ({
       revision: 1,
       files: Object.entries(options.binary ?? {}).map(([path, bytes]) => ({
@@ -1493,6 +1499,36 @@ describe("F-209 history", () => {
     ]);
   });
 
+  it("F-603 FI-13: a moved samplesheet schema tab stays a schema tab only if the engine still calls it one", async () => {
+    const wf = [ref("main.nf", null)];
+    const { engine } = fake(wf, {
+      files: { "assets/schema_input.json": "{}" },
+      sheets: ["assets/schema_input.json", "data/schema_input.json"],
+    });
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    await store.getState().openFile("assets/schema_input.json");
+    const move = (to: string, revision: number) =>
+      store.getState().changed({
+        revision,
+        workflows: wf,
+        files: [{ path: to, text: "{}" }],
+        moves: [
+          {
+            from: store.getState().tabs.at(-1)?.path ?? "",
+            to,
+          },
+        ],
+        history: EMPTY_HISTORY,
+      } as never);
+    await move("data/schema_input.json", 2);
+    expect(store.getState().tabs.at(-1)?.id).toBe(
+      "schema:data/schema_input.json",
+    );
+    await move("data/other.json", 3);
+    expect(store.getState().tabs.at(-1)?.id).toBe("file:data/other.json");
+  });
+
   it("F-313 UX-20: a moved script's workflow tab follows it", async () => {
     const wf = [ref("main.nf", null), ref("flows/sub.nf", "SUB")];
     const store = createCanvasStore(() => fake(wf).engine);
@@ -1597,6 +1633,36 @@ describe("F-209 history", () => {
     await store.getState().selectTab("config:conf/base.config");
     expect(store.getState().content.status).toBe("empty");
     expect(calls).toHaveLength(before);
+  });
+
+  it("F-603 FI-13: a .json file the engine calls a samplesheet schema opens as a schema tab; a null answer, or no answer, opens a file tab", async () => {
+    const wf = [ref("main.nf", null)];
+    const { engine } = fake(wf, {
+      files: { "assets/schema_input.json": "{}", "data/other.json": "{}" },
+      sheets: ["assets/schema_input.json"],
+    });
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    await store.getState().openFile("assets/schema_input.json");
+    await store.getState().openPath("data/other.json");
+    expect(store.getState().tabs.map((t) => [t.id, t.kind, t.mode])).toEqual([
+      ["main.nf#", "workflow", "graph"],
+      ["schema:assets/schema_input.json", "schema", "graph"],
+      ["file:data/other.json", "file", "code"],
+    ]);
+    // an engine that throws leaves a file tab
+    const broken = createCanvasStore(
+      () =>
+        ({
+          ...engine,
+          schemaKind: async () => {
+            throw new Error("gone");
+          },
+        }) as never,
+    );
+    await broken.getState().open(request);
+    await broken.getState().openPath("assets/schema_input.json");
+    expect(broken.getState().tabs.at(-1)?.kind).toBe("file");
   });
 
   it("F-602 UX-20: openFile and openPath open the root nextflow_schema.json once as a schema tab in Form mode; another JSON file is a file tab", async () => {

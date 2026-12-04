@@ -190,6 +190,7 @@ export {
   type UpdateOutputs,
   type UpdateParams,
   type UpdateRegistryModule,
+  type UpdateSamplesheetSchema,
   type UpdateSchema,
   type UpdateStatement,
   type WorkflowTarget,
@@ -287,6 +288,9 @@ export {
   MODULE_VERSION_PATTERN,
 } from "./registry-snapshot.ts";
 export type {
+  SamplesheetColumn,
+  SamplesheetForm,
+  SamplesheetLinkView,
   SchemaForm,
   SchemaFormat,
   SchemaGroupRow,

@@ -8,8 +8,10 @@ function Offer({
   offer,
   form,
   disabled,
+  rows,
   onAdd,
 }: {
+  readonly rows: boolean;
   readonly offer: SchemaOffer;
   readonly form: SchemaForm;
   readonly disabled: boolean;
@@ -20,22 +22,30 @@ function Offer({
     <li className="schema-offer" data-offer={offer.name}>
       <span className="schema-offer-name">{offer.name}</span>
       <span className="schema-row-type">{offer.entry.type}</span>
-      <select
-        aria-label={`Group for ${offer.name}`}
-        value={home ?? ""}
-        disabled={disabled}
-        onChange={(e) => setHome(e.target.value === "" ? null : e.target.value)}
-      >
-        {form.groups.map((g) => (
-          <option key={g.key} value={g.key}>
-            {g.title || g.key}
-          </option>
-        ))}
-        <option value="">{UNGROUPED_TITLE}</option>
-      </select>
+      {rows ? null : (
+        <select
+          aria-label={`Group for ${offer.name}`}
+          value={home ?? ""}
+          disabled={disabled}
+          onChange={(e) =>
+            setHome(e.target.value === "" ? null : e.target.value)
+          }
+        >
+          {form.groups.map((g) => (
+            <option key={g.key} value={g.key}>
+              {g.title || g.key}
+            </option>
+          ))}
+          <option value="">{UNGROUPED_TITLE}</option>
+        </select>
+      )}
       <button
         type="button"
-        aria-label={`Add ${offer.name} to the schema`}
+        aria-label={
+          rows
+            ? `Add column ${offer.name} to the samplesheet schema`
+            : `Add ${offer.name} to the schema`
+        }
         disabled={disabled}
         onClick={() => onAdd(home)}
       >
@@ -49,8 +59,10 @@ export function SchemaOffers({
   offers,
   form,
   disabled,
+  rows = false,
   onAdd,
 }: {
+  readonly rows?: boolean;
   readonly offers: readonly SchemaOffer[];
   readonly form: SchemaForm;
   readonly disabled: boolean;
@@ -58,8 +70,11 @@ export function SchemaOffers({
 }): JSX.Element | null {
   if (offers.length === 0) return null;
   return (
-    <section className="schema-offers" aria-label="Not in the schema">
-      <h3>Not in the schema</h3>
+    <section
+      className="schema-offers"
+      aria-label={rows ? "Not in the samplesheet schema" : "Not in the schema"}
+    >
+      <h3>{rows ? "Not in the samplesheet schema" : "Not in the schema"}</h3>
       <ul>
         {offers.map((o) => (
           <Offer
@@ -67,6 +82,7 @@ export function SchemaOffers({
             offer={o}
             form={form}
             disabled={disabled}
+            rows={rows}
             onAdd={(home) => onAdd(o.name, home)}
           />
         ))}

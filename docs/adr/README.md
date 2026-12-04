@@ -99,3 +99,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0093](0093-meta-yml-editor.md) | Edit `meta.yml` in a form and regenerate its inputs and outputs from `main.nf` in the engine | Accepted (agent) |
 | [0094](0094-update-registry-module.md) | Update an unmodified registry folder to the snapshot's latest release as one command | Accepted (agent) |
 | [0095](0095-docs-publishing.md) | Ship docs publishing as a pinned pack tree, add it to any project as one command, and test the workflow in CI | Accepted (agent) |
+| [0096](0096-samplesheet-schema.md) | Edit samplesheet schemas in row mode and check them against the record a Channel param reads | Accepted (agent) |

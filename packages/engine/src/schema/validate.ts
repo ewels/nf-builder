@@ -6,7 +6,13 @@ import { SCHEMA_PATH } from "../diagnostics/schema";
 import { validate2020 } from "../generated/json-schema-2020-12.js";
 import type { SchemaDocument } from "./document";
 import { insertMember, printJson, withEndings } from "./json-edit";
-import { type JsonMember, type JsonRange, nodeAt } from "./json-tree";
+import {
+  type JsonMember,
+  type JsonObject,
+  type JsonRange,
+  nodeAt,
+} from "./json-tree";
+import type { SamplesheetDocument } from "./samplesheet-document";
 import { valueFitsType } from "./types";
 /** An offset pair as a diagnostic range (lines end at "\n"; columns count code points). */
 export function rangeIn(text: string, r: JsonRange): Range {
@@ -20,6 +26,59 @@ export function rangeIn(text: string, r: JsonRange): Range {
     endLine: to.line,
     endColumn: to.column,
   };
+}
+
+/** The 2020-12 meta-schema and the `$schema` draft, for any schema file (the parts that are the same for both kinds). */
+function metaDiagnostics(
+  root: JsonObject,
+  text: string,
+  path: string,
+  draft: SchemaDocument["draft"],
+): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  const add = (
+    code: string,
+    severity: Diagnostic["severity"],
+    message: string,
+    range: JsonRange,
+  ) => out.push({ path, range: rangeIn(text, range), severity, message, code });
+  // the 2020-12 meta-schema: one diagnostic per place, the most specific message
+  const ok = validate2020(JSON.parse(text));
+  if (!ok) {
+    const byPath = new Map<string, { keyword: string; message: string }>();
+    for (const e of validate2020.errors ?? []) {
+      // the blank template (and the builder, after the last group goes) writes `"allOf": []`: the meta-schema's
+      // minItems rejects it, but an empty list of groups is how nf-schema reads a pipeline with no params
+      if (e.instancePath === "/allOf" && e.keyword === "minItems") continue;
+      const known = byPath.get(e.instancePath);
+      if (known && (!NOISE.has(known.keyword) || NOISE.has(e.keyword)))
+        continue;
+      byPath.set(e.instancePath, {
+        keyword: e.keyword,
+        message: e.message ?? "is invalid",
+      });
+    }
+    for (const [pointer, e] of byPath) {
+      const node = nodeAt(root, pointer);
+      if (node === null) continue;
+      const where = pointer === "" ? "The schema" : `\`${pointer}\``;
+      add(
+        "schema-invalid",
+        "error",
+        `${where} ${e.message} (JSON Schema 2020-12).`,
+        node.range,
+      );
+    }
+  }
+  const schemaMember = root.members.find((m) => m.key === "$schema");
+  if ((draft === "draft-07" || draft === "other") && schemaMember)
+    add(
+      "schema-draft",
+      "warning",
+      "nf-schema expects JSON Schema draft 2020-12 (`https://json-schema.org/draft/2020-12/schema`); this schema declares another draft.",
+      schemaMember.valueRange,
+    );
+  return out;
 }
 
 const NOISE = new Set(["anyOf", "oneOf", "if", "$dynamicRef", "allOf"]);
@@ -66,44 +125,13 @@ export function validateSchema(
     return out;
   }
 
-  // the 2020-12 meta-schema: one diagnostic per place, the most specific message
-  const ok = validate2020(JSON.parse(text));
-  if (!ok) {
-    const byPath = new Map<string, { keyword: string; message: string }>();
-    for (const e of validate2020.errors ?? []) {
-      // the blank template (and the builder, after the last group goes) writes `"allOf": []`: the meta-schema's
-      // minItems rejects it, but an empty list of groups is how nf-schema reads a pipeline with no params
-      if (e.instancePath === "/allOf" && e.keyword === "minItems") continue;
-      const known = byPath.get(e.instancePath);
-      if (known && (!NOISE.has(known.keyword) || NOISE.has(e.keyword)))
-        continue;
-      byPath.set(e.instancePath, {
-        keyword: e.keyword,
-        message: e.message ?? "is invalid",
-      });
-    }
-    for (const [pointer, e] of byPath) {
-      const node = nodeAt(root, pointer);
-      if (node === null) continue;
-      const where = pointer === "" ? "The schema" : `\`${pointer}\``;
-      add(
-        "schema-invalid",
-        "error",
-        `${where} ${e.message} (JSON Schema 2020-12).`,
-        node.range,
-      );
-    }
-  }
-
-  const schemaMember = root.members.find((m) => m.key === "$schema");
-  if (doc.draft === "draft-07" || doc.draft === "other")
-    add(
-      "schema-draft",
-      "warning",
-      "nf-schema expects JSON Schema draft 2020-12 (`https://json-schema.org/draft/2020-12/schema`); this schema declares another draft.",
-      (schemaMember as JsonMember).valueRange,
-    );
-  else if (doc.defsKey === "definitions" && doc.groups.length > 0)
+  out.push(...metaDiagnostics(root, text, path, doc.draft));
+  if (
+    doc.draft !== "draft-07" &&
+    doc.draft !== "other" &&
+    doc.defsKey === "definitions" &&
+    doc.groups.length > 0
+  )
     add(
       "schema-draft",
       "warning",
@@ -228,4 +256,74 @@ function groupRefEdits(doc: SchemaDocument, key: string): TextEdit[] {
         : `, ${JSON.stringify(ref)}`,
     },
   ];
+}
+
+/**
+ * A samplesheet schema's own checks (F-603, FI-13): the meta-schema, a column defined twice, a default that isn't of its
+ * type, and the warning that nf-schema reads a samplesheet as an array of rows.
+ */
+export function validateSamplesheetSchema(
+  doc: SamplesheetDocument,
+  path: string,
+): Diagnostic[] {
+  const { text, root } = doc;
+  const out: Diagnostic[] = [];
+  const add = (
+    code: string,
+    severity: Diagnostic["severity"],
+    message: string,
+    range: JsonRange,
+  ) => out.push({ path, range: rangeIn(text, range), severity, message, code });
+  if (doc.status === "invalid-json") {
+    const offset = Math.min(doc.parseError?.offset ?? 0, text.length);
+    add(
+      "schema-json",
+      "error",
+      `${path} isn't valid JSON: ${doc.parseError?.message ?? "syntax error"}. Fix it in the Code view.`,
+      { start: offset, end: Math.min(offset + 1, text.length) },
+    );
+    return out;
+  }
+  if (doc.status === "not-object" || root === null) {
+    add("schema-json", "error", `${path} must hold a JSON object.`, {
+      start: 0,
+      end: text.length,
+    });
+    return out;
+  }
+  out.push(...metaDiagnostics(root, text, path, doc.draft));
+  if (doc.status === "not-array") {
+    add(
+      "samplesheet-not-array",
+      "warning",
+      "nf-schema reads a samplesheet as an array of rows: give this schema `type: array` and `items`.",
+      root.members.find((m) => m.key === "type")?.valueRange ?? root.range,
+    );
+    return out;
+  }
+  const seen = new Set<string>();
+  for (const loc of doc.columns) {
+    if (seen.has(loc.name))
+      add(
+        "schema-duplicate",
+        "warning",
+        `\`${loc.name}\` is defined more than once in the schema.`,
+        loc.member.keyRange,
+      );
+    seen.add(loc.name);
+    const problem = defaultProblem(loc.column);
+    const entry = loc.member.value;
+    const dflt =
+      problem !== null && entry.kind === "object"
+        ? entry.members.find((m) => m.key === "default")
+        : undefined;
+    if (dflt)
+      add(
+        "schema-default",
+        "warning",
+        `The default of \`${loc.name}\` ${problem}.`,
+        dflt.valueRange,
+      );
+  }
+  return out;
 }

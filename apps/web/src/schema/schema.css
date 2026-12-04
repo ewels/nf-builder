@@ -120,9 +120,15 @@
 
 .schema-row-type,
 .schema-tag,
+.schema-link,
+.schema-sheet,
 .schema-hint {
   font-size: 12px;
   color: var(--color-muted);
+}
+
+.schema-link {
+  margin: 0;
 }
 
 .schema-badge {

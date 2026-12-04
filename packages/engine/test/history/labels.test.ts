@@ -218,6 +218,14 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     },
     "Edit nextflow_schema.json",
   ],
+  updateSamplesheetSchema: [
+    {
+      kind: "updateSamplesheetSchema",
+      path: "assets/schema_input.json",
+      form: { columns: [] },
+    },
+    "Edit assets/schema_input.json",
+  ],
   updateOutputs: [
     {
       kind: "updateOutputs",

@@ -15,6 +15,7 @@
           "format": "file-path",
           "exists": true,
           "mimetype": "text/csv",
+          "schema": "assets/schema_input.json",
           "pattern": "^\\S+\\.csv$",
           "description": "The samplesheet: a CSV file with the columns id, fastq_1 and fastq_2. The fastq_2 cell may be empty for single-end reads."
         }

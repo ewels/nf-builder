@@ -14,9 +14,19 @@ import { isModuleSpecPath, siblingScript } from "../module-spec/sibling";
 import { moduleSpecDiagnostics } from "../module-spec/validate";
 import { defaultWorkflowRef } from "../navigation";
 import type { Projector } from "../projection/project";
-import { readSchema } from "../schema/document";
+import { readSchema, type SchemaDocument } from "../schema/document";
+import {
+  readSamplesheetSchema,
+  type SamplesheetDocument,
+} from "../schema/samplesheet-document";
+import {
+  type SamplesheetLink,
+  samplesheetLinks,
+  samplesheetPaths,
+} from "../schema/samplesheet-links";
+import { samplesheetSync } from "../schema/samplesheet-sync";
 import { type SyncResult, schemaSync } from "../schema/sync";
-import { validateSchema } from "../schema/validate";
+import { validateSamplesheetSchema, validateSchema } from "../schema/validate";
 import { lintContext } from "./context";
 import { problemRange } from "./ranges";
 import { SCHEMA_PATH } from "./schema";
@@ -30,6 +40,15 @@ export interface DiagnoserOptions {
   registry?: readonly RegistryFolder[];
 }
 
+/** The samplesheet schemas of a snapshot (F-603): the params that name one, the ones that exist, and the record's fields they lack. */
+export interface SamplesheetInfo {
+  readonly links: readonly SamplesheetLink[];
+  /** The project paths of the samplesheet schemas that exist. */
+  readonly paths: readonly string[];
+  /** Per samplesheet schema: the record's fields that have no column. */
+  readonly offers: ReadonlyMap<string, readonly SchemaOffer[]>;
+}
+
 export interface Diagnoser {
   /** The diagnostics of one file, sorted; none for an unknown path. */
   file(path: string): readonly Diagnostic[];
@@ -37,6 +56,8 @@ export interface Diagnoser {
   all(): readonly Diagnostic[];
   /** The params-block params the schema doesn't have (all of them when there is no schema file), for the builder (F-602). */
   offers(): readonly SchemaOffer[];
+  /** The samplesheet schemas and what they match (F-603). */
+  samplesheets(): SamplesheetInfo;
 }
 
 export interface DiagnosticCounts {
@@ -80,19 +101,62 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
     }
   };
 
+  /** The root schema file read once per snapshot; null when there is none or it isn't JSON. */
+  let root: SchemaDocument | null | undefined;
+  const rootSchema = (): SchemaDocument | null => {
+    if (root !== undefined) return root;
+    const file = model.file(SCHEMA_PATH)?.source;
+    root = file?.language === "json" ? readSchema(file.text) : null;
+    return root;
+  };
+
   /** The params block against the schema (F-602), computed once per snapshot. */
   let sync: SyncResult | undefined;
   const syncResult = (): SyncResult => {
     if (sync) return sync;
-    const schemaFile = model.file(SCHEMA_PATH)?.source;
     sync = schemaSync({
       model,
       entryPath: defaultWorkflowRef(projector.workflows())?.path ?? "main.nf",
-      schema:
-        schemaFile?.language === "json" ? readSchema(schemaFile.text) : null,
+      schema: rootSchema(),
       schemaPath: SCHEMA_PATH,
     });
     return sync;
+  };
+
+  /** The samplesheet schemas against their records (F-603), computed once per snapshot. */
+  let sheets:
+    | (SamplesheetInfo & {
+        byPath: Map<string, Diagnostic[]>;
+        docs: Map<string, SamplesheetDocument>;
+      })
+    | undefined;
+  const sheetsResult = () => {
+    if (sheets) return sheets;
+    const links = samplesheetLinks({
+      model,
+      entryPath: defaultWorkflowRef(projector.workflows())?.path ?? "main.nf",
+      schema: rootSchema(),
+      schemaPath: SCHEMA_PATH,
+    });
+    const paths = samplesheetPaths(
+      links,
+      (p) => p !== SCHEMA_PATH && model.file(p)?.source.language === "json",
+    );
+    const docs = new Map<string, SamplesheetDocument>();
+    for (const p of paths) {
+      const source = model.file(p)?.source;
+      if (source?.language === "json")
+        docs.set(p, readSamplesheetSchema(source.text));
+    }
+    const sync = samplesheetSync({
+      model,
+      links,
+      docs,
+      schemaPath: SCHEMA_PATH,
+      registry,
+    });
+    sheets = { links, paths, docs, offers: sync.offers, byPath: sync.byPath };
+    return sheets;
   };
 
   function compute(path: string): Diagnostic[] {
@@ -168,8 +232,8 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
           );
         }
     // the root schema file's own checks (F-602, FI-12)
-    if (path === SCHEMA_PATH && source.language === "json")
-      out.push(...validateSchema(readSchema(source.text), path));
+    const rootDoc = path === SCHEMA_PATH ? rootSchema() : null;
+    if (rootDoc !== null) out.push(...validateSchema(rootDoc, path));
     out.push(...(syncResult().byPath.get(path) ?? []));
     // F-607: the metro map, when it was edited by hand
     if (path === METRO_MMD_PATH)
@@ -180,6 +244,12 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
           projector,
         ),
       );
+    // a samplesheet schema's own checks, and the record against it (F-603, FI-13)
+    const known = sheetsResult();
+    const sheet = known.docs.get(path);
+    if (sheet !== undefined)
+      out.push(...validateSamplesheetSchema(sheet, path));
+    out.push(...(known.byPath.get(path) ?? []));
     return out.sort(compareDiagnostics);
   }
 
@@ -195,6 +265,7 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
     file,
     all: () => model.paths().flatMap(file),
     offers: () => syncResult().offers,
+    samplesheets: sheetsResult,
   };
 }
 

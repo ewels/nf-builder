@@ -1,6 +1,8 @@
 import type { SchemaParamRow } from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
 import {
+  columnTypeOf,
+  columnTypesAgree,
   nextflowLiteralOf,
   nextflowTypeOf,
   schemaDefaultOf,
@@ -85,9 +87,8 @@ describe("FI-11 type mapping", () => {
     expect(typesAgree("Value<Integer>", row("integer"))).toBe(true);
   });
 
-  it("FI-11 Channel<…> and record types are not compared", () => {
+  it("FI-11 record and tuple types are not compared", () => {
     for (const t of [
-      "Channel<Path>",
       "Sample",
       "Tuple<String, Path>",
       "Iterable<String>",
@@ -97,6 +98,48 @@ describe("FI-11 type mapping", () => {
       expect(schemaTypeOf(t), t).toBeNull();
       expect(typesAgree(t, row("string")), t).toBe(true);
     }
+  });
+
+  it("FI-13 Channel<E> agrees with string + file-path or path; its new entry is file-path", () => {
+    for (const t of ["Channel<Sample>", "Channel<Record>", "Channel<Map>"]) {
+      expect(schemaTypeOf(t), t).toEqual({
+        type: "string",
+        format: "file-path",
+      });
+      expect(typesAgree(t, row("string", "file-path")), t).toBe(true);
+      expect(typesAgree(t, row("string", "path")), t).toBe(true);
+      expect(typesAgree(t, row("string")), t).toBe(false);
+      expect(typesAgree(t, row("integer")), t).toBe(false);
+      expect(typesAgree(t, row("string", "directory-path")), t).toBe(false);
+    }
+  });
+
+  it("FI-13 column type table: Boolean, Integer, Float, String, Path compared; Duration, MemoryUnit, List, records not", () => {
+    expect(columnTypeOf("Boolean")).toEqual({ type: "boolean", format: "" });
+    expect(columnTypeOf("Integer?")).toEqual({ type: "integer", format: "" });
+    expect(columnTypeOf("Float")).toEqual({ type: "number", format: "" });
+    expect(columnTypeOf("String")).toEqual({ type: "string", format: "" });
+    expect(columnTypeOf("Path?")).toEqual({
+      type: "string",
+      format: "file-path",
+    });
+    for (const t of ["Duration", "MemoryUnit", "List<String>", "Sample", ""]) {
+      expect(columnTypeOf(t), t).toBeNull();
+      expect(columnTypesAgree(t, row("boolean")), t).toBe(true);
+    }
+    expect(columnTypesAgree("Integer", row("integer"))).toBe(true);
+    expect(columnTypesAgree("Integer", row("number"))).toBe(false);
+    expect(columnTypesAgree("Float", row("integer"))).toBe(true);
+    expect(columnTypesAgree("Float", row("number"))).toBe(true);
+    expect(columnTypesAgree("Float", row("string"))).toBe(false);
+    expect(columnTypesAgree("Boolean", row("string"))).toBe(false);
+    expect(columnTypesAgree("String", row("string", "file-path"))).toBe(true);
+    expect(columnTypesAgree("Path", row("string", "file-path"))).toBe(true);
+    expect(columnTypesAgree("Path", row("string", "directory-path"))).toBe(
+      true,
+    );
+    expect(columnTypesAgree("Path", row("string"))).toBe(false);
+    expect(columnTypesAgree("Path?", row("integer"))).toBe(false);
   });
 
   it("FI-11 literals convert both ways", async () => {
