@@ -137,9 +137,8 @@ export function schemaDefaultOf(expr: Expression): SchemaScalar | undefined {
   }
 }
 
-/** A schema default as Nextflow source for a param of `nfType`: single-quoted, escaped strings. */
-export function nextflowLiteralOf(value: SchemaScalar, nfType: string): string {
-  void nfType;
+/** A schema default as Nextflow source: single-quoted, escaped strings. */
+export function nextflowLiteralOf(value: SchemaScalar): string {
   if (typeof value === "string")
     return `'${value
       .replace(/\\/g, "\\\\")
@@ -148,4 +147,20 @@ export function nextflowLiteralOf(value: SchemaScalar, nfType: string): string {
       .replace(/\r/g, "\\r")
       .replace(/\t/g, "\\t")}'`;
   return String(value);
+}
+
+/** Whether `value` is a value of the schema `type` (an object or array type holds no scalar default, so it isn't checked). */
+export function valueFitsType(type: SchemaType, value: SchemaScalar): boolean {
+  switch (type) {
+    case "string":
+      return typeof value === "string";
+    case "boolean":
+      return typeof value === "boolean";
+    case "integer":
+      return typeof value === "number" && Number.isInteger(value);
+    case "number":
+      return typeof value === "number";
+    default:
+      return true;
+  }
 }

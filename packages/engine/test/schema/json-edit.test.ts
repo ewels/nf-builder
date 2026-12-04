@@ -1,14 +1,9 @@
 import type { TextEdit } from "@nf-builder/lang-core";
-import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
-  indentOf,
   insertMember,
-  moveMember,
   printJson,
-  removeMember,
-  renameMember,
-  setMember,
+  withEndings,
 } from "../../src/schema/json-edit";
 import { type JsonObject, parseJsonTree } from "../../src/schema/json-tree";
 
@@ -36,16 +31,6 @@ function apply(text: string, edits: readonly TextEdit[]): string {
 const DOC = '{\n  "a": 1,\n  "b": {\n    "x": [1, 2]\n  },\n  "c": "z"\n}\n';
 
 describe("F-602 json-edit", () => {
-  it("FI-10 setMember replaces only the value, or appends", () => {
-    const o = obj(DOC);
-    expect(apply(DOC, setMember(o, "a", "2"))).toBe(
-      DOC.replace('"a": 1', '"a": 2'),
-    );
-    expect(apply(DOC, setMember(o, "d", "true"))).toBe(
-      DOC.replace('"z"\n', '"z",\n  "d": true\n'),
-    );
-  });
-
   it("FI-10 insertMember at the start, the middle, the end, into an empty and into an inline object", () => {
     const o = obj(DOC);
     expect(JSON.parse(apply(DOC, insertMember(o, 0, "n", "0")))).toEqual({
@@ -72,80 +57,27 @@ describe("F-602 json-edit", () => {
     );
   });
 
-  it("FI-10 removeMember takes the member, its comma and its line", () => {
-    const o = obj(DOC);
-    expect(apply(DOC, removeMember(o, "a"))).toBe(
-      '{\n  "b": {\n    "x": [1, 2]\n  },\n  "c": "z"\n}\n',
-    );
-    expect(apply(DOC, removeMember(o, "c"))).toBe(
-      '{\n  "a": 1,\n  "b": {\n    "x": [1, 2]\n  }\n}\n',
-    );
-    expect(
-      apply('{\n  "a": 1\n}', removeMember(obj('{\n  "a": 1\n}'), "a")),
-    ).toBe("{}");
-    expect(removeMember(o, "missing")).toEqual([]);
-  });
-
-  it("FI-10 renameMember rewrites the key only", () => {
-    expect(apply(DOC, renameMember(obj(DOC), "b", "bb"))).toBe(
-      DOC.replace('"b"', '"bb"'),
-    );
-  });
-
-  it("FI-10 moveMember reorders within an object and moves between objects, re-indenting", () => {
-    const o = obj(DOC);
-    for (const [key, index, order] of [
-      ["a", 3, ["b", "c", "a"]],
-      ["a", 2, ["b", "a", "c"]],
-      ["c", 0, ["c", "a", "b"]],
-      ["b", 3, ["a", "c", "b"]],
-    ] as const) {
-      const out = apply(DOC, moveMember(o, key, o, index));
-      expect(Object.keys(JSON.parse(out)), `${key}->${index}`).toEqual(order);
-      expect(JSON.parse(out).b).toEqual({ x: [1, 2] });
-    }
-    expect(moveMember(o, "a", o, 0)).toEqual([]);
-    expect(moveMember(o, "a", o, 1)).toEqual([]);
-
-    const two =
-      '{\n  "g1": {\n    "p": {\n      "type": "string"\n    }\n  },\n  "g2": {\n    "q": 1\n  }\n}';
-    const g1 = obj(two, ["g1"]);
-    const g2 = obj(two, ["g2"]);
-    expect(apply(two, moveMember(g1, "p", g2, 0))).toBe(
-      '{\n  "g1": {},\n  "g2": {\n    "p": {\n      "type": "string"\n    },\n    "q": 1\n  }\n}',
-    );
-  });
-
-  it("FI-10 any edit keeps the document valid JSON", () => {
-    fc.assert(
-      fc.property(
-        fc.integer({ min: 0, max: 3 }),
-        fc.integer({ min: 0, max: 4 }),
-        (i, j) => {
-          const o = obj(DOC);
-          const key = o.members[i % 3]?.key as string;
-          const out = apply(DOC, moveMember(o, key, o, j));
-          expect(Object.keys(JSON.parse(out)).sort()).toEqual(["a", "b", "c"]);
-        },
-      ),
-    );
-  });
-
   it("FI-10 printJson expands objects and keeps short scalar arrays inline", () => {
     expect(
-      printJson({ type: "string", enum: ["a", "b"], n: {} }, "  ", 4),
+      printJson({ type: "string", enum: ["a", "b"], n: {} }, "  ", "    "),
     ).toBe(
       '{\n      "type": "string",\n      "enum": ["a", "b"],\n      "n": {}\n    }',
     );
     const long = Array.from({ length: 30 }, (_, i) => `value-${i}`);
-    expect(printJson(long, "  ", 0).split("\n").length).toBe(32);
-    expect(printJson([{ a: 1 }], "  ", 0)).toBe('[\n  {\n    "a": 1\n  }\n]');
-    expect(printJson("x", "  ", 6)).toBe('"x"');
+    expect(printJson(long, "  ", "").split("\n").length).toBe(32);
+    expect(printJson([{ a: 1 }], "  ", "")).toBe('[\n  {\n    "a": 1\n  }\n]');
+    expect(printJson("x", "  ", "      ")).toBe('"x"');
   });
 
-  it("indentOf detects the file's indentation", () => {
-    expect(indentOf('{\n    "a": 1\n}')).toBe("    ");
-    expect(indentOf('{\n\t"a": 1\n}')).toBe("\t");
-    expect(indentOf('{"a": 1}')).toBe("  ");
+  it("FI-10 printJson indents with the file's own step, so a tab file stays tabs", () => {
+    expect(printJson({ a: { b: 1 } }, "\t", "\t")).toBe(
+      '{\n\t\t"a": {\n\t\t\t"b": 1\n\t\t}\n\t}',
+    );
+  });
+
+  it("FI-10 withEndings follows the file's first line break", () => {
+    expect(withEndings('{\r\n  "a": 1\r\n}', "x\ny")).toBe("x\r\ny");
+    expect(withEndings('{\n  "a": 1\n}', "x\ny")).toBe("x\ny");
+    expect(withEndings("{}", "x\ny")).toBe("x\ny");
   });
 });

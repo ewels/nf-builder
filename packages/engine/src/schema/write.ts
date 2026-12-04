@@ -9,7 +9,7 @@ import type {
   TextEdit,
 } from "@nf-builder/lang-core";
 import type { GroupLoc, ParamLoc, SchemaDocument } from "./document";
-import { printJson, textWithin } from "./json-edit";
+import { printJson, textWithin, withEndings } from "./json-edit";
 import type { JsonMember, JsonNode, JsonObject } from "./json-tree";
 
 const ENTRY_ORDER = [
@@ -180,7 +180,7 @@ function entryEdits(loc: ParamLoc, row: SchemaParamRow): TextEdit[] {
   const obj = loc.member.value;
   if (obj.kind !== "object" || !loc.row.editable) return [];
   const ops = newOps();
-  const column = indentOfObject(obj).length;
+  const column = indentOfObject(obj);
   for (const key of ENTRY_ORDER) {
     const a = fieldOf(loc.row, key);
     const b = fieldOf(row, key);
@@ -218,7 +218,7 @@ class Writer {
 
   /** `"name": { ... }` for a param that isn't in the file yet, at member indent `indent`. */
   newEntry(row: SchemaParamRow, indent: string): string {
-    return `${JSON.stringify(row.name)}: ${printJson(entryObject(row), this.unit, indent.length)}`;
+    return `${JSON.stringify(row.name)}: ${printJson(entryObject(row), this.unit, indent)}`;
   }
 
   /** The text of one param member in its new place, and whether anything about it changed. */
@@ -295,7 +295,7 @@ class Writer {
     if (same(kept, cur)) return;
     if (kept.length === 0) ops.remove.add("required");
     else {
-      const text = printJson(kept, this.unit, ownerInner.length);
+      const text = printJson(kept, this.unit, ownerInner);
       if (required) ops.set.set("required", text);
       else ops.add.push({ key: "required", text: `"required": ${text}` });
     }
@@ -304,7 +304,7 @@ class Writer {
   groupOps(loc: GroupLoc, group: SchemaGroupRow): Ops {
     const ops = newOps();
     const obj = loc.object;
-    const column = indentOfObject(obj).length;
+    const column = indentOfObject(obj);
     for (const [key, value] of [
       ["title", group.title],
       ["description", group.description],
@@ -378,7 +378,7 @@ class Writer {
       const members = next.groups.map((g) => {
         const entry = groupEditsOf.get(g);
         if (!entry)
-          return `${JSON.stringify(g.key)}: ${printJson(newGroup(g), this.unit, defsInner.length)}`;
+          return `${JSON.stringify(g.key)}: ${printJson(newGroup(g), this.unit, defsInner)}`;
         return reindent(
           memberText(
             this.source,
@@ -401,7 +401,7 @@ class Writer {
       // allOf: the refs in the new order, then the items that aren't refs
       const itemInner = allOf ? this.itemIndent(allOf) : rootInner + this.unit;
       const refText = (key: string) =>
-        printJson({ $ref: refOf(key) }, this.unit, itemInner.length);
+        printJson({ $ref: refOf(key) }, this.unit, itemInner);
       const items: string[] = [];
       for (const g of next.groups) {
         const entry = groupEditsOf.get(g);
@@ -466,7 +466,9 @@ class Writer {
 /** The edits that turn the document into `next`; empty when nothing changed. */
 export function schemaEdits(doc: SchemaDocument, next: SchemaForm): TextEdit[] {
   if (doc.status !== "ok" || doc.root === null) return [];
-  return new Writer(doc, next).edits();
+  return new Writer(doc, next)
+    .edits()
+    .map((e) => ({ ...e, text: withEndings(doc.text, e.text) }));
 }
 
 /** A new `nextflow_schema.json` for `form` (2020-12, one `$defs` group each, listed in `allOf`). */
@@ -486,7 +488,7 @@ export function newSchemaText(form: SchemaForm): string {
     const required = ungrouped.filter((p) => p.required).map((p) => p.name);
     if (required.length > 0) value.required = required;
   }
-  return `${printJson(value, "  ", 0)}\n`;
+  return `${printJson(value, "  ", "")}\n`;
 }
 
 function newGroup(group: SchemaGroupRow): Record<string, unknown> {

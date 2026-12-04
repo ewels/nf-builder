@@ -2,13 +2,12 @@
 // (QA-30 forbids runtime compilation), plus our checks for what nf-schema needs on top of it.
 import type { Diagnostic, Range, TextEdit } from "@nf-builder/lang-core";
 import { positionAt } from "../diagnostics/ranges";
+import { SCHEMA_PATH } from "../diagnostics/schema";
 import { validate2020 } from "../generated/json-schema-2020-12.js";
 import type { SchemaDocument } from "./document";
-import { insertMember, printJson } from "./json-edit";
+import { insertMember, printJson, withEndings } from "./json-edit";
 import { type JsonMember, type JsonRange, nodeAt } from "./json-tree";
-
-export const SCHEMA_PATH = "nextflow_schema.json";
-
+import { valueFitsType } from "./types";
 /** An offset pair as a diagnostic range (lines end at "\n"; columns count code points). */
 export function rangeIn(text: string, r: JsonRange): Range {
   const from = positionAt(text, r.start);
@@ -160,16 +159,7 @@ function defaultProblem(
 ): string | null {
   const d = row.default;
   if (d === null || !row.editable) return null;
-  const typeOk =
-    row.type === "string"
-      ? typeof d === "string"
-      : row.type === "boolean"
-        ? typeof d === "boolean"
-        : row.type === "integer"
-          ? typeof d === "number" && Number.isInteger(d)
-          : row.type === "number"
-            ? typeof d === "number"
-            : true;
+  const typeOk = valueFitsType(row.type, d);
   if (!typeOk)
     return `isn't ${/^[aeiou]/.test(row.type) ? "an" : "a"} ${row.type}`;
   if (row.enum !== null && !row.enum.includes(d))
@@ -187,13 +177,20 @@ function defaultProblem(
 
 /** The edit that lists a group in the root `allOf`, creating the array when it has to. */
 export function addGroupRef(doc: SchemaDocument, key: string): TextEdit[] {
+  return groupRefEdits(doc, key).map((e) => ({
+    ...e,
+    text: withEndings(doc.text, e.text),
+  }));
+}
+
+function groupRefEdits(doc: SchemaDocument, key: string): TextEdit[] {
   const root = doc.root;
   if (root === null) return [];
   const ref = { $ref: `#/${doc.defsKey}/${key}` };
   const allOf = root.members.find((m) => m.key === "allOf")?.value;
   const unit = root.unit;
   if (allOf?.kind !== "array") {
-    const col = (root.memberIndent ?? root.lineIndent + unit).length;
+    const col = root.memberIndent ?? root.lineIndent + unit;
     return insertMember(
       root,
       root.members.length,
@@ -214,7 +211,7 @@ export function addGroupRef(doc: SchemaDocument, key: string): TextEdit[] {
       {
         start: allOf.range.start,
         end: allOf.range.end,
-        text: `[\n${inner}${printJson(ref, unit, inner.length)}\n${close}]`,
+        text: `[\n${inner}${printJson(ref, unit, inner)}\n${close}]`,
       },
     ];
   }
@@ -227,7 +224,7 @@ export function addGroupRef(doc: SchemaDocument, key: string): TextEdit[] {
       start: last.range.end,
       end: last.range.end,
       text: multiline
-        ? `,\n${inner}${printJson(ref, unit, inner.length)}`
+        ? `,\n${inner}${printJson(ref, unit, inner)}`
         : `, ${JSON.stringify(ref)}`,
     },
   ];

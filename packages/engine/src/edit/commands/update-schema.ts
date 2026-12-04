@@ -26,13 +26,20 @@ export function updateSchema(
       `Only ${SCHEMA_PATH} at the project root has a schema form. Nothing was changed.`,
     );
   const rows = [...form.groups.flatMap((g) => g.params), ...form.ungrouped];
+  const text = state.model.file(path)?.source.text;
+  /** Whether the file itself already has `name` twice, so the form can't fix it. */
+  const inFile = (name: string): boolean =>
+    text !== undefined &&
+    readSchema(text).params.filter((p) => p.name === name).length > 1;
   const names = new Set<string>();
   for (const row of rows) {
     if (row.name.trim() === "")
       throw refuse("A param needs a name. Nothing was changed.");
     if (names.has(row.name))
       throw refuse(
-        `${row.name} appears twice in the schema. Pick another name. Nothing was changed.`,
+        inFile(row.name)
+          ? `${row.name} appears twice in ${path} already. Fix it in the Code view. Nothing was changed.`
+          : `${row.name} appears twice in the schema. Pick another name. Nothing was changed.`,
       );
     names.add(row.name);
   }

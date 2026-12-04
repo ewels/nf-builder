@@ -82,18 +82,14 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
   let sync: SyncResult | undefined;
   const syncResult = (): SyncResult => {
     if (sync) return sync;
-    try {
-      const schemaFile = model.file(SCHEMA_PATH)?.source;
-      sync = schemaSync({
-        model,
-        entryPath: defaultWorkflowRef(projector.workflows())?.path ?? "main.nf",
-        schema:
-          schemaFile?.language === "json" ? readSchema(schemaFile.text) : null,
-        schemaPath: SCHEMA_PATH,
-      });
-    } catch {
-      sync = { byPath: new Map(), offers: [] };
-    }
+    const schemaFile = model.file(SCHEMA_PATH)?.source;
+    sync = schemaSync({
+      model,
+      entryPath: defaultWorkflowRef(projector.workflows())?.path ?? "main.nf",
+      schema:
+        schemaFile?.language === "json" ? readSchema(schemaFile.text) : null,
+      schemaPath: SCHEMA_PATH,
+    });
     return sync;
   };
 

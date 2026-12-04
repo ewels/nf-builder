@@ -270,7 +270,7 @@ export function createProblemsStore(options: {
           // no file yet: it is created from the params block as one undo step first (ADR 0079)
           if (target.create) {
             const created = await schema.create(target.path);
-            if (created === null || !created.ok) {
+            if (created !== "exists" && (created === null || !created.ok)) {
               set({
                 notice:
                   created?.message ?? "Open a project to create the schema.",

@@ -90,7 +90,7 @@ export function ParamsFormView({
       </div>
       <p className="popup-note">
         Renaming a param renames its reads in the scripts, its entry in
-        nextflow_schema.json and its assignments in the config files.
+        nextflow_schema.json, and its reads and assignments in the config files.
       </p>
     </div>
   );

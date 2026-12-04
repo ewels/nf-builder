@@ -55,8 +55,8 @@ export interface SchemaActions {
     name: string,
     home: RowHome,
   ): Promise<ApplyOutcome | null>;
-  /** Creates the file from the params block's params as one undo step (ADR 0079). */
-  create(path: string): Promise<ApplyOutcome | null>;
+  /** Creates the file from the params block's params as one undo step (ADR 0079); "exists" when it is already there, null with no project. */
+  create(path: string): Promise<ApplyOutcome | "exists" | null>;
   select(path: string, name: string | null, focus?: string): void;
   toggle(path: string, name: string): void;
   clearFocus(path: string): void;
@@ -236,6 +236,8 @@ export function createSchemaStore(options: {
           };
         }
         if ("ok" in result) return result;
+        // a file that exists is left alone: the caller only opens it
+        if (result.view.status !== "missing") return "exists";
         return send(
           path,
           formFromOffers(result.view.offers.map((o) => o.entry)),

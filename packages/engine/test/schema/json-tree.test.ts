@@ -33,6 +33,15 @@ function checkRanges(text: string, node: JsonNode): void {
 }
 
 describe("F-602 json-tree", () => {
+  it("FI-10 a __proto__ key is data, as in JSON.parse", () => {
+    const text = '{"__proto__": "x", "a": 1}';
+    expect(jsonValueOf(parse(text))).toEqual(JSON.parse(text));
+    expect(Object.keys(jsonValueOf(parse(text)) as object)).toEqual([
+      "__proto__",
+      "a",
+    ]);
+  });
+
   it("FI-10 member ranges round-trip, and values equal JSON.parse (fixed cases)", () => {
     const text =
       '{\n  "a": 1,\n  "b": [true, null, "x\\ny"],\n  "c": { "d": -1.5e2 },\n  "e": {}\n}\n';

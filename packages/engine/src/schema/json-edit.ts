@@ -4,21 +4,14 @@
 import type { TextEdit } from "@nf-builder/lang-core";
 import type { JsonMember, JsonObject } from "./json-tree.ts";
 
-export { indentOf } from "./json-tree.ts";
-
 const WIDTH = 80;
 
 /**
  * JSON text in nf-schema's style: objects expanded, arrays of scalars on one line when the line fits in 80 columns.
- * `column` is the indentation of the line the value starts on; later lines are indented one `indent` deeper per level.
+ * `base` is the indentation of the line the value starts on; later lines are indented one `step` deeper per level (a
+ * tab file stays tabs).
  */
-export function printJson(
-  value: unknown,
-  indent: string,
-  column: number,
-): string {
-  const pad = (n: number) => " ".repeat(n);
-  const step = indent.startsWith("\t") ? "\t" : indent;
+export function printJson(value: unknown, step: string, base: string): string {
   const walk = (v: unknown, base: string): string => {
     if (Array.isArray(v)) {
       if (v.length === 0) return "[]";
@@ -40,27 +33,15 @@ export function printJson(
     }
     return JSON.stringify(v);
   };
-  return walk(value, pad(column));
+  return walk(value, base);
 }
+
+/** `text` with the line endings of `source`: CRLF when the file's first line break is one (as `withEndings` of the script edits). */
+export const withEndings = (source: string, text: string): string =>
+  /\r?\n/.exec(source)?.[0] === "\r\n" ? text.replace(/\r?\n/g, "\r\n") : text;
 
 function entryText(key: string, valueText: string): string {
   return `${JSON.stringify(key)}: ${valueText}`;
-}
-
-function memberOf(obj: JsonObject, key: string): JsonMember | undefined {
-  return obj.members.find((m) => m.key === key);
-}
-
-/** Replace a member's value, or append the member when the key is absent. */
-export function setMember(
-  obj: JsonObject,
-  key: string,
-  valueText: string,
-): TextEdit[] {
-  const member = memberOf(obj, key);
-  if (member === undefined)
-    return insertMember(obj, obj.members.length, key, valueText);
-  return [{ ...member.valueRange, text: valueText }];
 }
 
 /** Insert a member before `index` (clamped; past the last member appends). */
@@ -111,59 +92,6 @@ export function insertMembers(
       text: texts.map((t) => `${t},${sep}`).join(""),
     },
   ];
-}
-
-/** Remove a member together with its comma and line. */
-export function removeMember(obj: JsonObject, key: string): TextEdit[] {
-  const i = obj.members.findIndex((m) => m.key === key);
-  if (i < 0) return [];
-  const member = obj.members[i] as JsonMember;
-  if (obj.members.length === 1) return [{ ...obj.range, text: "{}" }];
-  const next = obj.members[i + 1];
-  if (next !== undefined)
-    return [
-      { start: member.keyRange.start, end: next.keyRange.start, text: "" },
-    ];
-  const prev = obj.members[i - 1] as JsonMember;
-  return [{ start: prev.valueRange.end, end: member.valueRange.end, text: "" }];
-}
-
-/** Rewrite a member's key, keeping its value. */
-export function renameMember(
-  obj: JsonObject,
-  from: string,
-  to: string,
-): TextEdit[] {
-  const member = memberOf(obj, from);
-  if (member === undefined) return [];
-  return [{ ...member.keyRange, text: JSON.stringify(to) }];
-}
-
-/**
- * Move the member `key` of `from` to position `index` of `to` (an index counted before the removal; moving within one
- * object to where it already is gives no edits). The member's bytes are copied, re-indented for the new object.
- */
-export function moveMember(
-  from: JsonObject,
-  key: string,
-  to: JsonObject,
-  index: number,
-): TextEdit[] {
-  const i = from.members.findIndex((m) => m.key === key);
-  if (i < 0) return [];
-  if (from === to && (index === i || index === i + 1)) return [];
-  const member = from.members[i] as JsonMember;
-  const raw = from.source.slice(member.valueRange.start, member.valueRange.end);
-  const fromIndent = from.memberIndent ?? from.lineIndent + from.unit;
-  const toIndent = to.memberIndent ?? to.lineIndent + to.unit;
-  const valueText =
-    fromIndent === toIndent
-      ? raw
-      : raw.split(`\n${fromIndent}`).join(`\n${toIndent}`);
-  return [
-    ...removeMember(from, key),
-    ...insertMember(to, index, key, valueText),
-  ].sort((a, b) => a.start - b.start);
 }
 
 /** The text of `range` of `source` after `edits` (absolute offsets, sorted, inside the range) are applied. */

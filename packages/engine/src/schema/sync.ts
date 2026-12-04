@@ -22,6 +22,7 @@ import {
   schemaDefaultOf,
   schemaTypeOf,
   typesAgree,
+  valueFitsType,
 } from "./types";
 import { rangeIn } from "./validate";
 import { schemaEdits } from "./write";
@@ -47,14 +48,9 @@ export function rowForParam(
   const type = mapped?.type ?? "string";
   const usable =
     dflt !== undefined &&
-    (type === "string"
-      ? typeof dflt === "string"
-      : type === "boolean"
-        ? typeof dflt === "boolean"
-        : type === "integer" || type === "number"
-          ? typeof dflt === "number" &&
-            (type === "number" || Number.isInteger(dflt))
-          : false);
+    type !== "object" &&
+    type !== "array" &&
+    valueFitsType(type, dflt);
   return {
     origin: null,
     name: param.name.name,
@@ -191,7 +187,7 @@ export function schemaSync(input: {
       const literal = schemaDefaultOf(param.defaultValue);
       if (literal !== undefined && !sameDefault(literal, row.default)) {
         const target = typeText.replace(/\?$/, "").trim();
-        const shown = nextflowLiteralOf(row.default, target);
+        const shown = nextflowLiteralOf(row.default);
         push(entryPath, {
           path: entryPath,
           range: param.defaultValue.range,
@@ -228,7 +224,7 @@ export function schemaSync(input: {
             value:
               loc.row.default === null
                 ? null
-                : nextflowLiteralOf(loc.row.default, type),
+                : nextflowLiteralOf(loc.row.default),
           };
     const edit: TextEdit | null = row ? addParamEdit(file, row) : null;
     push(schemaPath, {

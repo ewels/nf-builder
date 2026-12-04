@@ -242,9 +242,21 @@ describe("F-602 schema store", () => {
       "times",
     ]);
     expect(schema.getState().tabs[PATH]?.selected).toBe("times");
-    await schema.getState().create(PATH);
-    const created = applied[1] as { form: SchemaForm };
+  });
+
+  it("F-602 LA-54: create sends a file built from the offers only when the file is missing; an existing file is left alone", async () => {
+    const missing = setup({ view: viewAt("missing") });
+    await missing.workspace.getState().show(summaryAt(1));
+    expect(await missing.schema.getState().create(PATH)).toMatchObject({
+      ok: true,
+    });
+    const created = missing.applied[0] as { form: SchemaForm };
     expect(created.form.groups).toHaveLength(1);
     expect(created.form.groups[0]?.params).toEqual([times]);
+
+    const there = setup();
+    await there.workspace.getState().show(summaryAt(1));
+    expect(await there.schema.getState().create(PATH)).toBe("exists");
+    expect(there.applied).toEqual([]);
   });
 });

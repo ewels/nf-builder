@@ -162,7 +162,7 @@ export function parseJsonTree(text: string): JsonParse {
         if (text[pos] !== ":") fail("Expected ':'");
         pos++;
         const node = value();
-        const valueRange = rangeOf(node);
+        const valueRange = node.range;
         members.push({
           key: key.value,
           keyRange: key.range,
@@ -234,10 +234,6 @@ export function parseJsonTree(text: string): JsonParse {
   }
 }
 
-function rangeOf(node: JsonNode): JsonRange {
-  return node.range;
-}
-
 /** The node an Ajv `instancePath` ("/a/0/b", with ~0 and ~1 escapes) points at, or null. */
 export function nodeAt(root: JsonNode, pointer: string): JsonNode | null {
   if (pointer === "") return root;
@@ -263,7 +259,8 @@ export function nodeAt(root: JsonNode, pointer: string): JsonNode | null {
 export function jsonValueOf(node: JsonNode): unknown {
   if (node.kind === "scalar") return node.value;
   if (node.kind === "array") return node.items.map(jsonValueOf);
-  const out: Record<string, unknown> = {};
-  for (const m of node.members) out[m.key] = jsonValueOf(m.value);
-  return out;
+  // fromEntries defines own properties, so a `__proto__` key stays data as it does in JSON.parse
+  return Object.fromEntries(
+    node.members.map((m) => [m.key, jsonValueOf(m.value)]),
+  );
 }

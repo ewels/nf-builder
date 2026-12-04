@@ -112,11 +112,10 @@ describe("FI-11 type mapping", () => {
       p.defaultValue ? schemaDefaultOf(p.defaultValue) : null,
     );
     expect(defaults).toEqual([2, -1.5, "x", true, undefined, undefined, null]);
-    expect(nextflowLiteralOf(2, "Integer")).toBe("2");
-    expect(nextflowLiteralOf(true, "Boolean")).toBe("true");
-    expect(nextflowLiteralOf("it's", "String")).toBe("'it\\'s'");
-    expect(nextflowLiteralOf("a\nb\\", "String")).toBe("'a\\nb\\\\'");
-    expect(nextflowLiteralOf(2, "Float")).toBe("2");
-    expect(nextflowLiteralOf("x", "Path")).toBe("'x'");
+    expect(nextflowLiteralOf(2)).toBe("2");
+    expect(nextflowLiteralOf(true)).toBe("true");
+    expect(nextflowLiteralOf("it's")).toBe("'it\\'s'");
+    expect(nextflowLiteralOf("a\nb\\")).toBe("'a\\nb\\\\'");
+    expect(nextflowLiteralOf("x")).toBe("'x'");
   });
 });

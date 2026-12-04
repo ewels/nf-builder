@@ -436,4 +436,85 @@ describe("F-602 UpdateSchema follows a rename into the params block", () => {
     });
     expect(only.files.map((f) => f.path)).toEqual([PATH]);
   });
+
+  it("FI-10 a CRLF file stays CRLF: no bare line feed is written", async () => {
+    const crlf = SCHEMA.replace(/\n/g, "\r\n");
+    const { text } = await write((form) => {
+      const grouped = {
+        ...form,
+        groups: form.groups.map((g, i) =>
+          i === 0
+            ? {
+                ...g,
+                params: [
+                  ...g.params,
+                  blank("threads", { type: "integer", default: 2 }),
+                ],
+              }
+            : g,
+        ),
+      };
+      return setParam(grouped, 1, 0, {
+        description: "Where to write",
+        enum: ["a", "b"],
+      });
+    }, crlf);
+    expect(text).toContain('"threads"');
+    expect(text.match(/(?<!\r)\n/g)).toBeNull();
+    const added = await write(
+      (form) => ({
+        ...form,
+        groups: [
+          ...form.groups,
+          {
+            origin: null,
+            key: "extra",
+            title: "Extra",
+            description: "",
+            params: [],
+          },
+        ],
+      }),
+      crlf,
+    );
+    expect(added.text.match(/(?<!\r)\n/g)).toBeNull();
+  });
+
+  it("FI-10 a tab-indented file stays tabs for what is written", async () => {
+    const tabs = SCHEMA.replace(/^( {2})+/gm, (m) => "\t".repeat(m.length / 2));
+    const { text } = await write(
+      (form) => ({
+        ...form,
+        groups: form.groups.map((g, i) =>
+          i === 0
+            ? {
+                ...g,
+                params: [
+                  ...g.params,
+                  blank("threads", {
+                    type: "integer",
+                    default: 2,
+                    enum: [1, 2],
+                  }),
+                ],
+              }
+            : g,
+        ),
+      }),
+      tabs,
+    );
+    expect(text).toContain('\t\t\t\t"threads": {\n\t\t\t\t\t"type": "integer"');
+    expect(text).not.toMatch(/^ +/m);
+  });
+
+  it("FI-10 a duplicate name already in the file is refused with a pointer to the Code view", async () => {
+    const dup = SCHEMA.replace(
+      '"outdir": {',
+      '"mode": {\n          "type": "string"\n        },\n        "outdir": {',
+    );
+    const { state, form } = await open(dup);
+    const r = refused(state, { kind: "updateSchema", path: PATH, form });
+    expect(r.message).toContain("Code view");
+    expect(r.message).toContain("mode");
+  });
 });
