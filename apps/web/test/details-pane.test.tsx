@@ -844,6 +844,7 @@ describe("F-506 registry details in the panes", () => {
       latest: "0.0.0-6d1763b",
       modified: false,
       update: null,
+      updateBlock: null,
       tracked: true,
       nestedIn: null,
       copyBlock: null,

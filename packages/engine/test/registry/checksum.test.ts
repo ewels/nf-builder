@@ -4,6 +4,7 @@ import {
   folderChecksum,
   installChecksum,
   installFiles,
+  installFilesAt,
   parseModuleInfo,
 } from "../../src/registry/checksum";
 import { bundleOf } from "../edit/registry-bundles";
@@ -66,5 +67,16 @@ describe("registry checksums", () => {
       checksum: null,
       registryUrl: null,
     });
+  });
+
+  it("F-507: installFilesAt(b, folder) equals installFiles(b) re-rooted at folder", () => {
+    for (const name of ["nf-core/fastqc", "nf-core/bam_applybqsr"]) {
+      const b = bundleOf(name);
+      const at = installFilesAt(b, "modules/x/y");
+      expect(at).toEqual(
+        new Map([...installFiles(b)].map(([p, t]) => [`modules/x/y/${p}`, t])),
+      );
+      expect(installFilesAt(b, "")).toEqual(installFiles(b));
+    }
   });
 });

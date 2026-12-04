@@ -175,6 +175,7 @@ export {
   type UpdateInclude,
   type UpdateOutputs,
   type UpdateParams,
+  type UpdateRegistryModule,
   type UpdateStatement,
   type WorkflowTarget,
 } from "./edit.ts";

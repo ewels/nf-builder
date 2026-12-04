@@ -23,7 +23,15 @@ export interface RegistryStatusDeps {
   readonly engine: () => Pick<EngineApi, "registryModules">;
 }
 
+/** One release as the snapshot has it: the files to install and the checksum a fresh install records (F-507). */
+export interface Release {
+  readonly files: ReturnType<typeof bundleFilesOf>;
+  readonly checksum: string;
+}
+
 export interface RegistryStatuses {
+  /** The release `name@version`, fetched once per session; null when its bundle can't be read. */
+  release(name: string, version: string): Promise<Release | null>;
   /**
    * The status of each registry folder in `paths`. The latest release is fetched to compare checksums for a folder with
    * a `.module-info`, and for any folder when `details` is set (a selected call); a summary row of a folder with none
@@ -39,8 +47,8 @@ export function createRegistryStatus(
   deps: RegistryStatusDeps,
 ): RegistryStatuses {
   /** The checksum of a fresh install of `name@version`, or null when its bundle can't be read. */
-  const expected = new Map<string, Promise<string | null>>();
-  const expectedChecksum = (name: string, version: string) => {
+  const expected = new Map<string, Promise<Release | null>>();
+  const releaseOf = (name: string, version: string) => {
     const key = `${name}@${version}`;
     let found = expected.get(key);
     if (found === undefined) {
@@ -48,7 +56,10 @@ export function createRegistryStatus(
       found = client
         .bundle(name, version)
         .then((root) => resolveBundles(client, root))
-        .then((tree) => installChecksum(bundleFilesOf(tree)))
+        .then((tree) => {
+          const files = bundleFilesOf(tree);
+          return { files, checksum: installChecksum(files) };
+        })
         .catch(() => {
           // a failed read isn't kept: the next ask tries again
           expected.delete(key);
@@ -69,13 +80,15 @@ export function createRegistryStatus(
     if (listed === null) return registryStatus(info, null, null);
     if (listed.version === null || !fetch)
       return registryStatus(info, { version: listed.version }, null);
-    const sum = await expectedChecksum(info.module, listed.version);
+    const found = await releaseOf(info.module, listed.version);
+    const sum = found?.checksum ?? null;
     return sum === null
       ? registryStatus(info, "unavailable", null)
       : registryStatus(info, { version: listed.version }, sum);
   }
 
   return {
+    release: releaseOf,
     async statuses(paths, options) {
       const wanted = new Set(paths);
       const infos = (await deps.engine().registryModules()).filter((i) =>
@@ -110,6 +123,8 @@ const shared = createRegistryStatus({
   client: () => registryStore.getState().client(),
   engine: getEngine,
 });
+
+export const release = shared.release;
 
 /**
  * The statuses of `paths` (registry folders) at the project's current revision: "loading" until they arrive, and an

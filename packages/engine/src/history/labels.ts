@@ -114,5 +114,7 @@ export function commandLabel(command: EditCommand): string {
       return `Insert module ${command.module}`;
     case "makeLocalCopy":
       return `Make local copy of ${command.folder}`;
+    case "updateRegistryModule":
+      return `Update module ${command.bundle.name} to ${command.bundle.version}`;
   }
 }

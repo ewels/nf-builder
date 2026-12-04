@@ -1,9 +1,10 @@
 import type { LegacyProcess, ScriptSourceFile } from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
+import { registryGuard } from "../../src/edit/guards";
 import { applyPatches } from "../../src/edit/patches";
 import { legacyProcessForm } from "../../src/form/read-legacy";
 import { accepted, commit, refused, stateFor, texts } from "./helpers";
-import { bundleOf } from "./registry-bundles";
+import { bundleOf, olderBundleOf } from "./registry-bundles";
 
 const hello = {
   "main.nf":
@@ -113,5 +114,48 @@ describe("registry guard", () => {
     commit(state, r);
     const back = applyPatches(new Map(Object.entries(texts(state))), r.inverse);
     expect(Object.fromEntries(back.files)).toEqual(before);
+  });
+
+  it("F-507 FI-22: updateRegistryModule writes only inside its own folder; a patch into another registry folder is still refused", async () => {
+    const state = await withFastqc();
+    commit(
+      state,
+      accepted(state, {
+        kind: "insertRegistryModule",
+        caller: "main.nf",
+        module: "nf-core/samtools/merge",
+        component: "SAMTOOLS_MERGE",
+        alias: null,
+        bundle: bundleOf("nf-core/samtools/merge"),
+      }),
+    );
+    const command = {
+      kind: "updateRegistryModule",
+      folder: FOLDER,
+      bundle: olderBundleOf("nf-core/fastqc"),
+    } as const;
+    const own = [
+      { kind: "create", path: `${FOLDER}/new.txt`, text: "x" },
+      { kind: "delete", path: `${FOLDER}/meta.yml` },
+    ] as const;
+    expect(() => registryGuard(state.model, own, command)).not.toThrow();
+    const other = [
+      {
+        kind: "create",
+        path: "modules/nf-core/samtools/merge/new.txt",
+        text: "x",
+      },
+    ] as const;
+    expect(() => registryGuard(state.model, other, command)).toThrow(
+      /nf-core\/samtools\/merge/,
+    );
+    // the exemption is for the update command only
+    expect(() =>
+      registryGuard(state.model, own, {
+        kind: "createFile",
+        path: `${FOLDER}/new.txt`,
+        text: "x",
+      }),
+    ).toThrow(/read-only/);
   });
 });

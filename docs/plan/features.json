@@ -1488,8 +1488,8 @@
         "Insert a module whose folder holds an older release, select it: Update replaces the folder with the latest release in one undo step, and the details show the new version",
         "A folder modified locally offers no Update and says why"
       ],
-      "passes": false,
-      "notes": "Split from F-506 on 2026-12-04 (ADR 0091): F-506 shows version, Modified locally and Update available from `.module-info` and the snapshot's latest release; replacing the folder is this feature. Reuse `installChecksum`, `bundlePatches` and the registry guard's exemption pattern. Plugins could reuse the status UI (F-505 note, ADR 0065)."
+      "passes": true,
+      "notes": "Split from F-506 on 2026-12-04 (ADR 0091): F-506 shows version, Modified locally and Update available from `.module-info` and the snapshot's latest release; replacing the folder is this feature. Reuse `installChecksum`, `bundlePatches` and the registry guard's exemption pattern. Plugins could reuse the status UI (F-505 note, ADR 0065). Verified 2026-12-04 (ADR 0094): step 1 by `e2e/registry-update.spec.ts` \"F-507 step 1\" (oracle case `f507-older-fastqc`, an older nf-core/fastqc release `0.0.0-ce17375`; Update writes `f504-insert-fastqc` byte for byte as one undo step and the details show Version 0.0.0-6d1763b; one undo restores the older tree) and `packages/engine/test/edit/update-registry-module.test.ts` (requires that change between releases, dropped includes refused, port changes left to diagnostics); step 2 by \"F-507 step 2\" (a modified folder shows no Update button and a note saying why; the engine refuses the command with \"Modified locally\"). Also: untracked and nested folders refused, the registry guard exempts only the update's own folder, read-only hides the button, the property harness covers the kind with an insert prelude. Follow-up (not done): `meta.yml`'s `version:` could name an \"Unknown version\" folder."
     },
     {
       "id": "F-601",
