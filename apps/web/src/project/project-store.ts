@@ -20,6 +20,7 @@ import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
 import { toast } from "../ui/toast-store";
 import {
   INITIAL_STATUS,
+  type RestoredBackup,
   type WorkspaceApi,
   type WorkspaceStatus,
 } from "../workspace/types";
@@ -56,6 +57,8 @@ interface ProjectUiState {
   readonly persisted: boolean | null;
   /** The report of the last GitHub import, shown once and then dropped (session-only, F-401). */
   readonly importReport: ImportReport | null;
+  /** The report of the last backup restore, shown once and then dropped (session-only, F-406). */
+  readonly backupReport: RestoredBackup | null;
 }
 
 /** What a GitHub import needs once the user has reviewed the repository. */
@@ -82,6 +85,9 @@ interface ProjectActions {
     o: { signal: AbortSignal; onProgress(done: number, total: number): void },
   ): Promise<void>;
   closeImportReport(): void;
+  /** Restores the staged backup as new projects, opens the most recently opened one when nothing is open, and builds the report (F-406, IO-04). */
+  restoreBackup(id: string): Promise<void>;
+  closeBackupReport(): void;
   /** Flushes pending code edits, zips the project and downloads it; throws the refusal's message (F-404, IO-20). */
   exportProject(layout: boolean): Promise<void>;
   /** Flushes pending code edits, zips every stored project into one backup and downloads it; throws the refusal's message (F-406, IO-04). */
@@ -193,6 +199,7 @@ export function createProjectStore(
       storageWarning: null,
       persisted: null,
       importReport: null,
+      backupReport: null,
 
       async start() {
         try {
@@ -325,6 +332,29 @@ export function createProjectStore(
 
       closeImportReport() {
         set({ importReport: null });
+      },
+
+      async restoreBackup(id) {
+        refuseWhenReadOnly();
+        const report = await deps.workspace().restoreBackup(id);
+        void askPersistence();
+        void checkUsage();
+        const { current, opening } = get().status;
+        const latest = [...report.projects].sort(
+          (a, b) => b.openedAt - a.openedAt,
+        )[0];
+        if (latest !== undefined && current === null && opening === null)
+          await openAndShow(latest.id).catch(() => undefined); // the status carries `openError`
+        toast({
+          text: `Restored ${report.projects.length} ${report.projects.length === 1 ? "project" : "projects"}.`,
+          tone: "success",
+          key: "import",
+        });
+        set({ backupReport: report });
+      },
+
+      closeBackupReport() {
+        set({ backupReport: null });
       },
 
       async exportProject(layout) {

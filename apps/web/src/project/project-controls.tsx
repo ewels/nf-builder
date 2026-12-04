@@ -3,6 +3,7 @@
 import { installedPackVersions } from "@nf-builder/engine";
 import { type JSX, useEffect, useRef } from "react";
 import { getEngine } from "../engine/engine-client";
+import { BackupReportDialog } from "../import/backup-summary";
 import { ImportReportDialog } from "../import/import-report-dialog";
 import { useGithubImport } from "../import/use-github-import";
 import { useReadOnly } from "../read-only/read-only-store";
@@ -27,6 +28,9 @@ export function ProjectControls(): JSX.Element {
   const importGithub = useProjects((s) => s.importGithub);
   const importReport = useProjects((s) => s.importReport);
   const closeImportReport = useProjects((s) => s.closeImportReport);
+  const restoreBackup = useProjects((s) => s.restoreBackup);
+  const backupReport = useProjects((s) => s.backupReport);
+  const closeBackupReport = useProjects((s) => s.closeBackupReport);
   const open = useProjects((s) => s.open);
   const rename = useProjects((s) => s.rename);
   const remove = useProjects((s) => s.remove);
@@ -74,12 +78,16 @@ export function ProjectControls(): JSX.Element {
           initialRoute={dialog.route}
           onRouteChange={setNewRoute}
           onCreate={create}
+          onRestore={restoreBackup}
           onOpen={open}
           onClose={closeDialog}
         />
       ) : null}
       {!readOnly && importReport !== null && dialog === null ? (
         <ImportReportDialog report={importReport} onClose={closeImportReport} />
+      ) : null}
+      {!readOnly && backupReport !== null && dialog === null ? (
+        <BackupReportDialog report={backupReport} onClose={closeBackupReport} />
       ) : null}
       {!readOnly && dialog?.kind === "rename" && current ? (
         <ProjectNameDialog

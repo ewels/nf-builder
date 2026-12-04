@@ -63,6 +63,7 @@ const readyZip = (over: Partial<ImportSummary> = {}): ZipImportState => ({
   id: "stage-1",
   ignore: "data/\n",
   updating: false,
+  backup: null,
   summary: {
     source: "rnaseq-nf-main.zip",
     stripped: "rnaseq-nf-main",
@@ -82,6 +83,43 @@ const readyZip = (over: Partial<ImportSummary> = {}): ZipImportState => ({
     ...over,
   },
 });
+const backupZip = (): ZipImportState => {
+  const ready = readyZip();
+  if (ready.status !== "ready") throw new Error("not ready");
+  return {
+    ...ready,
+    name: "nf-builder-backup-2026-11-28.zip",
+    backup: {
+      createdAt: "2026-11-28T10:00:00.000Z",
+      projects: [
+        {
+          name: "One",
+          languageVersion: "26.10",
+          files: 3,
+          bytes: 90,
+          problem: null,
+        },
+        {
+          name: "Two",
+          languageVersion: "26.10",
+          files: 1,
+          bytes: 9,
+          problem: null,
+        },
+        {
+          name: "Old",
+          languageVersion: "1.0",
+          files: 2,
+          bytes: 9,
+          problem: "needs Nextflow 1.0, which this version doesn't have",
+        },
+      ],
+      skipped: [],
+      unlisted: 0,
+      droppedSources: 0,
+    },
+  };
+};
 const dialog = (
   over: Partial<NewProjectDialogProps> = {},
   zip: ZipImportState = EMPTY_ZIP,
@@ -97,6 +135,7 @@ const dialog = (
       currentId={null}
       initialRoute="blank"
       onCreate={none}
+      onRestore={none}
       onOpen={none}
       onClose={() => undefined}
       {...over}
@@ -487,6 +526,26 @@ describe("F-203 new project dialog", () => {
     } finally {
       error.mockRestore();
     }
+  });
+});
+
+describe("F-406 restore backup", () => {
+  it("F-406 UX-60: a backup stage shows 'Restore backup', the project list and 'Restore N projects', with no name field or ignore list", () => {
+    const html = dialog({ initialRoute: "import" }, backupZip());
+    expect(html).toContain("Restore backup");
+    expect(html).not.toContain("New project</h2>");
+    expect(html).toContain("One");
+    expect(html).toContain("Two");
+    expect(html).toContain("needs Nextflow 1.0");
+    expect(html).toContain("Restore 2 projects");
+    expect(html).not.toContain("Ignore list");
+    expect(html).not.toContain('value="Untitled project"');
+    expect(html).not.toContain("Nextflow version");
+    expect(html).not.toContain("Publish docs");
+    expect(html).not.toContain(">Review<");
+    expect(dialog({ initialRoute: "import" }, readyZip())).toContain(
+      "New project</h2>",
+    );
   });
 });
 
