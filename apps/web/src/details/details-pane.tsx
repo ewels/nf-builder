@@ -1,6 +1,7 @@
 import {
   type Diagnostic,
   nodeView,
+  outermostRegistryFolder,
   problemKey,
   problemsView,
   type RegistryFolder,
@@ -223,9 +224,7 @@ export function DetailsPane(): JSX.Element {
   const outermost =
     view?.path == null
       ? null
-      : (registry
-          .filter((f) => view.path?.startsWith(`${f.path}/`))
-          .sort((a, b) => a.path.length - b.path.length)[0] ?? null);
+      : (outermostRegistryFolder(view.path, registry) ?? calleeFolder);
   const registryDetails =
     calleeFolder === null
       ? undefined
@@ -233,6 +232,10 @@ export function DetailsPane(): JSX.Element {
           module: calleeFolder.module,
           status: calleeStatus,
           readOnly,
+          copyBlock:
+            calleeStatus === null || calleeStatus === "loading"
+              ? null
+              : calleeStatus.copyBlock,
           onLocalCopy:
             outermost === null ||
             (calleeStatus !== null &&

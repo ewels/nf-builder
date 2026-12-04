@@ -100,3 +100,25 @@ describe("F-210 add files dialog", () => {
     );
   });
 });
+
+describe("F-506 add files dialog registry conflicts", () => {
+  it("F-506 FI-22: a registry conflict says the module is read-only and to make a local copy", () => {
+    const base = ready();
+    const out = html({
+      ...base,
+      preview: {
+        ...base.preview,
+        conflicts: [
+          {
+            path: "modules/nf-core/fastqc/x.nf",
+            reason: "registry",
+            module: "nf-core/fastqc",
+          },
+        ],
+        conflictCount: 1,
+      },
+    });
+    expect(out).toContain("Inside registry module nf-core/fastqc");
+    expect(out).toContain("Make a local copy to change it");
+  });
+});

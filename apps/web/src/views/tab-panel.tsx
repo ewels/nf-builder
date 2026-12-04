@@ -1,4 +1,4 @@
-import { readOnlyReason } from "@nf-builder/engine";
+import { outermostRegistryFolder, readOnlyReason } from "@nf-builder/engine";
 import type { JSX, ReactNode } from "react";
 import { Breadcrumb } from "../canvas/breadcrumb";
 import { CanvasHost } from "../canvas/canvas-host";
@@ -76,11 +76,7 @@ export function TabPanel(): JSX.Element {
   // a registry file is read-only until its folder is copied (F-506, FI-22); the outermost folder is the one to copy
   const reason = readOnlyReason(tab.path, registry);
   const folder =
-    reason === "registry"
-      ? ([...registry]
-          .filter((f) => tab.path.startsWith(`${f.path}/`))
-          .sort((a, b) => a.path.length - b.path.length)[0] ?? null)
-      : null;
+    reason === "registry" ? outermostRegistryFolder(tab.path, registry) : null;
   const code = (
     <CodePane
       key={`code:${session}:${tab.path}`}

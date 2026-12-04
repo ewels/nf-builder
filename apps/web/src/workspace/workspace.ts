@@ -183,6 +183,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
       paths: chosen.files.map((f) => f.path),
       folder: choice.folder,
       tree: projectTreeOf(listed.files.map((f) => f.path)),
+      registry: listed.registry,
     });
     return { chosen, listed, plan };
   };

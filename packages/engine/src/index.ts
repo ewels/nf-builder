@@ -268,6 +268,7 @@ export {
   documentationTarget,
   documentationTargets,
   nodeAtRange,
+  outermostRegistryFolder,
   type ProblemCounts,
   type ProblemGroup,
   type ProblemSections,

@@ -846,6 +846,7 @@ describe("F-506 registry details in the panes", () => {
       update: null,
       tracked: true,
       nestedIn: null,
+      copyBlock: null,
       upstream: "https://registry.nextflow.io/modules/nf-core/fastqc",
       snapshot: "ok",
       ...over,

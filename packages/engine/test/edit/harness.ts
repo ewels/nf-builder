@@ -47,6 +47,7 @@ import {
 import { formAt } from "../../src/form/read-form";
 import { legacyProcessForm } from "../../src/form/read-legacy";
 import { processForm } from "../../src/form/read-process";
+import { outermostRegistryFolder } from "../../src/problems/sections";
 import { createProjector } from "../../src/projection/project";
 import { diffNodes } from "../../src/source/equivalent";
 import { createSourceFile } from "../../src/source/source-file";
@@ -563,7 +564,7 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
       // F-506: a registry folder that isn't nested in another; none on trees without one
       const folders = registryFoldersOf(state.model);
       const top = folders.filter(
-        (f) => !folders.some((o) => o !== f && f.path.startsWith(`${o.path}/`)),
+        (f) => outermostRegistryFolder(f.path, folders) === null,
       );
       const folder = pick(top, c.a);
       return folder ? { kind, folder: folder.path } : null;

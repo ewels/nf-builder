@@ -25,7 +25,7 @@ function checkPath(path: string, where: string): void {
     throw bad("is a name the builder writes itself");
 }
 
-const MODULE_INFO = ".module-info";
+export const MODULE_INFO = ".module-info";
 const utf8 = new TextEncoder();
 
 const under = (folder: string, path: string): string =>

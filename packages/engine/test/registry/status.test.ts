@@ -17,6 +17,7 @@ const info = (over: Partial<RegistryModuleInfo> = {}): RegistryModuleInfo => ({
   recorded: "aaa",
   current: "aaa",
   nestedIn: null,
+  copyBlock: null,
   ...over,
 });
 const latest = { version: "0.0.0-new" };
@@ -43,6 +44,22 @@ describe("registryStatus", () => {
       tracked: true,
       upstream: "https://registry.nextflow.io/modules/nf-core/fastqc",
     });
+  });
+
+  it("F-506 UX-32: a required module has no update of its own, and the copy block is carried", () => {
+    const nested = registryStatus(
+      info({ recorded: "old", nestedIn: "modules/nf-core/x" }),
+      latest,
+      "bbb",
+    );
+    expect(nested).toMatchObject({
+      version: null,
+      update: null,
+      nestedIn: "modules/nf-core/x",
+    });
+    expect(
+      registryStatus(info({ copyBlock: "why" }), latest, "aaa").copyBlock,
+    ).toBe("why");
   });
 
   it("F-506 FI-22: an edited file gives modified", () => {

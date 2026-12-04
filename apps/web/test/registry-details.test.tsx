@@ -12,13 +12,18 @@ const status = (over: Partial<RegistryStatus> = {}): RegistryStatus => ({
   update: null,
   tracked: true,
   nestedIn: null,
+  copyBlock: null,
   upstream: "https://registry.nextflow.io/modules/nf-core/fastqc@0.0.0-6d1763b",
   snapshot: "ok",
   ...over,
 });
 const view = (
   s: RegistryStatus | "loading" | null,
-  over: { readOnly?: boolean; onLocalCopy?: () => void } = {},
+  over: {
+    readOnly?: boolean;
+    onLocalCopy?: () => void;
+    copyBlock?: string | null;
+  } = {},
 ) =>
   renderToStaticMarkup(
     <RegistryDetailsView
@@ -26,6 +31,7 @@ const view = (
       status={s}
       readOnly={over.readOnly ?? false}
       onLocalCopy={"onLocalCopy" in over ? over.onLocalCopy : () => undefined}
+      copyBlock={over.copyBlock ?? null}
     />,
   );
 
@@ -88,5 +94,16 @@ describe("F-506 registry details", () => {
     expect(view(status(), { onLocalCopy: undefined })).not.toContain(
       "Make local copy",
     );
+  });
+
+  it("F-506 FI-22: a copy block disables Make local copy and says why", () => {
+    const why =
+      "nf-core/fastqc is used by registry module nf-core/wrap; make a local copy of nf-core/wrap first.";
+    const out = view(status(), { copyBlock: why });
+    expect(out).toContain("Make local copy");
+    expect(out).toMatch(
+      /<button[^>]*disabled=""[^>]*data-action="make-local-copy"|<button[^>]*data-action="make-local-copy"[^>]*disabled=""/,
+    );
+    expect(out).toContain(why);
   });
 });

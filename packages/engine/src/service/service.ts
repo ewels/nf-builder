@@ -55,7 +55,7 @@ import { PatchError } from "../edit/patches";
 import { portDropPlan } from "../edit/port-drop";
 import { EditRefusal } from "../edit/refusal";
 import { planRegistryInsert } from "../edit/registry-insert-plan";
-import { registryFolders } from "../files/registry";
+import { registryFoldersOf } from "../files/registry";
 import type { RegistryFolder } from "../files/types";
 import {
   formatCodeText,
@@ -183,8 +183,6 @@ interface Open {
   diagnoser?: Diagnoser;
   /** The processes the entry workflow reaches, for selector counts; dropped whenever the revision moves (F-601). */
   uses?: ProcessUses;
-  /** The registry folders at the current revision (F-506); dropped whenever the revision moves. */
-  registry?: readonly RegistryFolder[];
   /** The registry modules' checksums at the current revision (F-506); dropped whenever the revision moves. */
   registryInfo?: readonly RegistryModuleInfo[];
   /** Projections built at the current revision, by `path#workflow`; dropped whenever the revision moves (F-207). */
@@ -387,18 +385,8 @@ export function createEngineService(
     problems,
   });
 
-  const registryOf = (open: Open): readonly RegistryFolder[] => {
-    if (open.registry) return open.registry;
-    const pack = installedPacks.find((p) => p.version === open.version);
-    open.registry = pack
-      ? registryFolders(
-          open.state.model.paths(),
-          pack.includes,
-          open.state.model.tree,
-        )
-      : [];
-    return open.registry;
-  };
+  const registryOf = (open: Open): readonly RegistryFolder[] =>
+    registryFoldersOf(open.state.model);
 
   const diagnoserOf = (open: Open): Diagnoser => {
     if (!open.diagnoser)
@@ -491,7 +479,6 @@ export function createEngineService(
     open.projector = undefined;
     open.diagnoser = undefined;
     open.uses = undefined;
-    open.registry = undefined;
     open.registryInfo = undefined;
     open.memo = new Map();
   };

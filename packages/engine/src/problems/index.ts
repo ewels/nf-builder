@@ -4,6 +4,7 @@ export {
   documentationTargets,
 } from "./doc-target";
 export {
+  outermostRegistryFolder,
   problemCounts,
   problemKey,
   problemSections,

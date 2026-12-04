@@ -245,4 +245,24 @@ describe("makeLocalCopy", () => {
       path: "modules/nf-core/fastqc/logo.bin",
     });
   });
+
+  it("F-506 FI-22: a module another registry module includes is refused up front, naming the module to copy first; copying that one first then allows it", async () => {
+    const state = await withFastqc({
+      "modules/nf-core/wrap/main.nf":
+        "nextflow.enable.types = true\n\ninclude { FASTQC } from '../fastqc/main.nf'\n\nworkflow WRAP {\n}\n",
+      "modules/nf-core/wrap/meta.yml": "name: wrap\n",
+    });
+    const before = texts(state);
+    const blocked = refused(state, copy("modules/nf-core/fastqc"));
+    expect(blocked.code).toBe("invalid");
+    expect(blocked.message).toBe(
+      "nf-core/fastqc is used by registry module nf-core/wrap; make a local copy of nf-core/wrap first.",
+    );
+    expect(texts(state)).toEqual(before);
+    commit(state, accepted(state, copy("modules/nf-core/wrap")));
+    expect(texts(state)["modules/local/wrap/main.nf"]).toContain(
+      "../../nf-core/fastqc/main.nf",
+    );
+    accepted(state, copy("modules/nf-core/fastqc"));
+  });
 });

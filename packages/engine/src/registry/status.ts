@@ -3,9 +3,8 @@
 import type { ProjectTree } from "@nf-builder/lang-core";
 import type { RegistryFolder } from "../files/types";
 import type { ProjectModel } from "../model/project";
-import { folderChecksum, parseModuleInfo } from "./checksum";
-
-const MODULE_INFO = ".module-info";
+import { outermostRegistryFolder } from "../problems/sections";
+import { folderChecksum, MODULE_INFO, parseModuleInfo } from "./checksum";
 
 /** One registry folder as it is in the project: what its `.module-info` recorded and what its files add up to now. */
 export interface RegistryModuleInfo {
@@ -15,8 +14,10 @@ export interface RegistryModuleInfo {
   /** The checksum in `.module-info`, null when there is none (a folder this app didn't install). */
   readonly recorded: string | null;
   readonly current: string;
-  /** The registry folder this one is nested in (a required module), else null. */
+  /** The outermost registry folder this one is nested in (a required module), else null. */
   readonly nestedIn: string | null;
+  /** Why a local copy of it can't be made alone (another registry folder includes it), else null (ADR 0091). */
+  readonly copyBlock: string | null;
 }
 
 /** Where the latest release comes from: in the snapshot, not in it, only on the live registry, or not loadable. */
@@ -37,6 +38,8 @@ export interface RegistryStatus {
   readonly tracked: boolean;
   /** The registry folder this one is nested in, when it is a required module of another: it can't be copied alone. */
   readonly nestedIn: string | null;
+  /** Why Make local copy is unavailable, else null. */
+  readonly copyBlock: string | null;
   readonly upstream: string;
   readonly snapshot: SnapshotState;
 }
@@ -68,20 +71,15 @@ export function registryModuleInfo(
     const raw = files.get(`${prefix}${MODULE_INFO}`);
     const text =
       raw instanceof Uint8Array ? new TextDecoder().decode(raw) : raw;
-    let nestedIn: RegistryFolder | null = null;
-    for (const other of folders)
-      if (
-        other !== folder &&
-        folder.path.startsWith(`${other.path}/`) &&
-        (nestedIn === null || other.path.length > nestedIn.path.length)
-      )
-        nestedIn = other;
+    const nestedIn = outermostRegistryFolder(folder.path, folders);
     return {
       path: folder.path,
       module: folder.module,
       recorded: text === undefined ? null : parseModuleInfo(text).checksum,
       current: folderChecksum(folder.path, files),
       nestedIn: nestedIn?.path ?? null,
+      copyBlock:
+        nestedIn === null ? copyBlockReason(model, folder, folders) : null,
     };
   });
 }
@@ -119,9 +117,14 @@ export function registryStatus(
     version,
     latest: newest,
     modified: tracked && info.current !== info.recorded,
-    update: newest !== null && tracked && !known ? newest : null,
+    // a required module is updated with the module that requires it
+    update:
+      newest !== null && tracked && !known && info.nestedIn === null
+        ? newest
+        : null,
     tracked,
     nestedIn: info.nestedIn,
+    copyBlock: info.copyBlock,
     upstream: upstreamUrl(info.module, version ?? undefined),
     snapshot,
   };
@@ -145,4 +148,26 @@ export function localCopyFolder(
   const taken = (path: string) => tree.isFile(path) || tree.isDirectory(path);
   if (!taken(base)) return base;
   for (let n = 2; ; n++) if (!taken(`${base}_${n}`)) return `${base}_${n}`;
+}
+
+/**
+ * Why `folder` can't be copied alone: a file of another registry folder includes one of its files, so the copy would
+ * have to edit read-only code (F-506, ADR 0091). Copying that module first moves the include out of the registry.
+ */
+export function copyBlockReason(
+  model: ProjectModel,
+  folder: RegistryFolder,
+  registry: readonly RegistryFolder[],
+): string | null {
+  const prefix = `${folder.path}/`;
+  for (const path of model.paths()) {
+    if (!path.startsWith(prefix)) continue;
+    for (const user of model.dependants(path)) {
+      if (user.startsWith(prefix)) continue;
+      const owner = outermostRegistryFolder(user, registry);
+      if (owner !== null)
+        return `${folder.module} is used by registry module ${owner.module}; make a local copy of ${owner.module} first.`;
+    }
+  }
+  return null;
 }

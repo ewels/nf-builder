@@ -11,9 +11,11 @@ import type { AddFilesState, AddFilesView } from "./add-files";
 const conflictText = (c: AddConflict): string =>
   c.reason === "managed"
     ? "Managed by nf-builder"
-    : c.reason === "folder"
-      ? "A folder has this name"
-      : `${c.ancestor ?? "A parent"} is a file`;
+    : c.reason === "registry"
+      ? `Inside registry module ${c.module ?? ""}, which is read-only. Make a local copy to change it`
+      : c.reason === "folder"
+        ? "A folder has this name"
+        : `${c.ancestor ?? "A parent"} is a file`;
 
 export function AddFilesDialog({
   view,

@@ -38,6 +38,21 @@ export function registryFolderOf(
   return best;
 }
 
+/** The outermost registry folder that holds `path` below itself, else null: the one a local copy is made of (F-506). */
+export function outermostRegistryFolder(
+  path: string,
+  registry: readonly RegistryFolder[],
+): RegistryFolder | null {
+  let best: RegistryFolder | null = null;
+  for (const folder of registry)
+    if (
+      path.startsWith(`${folder.path}/`) &&
+      (best === null || folder.path.length < best.path.length)
+    )
+      best = folder;
+  return best;
+}
+
 /** The reference of the innermost registry folder that holds `path`, else null (F-405). */
 export const registryModuleOf = (
   path: string,

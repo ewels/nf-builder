@@ -9,7 +9,7 @@ import type {
   WorkflowRef,
 } from "@nf-builder/lang-core";
 import type { EditState } from "../edit/apply";
-import { localCopyMove } from "../edit/commands/make-local-copy";
+import { localCopyTarget } from "../edit/commands/make-local-copy";
 import { formatNodeKey, parseNodeKey } from "../projection/keys";
 import { workflowPositions } from "./sidecar";
 import type { LayoutDocument, Point, Positions } from "./types";
@@ -244,8 +244,11 @@ export const carryHints = (
   switch (command?.kind) {
     case "makeLocalCopy": {
       // the copy is a folder move: the workflows in it keep their positions and tabs (F-506)
-      const move = state ? localCopyMove(state, command) : null;
-      return move ? { moves: [move] } : {};
+      try {
+        return state ? { moves: [localCopyTarget(state, command)] } : {};
+      } catch {
+        return {};
+      }
     }
     case "renameDeclaration":
       return {

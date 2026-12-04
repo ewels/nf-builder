@@ -46,7 +46,11 @@ export interface FileTreeRow {
   readonly size?: number;
 }
 
-export type AddConflictReason = "managed" | "folder" | "under-file";
+export type AddConflictReason =
+  | "managed"
+  | "registry"
+  | "folder"
+  | "under-file";
 
 export interface AddConflict {
   /** The target path that was skipped. */
@@ -54,6 +58,8 @@ export interface AddConflict {
   readonly reason: AddConflictReason;
   /** For `under-file`: the file that stands where a folder is needed. */
   readonly ancestor?: string;
+  /** For `registry`: the module whose folder the target lies in. */
+  readonly module?: string;
 }
 
 export interface AddPlan {

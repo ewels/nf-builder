@@ -33,6 +33,7 @@ export function RegistryDetailsView({
   status,
   readOnly,
   onLocalCopy,
+  copyBlock = null,
 }: {
   /** The reference, such as `nf-core/fastqc`. */
   readonly module: string;
@@ -41,6 +42,8 @@ export function RegistryDetailsView({
   readonly readOnly: boolean;
   /** Left out for a module nested in another, which can't be copied alone. */
   readonly onLocalCopy?: () => void;
+  /** Why Make local copy is unavailable (the engine says: another registry module includes this one). */
+  readonly copyBlock?: string | null;
 }): JSX.Element {
   const ready = status !== "loading" && status !== null ? status : null;
   const note = ready === null ? null : snapshotNote(ready);
@@ -72,13 +75,20 @@ export function RegistryDetailsView({
           View on the registry
         </a>
       </p>
+      {readOnly || onLocalCopy === undefined || copyBlock === null ? null : (
+        <p className="details-note">{copyBlock}</p>
+      )}
       {readOnly || onLocalCopy === undefined ? null : (
         <button
           type="button"
           className="details-action"
           data-action="make-local-copy"
-          title={`Copy ${module} into modules/local/ so it can be edited`}
-          onClick={onLocalCopy}
+          disabled={copyBlock !== null}
+          title={
+            copyBlock ??
+            `Copy ${module} into modules/local/ so it can be edited`
+          }
+          onClick={copyBlock === null ? onLocalCopy : undefined}
         >
           Make local copy
         </button>

@@ -53,6 +53,7 @@ const info = (over: Partial<RegistryModuleInfo> = {}): RegistryModuleInfo => ({
   recorded: EXPECTED,
   current: EXPECTED,
   nestedIn: null,
+  copyBlock: null,
   ...over,
 });
 const fastqc = "modules/nf-core/fastqc";
@@ -116,5 +117,14 @@ describe("F-506 web registry status", () => {
     expect([
       ...(await two.status.statuses([fastqc], { details: true })).keys(),
     ]).toEqual([fastqc]);
+  });
+
+  it("F-506 UX-32: a required module (nested in another) gets no update claim, whatever its checksum", async () => {
+    const { status } = setup([
+      info({ recorded: "old", current: "old", nestedIn: "modules/nf-core/x" }),
+    ]);
+    expect(
+      (await status.statuses([fastqc], { details: true })).get(fastqc),
+    ).toMatchObject({ version: null, update: null });
   });
 });
