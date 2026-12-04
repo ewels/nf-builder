@@ -437,3 +437,16 @@ Stopped at the end of Phase 2, as the maintainer asked. There are no open PRs an
 
 ### F-506 — plan deleted (merged with its PR, ADR 0091)
 - Every recommendation in section 6 accepted; the upstream link was verified live; the Update action is F-507.
+
+## Paused on 2026-12-04 (session 5, Phase 3 done)
+
+Stopped at the end of Phase 3, as the maintainer asked. There are no open PRs and no worktrees, and `main` is clean. 73 of 85 features pass.
+
+- **Merged:** F-406 (#89, ADR 0087), F-504 (#92, ADR 0088), F-407 (#90, ADR 0089), F-506 (#95, ADR 0091); fixes #91 (DOMPurify, F-305 e2e race) and #94 (canvas fit hang); #93 CI sharding (ADR 0090).
+- **Next:** Phase 4 (M6: F-602, F-603, F-604, F-606, F-607), then Phase 5 (the design handover and implementation), then Phase 6 (M7: F-701, F-702, F-704, F-705). F-507 (Update a registry module, split from F-506) is open in M5 and can run alongside M6.
+- **Next free numbers:** ADR 0092; upstream bug 39 (none found this session).
+- **Process notes:**
+  - CI now takes about 5 minutes (ADR 0090). Check names gain "shard i/4"; the oracle and corpus reports are four artefacts each; `playwright-chromium` is still one merged artefact for visual baselines.
+  - Watch every check run on the PR head with a background loop on `gh api repos/ewels/nf-builder/commits/<sha>/check-runs`; merge with `PUT pulls/<n>/merge` and the head `sha`.
+  - When a later branch conflicts only in `docs/adr/README.md` or `progress.md`, merge `main` in and keep both sides (ADR rows sorted; main's progress first, then the branch's entry). For `features.json` notes, the Scope guard needs the branch's text appended after main's, not interleaved.
+  - Builders can resume after review with SendMessage, keeping their context; that was faster than new builders for review fixes and merge conflicts.

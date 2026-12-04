@@ -1129,3 +1129,13 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - State: both steps pass. `pnpm check`; `pnpm test:corpus`; `pnpm oracle` on `f506-local-copy`, `f506-local-copy-subworkflow` (lint and run clean; the first's run expects the F-504 tuple-arity error); `pnpm test:e2e -- --grep "F-506|F-504|F-206|F-210|F-313|F-703|F-407"`; `pnpm smoke` 15 s; `pnpm check:budget` 155 kB.
 - Review fixes: the ADR claimed an Add files guard that didn't exist (now built); Make local copy blocked by a registry includer; nested requires claimed updates; one outermost-folder helper and one cache.
 - Blockers: none.
+
+## 2026-12-04 · Session 5: Phase 3 done · Claude (autonomous)
+- Merged: F-406 (#89, ADR 0087), F-504 (#92, ADR 0088), F-407 (#90, ADR 0089), F-506 (#95, ADR 0091), plus #91 (DOMPurify 3.5.1 for GHSA-hrxw-jjj6-2g2j, and a fix for a race in the F-305 popup e2e), #93 (CI sharding, ADR 0090) and #94 (the canvas could stay "loading" when a later render cancelled React Flow's queued fit; seen as a Firefox F-207 smoke failure).
+- Decisions:
+  - [ADR 0090](../adr/0090-shard-slow-ci-jobs.md): Chromium e2e, corpus parse and the oracle each run in 4 shards (`--shard i/n`); corpus-lint cached by its inputs. A PR's CI went from about 15 to about 5 minutes.
+  - `pnpm.overrides` lifts Monaco's pinned `dompurify` to 3.5.1; remove it when Monaco ships 3.5.0 or later.
+  - F-504: a researcher reproduced Nextflow's `.module-info` checksum, so it is written on insert and install exclusions apply (ADR 0088).
+  - F-506: the Update action is split into F-507 (`scope-change`, ADR 0091).
+- State: 73 of 85 features pass. Left: F-507 (M5), M6 (F-602, F-603, F-604, F-606, F-607), M7 (F-701, F-702, F-704, F-705); M8 (F-211, F-402) deferred (ADR 0030).
+- Blockers: none. A stray `/scratch.html` left by a researcher at the filesystem root of this cloud container could not be removed by the agent (safety check); it is outside the repository.
