@@ -1,5 +1,5 @@
 {
-  "$comment": "F-607: every generated metro map the oracle checks with nf-metro (pnpm oracle --nf-metro <path>): `nf-metro validate --with-layout --strict`, and `nf-metro render` must equal the committed .svg (pnpm oracle --nf-metro <path> --write-metro rewrites them). The .mmd files are written by the engine tests (vitest -u). blank has no stations, which nf-metro refuses (ADR 0097).",
+  "$comment": "F-607: every generated metro map the oracle checks with nf-metro (pnpm oracle --nf-metro <path>): `nf-metro validate --with-layout --strict`, and `nf-metro render` must equal the committed .svg (pnpm oracle --nf-metro <path> --write-metro rewrites them). The .mmd files under templates/ and cases/ are written by the engine tests (vitest -u); the ones under upstream/ are vendored from nf-metro, not written by vitest -u (see upstream/README.md), and rnaseq runs validate without --strict because its layout warns. blank has no stations, which nf-metro refuses (ADR 0097).",
   "fixtures": [
     {
       "id": "blank",

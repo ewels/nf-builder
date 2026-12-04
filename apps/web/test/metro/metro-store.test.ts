@@ -12,7 +12,12 @@ const marked = (mmd: string) =>
 
 function setup(
   files: Record<string, string | null>,
-  over: { readOnly?: boolean; hidden?: boolean; stations?: number } = {},
+  over: {
+    readOnly?: boolean;
+    hidden?: boolean;
+    stations?: number;
+    refuse?: { code: string; message: string };
+  } = {},
 ) {
   const timers: (() => void)[] = [];
   const written: { mmd: string; svg: string }[] = [];
@@ -22,6 +27,7 @@ function setup(
   const store = createMetroStore({
     read: async (path) => files[path] ?? null,
     write: async (w) => {
+      if (over.refuse) return over.refuse;
       written.push(w);
       files[SVG] = marked(w.mmd);
       return null;
@@ -124,5 +130,24 @@ describe("F-607 metro store", () => {
     expect(s.store.getState().status).toBe("idle");
     expect(s.renderers).toHaveBeenCalledTimes(1);
     expect(s.disposed).not.toHaveBeenCalled();
+  });
+
+  it("F-607 FI-54: a marked .mmd with a foreign SVG is never drawn, says so, and a refusing write renders at most once and leaves no timers", async () => {
+    const s = setup({ [MMD]: MAP, [SVG]: "<svg>mine</svg>" });
+    await s.store.getState().check();
+    await s.fire();
+    expect(s.render).not.toHaveBeenCalled();
+    expect(s.timers).toEqual([]);
+    expect(s.store.getState().foreignSvg).toBe(true);
+    // a refusal that isn't "stale" doesn't look again
+    const r = setup(
+      { [MMD]: MAP },
+      { refuse: { code: "invalid", message: "no" } },
+    );
+    await r.store.getState().check();
+    await r.fire();
+    await r.fire();
+    expect(r.render.mock.calls.length).toBeLessThanOrEqual(1);
+    expect(r.timers).toEqual([]);
   });
 });

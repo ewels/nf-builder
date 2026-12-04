@@ -89,7 +89,7 @@ Never edit these. Regenerate them.
 - `packages/lang-*/templates.json`: `pnpm gen:templates <version>` from the hand-edited `packages/lang-*/templates/` trees
 - `packages/lang-*/test/printer/formatted*/**`: `pnpm oracle --write-format`
 - `packages/engine/test/metro/**/*.svg`: `pnpm oracle --nf-metro <path> --write-metro`
-- `packages/engine/test/metro/**/*.mmd`: `pnpm vitest run packages/engine/test/metro -u`, after an intended generator change
+- `packages/engine/test/metro/{templates,cases}/*.mmd`: `pnpm vitest run packages/engine/test/metro -u`, after an intended generator change (the `upstream/*.mmd` maps are vendored from nf-metro; see that folder's README)
 - the registry snapshot (branch `registry-snapshot`, served at `/registry/`): workflow `Registry snapshot`; never commit it
 - `.claude/skills/*/**` (vendored Nextflow skills): `.claude/skills/sync.sh`
 

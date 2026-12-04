@@ -33,6 +33,7 @@ const MAP = "graph LR\n    a[A]\n";
 const show = async (
   files: Record<string, string | null>,
   state: {
+    foreignSvg?: boolean;
     status?: "idle" | "loading" | "rendering" | "error";
     message?: string | null;
   } = {},
@@ -48,6 +49,7 @@ const show = async (
                 svg: files["docs/images/metro_map.svg"] ?? null,
               }
         }
+        foreignSvg={state.foreignSvg ?? false}
         stations={files["assets/metro_map.mmd"] === MAP ? 1 : 0}
         status={state.status ?? "idle"}
         message={state.message ?? null}
@@ -99,5 +101,12 @@ describe("F-607 metro map view", () => {
     );
     await show({});
     expect(host.textContent).toBe("");
+  });
+
+  it("F-607 FI-55: a foreign SVG is not replaced, and the pane says so", async () => {
+    await show({ "assets/metro_map.mmd": MAP }, { foreignSvg: true });
+    expect(host.textContent).toContain(
+      "docs/images/metro_map.svg wasn't made by nf-builder, so it isn't replaced.",
+    );
   });
 });

@@ -7,12 +7,14 @@ import { type MetroFiles, useMetro } from "./metro-store";
 export function MetroMapView({
   files: givenFiles,
   stations: givenStations,
+  foreignSvg: givenForeign,
   status: given,
   message: givenMessage,
 }: {
   /** Test seams: the files, the station count and the drawing state; default: the metro store's. */
   readonly files?: MetroFiles | null;
   readonly stations?: number;
+  readonly foreignSvg?: boolean;
   readonly status?: "idle" | "loading" | "rendering" | "error";
   readonly message?: string | null;
 }): JSX.Element | null {
@@ -22,6 +24,8 @@ export function MetroMapView({
   const storedMessage = useMetro((s) => s.message);
   const files = givenFiles === undefined ? storedFiles : givenFiles;
   const stations = givenStations ?? storedStations;
+  const storedForeign = useMetro((s) => s.foreignSvg);
+  const foreign = givenForeign ?? storedForeign;
   const status = given ?? stored;
   const message = givenMessage === undefined ? storedMessage : givenMessage;
   const [url, setUrl] = useState<string | null>(null);
@@ -57,6 +61,12 @@ export function MetroMapView({
           Add a process to the entry workflow to draw the metro map.
         </p>
       )}
+      {foreign ? (
+        <p className="details-note" role="status">
+          docs/images/metro_map.svg wasn't made by nf-builder, so it isn't
+          replaced.
+        </p>
+      ) : null}
       {busy ? (
         <p className="details-note" role="status">
           {message ?? "Drawing the metro map…"}
