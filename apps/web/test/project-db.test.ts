@@ -103,6 +103,49 @@ describe("F-202 project database", () => {
     db.close();
   });
 
+  it("F-406 ADR-0045: readAllProjects returns every project with its files, most recently opened first", async () => {
+    const db = await fresh().db;
+    await db.createProject(meta("a", { openedAt: 1 }), [
+      { path: "x.nf", text: "x" },
+    ]);
+    await db.createProject(meta("ab", { openedAt: 5 }), [
+      { path: "y.nf", text: "y" },
+      { path: "z/w.nf", text: "w" },
+    ]);
+    await db.createProject(meta("empty", { openedAt: 3 }), []);
+    const all = await db.readAllProjects();
+    expect(all.map((p) => p.project.id)).toEqual(["ab", "empty", "a"]);
+    expect(all[0]?.files.map((f) => f.path).sort()).toEqual(["y.nf", "z/w.nf"]);
+    expect(all[1]?.files).toEqual([]);
+    expect(all[2]?.files).toEqual([{ path: "x.nf", text: "x" }]);
+    db.close();
+  });
+
+  it("F-406: createProjects writes all or none (a duplicate id aborts every write)", async () => {
+    const db = await fresh().db;
+    await db.createProject(meta("a"), [{ path: "x.nf", text: "x" }]);
+    await db.createProjects([
+      { meta: meta("b"), files: [{ path: "b.nf", text: "b" }] },
+      { meta: meta("c"), files: [] },
+    ]);
+    expect((await db.listProjects()).map((p) => p.id).sort()).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+    await expect(
+      db.createProjects([
+        { meta: meta("d"), files: [{ path: "d.nf", text: "d" }] },
+        { meta: meta("a"), files: [{ path: "dup.nf", text: "dup" }] },
+      ]),
+    ).rejects.toThrow();
+    expect(await db.readProject("d")).toBeNull();
+    expect((await db.readProject("a"))?.files).toEqual([
+      { path: "x.nf", text: "x" },
+    ]);
+    db.close();
+  });
+
   it("F-202 IO-01: saveFiles writes puts and deletes across projects and bumps updatedAt, all or nothing", async () => {
     const db = await fresh().db;
     await db.createProject(meta("a"), [
