@@ -1107,3 +1107,11 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - State: step 1 passes. `pnpm check`; `pnpm test:e2e -- --grep "F-403|F-404|F-406|F-703"` (Chromium); `pnpm smoke` 19 s; `pnpm check:budget` 149.9 kB of 450 kB.
 - Review fixes: an oversized manifest staged as a project zip (now `damaged-backup`); limits in copy from `IMPORT_LIMITS`; doubled error text; a toast duplicating the report; small simplifications.
 - Blockers: none.
+
+## 2026-12-04 · F-407 binary files in projects · Claude (autonomous)
+- Did: IndexedDB schema v2 (file records hold `text` or `bytes`; v1 migrates in place after a check; an older build is told to reload; a blocked upgrade waits and says "Close other nf-builder tabs to finish updating."). The engine keeps binary files unparsed in the model (Files view, folder move and delete, undo); `readBytes` for export; text commands refuse them. Zip and GitHub imports keep binary files up to 10 MB each; export and backups (F-406) write them byte for byte. Binary rows show "Binary" and the size; opening one raises a notice, no tab. Adds to an open project (UX-16) still skip binaries.
+- Where the plan was adapted: `stageZip`/`selectFiles`/`summarise` take `{binaries: false}` for adds; `ImportedProject.skipped` removed; results reaching the page carry `binary: true`, never bytes; the over-limit label is neutral ("Larger than the size limits, too big to keep").
+- Decisions: [ADR 0089](../adr/0089-binary-files-in-projects.md) (amends ADRs 0043, 0045, 0053, 0057, 0059, 0062): schema v2 (a persisted format), exported zips and backups carry binaries, 10 MB per binary file, notice as a toast. Spec IO-12, IO-20, FI-32 amended. Tests that asserted binaries are skipped changed with the requirement (listed in PR #90).
+- State: all four steps pass. `pnpm check`; `pnpm test:corpus`; `pnpm test:e2e -- --grep "F-403|F-404|F-406|F-407|F-605|F-401|F-210|F-319"`; `pnpm smoke` 20 s; `pnpm check:budget` 148.8 kB.
+- Review fixes: `openPath` read the bytes to detect a binary file (now the file summary's flag, no bytes to the page); the blocked-upgrade message wasn't wired; a Markdown-link e2e check proved nothing; fixtures for impossible states.
+- Blockers: none.

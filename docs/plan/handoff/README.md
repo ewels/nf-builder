@@ -431,3 +431,6 @@ Stopped at the end of Phase 2, as the maintainer asked. There are no open PRs an
   - The corpus property test (`edit.corpus.ts`, CI job `corpus-parse`) needs every command kind accepted on each pinned pipeline. A new command kind that real pipelines rarely allow needs a harness prelude (as `migrateProcess` has). Run `pnpm test:corpus` before pushing one.
   - Deleting a merged branch through the API is refused by the proxy; GitHub deletes merged branches itself.
   - Builders share the scratchpad, so give each its own log directory.
+
+### F-407 — plan deleted (merged with its PR, ADR 0089)
+- Every open point in the planner's section 7 accepted (10 MB binary cap, blocked upgrade waits, toast notice, UX-16 adds keep skipping, bytes in the engine, exported-format change recorded).
