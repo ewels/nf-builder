@@ -31,20 +31,47 @@ jobs:
       - run: pnpm check
 
   e2e:
-    name: Playwright ${{ matrix.suite }} (${{ matrix.browser }})
+    name: Playwright ${{ matrix.suite }} (${{ matrix.label }})
     # Pinned: visual baselines are rendered here, so the image must not move with the default runner label (ADR 0021).
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
+        # Chromium runs every test, split into four shards that each cover a quarter of the test files; Firefox and WebKit
+        # run the @smoke tests unsharded. `smoke` marks the one leg that also runs `pnpm smoke` (F-004).
         include:
           - browser: chromium
             suite: all tests
+            label: chromium, shard 1/4
+            artifact: chromium-shard-1
+            shard: --shard=1/4
+            smoke: true
+          - browser: chromium
+            suite: all tests
+            label: chromium, shard 2/4
+            artifact: chromium-shard-2
+            shard: --shard=2/4
+          - browser: chromium
+            suite: all tests
+            label: chromium, shard 3/4
+            artifact: chromium-shard-3
+            shard: --shard=3/4
+          - browser: chromium
+            suite: all tests
+            label: chromium, shard 4/4
+            artifact: chromium-shard-4
+            shard: --shard=4/4
           - browser: firefox
             suite: smoke
+            label: firefox
+            artifact: firefox
+            shard: ""
           - browser: webkit
             suite: smoke
+            label: webkit
+            artifact: webkit
+            shard: ""
     env:
       # playwright.config.ts: Chromium runs every test; Firefox and WebKit run @smoke tests (QA-20).
       PW_BROWSERS: ${{ matrix.browser }}
@@ -59,17 +86,40 @@ jobs:
       - uses: ./.github/actions/corpus
         if: matrix.browser == 'chromium'
       - name: pnpm smoke (F-004, under 60 s)
-        if: matrix.browser == 'chromium'
+        if: matrix.smoke
         run: pnpm smoke
-      - run: pnpm test:e2e
+      - run: pnpm test:e2e -- ${{ matrix.shard }}
       - name: Upload the Playwright report and traces
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-${{ matrix.browser }}
+          name: playwright-${{ matrix.artifact }}
           path: |
             playwright-report/
             test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Humans download `playwright-chromium` for the -actual.png of a failed @visual test (AGENTS.md, ADR 0021): one artifact
+  # with every Chromium shard's results. Each shard's playwright-report/index.html has the same path, so the last one wins.
+  e2e-artifact:
+    name: Playwright chromium artifact
+    needs: e2e
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Download the Chromium shards' reports and traces
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: playwright-chromium-shard-*
+          merge-multiple: true
+          path: merged
+      - name: Upload playwright-chromium
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-chromium
+          path: merged/
           retention-days: 14
           if-no-files-found: ignore
 
@@ -169,9 +219,14 @@ jobs:
         run: pnpm corpus:fetch --check
 
   oracle:
-    name: Nextflow oracle (ADR 0019)
+    name: Nextflow oracle (ADR 0019, shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # pnpm oracle --shard i/n: every case, fixture, tree and printer tree runs in exactly one shard.
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -195,20 +250,25 @@ jobs:
           .cache/nf-docs-venv/bin/pip install --require-hashes --only-binary :all: --no-binary pygments-csv-lexer -r tools/oracle/nf-docs-requirements.txt
       - name: Nextflow version (LA-03)
         run: pnpm nextflow -- -version
-      - run: pnpm oracle --nf-docs "$PWD/.cache/nf-docs-venv/bin/nf-docs"
+      - run: pnpm oracle --shard ${{ matrix.shard }}/4 --nf-docs "$PWD/.cache/nf-docs-venv/bin/nf-docs"
       - name: Upload the oracle logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nextflow-oracle
+          name: nextflow-oracle-shard-${{ matrix.shard }}
           path: .cache/oracle/
           retention-days: 30
           if-no-files-found: ignore
 
   corpus-parse:
-    name: Corpus parse vs nextflow lint (F-006, ADR 0005)
+    name: Corpus parse vs nextflow lint (F-006, ADR 0005, shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Vitest splits the *.corpus.ts files between the shards; every file runs in exactly one of them.
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -226,13 +286,19 @@ jobs:
           key: nextflow-v1-${{ hashFiles('packages/lang-2610/upstream.json') }}
       - name: Nextflow version (LA-03)
         run: pnpm nextflow -- -version
+      # corpus:lint keeps a result per pin and Nextflow version and skips a target whose result is current, so restoring
+      # the last results only saves time: a changed pin, Nextflow version or lint script changes the key and lints again.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/corpus-lint
+          key: corpus-lint-v1-${{ hashFiles('tools/corpus/corpus.yaml', 'packages/lang-2610/upstream.json', 'tools/corpus/src/lint.ts', 'tools/corpus/src/CommentDump.java', 'tools/corpus/fixtures/**') }}
       - run: pnpm corpus:lint
-      - run: pnpm test:corpus
+      - run: pnpm test:corpus --shard=${{ matrix.shard }}/4
       - name: Upload the parse report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: parse-corpus-report
+          name: parse-corpus-report-shard-${{ matrix.shard }}
           path: .cache/reports/
           retention-days: 14
           if-no-files-found: ignore

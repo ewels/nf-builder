@@ -45,10 +45,11 @@ import {
 import { loadPin, type NextflowPin } from "./pin.ts";
 import { annotations, formatReport } from "./report.ts";
 import { runOracle } from "./run.ts";
+import { inShard, parseShard, type Shard } from "./shard.ts";
 import { loadTreeManifest, runTree, type TreeManifest } from "./trees.ts";
 
 export const USAGE =
-  "Usage: pnpm oracle [--case <id>]... [--manifest <file>] [--write-format] [--nf-docs <path>]";
+  "Usage: pnpm oracle [--case <id>]... [--manifest <file>] [--shard <i>/<n>] [--write-format] [--nf-docs <path>]";
 
 export type OracleDeps = {
   pin?: NextflowPin;
@@ -82,6 +83,7 @@ export function main(argv: readonly string[], deps: OracleDeps = {}): number {
     manifest?: string;
     "write-format"?: boolean;
     "nf-docs"?: string;
+    shard?: string;
   };
   try {
     values = parseArgs({
@@ -92,6 +94,7 @@ export function main(argv: readonly string[], deps: OracleDeps = {}): number {
         manifest: { type: "string" },
         "write-format": { type: "boolean" },
         "nf-docs": { type: "string" },
+        shard: { type: "string" },
       },
     }).values;
   } catch (error) {
@@ -100,6 +103,14 @@ export function main(argv: readonly string[], deps: OracleDeps = {}): number {
     return 2;
   }
 
+  let shard: Shard | undefined;
+  try {
+    if (values.shard !== undefined) shard = parseShard(values.shard);
+  } catch (error) {
+    write(`oracle: ${(error as Error).message}`);
+    write(USAGE);
+    return 2;
+  }
   const writeFormat = values["write-format"] === true;
   const fixturesFile =
     values.case !== undefined
@@ -153,6 +164,24 @@ export function main(argv: readonly string[], deps: OracleDeps = {}): number {
       ...manifest,
       cases: manifest.cases.filter((c) => wanted.includes(c.id)),
     };
+  }
+
+  if (shard !== undefined) {
+    // Each list is split by position: the cases, the fixtures, the tree manifests and the printer trees.
+    manifest = { ...manifest, cases: inShard(manifest.cases, shard) };
+    if (fixtures !== undefined)
+      fixtures = { ...fixtures, fixtures: inShard(fixtures.fixtures, shard) };
+    trees = inShard(trees, shard);
+    if (formatManifest !== undefined) {
+      const names = new Set(
+        inShard(formatManifest.trees, shard).map((t) => t.name),
+      );
+      formatManifest = {
+        ...formatManifest,
+        trees: formatManifest.trees.filter((t) => names.has(t.name)),
+        files: formatManifest.files.filter((f) => names.has(f.tree)),
+      };
+    }
   }
 
   let exec: Exec;
