@@ -9,8 +9,10 @@ import {
 } from "@nf-builder/engine";
 import { canvasStore } from "../canvas/canvas-store";
 import { flashPlugin } from "../canvas/plugin-strip";
+import { activeViewport } from "../canvas/viewport";
 import { filesStore } from "../files/files-store";
 import { pluginStore } from "../registry/plugin-store";
+import { registryNameOf } from "../registry/registry-insert";
 import { REGISTRY_PLUGIN_KEY } from "../registry/registry-lists";
 import { registryStore } from "../registry/registry-store";
 import { toast } from "../ui/toast-store";
@@ -63,6 +65,31 @@ export async function addRegistryPlugin(id: string): Promise<void> {
   });
 }
 
+/**
+ * Inserts a registry module into the active workflow tab with its node centred at `at` (the viewport centre when
+ * absent), and says what happened (F-504, IO-32, UX-15, QA-11).
+ */
+export async function insertRegistryModule(
+  name: string,
+  at?: Point | null,
+): Promise<void> {
+  const state = canvasStore.getState();
+  const tab = state.activeTab ?? "";
+  const centre =
+    at === undefined ? (activeViewport(tab)?.centre() ?? null) : at;
+  const outcome = await state.insertFromRegistry({
+    module: name,
+    tab,
+    at: centre,
+  });
+  if (outcome.ok && outcome.path !== null)
+    filesStore.getState().reveal(outcome.path);
+  say(
+    outcome.ok ? outcome.summary : outcome.message,
+    outcome.ok ? "success" : "error",
+  );
+}
+
 /** Inserts the operator `item` into the edge `edge` of the active tab, the chain it makes centred at `at`, and says what happened (F-308). */
 async function insertInto(
   item: AddedItem,
@@ -104,6 +131,11 @@ export async function paletteAdd(
 ): Promise<void> {
   if (item.key.startsWith(REGISTRY_PLUGIN_KEY)) {
     await addRegistryPlugin(item.key.slice(REGISTRY_PLUGIN_KEY.length));
+    return;
+  }
+  const module = registryNameOf(item.key);
+  if (module !== null) {
+    await insertRegistryModule(module, at);
     return;
   }
   const action = paletteAction(item);

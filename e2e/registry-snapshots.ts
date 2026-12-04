@@ -38,3 +38,9 @@ export const registryRegion = (scope: Page | FrameLocator): Locator =>
 /** A registry row, by its full name (the visible label is the short one). */
 export const moduleRow = (scope: Page | FrameLocator, name: string): Locator =>
   registryRegion(scope).locator(`[data-name="${name}"]`);
+
+/** The button inside a registry module row (F-504): focusable, draggable, Enter inserts. */
+export const moduleButton = (
+  scope: Page | FrameLocator,
+  name: string,
+): Locator => moduleRow(scope, name).getByRole("button");

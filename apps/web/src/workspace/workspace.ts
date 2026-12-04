@@ -269,6 +269,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     portDropPlan: (request) => engine.portDropPlan(request),
     freshName: (request) => engine.freshName(request),
     paletteAddPlan: (request) => engine.paletteAddPlan(request),
+    registryInsertPlan: (request) => engine.registryInsertPlan(request),
     includeCandidates: (request) => engine.includeCandidates(request),
     calleeWorkflow: (request) => engine.calleeWorkflow(request),
     callPath: (ref) => engine.callPath(ref),

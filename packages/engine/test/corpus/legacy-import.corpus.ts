@@ -105,7 +105,9 @@ describe("F-405 imported legacy pipelines", () => {
         p.nodes.flatMap((n) => {
           const m =
             n.kind === "call"
-              ? /^modules\/(nf-core\/.+)\/[^/]+$/.exec(n.callee.path ?? "")
+              ? /^(?:modules|subworkflows)\/(nf-core\/.+)\/[^/]+$/.exec(
+                  n.callee.path ?? "",
+                )
               : null;
           return m?.[1] ? [m[1]] : [];
         }),

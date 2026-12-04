@@ -1,4 +1,8 @@
-import type { SnapshotPlugin } from "@nf-builder/lang-core";
+import type {
+  SnapshotModulePorts,
+  SnapshotPlugin,
+  SnapshotPort,
+} from "@nf-builder/lang-core";
 import type { RegistryIndex, RegistryModule } from "./types.ts";
 
 export interface ModuleGroup {
@@ -91,4 +95,32 @@ export function moduleMarks(m: RegistryModule): {
   typed: boolean;
 } {
   return { kind: m.kind, typed: m.typed === true && m.version !== null };
+}
+
+/** The text before the last ":" ("reads:file" is "reads"; "eval" ports show their type). */
+function portLabel(port: string): string {
+  const i = port.lastIndexOf(":");
+  if (i < 0) return port;
+  const type = port.slice(i + 1);
+  return type === "eval" ? "eval" : port.slice(0, i);
+}
+
+const portText = (port: SnapshotPort): string =>
+  typeof port === "string"
+    ? portLabel(port)
+    : `(${port.map(portLabel).join(", ")})`;
+
+/** "Inputs: (meta, reads). Outputs: html (meta, *.html), ...": what meta.yml says, read before the module is inserted (LA-23). */
+export function portsSummary(ports: SnapshotModulePorts | null): string {
+  if (!ports) return "Ports unknown until inserted.";
+  const list = (items: readonly string[]) =>
+    items.length === 0 ? "none" : items.join(", ");
+  const outputs = ports.outputs.map((o) => {
+    const label =
+      o.name ?? (typeof o.port === "string" ? portLabel(o.port) : "");
+    return typeof o.port === "string"
+      ? label
+      : `${label} ${portText(o.port)}`.trim();
+  });
+  return `Inputs: ${list(ports.inputs.map(portText))}. Outputs: ${list(outputs)}.`;
 }

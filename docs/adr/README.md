@@ -91,4 +91,5 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0085](0085-record-function-include-configure.md) | Configure records, functions and includes, add `UpdateInclude`, and open them from the file details Declarations list | Accepted (agent) |
 | [0086](0086-migrate-to-typed.md) | Migrate a legacy process to typed as one command, with a narrow availability rule | Accepted (agent) |
 | [0087](0087-backup-all-projects.md) | Back up every project to one zip with a versioned manifest, and restore it through Import as new projects | Accepted (agent) |
+| [0088](0088-insert-registry-module.md) | Insert a registry module as Nextflow installs it, with `.module-info`, and treat registry subworkflows as registry folders | Accepted (agent) |
 | [0090](0090-shard-slow-ci-jobs.md) | Shard the slow CI jobs across runners without dropping any check | Accepted (agent) |

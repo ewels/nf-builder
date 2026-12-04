@@ -267,6 +267,18 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     { kind: "migrateProcess", path: "main.nf", name: "P", types: [] },
     "Migrate P to typed",
   ],
+  // F-504
+  insertRegistryModule: [
+    {
+      kind: "insertRegistryModule",
+      caller: "main.nf",
+      module: "nf-core/fastqc",
+      component: "FASTQC",
+      alias: null,
+      bundle: null,
+    },
+    "Insert module nf-core/fastqc",
+  ],
 };
 
 const context = (

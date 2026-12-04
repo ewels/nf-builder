@@ -4,13 +4,24 @@ import {
   type RegistryMatches,
 } from "@nf-builder/sources";
 import { type JSX, useEffect, useMemo, useState } from "react";
-import { addRegistryPlugin } from "../palette/use-palette-add";
+import {
+  addRegistryPlugin,
+  insertRegistryModule,
+} from "../palette/use-palette-add";
 import { useReadOnly } from "../read-only/read-only-store";
 import { RefreshIcon } from "../shell/icons";
 import { formatAge, formatBuildTime, sourceName } from "./age";
 import { usePlugins } from "./plugin-store";
-import { RegistryModules, RegistryPlugins } from "./registry-lists";
-import { type RegistryState, useRegistry } from "./registry-store";
+import {
+  type PortsLoader,
+  RegistryModules,
+  RegistryPlugins,
+} from "./registry-lists";
+import {
+  type RegistryState,
+  registryStore,
+  useRegistry,
+} from "./registry-store";
 
 const SOURCE_ID = "registry-source";
 
@@ -35,6 +46,9 @@ interface RegistrySectionViewProps {
   readonly declared?: ReadonlySet<string>;
   readonly readOnly?: boolean;
   readonly onAddPlugin?: (id: string) => void;
+  /** Inserts a module (F-504); its ports come from `loadPorts` (LA-23). */
+  readonly onInsertModule?: (name: string) => void;
+  readonly loadPorts?: PortsLoader;
 }
 
 const NO_PLUGINS: ReadonlySet<string> = new Set();
@@ -49,6 +63,8 @@ export function RegistrySectionView({
   declared = NO_PLUGINS,
   readOnly = false,
   onAddPlugin = () => undefined,
+  onInsertModule,
+  loadPorts,
 }: RegistrySectionViewProps): JSX.Element {
   const searching = query.trim() !== "";
   const groups = useMemo(
@@ -114,6 +130,8 @@ export function RegistrySectionView({
                 <RegistryModules
                   groups={groups}
                   total={matches.modules.length}
+                  onInsert={onInsertModule}
+                  loadPorts={loadPorts}
                 />
               ) : null}
               {matches.plugins.length > 0 ? (
@@ -178,6 +196,8 @@ export function RegistrySection({
       declared={declared}
       readOnly={readOnly}
       onAddPlugin={(id) => void addRegistryPlugin(id)}
+      onInsertModule={(name) => void insertRegistryModule(name)}
+      loadPorts={(name) => registryStore.getState().client().ports(name)}
     />
   );
 }

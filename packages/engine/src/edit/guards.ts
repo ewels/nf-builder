@@ -132,16 +132,19 @@ function newProblems(
 
 /**
  * Checks the new text of every changed file; throws `EditRefusal` for a script that would newly mix typed and legacy
- * definitions (LA-13), or a file with a problem it didn't have (AR-24). Problems a file already had don't count, so a
+ * definitions (LA-13), or a file with a problem it didn't have (AR-24). `vendored` paths (a registry bundle's files, F-504) are exempt from both. Problems a file already had don't count, so a
  * partly broken file stays editable (ADR 0004). Plain files and deletions pass.
  */
 export function checkResult(
   before: (path: string) => SourceFile | undefined,
   after: readonly FileText[],
   parser: SourceParser,
+  vendored: ReadonlySet<string> = new Set(),
 ): void {
   const parsed = after.flatMap((f) =>
-    f.text === null ? [] : [createSourceFile(f.path, f.text, parser)],
+    f.text === null || vendored.has(f.path)
+      ? []
+      : [createSourceFile(f.path, f.text, parser)],
   );
   for (const file of parsed) {
     if (file.language !== "nextflow") continue;

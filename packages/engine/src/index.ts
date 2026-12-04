@@ -174,6 +174,10 @@ export {
   type PortDropRequest,
   portDropPlan,
 } from "./edit/port-drop";
+export type {
+  RegistryInsertPlanBody,
+  RegistryInsertRequest,
+} from "./edit/registry-insert-plan";
 export { planAdd } from "./files/add";
 export {
   ancestorsOf,
@@ -340,6 +344,7 @@ export type {
   ProjectionResult,
   ProjectSummary,
   RegistryFolder,
+  RegistryInsertPlanResult,
   Undone,
 } from "./service/types";
 export {

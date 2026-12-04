@@ -28,6 +28,10 @@ import type { DraftLints } from "../diagnostics/draft";
 import type { ConnectionTarget } from "../edit/connection-targets";
 import type { FreshNameRequest } from "../edit/fresh-name";
 import type { PortDropPlan, PortDropRequest } from "../edit/port-drop";
+import type {
+  RegistryInsertPlanBody,
+  RegistryInsertRequest,
+} from "../edit/registry-insert-plan";
 import type { ProjectFiles, RegistryFolder } from "../files/types";
 import type { MigrationInput } from "../form/migrate";
 import type { HistoryStatus } from "../history/history";
@@ -134,6 +138,11 @@ export interface FreshName {
 
 /** The plan for adding a palette item to a workflow tab, at `revision` (F-314, UX-15). */
 export interface PaletteAddPlanResult extends PaletteAddPlan {
+  readonly revision: number;
+}
+
+/** The plan for inserting a registry module, at `revision` (F-504, IO-32, ADR 0088). */
+export interface RegistryInsertPlanResult extends RegistryInsertPlanBody {
   readonly revision: number;
 }
 
@@ -464,6 +473,14 @@ export interface EngineApi {
   paletteAddPlan(
     request: PaletteAddRequest,
   ): Promise<PaletteAddPlanResult | EngineRefusal>;
+  /**
+   * Plans inserting a registry module into a workflow tab (F-504, IO-32, F-111, ADR 0088; amends ADR 0043's API list): the
+   * folder the include rules look in, whether it is already there, the name the call gets, and the commands, whose first
+   * needs the bundle when `needsBundle`. It changes nothing.
+   */
+  registryInsertPlan(
+    request: RegistryInsertRequest,
+  ): Promise<RegistryInsertPlanResult | EngineRefusal>;
   /** What the Include or Include pipeline dialog lists for `caller`, or a refusal saying why there is nothing (F-314). */
   includeCandidates(
     request: IncludeCandidatesRequest,
