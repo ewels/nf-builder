@@ -10,6 +10,7 @@ import { closeProjectDialog, startProjects } from "./project/project-store";
 import { readOnlyStore } from "./read-only/read-only-store";
 import { registryStore } from "./registry/registry-store";
 import { toast } from "./ui/toast-store";
+import "./tokens.css";
 import "./styles.css";
 
 const root = document.getElementById("root");

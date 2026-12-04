@@ -1,44 +1,3 @@
-:root {
-  --color-text: #1d2433;
-  --color-muted: #566074;
-  --color-surface: #ffffff;
-  --color-surface-muted: #f4f6fa;
-  --color-border: #d0d5dd;
-  --color-header: #1e2430;
-  --color-header-text: #f4f6fa;
-  --color-header-disabled: #b4bccb;
-  --color-accent: #2f5fd0;
-  --color-ok: #1d7a46;
-  --tone-green-fg: #14532d;
-  --tone-green-bg: #d6f0e0;
-  --tone-blue-fg: #1e3a8a;
-  --tone-blue-bg: #dbe6fb;
-  --tone-amber-fg: #78350f;
-  --tone-amber-bg: #fbe8c4;
-  --tone-purple-fg: #4c1d95;
-  --tone-purple-bg: #e8dcfa;
-  --tone-pink-fg: #831843;
-  --tone-pink-bg: #fadbe8;
-  --tone-grey-fg: #374151;
-  --tone-grey-bg: #e5e7eb;
-  --tone-red-fg: #9b1c1c;
-  --tone-red-bg: #fbe0e0;
-  --color-error: #9b1c1c;
-  --color-warning: #8a5300; /* 5.85:1 on the details column's --color-surface-muted (QA-13) */
-  --color-suggestion: #1f5f8b; /* 6.33:1 on the details column's --color-surface-muted (QA-13) */
-  --radius-1: 6px;
-  --shadow-1: 0 2px 8px rgb(0 0 0 / 20%);
-  --motion-fast: 150ms;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --header-height: 48px;
-  --status-height: 28px;
-  --tabs-height: 36px;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-}
 
 *,
 *::before,
@@ -164,6 +123,7 @@ html.is-resizing body * {
   padding: 0 var(--space-4);
   background: var(--color-header);
   color: var(--color-header-text);
+  border-bottom: 1px solid var(--border);
 }
 
 .app-name {
