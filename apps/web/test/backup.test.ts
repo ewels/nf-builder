@@ -3,6 +3,7 @@ import {
   createEngineService,
   installedPackVersions,
   LAYOUT_PATH,
+  type ProjectFile,
 } from "@nf-builder/engine";
 import { zipBackup } from "@nf-builder/sources/export";
 import { IMPORT_LIMITS } from "@nf-builder/sources/import";
@@ -44,11 +45,7 @@ function setup(options: { failSaves?: boolean; factory?: IDBFactory } = {}) {
 }
 type Setup = ReturnType<typeof setup>;
 
-const create = async (
-  s: Setup,
-  name: string,
-  files: { path: string; text: string }[],
-) => {
+const create = async (s: Setup, name: string, files: ProjectFile[]) => {
   await s.watching;
   return s.workspace.createProject({ name, languageVersion: version, files });
 };
@@ -127,6 +124,31 @@ describe("F-406 workspace backup", () => {
     expect(await snapshot(s)).toEqual(before);
     for (const p of await s.db().listProjects())
       expect(beforeIds.has(p.id)).toBe(false);
+  });
+
+  it("F-406 F-407 IO-04: a backup round-trips a png byte for byte", async () => {
+    const s = setup();
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 255, 254, 1]);
+    await create(s, "Pics", [
+      { path: "main.nf", text: MAIN },
+      { path: "assets/logo.png", bytes: png },
+    ]);
+    const before = await snapshot(s);
+    const result = await exportAll(s);
+    // the backup counts the png in its files, and the stats count its bytes
+    expect(result.files).toBe(3);
+    expect((await s.workspace.backupStats()).bytes).toBe(
+      MAIN.length + png.length,
+    );
+    for (const m of await s.db().listProjects())
+      await s.workspace.deleteProject(m.id);
+    const staged = await stage(s, result.bytes);
+    expect(staged.backup?.projects[0]).toMatchObject({ files: 2 });
+    await s.workspace.restoreBackup(staged.id);
+    expect(await snapshot(s)).toEqual(before);
+    expect(
+      (await s.db().readAllProjects())[0]?.files.find((f) => f.bytes)?.bytes,
+    ).toEqual(png);
   });
 
   it("F-406 IO-01: exportAll includes an edit still waiting for autosave", async () => {

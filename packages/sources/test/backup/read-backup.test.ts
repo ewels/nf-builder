@@ -94,7 +94,52 @@ describe("readBackup", () => {
     expect(b.projects[0]?.skipped).toEqual([]);
   });
 
-  it("F-406 IO-12: binary and over-1-MB files are skipped and listed under their project", () => {
+  it("F-406 F-407 IO-04: a backup round-trips a png byte for byte", () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 255, 254, 1]);
+    const b = backupOf(
+      zipBackup(
+        [
+          {
+            meta: meta("P"),
+            files: [
+              { path: "main.nf", text: "x" },
+              { path: "assets/logo.png", bytes: png },
+            ],
+          },
+        ],
+        { now: NOW },
+      ).bytes,
+    );
+    expect(b.projects[0]?.files).toEqual([
+      { path: "assets/logo.png", bytes: png },
+      { path: "main.nf", text: "x" },
+    ]);
+    expect(b.projects[0]?.skipped).toEqual([]);
+  });
+
+  it("F-406 F-407 IO-12: a binary file over the 10 MB cap is skipped and listed under its project", () => {
+    const b = backupOf(
+      zipBackup(
+        [
+          {
+            meta: meta("P"),
+            files: [
+              {
+                path: "huge.png",
+                bytes: new Uint8Array(IMPORT_LIMITS.maxBinaryFileBytes + 1),
+              },
+            ],
+          },
+        ],
+        { now: NOW },
+      ).bytes,
+    );
+    expect(b.projects[0]?.skipped.map((g) => [g.reason, g.paths])).toEqual([
+      ["binary-too-large", ["huge.png"]],
+    ]);
+  });
+
+  it("F-406 IO-12 ADR-0089: over-1-MB text is skipped and listed under its project, and binary files are kept", () => {
     const b = backupOf(
       zipBackup(
         [
@@ -113,10 +158,12 @@ describe("readBackup", () => {
         { now: NOW },
       ).bytes,
     );
-    expect(b.projects[0]?.files).toEqual([{ path: "ok.nf", text: "x" }]);
+    expect(b.projects[0]?.files).toEqual([
+      { path: "bin.dat", bytes: new TextEncoder().encode("a\u0000b") },
+      { path: "ok.nf", text: "x" },
+    ]);
     expect(b.projects[0]?.skipped.map((g) => [g.reason, g.paths])).toEqual([
       ["too-large", ["big.txt"]],
-      ["binary", ["bin.dat"]],
     ]);
   });
 

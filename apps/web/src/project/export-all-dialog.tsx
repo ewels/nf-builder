@@ -74,7 +74,10 @@ export function ExportAllDialog({
         </p>
       ) : null}
       {imported ? (
-        <p>Files skipped when projects were imported aren't in the backup.</p>
+        <p>
+          Files skipped when projects were imported (larger than the limits, for
+          example) aren't in the backup.
+        </p>
       ) : null}
       {(modal.error ?? loadError) ? (
         <p className="dialog-error" role="alert">

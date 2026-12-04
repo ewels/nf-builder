@@ -105,7 +105,7 @@ describe("F-406 export all dialog", () => {
     expect(host.textContent).not.toContain("aren't in the backup");
     await show(stats({ projects: 1 }), { imported: true });
     expect(host.textContent).toContain(
-      "Files skipped when projects were imported aren't in the backup.",
+      "Files skipped when projects were imported (larger than the limits, for example) aren't in the backup.",
     );
   });
 });

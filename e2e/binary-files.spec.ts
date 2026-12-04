@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { clearStorage, exportAll, restoreBackup } from "./backup.ts";
 import { PNG_BYTES, seedV1Database, tryOpenAt, zipWithPng } from "./binary.ts";
 import { exportZip, stripFolder } from "./export.ts";
 import { expandPath, showFiles, treeRow } from "./files.ts";
@@ -137,4 +138,28 @@ test("F-407 step 4 FI-32 IO-12: a png imported from GitHub is listed, and Files 
   expect(await openPathInUi(page, "assets/logo.png")).toBe("binary");
   await expect(page.getByRole("tab", { name: "logo.png" })).toHaveCount(0);
   await expect(page.locator(".monaco-editor")).toHaveCount(0);
+});
+
+test("F-407 F-406 IO-04: a backup of a project with a png restores it byte for byte", async ({
+  page,
+}, testInfo) => {
+  await openApp(page);
+  await importZip(page, zipWithPng(testInfo), "png backup");
+  const backup = await exportAll(page);
+  const inBackup = Object.entries(backup.files).find(([name]) =>
+    name.endsWith("/assets/logo.png"),
+  );
+  expect(Buffer.from(inBackup?.[1] ?? [])).toEqual(Buffer.from(PNG_BYTES));
+  await clearStorage(page);
+  await restoreBackup(page, backup.path, 1);
+  const db = await readStoredDatabase(page);
+  const png = (
+    (db.stores.files?.records ?? []) as {
+      path: string;
+      text?: string;
+      bytes?: Uint8Array;
+    }[]
+  ).find((f) => f.path === "assets/logo.png");
+  expect(png?.text).toBeUndefined();
+  expect(Buffer.from(png?.bytes ?? [])).toEqual(Buffer.from(PNG_BYTES));
 });
