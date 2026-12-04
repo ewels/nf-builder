@@ -1,12 +1,13 @@
 // Where a documentation suggestion's action goes (F-312, LA-54, ADR 0079): the Configure field of a typed process or a
 // named workflow, addressed by its declaration (F-316), else the finding in the code (the entry workflow, a legacy
-// process until F-306, a schema).
+// process until F-306), or the schema builder for a param (F-602).
 import type {
   Diagnostic,
   FormAddress,
   FormField,
   Range,
 } from "@nf-builder/lang-core";
+import { SCHEMA_PATH } from "../diagnostics/schema";
 import type { ProjectModel } from "../model/project";
 import { problemKey } from "./sections";
 
@@ -16,7 +17,15 @@ export type DocumentationTarget =
       readonly at: FormAddress;
       readonly field: FormField;
     }
-  | { readonly kind: "code"; readonly path: string; readonly range: Range };
+  | { readonly kind: "code"; readonly path: string; readonly range: Range }
+  /** The schema builder at the entry for a param; `create` when there is no schema file yet (F-602, ADR 0079). */
+  | {
+      readonly kind: "schema";
+      readonly path: string;
+      readonly param: string;
+      readonly field: FormField;
+      readonly create: boolean;
+    };
 
 const START: Range = {
   start: 0,
@@ -38,6 +47,14 @@ export function documentationTarget(
 ): DocumentationTarget | null {
   const { open } = d;
   if (open === undefined) return null;
+  if (open.path === SCHEMA_PATH)
+    return {
+      kind: "schema",
+      path: open.path,
+      param: open.declaration,
+      field: open.field,
+      create: model.file(open.path) === undefined,
+    };
   const declaration = model
     .file(open.path)
     ?.declarations.get(open.declaration)?.declaration;

@@ -69,6 +69,8 @@ export interface LintSchema {
   readonly exists: boolean;
   /** The parameters with a non-empty `description`. */
   readonly described: ReadonlySet<string>;
+  /** Every parameter the schema has, described or not. */
+  readonly names: ReadonlySet<string>;
 }
 
 export interface LintContext {

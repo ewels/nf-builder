@@ -16,6 +16,7 @@ import type {
   Projection,
   QuickFix,
   RefusalCode,
+  SchemaView,
   SourceLanguage,
   TextPatch,
   WorkflowRef,
@@ -341,6 +342,12 @@ export interface ConfigViewResult {
   readonly pluginsKey: string;
 }
 
+/** The schema builder's view of the root nextflow_schema.json at a revision (F-602). */
+export interface SchemaViewResult {
+  readonly revision: number;
+  readonly view: SchemaView;
+}
+
 /** The plugins the root `nextflow.config` declares at a revision (F-505, IO-33). */
 export interface PluginsResult {
   readonly revision: number;
@@ -450,6 +457,8 @@ export interface EngineApi {
   hover(request: HoverRequest): Promise<HoverResult | null>;
   /** The config editor's view of a config file: cards, rows, selector counts and the diagnostics in them (F-601). `not-found` for a path that isn't a config file. */
   configView(path: string): Promise<ConfigViewResult | EngineRefusal>;
+  /** The schema builder's view of `nextflow_schema.json`: form, offers and diagnostics (F-602). `not-found` for any other path. */
+  schemaView(path: string): Promise<SchemaViewResult | EngineRefusal>;
   /** The config catalogue as a clone-safe tree, for descriptions and Add scope (F-601). Needs no open project; rejects for an unknown version. */
   configSchema(version: string): Promise<ConfigSchema>;
   /** The plugins declared in the root `nextflow.config`, in source order (F-505, IO-33; amends ADR 0043's API list). */

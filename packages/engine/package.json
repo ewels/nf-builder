@@ -14,6 +14,7 @@
   "dependencies": {
     "@nf-builder/lang-2610": "workspace:*",
     "@nf-builder/lang-core": "workspace:*",
+    "ajv": "8.20.0",
     "yaml": "2.9.1"
   },
   "devDependencies": {

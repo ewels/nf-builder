@@ -54,6 +54,7 @@ export function connectEngine(
     outline: (path) => race(remote.outline(path)),
     report: () => race(remote.report()),
     configView: (path) => race(remote.configView(path)),
+    schemaView: (path) => race(remote.schemaView(path)),
     moduleSpecView: (path) => race(remote.moduleSpecView(path)),
     moduleSpecUpdatePreview: (path) =>
       race(remote.moduleSpecUpdatePreview(path)),

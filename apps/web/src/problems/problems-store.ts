@@ -29,6 +29,7 @@ import {
 } from "../popup/popup-store";
 import { isReadOnly } from "../read-only/read-only-store";
 import { pluginStore } from "../registry/plugin-store";
+import { type SchemaActions, schemaStore } from "../schema/schema-store";
 
 export type DiagnosticsStatus =
   | "idle"
@@ -108,10 +109,13 @@ export function createProblemsStore(options: {
   readOnly?: () => boolean;
   /** Opens the edit popup; the popup store's by default. */
   openPopup?: (request: PopupRequest) => Promise<void>;
+  /** The schema builder's actions; the schema store's by default (F-602). */
+  schema?: Pick<SchemaActions, "select" | "create">;
 }): StoreApi<ProblemsState & ProblemsActions> {
   const { engine, workspace } = options;
   const readOnly = options.readOnly ?? isReadOnly;
   const openPopup = options.openPopup ?? openPopupDefault;
+  const schema = options.schema ?? schemaStore.getState();
   const schedule = options.schedule ?? ((fn) => void setTimeout(fn, 0));
   return createStore<ProblemsState & ProblemsActions>()((set, get) => {
     let inFlight = false;
@@ -260,6 +264,30 @@ export function createProblemsStore(options: {
               ? null
               : (document.activeElement as HTMLElement | null);
           await openPopup({ at: target.at, opener, focus: target.field });
+          return;
+        }
+        if (target.kind === "schema") {
+          // no file yet: it is created from the params block as one undo step first (ADR 0079)
+          if (target.create) {
+            const created = await schema.create(target.path);
+            if (created !== "exists" && (created === null || !created.ok)) {
+              set({
+                notice:
+                  created?.message ?? "Open a project to create the schema.",
+              });
+              return;
+            }
+          }
+          if ((await ws().openPath(target.path)) === "missing") {
+            set({
+              notice: `${target.path} doesn't exist in this project yet.`,
+            });
+            return;
+          }
+          const active = ws().tabs.find((t) => t.id === ws().activeTab);
+          if (active !== undefined && active.mode !== "graph")
+            ws().setMode(active.id, "graph");
+          schema.select(target.path, target.param, "description");
           return;
         }
         if ((await ws().openPath(target.path)) === "missing") {

@@ -257,3 +257,26 @@ workflow {
     expect(after ?? caller).toContain("r.left.view()");
   });
 });
+
+describe("F-602 replaceDeclaration on the params block follows a rename", () => {
+  it("FI-11 an in-place param rename in the Code tab follows into the schema and configs", async () => {
+    const main =
+      "nextflow.enable.types = true\n\nparams {\n    greeting: String = 'Hello'\n}\n\nworkflow {\n    println(params.greeting)\n}\n";
+    const state = await stateFor({
+      "main.nf": main,
+      "nextflow.config": "params.greeting = 'Hi'\n",
+      "nextflow_schema.json":
+        '{\n  "properties": {\n    "greeting": {\n      "type": "string"\n    }\n  }\n}\n',
+    });
+    const r = accepted(state, {
+      kind: "replaceDeclaration",
+      at: { kind: "params", path: "main.nf" },
+      text: "params {\n    salutation: String = 'Hello'\n}",
+    });
+    const out = Object.fromEntries(r.files.map((f) => [f.path, f.text]));
+    expect(out["nextflow.config"]).toBe("params.salutation = 'Hi'\n");
+    expect(out["nextflow_schema.json"]).toContain('"salutation"');
+    expect(out["nextflow_schema.json"]).not.toContain('"greeting"');
+    expect(out["main.nf"]).toContain("println(params.salutation)");
+  });
+});

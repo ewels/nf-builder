@@ -44,6 +44,8 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 36 | nf-lang lint | The "`x` is not defined" error is reported one column early (at `(` or `[`) for a bare `if` condition, a bare single index and a parenthesised map key, and at the `$` of a bare `$x` interpolation, and a bare `when:` expression on the label's line | F-324 | no |
 | 37 | nf-lang lint | An undefined name in a function parameter default, a closure parameter default or a `params` block default passes lint, but `nextflow run` fails with "No such variable" | F-324 | no |
 | 38 | nf-lang lint | A typed caller of a legacy process with a sole `emit:` output that reads the call itself (`out.view`) fails lint ("Unrecognized method `view` for type Record"), but `nextflow run` succeeds | F-322 | no |
+| 39 | Nextflow runtime | A `Map<K, V>` param's values are neither converted nor checked: `{"k": 1}` from a params file stays an Integer under `Map<String, String>`, while `List<String>` converts its elements | F-602 | no |
+| 40 | nf-lang lint | A list literal default for a `Set<E>` param fails lint ("cannot be assigned to default value with type List<E>"), although the run would convert it | F-602 | no |
 | 41 | Nextflow `module spec` | A bare `stdin` inside a `tuple(...)` input crashes `nextflow module spec` with a cast error; lint accepts the file | F-604 | no |
 | 42 | Nextflow `module spec` | A legacy tuple output loses its `emit:` name, and the keys of an nf-core output map are dropped; the v1 schema has nowhere to put either | F-604 | no |
 | 43 | Nextflow `module spec` | Old and new meta.yml entries are paired by position, so removing a middle input puts its description and type on the next one | F-604 | no |
@@ -767,6 +769,43 @@ workflow {
 - **Expected:** lint types the call of a legacy process with one output as that output's channel, as the run does.
 - **nf-builder:** oracle case `f322-sole-typed-caller` records the lint error (`expect: error`) and the successful run; Migrate to typed (ADR 0086) gives a lint-clean typed caller.
 
+### 39. `Map<K, V>` params are not converted or checked
+
+`main.nf`, with `p.json` holding `{"opts": {"k": 1}}`:
+
+```nextflow
+nextflow.enable.types = true
+
+params {
+    opts: Map<String, String> = [:]
+}
+
+workflow {
+    println "values are strings: ${params.opts.values().every { v -> v instanceof String }}"
+}
+```
+
+- **What happens:** `nextflow run main.nf -params-file p.json` (26.10.7) succeeds and prints `values are strings: false`: the value stays an Integer. A `List<String>` param converts `2` to `"2"`. `TypeHelper.asType` converts elements only for collection types and casts a map as a whole.
+- **Expected:** map values are converted to `V`, or the run fails as it does for a scalar of the wrong type.
+- **nf-builder:** the schema builder maps `Map` to `object` and doesn't compare value types (F-602, ADR 0092).
+
+### 40. A list literal default for a `Set<E>` param fails lint
+
+```nextflow
+nextflow.enable.types = true
+
+params {
+    nums: Set<Integer> = [1]
+}
+
+workflow {
+    println params.nums
+}
+```
+
+- **What happens:** `nextflow lint .` (26.10.7) reports that the parameter "cannot be assigned to default value with type List<E>"; `[1].toSet()` lints clean. The runtime converts a list to a set for values given on the command line or in a params file.
+- **Expected:** a list literal is accepted as a `Set<E>` default, as the runtime accepts a list value.
+- **nf-builder:** found while checking the schema builder's type table (F-602, ADR 0092); nothing depends on it.
 ### 41. `nextflow module spec` crashes on `stdin` inside a tuple input
 
 `modules/local/c/main.nf`:

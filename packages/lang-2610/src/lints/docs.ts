@@ -199,7 +199,8 @@ export const undocumentedPort: LintRule = {
 
 /**
  * Ours (LA-54): a `params` block parameter that the root `nextflow_schema.json` doesn't describe (LA-53), at its name.
- * The suggestion's action opens the schema; with no schema file there is nothing to open, so it has none (F-602 adds it).
+ * A param the schema file lacks entirely is left to the engine's `schema-missing-param` warning. The suggestion's action
+ * opens the schema builder at the entry; with no schema file the engine resolves it to creating the file (F-602).
  */
 export const undocumentedParam: LintRule = {
   code: "undocumented-param",
@@ -209,20 +210,20 @@ export const undocumentedParam: LintRule = {
     return declarations(context).flatMap((item) =>
       item.kind === "ParamsBlock"
         ? item.params
-            .filter((param) => !schema.described.has(param.name.name))
+            .filter(
+              (param) =>
+                !schema.described.has(param.name.name) &&
+                (!schema.exists || schema.names.has(param.name.name)),
+            )
             .map(
               (param): LintFinding => ({
                 range: param.name.range,
                 message: `Parameter \`${param.name.name}\` has no description in ${SCHEMA_PATH} -- add one to its entry there`,
-                ...(schema.exists
-                  ? {
-                      open: describe(
-                        SCHEMA_PATH,
-                        param.name.name,
-                        field("description", null),
-                      ),
-                    }
-                  : {}),
+                open: describe(
+                  SCHEMA_PATH,
+                  param.name.name,
+                  field("description", null),
+                ),
               }),
             )
         : [],

@@ -14,6 +14,7 @@ import type {
   ParamsForm,
   RecordDef,
   RecordForm,
+  SchemaParamRow,
   ScriptSourceFile,
   TypedProcess,
   TypedProcessForm,
@@ -35,6 +36,7 @@ import { legacyProcessForm } from "../../src/form/read-legacy";
 import { processForm } from "../../src/form/read-process";
 import { workflowForm } from "../../src/form/read-workflow";
 import { type PaletteAddRequest, paletteAddPlan } from "../../src/palette-add";
+import { formOf, readSchema } from "../../src/schema/document";
 import { diagnoseFiles } from "../diagnostics/open";
 import { readTree } from "../model/read-tree";
 import { accepted, commit, node, port, stateFor, texts } from "./helpers";
@@ -1668,5 +1670,129 @@ describe("F-323 goldens", () => {
 
   it("F-323 steps 1 to 3 UX-41: f323-forms-start plus one record, one function and one include edit equals oracle case f323-forms", async () => {
     await golden("f323-forms", await run("f323-forms-start", FORMS));
+  });
+});
+
+describe("F-602 schema builder goldens", () => {
+  const golden = async (expected: string, result: Record<string, string>) => {
+    for (const [path, text] of Object.entries(result))
+      await expect(text).toMatchFileSnapshot(join(cases, expected, path));
+    expect(readTree(join(cases, expected)).map((f) => f.path)).toEqual(
+      Object.keys(result).sort(),
+    );
+  };
+  const times = (type: "integer" | "number"): SchemaParamRow => ({
+    origin: null as string | null,
+    name: "times",
+    type,
+    default: 2,
+    description: "",
+    helpText: "",
+    enum: null,
+    pattern: "",
+    format: "" as const,
+    required: false,
+    hidden: false,
+    editable: true,
+  });
+  const addTimes = (): EditCommand => ({
+    kind: "updateParams",
+    path: "main.nf",
+    params: [
+      {
+        origin: "greeting",
+        name: "greeting",
+        type: "String",
+        value: "'Hello, world!'",
+      },
+      { origin: "suffix", name: "suffix", type: "String", value: "''" },
+      { origin: null, name: "times", type: "Integer", value: "2" },
+    ],
+  });
+  const schemaWith = (state: EditState, row: SchemaParamRow) => {
+    const form = formOf(
+      readSchema(texts(state)["nextflow_schema.json"] as string),
+    );
+    return {
+      ...form,
+      groups: form.groups.map((g, i) =>
+        i === 0
+          ? {
+              ...g,
+              params: [...g.params.filter((p) => p.name !== "times"), row],
+            }
+          : g,
+      ),
+    };
+  };
+
+  it("F-602 step 1 FI-10: f602-start plus times in the params block and the offer added to the schema equals oracle case f602-param-added", async () => {
+    await golden(
+      "f602-param-added",
+      await run("f602-start", [
+        addTimes,
+        (s): EditCommand => ({
+          kind: "updateSchema",
+          path: "nextflow_schema.json",
+          form: schemaWith(s, times("integer")),
+        }),
+      ]),
+    );
+  });
+
+  it("F-602 step 2 FI-11: f602-param-added with times changed to number in the schema and Float in the params block equals oracle case f602-type-fixed", async () => {
+    await golden(
+      "f602-type-fixed",
+      await run("f602-param-added", [
+        (s): EditCommand => ({
+          kind: "updateSchema",
+          path: "nextflow_schema.json",
+          form: schemaWith(s, {
+            ...times("number"),
+            origin: "times",
+          }),
+        }),
+        (): EditCommand => ({
+          kind: "updateParams",
+          path: "main.nf",
+          params: [
+            {
+              origin: "greeting",
+              name: "greeting",
+              type: "String",
+              value: "'Hello, world!'",
+            },
+            { origin: "suffix", name: "suffix", type: "String", value: "''" },
+            { origin: "times", name: "times", type: "Float", value: "2" },
+          ],
+        }),
+      ]),
+    );
+  });
+
+  it("F-602 step 3 FI-11: f602-start with greeting renamed salutation in the schema builder equals oracle case f602-renamed (the params block, its reads, the schema entry and the config follow)", async () => {
+    await golden(
+      "f602-renamed",
+      await run("f602-start", [
+        (s): EditCommand => {
+          const form = formOf(
+            readSchema(texts(s)["nextflow_schema.json"] as string),
+          );
+          return {
+            kind: "updateSchema",
+            path: "nextflow_schema.json",
+            form: {
+              ...form,
+              groups: form.groups.map((g) => ({
+                ...g,
+                params: g.params.map((p) =>
+                  p.name === "greeting" ? { ...p, name: "salutation" } : p,
+                ),
+              })),
+            },
+          };
+        },
+      ]),
+    );
   });
 });

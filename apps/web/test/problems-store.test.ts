@@ -84,6 +84,8 @@ function fake(
     nodes?: unknown[];
     registry?: { path: string; module: string }[];
     documentation?: Record<string, DocumentationTarget>;
+    /** The files `readFile` answers with; any other path is null. */
+    files?: Record<string, string>;
   } = {},
 ) {
   const calls: string[] = [];
@@ -127,6 +129,8 @@ function fake(
     },
     history: async () => EMPTY_HISTORY,
     details: async () => refusal("no-project", "none"),
+    readFile: async (path: string) => options.files?.[path] ?? null,
+    listFiles: async () => ({ files: [] }),
   } as unknown as EngineApi;
   return { engine, calls };
 }
@@ -135,6 +139,7 @@ function setup(
   options: Parameters<typeof fake>[0] & {
     readOnly?: () => boolean;
     openPopup?: (request: PopupRequest) => Promise<void>;
+    schema?: Parameters<typeof createProblemsStore>[0]["schema"];
   } = {},
 ) {
   const { engine, calls } = fake(options);
@@ -152,6 +157,7 @@ function setup(
     ...(options.openPopup === undefined
       ? {}
       : { openPopup: options.openPopup }),
+    ...(options.schema === undefined ? {} : { schema: options.schema }),
   });
   /** Runs what was scheduled, then lets the pulls settle. */
   const settle = async () => {
@@ -515,5 +521,83 @@ describe("problems store", () => {
       start: d.range.start,
     });
     expect(requests).toEqual([]);
+  });
+
+  it("F-602 F-312 LA-54: describe opens the schema tab in Form, selects the param and asks for its description field", async () => {
+    const field = { section: "description", row: null, part: null } as const;
+    const d: Diagnostic = {
+      ...suggestion,
+      open: { path: "nextflow_schema.json", declaration: "times", field },
+    };
+    const selected: unknown[][] = [];
+    const created: string[] = [];
+    const { workspace, problems } = await shown({
+      diagnose: () => [d],
+      files: { "nextflow_schema.json": "{}" },
+      documentation: {
+        [problemKey(d)]: {
+          kind: "schema",
+          path: "nextflow_schema.json",
+          param: "times",
+          field,
+          create: false,
+        },
+      },
+      schema: {
+        select: (...args) => void selected.push(args),
+        create: async (path) => {
+          created.push(path);
+          return null;
+        },
+      },
+    });
+    await workspace.getState().openFile("nextflow_schema.json");
+    workspace.getState().setMode("schema:nextflow_schema.json", "code");
+    await problems.getState().describe(d);
+    const s = workspace.getState();
+    expect(s.activeTab).toBe("schema:nextflow_schema.json");
+    expect(s.tabs.find((t) => t.id === s.activeTab)?.mode).toBe("graph");
+    expect(selected).toEqual([
+      ["nextflow_schema.json", "times", "description"],
+    ]);
+    expect(created).toEqual([]);
+  });
+
+  it("F-602 LA-54 ADR 0079: describe with no schema file creates it first, and stops with the refusal when that fails", async () => {
+    const field = { section: "description", row: null, part: null } as const;
+    const d: Diagnostic = {
+      ...suggestion,
+      open: { path: "nextflow_schema.json", declaration: "times", field },
+    };
+    const calls: string[] = [];
+    let ok = false;
+    const { problems } = await shown({
+      diagnose: () => [d],
+      files: { "nextflow_schema.json": "{}" },
+      documentation: {
+        [problemKey(d)]: {
+          kind: "schema",
+          path: "nextflow_schema.json",
+          param: "times",
+          field,
+          create: true,
+        },
+      },
+      schema: {
+        select: () => void calls.push("select"),
+        create: async () => {
+          calls.push("create");
+          return ok
+            ? ({ ok: true } as unknown as ApplyOutcome)
+            : refusal("invalid", "No can do.");
+        },
+      },
+    });
+    await problems.getState().describe(d);
+    expect(calls).toEqual(["create"]);
+    expect(problems.getState().notice).toBe("No can do.");
+    ok = true;
+    await problems.getState().describe(d);
+    expect(calls).toEqual(["create", "create", "select"]);
   });
 });

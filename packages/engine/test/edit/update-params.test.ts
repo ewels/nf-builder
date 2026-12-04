@@ -320,3 +320,123 @@ describe("F-305 UpdateParams", () => {
     expect(state.model.file("main.nf")?.source.problems).toEqual([]);
   });
 });
+
+describe("F-602 UpdateParams follows a rename into the schema and configs (ADR 0084 amended)", () => {
+  const main = [
+    "nextflow.enable.types = true",
+    "",
+    "params {",
+    "    greeting: String = 'Hello'",
+    "    keep: String = 'k'",
+    "}",
+    "",
+    "workflow {",
+    "    println(params.greeting)",
+    "}",
+    "",
+  ].join("\n");
+  const schema = `{
+  "type": "object",
+  "$defs": {
+    "g": {
+      "type": "object",
+      "required": [
+        "greeting"
+      ],
+      "properties": {
+        "greeting": {
+          "type": "string"
+        },
+        "keep": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "$ref": "#/$defs/g"
+    }
+  ]
+}
+`;
+  const config = [
+    "params.greeting = 'Hi'",
+    "params {",
+    "    greeting = 'Yo'",
+    '    keep = "${params.greeting} there"',
+    "}",
+    "profiles {",
+    "    test {",
+    "        params.greeting = 'T'",
+    "    }",
+    "}",
+    "includeConfig 'conf/extra.config'",
+    "",
+  ].join("\n");
+  const extra = "params.other = params.greeting.toUpperCase()\n";
+  const rename = [
+    {
+      origin: "greeting",
+      name: "salutation",
+      type: "String",
+      value: "'Hello'",
+    },
+    { origin: "keep", name: "keep", type: "String", value: "'k'" },
+  ];
+
+  it("FI-11 a param rename renames its schema entry and required entry", async () => {
+    const state = await stateFor({
+      "main.nf": main,
+      "nextflow_schema.json": schema,
+    });
+    const r = accepted(state, {
+      kind: "updateParams",
+      path: "main.nf",
+      params: rename,
+    });
+    const out = Object.fromEntries(r.files.map((f) => [f.path, f.text]));
+    expect(out["nextflow_schema.json"]).toBe(
+      schema.replaceAll('"greeting"', '"salutation"'),
+    );
+    expect(out["main.nf"]).toContain("println(params.salutation)");
+    commit(state, r);
+    expect(
+      applyPatches(new Map(Object.entries(texts(state))), r.inverse).files.get(
+        "nextflow_schema.json",
+      ),
+    ).toBe(schema);
+  });
+
+  it("FI-11 a param rename rewrites params.x reads and params assignments in nextflow.config and its includeConfig files, not in registry folders", async () => {
+    const state = await stateFor({
+      "main.nf": main,
+      "nextflow.config": config,
+      "conf/extra.config": extra,
+      "other.config": "params.greeting = 'untouched'\n",
+      "modules/nf-core/fastqc/nextflow.config":
+        "params.greeting = 'registry'\n",
+    });
+    const r = accepted(state, {
+      kind: "updateParams",
+      path: "main.nf",
+      params: rename,
+    });
+    const out = Object.fromEntries(r.files.map((f) => [f.path, f.text]));
+    expect(out["nextflow.config"]).toBe(
+      config
+        .replace("params.greeting = 'Hi'", "params.salutation = 'Hi'")
+        .replace("greeting = 'Yo'", "salutation = 'Yo'")
+        .replace("${params.greeting}", "${params.salutation}")
+        .replace("params.greeting = 'T'", "params.salutation = 'T'"),
+    );
+    expect(out["conf/extra.config"]).toBe(
+      "params.other = params.salutation.toUpperCase()\n",
+    );
+    expect(Object.keys(out).sort()).toEqual([
+      "conf/extra.config",
+      "main.nf",
+      "nextflow.config",
+    ]);
+  });
+});

@@ -49,6 +49,7 @@ import { legacyProcessForm } from "../../src/form/read-legacy";
 import { processForm } from "../../src/form/read-process";
 import { outermostRegistryFolder } from "../../src/problems/sections";
 import { createProjector } from "../../src/projection/project";
+import { formOf, readSchema } from "../../src/schema/document";
 import { diffNodes } from "../../src/source/equivalent";
 import { createSourceFile } from "../../src/source/source-file";
 import { bundleOf, componentOf, FIXTURE_VERSIONS } from "./registry-bundles";
@@ -306,6 +307,33 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
               { origin: null, name, type: "Channel<Path>", path: name },
             ],
           };
+    }
+    case "updateSchema": {
+      // the schema as it is (none yet: an empty form), then one new top-level param
+      const file = state.model.file("nextflow_schema.json")?.source;
+      const form =
+        file?.language === "json"
+          ? formOf(readSchema(file.text))
+          : { groups: [], ungrouped: [] };
+      const row = {
+        origin: null,
+        name: `x_${c.name.toLowerCase()}`,
+        type: "string" as const,
+        default: null,
+        description: "",
+        helpText: "",
+        enum: null,
+        pattern: "",
+        format: "" as const,
+        required: c.snippet % 2 === 0,
+        hidden: false,
+        editable: true,
+      };
+      return {
+        kind,
+        path: "nextflow_schema.json",
+        form: { ...form, ungrouped: [...form.ungrouped, row] },
+      };
     }
     case "updateStatement": {
       // a chain gets one more operator step; a factory's first literal argument changes (F-305)

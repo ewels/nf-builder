@@ -72,7 +72,7 @@ async function apply(page: Page, form: Locator): Promise<void> {
   await layoutSettled(page);
 }
 
-test("F-305 step 1 UX-41 LA-24 LA-25 LA-26: for each kind, changing a property through the form writes the code of oracle case f305-forms, with no problems and one undo step each", async ({
+test("F-305 step 1 UX-41 LA-24 LA-25 LA-26: for each kind, changing a property through the form writes the code of oracle case f305-forms, with only the two schema sync warnings (suffix and times are not in the schema) and one undo step each", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -146,10 +146,17 @@ test("F-305 step 1 UX-41 LA-24 LA-25 LA-26: for each kind, changing a property t
   });
 
   expect(await scripts(page)).toEqual(scriptsOf(FORMS));
-  // documentation suggestions (a param with no schema description) aren't problems
+  // documentation suggestions (a param with no schema description) aren't problems. The start schema lacks suffix and
+  // the form adds times, so exactly these two schema sync warnings remain (F-602)
   expect(
-    (await engineDiagnostics(page)).filter((d) => d.severity !== "suggestion"),
-  ).toEqual([]);
+    (await engineDiagnostics(page))
+      .filter((d) => d.severity !== "suggestion")
+      .map((d) => [d.code, d.path, d.fix?.title])
+      .sort(),
+  ).toEqual([
+    ["schema-missing-param", "main.nf", "Add `suffix` to nextflow_schema.json"],
+    ["schema-missing-param", "main.nf", "Add `times` to nextflow_schema.json"],
+  ]);
   const status = await historyStatus(page);
   expect(status.undoCount).toBe(before.undoCount + 4);
   expect(status.undo).toBe("Edit channel factory");
@@ -209,7 +216,7 @@ test("F-305 UX-43 UX-44: the Code tab of a chain shows its expression and applie
   await expect.poll(() => scripts(page)).toEqual(scriptsOf(START));
 });
 
-test("F-305 UX-32: a refused edit keeps the popup open and says why; a params rename the schema doesn't follow is noted", async ({
+test("F-305 UX-32: a refused edit keeps the popup open and says why, and the params note says a rename follows into nextflow_schema.json", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");

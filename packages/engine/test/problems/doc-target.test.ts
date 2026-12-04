@@ -130,21 +130,41 @@ describe("F-312 documentation targets", () => {
     }
   });
 
-  it("F-312 LA-54: a parameter's target is the schema file, from its start", async () => {
+  it("FI-11 F-602 LA-54: undocumented-param targets the schema builder at the param", async () => {
     const { model, diagnoser } = await diagnoseFiles([
       {
         path: "main.nf",
         text: "nextflow.enable.types = true\nparams {\n    input: String\n}\nworkflow {\n}\n",
       },
-      { path: "nextflow_schema.json", text: "{}" },
+      {
+        path: "nextflow_schema.json",
+        text: JSON.stringify({ properties: { input: { type: "string" } } }),
+      },
     ]);
     const d = diagnoser.all().find((x) => x.code === "undocumented-param");
     if (!d) throw new Error("no finding");
-    const target = documentationTarget(d, model);
-    expect(target).toMatchObject({
-      kind: "code",
+    expect(documentationTarget(d, model)).toEqual({
+      kind: "schema",
       path: "nextflow_schema.json",
-      range: { start: 0, end: 0 },
+      param: "input",
+      field: { section: "description", row: null, part: null },
+      create: false,
+    });
+  });
+
+  it("FI-11 F-602 LA-54: with no schema file the target creates it", async () => {
+    const { model, diagnoser } = await diagnoseFiles([
+      {
+        path: "main.nf",
+        text: "nextflow.enable.types = true\nparams {\n    input: String\n}\nworkflow {\n}\n",
+      },
+    ]);
+    const d = diagnoser.all().find((x) => x.code === "undocumented-param");
+    if (!d) throw new Error("no finding");
+    expect(documentationTarget(d, model)).toMatchObject({
+      kind: "schema",
+      param: "input",
+      create: true,
     });
   });
 });

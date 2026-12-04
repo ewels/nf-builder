@@ -39,6 +39,7 @@ import { fileOutline } from "../details/outline";
 import { createDiagnoser, type Diagnoser } from "../diagnostics/diagnose";
 import { draftLints } from "../diagnostics/draft";
 import { loadLints } from "../diagnostics/lints";
+import { SCHEMA_PATH } from "../diagnostics/schema";
 import { applyTextEdits } from "../diagnostics/text-edits";
 import {
   applyCommand,
@@ -124,6 +125,7 @@ import {
   registryModuleInfo,
 } from "../registry/status";
 import { type ProjectReport, projectReport } from "../report/report";
+import { schemaView } from "../schema/view";
 import { createSourceFile } from "../source/source-file";
 import { templateList } from "../templates";
 import type {
@@ -157,6 +159,7 @@ import type {
   ProjectionResult,
   ProjectSummary,
   RegistryInsertPlanResult,
+  SchemaViewResult,
 } from "./types";
 
 export interface EngineServiceOptions {
@@ -1369,6 +1372,25 @@ export function createEngineService(
             includes: file.includes.filter(
               (i): i is ConfigIncludeModel => i.kind === "config",
             ),
+          }),
+        };
+      }),
+
+    schemaView: (path) =>
+      guarded((open): SchemaViewResult | EngineRefusal => {
+        if (path !== SCHEMA_PATH)
+          return {
+            ...refusal("not-found", `${path} has no schema form.`),
+            path,
+          };
+        const file = open.state.model.file(path)?.source;
+        const diagnoser = diagnoserOf(open);
+        return {
+          revision,
+          view: schemaView({
+            text: file?.language === "json" ? file.text : null,
+            offers: diagnoser.offers(),
+            diagnostics: diagnoser.file(path),
           }),
         };
       }),

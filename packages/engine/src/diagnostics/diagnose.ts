@@ -4,14 +4,20 @@ import type {
   Diagnostic,
   LintContext,
   PackLints,
+  SchemaOffer,
 } from "@nf-builder/lang-core";
 import type { RegistryFolder } from "../files/types";
 import type { ProjectModel } from "../model/project";
 import { isModuleSpecPath, siblingScript } from "../module-spec/sibling";
 import { moduleSpecDiagnostics } from "../module-spec/validate";
+import { defaultWorkflowRef } from "../navigation";
 import type { Projector } from "../projection/project";
+import { readSchema } from "../schema/document";
+import { type SyncResult, schemaSync } from "../schema/sync";
+import { validateSchema } from "../schema/validate";
 import { lintContext } from "./context";
 import { problemRange } from "./ranges";
+import { SCHEMA_PATH } from "./schema";
 
 export interface DiagnoserOptions {
   model: ProjectModel;
@@ -27,6 +33,8 @@ export interface Diagnoser {
   file(path: string): readonly Diagnostic[];
   /** Every file's diagnostics, sorted. */
   all(): readonly Diagnostic[];
+  /** The params-block params the schema doesn't have (all of them when there is no schema file), for the builder (F-602). */
+  offers(): readonly SchemaOffer[];
 }
 
 export interface DiagnosticCounts {
@@ -68,6 +76,21 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
     } catch {
       return message;
     }
+  };
+
+  /** The params block against the schema (F-602), computed once per snapshot. */
+  let sync: SyncResult | undefined;
+  const syncResult = (): SyncResult => {
+    if (sync) return sync;
+    const schemaFile = model.file(SCHEMA_PATH)?.source;
+    sync = schemaSync({
+      model,
+      entryPath: defaultWorkflowRef(projector.workflows())?.path ?? "main.nf",
+      schema:
+        schemaFile?.language === "json" ? readSchema(schemaFile.text) : null,
+      schemaPath: SCHEMA_PATH,
+    });
+    return sync;
   };
 
   function compute(path: string): Diagnostic[] {
@@ -142,6 +165,10 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
             context.file.ast?.range ?? EMPTY,
           );
         }
+    // the root schema file's own checks (F-602, FI-12)
+    if (path === SCHEMA_PATH && source.language === "json")
+      out.push(...validateSchema(readSchema(source.text), path));
+    out.push(...(syncResult().byPath.get(path) ?? []));
     return out.sort(compareDiagnostics);
   }
 
@@ -156,6 +183,7 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
   return {
     file,
     all: () => model.paths().flatMap(file),
+    offers: () => syncResult().offers,
   };
 }
 

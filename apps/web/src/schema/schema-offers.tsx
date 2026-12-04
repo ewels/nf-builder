@@ -1,0 +1,76 @@
+// Params of the params block that the schema lacks (F-602, FI-11): each with a group to put it in and Add.
+import type { SchemaForm, SchemaOffer } from "@nf-builder/engine";
+import { type JSX, useState } from "react";
+import { UNGROUPED_TITLE } from "./schema-ctx";
+import type { RowHome } from "./schema-ops";
+
+function Offer({
+  offer,
+  form,
+  disabled,
+  onAdd,
+}: {
+  readonly offer: SchemaOffer;
+  readonly form: SchemaForm;
+  readonly disabled: boolean;
+  readonly onAdd: (home: RowHome) => void;
+}): JSX.Element {
+  const [home, setHome] = useState<RowHome>(form.groups[0]?.key ?? null);
+  return (
+    <li className="schema-offer" data-offer={offer.name}>
+      <span className="schema-offer-name">{offer.name}</span>
+      <span className="schema-row-type">{offer.entry.type}</span>
+      <select
+        aria-label={`Group for ${offer.name}`}
+        value={home ?? ""}
+        disabled={disabled}
+        onChange={(e) => setHome(e.target.value === "" ? null : e.target.value)}
+      >
+        {form.groups.map((g) => (
+          <option key={g.key} value={g.key}>
+            {g.title || g.key}
+          </option>
+        ))}
+        <option value="">{UNGROUPED_TITLE}</option>
+      </select>
+      <button
+        type="button"
+        aria-label={`Add ${offer.name} to the schema`}
+        disabled={disabled}
+        onClick={() => onAdd(home)}
+      >
+        Add
+      </button>
+    </li>
+  );
+}
+
+export function SchemaOffers({
+  offers,
+  form,
+  disabled,
+  onAdd,
+}: {
+  readonly offers: readonly SchemaOffer[];
+  readonly form: SchemaForm;
+  readonly disabled: boolean;
+  readonly onAdd: (name: string, home: RowHome) => void;
+}): JSX.Element | null {
+  if (offers.length === 0) return null;
+  return (
+    <section className="schema-offers" aria-label="Not in the schema">
+      <h3>Not in the schema</h3>
+      <ul>
+        {offers.map((o) => (
+          <Offer
+            key={o.name}
+            offer={o}
+            form={form}
+            disabled={disabled}
+            onAdd={(home) => onAdd(o.name, home)}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}

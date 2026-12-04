@@ -90,6 +90,8 @@ export function commandLabel(command: EditCommand): string {
       return `Create ${command.type} ${command.name}`;
     case "createFunction":
       return `Create function ${command.name}`;
+    case "updateSchema":
+      return "Edit nextflow_schema.json";
     case "updateParams": {
       const added = command.params.find((p) => p.origin === null);
       return added ? `Add param ${added.name}` : "Update params";

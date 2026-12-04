@@ -28,6 +28,7 @@ import {
   PARAMS_ANCHORS,
   typedScript,
 } from "./declarations";
+import { followParamRenames } from "./params-follow";
 import { paramReads, renameParamReads } from "./params-reads";
 
 const TYPE_TEXT = /^[A-Za-z_][A-Za-z0-9_.]*(<[^\n;{}:]*>)?\??$/;
@@ -127,9 +128,23 @@ export function outputRows(file: ScriptSourceFile): OutputDeclRow[] {
   }));
 }
 
+const paramLine = (r: ParamRow) =>
+  `${r.name}: ${r.type}${r.value === null ? "" : ` = ${r.value}`}`;
+
+/** The edit that appends `row` to the script's params block (which must exist), as a new line after the last row. */
+export function addParamEdit(file: ScriptSourceFile, row: ParamRow): TextEdit {
+  const block = file.ast?.body.find(
+    (i): i is ParamsBlock => i.kind === "ParamsBlock",
+  );
+  if (!block) throw new Error("addParamEdit needs a params block");
+  return appendToBlock(file, block, block.params.at(-1), paramLine(row));
+}
+
 export function updateParams(
   state: EditState,
   command: UpdateParams,
+  /** `schema: false` when the caller writes the schema itself (UpdateSchema). */
+  options: { readonly schema?: boolean } = {},
 ): TextPatch[] {
   const { path, params } = command;
   const file = typedScript(state, path, "params");
@@ -180,8 +195,7 @@ export function updateParams(
     throw refuse(
       `Params belong to the entry workflow's script, and ${path} has no entry workflow. Open main.nf. Nothing was changed.`,
     );
-  const line = (r: ParamRow) =>
-    `${r.name}: ${r.type}${r.value === null ? "" : ` = ${r.value}`}`;
+  const line = paramLine;
   if (!block) {
     const text = `params {\n${params.map((r) => `    ${line(r)}\n`).join("")}}\n`;
     return [
@@ -209,7 +223,10 @@ export function updateParams(
         read.path,
       );
   }
-  const reads = renameParamReads(state, renames);
+  const reads = [
+    ...renameParamReads(state, renames),
+    ...followParamRenames(state, renames, options),
+  ];
 
   const nl = withEndings(file, "\n");
   const patches: { path: string; edit: TextEdit }[] = [...reads];

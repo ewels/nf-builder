@@ -180,6 +180,7 @@ export {
   type UpdateOutputs,
   type UpdateParams,
   type UpdateRegistryModule,
+  type UpdateSchema,
   type UpdateStatement,
   type WorkflowTarget,
 } from "./edit.ts";
@@ -275,6 +276,16 @@ export {
   MODULE_NAME_PATTERN,
   MODULE_VERSION_PATTERN,
 } from "./registry-snapshot.ts";
+export type {
+  SchemaForm,
+  SchemaFormat,
+  SchemaGroupRow,
+  SchemaOffer,
+  SchemaParamRow,
+  SchemaScalar,
+  SchemaType,
+  SchemaView,
+} from "./schema-form.ts";
 export type {
   ConfigSourceFile,
   ConfigSourceParse,

@@ -1,6 +1,6 @@
 // The Configure tab of the edit popup for the params block (F-305, UX-41, LA-26): a row per param with a name, a type and
-// a default in Text or Expression mode. A rename follows the reads in the scripts when Apply is pressed; the schema and
-// config files aren't touched (ADR 0084). Presentational: it edits the draft through `onChange` (AR-31).
+// a default in Text or Expression mode. A rename follows the reads in the scripts, the schema entry and the config assignments when Apply is pressed
+// (ADR 0084, F-602). Presentational: it edits the draft through `onChange` (AR-31).
 import type { FieldProblem, FormChoices, ParamsForm } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
 import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
@@ -89,8 +89,8 @@ export function ParamsFormView({
         />
       </div>
       <p className="popup-note">
-        Renaming a param renames its reads in the scripts. nextflow_schema.json
-        and config files aren't changed.
+        Renaming a param renames its reads in the scripts, its entry in
+        nextflow_schema.json, and its reads and assignments in the config files.
       </p>
     </div>
   );

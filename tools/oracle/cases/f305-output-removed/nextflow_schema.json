@@ -9,7 +9,7 @@
       "type": "object",
       "description": "What the pipeline writes.",
       "properties": {
-        "greeting": {
+        "salutation": {
           "type": "string",
           "default": "Hello, world!",
           "description": "The greeting to write to the output file."

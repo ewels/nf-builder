@@ -96,13 +96,22 @@ describe("F-703 shown mode", () => {
 });
 
 describe("F-601 view mode labels", () => {
-  const label = (kind: "workflow" | "file" | "config", mode: string) =>
-    modesFor(kind, "x").find((m) => m.mode === mode)?.label;
+  const label = (
+    kind: "workflow" | "file" | "config" | "schema",
+    mode: string,
+  ) => modesFor(kind, "x").find((m) => m.mode === mode)?.label;
   it("F-601 UX-27: a config tab calls Graph mode Form; other tabs keep their labels", () => {
     expect(label("config", "graph")).toBe("Form");
     expect(label("config", "split")).toBe("Split");
     expect(label("config", "code")).toBe("Code");
     expect(label("workflow", "graph")).toBe("Graph");
+  });
+
+  it("F-602 UX-27: a schema tab gets Form, Split and Code", () => {
+    expect(modesFor("schema", "nextflow_schema.json")).toEqual(
+      modesFor("config", "nextflow.config"),
+    );
+    expect(label("schema", "graph")).toBe("Form");
   });
 });
 

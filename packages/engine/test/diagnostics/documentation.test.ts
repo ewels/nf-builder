@@ -49,7 +49,11 @@ describe("F-312 documentation diagnostics", () => {
       "e",
     ]);
     expect(schemaParams("{")).toBeNull();
-    expect(schemaParams(null)).toEqual({ exists: false, described: new Set() });
+    expect(schemaParams(null)).toEqual({
+      exists: false,
+      described: new Set(),
+      names: new Set(),
+    });
   });
 
   it("F-312 LA-54: a schema description clears the parameter suggestion on the next diagnosis", async () => {
@@ -69,16 +73,22 @@ describe("F-312 documentation diagnostics", () => {
     );
   });
 
-  it("F-312 LA-53 LA-54: with no schema file the parameter suggestion has no action; with one it opens the schema", async () => {
+  it("F-312 F-602 LA-53 LA-54: with no schema file the parameter suggestion opens the schema too (the engine resolves it to creating the file); with one it opens the entry", async () => {
     const none = await diagnoseFiles([{ path: "main.nf", text: MAIN }]);
     const bare = none.diagnoser
       .file("main.nf")
       .find((d) => d.code === "undocumented-param");
     expect(bare).toBeDefined();
-    expect(bare?.open).toBeUndefined();
+    expect(bare?.open).toMatchObject({
+      path: "nextflow_schema.json",
+      declaration: "input",
+    });
     const some = await diagnoseFiles([
       { path: "main.nf", text: MAIN },
-      { path: "nextflow_schema.json", text: "{}" },
+      {
+        path: "nextflow_schema.json",
+        text: JSON.stringify({ properties: { input: { type: "string" } } }),
+      },
     ]);
     expect(
       some.diagnoser
@@ -93,7 +103,10 @@ describe("F-312 documentation diagnostics", () => {
     const { diagnoser } = await diagnoseFiles([
       { path: "main.nf", text: MAIN },
       { path: "sub/main.nf", text: pipeline },
-      { path: "nextflow_schema.json", text: "{}" },
+      {
+        path: "nextflow_schema.json",
+        text: JSON.stringify({ properties: { input: {}, other: {} } }),
+      },
     ]);
     expect(
       diagnoser

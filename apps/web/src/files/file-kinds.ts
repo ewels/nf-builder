@@ -94,3 +94,7 @@ export function openTargetOf(
   const ref = inFile.find((w) => w.name === null) ?? inFile[0];
   return ref === undefined ? { kind: "file" } : { kind: "workflow", ref };
 }
+
+/** The one file the schema builder opens for: the pipeline's `nextflow_schema.json` at the project root (F-602, FI-10). */
+export const isPipelineSchema = (path: string): boolean =>
+  path === "nextflow_schema.json";
