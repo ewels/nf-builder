@@ -65,6 +65,11 @@ export interface SnapshotPlugin {
   readonly definitions: number;
 }
 
+/** The module names and versions a snapshot accepts: they become file paths, so each is checked first. */
+export const MODULE_NAME_PATTERN =
+  /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*)+$/;
+export const MODULE_VERSION_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/;
+
 export interface SnapshotModuleBundle {
   readonly format: 1;
   readonly name: string;

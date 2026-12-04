@@ -263,6 +263,10 @@ export type {
   SnapshotPluginFile,
   SnapshotPort,
 } from "./registry-snapshot.ts";
+export {
+  MODULE_NAME_PATTERN,
+  MODULE_VERSION_PATTERN,
+} from "./registry-snapshot.ts";
 export type {
   ConfigSourceFile,
   ConfigSourceParse,

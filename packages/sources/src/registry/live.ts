@@ -195,6 +195,8 @@ export function createLiveClient(options: LiveClientOptions): RegistryClient {
     source: "live",
     ports: (name, opts) => options.snapshot.ports(name, opts),
     plugin: (id, version) => options.snapshot.plugin(id, version),
+    bundle: (name, version, opts) =>
+      options.snapshot.bundle(name, version, opts),
     async index(opts?: RegistryReadOptions) {
       const snapshot = await options.snapshot.snapshot(opts);
       return overlayLive(

@@ -28,6 +28,7 @@ export function createRegistryClient(
     source: live ? "live" : "snapshot",
     ports: (name, opts) => snapshot.ports(name, opts),
     plugin: (id, version) => snapshot.plugin(id, version),
+    bundle: (name, version, opts) => snapshot.bundle(name, version, opts),
     async index(opts) {
       // Rejects with the snapshot's error when it fails: no live-only index.
       const base = await snapshot.snapshot(opts);

@@ -1,8 +1,12 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import {
+  MODULE_NAME_PATTERN,
+  MODULE_VERSION_PATTERN,
+} from "@nf-builder/lang-core";
 
-const NAME = /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*)+$/;
-const VERSION = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/;
+const NAME = MODULE_NAME_PATTERN;
+const VERSION = MODULE_VERSION_PATTERN;
 const PLUGIN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 function check(kind: string, value: string, pattern: RegExp): string {
