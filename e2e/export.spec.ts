@@ -12,7 +12,7 @@ import {
 } from "./code-view.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
-import { exportZip, stripFolder } from "./export.ts";
+import { exportZip, importZip, stripFolder } from "./export.ts";
 import { applyThroughStore } from "./history.ts";
 import {
   dragNode,
@@ -29,8 +29,6 @@ import {
 } from "./templates.ts";
 import { PREVIEW_URL } from "./urls.ts";
 import {
-  chooseZip,
-  closeImportReport,
   corpusDir,
   gitArchiveZip,
   pinnedSha,
@@ -43,25 +41,6 @@ const decode = (bytes: Uint8Array | undefined) =>
   new TextDecoder().decode(bytes ?? new Uint8Array());
 const byPath = (a: { path: string }, b: { path: string }) =>
   a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
-
-/** Imports a zip through the New project dialog and waits for the project to open. */
-async function importZip(
-  page: import("@playwright/test").Page,
-  zip: string,
-  name: string,
-) {
-  await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
-  const dialog = await chooseZip(page, zip);
-  await dialog.getByLabel("Name").fill(name);
-  await dialog.getByRole("button", { name: "Create" }).click();
-  await dialog.waitFor({ state: "hidden" });
-  await closeImportReport(page);
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name, exact: true })
-    .waitFor();
-}
 
 test("F-404 step 1 IO-20: import rnaseq-nf from a zip, rename FASTQC, export: every file the rename didn't touch is byte-identical to the pinned tree", async ({
   page,

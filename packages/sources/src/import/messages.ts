@@ -37,5 +37,9 @@ function message(code: ImportRefusalCode, detail: RefusalDetail): string {
       return `These files add up to more than ${formatBytes(limits.maxTotalBytes)}. Uploads take up to ${formatBytes(limits.maxTotalBytes)} at a time.`;
     case "gone":
       return "That import is no longer available. Choose the zip file again.";
+    case "newer-backup":
+      return "This backup was made by a newer nf-builder. Reload to update, then import it again.";
+    case "damaged-backup":
+      return "This backup's manifest is damaged.";
   }
 }

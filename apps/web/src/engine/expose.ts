@@ -22,6 +22,10 @@ export function exposeEngine(api: WorkspaceApi, endpoint: Endpoint): void {
       const result = await api.exportProject(options);
       return result.ok ? transfer(result, [result.bytes.buffer]) : result;
     },
+    exportAll: async () => {
+      const result = await api.exportAll();
+      return result.ok ? transfer(result, [result.bytes.buffer]) : result;
+    },
     watch: (listener) => {
       release(watcher);
       watcher = listener;
