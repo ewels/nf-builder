@@ -1,5 +1,6 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { canvasReady, openFixture } from "./canvas.ts";
+import { canvasReady, NODE, node, openFixture, selectNode } from "./canvas.ts";
 import { editor, openCodeFixture, radio } from "./code-view.ts";
 import { watchForCspViolations } from "./csp.ts";
 import {
@@ -154,3 +155,26 @@ test("F-706 step 4 UX-27 QA-30: the code editor and the canvas follow the theme 
     ),
   ).toBe(true);
 });
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`F-706 step 3 QA-13: no colour-contrast violation on the welcome screen or the builder with a node selected, ${scheme}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const contrast = async () =>
+      (
+        await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze()
+      ).violations.map((v) => ({
+        id: v.id,
+        nodes: v.nodes.map((n) => `${n.target.join(" ")} ${n.failureSummary}`),
+      }));
+    await page.goto("./");
+    await expect(page.locator(".welcome")).toBeVisible();
+    expect(await contrast()).toEqual([]);
+    await openFixture(page);
+    await canvasReady(page);
+    await selectNode(page, NODE.greeted);
+    await expect(node(page, NODE.greeted)).toHaveClass(/\bselected\b/);
+    expect(await contrast()).toEqual([]);
+  });
+}

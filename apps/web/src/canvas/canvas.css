@@ -395,3 +395,8 @@
   --xy-node-color: var(--text);
   --xy-attribution-background-color: var(--surface);
 }
+
+/* the library's attribution link is #999 on a light ground: 2.8:1 (QA-13) */
+.workflow-canvas .react-flow__attribution a {
+  color: var(--text-muted);
+}
