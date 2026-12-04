@@ -44,7 +44,7 @@ export interface ThemeEnv {
   root?: HTMLElement;
 }
 
-// Without a window (server-side rendering in unit tests) the system is light and there is no root to mark.
+// Without a window or matchMedia (server-side rendering, jsdom in unit tests) the system is light and there is no root to mark.
 const noMedia = {
   matches: false,
   addEventListener: () => undefined,
@@ -52,7 +52,10 @@ const noMedia = {
 } as unknown as MediaQueryList;
 
 function defaultMatchMedia(query: string): MediaQueryList {
-  return typeof window === "undefined" ? noMedia : window.matchMedia(query);
+  return typeof window === "undefined" ||
+    typeof window.matchMedia !== "function"
+    ? noMedia
+    : window.matchMedia(query);
 }
 
 function defaultRoot(): HTMLElement | undefined {

@@ -367,3 +367,31 @@
 .canvas-node.is-chain.is-card .canvas-node-header {
   justify-content: space-between;
 }
+
+/* React Flow reads its --xy-* variables; they follow the design tokens, so the theme needs no JavaScript (F-706). The
+   .light and .dark selectors cover the class forceColorMode adds. */
+.workflow-canvas .react-flow,
+.workflow-canvas .react-flow.light,
+.workflow-canvas .react-flow.dark {
+  --xy-background-color: var(--canvas-bg);
+  --xy-background-pattern-color: var(--canvas-dot);
+  --xy-edge-stroke: var(--edge);
+  --xy-connectionline-stroke: var(--edge);
+  --xy-handle-background-color: var(--surface);
+  --xy-handle-border-color: var(--edge);
+  --xy-minimap-background-color: var(--surface);
+  --xy-minimap-mask-background-color: var(--overlay);
+  --xy-minimap-mask-stroke-color: var(--border-strong);
+  --xy-minimap-node-background-color: var(--surface-sunken);
+  --xy-minimap-node-stroke-color: var(--border);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--surface-2);
+  --xy-controls-button-color: var(--text);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: var(--shadow-2);
+  --xy-edge-label-background-color: var(--surface);
+  --xy-edge-label-color: var(--text);
+  --xy-node-color: var(--text);
+  --xy-attribution-background-color: var(--surface);
+}
