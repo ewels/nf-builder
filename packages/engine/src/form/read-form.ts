@@ -5,7 +5,9 @@ import type {
   DeclarationForm,
   Expression,
   FormAddress,
+  FunctionDef,
   LegacyProcess,
+  RecordDef,
   ScriptCatalogue,
   ScriptSourceFile,
   TypedProcess,
@@ -27,12 +29,13 @@ import {
   paramsBlockOf,
   paramsForm,
 } from "./read-blocks";
+import { functionForm, includeForm, recordForm } from "./read-declarations";
 import { legacyProcessForm } from "./read-legacy";
 import { processForm } from "./read-process";
 import { statementForm, unwrapped } from "./read-statement";
 import { workflowForm } from "./read-workflow";
 
-/** The form of `d`; null for a declaration the form can't model (records, functions, ...). */
+/** The form of `d`; null for a declaration the form can't model (enums, agents, ...). */
 export function declarationFormOf(
   file: ScriptSourceFile,
   d: AstNode,
@@ -44,6 +47,8 @@ export function declarationFormOf(
       : legacyProcessForm(file, d as LegacyProcess, catalogue);
   if (d.kind === "Workflow" && (d as WorkflowDef).name !== null)
     return workflowForm(file, d as WorkflowDef);
+  if (d.kind === "Record") return recordForm(file, d as RecordDef);
+  if (d.kind === "Function") return functionForm(file, d as FunctionDef);
   return null;
 }
 
@@ -126,6 +131,25 @@ function outputsRead(state: EditState, path: string): FormRead {
   };
 }
 
+/** The include at `index` among the file's includes, as a form. */
+function includeRead(state: EditState, path: string, index: number): FormRead {
+  const file = nextflowFile(state, path);
+  const resolved = state.model.file(path)?.includes[index];
+  if (resolved?.kind !== "script")
+    throw new EditRefusal(
+      "not-found",
+      `${path} has no include number ${index + 1}.`,
+      path,
+    );
+  return {
+    form: includeForm(resolved.node, resolved.target),
+    file,
+    declaration: resolved.node,
+    source: declarationSource(file, resolved.node),
+    expected: { kind: "Include", typed: null },
+  };
+}
+
 function statementRead(
   state: EditState,
   at: Extract<FormAddress, { kind: "statement" }>,
@@ -168,6 +192,7 @@ export function formAt(
     if (at.kind === "params") return paramsRead(state, at.path);
     if (at.kind === "outputs") return outputsRead(state, at.path);
     if (at.kind === "statement") return statementRead(state, at);
+    if (at.kind === "include") return includeRead(state, at.path, at.index);
   } catch (e) {
     if (e instanceof EditRefusal) return e;
     throw e;
@@ -185,14 +210,14 @@ export function formAt(
   )
     return new EditRefusal(
       "not-found",
-      `${at.name} isn't a process or workflow in ${at.path}.`,
+      `${at.name} isn't a declaration in ${at.path}.`,
       at.path,
     );
   const form = declarationFormOf(model.source, declaration, state.catalogue);
   if (form === null)
     return new EditRefusal(
       "invalid",
-      `${at.name} isn't a process or a named workflow, so it has no form.`,
+      `${at.name} isn't a process, a named workflow, a record or a function, so it has no form.`,
       at.path,
     );
   return {

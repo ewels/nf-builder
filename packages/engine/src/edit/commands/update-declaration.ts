@@ -1,6 +1,7 @@
-// UpdateDeclaration (F-303, F-316, F-306, UX-41, UX-44, AR-21): the Configure form of a named declaration becomes its
+// UpdateDeclaration (F-303, F-316, F-306, F-323, UX-41, UX-44, AR-21): the Configure form of a named declaration becomes its
 // text. This picks the kind: a typed process is `update-process.ts`, a legacy process `update-legacy.ts` (it stays
-// legacy, UX-45), a workflow `update-workflow.ts`.
+// legacy, UX-45), a workflow `update-workflow.ts`, a record
+// `update-record.ts` and a function `update-function.ts`.
 import type {
   ScriptSourceFile,
   TextPatch,
@@ -8,8 +9,10 @@ import type {
 } from "@nf-builder/lang-core";
 import type { EditState } from "../apply";
 import { EditRefusal } from "../refusal";
+import { updateFunction } from "./update-function";
 import { updateLegacy } from "./update-legacy";
 import { updateProcess } from "./update-process";
+import { updateRecord } from "./update-record";
 import { updateWorkflow } from "./update-workflow";
 
 export function updateDeclaration(
@@ -37,10 +40,14 @@ export function updateDeclaration(
   const file = model.source as ScriptSourceFile;
   if (declaration.kind === "Workflow" && form.kind === "workflow")
     return updateWorkflow(state, path, file, declaration, form);
+  if (declaration.kind === "Record" && form.kind === "record")
+    return updateRecord(state, path, file, declaration, form);
+  if (declaration.kind === "Function" && form.kind === "function")
+    return updateFunction(state, path, file, declaration, form);
   if (declaration.kind !== "Process")
     throw new EditRefusal(
       "invalid",
-      `${name} isn't a process or a workflow, so the form can't edit it.`,
+      `${name} isn't a process, a workflow, a record or a function, so the form can't edit it.`,
       path,
     );
   if (declaration.typed) {

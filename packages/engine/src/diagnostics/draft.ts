@@ -111,7 +111,8 @@ export function draftLints(options: DraftLintsOptions): DraftLints {
     .filter((d) => d.range.start >= inside.start && d.range.end <= inside.end)
     .map((d) => rebase(d, draftText, inside.start));
 
-  const calls = at.kind === "declaration" ? callProblems() : [];
+  const calls =
+    at.kind === "declaration" || at.kind === "include" ? callProblems() : [];
   return { draft, calls, refused: null };
 
   /** A message with the new name, in backticks, read as the old one. */
@@ -124,13 +125,25 @@ export function draftLints(options: DraftLintsOptions): DraftLints {
   function callProblems(): DraftCallProblem[] {
     // top-level item indexes per file: a replacement keeps the file's items, so they match the live files
     const items = new Map<string, Set<number>>();
-    for (const site of declarationCalls(model, path, name || oldName)) {
-      const index = bodyOf(model, site.path).indexOf(site.item);
-      if (index < 0) continue;
-      const set = items.get(site.path) ?? new Set<number>();
-      set.add(index);
-      items.set(site.path, set);
-    }
+    if (at.kind === "include") {
+      // an include's users are the file's other items: dropping an entry breaks the items that use it
+      const own = bodyOf(model, path);
+      items.set(
+        path,
+        new Set(
+          own.flatMap((item, index) =>
+            item.kind === "Include" ? [] : [index],
+          ),
+        ),
+      );
+    } else
+      for (const site of declarationCalls(model, path, name || oldName)) {
+        const index = bodyOf(model, site.path).indexOf(site.item);
+        if (index < 0) continue;
+        const set = items.get(site.path) ?? new Set<number>();
+        set.add(index);
+        items.set(site.path, set);
+      }
     const out: DraftCallProblem[] = [];
     for (const [file, indexes] of [...items].sort(([a], [b]) =>
       a < b ? -1 : 1,

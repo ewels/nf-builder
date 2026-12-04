@@ -310,14 +310,24 @@ function declaredIn(statements: readonly AstNode[]): string[] {
 }
 
 /** The names a node introduces for what is inside it: a closure's parameters and locals, a block's or section's locals. */
-function introduced(node: AstNode): string[] {
+export function introduced(node: AstNode): string[] {
   const n = node as unknown as {
     params?: readonly { name: { name: string } }[] | null;
     body?: unknown;
     statements?: readonly AstNode[];
     items?: readonly AstNode[];
+    inputs?: Section<{ name?: { name: string } }> | null;
+    takes?: Section<{ name?: { name: string } }> | null;
   };
+  const named = (items: readonly { name?: { name: string } }[] = []) =>
+    items.flatMap((i) => (i.name ? [i.name.name] : []));
   switch (node.kind) {
+    case "Function":
+      return (n.params ?? []).map((p) => p.name.name);
+    case "Process":
+      return named(n.inputs?.items);
+    case "Workflow":
+      return named(n.takes?.items);
     case "Closure":
       return [
         ...(n.params ?? []).map((p) => p.name.name),

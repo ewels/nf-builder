@@ -246,6 +246,22 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     },
     "Edit operator chain",
   ],
+  // F-323 AR-23
+  updateInclude: [
+    {
+      kind: "updateInclude",
+      path: "main.nf",
+      index: 0,
+      form: {
+        kind: "include",
+        source: "./x.nf",
+        sourceReadOnly: false,
+        entriesReadOnly: false,
+        entries: [],
+      },
+    },
+    "Edit include",
+  ],
   // F-322 UX-45
   migrateProcess: [
     { kind: "migrateProcess", path: "main.nf", name: "P", types: [] },

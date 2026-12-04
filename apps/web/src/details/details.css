@@ -148,6 +148,23 @@
   cursor: pointer;
 }
 
+.details-outline-item {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.details-outline-item .details-outline-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.details-outline-edit {
+  font: inherit;
+  padding: 0 var(--space-2);
+  cursor: pointer;
+}
+
 .details-outline-row:hover .details-port-name {
   text-decoration: underline;
 }

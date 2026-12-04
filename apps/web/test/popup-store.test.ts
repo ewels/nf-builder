@@ -931,6 +931,68 @@ describe("F-305 popup store for blocks and statements", () => {
     expect(s.message).toMatch(/No updateParams/);
   });
 
+  it("F-323 UX-44: draftProblems marks empty record types, invalid and duplicate names and aliases", () => {
+    const where = (problems: readonly FieldProblem[]) =>
+      problems.map((p) => [p.field.section, p.field.row, p.field.part]);
+    expect(
+      where(
+        draftProblems({
+          kind: "record",
+          name: "1bad",
+          fields: [
+            { origin: 0, name: "id", type: "" },
+            { origin: 1, name: "id", type: "String" },
+            { origin: null, name: "a b", type: "String" },
+          ],
+        }),
+      ),
+    ).toEqual([
+      ["name", null, null],
+      ["fields", 0, "type"],
+      ["fields", 1, "name"],
+      ["fields", 2, "name"],
+    ]);
+    expect(
+      where(
+        draftProblems({
+          kind: "function",
+          name: "f",
+          params: [
+            { origin: 0, kind: "named", name: "a", type: "" },
+            { origin: null, kind: "named", name: "a", type: "" },
+            { origin: null, kind: "named", name: "", type: "" },
+          ],
+          returnType: "",
+          legacyReturn: false,
+          body: "",
+        }),
+      ),
+    ).toEqual([
+      ["parameters", 1, "name"],
+      ["parameters", 2, "name"],
+    ]);
+    expect(
+      where(
+        draftProblems({
+          kind: "include",
+          source: "./x.nf",
+          sourceReadOnly: false,
+          entriesReadOnly: false,
+          entries: [
+            { origin: 0, name: "a", alias: "" },
+            { origin: 1, name: "b", alias: "a" },
+            { origin: null, name: "c", alias: "1x" },
+            { origin: null, name: "", alias: "" },
+          ],
+        }),
+      ),
+    ).toEqual([
+      ["entries", 1, "alias"],
+      ["entries", 2, "alias"],
+      ["entries", 3, "name"],
+    ]);
+  });
+
   it("F-305 UX-44: draftProblems marks bad names, an empty chain and a bad factory name on their rows", () => {
     expect(
       draftProblems({

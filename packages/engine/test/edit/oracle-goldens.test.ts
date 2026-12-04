@@ -5,10 +5,15 @@ import type {
   EditCommand,
   FactoryForm,
   FormAddress,
+  FunctionDef,
+  FunctionForm,
+  IncludeForm,
   LegacyProcess,
   LegacyProcessForm,
   OutputsForm,
   ParamsForm,
+  RecordDef,
+  RecordForm,
   ScriptSourceFile,
   TypedProcess,
   TypedProcessForm,
@@ -20,6 +25,11 @@ import type { EditState } from "../../src/edit/apply";
 import { portDropPlan } from "../../src/edit/port-drop";
 import { declarationSource } from "../../src/form/declaration-text";
 import { formCommand } from "../../src/form/form-command";
+import {
+  functionForm,
+  includeForm,
+  recordForm,
+} from "../../src/form/read-declarations";
 import { formAt } from "../../src/form/read-form";
 import { legacyProcessForm } from "../../src/form/read-legacy";
 import { processForm } from "../../src/form/read-process";
@@ -1459,5 +1469,85 @@ describe("F-322 oracle goldens", () => {
         }),
       ]),
     );
+  });
+});
+
+describe("F-323 goldens", () => {
+  const golden = async (expected: string, result: Record<string, string>) => {
+    for (const [path, text] of Object.entries(result))
+      await expect(text).toMatchFileSnapshot(join(cases, expected, path));
+    expect(readTree(join(cases, expected)).map((f) => f.path)).toEqual(
+      Object.keys(result).sort(),
+    );
+  };
+  const LIB = "lib/samples.nf";
+  const declaration = (name: string) => (s: EditState) => {
+    const file = s.model.file(LIB);
+    return {
+      file: file?.source as ScriptSourceFile,
+      d: file?.declarations.get(name)?.declaration,
+    };
+  };
+
+  /** The form edits of the plan: a record, a function and an include. */
+  const FORMS = [
+    (s: EditState): EditCommand => {
+      const { file, d } = declaration("Sample")(s);
+      const form: RecordForm = recordForm(file, d as RecordDef);
+      return {
+        kind: "updateDeclaration",
+        path: LIB,
+        name: "Sample",
+        form: {
+          ...form,
+          fields: [
+            { origin: 0, name: "name", type: "String" },
+            { origin: 1, name: "kind", type: "Kind?" },
+            { origin: null, name: "lanes", type: "Integer" },
+          ],
+        },
+      };
+    },
+    (s: EditState): EditCommand => {
+      const { file, d } = declaration("greet")(s);
+      const form: FunctionForm = functionForm(file, d as FunctionDef);
+      return {
+        kind: "updateDeclaration",
+        path: LIB,
+        name: "greet",
+        form: {
+          ...form,
+          params: [
+            { origin: 0, kind: "named", name: "name", type: "String?" },
+            { origin: null, kind: "named", name: "excited", type: "Boolean?" },
+          ],
+          returnType: "String?",
+          body: 'excited ? "Hello, ${name}!" : "Hello, ${name}."',
+        },
+      };
+    },
+    (s: EditState): EditCommand => {
+      const include = s.model.file("lib/report.nf")?.includes[0];
+      if (include?.kind !== "script") throw new Error("no include");
+      const form: IncludeForm = includeForm(include.node, include.target);
+      return {
+        kind: "updateInclude",
+        path: "lib/report.nf",
+        index: 0,
+        form: {
+          ...form,
+          entries: [
+            { origin: 0, name: "greet", alias: "" },
+            { origin: 1, name: "shout", alias: "yell" },
+            { origin: 3, name: "Kind", alias: "" },
+            { origin: null, name: "whisper", alias: "" },
+          ],
+        },
+      };
+    },
+  ];
+
+  it("F-323 steps 1 to 3 UX-41: f323-forms-start plus one record, one function and one include edit equals oracle case f323-forms", async () => {
+    await golden("f323-forms", await run("f323-forms-start", FORMS));
   });
 });

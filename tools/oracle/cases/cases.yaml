@@ -944,6 +944,32 @@ cases:
       - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-outputs.mdx
     lint: { expect: ok }
     run: { expect: ok }
+  # F-323: the Configure forms for a record, a function and an include. The golden in oracle-goldens.test.ts writes f323-forms
+  # from f323-forms-start. f323-record-read-broken is hand-written: a renamed record field breaks a read on a value typed
+  # as the record, but not on an untyped record(...) value (the findings are in ADR 0085).
+  - id: f323-forms-start
+    about: A library file with an enum, a record and three functions, a second library file that includes them (one under an alias) and reads a record value in a function, and an entry workflow that calls it; the start of the record, function and include form edits (a file with a workflow has no Declarations list, so the include lives in a library file).
+    spec: [F-323, UX-41, FI-31, AR-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/syntax.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f323-forms
+    about: "f323-forms-start after one edit of each kind: the record's id renamed name, kind made nullable and lanes added (the untyped `sample.id` read is left as it is and still lints clean); greet given a nullable name, an excited parameter, a nullable return type and a new body, its call passing null; the include given the alias yell (its use follows), Sample removed and whisper added."
+    spec: [F-323, UX-41, AR-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/syntax.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f323-record-read-broken
+    about: The f323-forms library plus a typed process whose input is a Sample and whose script reads its renamed field `id`; lint reports the read, which it doesn't for an untyped record value.
+    spec: [F-323, UX-41]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/syntax.mdx
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
+    lint:
+      expect: error
+      errors: ["Unrecognized property `id` for type Sample"]
   # F-306: the Configure tab for legacy processes. The goldens in oracle-goldens.test.ts write the three result trees from
   # f306-start. Qualifier and option syntax is from the legacy inputs and outputs reference.
   - id: f306-start

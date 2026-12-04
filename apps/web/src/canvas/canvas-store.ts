@@ -8,6 +8,7 @@ import {
   type ConnectionTarget,
   canvasView,
   type DeclarationForm,
+  declarationNoun,
   defaultWorkflowRef,
   type EditCommand,
   EMPTY_HISTORY,
@@ -1234,6 +1235,8 @@ export function createCanvasStore(
       name: string,
       workflow: boolean,
       build: (target: { path: string; name: string }) => Promise<EditCommand[]>,
+      /** The undo step's noun ("Edit record X"); a record or function has no module folder to move (F-323). */
+      noun: ReturnType<typeof declarationNoun>,
     ): Promise<EditOutcome> {
       const mine = session ?? get().session;
       const fail = (
@@ -1257,7 +1260,7 @@ export function createCanvasStore(
           mine,
           `popup-${mine}-${++edits}`,
           commands,
-          `Edit ${workflow ? "workflow" : "process"} ${name}`,
+          `Edit ${noun} ${name}`,
         );
         if (!outcome.ok)
           return fail(
@@ -2318,6 +2321,7 @@ export function createCanvasStore(
             (content) => nodeAfterStatementEdit(request.node, form, content),
           );
         const workflow = form.kind === "workflow";
+        const noun = declarationNoun(form.kind);
         return applyDeclarationGroup(
           session,
           request,
@@ -2339,11 +2343,15 @@ export function createCanvasStore(
                 name: target.name,
                 newName: formName(form),
               });
-              const move = await moveParts(target, formName(form), workflow);
+              const move =
+                noun === "process" || noun === "workflow"
+                  ? await moveParts(target, formName(form), workflow)
+                  : null;
               if (move) commands.push(move);
             }
             return commands;
           },
+          noun,
         );
       },
 
@@ -2378,6 +2386,11 @@ export function createCanvasStore(
                 : nodeAfterStatementEdit(request.node, request.form, content),
           );
         const workflow = request.workflow === true;
+        const noun = request.form
+          ? declarationNoun(request.form.kind)
+          : workflow
+            ? "workflow"
+            : "process";
         // the name the declaration ends with: a rename made in Configure after the code was edited comes last
         const last = request.newName ?? name;
         return applyDeclarationGroup(
@@ -2401,12 +2414,16 @@ export function createCanvasStore(
               text,
             });
             if (last !== name) commands.push(rename(name, last));
-            if (last !== target.name) {
+            if (
+              last !== target.name &&
+              (noun === "process" || noun === "workflow")
+            ) {
               const move = await moveParts(target, last, workflow);
               if (move) commands.push(move);
             }
             return commands;
           },
+          noun,
         );
       },
 

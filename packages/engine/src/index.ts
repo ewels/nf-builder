@@ -44,9 +44,13 @@ export type {
   FormChoices,
   FormField,
   FormSection,
+  FunctionForm,
+  FunctionParamRow,
   GraphEdge,
   GraphNode,
   GraphNodeKind,
+  IncludeEntryRow,
+  IncludeForm,
   IncludeTarget,
   InputRow,
   LegacyInputRow,
@@ -77,6 +81,8 @@ export type {
   Projection,
   QualifiedItem,
   QuickFix,
+  RecordFieldRow,
+  RecordForm,
   RefusalCode,
   RemoveConfigOption,
   RemoveConfigPlugin,
@@ -98,6 +104,7 @@ export type {
   TypedProcessForm,
   TypeExpr,
   UpdateDeclaration,
+  UpdateInclude,
   UpdateStatement,
   ValueMode,
   WorkflowForm,
@@ -189,7 +196,7 @@ export type {
   FileTreeRow,
   ReadOnlyReason,
 } from "./files/types";
-export { formCommand, formTitle } from "./form/form-command";
+export { declarationNoun, formCommand, formTitle } from "./form/form-command";
 export { formChanged } from "./form/form-diff";
 export type { MigrationInput } from "./form/migrate";
 export { type PopupTarget, popupTarget } from "./form/popup-target";

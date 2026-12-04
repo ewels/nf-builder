@@ -1,7 +1,12 @@
 // The details pane's views (F-206, UX-30, UX-31, AR-31): what the UI shows for a selected node and for the open
 // workflow. Plain data, so it can cross from the worker; every field is readonly.
 
-import type { Callee, Diagnostic, GraphNodeKind } from "@nf-builder/lang-core";
+import type {
+  Callee,
+  Diagnostic,
+  FormAddress,
+  GraphNodeKind,
+} from "@nf-builder/lang-core";
 
 export interface PortConnection {
   readonly direction: "from" | "to";
@@ -149,4 +154,6 @@ export interface OutlineItem {
   readonly line: number;
   /** UTF-16 offsets into the file's text. */
   readonly range: { readonly start: number; readonly end: number };
+  /** Where the Edit button opens the popup (F-323, FI-31): a record or function that is the only declaration of its name, an include; null for the rest. */
+  readonly at: FormAddress | null;
 }

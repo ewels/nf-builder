@@ -236,6 +236,67 @@ export function draftProblems(draft: DeclarationForm): FieldProblem[] {
     });
     return problems;
   }
+  if (draft.kind === "record") {
+    if (!isIdentifier(draft.name))
+      add("name", null, null, invalid("The name", draft.name));
+    const names = new Set<string>();
+    draft.fields.forEach((row, i) => {
+      if (row.name === "")
+        add("fields", i, "name", "Enter a name for the field.");
+      else if (!isIdentifier(row.name))
+        add("fields", i, "name", invalid("The field", row.name));
+      else if (names.has(row.name))
+        add(
+          "fields",
+          i,
+          "name",
+          `Another field is already called ${row.name}.`,
+        );
+      names.add(row.name);
+      if (row.type.trim() === "")
+        add("fields", i, "type", "Enter a type, for example String.");
+    });
+    return problems;
+  }
+  if (draft.kind === "function") {
+    if (!isIdentifier(draft.name))
+      add("name", null, null, invalid("The name", draft.name));
+    const names = new Set<string>();
+    draft.params.forEach((row, i) => {
+      if (row.kind !== "named") return;
+      if (row.name === "")
+        add("parameters", i, "name", "Enter a name for the parameter.");
+      else if (!isIdentifier(row.name))
+        add("parameters", i, "name", invalid("The parameter", row.name));
+      else if (names.has(row.name))
+        add(
+          "parameters",
+          i,
+          "name",
+          `Another parameter is already called ${row.name}.`,
+        );
+      names.add(row.name);
+    });
+    return problems;
+  }
+  if (draft.kind === "include") {
+    if (draft.source.trim() === "")
+      add("source", null, null, "Enter the include's source.");
+    const locals = new Set<string>();
+    draft.entries.forEach((row, i) => {
+      if (row.name === "")
+        add("entries", i, "name", "Enter a name for the entry.");
+      else if (!isIdentifier(row.name))
+        add("entries", i, "name", invalid("The entry", row.name));
+      if (row.alias !== "" && !isIdentifier(row.alias))
+        add("entries", i, "alias", invalid("The alias", row.alias));
+      const local = row.alias === "" ? row.name : row.alias;
+      if (local !== "" && locals.has(local))
+        add("entries", i, "alias", `${local} is included twice.`);
+      locals.add(local);
+    });
+    return problems;
+  }
   if (draft.kind === "workflow") {
     const takes = new Set<string>();
     draft.takes.forEach((row, i) => {

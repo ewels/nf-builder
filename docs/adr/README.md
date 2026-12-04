@@ -88,4 +88,5 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0082](0082-draft-lints.md) | Check the Code tab's draft in a what-if copy of the project in the worker | Accepted (agent) |
 | [0083](0083-undefined-name-lint.md) | Report a name that is read but not defined as a pack lint, ported from nf-lang's name resolution | Accepted (agent) |
 | [0084](0084-params-outputs-chains-factories-configure.md) | Configure the params block, the output block, operator chains and channel factories, generalise the Code tab to every kind, and split records, functions and includes into F-323 | Accepted (agent) |
+| [0085](0085-record-function-include-configure.md) | Configure records, functions and includes, add `UpdateInclude`, and open them from the file details Declarations list | Accepted (agent) |
 | [0086](0086-migrate-to-typed.md) | Migrate a legacy process to typed as one command, with a narrow availability rule | Accepted (agent) |

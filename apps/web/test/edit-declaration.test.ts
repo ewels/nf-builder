@@ -1,5 +1,6 @@
 import {
   createEngineService,
+  type FunctionForm,
   installedPackVersions,
   type TypedProcessForm,
 } from "@nf-builder/engine";
@@ -140,5 +141,34 @@ describe("F-303 open tabs follow a moved file", () => {
     await store.getState().undo();
     expect(ids()).toContain("file:modules/local/greet/main.nf");
     expect(ids()).not.toContain("file:modules/local/hello/main.nf");
+  });
+});
+
+describe("F-323 editDeclaration for a record and a function", () => {
+  it("F-323 AR-23 UX-41: a renamed function stays in its file, and one edit is one undo step", async () => {
+    const path = "modules/local/shout/main.nf";
+    const { service, store } = await setup({
+      [path]: "def SHOUT(a) {\n    return a\n}\n",
+    });
+    const read = await service.formAt({
+      kind: "declaration",
+      path,
+      name: "SHOUT",
+    });
+    if (!("form" in read)) throw new Error("no form");
+    expect(read.form.kind).toBe("function");
+    const before = store.getState().history.undoCount;
+    const outcome = await store.getState().editDeclaration({
+      at: read.at,
+      revision: store.getState().summary?.revision ?? 0,
+      form: { ...(read.form as FunctionForm), name: "YELL" },
+      node: null,
+    });
+    expect(outcome.ok).toBe(true);
+    // not moved to modules/local/yell/, as a process's file would be
+    expect(await service.readFile(path)).toContain("def YELL(a)");
+    expect(store.getState().history.undoCount).toBe(before + 1);
+    await store.getState().undo();
+    expect(await service.readFile(path)).toContain("def SHOUT(a)");
   });
 });

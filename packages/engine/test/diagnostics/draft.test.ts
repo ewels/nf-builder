@@ -194,3 +194,52 @@ describe("F-321 draftLints", () => {
     expect(state.model.file(MODULE)?.source.text).toContain("name: String");
   });
 });
+
+describe("F-321 F-323 draftLints for functions, records and includes", () => {
+  const files = (): Files => readTree(join(cases, "f323-forms-start"));
+  const LIB = "lib/samples.nf";
+  const REPORT = "lib/report.nf";
+
+  it("F-323 UX-43: an include draft that drops a used entry reports the call it would break in lib/report.nf", async () => {
+    const { lints } = await draft((t) => t.replace("greet ; ", ""), {
+      files: files(),
+      at: { kind: "include", path: REPORT, index: 0 },
+    });
+    expect(lints.refused).toBeNull();
+    expect(lints.calls).toContainEqual(
+      expect.objectContaining({ path: REPORT, code: "undefined-name" }),
+    );
+  });
+
+  it("F-323 UX-43: a function draft with an unknown name has that diagnostic inside the draft", async () => {
+    const { lints } = await draft(
+      (t) => t.replace('"Hello, ${name}!"', '"Hello, ${nam}!"'),
+      { files: files(), at: { kind: "declaration", path: LIB, name: "greet" } },
+    );
+    expect(lints.refused).toBeNull();
+    expect(lints.draft.map((d) => d.code)).toContain("undefined-name");
+  });
+
+  it("F-323 UX-43: a record draft that renames it is applied with its include entry and reports no problems", async () => {
+    const { lints } = await draft(
+      (t) => t.replace("record Sample", "record Specimen"),
+      {
+        files: files(),
+        at: { kind: "declaration", path: LIB, name: "Sample" },
+        name: "Specimen",
+      },
+    );
+    expect(lints.refused).toBeNull();
+    expect(lints.draft).toEqual([]);
+    expect(lints.calls).toEqual([]);
+  });
+
+  it("F-323 UX-43: an include draft naming a missing entry is checked, not refused", async () => {
+    const { lints } = await draft((t) => t.replace("Kind }", "Kind ; nope }"), {
+      files: files(),
+      at: { kind: "include", path: REPORT, index: 0 },
+    });
+    expect(lints.refused).toBeNull();
+    expect(lints.draft.length).toBeGreaterThan(0);
+  });
+});

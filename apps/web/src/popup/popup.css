@@ -45,6 +45,14 @@
   cursor: default;
 }
 
+/* A fieldset that only groups controls, so that disabling it disables them all (F-323) */
+.popup-bare {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .popup-section {
   margin: 0 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
