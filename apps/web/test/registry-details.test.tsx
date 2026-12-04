@@ -23,6 +23,7 @@ const view = (
   over: {
     readOnly?: boolean;
     onLocalCopy?: () => void;
+    onUpdate?: (() => void) | null;
     copyBlock?: string | null;
   } = {},
 ) =>
@@ -32,6 +33,11 @@ const view = (
       status={s}
       readOnly={over.readOnly ?? false}
       onLocalCopy={"onLocalCopy" in over ? over.onLocalCopy : () => undefined}
+      onUpdate={
+        over.onUpdate === null
+          ? undefined
+          : (over.onUpdate ?? (() => undefined))
+      }
       copyBlock={over.copyBlock ?? null}
     />,
   );
@@ -106,5 +112,36 @@ describe("F-506 registry details", () => {
       /<button[^>]*disabled=""[^>]*data-action="make-local-copy"|<button[^>]*data-action="make-local-copy"[^>]*disabled=""/,
     );
     expect(out).toContain(why);
+  });
+
+  const older = {
+    version: null,
+    update: "0.0.0-new",
+    upstream: "https://registry.nextflow.io/modules/nf-core/fastqc",
+  };
+
+  it("F-507 step 1 UX-32: Update to <latest> is rendered when canUpdate, and is absent in read-only and without an action", () => {
+    const out = view(status(older));
+    expect(out).toContain('data-action="update-registry-module"');
+    expect(out).toContain("Update to 0.0.0-new");
+    expect(view(status(older), { readOnly: true })).not.toContain(
+      "update-registry-module",
+    );
+    expect(view(status(older), { onUpdate: null })).not.toContain(
+      "update-registry-module",
+    );
+    expect(view(status())).not.toContain("update-registry-module");
+  });
+
+  it("F-507 step 2 UX-32: modified gives no Update button and the updateBlock note, in read-only too", () => {
+    const why =
+      "Modified locally: Update would discard the changes. Make a local copy to keep them.";
+    for (const readOnly of [false, true]) {
+      const out = view(status({ ...older, modified: true, updateBlock: why }), {
+        readOnly,
+      });
+      expect(out).not.toContain("update-registry-module");
+      expect(out).toContain(why);
+    }
   });
 });

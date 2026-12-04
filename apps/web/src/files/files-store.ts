@@ -83,6 +83,15 @@ export interface FilesActions {
    * The copy is revealed, and tabs and includes follow it.
    */
   makeLocalCopy(folder: string, at: CreateAt): Promise<string | null>;
+  /**
+   * Replaces a registry module folder with a newer release (F-507, UX-32, IO-32): one `UpdateRegistryModule`; the
+   * refusal's message, or null.
+   */
+  updateRegistryModule(
+    folder: string,
+    bundle: Extract<EditCommand, { kind: "updateRegistryModule" }>["bundle"],
+    at: CreateAt,
+  ): Promise<string | null>;
   notify(notice: FilesNotice | null): void;
 }
 
@@ -368,6 +377,14 @@ export function createFilesStore(deps: {
           target,
           () =>
             `Made a local copy of ${module?.module ?? folder}${target === "" ? "." : ` in ${target}.`}`,
+        );
+      },
+      updateRegistryModule(folder, bundle, at) {
+        return change(
+          { kind: "updateRegistryModule", folder, bundle },
+          at,
+          folder,
+          () => `Updated ${bundle.name} to ${bundle.version}.`,
         );
       },
       notify: (notice) => set({ notice }),

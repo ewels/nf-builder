@@ -127,4 +127,17 @@ describe("F-506 web registry status", () => {
       (await status.statuses([fastqc], { details: true })).get(fastqc),
     ).toMatchObject({ version: null, update: null });
   });
+
+  it("F-507: release(name, version) returns the resolved bundle and the checksum the status used, fetched once", async () => {
+    const { status, calls } = setup([info()]);
+    const got = await status.release("nf-core/fastqc", "0.0.0-new");
+    expect(got?.files).toMatchObject({
+      name: "nf-core/fastqc",
+      version: "0.0.0-new",
+      requires: [],
+    });
+    expect(got?.checksum).toBe(EXPECTED);
+    await status.statuses([fastqc], { details: true });
+    expect(calls.filter((c) => c.startsWith("bundle"))).toHaveLength(1);
+  });
 });

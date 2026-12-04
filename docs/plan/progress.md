@@ -1139,3 +1139,10 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
   - F-506: the Update action is split into F-507 (`scope-change`, ADR 0091).
 - State: 73 of 85 features pass. Left: F-507 (M5), M6 (F-602, F-603, F-604, F-606, F-607), M7 (F-701, F-702, F-704, F-705); M8 (F-211, F-402) deferred (ADR 0030).
 - Blockers: none. A stray `/scratch.html` left by a researcher at the filesystem root of this cloud container could not be removed by the agent (safety check); it is outside the repository.
+
+## 2026-12-04 · F-507 update a registry module · Claude (autonomous)
+- Did: new engine command `updateRegistryModule {folder, bundle}` (AR-21) replaces a tracked, unmodified, top-level registry folder with a fresh install of the snapshot's latest release (`installFilesAt`, shared with insert): files in both releases edited, old-only files and dropped requires deleted, new ones created, `.module-info` rewritten; nothing outside the folder changes; one undo step. The registry guard exempts only the update's own folder. `RegistryStatus` gains `updateBlock` and `canUpdate`; the details pane shows "Update to <version>" only when it applies (never in read-only) and otherwise a note saying why.
+- Where the plan was adapted: the feature note's `bundlePatches` didn't exist; `collectBundle` and `addModuleInfos` became `installFilesAt`. The e2e starts from a stored oracle tree, so no second release in the snapshot fixture.
+- Decisions: [ADR 0094](../adr/0094-update-registry-module.md): refusals (untracked, modified, nested, same release, other module, binary clash, a dropped included name); port changes left to diagnostics; no Update button rather than a disabled one; an older nf-core/fastqc release (`0.0.0-ce17375`) committed as a fixture with its provenance. Spec UX-32 and IO-32 amended.
+- State: both steps pass. `pnpm check`; `pnpm test:corpus edit`; `pnpm oracle --case f507-older-fastqc --case f504-insert-fastqc`; `pnpm test:e2e -- --grep "F-507|F-506|F-504"`; `pnpm check:budget` 155.9 kB.
+- Blockers: none.
