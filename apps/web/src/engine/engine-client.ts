@@ -67,7 +67,8 @@ export function connectEngine(
     callPath: (ref) => race(remote.callPath(ref)),
     close: () => race(remote.close()),
     watch: (listener) => race(remote.watch(proxy(listener))),
-    stageZip: (file, name) => race(remote.stageZip(file, name)),
+    stageZip: (file, name, options) =>
+      race(remote.stageZip(file, name, options)),
     restageImport: (id, ignore) => race(remote.restageImport(id, ignore)),
     discardImport: (id) => race(remote.discardImport(id)),
     stageFiles: (files) => race(remote.stageFiles(files)),

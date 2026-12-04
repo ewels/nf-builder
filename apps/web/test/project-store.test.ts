@@ -65,10 +65,7 @@ function fixture(
     }),
     importProject: vi.fn(async (input: { name: string; files: unknown[] }) => {
       calls.push("importProject");
-      return {
-        meta: meta("imp", { name: input.name }),
-        skipped: [{ path: "notes.txt", reason: "not-text" }],
-      };
+      return { meta: meta("imp", { name: input.name }) };
     }),
     report: vi.fn(async () => {
       calls.push("report");
@@ -502,12 +499,12 @@ describe("F-401 project store GitHub import", () => {
     const report = f.store.getState().importReport;
     expect(report).toMatchObject({
       projectName: "fetchngs",
-      imported: 1,
+      imported: 2,
       source: { sha: SHA },
     });
-    // the worker's not-text file joins the plan's binary group
+    // the worker keeps every downloaded file (ADR 0089), so the report lists only what the plan skipped
     expect(report?.skipped).toEqual([
-      { reason: "binary", count: 2, bytes: 6, paths: ["a.png", "notes.txt"] },
+      { reason: "binary", count: 1, bytes: 5, paths: ["a.png"] },
     ]);
     f.store.getState().closeImportReport();
     expect(f.store.getState().importReport).toBeNull();

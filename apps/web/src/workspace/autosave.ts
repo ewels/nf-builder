@@ -1,5 +1,5 @@
 // Autosave (F-202, IO-01): a trailing 500 ms debounce over every applied change. Changes are keyed by project and path, so
-// the latest text wins and `null` deletes. The state is `saving` from the first change until the write commits. A failed
+// the latest text or bytes win and `null` deletes. The state is `saving` from the first change until the write commits. A failed
 // write keeps its changes and waits for the next change or `flush`. Nothing here assumes a top-level page (ADR 0044).
 import type { FileText } from "@nf-builder/engine";
 import type { FileChange, SaveState } from "./types";
@@ -96,7 +96,12 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     record(projectId, files) {
       if (files.length === 0) return;
       for (const file of files) {
-        const change = { projectId, path: file.path, text: file.text };
+        const change: FileChange = {
+          projectId,
+          path: file.path,
+          text: file.text,
+          ...(file.bytes ? { bytes: file.bytes } : {}),
+        };
         pending.set(keyOf(change), change);
       }
       set(SAVING);

@@ -9,7 +9,7 @@ import {
   templateList,
 } from "@nf-builder/engine";
 import { IDBFactory } from "fake-indexeddb";
-import { zipSync } from "fflate";
+import { unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { Timer } from "../src/workspace/autosave";
 import {
@@ -1184,7 +1184,7 @@ describe("F-401 workspace import", () => {
   const bytes = (...values: number[]) => new Uint8Array(values).buffer;
   const text = (t: string) => new TextEncoder().encode(t).buffer as ArrayBuffer;
 
-  it("F-401 step 1 IO-13: importProject decodes the bytes (BOM and CRLF kept), stores the files and the source in one project, and returns the not-text files it skipped", async () => {
+  it("F-401 step 1 IO-13 ADR-0089: importProject decodes the bytes (BOM and CRLF kept), stores the files and the source in one project, and keeps the files that aren't text as bytes", async () => {
     const s = setup();
     await s.watching;
     const imported = await s.workspace.importProject({
@@ -1196,15 +1196,13 @@ describe("F-401 workspace import", () => {
         { path: "notes.txt", bytes: bytes(0x61, 0xe9) },
       ],
     });
-    expect(imported.skipped).toEqual([
-      { path: "notes.txt", reason: "not-text" },
-    ]);
     expect(imported.meta.source).toEqual(source);
     const db = await s.reader();
     const stored = await db.readProject(imported.meta.id);
     expect(stored?.project.source).toEqual(source);
     expect(stored?.files).toEqual([
       { path: "main.nf", text: "\uFEFFworkflow {\r\n}\r\n" },
+      { path: "notes.txt", bytes: new Uint8Array([0x61, 0xe9]) },
     ]);
     db.close();
   });
@@ -1281,5 +1279,151 @@ describe("F-401 workspace import", () => {
     s.clock.fire();
     await s.workspace.flush();
     expect(s.saves.flat().map((c) => c.path)).toContain("nextflow.config");
+  });
+});
+
+describe("F-407 workspace binary files (ADR 0089)", () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 255, 1, 2]);
+  const zipBlob = () =>
+    new Blob([
+      zipSync({
+        "t/main.nf": new TextEncoder().encode("workflow {\n}\n"),
+        "t/assets/logo.png": PNG,
+      }),
+    ]);
+  const created = async (s: ReturnType<typeof setup>) => {
+    await s.watching;
+    const staged = await s.workspace.stageZip(zipBlob(), "t.zip");
+    if (!staged.ok) throw new Error(staged.message);
+    const meta = await s.workspace.createProject({
+      name: "T",
+      languageVersion: version,
+      files: [],
+      import: { id: staged.id, ignore: "" },
+    });
+    return meta;
+  };
+
+  it("F-407 IO-11: createProject from a zip stage stores the png", async () => {
+    const s = setup();
+    const meta = await created(s);
+    const db = await s.reader();
+    const stored = await db.readProject(meta.id);
+    expect(stored?.files).toEqual([
+      { path: "assets/logo.png", bytes: PNG },
+      { path: "main.nf", text: "workflow {\n}\n" },
+    ]);
+    db.close();
+    const opened = await s.workspace.openProject(meta.id);
+    expect(
+      opened.summary.files.find((f) => f.path === "assets/logo.png"),
+    ).toMatchObject({ binary: true, size: PNG.byteLength });
+  });
+
+  it("F-407 IO-12: importProject (GitHub) stores the png and refuses a binary file over 10 MB", async () => {
+    const s = setup();
+    await s.watching;
+    const sha = "a".repeat(40);
+    const source = { kind: "github", repo: "o/r", ref: null, sha } as const;
+    const base = { name: "X", languageVersion: version, source };
+    const imported = await s.workspace.importProject({
+      ...base,
+      files: [
+        { path: "main.nf", bytes: new TextEncoder().encode("x").buffer },
+        { path: "logo.png", bytes: PNG.slice().buffer },
+      ],
+    });
+    const db = await s.reader();
+    expect((await db.readProject(imported.meta.id))?.files).toEqual([
+      { path: "logo.png", bytes: PNG },
+      { path: "main.nf", text: "x" },
+    ]);
+    db.close();
+    await expect(
+      s.workspace.importProject({
+        ...base,
+        files: [{ path: "huge.png", bytes: new ArrayBuffer(10_000_001) }],
+      }),
+    ).rejects.toThrow(/too large/);
+    await expect(
+      s.workspace.importProject({
+        ...base,
+        files: [{ path: ".nf-builder/x.bin", bytes: PNG.slice().buffer }],
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("F-407 IO-20: exportProject writes the png byte for byte", async () => {
+    const s = setup();
+    const meta = await created(s);
+    await s.workspace.openProject(meta.id);
+    const result = await s.workspace.exportProject({ layout: false });
+    if (!result.ok) throw new Error(result.message);
+    expect(result.files).toBe(2);
+    const entries = unzipSync(result.bytes);
+    const name = Object.keys(entries).find((n) =>
+      n.endsWith("assets/logo.png"),
+    );
+    expect(name).toBeDefined();
+    expect(entries[name as string]).toEqual(PNG);
+  });
+
+  it("F-407: autosave writes bytes after a move", async () => {
+    const s = setup();
+    const meta = await created(s);
+    await s.workspace.openProject(meta.id);
+    const rev = (await s.workspace.diagnostics()) as { revision: number };
+    ok(
+      await s.workspace.apply(
+        { kind: "moveFile", path: "assets", newPath: "static" },
+        rev.revision,
+      ),
+    );
+    await s.workspace.flush();
+    const writes = s.saves.flat() as {
+      path: string;
+      text: string | null;
+      bytes?: Uint8Array;
+    }[];
+    expect(writes).toContainEqual(
+      expect.objectContaining({ path: "static/logo.png", bytes: PNG }),
+    );
+    expect(writes).toContainEqual(
+      expect.objectContaining({ path: "assets/logo.png", text: null }),
+    );
+    const db = await s.reader();
+    expect((await db.readProject(meta.id))?.files.map((f) => f.path)).toEqual([
+      "main.nf",
+      "static/logo.png",
+    ]);
+    expect(
+      (await db.readProject(meta.id))?.files.find((f) => f.bytes)?.bytes,
+    ).toEqual(PNG);
+    db.close();
+  });
+
+  it("F-407 AR-30: change results carry no bytes", async () => {
+    const s = setup();
+    const meta = await created(s);
+    await s.workspace.openProject(meta.id);
+    const rev = (await s.workspace.diagnostics()) as { revision: number };
+    const deleted = await s.workspace.apply(
+      { kind: "deleteFile", path: "assets/logo.png" },
+      rev.revision,
+    );
+    if (!deleted.ok) throw new Error("refused");
+    const undone = await s.workspace.undo(deleted.revision);
+    if (!undone.ok) throw new Error("refused");
+    expect(undone.files).toEqual([
+      { path: "assets/logo.png", text: null, binary: true },
+    ]);
+    expect(JSON.stringify(undone)).not.toContain("bytes");
+    // the restored bytes are still saved
+    await s.workspace.flush();
+    const db = await s.reader();
+    expect(
+      (await db.readProject(meta.id))?.files.find((f) => f.bytes)?.bytes,
+    ).toEqual(PNG);
+    db.close();
   });
 });

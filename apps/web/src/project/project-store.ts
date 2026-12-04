@@ -8,12 +8,7 @@ import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { canvasStore } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
-import {
-  download,
-  githubClient,
-  type Review,
-  skippedWithNotText,
-} from "../import/github-import";
+import { download, githubClient, type Review } from "../import/github-import";
 import type { ImportReport } from "../import/import-report-dialog";
 import { requestPaletteView } from "../palette/use-palette-view";
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
@@ -296,7 +291,7 @@ export function createProjectStore(
           ref: input.ref,
           sha: listing.sha,
         } as const;
-        const { meta, skipped } = await workspace.importProject({
+        const { meta } = await workspace.importProject({
           name: run.name,
           languageVersion: run.languageVersion,
           source,
@@ -310,11 +305,8 @@ export function createProjectStore(
           importReport: {
             source,
             projectName: meta.name,
-            imported: files.length - skipped.length,
-            skipped: skippedWithNotText(
-              run.plan,
-              skipped.map((f) => f.path),
-            ),
+            imported: files.length,
+            skipped: run.plan.summary.skipped,
             project,
           },
         });

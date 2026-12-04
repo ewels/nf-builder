@@ -4,7 +4,6 @@ import {
   type ImportPlan,
   type PlanCandidate,
   planImport,
-  type SkipGroup,
 } from "@nf-builder/sources";
 import {
   createGithubClient,
@@ -75,28 +74,6 @@ export function githubProjectName(repoText: string): string | null {
   const input = parseRepoInput(repoText, "");
   if ("error" in input) return null;
   return normaliseProjectName(input.repo.name) ?? DEFAULT_PROJECT_NAME;
-}
-
-/** The plan's skipped groups with the files the worker found not to be text added to the binary group. */
-export function skippedWithNotText(
-  plan: ImportPlan,
-  notText: readonly string[],
-): readonly SkipGroup[] {
-  if (notText.length === 0) return plan.summary.skipped;
-  const sizes = new Map(plan.files.map((f) => [f.path, f.size]));
-  const bytes = notText.reduce((n, p) => n + (sizes.get(p) ?? 0), 0);
-  const groups = [...plan.summary.skipped];
-  const at = groups.findIndex((g) => g.reason === "binary");
-  const found = groups[at];
-  const merged: SkipGroup = {
-    reason: "binary",
-    count: (found?.count ?? 0) + notText.length,
-    bytes: (found?.bytes ?? 0) + bytes,
-    paths: [...(found?.paths ?? []), ...notText].sort(),
-  };
-  if (at >= 0) groups[at] = merged;
-  else groups.push(merged);
-  return groups;
 }
 
 /** The message that blocks Import for a plan, or null (IO-12). */

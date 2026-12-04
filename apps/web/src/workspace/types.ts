@@ -56,6 +56,11 @@ export type ImportStageResult =
   | { readonly ok: true; readonly id: string; readonly summary: ImportSummary }
   | ImportRefusal;
 
+/** `binaries: false` stages a zip to add to an open project, which keeps skipping binary files (UX-16, ADR 0089). */
+export interface StageZipOptions {
+  readonly binaries?: boolean;
+}
+
 /** A file chosen or dropped into the page, with its name: a cloned `Blob` loses it (F-210). */
 export interface NamedBlob {
   readonly blob: Blob;
@@ -113,11 +118,6 @@ export interface ImportProject {
 
 export interface ImportedProject {
   readonly meta: ProjectMeta;
-  /** Files whose bytes aren't text; they weren't stored. */
-  readonly skipped: readonly {
-    readonly path: string;
-    readonly reason: "not-text";
-  }[];
 }
 
 /** A stored file (schema v2, ADR 0089): text, or the bytes of a binary file. */
@@ -204,7 +204,11 @@ export interface WorkspaceApi extends EngineApi {
   exportProject(options: ExportOptions): Promise<ExportResult | EngineRefusal>;
   watch(listener: (status: WorkspaceStatus) => void): Promise<WorkspaceStatus>;
   /** Reads a zip in the worker and stages it; the page gets the summary only (F-403). `name` is the file's name, which a cloned `Blob` loses. */
-  stageZip(file: Blob, name: string): Promise<ImportStageResult>;
+  stageZip(
+    file: Blob,
+    name: string,
+    options?: StageZipOptions,
+  ): Promise<ImportStageResult>;
   /** The summary of the staged import under another ignore list. */
   restageImport(id: string, ignore: string): Promise<ImportStageResult>;
   discardImport(id: string): Promise<void>;
