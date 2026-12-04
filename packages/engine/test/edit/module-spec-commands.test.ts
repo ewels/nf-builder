@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 import { createEditState } from "../../src/edit/apply";
 import { applyPatches } from "../../src/edit/patches";
 import { oracle as caseDir } from "../config/helpers";
@@ -215,5 +216,35 @@ describe("F-604 updateModuleSpec", () => {
     expect(r.files[0]?.text).toBe(
       meta.replace("description: M", "description: Meta"),
     );
+  });
+});
+
+describe("F-604 updateModuleSpec on an nf-core meta.yml", () => {
+  it("F-604 FI-21 (bug 44): f506-local-copy's fastqc gets the sections `nextflow module spec` writes, except that a name that isn't an identifier is left out", async () => {
+    const path = "modules/local/fastqc/meta.yml";
+    const state = await open("f506-local-copy");
+    const result = accepted(state, { kind: "updateModuleSpec", path });
+    const after = parse(result.files[0]?.text as string);
+    const expected = parse(
+      oracle("f604-expected/f506-local-copy.yml"),
+    ) as Record<string, unknown>;
+    // the recorded deviation: module spec copies keys like '*.html' into `name` (docs/research/upstream-bugs.md 44)
+    const nameless = (value: unknown): unknown =>
+      Array.isArray(value)
+        ? value.map(nameless)
+        : typeof value === "object" && value !== null
+          ? Object.fromEntries(
+              Object.entries(value).flatMap(([k, v]) =>
+                k === "name" && !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(String(v))
+                  ? []
+                  : [[k, nameless(v)]],
+              ),
+            )
+          : value;
+    for (const section of ["input", "output", "topics"])
+      expect(after[section], section).toEqual(nameless(expected[section]));
+    // extra keys such as `ontologies` are carried
+    expect(JSON.stringify(after.input)).toContain('"ontologies":[]');
+    expect(JSON.stringify(after.output)).not.toContain('"name":"*.html"');
   });
 });

@@ -8,8 +8,6 @@ import { version } from "../edit/helpers";
 const ORACLE = new URL("../../../../tools/oracle/cases/", import.meta.url);
 export const oracle = (path: string): string =>
   readFileSync(new URL(path, ORACLE), "utf8");
-export const fixture = (path: string): string =>
-  readFileSync(new URL(`fixtures/${path}`, import.meta.url), "utf8");
 
 export async function load(text: string) {
   const state = await createEditState(version, [{ path: "main.nf", text }]);

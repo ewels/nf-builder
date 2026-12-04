@@ -3,12 +3,11 @@
 import type { EditState } from "../edit/apply";
 import {
   planModuleSpecUpdate,
-  updateBlock,
+  updateSource,
 } from "../edit/commands/module-spec";
 import { EditRefusal } from "../edit/refusal";
 import { registryFoldersOf } from "../files/registry";
 import { readModuleSpec } from "./read";
-import { siblingName } from "./sibling";
 import type { ModuleSpecUpdatePreview, ModuleSpecView } from "./types";
 
 /** The form's data for the meta.yml at `path`; throws `EditRefusal` when there is no such file. */
@@ -20,13 +19,14 @@ export function moduleSpecView(state: EditState, path: string): ModuleSpecView {
   const registry = registryFoldersOf(state.model).find((f) =>
     path.startsWith(`${f.path}/`),
   );
-  const blocked = updateBlock(state, path);
+  const source = updateSource(state, path);
+  const blocked = "reason" in source ? source.reason : null;
   const update =
-    blocked !== null
-      ? ({ available: false, reason: blocked } as const)
+    "reason" in source
+      ? ({ available: false, reason: source.reason } as const)
       : ({
           available: true,
-          definition: siblingName(state, path),
+          definition: source.generated.name,
         } as const);
   const empty = {
     path,

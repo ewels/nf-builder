@@ -7,8 +7,12 @@ import type {
   UpdateModuleSpec,
 } from "@nf-builder/lang-core";
 import { parseDocument } from "yaml";
+import { applyTextEdits } from "../../diagnostics/text-edits";
 import { registryFoldersOf } from "../../files/registry";
-import { specFromScript } from "../../module-spec/from-script";
+import {
+  type GeneratedSpec,
+  specFromScript,
+} from "../../module-spec/from-script";
 import { mergeParams } from "../../module-spec/merge";
 import { printSections, sectionEdits } from "../../module-spec/print";
 import { readModuleSpec } from "../../module-spec/read";
@@ -17,21 +21,37 @@ import type { EditState } from "../apply";
 import { diffText } from "../patches";
 import { EditRefusal } from "../refusal";
 
-/** Why Update from process isn't available for `path`, or null when it is. */
-export function updateBlock(state: EditState, path: string): string | null {
+/** The spec `main.nf` generates for the meta.yml at `path`, or why Update from process isn't available (and the refusal code for it). */
+export function updateSource(
+  state: EditState,
+  path: string,
+):
+  | { readonly generated: GeneratedSpec }
+  | {
+      readonly code: "registry-read-only" | "invalid";
+      readonly reason: string;
+    } {
   const folder = registryFoldersOf(state.model).find((f) =>
     path.startsWith(`${f.path}/`),
   );
   if (folder)
-    return `${path} is inside the registry module ${folder.module}, so it is read-only. Make a local copy to edit it.`;
+    return {
+      code: "registry-read-only",
+      reason: `${path} is inside the registry module ${folder.module}, so it is read-only. Make a local copy to edit it.`,
+    };
   const script = state.model.file(siblingScript(path));
   if (!script || script.source.language !== "nextflow")
-    return `There is no ${siblingScript(path)} next to this meta.yml to read.`;
+    return {
+      code: "invalid",
+      reason: `There is no ${siblingScript(path)} next to this meta.yml to read.`,
+    };
   const generated = specFromScript(
     script.source as ScriptSourceFile,
     state.catalogue,
   );
-  return "reason" in generated ? generated.reason : null;
+  return "reason" in generated
+    ? { code: "invalid", reason: generated.reason }
+    : { generated };
 }
 
 /** The meta.yml's new text and the definition it was read from; throws the refusal when the update can't be done. */
@@ -42,18 +62,10 @@ export function planModuleSpecUpdate(
   const file = state.model.file(path);
   if (!file)
     throw new EditRefusal("not-found", `There is no file ${path}.`, path);
-  const blocked = updateBlock(state, path);
-  if (blocked !== null)
-    throw new EditRefusal(
-      blocked.includes("registry module") ? "registry-read-only" : "invalid",
-      blocked,
-      path,
-    );
-  const script = state.model.file(siblingScript(path))
-    ?.source as ScriptSourceFile;
-  const generated = specFromScript(script, state.catalogue);
-  if ("reason" in generated)
-    throw new EditRefusal("invalid", generated.reason, path);
+  const source = updateSource(state, path);
+  if ("reason" in source)
+    throw new EditRefusal(source.code, source.reason, path);
+  const { generated } = source;
   const before = file.source.text;
   const old = readModuleSpec(before);
   if ("problem" in old)
@@ -73,19 +85,9 @@ export function planModuleSpecUpdate(
   );
   return {
     before,
-    after: applyEdits(before, edits),
+    after: applyTextEdits(before, edits),
     definition: generated.name,
   };
-}
-
-export function applyEdits(text: string, edits: readonly TextEdit[]): string {
-  let out = "";
-  let at = 0;
-  for (const e of edits) {
-    out += text.slice(at, e.start) + e.text;
-    at = e.end;
-  }
-  return out + text.slice(at);
 }
 
 export function updateModuleSpec(

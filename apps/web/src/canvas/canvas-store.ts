@@ -24,6 +24,7 @@ import {
   type HistoryStatus,
   type IncludeCandidate,
   type IncludeChoice,
+  isModuleSpecPath,
   isOperatorKey,
   languageOf,
   type NodeDetails,
@@ -56,7 +57,7 @@ import {
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { getEngine, onEngineChange } from "../engine/engine-client";
-import { fileEditorOf, isModuleSpec, openTargetOf } from "../files/file-kinds";
+import { fileEditorOf, openTargetOf } from "../files/file-kinds";
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
 import { liveOnlyReason, noComponentReason } from "../registry/registry-insert";
 import { registryStore } from "../registry/registry-store";
@@ -606,7 +607,7 @@ export function moduleSpecTabFor(path: string): WorkflowTab {
 function fileLikeTabFor(path: string): WorkflowTab {
   return languageOf(path) === "config"
     ? configTabFor(path)
-    : isModuleSpec(path)
+    : isModuleSpecPath(path)
       ? moduleSpecTabFor(path)
       : fileTabFor(path);
 }
@@ -1801,7 +1802,7 @@ export function createCanvasStore(
           return {
             ...(t.kind === "config"
               ? configTabFor(to)
-              : t.kind === "moduleSpec" || isModuleSpec(to)
+              : t.kind === "moduleSpec" || isModuleSpecPath(to)
                 ? moduleSpecTabFor(to)
                 : fileTabFor(to)),
             mode: t.mode,

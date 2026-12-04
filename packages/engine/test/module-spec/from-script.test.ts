@@ -1,16 +1,20 @@
-import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { specFromScript } from "../../src/module-spec/from-script";
 import { type MergedParam, mergeParams } from "../../src/module-spec/merge";
 import type { ParsedSpec } from "../../src/module-spec/types";
-import {
-  fixture,
-  load,
-  oracle,
-  type Plain,
-  parsedSpec,
-  plain,
-} from "./helpers";
+import { load, oracle, type Plain, parsedSpec, plain } from "./helpers";
+
+/** The oracle cases f604-fx-<name>: each holds one module and the sections `nextflow module spec` gave for it. */
+const FIXTURES: Readonly<Record<string, string>> = {
+  "legacy-literals": "modules/local/legacy_literals",
+  "legacy-outputs": "modules/local/legacy_outputs",
+  "legacy-qualifiers": "modules/local/legacy_qualifiers",
+  "typed-file-output": "modules/local/typed_file_output",
+  "typed-tuple-output": "modules/local/typed_tuple_output",
+  "typed-types": "modules/local/typed_types",
+  "typed-variable-output": "modules/local/typed_variable_output",
+  "typed-workflow": "subworkflows/local/typed_workflow",
+};
 
 const mergedPlain = (m: MergedParam): Plain => ({
   name: m.name,
@@ -111,7 +115,10 @@ describe("F-604 deriving a meta.yml from main.nf", () => {
   });
 
   it("F-604 FI-21: a topic-only legacy output goes to topics, emit+topic to both", async () => {
-    const derived = await derive(fixture("legacy-outputs/main.nf"), null);
+    const derived = await derive(
+      oracle("f604-fx-legacy-outputs/modules/local/legacy_outputs/main.nf"),
+      null,
+    );
     // `path foo, topic: t1` only in topics; `eval('c'), emit: cc, topic: t3` in both
     expect(derived.outputs.map((o) => o.name)).toContain("cc");
     expect(derived.topics.map((o) => o.name)).not.toContain("cc");
@@ -119,11 +126,14 @@ describe("F-604 deriving a meta.yml from main.nf", () => {
     expect(derived.outputs.filter((o) => o.name === "foo")).toHaveLength(1);
   });
 
-  for (const name of readdirSync(new URL("fixtures", import.meta.url)).sort()) {
+  for (const [name, dir] of Object.entries(FIXTURES)) {
     it(`F-604 FI-21: ${name} gives the sections of the real nextflow module spec output`, async () => {
-      const derived = await derive(fixture(`${name}/main.nf`), null);
+      const derived = await derive(
+        oracle(`f604-fx-${name}/${dir}/main.nf`),
+        null,
+      );
       expect(derived).toEqual(
-        expectedOf(parsedSpec(fixture(`${name}/expected.yml`))),
+        expectedOf(parsedSpec(oracle(`f604-fx-${name}/expected-meta.yml`))),
       );
     });
   }

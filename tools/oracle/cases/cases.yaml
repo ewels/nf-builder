@@ -1246,3 +1246,99 @@ cases:
         namespace: local,
         expected: expected-meta.yml,
       }
+  - id: f604-fx-legacy-literals
+    about: Legacy inputs and outputs with literal val types, each inputs and numeric and null literals. A module-spec fixture of the engine port (F-604); expected-meta.yml is the input, output and topics `nextflow module spec` gives, so a pin bump that changes the tool shows here.
+    spec: [F-604, FI-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/cli.mdx
+    lint: { expect: ok }
+    moduleSpec:
+      {
+        module: modules/local/legacy_literals,
+        namespace: local,
+        expected: expected-meta.yml,
+      }
+  - id: f604-fx-legacy-outputs
+    about: Legacy outputs with emit, topic and topic-only forms. A module-spec fixture of the engine port (F-604); expected-meta.yml is the input, output and topics `nextflow module spec` gives, so a pin bump that changes the tool shows here.
+    spec: [F-604, FI-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/cli.mdx
+    lint: { expect: ok }
+    moduleSpec:
+      {
+        module: modules/local/legacy_outputs,
+        namespace: local,
+        expected: expected-meta.yml,
+      }
+  - id: f604-fx-legacy-qualifiers
+    about: Legacy input qualifiers (val meta, env, stdin, each path, tuples). A module-spec fixture of the engine port (F-604); expected-meta.yml is the input, output and topics `nextflow module spec` gives, so a pin bump that changes the tool shows here.
+    spec: [F-604, FI-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/cli.mdx
+    lint: { expect: ok }
+    moduleSpec:
+      {
+        module: modules/local/legacy_qualifiers,
+        namespace: local,
+        expected: expected-meta.yml,
+      }
+  - id: f604-fx-typed-file-output
+    about: A typed process with file outputs. A module-spec fixture of the engine port (F-604); expected-meta.yml is the input, output and topics `nextflow module spec` gives, so a pin bump that changes the tool shows here.
+    spec: [F-604, FI-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/cli.mdx
+    lint: { expect: ok }
+    moduleSpec:
+      {
+        module: modules/local/typed_file_output,
+        namespace: local,
+        expected: expected-meta.yml,
+      }
+  - id: f604-fx-typed-tuple-output
+    about: A typed process with a tuple output. A module-spec fixture of the engine port (F-604); expected-meta.yml is the input, output and topics `nextflow module spec` gives, so a pin bump that changes the tool shows here.
+    spec: [F-604, FI-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/cli.mdx
+    lint: { expect: ok }
+    moduleSpec:
+      {
+        module: modules/local/typed_tuple_output,
+        namespace: local,
+        expected: expected-meta.yml,
+      }
+  - id: f604-fx-typed-types
+    about: A typed process with Path collections, Iterable, Duration, MemoryUnit, records and enums as input types. A module-spec fixture of the engine port (F-604); expected-meta.yml is the input, output and topics `nextflow module spec` gives, so a pin bump that changes the tool shows here.
+    spec: [F-604, FI-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/cli.mdx
+    lint: { expect: ok }
+    moduleSpec:
+      {
+        module: modules/local/typed_types,
+        namespace: local,
+        expected: expected-meta.yml,
+      }
+  - id: f604-fx-typed-variable-output
+    about: A typed process whose outputs are variables. A module-spec fixture of the engine port (F-604); expected-meta.yml is the input, output and topics `nextflow module spec` gives, so a pin bump that changes the tool shows here.
+    spec: [F-604, FI-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/cli.mdx
+    lint: { expect: ok }
+    moduleSpec:
+      {
+        module: modules/local/typed_variable_output,
+        namespace: local,
+        expected: expected-meta.yml,
+      }
+  - id: f604-fx-typed-workflow
+    about: A typed named workflow with typed takes and emits. A module-spec fixture of the engine port (F-604); expected-meta.yml is the input, output and topics `nextflow module spec` gives, so a pin bump that changes the tool shows here.
+    spec: [F-604, FI-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/cli.mdx
+    lint: { expect: ok }
+    moduleSpec:
+      {
+        module: subworkflows/local/typed_workflow,
+        namespace: local,
+        expected: expected-meta.yml,
+      }

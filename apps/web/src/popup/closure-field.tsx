@@ -3,7 +3,9 @@
 // part of the first load (QA-01). The swap waits while the text area has the focus, so typing is never interrupted and
 // no focus is lost. Presentational (AR-31).
 import type { JSX } from "react";
-import { Component, lazy, Suspense, useId, useState } from "react";
+import { lazy, Suspense, useId, useState } from "react";
+
+import { LoadBoundary } from "../code/load-boundary";
 
 const ClosureEditor = lazy(() => import("./closure-editor"));
 
@@ -49,23 +51,6 @@ function PlainArea(
   );
 }
 
-/** A chunk that fails to load leaves the text area. */
-class LoadBoundary extends Component<
-  { readonly onFail: () => void; readonly children: JSX.Element },
-  { readonly failed: boolean }
-> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch() {
-    this.props.onFail();
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
-
 export function ClosureField(props: ClosureFieldProps): JSX.Element {
   const messageId = useId();
   const [ready, setReady] = useState(false);
@@ -82,7 +67,7 @@ export function ClosureField(props: ClosureFieldProps): JSX.Element {
         />
       )}
       {failed ? null : (
-        <LoadBoundary onFail={() => setFailed(true)}>
+        <LoadBoundary message={null} onFail={() => setFailed(true)}>
           <Suspense fallback={null}>
             <ClosureEditor
               {...props}

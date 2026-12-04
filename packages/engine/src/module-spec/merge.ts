@@ -15,6 +15,8 @@ export interface MergedParam {
   readonly components: readonly MergedParam[] | null;
 }
 
+const IDENTIFIER = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
+
 const real = (value: string | null): string | null =>
   value === null || value.startsWith("TODO: Add") ? null : value;
 
@@ -48,8 +50,14 @@ export function mergeParams(
   });
   return generated.map((g, i): MergedParam => {
     const o = paired[i] ?? null;
+    // nf-core entries are keyed by a name; module spec copies the key into `name` even when it is a file pattern
+    // (upstream bug 44). Here it is carried only when it is a valid name (a recorded deviation, ADR 0093).
+    const carried =
+      g.name === null && g.components === null && o?.name?.match(IDENTIFIER)
+        ? o.name
+        : null;
     return {
-      name: g.name,
+      name: g.name ?? carried,
       type: g.type ?? real(o?.type ?? null),
       description: real(o?.description ?? null),
       pattern: o?.pattern ?? null,

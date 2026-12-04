@@ -236,6 +236,7 @@ export {
   type ProjectModelOptions,
   type TextFile,
 } from "./model/project";
+export { isModuleSpecPath } from "./module-spec/sibling";
 export type {
   ModuleSpecUpdatePreview,
   ModuleSpecView,

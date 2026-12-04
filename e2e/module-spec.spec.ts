@@ -55,7 +55,13 @@ test("F-604 step 1 FI-21 AR-21: change LEGACY_COUNT's inputs in the popup, open 
   const diff = dialog.getByTestId("spec-diff");
   await expect(diff.locator(".monaco-diff-editor")).toBeVisible();
   await expect(diff).toContainText("name: fastq");
-  // Monaco draws the lines in view only: the added input `args` is checked through the byte-exact result below
+  // Monaco draws the lines in view only: move the cursor of the changed side down to the added input
+  await diff.locator(".editor.modified .view-lines").click();
+  for (let i = 0; i < 12; i++) await page.keyboard.press("PageDown");
+  await expect(diff.locator(".editor.modified")).toContainText("name: args");
+  await expect(
+    diff.locator(".editor.modified .line-insert").first(),
+  ).toBeVisible();
   await dialog.getByRole("button", { name: "Confirm" }).click();
   await expect(dialog).toHaveCount(0);
   expect(await projectFile(page, META)).toBe(fileOf(UPDATED, META));

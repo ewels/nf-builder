@@ -125,4 +125,12 @@ describe("F-604 merging with the old meta.yml", () => {
     expect(merged[1]?.components).not.toBeNull();
     expect(merged[1]?.old).toBeNull();
   });
+
+  it("F-604 FI-21 upstream-44: an unnamed entry carries its paired old name only when that is an identifier", () => {
+    const merged = mergeParams(
+      [gen(null, "file"), gen(null, "file")],
+      [old(0, "reads"), old(1, "*.html")],
+    );
+    expect(merged.map((p) => p.name)).toEqual(["reads", null]);
+  });
 });

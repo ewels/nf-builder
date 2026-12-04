@@ -3,7 +3,6 @@
 // chunk (QA-01). Presentational apart from the preview it asks the engine for (AR-31).
 import type { ModuleSpecUpdatePreview } from "@nf-builder/engine";
 import {
-  Component,
   type JSX,
   lazy,
   Suspense,
@@ -13,29 +12,12 @@ import {
   useState,
 } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
+import { LoadBoundary } from "../code/load-boundary";
 import { getEngine } from "../engine/engine-client";
 import { showModalOnce } from "../project/project-dialogs";
 import { moduleSpecStore } from "./module-spec-store";
 
 const TextDiff = lazy(() => import("../code/text-diff"));
-
-/** A chunk that fails to load leaves the dialog usable: Confirm still works. */
-class LoadBoundary extends Component<
-  { readonly children: JSX.Element },
-  { readonly failed: boolean }
-> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    return this.state.failed ? (
-      <p className="muted">The diff couldn't load.</p>
-    ) : (
-      this.props.children
-    );
-  }
-}
 
 export const UP_TO_DATE = "meta.yml already matches main.nf.";
 
@@ -104,7 +86,7 @@ export default function UpdateDialog({
             {problem === null ? "Preparing the diff…" : ""}
           </p>
         ) : preview.changed ? (
-          <LoadBoundary>
+          <LoadBoundary message="The diff couldn't load.">
             <Suspense fallback={<p className="muted">Loading the diff…</p>}>
               <TextDiff
                 name={path}

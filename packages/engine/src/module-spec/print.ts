@@ -57,6 +57,23 @@ function scalar(
   return out;
 }
 
+const FIELDS = ["name", "type", "description", "pattern"];
+
+/** The old entry's other keys (`ontologies`, `stability`...), in their order: module spec keeps them after the four fields. */
+function oldExtras(oldDoc: Document.Parsed, p: MergedParam): Pair[] {
+  const old = p.old;
+  if (old === null) return [];
+  const nested =
+    old.name === null ? null : oldDoc.getIn([...old.pointer, old.name], true);
+  const node = isMap(nested) ? nested : oldDoc.getIn(old.pointer, true);
+  if (!isMap(node)) return [];
+  return node.items.flatMap((pair) =>
+    isScalar(pair.key) && FIELDS.includes(String(pair.key.value))
+      ? []
+      : [new Pair(pair.key, pair.value)],
+  );
+}
+
 function entry(p: MergedParam, oldDoc: Document.Parsed): YAMLMap | YAMLSeq {
   if (p.components !== null) {
     const seq = new YAMLSeq();
@@ -71,6 +88,7 @@ function entry(p: MergedParam, oldDoc: Document.Parsed): YAMLMap | YAMLSeq {
   add("type", p.type ?? TODO_TYPE);
   add("description", p.description ?? TODO_DESCRIPTION);
   if (p.pattern !== null) add("pattern", p.pattern);
+  for (const extra of oldExtras(oldDoc, p)) map.add(extra);
   return map;
 }
 
