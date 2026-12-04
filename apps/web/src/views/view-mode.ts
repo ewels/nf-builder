@@ -28,13 +28,13 @@ export const CONFIG_MODES: readonly ModeOption[] = [
   { mode: "code", label: "Code", key: "c" },
 ];
 
-/** The modes a tab offers (UX-27): Graph, Split, Code for a workflow; Form, Split, Code for a config; Preview, Split, Code for Markdown; none for other files, which show code only. */
+/** The modes a tab offers (UX-27): Graph, Split, Code for a workflow; Form, Split, Code for a config or the schema; Preview, Split, Code for Markdown; none for other files, which show code only. */
 export function modesFor(
-  kind: "workflow" | "file" | "config",
+  kind: "workflow" | "file" | "config" | "schema",
   path: string,
 ): readonly ModeOption[] {
   if (kind === "workflow") return VIEW_MODES;
-  if (kind === "config") return CONFIG_MODES;
+  if (kind === "config" || kind === "schema") return CONFIG_MODES;
   return fileEditorOf(path) === "markdown" ? MARKDOWN_MODES : [];
 }
 

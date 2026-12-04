@@ -17,9 +17,9 @@ Each file type has an editor. Editors that offer a form also offer the raw text 
 
 | ID | Requirement |
 |---|---|
-| FI-10 | Schema builder: groups of parameters, each with type, default, description, help text, enum, pattern, format, required and hidden. Drag to reorder and regroup. Check first whether `nextflow-io/schema-builder` (nf-schema-builder) can be reused or embedded rather than rebuilt; see the [prior-art notes](../research/2026-11-21-prior-art.md). |
-| FI-11 | Kept in step with the `params` block: adding or changing a parameter in one offers the matching change in the other. Mismatches are diagnostics with quick fixes. |
-| FI-12 | Validated with Ajv against the JSON Schema draft the nf-schema plugin expects. Confirm the draft in M6. |
+| FI-10 | Schema builder: groups of parameters, each with type, default, description, help text, enum, pattern, format, required and hidden. Drag to reorder and regroup, or move by keyboard. Built here: nf-schema-builder has no licence (see the [prior-art notes](../research/2026-11-21-prior-art.md)). Only the changed entries are rewritten; unknown keys are kept (ADR 0092). |
+| FI-11 | Kept in step with the `params` block: adding or changing a parameter in one offers the matching change in the other. Mismatches are diagnostics with quick fixes. Sync covers the entry script's typed `params` block; a param rename also renames its schema entry and its reads in configs (ADR 0092). |
+| FI-12 | Validated with Ajv against the JSON Schema draft the nf-schema plugin expects: 2020-12, with a validator precompiled at build time (no eval, QA-30); a draft-07 schema warns (ADR 0092). |
 | FI-13 | Samplesheet schemas (`assets/schema_input.json` or the path the schema references) open in the same builder in "row" mode. Where a record type matches a samplesheet schema, mismatches between them are diagnostics. |
 
 ## Module `meta.yml`

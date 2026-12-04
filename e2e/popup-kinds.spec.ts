@@ -146,10 +146,17 @@ test("F-305 step 1 UX-41 LA-24 LA-25 LA-26: for each kind, changing a property t
   });
 
   expect(await scripts(page)).toEqual(scriptsOf(FORMS));
-  // documentation suggestions (a param with no schema description) aren't problems
+  // documentation suggestions (a param with no schema description) aren't problems. The start schema lacks suffix and
+  // the form adds times, so exactly these two schema sync warnings remain (F-602)
   expect(
-    (await engineDiagnostics(page)).filter((d) => d.severity !== "suggestion"),
-  ).toEqual([]);
+    (await engineDiagnostics(page))
+      .filter((d) => d.severity !== "suggestion")
+      .map((d) => [d.code, d.path, d.fix?.title])
+      .sort(),
+  ).toEqual([
+    ["schema-missing-param", "main.nf", "Add `suffix` to nextflow_schema.json"],
+    ["schema-missing-param", "main.nf", "Add `times` to nextflow_schema.json"],
+  ]);
   const status = await historyStatus(page);
   expect(status.undoCount).toBe(before.undoCount + 4);
   expect(status.undo).toBe("Edit channel factory");

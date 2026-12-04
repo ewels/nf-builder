@@ -1,0 +1,267 @@
+// The editor of one schema param (F-602, FI-10): every field the builder knows. Each field commits as one `UpdateSchema`
+// through `ctx.onApply`; an entry the form can't edit (a type list, a `$ref`) is shown read-only and left as written.
+import type {
+  SchemaFormat,
+  SchemaParamRow,
+  SchemaType,
+} from "@nf-builder/engine";
+import type { JSX } from "react";
+import { CommitField } from "./commit-field";
+import type { SchemaCtx } from "./schema-ctx";
+import {
+  defaultText,
+  enumText,
+  parseDefault,
+  parseEnum,
+} from "./schema-fields";
+import { allRows, removeRow, updateRow } from "./schema-ops";
+
+const TYPES: readonly SchemaType[] = [
+  "string",
+  "integer",
+  "number",
+  "boolean",
+  "object",
+  "array",
+];
+const FORMATS: readonly (readonly [SchemaFormat, string])[] = [
+  ["", "None"],
+  ["file-path", "File path"],
+  ["directory-path", "Directory path"],
+  ["path", "Path"],
+  ["file-path-pattern", "File path pattern"],
+];
+
+export function SchemaParamEditor({
+  row,
+  ctx,
+}: {
+  readonly row: SchemaParamRow;
+  readonly ctx: SchemaCtx;
+}): JSX.Element {
+  const off = !ctx.editable || !row.editable;
+  const change = (patch: Partial<SchemaParamRow>, label: string): void =>
+    ctx.onApply(updateRow(ctx.form, row.name, patch), label);
+  const focusOn = (field: string): boolean =>
+    ctx.focus?.name === row.name && ctx.focus.field === field;
+  const hasList = row.type === "object" || row.type === "array";
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset would restyle the column; the group role names the editor
+    <div
+      className="schema-editor-fields"
+      role="group"
+      aria-label={`Edit ${row.name}`}
+    >
+      {row.editable ? null : (
+        <p className="schema-banner" role="note">
+          This entry uses schema features the form can't edit, such as a type
+          list or a $ref. Edit it in Code.
+        </p>
+      )}
+      <CommitField
+        label="Name"
+        value={row.name}
+        disabled={off}
+        check={(draft) =>
+          draft.trim() === ""
+            ? "A parameter needs a name."
+            : allRows(ctx.form).some(
+                  (r) => r.name === draft.trim() && r.name !== row.name,
+                )
+              ? `${draft.trim()} is already in the schema.`
+              : null
+        }
+        onCommit={(draft) =>
+          change(
+            { name: draft.trim() },
+            `Renamed ${row.name} to ${draft.trim()}`,
+          )
+        }
+      />
+      <div className="schema-field">
+        <label htmlFor={`${row.name}-type`}>Type</label>
+        <select
+          id={`${row.name}-type`}
+          value={row.type}
+          disabled={off}
+          onChange={(e) => {
+            const type = e.target.value as SchemaType;
+            const fitDefault = parseDefault(type, defaultText(row));
+            const fitEnum = parseEnum(type, enumText(row));
+            change(
+              {
+                type,
+                default:
+                  fitDefault.ok && !hasListType(type) ? fitDefault.value : null,
+                enum: fitEnum.ok && !hasListType(type) ? fitEnum.value : null,
+                format: type === "string" ? row.format : "",
+              },
+              `Changed ${row.name} to ${type}`,
+            );
+          }}
+        >
+          {TYPES.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+      </div>
+      {row.type === "boolean" ? (
+        <div className="schema-field">
+          <label htmlFor={`${row.name}-default`}>Default</label>
+          <select
+            id={`${row.name}-default`}
+            value={row.default === null ? "" : String(row.default)}
+            disabled={off}
+            onChange={(e) =>
+              change(
+                {
+                  default:
+                    e.target.value === "" ? null : e.target.value === "true",
+                },
+                `Changed the default of ${row.name}`,
+              )
+            }
+          >
+            <option value="">No default</option>
+            <option value="true">true</option>
+            <option value="false">false</option>
+          </select>
+        </div>
+      ) : (
+        <CommitField
+          label="Default"
+          value={defaultText(row)}
+          disabled={off || hasList}
+          hint={
+            hasList
+              ? "The form doesn't set object or array defaults."
+              : undefined
+          }
+          check={(draft) => {
+            const parsed = parseDefault(row.type, draft);
+            return parsed.ok ? null : parsed.message;
+          }}
+          onCommit={(draft) => {
+            const parsed = parseDefault(row.type, draft);
+            if (parsed.ok)
+              change(
+                { default: parsed.value },
+                `Changed the default of ${row.name}`,
+              );
+          }}
+        />
+      )}
+      <CommitField
+        label="Description"
+        value={row.description}
+        disabled={off}
+        focus={focusOn("description")}
+        onFocused={ctx.onFocused}
+        onCommit={(draft) =>
+          change({ description: draft }, `Described ${row.name}`)
+        }
+      />
+      <CommitField
+        label="Help text"
+        value={row.helpText}
+        multiline
+        disabled={off}
+        onCommit={(draft) =>
+          change({ helpText: draft }, `Changed the help text of ${row.name}`)
+        }
+      />
+      <CommitField
+        label="Allowed values"
+        value={enumText(row)}
+        multiline
+        disabled={off || hasList || row.type === "boolean"}
+        hint="One per line. Leave empty to allow any value."
+        check={(draft) => {
+          const parsed = parseEnum(row.type, draft);
+          return parsed.ok ? null : parsed.message;
+        }}
+        onCommit={(draft) => {
+          const parsed = parseEnum(row.type, draft);
+          if (parsed.ok)
+            change(
+              { enum: parsed.value },
+              `Changed the allowed values of ${row.name}`,
+            );
+        }}
+      />
+      <CommitField
+        label="Pattern"
+        value={row.pattern}
+        disabled={off || row.type !== "string"}
+        onCommit={(draft) =>
+          change({ pattern: draft }, `Changed the pattern of ${row.name}`)
+        }
+      />
+      <div className="schema-field">
+        <label htmlFor={`${row.name}-format`}>Format</label>
+        <select
+          id={`${row.name}-format`}
+          value={row.format}
+          disabled={off || row.type !== "string"}
+          onChange={(e) =>
+            change(
+              { format: e.target.value as SchemaFormat },
+              `Changed the format of ${row.name}`,
+            )
+          }
+        >
+          {FORMATS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="schema-checks">
+        <label>
+          <input
+            type="checkbox"
+            checked={row.required}
+            disabled={off}
+            onChange={(e) =>
+              change(
+                { required: e.target.checked },
+                `${e.target.checked ? "Required" : "Made optional"}: ${row.name}`,
+              )
+            }
+          />
+          Required
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={row.hidden}
+            disabled={off}
+            onChange={(e) =>
+              change(
+                { hidden: e.target.checked },
+                `${e.target.checked ? "Hid" : "Showed"} ${row.name}`,
+              )
+            }
+          />
+          Hidden
+        </label>
+        <button
+          type="button"
+          className="schema-remove"
+          disabled={!ctx.editable}
+          onClick={() =>
+            ctx.onApply(removeRow(ctx.form, row.name), `Removed ${row.name}`)
+          }
+        >
+          Remove {row.name}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const hasListType = (type: SchemaType): boolean =>
+  type === "object" || type === "array";

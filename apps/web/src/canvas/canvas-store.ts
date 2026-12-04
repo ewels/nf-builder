@@ -56,7 +56,11 @@ import {
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { getEngine, onEngineChange } from "../engine/engine-client";
-import { fileEditorOf, openTargetOf } from "../files/file-kinds";
+import {
+  fileEditorOf,
+  isPipelineSchema,
+  openTargetOf,
+} from "../files/file-kinds";
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
 import { liveOnlyReason, noComponentReason } from "../registry/registry-insert";
 import { registryStore } from "../registry/registry-store";
@@ -72,10 +76,10 @@ export interface Crumb {
 }
 
 export interface WorkflowTab {
-  /** `<path>#<workflow>`, the empty name for the entry workflow (the projection key prefix, ADR 0036); `file:<path>` for a file tab, `config:<path>` for a config tab (F-601). */
+  /** `<path>#<workflow>`, the empty name for the entry workflow (the projection key prefix, ADR 0036); `file:<path>` for a file tab, `config:<path>` for a config tab (F-601), `schema:<path>` for the schema builder (F-602). */
   readonly id: string;
   /** A workflow's canvas tab, or a code-only tab of a file (F-309, UX-20). */
-  readonly kind: "workflow" | "file" | "config";
+  readonly kind: "workflow" | "file" | "config" | "schema";
   readonly path: string;
   /** Null for the entry workflow. */
   readonly workflow: string | null;
@@ -587,6 +591,28 @@ export function configTabFor(path: string): WorkflowTab {
     readOnly: readOnlyReason(path),
   };
 }
+
+/** The schema builder's tab (F-602, UX-27): the form of `nextflow_schema.json`, shown as Graph mode, with its code beside it in Split. */
+export function schemaTabFor(path: string): WorkflowTab {
+  return {
+    id: `schema:${path}`,
+    kind: "schema",
+    path,
+    workflow: null,
+    label: fileLabel(path),
+    title: path,
+    mode: "graph",
+    readOnly: readOnlyReason(path),
+  };
+}
+
+/** The tab of a file that has no workflow: the schema builder, a config form or code only. */
+const plainTabFor = (path: string): WorkflowTab =>
+  isPipelineSchema(path)
+    ? schemaTabFor(path)
+    : languageOf(path) === "config"
+      ? configTabFor(path)
+      : fileTabFor(path);
 
 /** Whether a tab has no canvas projection: a code-only file tab or a config tab. */
 export const isFileLike = (tab: { readonly kind: string }): boolean =>
@@ -1776,7 +1802,11 @@ export function createCanvasStore(
           const to = movedPath(t.path, moves);
           if (to === t.path) return t;
           return {
-            ...(t.kind === "config" ? configTabFor(to) : fileTabFor(to)),
+            ...(isPipelineSchema(to)
+              ? schemaTabFor(to)
+              : t.kind === "config"
+                ? configTabFor(to)
+                : fileTabFor(to)),
             mode: t.mode,
           };
         };
@@ -1902,14 +1932,7 @@ export function createCanvasStore(
         const workflow = defaultWorkflowRef(
           summary.workflows.filter((w) => w.path === path),
         );
-        const language = languageOf(path);
-        await openTab(
-          workflow !== null
-            ? tabFor(workflow)
-            : language === "config"
-              ? configTabFor(path)
-              : fileTabFor(path),
-        );
+        await openTab(workflow !== null ? tabFor(workflow) : plainTabFor(path));
       },
 
       async openPath(path) {
@@ -1948,9 +1971,7 @@ export function createCanvasStore(
         }
         // the project may have been replaced while the file was read
         if (text === null || get().session !== session) return "missing";
-        await openTab(
-          languageOf(path) === "config" ? configTabFor(path) : fileTabFor(path),
-        );
+        await openTab(plainTabFor(path));
         return "file";
       },
 

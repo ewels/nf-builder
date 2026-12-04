@@ -18,6 +18,7 @@ import {
   configTabFor,
   createCanvasStore,
   fileTabFor,
+  schemaTabFor,
   tabFor,
 } from "../src/canvas/canvas-store";
 import { toastStore } from "../src/ui/toast-store";
@@ -1596,6 +1597,39 @@ describe("F-209 history", () => {
     await store.getState().selectTab("config:conf/base.config");
     expect(store.getState().content.status).toBe("empty");
     expect(calls).toHaveLength(before);
+  });
+
+  it("F-602 UX-20: openFile and openPath open the root nextflow_schema.json once as a schema tab in Form mode; another JSON file is a file tab", async () => {
+    const wf = [ref("main.nf", null)];
+    const { engine, calls } = fake(wf, {
+      files: { "nextflow_schema.json": "{}", "data/other.json": "{}" },
+    });
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    const before = calls.length;
+    await store.getState().openFile("nextflow_schema.json");
+    expect(await store.getState().openPath("nextflow_schema.json")).toBe(
+      "file",
+    );
+    await store.getState().openPath("data/other.json");
+    const tabs = store.getState().tabs;
+    expect(tabs.map((t) => [t.id, t.kind, t.mode])).toEqual([
+      ["main.nf#", "workflow", "graph"],
+      ["schema:nextflow_schema.json", "schema", "graph"],
+      ["file:data/other.json", "file", "code"],
+    ]);
+    expect(tabs[1]).toMatchObject({
+      label: "nextflow_schema.json",
+      workflow: null,
+      readOnly: null,
+    });
+    // a schema tab is never projected
+    expect(calls).toHaveLength(before);
+    expect(closesTab(schemaTabFor("nextflow_schema.json"), [])).toBe(true);
+    await store.getState().closeTab("schema:nextflow_schema.json");
+    expect(store.getState().tabs.map((t) => t.id)).not.toContain(
+      "schema:nextflow_schema.json",
+    );
   });
 
   it("F-601: changed() never projects a config tab, a deleted file takes its config tab with it, and modes are kept per config tab", async () => {
