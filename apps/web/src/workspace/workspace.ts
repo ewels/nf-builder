@@ -16,7 +16,7 @@ import {
   templateFiles,
 } from "@nf-builder/engine";
 import { createAutosaver, type Timer } from "./autosave";
-import { backupStatsOf, planRestore } from "./backup";
+import { backupMeta, backupStatsOf, planRestore } from "./backup";
 import { createImportStager } from "./import-stage";
 import type { ProjectDb } from "./project-db";
 import { normaliseProjectName } from "./project-name";
@@ -177,7 +177,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
         const saved = await flushAll();
         if (saved.status === "failed")
           return invalid(
-            `Couldn't save the open project first: ${saved.error ?? "unknown error"}`,
+            `The open project couldn't be saved: ${saved.error ?? "unknown error"}`,
             null,
           );
         const all = await store.readAllProjects();
@@ -185,30 +185,10 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
         const { zipBackup, backupFileName } = await loadExport();
         const time = new Date(now());
         const { bytes, files } = zipBackup(
-          all.map(({ project, files }) => {
-            const {
-              id,
-              name,
-              languageVersion,
-              createdAt,
-              updatedAt,
-              openedAt,
-            } = project;
-            return {
-              meta: {
-                id,
-                name,
-                languageVersion,
-                createdAt,
-                updatedAt,
-                openedAt,
-                ...(project.source === undefined
-                  ? {}
-                  : { source: project.source }),
-              },
-              files,
-            };
-          }),
+          all.map(({ project, files }) => ({
+            meta: backupMeta(project),
+            files,
+          })),
           { now: time },
         );
         return {

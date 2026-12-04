@@ -54,10 +54,9 @@ export type ManifestParse =
       readonly droppedSources: readonly string[];
     }
   | { readonly kind: "not-backup" }
-  | { readonly kind: "newer"; readonly version: number }
-  | { readonly kind: "damaged"; readonly message: string };
+  | { readonly kind: "newer" }
+  | { readonly kind: "damaged" };
 
-const DAMAGED = "This backup's manifest is damaged.";
 const MANIFEST_LOWER = BACKUP_MANIFEST.toLowerCase();
 const SHA1 = /^[0-9a-f]{40}$/i;
 const SHA256 = /^[0-9a-f]{64}$/i;
@@ -135,19 +134,17 @@ export function parseBackupManifest(
     return { kind: "not-backup" };
   const { version } = raw;
   if (typeof version !== "number" || !Number.isInteger(version) || version < 1)
-    return { kind: "damaged", message: DAMAGED };
-  if (version > BACKUP_VERSION) return { kind: "newer", version };
-  if (!Array.isArray(raw.projects))
-    return { kind: "damaged", message: DAMAGED };
+    return { kind: "damaged" };
+  if (version > BACKUP_VERSION) return { kind: "newer" };
+  if (!Array.isArray(raw.projects)) return { kind: "damaged" };
 
   const projects: BackupProject[] = [];
   const droppedSources: string[] = [];
   const folders = new Set<string>();
   for (const entry of raw.projects as unknown[]) {
-    if (!isRecord(entry) || !folderOk(entry.folder))
-      return { kind: "damaged", message: DAMAGED };
+    if (!isRecord(entry) || !folderOk(entry.folder)) return { kind: "damaged" };
     const key = entry.folder.toLowerCase();
-    if (folders.has(key)) return { kind: "damaged", message: DAMAGED };
+    if (folders.has(key)) return { kind: "damaged" };
     folders.add(key);
     const name = typeof entry.name === "string" ? entry.name : "";
     const project = {

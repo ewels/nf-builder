@@ -1,7 +1,9 @@
 // The Export all projects dialog (F-406, IO-04): the backup's name and size, warnings when it couldn't be imported back
 // in one go (IO-12), and the note that files skipped at import aren't in it.
+import { formatBytes, formatCount, IMPORT_LIMITS } from "@nf-builder/sources";
 import { backupFileName } from "@nf-builder/sources/export";
 import { type JSX, useEffect, useId, useRef, useState } from "react";
+import { plural } from "../import/import-summary";
 import type { BackupStats } from "../workspace/types";
 import { useModal } from "./project-dialogs";
 
@@ -15,9 +17,6 @@ export interface ExportAllDialogProps {
 
 const failed = (failure: unknown) =>
   `Couldn't export the projects: ${failure instanceof Error ? failure.message : String(failure)}`;
-
-const plural = (n: number, one: string, many: string) =>
-  `${n} ${n === 1 ? one : many}`;
 
 export function ExportAllDialog({
   stats,
@@ -66,14 +65,12 @@ export function ExportAllDialog({
       </p>
       {found?.overFiles ? (
         <p className="dialog-warning">
-          This backup has more than 20,000 files, so it can't be imported back
-          in one go.
+          {`This backup has more than ${formatCount(IMPORT_LIMITS.maxEntries)} files, so it can't be imported back in one go.`}
         </p>
       ) : null}
       {found?.overBytes ? (
         <p className="dialog-warning">
-          This backup is more than 200 MB, so it can't be imported back in one
-          go.
+          {`This backup is more than ${formatBytes(IMPORT_LIMITS.maxTotalBytes)}, so it can't be imported back in one go.`}
         </p>
       ) : null}
       {imported ? (

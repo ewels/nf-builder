@@ -175,4 +175,14 @@ describe("readBackup", () => {
       code: "damaged-backup",
     });
   });
+
+  it("F-406 IO-12: a manifest over 1 MB is refused as damaged, not staged as a project zip", () => {
+    const big = zipOf({
+      [BACKUP_MANIFEST]: " ".repeat(IMPORT_LIMITS.maxTextFileBytes + 1),
+    });
+    expect(readBackup(read(big))).toMatchObject({
+      ok: false,
+      code: "damaged-backup",
+    });
+  });
 });

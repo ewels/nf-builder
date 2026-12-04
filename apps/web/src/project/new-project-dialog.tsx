@@ -309,7 +309,6 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (backup !== null && zip.status === "ready") {
-      if (zip.updating) return;
       if (restorable === 0) {
         modal.setError(
           "Nothing to restore: no project in this backup can be restored.",

@@ -345,11 +345,6 @@ export function createProjectStore(
         )[0];
         if (latest !== undefined && current === null && opening === null)
           await openAndShow(latest.id).catch(() => undefined); // the status carries `openError`
-        toast({
-          text: `Restored ${report.projects.length} ${report.projects.length === 1 ? "project" : "projects"}.`,
-          tone: "success",
-          key: "import",
-        });
         set({ backupReport: report });
       },
 

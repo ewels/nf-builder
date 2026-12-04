@@ -1,6 +1,7 @@
 // Backup helpers for the workspace (F-406, IO-04): what Export all would write, what a staged backup would restore,
 // and the projects a restore stores. Pure: the workspace does the reading and writing.
 import type { ProjectFile } from "@nf-builder/engine";
+import type { BackupProject } from "@nf-builder/sources/export";
 import type {
   BackupRead,
   RestoredProject,
@@ -17,6 +18,23 @@ import type {
 export const RESTORED_NAME = "Restored project";
 const PATHS_MAX = 100;
 const encoder = new TextEncoder();
+
+/** A stored project's record for the manifest: the folder is added by the writer. */
+export function backupMeta(
+  project: ProjectMeta,
+): Omit<BackupProject, "folder"> {
+  const { id, name, languageVersion, createdAt, updatedAt, openedAt, source } =
+    project;
+  return {
+    id,
+    name,
+    languageVersion,
+    createdAt,
+    updatedAt,
+    openedAt,
+    ...(source === undefined ? {} : { source }),
+  };
+}
 
 export function backupStatsOf(
   projects: readonly { readonly files: readonly ProjectFile[] }[],

@@ -156,7 +156,7 @@ describe("F-406 workspace backup", () => {
     await s.workspace.writeFiles([{ path: "README.md", text: "x\n" }]);
     expect(await s.workspace.exportAll()).toMatchObject({
       ok: false,
-      message: "Couldn't save the open project first: disk full",
+      message: "The open project couldn't be saved: disk full",
     });
   });
 

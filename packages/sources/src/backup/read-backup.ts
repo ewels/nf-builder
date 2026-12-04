@@ -35,10 +35,10 @@ export interface BackupRead {
  * the ignore list is not applied (F-403 note).
  */
 export function readBackup(read: ZipRead): BackupRead | ImportRefusal | null {
-  const manifestFile = read.candidates.find(
-    (c) => c.path === BACKUP_MANIFEST && c.text !== null,
-  );
-  if (manifestFile?.text == null) return null;
+  const manifestFile = read.candidates.find((c) => c.path === BACKUP_MANIFEST);
+  if (manifestFile === undefined) return null;
+  // present but too large or not text: it can't be read as a manifest
+  if (manifestFile.text === null) return refuse("damaged-backup");
   const parsed = parseBackupManifest(manifestFile.text);
   if (parsed.kind === "not-backup") return null;
   if (parsed.kind === "newer") return refuse("newer-backup");

@@ -41,6 +41,16 @@ describe("backup format", () => {
     expect(backupFolders(["x", "x-2", "x"])).toEqual(["x", "x-2", "x-3"]);
   });
 
+  it("F-406 IO-04: a project named __proto__ gets a folder the reader accepts", () => {
+    const [folder] = backupFolders(["__proto__"]);
+    expect(folder).toBe("__proto__-project");
+    const result = parseBackupManifest(
+      manifest({}, [project({ folder })]),
+      NOW,
+    );
+    expect(result.kind).toBe("backup");
+  });
+
   it("F-406 IO-04: no folder equals the manifest's name in any case", () => {
     const folders = backupFolders([BACKUP_MANIFEST, "NF-Builder-Backup.JSON"]);
     for (const f of folders)
@@ -76,7 +86,6 @@ describe("backup format", () => {
   it("F-406 forward compatibility: version 2 is newer; version 0, a string or a missing version is damaged", () => {
     expect(parseBackupManifest(manifest({ version: 2 }), NOW)).toEqual({
       kind: "newer",
-      version: 2,
     });
     expect(
       parseBackupManifest(manifest({ version: 7, projects: "?" }), NOW),
