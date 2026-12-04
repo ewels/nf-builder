@@ -25,6 +25,11 @@ const insert = (
   ...over,
 });
 
+const FOLDER = "modules/nf-core/fastqc";
+/** The SHA-256 Nextflow computes over the five files of the snapshot's fastqc bundle (the F-102 fixture's too). */
+const FASTQC_CHECKSUM =
+  "b64b18ed1fe095a8be3354d2b6706c87fbff3c2108214ac7887b428f5227173a";
+
 const FASTQC_FILES = [
   ".conda-lock/linux_amd64-bd-b342db7b694c9af4_1.txt",
   ".conda-lock/linux_arm64-bd-7c8a53b986d9a000_1.txt",
@@ -51,8 +56,9 @@ describe("insertRegistryModule", () => {
     expect(Object.keys(now).filter((p) => p.includes("fastqc/tests"))).toEqual(
       [],
     );
-    expect(Object.keys(now).filter((p) => p.endsWith(".module-info"))).toEqual(
-      [],
+    // `nextflow module install` writes this file; the checksum is Nextflow's (ModuleChecksum), confirmed with `nextflow module list`
+    expect(now[`${FOLDER}/.module-info`]).toBe(
+      `checksum=${FASTQC_CHECKSUM}\nregistryUrl=https\\://registry.nextflow.io/api\n`,
     );
     expect(now["main.nf"]).toContain(
       "include { SAY_HELLO } from './modules/local/say_hello/main.nf'\ninclude { FASTQC } from 'nf-core/fastqc'\n",
@@ -112,6 +118,18 @@ describe("insertRegistryModule", () => {
     ])
       expect(now[path], path).toBeDefined();
     expect(Object.keys(now).some((p) => p.includes("/tests/"))).toBe(false);
+    // every vendored folder has its own .module-info; a folder's checksum covers the modules nested under it
+    const infos = Object.keys(now)
+      .filter((p) => p.endsWith("/.module-info"))
+      .sort();
+    expect(infos).toEqual([
+      `${base}/.module-info`,
+      `${base}/modules/nf-core/gatk4/applybqsr/.module-info`,
+      `${base}/modules/nf-core/samtools/merge/.module-info`,
+    ]);
+    expect(now[`${base}/.module-info`]).toContain(
+      "checksum=761a0a3ccd732fa925f1fc009950bfe0f52e85f3196010038ec4cc4f5d386e29\n",
+    );
     expect([...state.model.dependencies(`${base}/main.nf`)].sort()).toEqual([
       `${base}/modules/nf-core/gatk4/applybqsr/main.nf`,
       `${base}/modules/nf-core/samtools/merge/main.nf`,
@@ -141,6 +159,29 @@ describe("insertRegistryModule", () => {
       expect(r.code, path).toBe("invalid");
     }
     expect(texts(state)).toEqual(before);
+  });
+
+  it("F-504 IO-32: a bundle's own tests/ and modules/ entries are not written, as Nextflow's install skips them, and they don't change the checksum", async () => {
+    const state = await stateFor(template("hello-world"));
+    const base = bundleOf("nf-core/fastqc");
+    const extra: BundleFiles = {
+      ...base,
+      files: [
+        ...base.files,
+        { path: "tests/other.test", text: "x" },
+        { path: "modules/inner/main.nf", text: "x" },
+        { path: "tests", text: "x" },
+      ],
+    };
+    commit(state, accepted(state, insert({ bundle: extra })));
+    const now = texts(state);
+    expect(
+      Object.keys(now)
+        .filter((p) => p.startsWith(`${FOLDER}/`))
+        .map((p) => p.slice(FOLDER.length + 1))
+        .sort(),
+    ).toEqual([...FASTQC_FILES, ".module-info"].sort());
+    expect(now[`${FOLDER}/.module-info`]).toContain(FASTQC_CHECKSUM);
   });
 
   it("F-504 open point 3: a bundle with a base64 file is refused with the F-407 message", async () => {

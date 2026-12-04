@@ -8,6 +8,7 @@ import type { EditState } from "../apply";
 import { isIdentifier } from "../names";
 import { includeOf } from "../nodes";
 import { EditRefusal } from "../refusal";
+import { sha256Hex } from "../sha256";
 import { includeInsertion } from "../splice";
 import { includableScript } from "./create-definition";
 
@@ -76,12 +77,49 @@ function checkPath(path: string, where: string): void {
     throw bad("is a name the builder writes itself");
 }
 
+const MODULE_INFO = ".module-info";
+const utf8 = new TextEncoder();
+
+/**
+ * The text of a folder's `.module-info`, as Nextflow's `nextflow module install` writes it (ModuleChecksum.computeDirectory,
+ * ModuleStorage; verified with `nextflow module list`, ADR 0088): the SHA-256 of every file under the folder except the
+ * `.module-info` files, in order of the UTF-8 bytes of the relative path, each as its path then its bytes. The Java
+ * properties file has no date line, which `Properties.load` ignores.
+ */
+function moduleInfo(
+  folder: string,
+  files: ReadonlyMap<string, string>,
+): string {
+  const prefix = `${folder}/`;
+  const entries = [...files]
+    .filter(
+      ([path]) => path.startsWith(prefix) && !path.endsWith(`/${MODULE_INFO}`),
+    )
+    .map(([path, text]) => ({
+      path: utf8.encode(path.slice(prefix.length)),
+      text,
+    }))
+    .sort((a, b) => compareBytes(a.path, b.path));
+  const checksum = sha256Hex(
+    entries.flatMap((e) => [e.path, utf8.encode(e.text)]),
+  );
+  return `checksum=${checksum}\nregistryUrl=https\\://registry.nextflow.io/api\n`;
+}
+
+function compareBytes(a: Uint8Array, b: Uint8Array): number {
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++)
+    if (a[i] !== b[i]) return (a[i] as number) - (b[i] as number);
+  return a.length - b.length;
+}
+
 /** Creates for one bundle at `folder` and, nested, for every bundle it requires. */
 function bundlePatches(
   state: EditState,
   bundle: BundleFiles,
   folder: string,
   out: Map<string, string>,
+  folders: string[],
 ): void {
   const here = `${bundle.name} ${bundle.version}`;
   const kept = bundle.files.filter((f) => {
@@ -118,7 +156,8 @@ function bundlePatches(
     out.set(path, (f as { text: string }).text);
   }
   for (const r of bundle.requires)
-    bundlePatches(state, r, `${folder}/modules/${r.name}`, out);
+    bundlePatches(state, r, `${folder}/modules/${r.name}`, out, folders);
+  folders.push(folder);
 }
 
 /** Files and an include for a registry module; see `InsertRegistryModule`. */
@@ -163,7 +202,11 @@ export function insertRegistryModule(
         "invalid",
         `The bundle is for ${bundle.name}, not ${module}. Nothing was changed.`,
       );
-    bundlePatches(state, bundle, folder, creates);
+    const folders: string[] = [];
+    bundlePatches(state, bundle, folder, creates, folders);
+    // each folder records where it came from, nested folders first: a folder's checksum covers the ones under it
+    for (const f of folders)
+      creates.set(`${f}/${MODULE_INFO}`, moduleInfo(f, creates));
     const main = createSourceFile(
       `${folder}/main.nf`,
       creates.get(`${folder}/main.nf`) as string,
