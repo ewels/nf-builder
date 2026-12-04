@@ -93,11 +93,12 @@ describe("F-404 export dialog", () => {
     expect((button("Export") as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("F-404 IO-13: an imported project shows the skipped-files note; a template project doesn't", async () => {
+  it("F-404 IO-13 F-407: an imported project shows the skipped-files note, which no longer blames binary files; a template project doesn't", async () => {
     const note =
-      "Files skipped when this project was imported (binary files, for example) aren't in the export.";
+      "Files skipped when this project was imported (larger than the limits, for example) aren't in the export.";
     await show({ imported: true });
     expect(host.textContent).toContain(note);
+    expect(host.textContent).not.toContain("binary");
     act(() => root.unmount());
     root = createRoot(host);
     await show({ imported: false });

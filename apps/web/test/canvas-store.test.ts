@@ -73,6 +73,8 @@ function fake(
     setLayout?: (write: LayoutWrite) => Promise<unknown>;
     /** The files `readFile` answers with; any other path is null. */
     files?: Record<string, string>;
+    /** The binary files `readBytes` answers with (F-407); `readFile` answers null for them. */
+    binary?: Record<string, Uint8Array>;
   } = {},
 ) {
   const calls: string[] = [];
@@ -80,6 +82,7 @@ function fake(
   const engine = {
     open: async () => summaryOf(workflows),
     readFile: async (path: string) => options.files?.[path] ?? null,
+    readBytes: async (path: string) => options.binary?.[path] ?? null,
     project: async (
       path: string,
       workflow: string | null,
@@ -1822,6 +1825,28 @@ describe("F-703 read-only canvas store", () => {
     expect(await store.getState().openPath("docs/usage.md")).toBe("missing");
     expect(store.getState().tabs).toHaveLength(count);
     expect(store.getState().activeTab).toBe("file:lib/x.nf");
+  });
+
+  it("F-407 FI-32: openPath on a binary file returns binary, opens no tab and raises the notice", async () => {
+    const wf = [ref("main.nf", null)];
+    const store = createCanvasStore(
+      () =>
+        fake(wf, {
+          files: { "README.md": "# Hi" },
+          binary: { "assets/logo.png": new Uint8Array([137, 80, 0]) },
+        }).engine,
+    );
+    await store.getState().open(request);
+    await store.getState().openPath("README.md");
+    const tabs = store.getState().tabs.length;
+    expect(await store.getState().openPath("assets/logo.png")).toBe("binary");
+    expect(store.getState().tabs).toHaveLength(tabs);
+    expect(store.getState().activeTab).toBe("file:README.md");
+    const notice = toastStore.getState().toasts.at(-1);
+    expect(notice?.text).toBe(
+      "logo.png is a binary file. nf-builder keeps it and exports it unchanged but can't open it.",
+    );
+    expect(notice?.tone).toBe("info");
   });
 
   it("F-605 AR-30: file tabs hold paths and modes, never text", async () => {

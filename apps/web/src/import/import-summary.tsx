@@ -12,9 +12,9 @@ import { type JSX, useId } from "react";
 /** Plain words for why files are left out (F-319, UX-61). */
 export const SKIP_LABELS: Record<SkipReason, string> = {
   ignored: "Matched the ignore list",
-  "too-large": "Larger than 1 MB, too big to edit here",
+  "too-large": "Text larger than 1 MB, too big to edit here",
   "binary-too-large": "Binary files over 10 MB",
-  binary: "Images and other binary files aren't imported yet",
+  binary: "Binary files aren't added to an open project yet",
   "unsafe-path": "Paths that aren't safe to write",
   duplicate: "Same path twice",
   unsupported: "Compressed in a way the browser can't read",
@@ -23,10 +23,11 @@ export const SKIP_LABELS: Record<SkipReason, string> = {
 /** One sentence of help under each reason. */
 export const SKIP_HELP: Record<SkipReason, string> = {
   ignored: "Remove the matching line from the ignore list to import them.",
-  "too-large": "Large files are left out to keep the project fast to edit.",
+  "too-large":
+    "Large text files are left out to keep the project fast to edit.",
   "binary-too-large":
     "Binary files up to 10 MB are kept; larger ones are left out.",
-  binary: "Only text files are imported in this version.",
+  binary: "Create a new project from the zip to keep binary files.",
   "unsafe-path":
     "These paths would write outside the project, so they are left out.",
   duplicate: "The archive lists the same path more than once.",
@@ -127,8 +128,8 @@ export function ImportSummaryView(props: {
       />
       <p className="muted" id={helpId}>
         One pattern per line, as in .gitignore. A trailing / matches a folder
-        and a leading / anchors to the top. Images and other binary files, and
-        files over 1 MB, are always skipped.
+        and a leading / anchors to the top. Text files over 1 MB and binary
+        files over 10 MB are always skipped.
       </p>
       {summary.ignoreProblems.length > 0 ? (
         <ul className="dialog-error" id={problemsId}>

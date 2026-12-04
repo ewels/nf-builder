@@ -213,9 +213,9 @@ export interface WorkspaceActions {
   openFile(path: string): Promise<void>;
   /**
    * Opens a project file by its path (F-605, UX-52): a file with workflows in its default workflow's tab, any other
-   * text file in a file tab, and a path that isn't in the project nowhere. Preview links and the Files view use it.
+   * text file in a file tab, a binary file nowhere but a notice (`binary`, FI-32), and a path that isn't in the project nowhere. Preview links and the Files view use it.
    */
-  openPath(path: string): Promise<"workflow" | "file" | "missing">;
+  openPath(path: string): Promise<"workflow" | "file" | "binary" | "missing">;
   /**
    * Closes a tab (F-210); the previous tab takes over, else the next, else none. The default workflow's tab stays open,
    * since the breadcrumb leads back to it (F-307, ADR 0055).
@@ -1811,6 +1811,23 @@ export function createCanvasStore(
           text = await engine().readFile(path);
         } catch {
           text = null;
+        }
+        // a binary file is listed but never opened: a notice instead of a tab (FI-32, ADR 0089)
+        if (text === null && get().session === session) {
+          let bytes: Uint8Array | null;
+          try {
+            bytes = await engine().readBytes(path);
+          } catch {
+            bytes = null;
+          }
+          if (bytes !== null && get().session === session) {
+            toast({
+              text: `${path.slice(path.lastIndexOf("/") + 1)} is a binary file. nf-builder keeps it and exports it unchanged but can't open it.`,
+              tone: "info",
+              key: "binary-file",
+            });
+            return "binary";
+          }
         }
         // the project may have been replaced while the file was read
         if (text === null || get().session !== session) return "missing";

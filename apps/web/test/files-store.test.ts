@@ -86,6 +86,9 @@ function setup(readOnly = false) {
         problems: [],
       };
     },
+    readFile: async () => null,
+    readBytes: async (path: string) =>
+      path === "assets/logo.png" ? new Uint8Array([137, 80, 0]) : null,
     listFiles: () =>
       new Promise<ProjectFiles | EngineRefusal>((resolve) => {
         pending.push({ resolve });
@@ -252,6 +255,34 @@ describe("F-210 files store", () => {
     expect(t.files.getState().selected).toBe("README.md");
     await t.files.getState().open("main.nf");
     expect(t.canvas.getState().activeTab).toBe("main.nf#");
+  });
+
+  it("F-407 FI-32: open on a binary row selects it, opens no tab and raises the notice", async () => {
+    const t = setup();
+    t.files.getState().setVisible(true);
+    await t.show();
+    await tick();
+    await t.reply([
+      ...FILES,
+      {
+        path: "assets/logo.png",
+        language: "text",
+        status: "plain",
+        problems: 0,
+        binary: true,
+        size: 3,
+      },
+    ]);
+    const before = t.canvas.getState().activeTab;
+    await t.files.getState().open("assets/logo.png");
+    expect(t.files.getState().selected).toBe("assets/logo.png");
+    expect(t.canvas.getState().activeTab).toBe(before);
+    expect(
+      t.canvas.getState().tabs.some((tab) => tab.path === "assets/logo.png"),
+    ).toBe(false);
+    expect(toastStore.getState().toasts.at(-1)?.text).toMatch(
+      /^logo\.png is a binary file\./,
+    );
   });
 
   it("F-210 AR-30: the store never holds file text", async () => {
