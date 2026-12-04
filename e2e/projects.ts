@@ -45,6 +45,10 @@ export async function createProjectInUi(
   const dialog = page.getByRole("dialog", { name: "New project" });
   await dialog.getByLabel("Name").fill(name);
   await dialog.getByRole("radio", { name: "Start blank" }).check();
+  // exactly the blank template's files (F-606)
+  await dialog
+    .getByRole("checkbox", { name: "Publish docs to GitHub Pages" })
+    .uncheck();
   await dialog.getByRole("button", { name: "Create" }).click();
   await dialog.waitFor({ state: "hidden" });
   await page

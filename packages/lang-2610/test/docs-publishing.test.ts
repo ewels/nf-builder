@@ -27,6 +27,7 @@ interface Workflow {
     string,
     {
       if?: string;
+      permissions?: Record<string, string>;
       needs?: string;
       environment?: { name: string } | string;
       steps: Step[];
@@ -46,11 +47,12 @@ async function workflow(): Promise<{ text: string; wf: Workflow }> {
 }
 
 describe("F-606 the docs-publishing pack content", () => {
-  it("F-606 FI-41: docs.yml runs on push and workflow_dispatch, builds only on the default branch, with contents: read, pages: write, id-token: write", async () => {
+  it("F-606 FI-41: docs.yml runs on push and workflow_dispatch, builds only on the default branch, with contents: read at the top and in build, pages: write and id-token: write only in deploy", async () => {
     const { wf } = await workflow();
     expect(Object.keys(wf.on).sort()).toEqual(["push", "workflow_dispatch"]);
-    expect(wf.permissions).toEqual({
-      contents: "read",
+    expect(wf.permissions).toEqual({ contents: "read" });
+    expect(wf.jobs.build?.permissions).toEqual({ contents: "read" });
+    expect(wf.jobs.deploy?.permissions).toEqual({
       pages: "write",
       "id-token": "write",
     });

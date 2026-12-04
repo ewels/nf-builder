@@ -14,7 +14,7 @@
   },
   "packageRules": [
     {
-      "description": "One PR for GitHub Actions",
+      "description": "One PR for GitHub Actions. The docs publishing workflow in packages/lang-2610/docs-publishing/ is bundled into templates.json: after merging, run pnpm gen:templates 26.10",
       "matchManagers": [
         "github-actions"
       ],

@@ -18,7 +18,7 @@ export interface ProjectTemplate extends TemplateInfo {
 
 /** The files and README section that publish a project's docs to GitHub Pages (F-606, ADR 0095). */
 export interface DocsPublishing {
-  /** docs/output.md, docs/usage.md, .github/workflows/docs.yml, sorted by path (FI-40). */
+  /** .github/workflows/docs.yml, docs/output.md, docs/usage.md, sorted by path (FI-40). */
   readonly files: readonly TemplateFile[];
   /** Markdown appended to README.md; holds the Settings → Pages line (FI-42). */
   readonly readme: string;

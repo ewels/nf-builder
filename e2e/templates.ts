@@ -72,14 +72,29 @@ export async function openNewProjectDialog(
   return dialog;
 }
 
-/** Creates a project from a template through the dialog and waits for it to open. */
+/** Sets the Publish docs box (F-606); it is on by default in the dialog. */
+export async function setPublishDocs(
+  dialog: Locator,
+  on: boolean,
+): Promise<void> {
+  await dialog
+    .getByRole("checkbox", { name: "Publish docs to GitHub Pages" })
+    .setChecked(on);
+}
+
+/**
+ * Creates a project from a template through the dialog and waits for it to open. Publish docs is off unless asked, so a
+ * project holds exactly the template's files (F-606).
+ */
 export async function createFromTemplate(
   page: Page,
   template: string,
   name: string,
+  options: { publishDocs?: boolean } = {},
 ): Promise<void> {
   const dialog = await openNewProjectDialog(page);
   await dialog.getByLabel("Name").fill(name);
+  await setPublishDocs(dialog, options.publishDocs ?? false);
   await dialog.getByRole("radio", { name: "From a template" }).check();
   await dialog.getByRole("radio", { name: template, exact: true }).check();
   await dialog.getByRole("button", { name: "Create" }).click();

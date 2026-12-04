@@ -337,6 +337,7 @@ cases:
       - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/syntax.mdx
     lint: { expect: ok, clean: true }
     run: { expect: ok, output: ["greeting.txt"] }
+    docs: { expect: ok, known: ["SAY_HELLO output The"] }
   - id: template-samplesheet-multiqc
     dir: ../../../packages/lang-2610/templates/samplesheet-multiqc
     about: The Samplesheet to MultiQC template, a samplesheet channel of records, typed FASTQC and MULTIQC with eval versions on a topic, typed workflow outputs with an index file for the versions, lints with no warning and stub-runs with the test profile and tool shims.
@@ -358,6 +359,15 @@ cases:
       args: ["-stub", "-profile", "test"]
       tools: [fastqc, multiqc]
       output: ["pipeline_info/versions.yml"]
+    docs:
+      expect: ok
+      # upstream bug 29 (an unnamed multi-word @return is read as an output called The), and nf-docs 0.4.0 drops a
+      # record input component typed Path? and a Bag<Path> input
+      known:
+        - FASTQC input fastq_2
+        - FASTQC output The
+        - MULTIQC input reports
+        - MULTIQC output The
 
   # F-206: the details-pane fixture, a typed process with directives, a topic and a long script, and a legacy topic.
   - id: f206-details

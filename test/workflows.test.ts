@@ -64,6 +64,7 @@ describe("CI workflows", () => {
       "corpus-parse",
       "bench",
       "catalogue",
+      "docs-workflow",
     ]) {
       expect(ci, job).toMatch(new RegExp(`^  ${job}:`, "m"));
     }
@@ -72,7 +73,7 @@ describe("CI workflows", () => {
     }
     const jobs = ci.split(/^jobs:/m)[1] ?? "";
     const blocks = jobs.split(/^ {2}(?=[\w-]+:\s*$)/m).slice(1);
-    expect(blocks.length).toBe(14);
+    expect(blocks.length).toBe(15);
     for (const block of blocks) expect(block).toContain("timeout-minutes:");
     for (const command of [
       "pnpm check",
@@ -621,5 +622,62 @@ describe("Pages workflow", () => {
       expect(content, file).not.toContain("NETLIFY_BUILD_HOOK");
       expect(content, file).not.toContain("REGISTRY_SNAPSHOT_TOKEN");
     }
+  });
+
+  it("F-606 step 2: docs-workflow job matrix equals templates.yaml ids; its setup-java and setup-uv steps deep-equal docs.yml's; it runs pnpm docs:workflow, uploads with upload-pages-artifact at docs.yml's commit and checks ./index.html in the downloaded artifact", () => {
+    interface Step {
+      uses?: string;
+      with?: Record<string, string>;
+      run?: string;
+      id?: string;
+    }
+    const ci = parse(read(join(WORKFLOWS, "ci.yml"))) as {
+      jobs: Record<
+        string,
+        { strategy: { matrix: { template: string[] } }; steps: Step[] }
+      >;
+    };
+    const job = ci.jobs["docs-workflow"];
+    const templates = parse(
+      read(join(REPO_ROOT, "packages/lang-2610/templates/templates.yaml")),
+    ) as { blank: { id: string }; templates: { id: string }[] };
+    expect(job?.strategy.matrix.template).toEqual([
+      templates.blank.id,
+      ...templates.templates.map((t) => t.id),
+    ]);
+    const docs = parse(
+      read(
+        join(
+          REPO_ROOT,
+          "packages/lang-2610/docs-publishing/files/.github/workflows/docs.yml",
+        ),
+      ),
+    ) as { jobs: { build: { steps: Step[] } } };
+    const named = (steps: Step[] | undefined, action: string) =>
+      steps?.find((s) => s.uses?.startsWith(`${action}@`));
+    for (const action of ["actions/setup-java", "astral-sh/setup-uv"])
+      expect(named(job?.steps, action), action).toEqual(
+        named(docs.jobs.build.steps, action),
+      );
+    const steps = job?.steps ?? [];
+    const prep = steps.find((s) => s.id === "prep");
+    expect(prep?.run).toBe(
+      "pnpm docs:workflow --template ${{ matrix.template }} --dir .cache/docs-workflow/${{ matrix.template }}",
+    );
+    const upload = named(steps, "actions/upload-pages-artifact");
+    expect(upload?.uses).toBe(
+      named(docs.jobs.build.steps, "actions/upload-pages-artifact")?.uses,
+    );
+    expect(upload?.with).toEqual({
+      path: "${{ steps.prep.outputs.site }}",
+      name: "docs-site-${{ matrix.template }}",
+    });
+    expect(named(steps, "actions/download-artifact")?.with?.name).toBe(
+      "docs-site-${{ matrix.template }}",
+    );
+    expect(steps.at(-1)?.run).toContain("grep -qx './index.html'");
+    expect(steps.map((s) => s.uses?.split("@")[0])).not.toContain(
+      "actions/deploy-pages",
+    );
   });
 });
