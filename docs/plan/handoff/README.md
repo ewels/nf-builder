@@ -417,3 +417,17 @@ Paused at the maintainer's request ("finish what's started, then summarise"). Th
   - Ports 4173 and 5173 are shared between worktrees. Check `/proc/net/tcp` for hex 104D and 1435.
   - A `.cache` symlink breaks the corpus git-ignore test, so remove it before `pnpm check`.
   - To merge `progress.md`, take main's file and append the branch's entry.
+
+## Paused on 2026-12-04 (session 4, Phase 2 done)
+
+Stopped at the end of Phase 2, as the maintainer asked. There are no open PRs and no worktrees, and `main` is clean. 69 of 84 features pass.
+
+- **Merged:** F-321 (#86, ADR 0082), F-322 (#87, ADR 0086) and F-323 (#88, ADR 0085, plan `plan-F-323.md`).
+- **Next:** Phase 3: F-406, F-504 and F-506 (plans ready for F-406 and F-504) and F-407. Then Phase 4 (M6), Phase 5 (the design handover and implementation) and Phase 6 (M7, including F-704 and F-705).
+- **Next free numbers:** ADR 0087; upstream bug 39.
+- **Process notes:**
+  - The three features ran in parallel worktrees; conflicts in the shared command lists (`EDIT_COMMAND_KINDS`, `apply.ts`, `labels.ts`, the property harness) were resolved by merging `main` into the later branch.
+  - Open each PR as soon as the builder finishes, so CI runs while the reviewer reads.
+  - The corpus property test (`edit.corpus.ts`, CI job `corpus-parse`) needs every command kind accepted on each pinned pipeline. A new command kind that real pipelines rarely allow needs a harness prelude (as `migrateProcess` has). Run `pnpm test:corpus` before pushing one.
+  - Deleting a merged branch through the API is refused by the proxy; GitHub deletes merged branches itself.
+  - Builders share the scratchpad, so give each its own log directory.

@@ -1093,3 +1093,9 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - State: all four steps pass. `pnpm check`; `pnpm oracle` on `f323-forms-start`, `f323-forms`, `f323-record-read-broken` (26.10.7); `pnpm test:corpus` (20 files, 440 tests); `pnpm test:e2e -- --grep "F-323|F-305|F-304|F-316|F-605|F-303"` (Chromium).
 - Review fixes: an alias rename renamed shadowing parameters; an unresolved unchanged source accepted entry changes; the UI worked out plugin read-only from text (now an engine flag); label wording in one helper.
 - Blockers: none.
+
+## 2026-12-04 · Session 4: Phase 2 done · Claude (autonomous)
+- Did: merged F-321 (#86), F-322 (#87) and F-323 (#88), built in parallel worktrees. Phase 2 is complete. 69 of 84 features pass.
+- Decisions: ADR 0082 (draft lints), ADR 0085 (records, functions and includes forms), ADR 0086 (Migrate to typed). Upstream bug 38 (lint rejects a typed caller reading a legacy sole output, which runs).
+- Next: Phase 3: F-406, F-504, F-506 and F-407. Then M6, the design pass and M7.
+- Blockers: none. Open maintainer issues #6 and #7 are unchanged.
