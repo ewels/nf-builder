@@ -95,3 +95,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0089](0089-binary-files-in-projects.md) | Store binary files as bytes in IndexedDB schema v2 and keep them unparsed in the engine | Accepted (agent) |
 | [0090](0090-shard-slow-ci-jobs.md) | Shard the slow CI jobs across runners without dropping any check | Accepted (agent) |
 | [0091](0091-registry-details-read-only.md) | Show registry module status from `.module-info`, guard registry folders in the engine, and copy them locally as one command | Accepted (agent) |
+| [0093](0093-meta-yml-editor.md) | Edit `meta.yml` in a form and regenerate its inputs and outputs from `main.nf` in the engine | Accepted (agent) |
