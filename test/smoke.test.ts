@@ -71,14 +71,15 @@ describe("pnpm smoke", () => {
     expect(smokeArgs(["--list"])).toEqual(["--grep", SMOKE_TAG, "--list"]);
   });
 
-  it("F-004 step 1: CI runs pnpm smoke on the Chromium leg", () => {
-    const lines = read(".github/workflows/ci.yml").split("\n");
+  it("F-004 step 1: CI runs pnpm smoke on one Chromium leg (the one marked smoke: true)", () => {
+    const text = read(".github/workflows/ci.yml");
+    const lines = text.split("\n");
     const index = lines.findIndex((line) => line.trim() === "run: pnpm smoke");
     expect(index).toBeGreaterThan(2);
     expect(
-      lines
-        .slice(index - 3, index)
-        .some((l) => l.includes("matrix.browser == 'chromium'")),
+      lines.slice(index - 3, index).some((l) => l.includes("if: matrix.smoke")),
     ).toBe(true);
+    const marked = /- browser: (\w+)\n(?:\s+[a-z]+: .*\n)*?\s+smoke: true/g;
+    expect([...text.matchAll(marked)].map((m) => m[1])).toEqual(["chromium"]);
   });
 });

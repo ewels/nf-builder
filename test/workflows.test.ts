@@ -52,6 +52,7 @@ describe("CI workflows", () => {
     for (const job of [
       "check",
       "e2e",
+      "e2e-artifact",
       "budget",
       "hosts",
       "site",
@@ -71,7 +72,7 @@ describe("CI workflows", () => {
     }
     const jobs = ci.split(/^jobs:/m)[1] ?? "";
     const blocks = jobs.split(/^ {2}(?=[\w-]+:\s*$)/m).slice(1);
-    expect(blocks.length).toBe(13);
+    expect(blocks.length).toBe(14);
     for (const block of blocks) expect(block).toContain("timeout-minutes:");
     for (const command of [
       "pnpm check",
@@ -191,6 +192,47 @@ describe("CI workflows", () => {
     expect(job).toContain("path: .cache/reports/");
     expect(job).toMatch(/if: always\(\)/);
     expect(job).toContain("timeout-minutes: 20");
+  });
+
+  it("F-006 ADR-0005: the corpus-parse job runs test:corpus in four shards that together cover every test file, uploads one report per shard and restores the lint results from a cache keyed on the pins and the lint tool", () => {
+    const job = jobOf("corpus-parse");
+    expect(job).toContain("shard: [1, 2, 3, 4]");
+    expect(job).toContain(
+      "run: pnpm test:corpus --shard=${{ matrix.shard }}/4",
+    );
+    expect(job).toContain(
+      "name: parse-corpus-report-shard-${{ matrix.shard }}",
+    );
+    expect(job).toMatch(
+      /path: \.cache\/corpus-lint\n\s+key: corpus-lint-v1-\$\{\{ hashFiles\([^)]*corpus\.yaml[^)]*upstream\.json[^)]*lint\.ts/,
+    );
+  });
+
+  it("F-005 ADR-0019: the oracle job runs pnpm oracle in four shards and uploads one report per shard", () => {
+    const job = jobOf("oracle");
+    expect(job).toContain("shard: [1, 2, 3, 4]");
+    expect(job).toContain("run: pnpm oracle --shard ${{ matrix.shard }}/4 ");
+    expect(job).toContain("name: nextflow-oracle-shard-${{ matrix.shard }}");
+  });
+
+  it("F-201 ADR-0021: Chromium runs in four shards that cover the quarters 1/4 to 4/4, and the playwright-chromium artifact merges every shard's results even when one fails", () => {
+    const ci = read(join(WORKFLOWS, "ci.yml"));
+    const e2e = jobOf("e2e");
+    for (const n of [1, 2, 3, 4]) {
+      expect(e2e).toContain(`shard: --shard=${n}/4`);
+      expect(e2e).toContain(`artifact: chromium-shard-${n}`);
+    }
+    expect(e2e).toContain("run: pnpm test:e2e -- ${{ matrix.shard }}");
+    expect(e2e).toContain("name: playwright-${{ matrix.artifact }}");
+    // pnpm smoke runs in exactly one leg
+    expect(e2e.match(/smoke: true/g)).toHaveLength(1);
+    const merge = jobOf("e2e-artifact");
+    expect(merge).toContain("needs: e2e");
+    expect(merge).toContain("if: always()");
+    expect(merge).toContain("pattern: playwright-chromium-shard-*");
+    expect(merge).toContain("merge-multiple: true");
+    expect(merge).toContain("name: playwright-chromium\n");
+    expect(ci).toMatch(/uses: actions\/download-artifact@[0-9a-f]{40}/);
   });
 
   it("F-205 step 1 ADR-0011: the Chromium e2e leg restores the corpus before the tests", () => {
