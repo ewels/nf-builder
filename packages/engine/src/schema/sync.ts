@@ -17,6 +17,7 @@ import { addParamEdit } from "../edit/commands/params-outputs";
 import type { ProjectModel } from "../model/project";
 import { formOf, type SchemaDocument } from "./document";
 import {
+  isChannelType,
   nextflowLiteralOf,
   nextflowTypeOf,
   schemaDefaultOf,
@@ -155,9 +156,7 @@ export function schemaSync(input: {
     const typeText = param.type ? slice(file, param.type.range) : "";
     if (param.type && !typesAgree(typeText, row)) {
       // a Channel<E> param is a samplesheet path: there is no typed form to change it to (F-603)
-      const target = /^Channel\b/.test(typeText.trim())
-        ? null
-        : nextflowTypeOf(row);
+      const target = isChannelType(typeText) ? null : nextflowTypeOf(row);
       const optional = typeText.trim().endsWith("?") ? "?" : "";
       const literal = param.defaultValue
         ? schemaDefaultOf(param.defaultValue)

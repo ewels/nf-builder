@@ -25,7 +25,8 @@ import {
 } from "./schema-ops";
 import { SchemaParamRowView } from "./schema-param-row";
 
-function AddParam({
+/** Add parameter, or Add column in a samplesheet schema's rows mode (F-603). */
+export function AddParam({
   home,
   ctx,
 }: {
@@ -34,15 +35,20 @@ function AddParam({
 }): JSX.Element {
   const [name, setName] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const noun = ctx.mode === "rows" ? "column" : "parameter";
   return (
     <form
       className="schema-add"
       onSubmit={(e) => {
         e.preventDefault();
         const wanted = name.trim();
-        if (wanted === "") return setMessage("Type a name for the parameter.");
+        if (wanted === "") return setMessage(`Type a name for the ${noun}.`);
         if (allRows(ctx.form).some((r) => r.name === wanted))
-          return setMessage(`${wanted} is already in the schema.`);
+          return setMessage(
+            ctx.mode === "rows"
+              ? `${wanted} is already a column.`
+              : `${wanted} is already in the schema.`,
+          );
         setMessage(null);
         setName("");
         ctx.onApply(addRow(ctx.form, home, newRow(wanted)), `Added ${wanted}`);
@@ -51,14 +57,14 @@ function AddParam({
     >
       <input
         type="text"
-        aria-label="New parameter name"
-        placeholder="New parameter name"
+        aria-label={`New ${noun} name`}
+        placeholder={`New ${noun} name`}
         value={name}
         disabled={!ctx.editable}
         onChange={(e) => setName(e.target.value)}
       />
       <button type="submit" disabled={!ctx.editable}>
-        Add parameter
+        Add {noun}
       </button>
       {message === null ? null : (
         <span className="schema-field-error" role="alert">

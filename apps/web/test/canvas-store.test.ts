@@ -1499,6 +1499,36 @@ describe("F-209 history", () => {
     ]);
   });
 
+  it("F-603 FI-13: a moved samplesheet schema tab stays a schema tab only if the engine still calls it one", async () => {
+    const wf = [ref("main.nf", null)];
+    const { engine } = fake(wf, {
+      files: { "assets/schema_input.json": "{}" },
+      sheets: ["assets/schema_input.json", "data/schema_input.json"],
+    });
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    await store.getState().openFile("assets/schema_input.json");
+    const move = (to: string, revision: number) =>
+      store.getState().changed({
+        revision,
+        workflows: wf,
+        files: [{ path: to, text: "{}" }],
+        moves: [
+          {
+            from: store.getState().tabs.at(-1)?.path ?? "",
+            to,
+          },
+        ],
+        history: EMPTY_HISTORY,
+      } as never);
+    await move("data/schema_input.json", 2);
+    expect(store.getState().tabs.at(-1)?.id).toBe(
+      "schema:data/schema_input.json",
+    );
+    await move("data/other.json", 3);
+    expect(store.getState().tabs.at(-1)?.id).toBe("file:data/other.json");
+  });
+
   it("F-313 UX-20: a moved script's workflow tab follows it", async () => {
     const wf = [ref("main.nf", null), ref("flows/sub.nf", "SUB")];
     const store = createCanvasStore(() => fake(wf).engine);

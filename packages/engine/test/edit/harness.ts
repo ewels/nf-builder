@@ -673,7 +673,8 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
           path: `modules/local/${c.name.toLowerCase()}/meta.yml`,
           text: `name: ${c.name.toLowerCase()}\ndescription: A module\nkeywords:\n  - one\ninput:\n  - name: x\n    type: string\n    description: The first input\n`,
         };
-      // F-603: a samplesheet schema, for updateSamplesheetSchema
+      // F-603: a samplesheet schema, for updateSamplesheetSchema. Snippet 5 used to write a typed script, like 4; 4 still does
+      // (7 and 6 above are the legacy module and the meta.yml), so the typed-only kinds keep a snippet that reaches them
       if (c.snippet % 8 === 5)
         return {
           kind,

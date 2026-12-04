@@ -67,7 +67,9 @@ function addFieldEdit(
   const text = file.text;
   const lineEnd = text.indexOf("\n", last.range.end);
   const end = lineEnd < 0 ? text.length : lineEnd;
-  if (text.slice(last.range.end, end).includes("}")) return null;
+  const after = text.slice(last.range.end, end);
+  // `}` on the line, or a block comment left open on it: a new line would land inside the comment or the record's end
+  if (after.includes("}") || /\/\*(?![\s\S]*\*\/)/.test(after)) return null;
   const at = text[end - 1] === "\r" ? end - 1 : end;
   const lineStart = text.lastIndexOf("\n", last.range.start - 1) + 1;
   const indent = /^[ \t]*/.exec(text.slice(lineStart, last.range.start))?.[0];
@@ -98,12 +100,13 @@ export function samplesheetSync(input: {
     const sheetPath = link.schemaPath;
     const doc = docs.get(sheetPath);
     if (doc === undefined) {
+      const exists = model.file(sheetPath) !== undefined;
       push({
         path: schemaPath,
         range: link.valueRange,
         severity: "warning",
         code: "samplesheet-schema-missing",
-        message: `The samplesheet schema \`${sheetPath}\` of \`${link.param}\` doesn't exist in the project`,
+        message: `The samplesheet schema \`${sheetPath}\` of \`${link.param}\` ${exists ? "isn't a JSON samplesheet schema" : "doesn't exist in the project"}`,
       });
       continue;
     }

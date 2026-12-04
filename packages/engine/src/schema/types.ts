@@ -55,6 +55,22 @@ function parts(nfType: string): { base: string; args: string[] } {
   return { base: t.slice(0, open), args };
 }
 
+/** Whether a param is typed `Channel<E>`: a samplesheet path (F-603). */
+export const isChannelType = (nfType: string): boolean =>
+  parts(nfType).base === "Channel";
+
+/** The `R` of `Channel<R>` when it is a single name; null for any other type. */
+export function channelArgument(nfType: string): string | null {
+  const { base, args } = parts(nfType);
+  const arg = args[0];
+  return base === "Channel" &&
+    args.length === 1 &&
+    arg !== undefined &&
+    /^[A-Za-z_][A-Za-z0-9_]*$/.test(arg)
+    ? arg
+    : null;
+}
+
 /** The schema type a new entry for a param of this type gets; null for a type that is not compared. */
 export function schemaTypeOf(
   nfType: string,
@@ -72,7 +88,7 @@ export function schemaTypeOf(
       : null;
   if (base === "Map") return { type: "object", format: "" };
   // a samplesheet param: the schema entry holds the path of the file (F-603, ADR 0096)
-  if (base === "Channel") return { type: "string", format: "file-path" };
+  if (isChannelType(nfType)) return { type: "string", format: "file-path" };
   return null;
 }
 
@@ -146,7 +162,7 @@ export function typesAgree(nfType: string, row: SchemaParamRow): boolean {
     case "number":
       return row.type === "number" || row.type === "integer";
     case "string":
-      if (base === "Channel")
+      if (isChannelType(nfType))
         return (
           row.type === "string" &&
           (row.format === "file-path" || row.format === "path")

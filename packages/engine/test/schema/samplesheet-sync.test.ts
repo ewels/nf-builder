@@ -235,6 +235,61 @@ describe("F-603 samplesheet sync", () => {
     );
   });
 
+  it("FI-13 the add-field fix is withheld for a last field on the line of `}`, an open block comment, and a record with no fields", async () => {
+    const sheet = sheetWith((items) => {
+      items.properties.extra = { type: "string" };
+    });
+    const record = (body: string) =>
+      MAIN.replace(
+        /record Sample \{[\s\S]*?\n\}\n/,
+        `record Sample {${body}}\n`,
+      );
+    const layouts: Record<string, string> = {
+      "closing brace on the line": " id: String ",
+      "open block comment":
+        "\n    id: String /* a note\n    over two lines */\n",
+    };
+    for (const [name, body] of Object.entries(layouts)) {
+      const { diagnoser } = await open({ main: record(body), sheet });
+      const found = sync(diagnoser.file(SHEET_PATH)).find(
+        (d) =>
+          d.code === "samplesheet-extra-column" &&
+          d.message.includes("`extra`"),
+      );
+      expect(found, name).toBeDefined();
+      expect(found?.fix, name).toBeUndefined();
+    }
+    // a record with no fields is a syntax error ("Missing record body"), so it never links: no finding, so no fix
+    const empty = await open({ main: record("\n"), sheet });
+    expect(sync(empty.diagnoser.file(SHEET_PATH)).filter((d) => d.fix)).toEqual(
+      [],
+    );
+    // a closed comment on the last field's line is fine: the field goes on the next line
+    const closed = record("\n    id: String // the name\n");
+    const { diagnoser } = await open({ main: closed, sheet });
+    const fix = sync(diagnoser.file(SHEET_PATH)).find(
+      (d) =>
+        d.code === "samplesheet-extra-column" && d.message.includes("`extra`"),
+    )?.fix;
+    expect(apply(closed, fix?.edits ?? [])).toBe(
+      closed.replace("// the name\n", "// the name\n    extra: String?\n"),
+    );
+  });
+
+  it("FI-13 a referenced file that isn't JSON says so instead of doesn't exist", async () => {
+    const { diagnoser } = await diagnoseFiles([
+      { path: "main.nf", text: MAIN },
+      {
+        path: "nextflow_schema.json",
+        text: SCHEMA.replace("schema_input.json", "samplesheet.csv"),
+      },
+      { path: "assets/samplesheet.csv", text: "id,reads\n" },
+    ]);
+    const found = sync(diagnoser.file("nextflow_schema.json"));
+    expect(found.map((d) => d.code)).toEqual(["samplesheet-schema-missing"]);
+    expect(found[0]?.message).toContain("isn't a JSON samplesheet schema");
+  });
+
   it("FI-13 two params sharing one samplesheet schema report each finding once", async () => {
     const json = JSON.parse(SCHEMA);
     const props = json.$defs.input_output_options.properties;

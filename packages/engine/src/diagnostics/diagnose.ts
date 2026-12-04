@@ -12,7 +12,7 @@ import { isModuleSpecPath, siblingScript } from "../module-spec/sibling";
 import { moduleSpecDiagnostics } from "../module-spec/validate";
 import { defaultWorkflowRef } from "../navigation";
 import type { Projector } from "../projection/project";
-import { readSchema } from "../schema/document";
+import { readSchema, type SchemaDocument } from "../schema/document";
 import {
   readSamplesheetSchema,
   type SamplesheetDocument,
@@ -99,16 +99,23 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
     }
   };
 
+  /** The root schema file read once per snapshot; null when there is none or it isn't JSON. */
+  let root: SchemaDocument | null | undefined;
+  const rootSchema = (): SchemaDocument | null => {
+    if (root !== undefined) return root;
+    const file = model.file(SCHEMA_PATH)?.source;
+    root = file?.language === "json" ? readSchema(file.text) : null;
+    return root;
+  };
+
   /** The params block against the schema (F-602), computed once per snapshot. */
   let sync: SyncResult | undefined;
   const syncResult = (): SyncResult => {
     if (sync) return sync;
-    const schemaFile = model.file(SCHEMA_PATH)?.source;
     sync = schemaSync({
       model,
       entryPath: defaultWorkflowRef(projector.workflows())?.path ?? "main.nf",
-      schema:
-        schemaFile?.language === "json" ? readSchema(schemaFile.text) : null,
+      schema: rootSchema(),
       schemaPath: SCHEMA_PATH,
     });
     return sync;
@@ -116,16 +123,17 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
 
   /** The samplesheet schemas against their records (F-603), computed once per snapshot. */
   let sheets:
-    | (SamplesheetInfo & { byPath: Map<string, Diagnostic[]> })
+    | (SamplesheetInfo & {
+        byPath: Map<string, Diagnostic[]>;
+        docs: Map<string, SamplesheetDocument>;
+      })
     | undefined;
   const sheetsResult = () => {
     if (sheets) return sheets;
-    const schemaFile = model.file(SCHEMA_PATH)?.source;
     const links = samplesheetLinks({
       model,
       entryPath: defaultWorkflowRef(projector.workflows())?.path ?? "main.nf",
-      schema:
-        schemaFile?.language === "json" ? readSchema(schemaFile.text) : null,
+      schema: rootSchema(),
       schemaPath: SCHEMA_PATH,
     });
     const paths = samplesheetPaths(
@@ -145,7 +153,7 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
       schemaPath: SCHEMA_PATH,
       registry,
     });
-    sheets = { links, paths, offers: sync.offers, byPath: sync.byPath };
+    sheets = { links, paths, docs, offers: sync.offers, byPath: sync.byPath };
     return sheets;
   };
 
@@ -222,15 +230,14 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
           );
         }
     // the root schema file's own checks (F-602, FI-12)
-    if (path === SCHEMA_PATH && source.language === "json")
-      out.push(...validateSchema(readSchema(source.text), path));
+    const rootDoc = path === SCHEMA_PATH ? rootSchema() : null;
+    if (rootDoc !== null) out.push(...validateSchema(rootDoc, path));
     out.push(...(syncResult().byPath.get(path) ?? []));
     // a samplesheet schema's own checks, and the record against it (F-603, FI-13)
     const known = sheetsResult();
-    if (known.paths.includes(path) && source.language === "json")
-      out.push(
-        ...validateSamplesheetSchema(readSamplesheetSchema(source.text), path),
-      );
+    const sheet = known.docs.get(path);
+    if (sheet !== undefined)
+      out.push(...validateSamplesheetSchema(sheet, path));
     out.push(...(known.byPath.get(path) ?? []));
     return out.sort(compareDiagnostics);
   }

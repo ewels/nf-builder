@@ -4,6 +4,7 @@
 import type { ParamsBlock, Range, RecordDef } from "@nf-builder/lang-core";
 import type { ProjectModel } from "../model/project";
 import { member, type SchemaDocument, stringOf } from "./document";
+import { channelArgument } from "./types";
 import { rangeIn } from "./validate";
 
 /** Where a samplesheet schema lives when no param names it (the nf-core convention). */
@@ -32,12 +33,6 @@ export function normaliseSchemaRef(value: string): string | null {
   const parts = text.split("/").filter((p) => p !== "" && p !== ".");
   if (parts.length === 0 || parts.includes("..")) return null;
   return parts.join("/");
-}
-
-/** The `R` of `Channel<R>`; null for any other type. */
-function channelArgument(type: string): string | null {
-  const m = /^Channel<\s*([A-Za-z_][A-Za-z0-9_]*)\s*>\??$/.exec(type.trim());
-  return m?.[1] ?? null;
 }
 
 export function samplesheetLinks(input: {

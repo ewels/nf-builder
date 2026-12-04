@@ -5,6 +5,7 @@ import { type JSX, useState } from "react";
 import { canvasStore } from "../canvas/canvas-store";
 import type { SchemaCtx } from "./schema-ctx";
 import {
+  AddParam,
   SchemaGroupCard,
   Rows as SchemaRows,
   UngroupedCard,
@@ -67,49 +68,13 @@ function AddGroup({ ctx }: { readonly ctx: SchemaCtx }): JSX.Element {
 
 /** The one card of a samplesheet schema's columns, with Add column (F-603, FI-13). */
 function ColumnsCard({ ctx }: { readonly ctx: SchemaCtx }): JSX.Element {
-  const [name, setName] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
-  const rows = allRows(ctx.form);
   return (
     <section className="schema-group" aria-label="Columns" data-group="columns">
       <header className="schema-group-head">
         <h3>Columns</h3>
       </header>
-      <SchemaRows rows={rows} home="columns" ctx={ctx} />
-      <form
-        className="schema-add"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const wanted = name.trim();
-          if (wanted === "") return setMessage("Type a name for the column.");
-          if (rows.some((r) => r.name === wanted))
-            return setMessage(`${wanted} is already a column.`);
-          setMessage(null);
-          setName("");
-          ctx.onApply(
-            addRow(ctx.form, "columns", newRow(wanted)),
-            `Added column ${wanted}`,
-          );
-          ctx.onSelect(wanted);
-        }}
-      >
-        <input
-          type="text"
-          aria-label="New column name"
-          placeholder="New column name"
-          value={name}
-          disabled={!ctx.editable}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <button type="submit" disabled={!ctx.editable}>
-          Add column
-        </button>
-        {message === null ? null : (
-          <span className="schema-field-error" role="alert">
-            {message}
-          </span>
-        )}
-      </form>
+      <SchemaRows rows={allRows(ctx.form)} home="columns" ctx={ctx} />
+      <AddParam home="columns" ctx={ctx} />
     </section>
   );
 }

@@ -1823,6 +1823,15 @@ export function createCanvasStore(
         const taken = new Set([...renamed.values()].map((w) => tabFor(w).id));
         // a file tab follows its file when the change moved it (F-303)
         const moves = change.moves ?? [];
+        // a samplesheet schema that moved is asked about again: it stays a schema tab only if it still is one (F-603)
+        const sheets = new Set<string>();
+        for (const t of get().tabs) {
+          if (t.kind !== "schema" || isPipelineSchema(t.path)) continue;
+          const to = movedPath(t.path, moves);
+          if (to === t.path || isPipelineSchema(to)) continue;
+          const tab = await fileTabOf(to, (p) => engine().schemaKind(p));
+          if (tab.kind === "schema") sheets.add(to);
+        }
         const following = (t: WorkflowTab): WorkflowTab => {
           if (moves.length === 0) return t;
           if (!isFileLike(t)) {
@@ -1841,7 +1850,7 @@ export function createCanvasStore(
           const to = movedPath(t.path, moves);
           if (to === t.path) return t;
           return {
-            ...(isPipelineSchema(to) || t.kind === "schema"
+            ...(isPipelineSchema(to) || sheets.has(to)
               ? schemaTabFor(to)
               : t.kind === "config"
                 ? configTabFor(to)
