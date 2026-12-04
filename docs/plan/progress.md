@@ -1183,3 +1183,14 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Decisions: [ADR 0097](../adr/0097-metro-map.md) (amends ADRs 0024, 0043, 0059): graph and line rules, marker formats, Pyodide and five wheels as a runtime dependency served from our origin (build-time hosts `cdn.jsdelivr.net`, `files.pythonhosted.org`), `actions/cache` and an nf-metro step in CI (workflow edits), no CSP change, the blank template's expected nf-metro error, spike S5 removed. Spec FI-30, FI-50 to FI-52, FI-54, UX-60, AR-21 amended; licences added. Not numbered as bugs: `nf-metro validate` needs PyAV; nf-docs 0.4.0 ignores `manifest.diagram`.
 - State: all four steps pass. `pnpm check`; `pnpm test:corpus`; `pnpm oracle` metro check on five fixtures; `pnpm test:e2e -- --grep "F-607|F-606|F-203|F-605|@smoke"`; `pnpm smoke` 15.9 s cold, 14.7 s warm; `pnpm check:budget` 161.0 kB; `pnpm check:hosts`; `pnpm check:site`. Deployed site +17.2 MB.
 - Blockers: none.
+
+## 2026-12-04 · Session 6: Phase 4 done · Claude (autonomous)
+- Merged: F-507 (#96, ADR 0094), F-604 (#97, ADR 0093), F-602 (#98, ADR 0092), F-606 (#99, ADR 0095), F-603 (#100, ADR 0096), F-607 (#101, ADR 0097). Up to three features ran in parallel worktrees.
+- Decisions:
+  - New runtime dependencies: `ajv` 8.20.0 (build-time compiled validator), `yaml` 2.9.1 (engine worker), Pyodide 314.0.8 with the nf-metro 2.1.0 wheels (served from the site, about 17.2 MB, loaded only for projects with a map).
+  - `@nf-builder/engine` declares `sideEffects: false`, which keeps `yaml` and the validator out of the initial bundle (161 kB of 450 kB).
+  - Workflow edits: CI jobs `docs-workflow` and `docs-workflow-artifact` (F-606), an nf-metro step in the oracle job and a runtime cache in every building job (F-607); new action `astral-sh/setup-uv` in CI and the generated `docs.yml`.
+  - Spike S5 retired; its checks live in `e2e/metro-map.spec.ts`.
+  - Upstream bugs 39 to 48 recorded.
+- State: 79 of 85 features pass. Left: M7 (F-701, F-702, F-704, F-705); M8 (F-211, F-402) deferred (ADR 0030).
+- Blockers: none.

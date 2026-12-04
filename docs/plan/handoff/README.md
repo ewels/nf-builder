@@ -450,3 +450,17 @@ Stopped at the end of Phase 3, as the maintainer asked. There are no open PRs an
   - Watch every check run on the PR head with a background loop on `gh api repos/ewels/nf-builder/commits/<sha>/check-runs`; merge with `PUT pulls/<n>/merge` and the head `sha`.
   - When a later branch conflicts only in `docs/adr/README.md` or `progress.md`, merge `main` in and keep both sides (ADR rows sorted; main's progress first, then the branch's entry). For `features.json` notes, the Scope guard needs the branch's text appended after main's, not interleaved.
   - Builders can resume after review with SendMessage, keeping their context; that was faster than new builders for review fixes and merge conflicts.
+
+## Paused on 2026-12-04 (session 6, Phase 4 done)
+
+Stopped at the end of Phase 4, as the maintainer asked. There are no open PRs, and `main` is clean. 79 of 85 features pass.
+
+- **Merged:** F-507 (#96, ADR 0094), F-604 (#97, ADR 0093), F-602 (#98, ADR 0092), F-606 (#99, ADR 0095), F-603 (#100, ADR 0096), F-607 (#101, ADR 0097).
+- **Next:** Phase 5 (the design handover: an agent builds the bundle of screenshots of every screen and state, the component inventory, CSS tokens and constraints; then the implementation), then Phase 6 (M7: F-701, F-702, F-704, F-705). M8 stays deferred.
+- **Next free numbers:** ADR 0098; upstream bug 49.
+- **Process notes:**
+  - The first `pnpm build` (and `pnpm smoke`, `pnpm test:e2e`) downloads the pinned metro map runtime (about 17 MB) into `.cache/metro-runtime/`; CI restores it from `actions/cache`.
+  - `pnpm oracle` takes `--nf-docs` and `--nf-metro` venv paths; install each from its hash-pinned requirements file. The unfiltered run takes over 10 minutes locally; use `--case` or `--shard`.
+  - The engine's `sideEffects: false` matters for QA-01: a worker-only dependency imported from the engine index stays out of the initial bundle only because of it.
+  - A GitHub artifact can't be downloaded in the job that uploads it; check it from a second job with `needs:`.
+  - Reviewers found a real blocking bug in three of six PRs (F-602 validator leak, F-606 artifact check, F-607 rendering unmarked maps); keep the fresh-context review before every merge.
