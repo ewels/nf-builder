@@ -1609,15 +1609,7 @@ export function createEngineService(
     readFile: (path) =>
       serial(() => current?.state.model.file(path)?.source.text ?? null),
 
-    readBytes: (path) =>
-      serial(() => {
-        const model = current?.state.model;
-        const text = model?.file(path)?.source.text;
-        return (
-          model?.bytes(path) ??
-          (text === undefined ? null : new TextEncoder().encode(text))
-        );
-      }),
+    readBytes: (path) => serial(() => current?.state.model.bytes(path) ?? null),
 
     close: () =>
       serial(() => {

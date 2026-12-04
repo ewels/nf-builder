@@ -170,14 +170,9 @@ const WHOLE_FILE = new Set(["moveFile", "deleteFile"]);
 /** Text commands refuse a path that holds a binary file (F-407, ADR 0089). */
 function refuseBinary(state: EditState, command: EditCommand): void {
   if (WHOLE_FILE.has(command.kind)) return;
-  const named = command as {
-    path?: unknown;
-    caller?: unknown;
-    target?: { path?: unknown };
-  };
-  for (const path of [named.path, named.caller, named.target?.path])
-    if (typeof path === "string" && state.model.isBinary(path))
-      throw new EditRefusal("invalid", `${path} is a binary file.`, path);
+  const { path } = command as { path?: unknown };
+  if (typeof path === "string" && state.model.isBinary(path))
+    throw new EditRefusal("invalid", `${path} is a binary file.`, path);
 }
 
 /** Never throws: a refusal, or an error inside a command, comes back as `ok: false`. */

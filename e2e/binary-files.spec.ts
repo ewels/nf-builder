@@ -127,10 +127,13 @@ test("F-407 step 4 FI-32 IO-12: a png imported from GitHub is listed, and Files 
   await treeRow(page, "assets/logo.png").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByText(NOTICE)).toBeVisible();
+  // dismiss that notice, so the one the Markdown link raises is its own
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await expect(page.getByText(NOTICE)).toHaveCount(0);
   // a Markdown link to it
   await openPathInUi(page, "README.md");
   await preview(page).getByRole("link", { name: "logo" }).click();
-  await expect(page.getByText(NOTICE).first()).toBeVisible();
+  await expect(page.getByText(NOTICE)).toBeVisible();
   expect(await openPathInUi(page, "assets/logo.png")).toBe("binary");
   await expect(page.getByRole("tab", { name: "logo.png" })).toHaveCount(0);
   await expect(page.locator(".monaco-editor")).toHaveCount(0);

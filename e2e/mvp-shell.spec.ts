@@ -370,7 +370,7 @@ test("F-319 step 5 UX-61: a zip import goes Source, Review with Back, and Create
   ).toBeVisible();
   await dialog.getByText(/^Skipped files/).click();
   await expect(dialog).toContainText(
-    "Text larger than 1 MB, too big to edit here",
+    "Larger than the size limits, too big to keep",
   );
   await dialog.getByRole("button", { name: "Back" }).click();
   await expect(dialog.getByLabel("Zip file to import")).toBeVisible();

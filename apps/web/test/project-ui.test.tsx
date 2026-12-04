@@ -158,6 +158,13 @@ describe("F-202 project UI", () => {
     expect(
       text({
         ...base,
+        storage: "starting",
+        storageError: "Close other nf-builder tabs to finish updating.",
+      }),
+    ).toContain("Close other nf-builder tabs to finish updating.");
+    expect(
+      text({
+        ...base,
         openError: { project: meta("a", "Alpha"), message: "broken" },
       }),
     ).toContain("Couldn&#x27;t open Alpha: broken");

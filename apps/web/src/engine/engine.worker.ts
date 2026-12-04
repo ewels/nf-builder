@@ -8,7 +8,8 @@ import { exposeEngine } from "./expose";
 exposeEngine(
   createWorkspace({
     engine: createEngineService(),
-    openDb: (onClosed) => openProjectDb(indexedDB, onClosed),
+    openDb: (onClosed, onBlocked) =>
+      openProjectDb(indexedDB, onClosed, { onBlocked }),
   }),
   self as unknown as Endpoint,
 );

@@ -1350,7 +1350,7 @@ describe("F-407 workspace binary files (ADR 0089)", () => {
         ...base,
         files: [{ path: ".nf-builder/x.bin", bytes: PNG.slice().buffer }],
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/binary file under \.nf-builder\//);
   });
 
   it("F-407 IO-20: exportProject writes the png byte for byte", async () => {
@@ -1425,5 +1425,34 @@ describe("F-407 workspace binary files (ADR 0089)", () => {
       (await db.readProject(meta.id))?.files.find((f) => f.bytes)?.bytes,
     ).toEqual(PNG);
     db.close();
+  });
+});
+
+describe("F-407 blocked upgrade", () => {
+  it("F-407: a blocked database upgrade reaches the status as a storage error, which clears when it opens", async () => {
+    const factory = new IDBFactory();
+    // a v1 connection that ignores versionchange keeps the upgrade waiting
+    (await openProjectDb(factory, undefined, { version: 1 })).close();
+    const old = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = factory.open("nf-builder", 1);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result);
+    });
+    const workspace = createWorkspace({
+      engine: createEngineService(),
+      openDb: (onClosed, onBlocked) =>
+        openProjectDb(factory, onClosed, { onBlocked }),
+    });
+    const seen: WorkspaceStatus[] = [];
+    const watching = workspace.watch((s) => seen.push(s));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(seen.at(-1)).toMatchObject({
+      storage: "starting",
+      storageError: "Close other nf-builder tabs to finish updating.",
+    });
+    old.close();
+    const status = await watching;
+    expect(status.storage).toBe("ready");
+    expect(status.storageError).toBeNull();
   });
 });

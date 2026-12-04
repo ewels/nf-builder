@@ -167,7 +167,9 @@ describe("F-202 F-205 project store and canvas", () => {
       stripped: null,
       files: 22,
       bytes: 100,
-      skipped: [{ reason: "binary", count: 1, bytes: 5, paths: ["logo.png"] }],
+      skipped: [
+        { reason: "binary-too-large", count: 1, bytes: 5, paths: ["logo.png"] },
+      ],
       ignore: "data/\n",
       ignoreProblems: [],
     } as const;
@@ -463,7 +465,9 @@ const run = () => ({
       stripped: null,
       files: 2,
       bytes: 2,
-      skipped: [{ reason: "binary", count: 1, bytes: 5, paths: ["a.png"] }],
+      skipped: [
+        { reason: "binary-too-large", count: 1, bytes: 5, paths: ["a.png"] },
+      ],
       ignore: "",
       ignoreProblems: [],
     },
@@ -504,7 +508,7 @@ describe("F-401 project store GitHub import", () => {
     });
     // the worker keeps every downloaded file (ADR 0089), so the report lists only what the plan skipped
     expect(report?.skipped).toEqual([
-      { reason: "binary", count: 1, bytes: 5, paths: ["a.png"] },
+      { reason: "binary-too-large", count: 1, bytes: 5, paths: ["a.png"] },
     ]);
     f.store.getState().closeImportReport();
     expect(f.store.getState().importReport).toBeNull();

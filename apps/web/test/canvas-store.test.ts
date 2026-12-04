@@ -82,7 +82,21 @@ function fake(
   const engine = {
     open: async () => summaryOf(workflows),
     readFile: async (path: string) => options.files?.[path] ?? null,
-    readBytes: async (path: string) => options.binary?.[path] ?? null,
+    readBytes: async () => {
+      throw new Error("openPath must not read bytes");
+    },
+    listFiles: async () => ({
+      revision: 1,
+      files: Object.entries(options.binary ?? {}).map(([path, bytes]) => ({
+        path,
+        language: "text",
+        status: "plain",
+        problems: 0,
+        binary: true,
+        size: bytes.byteLength,
+      })),
+      registry: [],
+    }),
     project: async (
       path: string,
       workflow: string | null,

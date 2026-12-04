@@ -57,7 +57,7 @@ describe("F-401 import summary", () => {
     const labels = Object.entries(SKIP_LABELS);
     expect(Object.fromEntries(labels)).toEqual({
       ignored: "Matched the ignore list",
-      "too-large": "Text larger than 1 MB, too big to edit here",
+      "too-large": "Larger than the size limits, too big to keep",
       "binary-too-large": "Binary files over 10 MB",
       binary: "Binary files aren't added to an open project yet",
       "unsafe-path": "Paths that aren't safe to write",

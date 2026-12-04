@@ -44,9 +44,8 @@ describe("F-407 binary files in the engine (ADR 0089)", () => {
     );
     expect(await service.readFile("assets/logo.png")).toBeNull();
     expect(await service.readBytes("assets/logo.png")).toEqual(PNG);
-    expect(await service.readBytes("main.nf")).toEqual(
-      new TextEncoder().encode("workflow {\n}\n"),
-    );
+    // text files are read with readFile, not readBytes
+    expect(await service.readBytes("main.nf")).toBeNull();
     expect(await service.readBytes("missing.bin")).toBeNull();
     const rows = fileTreeRows({
       files: listed(await service.listFiles()).files,

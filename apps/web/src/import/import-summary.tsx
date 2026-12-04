@@ -12,7 +12,7 @@ import { type JSX, useId } from "react";
 /** Plain words for why files are left out (F-319, UX-61). */
 export const SKIP_LABELS: Record<SkipReason, string> = {
   ignored: "Matched the ignore list",
-  "too-large": "Text larger than 1 MB, too big to edit here",
+  "too-large": "Larger than the size limits, too big to keep",
   "binary-too-large": "Binary files over 10 MB",
   binary: "Binary files aren't added to an open project yet",
   "unsafe-path": "Paths that aren't safe to write",
@@ -23,8 +23,7 @@ export const SKIP_LABELS: Record<SkipReason, string> = {
 /** One sentence of help under each reason. */
 export const SKIP_HELP: Record<SkipReason, string> = {
   ignored: "Remove the matching line from the ignore list to import them.",
-  "too-large":
-    "Large text files are left out to keep the project fast to edit.",
+  "too-large": "Text files over 1 MB and other files over 10 MB are left out.",
   "binary-too-large":
     "Binary files up to 10 MB are kept; larger ones are left out.",
   binary: "Create a new project from the zip to keep binary files.",

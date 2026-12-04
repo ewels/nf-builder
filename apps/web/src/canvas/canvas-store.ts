@@ -1806,28 +1806,31 @@ export function createCanvasStore(
           await openTab(tabFor(target.ref));
           return "workflow";
         }
+        // a binary file is listed but never opened: a notice instead of a tab (FI-32, ADR 0089). The flag comes from
+        // the file list, so no bytes are read.
+        let binary = false;
+        try {
+          const listed = await engine().listFiles();
+          binary =
+            "files" in listed &&
+            listed.files.some((f) => f.path === path && f.binary === true);
+        } catch {
+          binary = false;
+        }
+        if (get().session !== session) return "missing";
+        if (binary) {
+          toast({
+            text: `${path.slice(path.lastIndexOf("/") + 1)} is a binary file. nf-builder keeps it and exports it unchanged but can't open it.`,
+            tone: "info",
+            key: "binary-file",
+          });
+          return "binary";
+        }
         let text: string | null;
         try {
           text = await engine().readFile(path);
         } catch {
           text = null;
-        }
-        // a binary file is listed but never opened: a notice instead of a tab (FI-32, ADR 0089)
-        if (text === null && get().session === session) {
-          let bytes: Uint8Array | null;
-          try {
-            bytes = await engine().readBytes(path);
-          } catch {
-            bytes = null;
-          }
-          if (bytes !== null && get().session === session) {
-            toast({
-              text: `${path.slice(path.lastIndexOf("/") + 1)} is a binary file. nf-builder keeps it and exports it unchanged but can't open it.`,
-              tone: "info",
-              key: "binary-file",
-            });
-            return "binary";
-          }
         }
         // the project may have been replaced while the file was read
         if (text === null || get().session !== session) return "missing";

@@ -39,7 +39,11 @@ import {
 interface WorkspaceOptions {
   readonly engine: EngineApi;
   /** `onClosed` reports a connection that closed later (another tab upgraded the database). */
-  readonly openDb: (onClosed: (reason: string) => void) => Promise<ProjectDb>;
+  readonly openDb: (
+    onClosed: (reason: string) => void,
+    /** Reports an upgrade that waits for other tabs to close (F-407, ADR 0089). */
+    onBlocked: (message: string) => void,
+  ) => Promise<ProjectDb>;
   readonly now?: () => number;
   readonly newId?: () => string;
   readonly timer?: Timer;
@@ -103,13 +107,20 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
   });
 
   const ready: Promise<void> = options
-    .openDb((reason) => {
-      db = null;
-      push({ storage: "unavailable", storageError: reason });
-    })
+    .openDb(
+      (reason) => {
+        db = null;
+        push({ storage: "unavailable", storageError: reason });
+      },
+      (blocked) => push({ storageError: blocked }),
+    )
     .then(async (opened) => {
       db = opened;
-      push({ storage: "ready", projects: await opened.listProjects() });
+      push({
+        storage: "ready",
+        storageError: null,
+        projects: await opened.listProjects(),
+      });
     })
     .catch((error: unknown) => {
       push({ storage: "unavailable", storageError: message(error) });
@@ -409,9 +420,11 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
               : decodeText(data);
           // not text: kept as bytes (ADR 0089); nf-builder writes `.nf-builder/` itself, as text
           if (text !== null) files.push({ path: f.path, text });
-          else if (entryPath(f.path).kind === "file" && !isManagedPath(f.path))
-            files.push({ path: f.path, bytes: data });
-          else throw new Error(`${f.path} is not a unique, safe file path.`);
+          else if (isManagedPath(f.path))
+            throw new Error(
+              `${f.path} is a binary file under .nf-builder/, which nf-builder writes itself as text.`,
+            );
+          else files.push({ path: f.path, bytes: data });
         }
         const time = now();
         const meta: ProjectMeta = {

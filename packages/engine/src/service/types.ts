@@ -501,7 +501,7 @@ export interface EngineApi {
   ): Promise<Pasted | EngineRefusal>;
   /** The current text of a file, or null with no project or no such file. */
   readFile(path: string): Promise<string | null>;
-  /** The bytes of a file, text as UTF-8 and a binary file as stored, or null with no project or no such file (F-407, export). */
+  /** The bytes of a binary file as stored, or null with no project or no such binary file; text files are read with `readFile` (F-407, export). */
   readBytes(path: string): Promise<Uint8Array | null>;
   /** Drops the open project; later calls answer `no-project` until the next `open`. The revision counter keeps counting. */
   close(): Promise<void>;

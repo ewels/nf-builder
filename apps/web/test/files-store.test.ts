@@ -274,7 +274,20 @@ describe("F-210 files store", () => {
       },
     ]);
     const before = t.canvas.getState().activeTab;
-    await t.files.getState().open("assets/logo.png");
+    const opening = t.files.getState().open("assets/logo.png");
+    await tick();
+    // openPath asks the engine for the file list to learn the file is binary
+    await t.reply([
+      {
+        path: "assets/logo.png",
+        language: "text",
+        status: "plain",
+        problems: 0,
+        binary: true,
+        size: 3,
+      },
+    ]);
+    await opening;
     expect(t.files.getState().selected).toBe("assets/logo.png");
     expect(t.canvas.getState().activeTab).toBe(before);
     expect(
