@@ -35,9 +35,9 @@ Each file type has an editor. Editors that offer a form also offer the raw text 
 | ID | Requirement |
 |---|---|
 | FI-40 | When "Publish docs" is on, a new project includes `docs/usage.md` and `docs/output.md` stubs and `.github/workflows/docs.yml`. |
-| FI-41 | `docs.yml` runs on pushes to the default branch and on manual dispatch, with `pages: write` and `id-token: write`. Steps: check out; set up Java 17 and uv; download the language server jar pinned by the pack; run `uvx nf-docs@<pinned> generate . --format html --output _site --language-server <jar>`; upload the Pages artifact; deploy. |
+| FI-41 | `docs.yml` runs on pushes and on manual dispatch; its build job runs only on the default branch (`github.ref_name == github.event.repository.default_branch`). Permissions are `contents: read`, plus `pages: write` and `id-token: write` on the deploy job (ADR 0095). Steps: check out; set up Java 17 and uv; download the language server jar pinned by the pack; run `uvx nf-docs@<pinned> generate . --format html --output _site --language-server <jar>`; upload the Pages artifact; deploy. |
 | FI-42 | The generated README tells the user the one-time step: Settings → Pages → Source: GitHub Actions. |
-| FI-43 | Imported projects get an "Add docs publishing" action. Nothing is added to them automatically. |
+| FI-43 | Imported projects get an "Add docs publishing" action. Nothing is added to them automatically. The action is in the project menu for any open project (not in read-only); it writes only missing files, appends the README section only when the Settings → Pages line is absent, creates `README.md` when there is none, and is one undo step (ADR 0095). |
 | FI-44 | The pinned versions (nf-docs, language server, actions) come from the language pack's defaults and update with the pack. |
 
 ## Metro map

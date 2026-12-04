@@ -1606,8 +1606,8 @@
         "CI job runs the generated docs.yml steps on a template in a test repo and the Pages artifact contains index.html",
         "Import a pipeline: no docs files are added until Add docs publishing is used"
       ],
-      "passes": false,
-      "notes": "From F-203: the New project dialog sends `NewProject.publishDocs` (checked by default), which does nothing yet; F-606 writes the FI-40 stubs when it is set. From F-703: editors aren't shown in read-only; F-605 decides on previews. From F-401: Publish docs is hidden for a GitHub import; the zip route still shows it and sends `publishDocs` (ADR 0057). F-401's PR closed this gap: Publish docs is now hidden on the whole Import route, the zip source included; an import request sends `publishDocs: false`."
+      "passes": true,
+      "notes": "From F-203: the New project dialog sends `NewProject.publishDocs` (checked by default), which does nothing yet; F-606 writes the FI-40 stubs when it is set. From F-703: editors aren't shown in read-only; F-605 decides on previews. From F-401: Publish docs is hidden for a GitHub import; the zip route still shows it and sends `publishDocs` (ADR 0057). F-401's PR closed this gap: Publish docs is now hidden on the whole Import route, the zip source included; an import request sends `publishDocs: false`. F-606 done (ADR 0095): docs publishing is a pinned pack tree bundled into templates.json; new projects get it with Publish docs; Add docs publishing (project menu, any open project, one undo step, never overwrites); CI job `docs-workflow` runs docs.yml on every template and checks ./index.html in the Pages artifact."
     },
     {
       "id": "F-607",
