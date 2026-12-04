@@ -3,15 +3,18 @@ export interface ImportLimits {
   readonly maxEntries: number;
   readonly maxTotalBytes: number;
   readonly maxTextFileBytes: number;
+  /** The cap for one binary file (ADR 0089). */
+  readonly maxBinaryFileBytes: number;
   readonly unpackMs: number;
 }
 
-/** IO-12 and QA-32. 1 MB is 1,000,000 bytes. */
+/** IO-12 and QA-32. 1 MB is 1,000,000 bytes; a binary file may be 10 MB (ADR 0089). */
 export const IMPORT_LIMITS: ImportLimits = {
   maxArchiveBytes: 200_000_000,
   maxEntries: 20_000,
   maxTotalBytes: 200_000_000,
   maxTextFileBytes: 1_000_000,
+  maxBinaryFileBytes: 10_000_000,
   unpackMs: 30_000,
 };
 

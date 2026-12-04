@@ -10,7 +10,12 @@ import type {
   ZipRead,
 } from "@nf-builder/sources/import";
 import { summariseBackup } from "./backup";
-import type { ImportStageResult, NamedBlob, ProjectSource } from "./types";
+import type {
+  ImportStageResult,
+  NamedBlob,
+  ProjectSource,
+  StageZipOptions,
+} from "./types";
 
 export type SourcesModule = typeof import("@nf-builder/sources/import");
 
@@ -24,7 +29,11 @@ type ImportFilesResult =
   | { readonly ok: false; readonly message: string };
 
 export interface ImportStager {
-  stageZip(file: Blob, name: string): Promise<ImportStageResult>;
+  stageZip(
+    file: Blob,
+    name: string,
+    options?: StageZipOptions,
+  ): Promise<ImportStageResult>;
   restage(id: string, ignore: string): Promise<ImportStageResult>;
   /** Stages loose files (F-210): the same limits and text check as a zip, with no ignore list. */
   stageFiles(files: readonly NamedBlob[]): Promise<ImportStageResult>;
@@ -47,6 +56,8 @@ interface Stage {
   readonly backup: BackupRead | null;
   /** Loose files take no ignore list: the user chose each of them. */
   readonly loose: boolean;
+  /** Keep binary files; false when the stage is for adding to an open project (UX-16, ADR 0089). */
+  readonly binaries: boolean;
   readonly sha256?: string;
 }
 
@@ -92,6 +103,7 @@ export function createImportStager(options: StagerOptions = {}): ImportStager {
       stripped: s.read.stripped,
       candidates: s.read.candidates,
       ignore: s.loose ? "" : ignore,
+      binaries: s.binaries,
     });
   const result = (s: Stage, summary: ImportSummary): ImportStageResult => ({
     ok: true,
@@ -104,7 +116,7 @@ export function createImportStager(options: StagerOptions = {}): ImportStager {
   });
 
   return {
-    stageZip: async (file, name) => {
+    stageZip: async (file, name, options = {}) => {
       const mine = ++generation;
       const m = await module();
       stage = undefined;
@@ -124,6 +136,7 @@ export function createImportStager(options: StagerOptions = {}): ImportStager {
         read,
         backup,
         loose: false,
+        binaries: options.binaries ?? true,
         sha256,
       };
       stage = staged;
@@ -155,6 +168,7 @@ export function createImportStager(options: StagerOptions = {}): ImportStager {
         read: m.looseCandidates(entries),
         backup: null,
         loose: true,
+        binaries: false,
       };
       stage = staged;
       return result(staged, summaryOf(m, staged, ""));
@@ -174,6 +188,7 @@ export function createImportStager(options: StagerOptions = {}): ImportStager {
       const chosen = m.selectFiles(
         stage.read.candidates,
         m.parseIgnore(stage.loose ? "" : ignore),
+        { binaries: stage.binaries },
       );
       const { stripped } = stage.read;
       return {

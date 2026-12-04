@@ -1,4 +1,4 @@
-import type { ProjectFile, ProjectModel } from "../../src/model/project";
+import type { ProjectModel, TextFile } from "../../src/model/project";
 import { openProject } from "../../src/model/project";
 import { installedPacks, installedPackVersions } from "../../src/packs";
 import { createProjector, type Projector } from "../../src/projection/project";
@@ -7,7 +7,7 @@ import { stripProbes } from "./probes";
 
 const version = installedPackVersions()[0] as string;
 
-export function openFiles(files: ProjectFile[]): Promise<ProjectModel> {
+export function openFiles(files: TextFile[]): Promise<ProjectModel> {
   return openProject(version, files);
 }
 

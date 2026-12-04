@@ -10,6 +10,7 @@ import type {
 const SKIP_ORDER: readonly SkipReason[] = [
   "ignored",
   "too-large",
+  "binary-too-large",
   "binary",
   "unsafe-path",
   "duplicate",
@@ -20,22 +21,42 @@ const SKIP_LIST_MAX = 100;
 export const byPath = (a: { path: string }, b: { path: string }): number =>
   a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
 
+export interface SelectOptions {
+  /** Keep binary files; false skips them as `binary`, as adding to an open project does (UX-16, ADR 0089). Default true. */
+  readonly binaries?: boolean;
+}
+
+const MANAGED = /^\.nf-builder(\/|$)/;
+
 /** Why a candidate is left out, or null when it is imported. */
-function skipReason(c: ImportCandidate, list: IgnoreList): SkipReason | null {
+function skipReason(
+  c: ImportCandidate,
+  list: IgnoreList,
+  binaries: boolean,
+): SkipReason | null {
   if (c.reason === "unsafe-path" || c.reason === "duplicate") return c.reason;
   if (isIgnored(list, c.path)) return "ignored";
   if (c.reason !== null) return c.reason;
+  if (c.bytes !== undefined) {
+    if (!binaries) return "binary";
+    // nf-builder writes `.nf-builder/` itself and only as text (ADR 0089)
+    return MANAGED.test(c.path) ? "unsafe-path" : null;
+  }
   return c.text === null ? "binary" : null;
 }
 
 export function selectFiles(
   candidates: readonly ImportCandidate[],
   list: IgnoreList,
+  options: SelectOptions = {},
 ): readonly ImportedFile[] {
+  const binaries = options.binaries ?? true;
   const files: ImportedFile[] = [];
   for (const c of candidates) {
-    if (c.text !== null && skipReason(c, list) === null)
-      files.push({ path: c.path, text: c.text });
+    if (skipReason(c, list, binaries) !== null) continue;
+    if (c.text !== null) files.push({ path: c.path, text: c.text });
+    else if (c.bytes !== undefined)
+      files.push({ path: c.path, bytes: c.bytes });
   }
   return files.sort(byPath);
 }
@@ -45,13 +66,14 @@ export function summarise(input: {
   stripped: string | null;
   candidates: readonly ImportCandidate[];
   ignore: string;
+  readonly binaries?: boolean;
 }): ImportSummary {
   const list = parseIgnore(input.ignore);
   let files = 0;
   let bytes = 0;
   const groups = new Map<SkipReason, ImportCandidate[]>();
   for (const c of input.candidates) {
-    const reason = skipReason(c, list);
+    const reason = skipReason(c, list, input.binaries ?? true);
     if (reason === null) {
       files += 1;
       bytes += c.size;

@@ -9,7 +9,7 @@ import {
   type ParsedFile,
   parseFile,
 } from "../../src/model/file-model";
-import type { ProjectFile } from "../../src/model/project";
+import type { TextFile } from "../../src/model/project";
 import { FileTree } from "../../src/model/tree";
 import { installedPacks } from "../../src/packs";
 import { loadParser } from "../../src/source/parser";
@@ -24,7 +24,7 @@ export async function loadPack(version: string) {
 
 /** Models every file of a project from scratch. */
 export function modelAll(
-  files: readonly ProjectFile[],
+  files: readonly TextFile[],
   parser: SourceParser,
   rules: IncludeRules,
 ): Map<string, FileModel> {

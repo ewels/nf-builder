@@ -41,6 +41,9 @@ export interface FileTreeRow {
   /** The file didn't parse completely (UX-16's error badge). */
   readonly failed: boolean;
   readonly readOnly: ReadOnlyReason | null;
+  /** A binary file: listed with its size, never opened (F-407). Absent otherwise. */
+  readonly binary?: true;
+  readonly size?: number;
 }
 
 export type AddConflictReason = "managed" | "folder" | "under-file";

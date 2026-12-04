@@ -19,10 +19,18 @@ import {
 } from "./file-model";
 import { FileTree, type Watch } from "./tree";
 
-export interface ProjectFile {
+/** A text file, or a binary one that is kept and never parsed (F-407, ADR 0089). */
+export interface TextFile {
   path: string;
   text: string;
+  bytes?: undefined;
 }
+export interface BinaryFile {
+  path: string;
+  text?: undefined;
+  bytes: Uint8Array;
+}
+export type ProjectFile = TextFile | BinaryFile;
 export interface ModelEvent {
   kind: "parse" | "model";
   path: string;
@@ -54,6 +62,8 @@ export class ProjectModel {
   readonly #options: ProjectModelOptions;
   readonly #tree = new FileTree();
   readonly #parsed = new Map<string, ParsedFile>();
+  /** Binary files by path: in the tree, never parsed or modelled (F-407). */
+  readonly #binary = new Map<string, Uint8Array>();
   readonly #models = new Map<string, FileModel>();
   readonly #watches = new Map<string, Watch>();
   readonly #targets = new Map<string, readonly string[]>();
@@ -65,7 +75,8 @@ export class ProjectModel {
   constructor(files: Iterable<ProjectFile>, options: ProjectModelOptions) {
     this.#options = options;
     for (const f of files) {
-      this.#parsed.set(f.path, this.#parse(f.path, f.text));
+      if (f.bytes) this.#binary.set(f.path, f.bytes);
+      else this.#parsed.set(f.path, this.#parse(f.path, f.text));
       this.#tree.add(f.path);
     }
     this.#remodel(new Set(this.#parsed.keys()));
@@ -129,7 +140,25 @@ export class ProjectModel {
     return this.#remodel(affected);
   }
 
+  /** Adds a binary file at a path that is free. Files whose includes looked for the path are re-modelled. */
+  setBinary(path: string, bytes: Uint8Array): ModelChange {
+    if (this.#parsed.has(path) || this.#binary.has(path))
+      throw new Error(`Cannot add binary ${path}: it exists`);
+    this.#binary.set(path, bytes);
+    const flipped = this.#tree.add(path);
+    const affected = new Set<string>(this.#fileWatch.get(path) ?? []);
+    for (const d of flipped)
+      for (const q of this.#dirWatch.get(d) ?? []) affected.add(q);
+    return this.#remodel(affected);
+  }
+
   deleteFile(path: string): ModelChange {
+    if (this.#binary.delete(path)) {
+      const affected = new Set<string>(this.#fileWatch.get(path) ?? []);
+      for (const d of this.#tree.remove(path))
+        for (const q of this.#dirWatch.get(d) ?? []) affected.add(q);
+      return this.#remodel(affected);
+    }
     if (!this.#parsed.has(path)) return { remodelled: [] };
     const affected = new Set<string>(this.#fileWatch.get(path) ?? []);
     this.#drop(path);
@@ -149,6 +178,7 @@ export class ProjectModel {
     const copy = new ProjectModel([], this.#options);
     for (const path of this.#tree.files()) copy.#tree.add(path);
     for (const [k, v] of this.#parsed) copy.#parsed.set(k, v);
+    for (const [k, v] of this.#binary) copy.#binary.set(k, v);
     for (const [k, v] of this.#models) copy.#models.set(k, v);
     for (const [k, v] of this.#watches) copy.#watches.set(k, v);
     for (const [k, v] of this.#targets) copy.#targets.set(k, v);
@@ -178,8 +208,23 @@ export class ProjectModel {
     return this.#options.includes;
   }
 
+  /** The paths of the text files, which are parsed. */
   paths(): readonly string[] {
     return [...this.#parsed.keys()].sort();
+  }
+
+  /** Every file path, binary files included. */
+  allPaths(): readonly string[] {
+    return [...this.#parsed.keys(), ...this.#binary.keys()].sort();
+  }
+
+  isBinary(path: string): boolean {
+    return this.#binary.has(path);
+  }
+
+  /** The bytes of a binary file (F-407). */
+  bytes(path: string): Uint8Array | undefined {
+    return this.#binary.get(path);
   }
 
   /** The project files this file's includes resolve to. */

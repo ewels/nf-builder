@@ -8,8 +8,8 @@ import {
   LAYOUT_PATH,
   type LayoutChange,
   type ProjectChange,
-  type ProjectFile,
   type ProjectionResult,
+  type TextFile,
 } from "../../src";
 import { installedPackVersions } from "../../src/packs";
 
@@ -34,7 +34,7 @@ const entry = { path: "main.nf", workflow: null };
 const KEY_A = "main.nf#/A@1";
 const KEY_B = "main.nf#/B@1";
 
-const opened = async (extra: readonly ProjectFile[] = []) => {
+const opened = async (extra: readonly TextFile[] = []) => {
   const service = createEngineService();
   const summary = await service.open({ version, files: [...files, ...extra] });
   return { service, summary };
@@ -78,7 +78,7 @@ describe("F-207 engine service layout", () => {
   it("F-207 step 2 IO-02: positions saved with setLayout come back from project() in a new service opened with the written files", async () => {
     const { service } = await opened();
     const change = must(await service.setLayout(place(pos)));
-    const again = await opened(change.files as ProjectFile[]);
+    const again = await opened(change.files as TextFile[]);
     expect(again.summary.layout.state).toBe("ok");
     expect(
       projected(await again.service.project("main.nf", null)).positions,

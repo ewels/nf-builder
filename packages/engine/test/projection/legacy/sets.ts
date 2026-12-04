@@ -1,7 +1,7 @@
 // The legacy fixture sets of F-107 step 1: each a project of files, opened as one tree.
 
 import { fileURLToPath } from "node:url";
-import type { ProjectFile } from "../../../src/model/project";
+import type { TextFile } from "../../../src/model/project";
 import { readTree } from "../../model/read-tree";
 
 const root = (path: string) =>
@@ -9,7 +9,7 @@ const root = (path: string) =>
 
 export interface LegacySet {
   readonly name: string;
-  readonly files: ProjectFile[];
+  readonly files: TextFile[];
   /** Only these files' workflows are snapshotted (all when null). */
   readonly only: string | null;
 }

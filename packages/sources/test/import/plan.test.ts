@@ -23,7 +23,7 @@ describe("GitHub import plan", () => {
     expect(binaryByName("dir.png/readme.md")).toBe(false);
   });
 
-  it("F-401 IO-12 UX-61: each skip reason applies: unsafe path, symlink, submodule, ignored, binary, over 1,000,000 bytes", () => {
+  it("F-401 IO-12 UX-61 ADR-0089: each skip reason applies: unsafe path, symlink, submodule, ignored, over 1,000,000 bytes of text", () => {
     const plan = planImport(
       [
         file("main.nf"),
@@ -36,12 +36,15 @@ describe("GitHub import plan", () => {
       ],
       "work/\n",
     );
-    expect(plan.files).toEqual([{ path: "main.nf", size: 10 }]);
+    expect(plan.files).toEqual([
+      { path: "logo.png", size: 10 },
+      { path: "main.nf", size: 10 },
+    ]);
     const r = reasons(plan);
     expect(r["unsafe-path"]).toEqual(["a/../b.nf"]);
     expect(r.unsupported).toEqual(["link", "sub"]);
     expect(r.ignored).toEqual(["work/x.nf"]);
-    expect(r.binary).toEqual(["logo.png"]);
+    expect(r.binary).toBeUndefined();
     expect(r["too-large"]).toEqual(["big.txt"]);
   });
 
@@ -72,7 +75,7 @@ describe("GitHub import plan", () => {
     );
   });
 
-  it("F-401 step 1 IO-12 UX-61: the fetchngs 1.13.0 tree plans 155 files and 2,287,680 bytes, and skips the 4 PNGs as binary", () => {
+  it("F-401 step 1 IO-12 UX-61 ADR-0089: the fetchngs 1.13.0 tree plans 159 files, the 4 PNGs among them, and skips nothing", () => {
     const body = JSON.parse(
       readFileSync(
         new URL(
@@ -87,12 +90,32 @@ describe("GitHub import plan", () => {
     const candidates = body.tree
       .filter((e) => e.type === "blob")
       .map((e) => file(e.path, e.size ?? 0));
+    const pngBytes = candidates
+      .filter((c) => c.path.endsWith(".png"))
+      .reduce((sum, c) => sum + (c.size ?? 0), 0);
     const plan = planImport(candidates, DEFAULT_IGNORE);
-    expect(plan.files).toHaveLength(155);
-    expect(plan.summary.bytes).toBe(2_287_680);
-    expect(plan.summary.skipped.map((g) => [g.reason, g.count])).toEqual([
-      ["binary", 4],
-    ]);
+    expect(plan.files).toHaveLength(159);
+    expect(plan.files.filter((f) => f.path.endsWith(".png"))).toHaveLength(4);
+    expect(plan.summary.bytes).toBe(2_287_680 + pngBytes);
+    expect(plan.summary.skipped).toEqual([]);
     expect(plan.breaches).toEqual([]);
+  });
+
+  it("F-407 IO-12: binary files by extension are planned for download within the cap", () => {
+    const cap = IMPORT_LIMITS.maxBinaryFileBytes;
+    const plan = planImport(
+      [
+        file("logo.png", 2_000_000),
+        file("edge.bam", cap),
+        file("huge.png", cap + 1),
+        file("huge.txt", cap + 1),
+        file("mid.txt", 2_000_000),
+      ],
+      "",
+    );
+    expect(plan.files.map((f) => f.path)).toEqual(["edge.bam", "logo.png"]);
+    const r = reasons(plan);
+    expect(r["binary-too-large"]).toEqual(["huge.png"]);
+    expect(r["too-large"]).toEqual(["huge.txt", "mid.txt"]);
   });
 });

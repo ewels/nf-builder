@@ -93,4 +93,27 @@ describe("zipProject", () => {
     expect(entries.map((e) => e.utf8)).toEqual([false, true]);
     expect(entries.every((e) => !e.name.endsWith("/"))).toBe(true);
   });
+
+  it("F-407 IO-20: binary entries are written byte for byte with ADR 0062 modes", () => {
+    const png = new Uint8Array([137, 80, 78, 71, 0, 255, 254, 1]);
+    const zip = zipProject(
+      [
+        { path: "main.nf", text: "a" },
+        { path: "assets/logo.png", bytes: png },
+        { path: "bin/tool", bytes: png },
+      ],
+      { folder: "p" },
+    );
+    const read = readZip(zip);
+    if (!read.ok) throw new Error(read.message);
+    const by = Object.fromEntries(read.candidates.map((c) => [c.path, c]));
+    expect(by["assets/logo.png"]?.bytes).toEqual(png);
+    expect(by["bin/tool"]?.bytes).toEqual(png);
+    expect(by["main.nf"]?.text).toBe("a");
+    const modes = Object.fromEntries(
+      centralEntries(zip).map((e) => [e.name, e.mode]),
+    );
+    expect(modes["p/assets/logo.png"]).toBe(0o100644);
+    expect(modes["p/bin/tool"]).toBe(0o100755);
+  });
 });

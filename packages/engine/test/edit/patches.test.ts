@@ -182,3 +182,35 @@ describe("F-111 AR-23: patches and their inverse", () => {
     );
   });
 });
+
+describe("F-407 AR-23: binary files in patches", () => {
+  it("F-407 AR-23: deleting a binary file and undoing restores its bytes", () => {
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 255]);
+    const before = new Map<string, string | Uint8Array>([
+      ["assets/logo.png", bytes],
+      ["main.nf", "x"],
+    ]);
+    const deleted = applyPatches(before, [
+      { kind: "delete", path: "assets/logo.png" },
+    ]);
+    expect([...deleted.files.keys()]).toEqual(["main.nf"]);
+    expect(deleted.inverse).toEqual([
+      { kind: "create", path: "assets/logo.png", bytes },
+    ]);
+    const restored = applyPatches(deleted.files, deleted.inverse);
+    expect(restored.files.get("assets/logo.png")).toEqual(bytes);
+    expect(restored.inverse).toEqual([
+      { kind: "delete", path: "assets/logo.png" },
+    ]);
+    // editing a binary file is a programming error
+    expect(() =>
+      applyPatches(before, [
+        {
+          kind: "edit",
+          path: "assets/logo.png",
+          edits: [{ start: 0, end: 0, text: "x" }],
+        },
+      ]),
+    ).toThrow(PatchError);
+  });
+});

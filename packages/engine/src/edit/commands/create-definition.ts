@@ -108,7 +108,7 @@ function createDefinition(
     );
   const file = includableScript(state, caller);
   const path = definitionPath(kind, name);
-  if (state.model.paths().includes(path))
+  if (state.model.allPaths().includes(path))
     throw new EditRefusal(
       "invalid",
       `${path} already exists. Pick another ${noun} name.`,

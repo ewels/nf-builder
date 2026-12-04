@@ -72,6 +72,13 @@ export function CanvasPlaceholder({
         {status.storageError ?? "storage is unavailable."}
       </p>
     );
+  // the database upgrade is waiting for other tabs to close (F-407)
+  if (status.storage === "starting" && status.storageError)
+    return (
+      <p className="muted" role="status">
+        {status.storageError}
+      </p>
+    );
   if (status.opening) {
     const { project, progress } = status.opening;
     const text = formatOpening(project.name, progress);

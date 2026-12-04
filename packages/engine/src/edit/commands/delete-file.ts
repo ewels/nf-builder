@@ -8,7 +8,7 @@ import { EditRefusal } from "../refusal";
 
 export function deleteFile(state: EditState, command: DeleteFile): TextPatch[] {
   const { path } = command;
-  const paths = state.model.paths();
+  const paths = state.model.allPaths();
   const doomed = paths.includes(path)
     ? [path]
     : paths.filter((p) => p.startsWith(`${path}/`));

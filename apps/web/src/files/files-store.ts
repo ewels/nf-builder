@@ -64,7 +64,7 @@ export interface FilesActions {
   select(path: string | null): void;
   /** Expands every folder above `path` and selects it. */
   reveal(path: string): void;
-  /** Opens a file: a script with a workflow shows its canvas, anything else a code-only tab (UX-20, UX-52). */
+  /** Opens a file: a script with a workflow shows its canvas, a text file a code-only tab (UX-20, UX-52), a binary file only a notice (FI-32). */
   open(path: string): Promise<void>;
   /** The folder new files go to: the selected folder, else the selected file's folder, else the top. */
   targetFolder(): string;
@@ -282,7 +282,10 @@ export function createFilesStore(deps: {
       },
       async open(path) {
         set({ selected: path });
-        await canvas.getState().openFile(path);
+        // a binary file gets a notice instead of a tab (FI-32, ADR 0089)
+        if (get().files.some((f) => f.path === path && f.binary))
+          await canvas.getState().openPath(path);
+        else await canvas.getState().openFile(path);
       },
       targetFolder() {
         const { selected, files } = get();

@@ -112,8 +112,8 @@ export function ExportDialog({
       ) : null}
       {imported ? (
         <p>
-          Files skipped when this project was imported (binary files, for
-          example) aren't in the export.
+          Files skipped when this project was imported (larger than the limits,
+          for example) aren't in the export.
         </p>
       ) : null}
       {(modal.error ?? loadError) ? (

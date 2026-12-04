@@ -12,6 +12,7 @@ describe("import limits", () => {
       maxEntries: 20_000,
       maxTotalBytes: 200_000_000,
       maxTextFileBytes: 1_000_000,
+      maxBinaryFileBytes: 10_000_000,
       unpackMs: 30_000,
     });
   });

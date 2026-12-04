@@ -19,6 +19,10 @@ export const RESTORED_NAME = "Restored project";
 const PATHS_MAX = 100;
 const encoder = new TextEncoder();
 
+/** A file's size in bytes: its stored bytes, or its text as UTF-8 (ADR 0089). */
+const sizeOf = (f: { text?: string; bytes?: Uint8Array }): number =>
+  f.bytes ? f.bytes.byteLength : encoder.encode(f.text ?? "").length;
+
 /** A stored project's record for the manifest: the folder is added by the writer. */
 export function backupMeta(
   project: ProjectMeta,
@@ -44,7 +48,7 @@ export function backupStatsOf(
   let bytes = 0;
   for (const project of projects) {
     files += project.files.length;
-    for (const f of project.files) bytes += encoder.encode(f.text).length;
+    for (const f of project.files) bytes += sizeOf(f);
   }
   return {
     projects: projects.length,
@@ -104,7 +108,7 @@ export function summariseBackup(
       name: nameOf(p),
       languageVersion: p.entry.languageVersion,
       files: p.files.length,
-      bytes: p.files.reduce((sum, f) => sum + encoder.encode(f.text).length, 0),
+      bytes: p.files.reduce((sum, f) => sum + sizeOf(f), 0),
       problem: problemOf(p, installed),
     })),
     skipped: mergeSkips(read.projects),

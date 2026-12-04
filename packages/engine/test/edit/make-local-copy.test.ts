@@ -223,4 +223,26 @@ describe("makeLocalCopy", () => {
     });
     expect(carryHints(copy("modules/local/nope"), state)).toEqual({});
   });
+
+  it("F-506 F-407: a binary file in the folder is copied byte for byte, counts in the checksum, and the guard refuses a write over it", async () => {
+    const state = await withFastqc();
+    const bytes = Uint8Array.of(0, 255, 1, 2);
+    state.model.setBinary("modules/nf-core/fastqc/logo.bin", bytes);
+    expect(
+      refused(state, {
+        kind: "createFile",
+        path: "modules/nf-core/fastqc/other.bin",
+      }).code,
+    ).toBe("registry-read-only");
+    const r = accepted(state, copy("modules/nf-core/fastqc"));
+    expect(r.patches).toContainEqual({
+      kind: "create",
+      path: "modules/local/fastqc/logo.bin",
+      bytes,
+    });
+    expect(r.patches).toContainEqual({
+      kind: "delete",
+      path: "modules/nf-core/fastqc/logo.bin",
+    });
+  });
 });

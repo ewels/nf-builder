@@ -63,7 +63,7 @@ export function freshDefinitionName(
   request: FreshNameRequest,
 ): string {
   const builtins = builtinNames(catalogue);
-  const paths = model.paths().map((p) => p.toLowerCase());
+  const paths = model.allPaths().map((p) => p.toLowerCase());
   const directory =
     request.kind === "process" ? moduleDirectory : subworkflowDirectory;
   const isTaken = (name: string) =>
@@ -112,7 +112,7 @@ export function freshPaletteName(
     });
   const builtins = builtinNames(catalogue);
   const used = usedNames(model, request.caller, kind);
-  const paths = model.paths().map((p) => p.toLowerCase());
+  const paths = model.allPaths().map((p) => p.toLowerCase());
   const isTaken = (name: string) =>
     used.has(name) ||
     (kind !== "param" && kind !== "output" && builtins.has(name)) ||

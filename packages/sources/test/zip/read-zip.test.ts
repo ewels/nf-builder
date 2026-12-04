@@ -113,7 +113,7 @@ describe("readZip", () => {
     expect(pathsOf(result)).toEqual(["lib/b.nf", "main.nf"]);
   });
 
-  it("F-403 IO-12: text files over 1 MB are skipped without being inflated, binary files are skipped, and compression other than stored or deflated is unsupported", () => {
+  it("F-403 IO-12 ADR-0089: text files over 1 MB are skipped, binary files are kept, and compression other than stored or deflated is unsupported", () => {
     const big = new Uint8Array(1_000_001).fill(97);
     const zip = withCompression(
       zipOf({
@@ -139,13 +139,18 @@ describe("readZip", () => {
     });
     expect(by["pic.png"]).toMatchObject({
       text: null,
-      reason: "binary",
+      reason: null,
       size: 7,
+      bytes: new Uint8Array([137, 80, 78, 71, 0, 1, 2]),
     });
-    expect(by["latin.txt"]).toMatchObject({ text: null, reason: "binary" });
+    expect(by["latin.txt"]).toMatchObject({
+      text: null,
+      reason: null,
+      bytes: new Uint8Array([0xe9, 0xe8]),
+    });
     expect(by["lzma.nf"]).toMatchObject({ text: null, reason: "unsupported" });
-    // pass 1 admits nothing; pass 2 admits ok.nf, exact.txt, pic.png and latin.txt only
-    expect(admitted.count).toBe(4);
+    // pass 1 admits nothing; pass 2 inflates ok.nf, exact.txt, big.txt (up to the binary cap, to tell text from binary), pic.png and latin.txt
+    expect(admitted.count).toBe(5);
   });
 
   it("F-403 QA-32: unsafe entry paths are skipped as unsafe-path, naming the raw entry", () => {
@@ -319,5 +324,54 @@ describe("readZip", () => {
     const refused = readZip(new Uint8Array(30));
     expect(structuredClone(ok)).toEqual(ok);
     expect(structuredClone(refused)).toEqual(refused);
+  });
+
+  it("F-407 IO-11 IO-12: a .png is kept with its bytes", () => {
+    const png = new Uint8Array([137, 80, 78, 71, 0, 255, 1, 2]);
+    const result = read(zipOf({ "t/a.nf": "a", "t/img/logo.png": png }));
+    const by = Object.fromEntries(result.candidates.map((c) => [c.path, c]));
+    expect(by["img/logo.png"]).toMatchObject({
+      text: null,
+      reason: null,
+      size: 8,
+    });
+    expect(by["img/logo.png"]?.bytes).toEqual(png);
+    expect(by["a.nf"]?.bytes).toBeUndefined();
+  });
+
+  it("F-407 IO-12: a binary file over the binary cap is skipped and listed", () => {
+    const over = IMPORT_LIMITS.maxBinaryFileBytes + 1;
+    const result = read(
+      zipOf({
+        "ok.png": new Uint8Array(IMPORT_LIMITS.maxBinaryFileBytes).fill(0),
+        "big.png": new Uint8Array(over).fill(0),
+        "big.txt": new Uint8Array(over).fill(97),
+      }),
+    );
+    const by = Object.fromEntries(result.candidates.map((c) => [c.path, c]));
+    expect(by["ok.png"]?.reason).toBeNull();
+    expect(by["big.png"]).toMatchObject({
+      reason: "binary-too-large",
+      size: over,
+    });
+    expect(by["big.png"]?.bytes).toBeUndefined();
+    // text names are not binary: over 1 MB they stay too-large
+    expect(by["big.txt"]).toMatchObject({ reason: "too-large" });
+  });
+
+  it("F-407 IO-12: text over 1 MB is still skipped", () => {
+    const result = read(
+      zipOf({
+        "big.nf": new Uint8Array(1_000_001).fill(97),
+        "blob.dat": new Uint8Array(1_500_000).fill(0),
+      }),
+    );
+    const by = Object.fromEntries(result.candidates.map((c) => [c.path, c]));
+    // decoded text is over the text cap: skipped, with no bytes kept
+    expect(by["big.nf"]).toMatchObject({ text: null, reason: "too-large" });
+    expect(by["big.nf"]?.bytes).toBeUndefined();
+    // binary content over 1 MB but within the binary cap is kept
+    expect(by["blob.dat"]).toMatchObject({ text: null, reason: null });
+    expect(by["blob.dat"]?.bytes?.length).toBe(1_500_000);
   });
 });

@@ -45,7 +45,7 @@ function compareBytes(a: Uint8Array, b: Uint8Array): number {
  */
 export function folderChecksum(
   folder: string,
-  files: ReadonlyMap<string, string>,
+  files: ReadonlyMap<string, string | Uint8Array>,
 ): string {
   const prefix = folder === "" ? "" : `${folder}/`;
   const entries = [...files]
@@ -59,7 +59,12 @@ export function folderChecksum(
       text,
     }))
     .sort((a, b) => compareBytes(a.path, b.path));
-  return sha256Hex(entries.flatMap((e) => [e.path, utf8.encode(e.text)]));
+  return sha256Hex(
+    entries.flatMap((e) => [
+      e.path,
+      typeof e.text === "string" ? utf8.encode(e.text) : e.text,
+    ]),
+  );
 }
 
 /** The text of a `.module-info` for `checksum`, as Nextflow writes it (the Java properties file has no date line). */

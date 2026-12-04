@@ -3,7 +3,7 @@ import type {
   TemplateInfo,
   TemplateSet,
 } from "@nf-builder/lang-core";
-import type { ProjectFile } from "./model/project";
+import type { TextFile } from "./model/project";
 import { perPack } from "./packs";
 
 /** What the new-project dialog needs (F-203): the template ids, names and descriptions, with no file text. */
@@ -44,7 +44,7 @@ export async function templateFiles(
   version: string,
   id: string,
   packs?: readonly LanguagePack[],
-): Promise<readonly ProjectFile[]> {
+): Promise<readonly TextFile[]> {
   const set = await loadTemplateSet(version, packs);
   const found =
     id === BLANK_TEMPLATE

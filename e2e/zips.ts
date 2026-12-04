@@ -37,9 +37,9 @@ export const pinnedSha = (id: string): string =>
     "utf8",
   ).trim();
 
-/** The files `data/` and the PNG: what the default ignore list and the binary check leave out of rnaseq-nf. */
+/** The files under `data/`: what the default ignore list leaves out of rnaseq-nf. The PNG is kept (F-407, ADR 0089). */
 export const RNASEQ_NF_SKIPPED = (path: string): boolean =>
-  path.startsWith("data/") || path === "multiqc/nextflow_logo.png";
+  path.startsWith("data/");
 
 /**
  * Writes `git archive --format=zip --prefix=<prefix>/` of the tree in `dir` to `out`. The tree is copied into a throwaway

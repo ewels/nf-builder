@@ -58,11 +58,16 @@ export function registryModuleInfo(
   const paths = model.paths();
   return folders.map((folder) => {
     const prefix = `${folder.path}/`;
-    const files = new Map<string, string>();
+    const files = new Map<string, string | Uint8Array>();
     for (const path of paths)
       if (path.startsWith(prefix))
-        files.set(path, model.file(path)?.source.text ?? "");
-    const text = files.get(`${prefix}${MODULE_INFO}`);
+        files.set(
+          path,
+          model.bytes(path) ?? model.file(path)?.source.text ?? "",
+        );
+    const raw = files.get(`${prefix}${MODULE_INFO}`);
+    const text =
+      raw instanceof Uint8Array ? new TextDecoder().decode(raw) : raw;
     let nestedIn: RegistryFolder | null = null;
     for (const other of folders)
       if (

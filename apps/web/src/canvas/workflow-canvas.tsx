@@ -600,6 +600,9 @@ function CanvasInner({
     return fitView(FIT);
   };
   const [ready, setReady] = useState(false);
+  // React Flow reads this prop on every render and drops its queued fit when it changes, which would leave the
+  // fit promise below pending forever: the viewport stored after the first fit must not flip it (F-207)
+  const [fitOnMount] = useState(() => viewport === undefined);
   // biome-ignore lint/correctness/useExhaustiveDependencies: fit only reads refs and fitView
   useEffect(() => {
     if (!initialized) return;
@@ -837,7 +840,7 @@ function CanvasInner({
             nodeTypes={NODE_TYPES}
             edgeTypes={EDGE_TYPES}
             forceColorMode="light"
-            fitView={viewport === undefined}
+            fitView={fitOnMount}
             fitViewOptions={FIT}
             defaultViewport={viewport}
             onMoveStart={(event) => {
