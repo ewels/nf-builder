@@ -1,0 +1,42 @@
+$schema: https://raw.githubusercontent.com/nextflow-io/schemas/refs/heads/main/module/v1/schema.json
+name: local/typed_stats
+kind: Process
+description: Count the lines of a sample's reads
+keywords:
+  - count
+input:
+  - - name: meta
+      type: map
+      description: Sample information
+    - name: fastq
+      type: file
+      description: Reads to count
+  - name: extras
+    type: file
+    description: Further files
+  - name: depth
+    type: integer
+    description: "TODO: Add description"
+  - name: verbose
+    type: boolean
+    description: "TODO: Add description"
+  - name: sample
+    type: record
+    description: "TODO: Add description"
+output:
+  - name: counts
+    type: file
+    description: Line count
+    pattern: counts.txt
+  - name: total
+    type: integer
+    description: "TODO: Add description"
+  - name: label
+    type: string
+    description: "TODO: Add description"
+  - name: summary
+    type: record
+    description: "TODO: Add description"
+topics:
+  - type: string
+    description: "TODO: Add description"

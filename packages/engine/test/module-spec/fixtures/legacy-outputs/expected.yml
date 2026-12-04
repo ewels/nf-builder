@@ -1,0 +1,63 @@
+$schema: https://raw.githubusercontent.com/nextflow-io/schemas/refs/heads/main/module/v1/schema.json
+name: local/r
+kind: Process
+input:
+  - name: x
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: foo
+    type: file
+    description: "TODO: Add description"
+output:
+  - name: x
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: foo
+    type: file
+    description: "TODO: Add description"
+  - type: "TODO: Add type"
+    description: "TODO: Add description"
+  - type: boolean
+    description: "TODO: Add description"
+  - name: lit
+    type: string
+    description: "TODO: Add description"
+  - type: string
+    description: "TODO: Add description"
+  - type: list
+    description: "TODO: Add description"
+  - type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: x
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - type: string
+    description: "TODO: Add description"
+  - name: cc
+    type: string
+    description: "TODO: Add description"
+  - - name: foo
+      type: file
+      description: "TODO: Add description"
+    - name: x
+      type: "TODO: Add type"
+      description: "TODO: Add description"
+  - name: mm
+    type: file
+    description: "TODO: Add description"
+topics:
+  - name: foo
+    type: file
+    description: "TODO: Add description"
+  - type: string
+    description: "TODO: Add description"
+  - type: string
+    description: "TODO: Add description"
+  - - name: foo
+      type: file
+      description: "TODO: Add description"
+    - name: x
+      type: "TODO: Add type"
+      description: "TODO: Add description"
+  - type: file
+    description: "TODO: Add description"

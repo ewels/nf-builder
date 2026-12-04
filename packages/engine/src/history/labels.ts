@@ -114,5 +114,9 @@ export function commandLabel(command: EditCommand): string {
       return `Insert module ${command.module}`;
     case "makeLocalCopy":
       return `Make local copy of ${command.folder}`;
+    case "setModuleSpecField":
+      return "Edit meta.yml";
+    case "updateModuleSpec":
+      return "Update meta.yml from process";
   }
 }

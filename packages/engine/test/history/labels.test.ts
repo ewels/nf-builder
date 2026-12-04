@@ -284,6 +284,20 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     { kind: "makeLocalCopy", folder: "modules/nf-core/fastqc" },
     "Make local copy of modules/nf-core/fastqc",
   ],
+  // F-604
+  setModuleSpecField: [
+    {
+      kind: "setModuleSpecField",
+      path: "modules/local/hello/meta.yml",
+      field: ["description"],
+      value: "Says hello",
+    },
+    "Edit meta.yml",
+  ],
+  updateModuleSpec: [
+    { kind: "updateModuleSpec", path: "modules/local/hello/meta.yml" },
+    "Update meta.yml from process",
+  ],
 };
 
 const context = (

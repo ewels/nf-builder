@@ -1,0 +1,13 @@
+name: local/count_reads
+kind: Workflow
+description: Name each reads file
+keywords:
+  - names
+input:
+  - name: ch_reads
+    type: file
+    description: Reads files
+output:
+  - name: counts
+    type: file
+    description: File names
