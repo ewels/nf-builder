@@ -1,12 +1,16 @@
-// The two guards on every command result (AR-24, LA-13, F-111).
+// The guards on every command result (AR-24, LA-13, F-111, FI-22).
 import {
+  type EditCommand,
   type FileText,
   MIXED_DEFINITIONS,
   type ParseProblem,
   type ScriptAst,
   type SourceFile,
   type SourceParser,
+  type TextPatch,
 } from "@nf-builder/lang-core";
+import { registryFoldersOf } from "../files/registry";
+import type { ProjectModel } from "../model/project";
 import { createSourceFile } from "../source/source-file";
 import { EditRefusal } from "./refusal";
 
@@ -174,5 +178,35 @@ export function checkResult(
       file.path,
       added,
     );
+  }
+}
+
+/**
+ * Registry module folders are read-only (FI-22, F-506, ADR 0091): refuses a command with a patch inside one of the
+ * model's registry folders. Exempt are `makeLocalCopy`, which moves the folder out, and a `deleteFile` of a whole
+ * registry folder or of a folder holding one. Undo and redo apply stored patches and don't come here.
+ */
+export function registryGuard(
+  model: ProjectModel,
+  patches: readonly TextPatch[],
+  command: EditCommand,
+): void {
+  const registry = registryFoldersOf(model);
+  if (registry.length === 0) return;
+  if (
+    command.kind === "deleteFile" &&
+    registry.some(
+      (f) => f.path === command.path || f.path.startsWith(`${command.path}/`),
+    )
+  )
+    return;
+  for (const patch of patches) {
+    const folder = registry.find((f) => patch.path.startsWith(`${f.path}/`));
+    if (folder)
+      throw new EditRefusal(
+        "registry-read-only",
+        `${patch.path} is inside the registry module ${folder.module}, so it is read-only. Make a local copy to edit it. Nothing was changed.`,
+        patch.path,
+      );
   }
 }

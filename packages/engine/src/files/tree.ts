@@ -63,7 +63,7 @@ export function fileTreeRows(input: {
         setSize: list.length,
         posInSet: i + 1,
         parent: folder === "" ? null : folder,
-        readOnly: readOnlyReason(item.path),
+        readOnly: readOnlyReason(item.path, registry),
       };
       if (item.folder) {
         const open = expanded.has(item.path);

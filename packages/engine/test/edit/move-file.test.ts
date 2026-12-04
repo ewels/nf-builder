@@ -86,7 +86,7 @@ describe("F-303 point 5 LA-12 MoveFile", () => {
     );
   });
 
-  it("F-313 ADR-0055: moving the root main.nf, a registry module folder or a path inside one is refused; deleting registry content is not", async () => {
+  it("F-313 ADR-0055: moving the root main.nf, a registry module folder or a path inside one is refused; deleting the whole registry folder is not (F-506: one file inside is)", async () => {
     const state = await stateFor({
       "main.nf":
         "nextflow.enable.types = true\n\ninclude { FASTQC } from 'nf-core/fastqc'\n\nworkflow {\n    FASTQC()\n}\n",
@@ -108,11 +108,15 @@ describe("F-303 point 5 LA-12 MoveFile", () => {
     ).toContain("registry module nf-core/fastqc");
     expect(why("modules/nf-core", "vendor")).toContain("registry module");
     expect(
-      accepted(state, {
+      accepted(state, { kind: "deleteFile", path: "modules/nf-core/fastqc" })
+        .patches,
+    ).toHaveLength(2);
+    expect(
+      refused(state, {
         kind: "deleteFile",
         path: "modules/nf-core/fastqc/meta.yml",
-      }).patches,
-    ).toHaveLength(1);
+      }).code,
+    ).toBe("registry-read-only");
   });
 });
 

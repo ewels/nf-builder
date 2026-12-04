@@ -9,8 +9,16 @@ export const MANAGED_DIR = ".nf-builder";
 export const isManagedPath = (path: string): boolean =>
   path === MANAGED_DIR || path.startsWith(`${MANAGED_DIR}/`);
 
-export const readOnlyReason = (path: string): ReadOnlyReason | null =>
-  isManagedPath(path) ? "managed" : null;
+/** Why `path` can't be edited, given the project's registry folders (F-506, FI-22). */
+export const readOnlyReason = (
+  path: string,
+  registry: readonly RegistryFolder[] = [],
+): ReadOnlyReason | null =>
+  isManagedPath(path)
+    ? "managed"
+    : registry.some((f) => path.startsWith(`${f.path}/`))
+      ? "registry"
+      : null;
 
 /** A tree over `paths`, for the checks below. */
 export const projectTreeOf = (paths: Iterable<string>): ProjectTree =>
@@ -70,7 +78,7 @@ export const ROOT_SCRIPT = "main.nf";
 /**
  * Why `path` can't be renamed, moved or deleted, in words for a toast or a disabled menu item; null when it can
  * (F-313, ADR 0075). `.nf-builder/` is managed, the root `main.nf` holds the entry workflow, and a registry module
- * folder, its contents and any folder holding one can't be renamed or moved (F-506 adds the full read-only rule).
+ * folder, its contents and any folder holding one can't be renamed or moved (F-506: every other write inside one is refused by the registry guard, ADR 0091).
  */
 export function protectedPathReason(
   path: string,

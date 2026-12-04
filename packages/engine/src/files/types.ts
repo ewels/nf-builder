@@ -2,8 +2,11 @@
 import type { SourceLanguage } from "@nf-builder/lang-core";
 import type { FileSummary } from "../service/types";
 
-/** Why a file can't be edited: `managed` files under `.nf-builder/` are written by nf-builder itself (F-207). */
-export type ReadOnlyReason = "managed";
+/**
+ * Why a file can't be edited: `managed` files under `.nf-builder/` are written by nf-builder itself (F-207); `registry`
+ * files lie inside a registry module folder, which is read-only until it is copied (F-506, FI-22).
+ */
+export type ReadOnlyReason = "managed" | "registry";
 
 /** A folder of a registry module (UX-16, AR-03): `module` is its reference, such as `nf-core/fastqc`. */
 export interface RegistryFolder {

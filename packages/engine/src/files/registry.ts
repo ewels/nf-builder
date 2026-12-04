@@ -1,6 +1,7 @@
 // Registry module folders (UX-16, AR-03, ADR 0034): found with the pack's own include rules, so nested vendoring and the
 // main.nf plus meta.yml requirement match what a script's include resolves.
 import type { IncludeRules, ProjectTree } from "@nf-builder/lang-core";
+import type { ProjectModel } from "../model/project";
 import type { RegistryFolder } from "./types";
 
 /**
@@ -53,4 +54,25 @@ export function registryFolders(
       out.push({ path: dir, module: segments.slice(1).join("/") });
   }
   return out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+}
+
+const memo = new WeakMap<
+  ProjectModel,
+  { key: string; folders: readonly RegistryFolder[] }
+>();
+
+/**
+ * The registry folders of a model, kept while its set of paths is unchanged: folders depend on paths only, and every
+ * edit asks (F-506, QA-04).
+ */
+export function registryFoldersOf(
+  model: ProjectModel,
+): readonly RegistryFolder[] {
+  const paths = model.paths();
+  const key = paths.join("\n");
+  const hit = memo.get(model);
+  if (hit?.key === key) return hit.folders;
+  const folders = registryFolders(paths, model.rules, model.tree);
+  memo.set(model, { key, folders });
+  return folders;
 }

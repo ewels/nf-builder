@@ -24,6 +24,7 @@ function syncText(state: PaneSyncState): string {
 
 const READ_ONLY_TEXT: Record<ReadOnlyReason, string> = {
   managed: "Read-only: nf-builder keeps .nf-builder/ up to date itself.",
+  registry: "Read-only: registry module. Make a local copy to edit it.",
 };
 
 /** The code of a workflow's file (UX-27): its path, the editor and a status line. */

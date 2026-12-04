@@ -544,6 +544,7 @@ export type RefusalCode =
   | "invalid"
   | "does-not-parse"
   | "mixed-definitions"
+  | "registry-read-only"
   | "internal";
 
 export type CommandResult =

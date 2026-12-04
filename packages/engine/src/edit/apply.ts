@@ -52,7 +52,7 @@ import { addEmit, addTake, withoutRow } from "./commands/take-emit";
 import { updateDeclaration } from "./commands/update-declaration";
 import { updateInclude } from "./commands/update-include";
 import { updateStatement } from "./commands/update-statement";
-import { checkResult } from "./guards";
+import { checkResult, registryGuard } from "./guards";
 import { applyPatches } from "./patches";
 import { EditRefusal } from "./refusal";
 
@@ -167,13 +167,21 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
   }
 };
 
-/** Never throws: a refusal, or an error inside a command, comes back as `ok: false`. */
+/**
+ * Never throws: a refusal, or an error inside a command, comes back as `ok: false`. Registry folders are read-only
+ * (FI-22, ADR 0091); `registryReadOnly: false` is for the corpus tests that run the form writers over every vendored
+ * module's text.
+ */
 export function applyCommand(
   state: EditState,
   command: EditCommand,
+  options: { readonly registryReadOnly?: boolean } = {},
 ): CommandResult {
   try {
-    const result = patchResult(state.model, build(state, command));
+    const patches = build(state, command);
+    if (options.registryReadOnly !== false)
+      registryGuard(state.model, patches, command);
+    const result = patchResult(state.model, patches);
     // vendored bundle files are text like a raw write: they are not held to AR-24 (F-504, ADR 0088)
     const vendored =
       command.kind === "insertRegistryModule"
