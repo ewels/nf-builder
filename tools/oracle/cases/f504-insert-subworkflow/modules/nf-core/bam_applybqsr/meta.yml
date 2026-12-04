@@ -1,0 +1,61 @@
+---
+name: "nf-core/bam_applybqsr"
+description: "Apply Base Quality Score Recalibration (BQSR) to a BAM or CRAM file\
+  \ using\nGATK4 ApplyBQSR. Supports scatter-gather across genomic intervals: when\n\
+  more than one interval file is supplied per sample, the interval-level\noutputs\
+  \ are merged back together with samtools merge. When no intervals\nare supplied\
+  \ (num_intervals: 0), ApplyBQSR is run once on the whole\ninput and no merge step\
+  \ is performed.\n"
+keywords:
+- "bam"
+- "cram"
+- "bqsr"
+- "recalibration"
+- "gatk4"
+components:
+- "gatk4/applybqsr"
+- "samtools/merge"
+input:
+- input:
+    type: "file"
+    description: "BAM or CRAM file to recalibrate, its index, and the recalibration\n\
+      table produced by GATK4 BaseRecalibrator.\n\nStructure: [ val(meta), path(reads),\
+      \ path(index), path(recal) ]\n"
+    pattern: "*.{bam,cram}"
+- references:
+    type: "file"
+    description: "Reference genome fasta file, its index, and the GATK sequence dictionary.\n\
+      \nStructure: [ val(meta2), path(fasta), path(fai), path(dict) ]\n"
+- intervals:
+    type: "file"
+    description: "Bed file (or interval_list) with the genomic regions to restrict\n\
+      recalibration to, together with the number of interval files being\nprocessed\
+      \ for this sample. Pass [ [], 0 ] to run without intervals.\n\nStructure: [\
+      \ path(intervals), val(num_intervals) ]\n"
+    pattern: "*.{bed,interval_list}"
+- output_format:
+    type: "tuple"
+    description: "Output file type and index format as a two-element tuple, passed\
+      \ to\nGATK4 ApplyBQSR (which validates the combination) and to samtools merge.\n\
+      First element: 'bam' or 'cram'.\nSecond element: 'bai', 'csi', or 'crai'.\n\n\
+      Valid combinations: ['bam', 'bai'], ['bam', 'csi'], ['cram', 'crai'].\n"
+    pattern: "{bam,cram}"
+output:
+- recal_out:
+    type: "file"
+    description: "Recalibrated BAM or CRAM file and its index. If more than one interval\n\
+      was used, this is the merged output; otherwise it is the direct\nApplyBQSR output.\n\
+      \nStructure: [ val(meta), path(reads), path(index) ]\n"
+    pattern: "*.{bam,cram}"
+authors:
+- "@agrima2010"
+maintainers:
+- "@agrima2010"
+- "@maxulysse"
+version: "0.0.0-df69bf6"
+license: "MIT License"
+kind: "Workflow"
+requires:
+  modules:
+  - "nf-core/gatk4/applybqsr@0.0.0-6d1763b"
+  - "nf-core/samtools/merge@0.0.0-df69bf6"

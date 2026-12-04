@@ -46,11 +46,20 @@ import {
   type WorkflowRef,
   type WorkflowTarget,
 } from "@nf-builder/engine";
+import {
+  bundleFilesOf,
+  type RegistryClient,
+  type RegistryIndex,
+  resolveBundles,
+  toFailure,
+} from "@nf-builder/sources";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { getEngine, onEngineChange } from "../engine/engine-client";
 import { fileEditorOf, openTargetOf } from "../files/file-kinds";
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
+import { liveOnlyReason, noComponentReason } from "../registry/registry-insert";
+import { registryStore } from "../registry/registry-store";
 import { toast } from "../ui/toast-store";
 import { modesFor, type ViewMode } from "../views/view-mode";
 
@@ -301,6 +310,17 @@ export interface WorkspaceActions {
     session?: number,
   ): Promise<PaletteAddOutcome>;
   /**
+   * Inserts a registry module into the workflow tab `request.tab` (F-504, IO-32, ADR 0088): the worker plans the commands,
+   * the page reads the bundle (and its pinned requires) from the snapshot when the folder isn't in the project, and the
+   * insert and the call are applied as one undo step with the node placed at `request.at`. Refused read-only, with no
+   * project, on a file tab, for a module with no snapshot version or component, and when the bundle can't be read, all
+   * without changing anything. Runs as one task of the queue.
+   */
+  insertFromRegistry(
+    request: RegistryInsert,
+    session?: number,
+  ): Promise<PaletteAddOutcome>;
+  /**
    * Inserts the operator `request.item` into the edge `request.edge` (an edge id of the tab's projection) as one undo
    * step, planned by the worker like any palette add; the chain it makes is placed at `request.at` (F-308, UX-15).
    * Refused read-only, with no project, on a file tab or when the edge is gone, without calling the engine.
@@ -414,6 +434,16 @@ export interface PaletteAdd {
   readonly at: Point | null;
   /** The input port whose edge an operator is inserted into (F-308). */
   readonly edge?: PortRef;
+}
+
+/** A registry module added to a workflow tab (F-504, UX-15). */
+export interface RegistryInsert {
+  /** The module's full name, such as `nf-core/fastqc`. */
+  readonly module: string;
+  /** The workflow tab's id. */
+  readonly tab: string;
+  /** Where the node's centre goes, in flow coordinates; null leaves the placement to the layout. */
+  readonly at: Point | null;
 }
 
 /** An operator inserted into an edge (F-308, UX-15). */
@@ -754,6 +784,8 @@ export type CanvasStore = StoreApi<WorkspaceState & WorkspaceActions>;
 export function createCanvasStore(
   engine: () => EngineApi,
   readOnly: () => boolean = () => false,
+  registry: () => Pick<RegistryClient, "index" | "bundle"> = () =>
+    registryStore.getState().client(),
 ): CanvasStore {
   return createStore<WorkspaceState & WorkspaceActions>()((set, get, store) => {
     // a result for a superseded tab or project is dropped
@@ -1163,6 +1195,88 @@ export function createCanvasStore(
         await get().changed(outcome);
       await after(outcome);
       return outcome;
+    }
+
+    /**
+     * Applies an add plan's `commands` as one undo group with the new node placed at `at` before it is first drawn, then
+     * selects it (F-301, F-314, F-504, ADR 0060). A refused group is undone (AR-23).
+     */
+    async function applyPlanned(
+      mine: number,
+      tabId: string,
+      shownTab: string | undefined,
+      at: Point | null,
+      plan: {
+        readonly label: string;
+        readonly name: string;
+        readonly path: string | null;
+        readonly node: PlacementMatch | null;
+        readonly open: string | null;
+        readonly summary: string;
+      },
+      commands: readonly EditCommand[],
+    ): Promise<PaletteAddOutcome> {
+      const group = `palette-${mine}-${++adds}`;
+      const { content } = get();
+      const pending =
+        at === null || plan.node === null
+          ? null
+          : {
+              session: mine,
+              tab: tabId,
+              before: new Set(
+                content.status === "ready" && get().activeTab === shownTab
+                  ? content.projection.nodes.map((n) => n.id)
+                  : [],
+              ),
+              match: plan.node,
+              at,
+              until: Number.POSITIVE_INFINITY,
+            };
+      pendingPlacement = pending;
+      let endRevision: number | null = null;
+      if (commands.length > 0) {
+        const applied = await applyGroup(mine, group, commands, plan.label);
+        if (!applied.ok) {
+          pendingPlacement = null;
+          return {
+            ok: false,
+            message: `Couldn't add ${plan.name}: ${applied.message} Nothing was changed.`,
+          };
+        }
+        endRevision = applied.revision;
+        // the views of this revision are the last that may place the node (they load after this returns)
+        if (pending !== null) {
+          pending.until = applied.revision;
+          const seen = get().content;
+          if (seen.status === "ready" && seen.revision >= applied.revision)
+            pendingPlacement = null;
+        }
+      } else pendingPlacement = null;
+      // the engine announces a change to the page on its own, so the view of the last revision may still be on its
+      // way: wait for it (bounded), so it is drawn while the add is pending (no refit) and holds the node to select
+      if (endRevision !== null) await viewOf(endRevision);
+      // the node the add shows, found in the view the group ended with (the placement may have used it up)
+      const shown = get().content;
+      const nodeKey =
+        plan.node !== null && shown.status === "ready"
+          ? (plannedNode(
+              {
+                before: pending?.before ?? new Set(),
+                match: plan.node,
+              },
+              shown.projection,
+            ) ?? ("key" in plan.node ? plan.node.key : undefined))
+          : undefined;
+      if (nodeKey !== undefined) await get().select(nodeKey);
+      return {
+        ok: true,
+        name: plan.name,
+        path: plan.path,
+        node: nodeKey ?? null,
+        summary: plan.summary,
+        open: plan.open,
+      };
     }
 
     /**
@@ -2191,74 +2305,83 @@ export function createCanvasStore(
                   ? `Couldn't add ${called}: ${plan.message} Nothing was changed.`
                   : plan.message,
               );
-            const group = `palette-${mine}-${++adds}`;
-            const { content } = get();
-            const pending =
-              request.at === null || plan.node === null
-                ? null
-                : {
-                    session: mine,
-                    tab: request.tab,
-                    before: new Set(
-                      content.status === "ready" && get().activeTab === tab?.id
-                        ? content.projection.nodes.map((n) => n.id)
-                        : [],
-                    ),
-                    match: plan.node,
-                    at: request.at,
-                    until: Number.POSITIVE_INFINITY,
-                  };
-            pendingPlacement = pending;
-            let endRevision: number | null = null;
-            if (plan.commands.length > 0) {
-              const applied = await applyGroup(
-                mine,
-                group,
-                plan.commands,
-                plan.label,
+            return await applyPlanned(
+              mine,
+              request.tab,
+              tab?.id,
+              request.at,
+              plan,
+              plan.commands,
+            );
+          } finally {
+            addsPending--;
+          }
+        });
+      },
+
+      insertFromRegistry(request, session) {
+        const mine = session ?? get().session;
+        const { module } = request;
+        const fail = (message: string): PaletteAddOutcome => ({
+          ok: false,
+          message,
+        });
+        const tab = get().tabs.find((t) => t.id === request.tab);
+        if (mine !== get().session || get().summary === null)
+          return Promise.resolve(fail(NO_PROJECT_ADD));
+        if (readOnly()) return Promise.resolve(fail(READ_ONLY_REFUSAL));
+        if (tab === undefined || tab.kind !== "workflow")
+          return Promise.resolve(fail(FILE_TAB_ADD));
+        const target = { path: tab.path, workflow: tab.workflow };
+        const nothing = (reason: string) =>
+          fail(`Couldn't insert ${module}: ${reason} Nothing was changed.`);
+        addsPending++;
+        return enqueue(async () => {
+          try {
+            const client = registry();
+            let listed: RegistryIndex["modules"][number] | undefined;
+            try {
+              listed = (await client.index()).modules.find(
+                (m) => m.name === module,
               );
-              if (!applied.ok) {
-                pendingPlacement = null;
-                return fail(
-                  `Couldn't add ${plan.name}: ${applied.message} Nothing was changed.`,
-                );
+            } catch (error) {
+              return nothing(toFailure(error).message);
+            }
+            if (listed === undefined)
+              return nothing("it isn't in the registry index.");
+            if (listed.version === null) return nothing(liveOnlyReason(module));
+            if (listed.component === null)
+              return nothing(noComponentReason(module));
+            const { version, component } = listed;
+            const plan = await engine()
+              .registryInsertPlan({ module, component, target })
+              .catch((error: unknown) => refusal("internal", messageOf(error)));
+            if ("ok" in plan)
+              return plan.code === "invalid"
+                ? nothing(plan.message)
+                : fail(plan.message);
+            let commands = plan.commands;
+            if (plan.needsBundle) {
+              let files: ReturnType<typeof bundleFilesOf>;
+              try {
+                const root = await client.bundle(module, version);
+                files = bundleFilesOf(await resolveBundles(client, root));
+              } catch (error) {
+                return nothing(toFailure(error).message);
               }
-              endRevision = applied.revision;
-              // the views of this revision are the last that may place the node (they load after this returns)
-              if (pending !== null) {
-                pending.until = applied.revision;
-                const seen = get().content;
-                if (
-                  seen.status === "ready" &&
-                  seen.revision >= applied.revision
-                )
-                  pendingPlacement = null;
-              }
-            } else pendingPlacement = null;
-            // the engine announces a change to the page on its own, so the view of the last revision may still be on its
-            // way: wait for it (bounded), so it is drawn while the add is pending (no refit) and holds the node to select
-            if (endRevision !== null) await viewOf(endRevision);
-            // the node the add shows, found in the view the group ended with (the placement may have used it up)
-            const shown = get().content;
-            const nodeKey =
-              plan.node !== null && shown.status === "ready"
-                ? (plannedNode(
-                    {
-                      before: pending?.before ?? new Set(),
-                      match: plan.node,
-                    },
-                    shown.projection,
-                  ) ?? ("key" in plan.node ? plan.node.key : undefined))
-                : undefined;
-            if (nodeKey !== undefined) await get().select(nodeKey);
-            return {
-              ok: true,
-              name: plan.name,
-              path: plan.path,
-              node: nodeKey ?? null,
-              summary: plan.summary,
-              open: plan.open,
-            };
+              commands = plan.commands.map((c) =>
+                c.kind === "insertRegistryModule" ? { ...c, bundle: files } : c,
+              );
+            }
+            if (mine !== get().session) return fail(NO_PROJECT_ADD);
+            return await applyPlanned(
+              mine,
+              request.tab,
+              tab.id,
+              request.at,
+              plan,
+              commands,
+            );
           } finally {
             addsPending--;
           }

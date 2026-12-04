@@ -1,8 +1,10 @@
 import type {
   RegistrySnapshotIndex,
   RegistrySnapshotPorts,
+  SnapshotModuleBundle,
   SnapshotPluginFile,
 } from "@nf-builder/lang-core";
+import { bundleUrl, parseBundle } from "./bundle.ts";
 import { RegistryError, readJson, request } from "./errors.ts";
 import { parsePluginFile } from "./plugin.ts";
 import { parseSnapshotPorts } from "./ports.ts";
@@ -202,9 +204,40 @@ export function createSnapshotClient(
     );
   }
 
+  async function readBundle(
+    name: string,
+    version: string,
+    opts?: RegistryReadOptions,
+  ): Promise<SnapshotModuleBundle> {
+    const url = bundleUrl(options.snapshotUrl, name, version);
+    const response = await request(
+      doFetch,
+      url,
+      { credentials: "omit", cache: opts?.refresh ? "no-cache" : "default" },
+      "Registry bundle",
+    );
+    if (response.status === 404 || response.status === 410) {
+      throw new RegistryError(
+        "unavailable",
+        url,
+        `This registry snapshot has no bundle for ${name} ${version}.`,
+        response.status,
+      );
+    }
+    return parseBundle(await readJson(response, url, "Registry bundle"), url, {
+      name,
+      version,
+    });
+  }
+
   return {
     source: "snapshot",
     snapshot,
+    async bundle(name, version, opts) {
+      // Checked before any fetch: both become part of the URL.
+      bundleUrl(options.snapshotUrl, name, version);
+      return readBundle(name, version, opts);
+    },
     plugin(id, version) {
       const key = `${id}@${version}`;
       let held = heldPlugins.get(key);

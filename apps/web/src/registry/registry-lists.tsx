@@ -1,34 +1,127 @@
-import { type ModuleGroup, moduleMarks, shortName } from "@nf-builder/sources";
-import type { JSX } from "react";
+import {
+  type ModuleGroup,
+  moduleMarks,
+  portsSummary,
+  type RegistryModule,
+  shortName,
+} from "@nf-builder/sources";
+import { type JSX, useId, useState } from "react";
 import { GlyphIcon, PALETTE_GLYPHS } from "../glyphs";
 import { writePaletteDrag } from "../palette/palette-drag";
 import { REGISTRY_PAGE, useLazyWindow, windowOf } from "./lazy-window";
+import {
+  liveOnlyReason,
+  noComponentReason,
+  registryItemKey,
+} from "./registry-insert";
 
 const count = (n: number) => n.toLocaleString("en-GB");
 
 type Plugin = { readonly id: string; readonly summary: string };
 
-function RegistryRow({
-  name,
-  label,
-  title,
-  icon,
-  typed,
-  announceKind,
+/** What `ports.json` holds for a module, read when its row is first focused or pointed at (LA-23, ADR 0058). */
+export type PortsLoader = (
+  name: string,
+) => Promise<Parameters<typeof portsSummary>[0]>;
+
+const NO_PORTS: PortsLoader = async () => null;
+
+/**
+ * A registry module row (F-504, IO-32, UX-15, QA-11): a button, so Enter, Space and a click insert the module at the
+ * viewport centre and a drag onto the canvas does so at the pointer. Its description, then the ports meta.yml lists
+ * (read on first focus or pointer enter), is its accessible description (LA-23). A module with no snapshot release or no
+ * component name is `aria-disabled` and says why; in read-only a press or drop is refused by the store with its message.
+ */
+export function RegistryModuleRow({
+  module,
+  onInsert,
+  loadPorts,
 }: {
-  readonly name: string;
-  readonly label: string;
-  readonly title: string;
-  readonly icon: "process" | "workflow" | "plugin";
-  readonly typed?: boolean;
-  readonly announceKind?: boolean;
+  readonly module: RegistryModule;
+  readonly onInsert: (name: string) => void;
+  readonly loadPorts: PortsLoader;
 }): JSX.Element {
+  const id = useId();
+  const [ports, setPorts] = useState<string | null>(null);
+  const [asked, setAsked] = useState(false);
+  const read = () => {
+    if (asked) return;
+    setAsked(true);
+    loadPorts(module.name).then(
+      (p) => setPorts(portsSummary(p)),
+      () => setPorts(null),
+    );
+  };
   return (
-    <li className="registry-item" data-name={name} title={title}>
-      <GlyphIcon glyph={PALETTE_GLYPHS[icon]} className="palette-glyph" />
-      {announceKind ? <span className="visually-hidden">{icon}</span> : null}
-      <span className="registry-item-label">{label}</span>
-      {typed ? <span className="registry-badge-typed">typed</span> : null}
+    <RegistryModuleRowView
+      module={module}
+      descriptionId={id}
+      ports={ports}
+      onRead={read}
+      onInsert={onInsert}
+    />
+  );
+}
+
+/** The presentational row: `ports` is the summary text once read, else null. */
+export function RegistryModuleRowView({
+  module,
+  descriptionId,
+  ports,
+  onRead,
+  onInsert,
+}: {
+  readonly module: RegistryModule;
+  /** The id of the hidden description: from `useId`, so rows can't collide. */
+  readonly descriptionId: string;
+  readonly ports: string | null;
+  readonly onRead: () => void;
+  readonly onInsert: (name: string) => void;
+}): JSX.Element {
+  const { name } = module;
+  const marks = moduleMarks(module);
+  const blocked =
+    module.version === null
+      ? liveOnlyReason(name)
+      : module.component === null
+        ? noComponentReason(name)
+        : null;
+  return (
+    <li
+      className="registry-item"
+      data-name={name}
+      title={`${name} · ${module.description}`}
+    >
+      <button
+        type="button"
+        className="registry-item-button"
+        draggable={blocked === null}
+        aria-disabled={blocked === null ? undefined : "true"}
+        aria-describedby={descriptionId}
+        onFocus={onRead}
+        onPointerEnter={onRead}
+        onClick={() => {
+          if (blocked === null) onInsert(name);
+        }}
+        onDragStart={(event) => {
+          if (blocked === null)
+            writePaletteDrag(event.dataTransfer, registryItemKey(name));
+          else event.preventDefault();
+        }}
+      >
+        <GlyphIcon
+          glyph={PALETTE_GLYPHS[marks.kind]}
+          className="palette-glyph"
+        />
+        <span className="visually-hidden">{marks.kind}</span>
+        <span className="registry-item-label">{shortName(name)}</span>
+        {marks.typed ? (
+          <span className="registry-badge-typed">typed</span>
+        ) : null}
+      </button>
+      <span id={descriptionId} className="visually-hidden">
+        {[module.description, blocked, ports].filter(Boolean).join(" ")}
+      </span>
     </li>
   );
 }
@@ -156,9 +249,13 @@ function ListHeading({
 export function RegistryModules({
   groups,
   total,
+  onInsert = () => undefined,
+  loadPorts = NO_PORTS,
 }: {
   readonly groups: readonly ModuleGroup[];
   readonly total: number;
+  readonly onInsert?: (name: string) => void;
+  readonly loadPorts?: PortsLoader;
 }): JSX.Element {
   return (
     <div className="registry-list">
@@ -178,20 +275,14 @@ export function RegistryModules({
               <LazyRows
                 items={group.modules}
                 label={group.namespace}
-                row={(m) => {
-                  const marks = moduleMarks(m);
-                  return (
-                    <RegistryRow
-                      key={m.name}
-                      name={m.name}
-                      label={shortName(m.name)}
-                      title={`${m.name} · ${m.description}`}
-                      icon={marks.kind}
-                      typed={marks.typed}
-                      announceKind
-                    />
-                  );
-                }}
+                row={(m) => (
+                  <RegistryModuleRow
+                    key={m.name}
+                    module={m}
+                    onInsert={onInsert}
+                    loadPorts={loadPorts}
+                  />
+                )}
               />
             </div>
           </div>

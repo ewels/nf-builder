@@ -143,11 +143,13 @@ test("F-405 step 1 UX-23 ADR-0007 UX-03 ADR-0004 UX-31: an imported legacy pipel
     await expect(detailsSection(page, "Suggestions")).toContainText(
       `${own} suggestion${own === 1 ? "" : "s"} in this workflow`,
     );
-    // relative includes of registry module files are listed, as the problems panel tags them (ADR 0055)
+    // relative includes of registry module and subworkflow files are listed, as the problems panel tags them (ADR 0055, ADR 0088)
     const modules = [
       ...new Set(
         projected.nodes.flatMap((n) => {
-          const dir = n.callee?.path?.match(/^modules\/(nf-core\/.+)\/[^/]+$/);
+          const dir = n.callee?.path?.match(
+            /^(?:modules|subworkflows)\/(nf-core\/.+)\/[^/]+$/,
+          );
           return n.kind === "call" && dir?.[1] ? [dir[1]] : [];
         }),
       ),

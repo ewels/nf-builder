@@ -5,7 +5,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PALETTE_MIME } from "../src/palette/palette-drag";
 import { PalettePanel } from "../src/palette/palette-panel";
-import { RegistryPluginRow } from "../src/registry/registry-lists";
+import {
+  RegistryModuleRowView,
+  RegistryPluginRow,
+} from "../src/registry/registry-lists";
 import { RegistrySectionView } from "../src/registry/registry-section";
 import type { RegistryState } from "../src/registry/registry-store";
 
@@ -405,5 +408,111 @@ describe("F-505 registry plugin rows", () => {
     });
     expect(calls).toEqual([]);
     expect(prevented).toBe(true);
+  });
+});
+
+describe("F-504 registry module rows", () => {
+  const find = (node: ReactNode, type: string): ReactElement | null => {
+    if (!isValidElement(node)) return null;
+    const el = node as ReactElement<{ children?: ReactNode }>;
+    if (el.type === type) return el;
+    for (const child of [el.props.children].flat()) {
+      const hit = find(child as ReactNode, type);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const fastqc = typedModule("nf-core/fastqc", {
+    component: "FASTQC",
+    description: "Quality control for reads",
+  });
+  const rowOf = (
+    module: RegistryIndex["modules"][number],
+    inserted: string[] = [],
+    reads: string[] = [],
+    ports: string | null = null,
+  ) =>
+    RegistryModuleRowView({
+      module,
+      descriptionId: "row-desc",
+      ports,
+      onRead: () => void reads.push("read"),
+      onInsert: (name) => void inserted.push(name),
+    });
+  const button = (row: ReactElement) =>
+    find(row, "button") as ReactElement<{
+      onClick: () => void;
+      onFocus: () => void;
+      onDragStart: (e: unknown) => void;
+    }>;
+
+  it("F-504 QA-11 UX-14: module rows are focusable buttons, draggable with PALETTE_MIME registry:<name>, described by description and ports", () => {
+    const html = renderToStaticMarkup(
+      rowOf(
+        fastqc,
+        [],
+        [],
+        "Inputs: (meta, reads). Outputs: html (meta, *.html).",
+      ),
+    );
+    expect(html).toMatch(
+      /<li[^>]*class="registry-item"[^>]*data-name="nf-core\/fastqc"/,
+    );
+    expect(html).toMatch(/<button[^>]*type="button"[^>]*draggable="true"/);
+    const describedBy = /aria-describedby="([^"]+)"/.exec(html)?.[1];
+    expect(html).toContain(
+      `<span id="${describedBy}" class="visually-hidden">Quality control for reads Inputs: (meta, reads). Outputs: html (meta, *.html).</span>`,
+    );
+    const b = button(rowOf(fastqc));
+    const data: Record<string, string> = {};
+    b.props.onDragStart({
+      dataTransfer: {
+        setData: (k: string, v: string) => {
+          data[k] = v;
+        },
+        effectAllowed: "",
+      },
+      preventDefault: noop,
+    });
+    expect(data).toEqual({ [PALETTE_MIME]: "registry:nf-core/fastqc" });
+  });
+
+  it("F-504 QA-11: Enter inserts (a native button click) and focus reads the ports once", () => {
+    const inserted: string[] = [];
+    const reads: string[] = [];
+    const b = button(rowOf(fastqc, inserted, reads));
+    b.props.onFocus();
+    b.props.onClick();
+    expect(inserted).toEqual(["nf-core/fastqc"]);
+    expect(reads).toEqual(["read"]);
+    expect(b.props).not.toHaveProperty("onKeyDown");
+  });
+
+  it("F-504: live-only rows are aria-disabled, say why and insert nothing", () => {
+    for (const [over, text] of [
+      [{ version: null }, "only in the live registry"],
+      [
+        { component: null },
+        "doesn&#x27;t say which name nf-core/fastqc defines",
+      ],
+    ] as const) {
+      const row = rowOf({ ...fastqc, ...over });
+      const html = renderToStaticMarkup(row);
+      expect(html).toMatch(/<button[^>]*aria-disabled="true"/);
+      expect(html).not.toContain('draggable="true"');
+      expect(html).toContain(text);
+      const inserted: string[] = [];
+      const b = button(rowOf({ ...fastqc, ...over }, inserted));
+      b.props.onClick();
+      let prevented = false;
+      b.props.onDragStart({
+        dataTransfer: { setData: noop, effectAllowed: "" },
+        preventDefault: () => {
+          prevented = true;
+        },
+      });
+      expect(inserted).toEqual([]);
+      expect(prevented).toBe(true);
+    }
   });
 });

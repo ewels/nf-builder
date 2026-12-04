@@ -3222,3 +3222,340 @@ describe("F-308 operator chains in the store", () => {
     expect(store.getState().selectedEdge).toBeNull();
   });
 });
+
+describe("F-504 insertFromRegistry", () => {
+  const wf = [ref("main.nf", null)];
+  const NODE = "main.nf#/FASTQC@1";
+  const where = { x: 400, y: 300 };
+  const entry = (over: Record<string, unknown> = {}) => ({
+    name: "nf-core/fastqc",
+    version: "0.0.0-6d1763b",
+    kind: "process",
+    component: "FASTQC",
+    typed: false,
+    description: "QC",
+    keywords: [],
+    ...over,
+  });
+  const bundleOf = (name: string, requires: string[] = []) => ({
+    format: 1,
+    name,
+    version: "0.0.0-6d1763b",
+    checksum: "sha256:0",
+    component: "X",
+    requires: requires.map((r) => ({ name: r, version: "0.0.0-6d1763b" })),
+    files: [
+      { path: "main.nf", text: `// ${name}\n` },
+      { path: "meta.yml", text: "name: x\n" },
+    ],
+  });
+
+  function inserting(
+    options: {
+      present?: boolean;
+      refuseCall?: boolean;
+      module?: Record<string, unknown>;
+      bundleError?: Error;
+      refusePlan?: EngineRefusal;
+    } = {},
+  ) {
+    const log: string[] = [];
+    const applies: { command: Record<string, unknown>; options: unknown }[] =
+      [];
+    const undos: unknown[] = [];
+    const fetches: string[] = [];
+    let revision = 1;
+    let called = false;
+    const engine = {
+      open: async () => summaryOf(wf),
+      project: async (): Promise<ProjectionResult> => ({
+        revision,
+        projection: {
+          ...projectionOf(wf[0] as WorkflowRef),
+          nodes: called
+            ? [
+                {
+                  id: NODE,
+                  kind: "call",
+                  label: "FASTQC",
+                  callee: { status: "unparsed" },
+                  inputs: [],
+                  outputs: [],
+                },
+              ]
+            : [],
+        } as never,
+        positions: {},
+      }),
+      registryInsertPlan: async (r: {
+        module: string;
+        component: string;
+        target: { path: string; workflow: string | null };
+      }) => {
+        log.push(`plan:${r.module}:${r.component}`);
+        if (options.refusePlan) return options.refusePlan;
+        return {
+          revision,
+          label: `Insert module ${r.module}`,
+          name: "FASTQC",
+          path: "modules/nf-core/fastqc/main.nf",
+          commands: [
+            {
+              kind: "insertRegistryModule",
+              caller: "main.nf",
+              module: r.module,
+              component: r.component,
+              alias: options.present ? "FASTQC_2" : null,
+              bundle: null,
+            },
+            { kind: "addCall", target: r.target, callee: "FASTQC" },
+          ],
+          node: { key: NODE },
+          open: null,
+          summary: "Inserted nf-core/fastqc as FASTQC in the entry workflow.",
+          folder: "modules/nf-core/fastqc",
+          present: options.present === true,
+          needsBundle: options.present !== true,
+          include: "new",
+        };
+      },
+      apply: async (
+        command: Record<string, unknown>,
+        rev: number,
+        applyOptions: unknown,
+      ) => {
+        log.push(`${command.kind}@${rev}`);
+        applies.push({ command, options: applyOptions });
+        if (options.refuseCall && command.kind === "addCall")
+          return {
+            ok: false,
+            revision: rev,
+            code: "refused",
+            message: "Already called.",
+            path: "main.nf",
+            problems: [],
+          };
+        revision = rev + 1;
+        if (command.kind === "addCall") called = true;
+        return changeAt(revision, wf);
+      },
+      undo: async (rev: number, undoOptions?: unknown) => {
+        log.push(`undo@${rev}`);
+        undos.push(undoOptions);
+        revision = rev + 1;
+        called = false;
+        return changeAt(revision, wf, statusOf(0, 1), { label: "x" });
+      },
+      history: async () => EMPTY_HISTORY,
+      setLayout: async (write: LayoutWrite) => ({
+        revision: write.revision,
+        files: [{ path: ".nf-builder/layout.json", text: "{}" }],
+        layout: { state: "ok", message: null },
+      }),
+      details: async (_p: string, _w: string | null, node: string) => ({
+        revision,
+        details: { node, diagnostics: [] },
+      }),
+    } as unknown as EngineApi;
+    const registry = {
+      index: async () => ({ modules: [entry(options.module)] }) as never,
+      bundle: async (name: string, version: string) => {
+        fetches.push(`${name}@${version}`);
+        if (options.bundleError) throw options.bundleError;
+        return bundleOf(
+          name,
+          name === "nf-core/sub" ? ["nf-core/dep"] : [],
+        ) as never;
+      },
+    };
+    return { engine, registry, log, applies, undos, fetches };
+  }
+
+  const make = (h: ReturnType<typeof inserting>, readOnly = false) =>
+    createCanvasStore(
+      () => h.engine,
+      () => readOnly,
+      () => h.registry,
+    );
+
+  it("F-504 step 1: insertFromRegistry fetches the bundle, applies insert and AddCall under one group and selects FASTQC@1", async () => {
+    const h = inserting();
+    const store = make(h);
+    await store.getState().open(request);
+    const out = await store.getState().insertFromRegistry({
+      module: "nf-core/fastqc",
+      tab: "main.nf#",
+      at: where,
+    });
+    expect(out).toMatchObject({
+      ok: true,
+      name: "FASTQC",
+      path: "modules/nf-core/fastqc/main.nf",
+      node: NODE,
+    });
+    expect(h.fetches).toEqual(["nf-core/fastqc@0.0.0-6d1763b"]);
+    expect(h.log.slice(0, 3)).toEqual([
+      "plan:nf-core/fastqc:FASTQC",
+      "insertRegistryModule@1",
+      "addCall@2",
+    ]);
+    const [first, second] = h.applies;
+    expect(first?.command.bundle).toMatchObject({
+      name: "nf-core/fastqc",
+      files: [{ path: "main.nf" }, { path: "meta.yml" }],
+      requires: [],
+    });
+    expect(first?.options).toMatchObject({
+      group: (second?.options as { group: string } | undefined)?.group,
+    });
+    expect(first?.options).toMatchObject({
+      label: "Insert module nf-core/fastqc",
+    });
+    expect(store.getState().selected).toBe(NODE);
+  });
+
+  it("F-504 IO-32: a module with requires fetches each pinned bundle and nests them", async () => {
+    const h = inserting({ module: { name: "nf-core/sub", component: "SUB" } });
+    const store = make(h);
+    await store.getState().open(request);
+    await store
+      .getState()
+      .insertFromRegistry({ module: "nf-core/sub", tab: "main.nf#", at: null });
+    expect(h.fetches).toEqual([
+      "nf-core/sub@0.0.0-6d1763b",
+      "nf-core/dep@0.0.0-6d1763b",
+    ]);
+    expect(h.applies[0]?.command.bundle).toMatchObject({
+      requires: [{ name: "nf-core/dep" }],
+    });
+  });
+
+  it("F-504 step 2: a present module fetches nothing and applies AddCall with the alias include", async () => {
+    const h = inserting({ present: true });
+    const store = make(h);
+    await store.getState().open(request);
+    const out = await store.getState().insertFromRegistry({
+      module: "nf-core/fastqc",
+      tab: "main.nf#",
+      at: where,
+    });
+    expect(out.ok).toBe(true);
+    expect(h.fetches).toEqual([]);
+    expect(h.applies[0]?.command).toMatchObject({
+      kind: "insertRegistryModule",
+      alias: "FASTQC_2",
+      bundle: null,
+    });
+  });
+
+  it("F-504 ADR-0060: a refused AddCall is undone with discard; message ends 'Nothing was changed.'", async () => {
+    const h = inserting({ refuseCall: true });
+    const store = make(h);
+    await store.getState().open(request);
+    const out = await store.getState().insertFromRegistry({
+      module: "nf-core/fastqc",
+      tab: "main.nf#",
+      at: where,
+    });
+    expect(h.log.slice(1)).toEqual([
+      "insertRegistryModule@1",
+      "addCall@2",
+      "undo@2",
+    ]);
+    expect(h.undos[0]).toMatchObject({ discard: true });
+    expect(out).toEqual({
+      ok: false,
+      message: "Couldn't add FASTQC: Already called. Nothing was changed.",
+    });
+  });
+
+  it("F-504 F-703: refused in read-only with no engine or fetch call", async () => {
+    const h = inserting();
+    const store = make(h, true);
+    await store.getState().open(request);
+    const out = await store.getState().insertFromRegistry({
+      module: "nf-core/fastqc",
+      tab: "main.nf#",
+      at: where,
+    });
+    expect(out.ok).toBe(false);
+    expect(h.log).toEqual([]);
+    expect(h.fetches).toEqual([]);
+  });
+
+  it("F-504: version null and component null are refused before the engine is asked", async () => {
+    for (const [over, text] of [
+      [
+        { version: null },
+        "nf-core/fastqc is only in the live registry; it can be inserted after the next snapshot.",
+      ],
+      [
+        { component: null },
+        "The registry doesn't say which name nf-core/fastqc defines.",
+      ],
+    ] as const) {
+      const h = inserting({ module: over });
+      const store = make(h);
+      await store.getState().open(request);
+      const out = await store.getState().insertFromRegistry({
+        module: "nf-core/fastqc",
+        tab: "main.nf#",
+        at: null,
+      });
+      expect(out).toEqual({
+        ok: false,
+        message: `Couldn't insert nf-core/fastqc: ${text} Nothing was changed.`,
+      });
+      expect(h.log).toEqual([]);
+      expect(h.fetches).toEqual([]);
+    }
+  });
+
+  it("F-504: a bundle fetch failure shows the registry error and changes nothing", async () => {
+    const { RegistryError } = await import("@nf-builder/sources");
+    const h = inserting({
+      bundleError: new RegistryError(
+        "unavailable",
+        "u",
+        "This registry snapshot has no bundle for nf-core/fastqc 0.0.0-6d1763b.",
+      ),
+    });
+    const store = make(h);
+    await store.getState().open(request);
+    const out = await store.getState().insertFromRegistry({
+      module: "nf-core/fastqc",
+      tab: "main.nf#",
+      at: where,
+    });
+    expect(out).toEqual({
+      ok: false,
+      message:
+        "Couldn't insert nf-core/fastqc: This registry snapshot has no bundle for nf-core/fastqc 0.0.0-6d1763b. Nothing was changed.",
+    });
+    expect(h.applies).toEqual([]);
+  });
+
+  it("F-504: a refused plan says why and changes nothing", async () => {
+    const h = inserting({
+      refusePlan: {
+        ok: false,
+        code: "invalid",
+        message:
+          "modules/nf-core/fastqc exists but isn't a complete registry module.",
+      } as EngineRefusal,
+    });
+    const store = make(h);
+    await store.getState().open(request);
+    const out = await store.getState().insertFromRegistry({
+      module: "nf-core/fastqc",
+      tab: "main.nf#",
+      at: where,
+    });
+    expect(out).toEqual({
+      ok: false,
+      message:
+        "Couldn't insert nf-core/fastqc: modules/nf-core/fastqc exists but isn't a complete registry module. Nothing was changed.",
+    });
+    expect(h.applies).toEqual([]);
+  });
+});

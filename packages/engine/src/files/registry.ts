@@ -5,8 +5,9 @@ import type { RegistryFolder } from "./types";
 
 /**
  * A folder `D` holding `meta.yml` is a registry folder when some split `D = B/modules/R` makes `scriptInclude` resolve
- * reference `R` from a script in `B` to `D/main.nf`. The `local` scope is our own convention (CreateProcess writes
- * there) and is never a registry module.
+ * reference `R` from a script in `B` to `D/main.nf`. A folder `subworkflows/<scope>/<name>/` with `main.nf` and `meta.yml`
+ * is one too, as the registry's subworkflows are laid out. The `local` scope is our own convention (CreateProcess and
+ * CreateWorkflow write there) and is never a registry module.
  */
 export function registryFolders(
   paths: readonly string[],
@@ -14,11 +15,13 @@ export function registryFolders(
   tree: ProjectTree,
 ): readonly RegistryFolder[] {
   const out: RegistryFolder[] = [];
+  const files = new Set(paths);
   for (const path of paths) {
     if (path !== "meta.yml" && !path.endsWith("/meta.yml")) continue;
     const dir = path.slice(0, -"meta.yml".length - 1);
     if (dir === "") continue;
     const segments = dir.split("/");
+    let found = false;
     for (let i = segments.length - 2; i >= 0; i--) {
       if (segments[i] !== "modules") continue;
       const base = segments.slice(0, i).join("/");
@@ -35,9 +38,19 @@ export function registryFolders(
         target.module === reference
       ) {
         out.push({ path: dir, module: reference });
+        found = true;
         break;
       }
     }
+    // nf-core-tools lays a subworkflow out as subworkflows/<scope>/<name>/ with the same two files (F-504, ADR 0088)
+    if (
+      !found &&
+      segments[0] === "subworkflows" &&
+      segments.length >= 3 &&
+      segments[1] !== "local" &&
+      files.has(`${dir}/main.nf`)
+    )
+      out.push({ path: dir, module: segments.slice(1).join("/") });
   }
   return out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }

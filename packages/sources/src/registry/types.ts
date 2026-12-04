@@ -1,5 +1,6 @@
 import type {
   SnapshotModule,
+  SnapshotModuleBundle,
   SnapshotModulePorts,
   SnapshotPlugin,
   SnapshotPluginFile,
@@ -63,4 +64,13 @@ export interface RegistryClient {
    * version. Rejects "unavailable" when the snapshot has no file for that release.
    */
   plugin(id: string, version: string): Promise<SnapshotPluginFile>;
+  /**
+   * A module release's bundle (modules/<name>/<version>.json) from the snapshot, never live (ADR 0050). Not held in
+   * memory: the HTTP cache keeps it. Rejects "unavailable" when the snapshot has no file for that release.
+   */
+  bundle(
+    name: string,
+    version: string,
+    options?: RegistryReadOptions,
+  ): Promise<SnapshotModuleBundle>;
 }

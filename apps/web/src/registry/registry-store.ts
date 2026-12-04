@@ -31,6 +31,8 @@ export interface RegistryStore {
   load(): void;
   /** Keeps the current index while refreshing and on failure. From "failed", it retries. */
   refresh(): void;
+  /** The client the index is read through, for the bundles of modules (F-504). */
+  client(): RegistryClient;
   /** Test hook: a new client with `live`, then a fresh read. */
   reload(options: { readonly live: boolean }): Promise<void>;
 }
@@ -74,6 +76,10 @@ export function createRegistryStore(
 
     return {
       state: { status: "idle" },
+      client() {
+        client ??= makeClient(LIVE_REGISTRY);
+        return client;
+      },
       load() {
         if (get().state.status !== "idle") return;
         setState({ status: "loading" });

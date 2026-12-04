@@ -38,6 +38,7 @@ import { type PaletteAddRequest, paletteAddPlan } from "../../src/palette-add";
 import { diagnoseFiles } from "../diagnostics/open";
 import { readTree } from "../model/read-tree";
 import { accepted, commit, node, port, stateFor, texts } from "./helpers";
+import { bundleOf } from "./registry-bundles";
 
 const cases = new URL("../../../../tools/oracle/cases/", import.meta.url)
   .pathname;
@@ -198,6 +199,36 @@ process JOIN {
     """
 }
 `,
+};
+
+const HELLO_WORLD = "../../../packages/lang-2610/templates/hello-world";
+
+/** F-504: `FASTQC` (or its alias) inserted from the fixture snapshot; `withBundle` false when the folder is there. */
+const insertFastqc =
+  (alias: string | null, withBundle = true) =>
+  (): EditCommand => ({
+    kind: "insertRegistryModule",
+    caller: "main.nf",
+    module: "nf-core/fastqc",
+    component: "FASTQC",
+    alias,
+    bundle: withBundle ? bundleOf("nf-core/fastqc") : null,
+  });
+const addFastqcCall = (callee: string) => (): EditCommand => ({
+  kind: "addCall",
+  target: entry,
+  callee,
+});
+/** Connects the greeting file SAY_HELLO makes to the first input of the FASTQC call (LA-14: no check beyond lint). */
+const connectGreeting = (callee: string) => (s: EditState) => {
+  const from = node(s, "greeting_file");
+  const to = node(s, `${callee}@1`);
+  return {
+    kind: "connect",
+    target: entry,
+    from: { node: from.id, port: from.outputs[0]?.id ?? "out" },
+    to: { node: to.id, port: to.inputs[0]?.id ?? "in" },
+  } as EditCommand;
 };
 
 const goldens = {
@@ -564,6 +595,41 @@ workflow {
         kind: "addConfigPlugin",
         path: "nextflow.config",
         id: "nf-schema@3.1.0",
+      }),
+    ],
+  },
+  // F-504 step 1: nf-core/fastqc dropped into the typed Hello world and connected
+  "template-hello-world -> f504-insert-fastqc": {
+    start: HELLO_WORLD,
+    expected: "f504-insert-fastqc",
+    steps: [
+      insertFastqc(null),
+      addFastqcCall("FASTQC"),
+      connectGreeting("FASTQC"),
+    ],
+  },
+  // F-504 step 2: the module again, the folder reused and the include aliased
+  "f504-insert-fastqc -> f504-insert-twice": {
+    start: "f504-insert-fastqc",
+    expected: "f504-insert-twice",
+    steps: [
+      insertFastqc("FASTQC_2", false),
+      addFastqcCall("FASTQC_2"),
+      connectGreeting("FASTQC_2"),
+    ],
+  },
+  // F-504: a registry subworkflow and its pinned requires, nested under it (ADR 0034)
+  "template-blank -> f504-insert-subworkflow": {
+    start: "../../../packages/lang-2610/templates/blank",
+    expected: "f504-insert-subworkflow",
+    steps: [
+      (): EditCommand => ({
+        kind: "insertRegistryModule",
+        caller: "main.nf",
+        module: "nf-core/bam_applybqsr",
+        component: "BAM_APPLYBQSR",
+        alias: null,
+        bundle: bundleOf("nf-core/bam_applybqsr"),
       }),
     ],
   },

@@ -131,6 +131,7 @@ export {
   type AddInclude,
   type AddStatements,
   type AddTake,
+  type BundleFiles,
   type CommandResult,
   type ConfigContext,
   type ConfigSelectorRef,
@@ -151,6 +152,7 @@ export {
   type EditCommand,
   type FileText,
   type InsertOperator,
+  type InsertRegistryModule,
   type MemoryUnitName,
   type MigrateProcess,
   type MoveFile,
@@ -262,6 +264,10 @@ export type {
   SnapshotPlugin,
   SnapshotPluginFile,
   SnapshotPort,
+} from "./registry-snapshot.ts";
+export {
+  MODULE_NAME_PATTERN,
+  MODULE_VERSION_PATTERN,
 } from "./registry-snapshot.ts";
 export type {
   ConfigSourceFile,

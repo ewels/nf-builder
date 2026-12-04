@@ -5,6 +5,7 @@ import {
   groupModules,
   moduleMarks,
   namespaceOf,
+  portsSummary,
   type RegistryModule,
   shortName,
 } from "../src/index";
@@ -114,5 +115,26 @@ describe("registry view", () => {
         mod({ name: "a/b", typed: true, version: null, kind: "workflow" }),
       ),
     ).toEqual({ kind: "workflow", typed: false });
+  });
+});
+
+describe("portsSummary", () => {
+  it("F-504 LA-23: portsSummary lists tuple components and output names from meta.yml; null gives 'Ports unknown until inserted.'", () => {
+    expect(
+      portsSummary({
+        inputs: [["meta:map", "reads:file"], "genome:file"],
+        outputs: [
+          { name: "html", port: ["meta:map", "*.html:file"] },
+          { name: "bam", port: "x.bam:file" },
+          { name: null, port: "y:file" },
+        ],
+      }),
+    ).toBe(
+      "Inputs: (meta, reads), genome. Outputs: html (meta, *.html), bam, y.",
+    );
+    expect(portsSummary({ inputs: [], outputs: [] })).toBe(
+      "Inputs: none. Outputs: none.",
+    );
+    expect(portsSummary(null)).toBe("Ports unknown until inserted.");
   });
 });

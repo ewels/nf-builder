@@ -54,6 +54,7 @@ import { definitionPath } from "../edit/names";
 import { PatchError } from "../edit/patches";
 import { portDropPlan } from "../edit/port-drop";
 import { EditRefusal } from "../edit/refusal";
+import { planRegistryInsert } from "../edit/registry-insert-plan";
 import { registryFolders } from "../files/registry";
 import type { RegistryFolder } from "../files/types";
 import {
@@ -145,6 +146,7 @@ import type {
   ProjectChange,
   ProjectionResult,
   ProjectSummary,
+  RegistryInsertPlanResult,
 } from "./types";
 
 export interface EngineServiceOptions {
@@ -1496,6 +1498,17 @@ export function createEngineService(
       guarded((open): PaletteAddPlanResult | EngineRefusal => {
         try {
           return { revision, ...paletteAddPlan(open.state, request) };
+        } catch (error) {
+          if (error instanceof EditRefusal)
+            return refusal(error.code, error.message);
+          throw error;
+        }
+      }),
+
+    registryInsertPlan: (request) =>
+      guarded((open): RegistryInsertPlanResult | EngineRefusal => {
+        try {
+          return { revision, ...planRegistryInsert(open.state, request) };
         } catch (error) {
           if (error instanceof EditRefusal)
             return refusal(error.code, error.message);

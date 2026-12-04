@@ -41,6 +41,7 @@ import { deleteFile } from "./commands/delete-file";
 import { deleteNode } from "./commands/delete-node";
 import { deleteNodes } from "./commands/delete-nodes";
 import { insertOperator } from "./commands/insert-operator";
+import { insertRegistryModule } from "./commands/insert-registry-module";
 import { planMigration } from "./commands/migrate-process";
 import { moveFile } from "./commands/move-file";
 import { updateOutputs, updateParams } from "./commands/params-outputs";
@@ -156,6 +157,8 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return updateInclude(state, command);
     case "migrateProcess":
       return planMigration(state, command).patches;
+    case "insertRegistryModule":
+      return insertRegistryModule(state, command);
     default:
       throw new EditRefusal(
         "invalid",
@@ -183,7 +186,21 @@ export function applyCommand(
   try {
     refuseBinary(state, command);
     const result = patchResult(state.model, build(state, command));
-    checkResult((p) => state.model.file(p)?.source, result.files, state.parser);
+    // vendored bundle files are text like a raw write: they are not held to AR-24 (F-504, ADR 0088)
+    const vendored =
+      command.kind === "insertRegistryModule"
+        ? new Set(
+            result.patches.flatMap((p) =>
+              p.kind === "create" ? [p.path] : [],
+            ),
+          )
+        : undefined;
+    checkResult(
+      (p) => state.model.file(p)?.source,
+      result.files,
+      state.parser,
+      vendored,
+    );
     return result;
   } catch (error) {
     if (error instanceof EditRefusal)
