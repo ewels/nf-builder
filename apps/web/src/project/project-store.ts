@@ -38,7 +38,8 @@ export type ProjectDialog =
   | { readonly kind: "new"; readonly route: NewProjectRoute }
   | { readonly kind: "rename" }
   | { readonly kind: "delete" }
-  | { readonly kind: "export" };
+  | { readonly kind: "export" }
+  | { readonly kind: "export-all" };
 
 interface ProjectUiState {
   readonly dialog: ProjectDialog | null;
@@ -83,6 +84,8 @@ interface ProjectActions {
   closeImportReport(): void;
   /** Flushes pending code edits, zips the project and downloads it; throws the refusal's message (F-404, IO-20). */
   exportProject(layout: boolean): Promise<void>;
+  /** Flushes pending code edits, zips every stored project into one backup and downloads it; throws the refusal's message (F-406, IO-04). */
+  exportAll(): Promise<void>;
 }
 
 export interface ProjectStoreDeps {
@@ -329,6 +332,20 @@ export function createProjectStore(
           deps.flushEdits ?? (() => canvasStore.getState().flushEdits())
         )();
         const result = await deps.workspace().exportProject({ layout });
+        if (!result.ok) throw new Error(result.message);
+        (deps.download ?? downloadBytes)(result.bytes, result.fileName);
+        toast({
+          text: `Exported ${result.fileName}.`,
+          tone: "success",
+          key: "export",
+        });
+      },
+
+      async exportAll() {
+        await (
+          deps.flushEdits ?? (() => canvasStore.getState().flushEdits())
+        )();
+        const result = await deps.workspace().exportAll();
         if (!result.ok) throw new Error(result.message);
         (deps.download ?? downloadBytes)(result.bytes, result.fileName);
         toast({

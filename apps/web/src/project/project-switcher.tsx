@@ -18,6 +18,7 @@ interface ProjectSwitcherProps {
   readonly onNew: () => void;
   readonly onRename: () => void;
   readonly onDelete: () => void;
+  readonly onExportAll: () => void;
   readonly disabled?: boolean;
   /** Lets the owner of a dialog put focus back on the switcher button. */
   readonly buttonRef?: RefObject<HTMLButtonElement | null>;
@@ -136,6 +137,14 @@ export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
               onClick={act(p.onDelete)}
             >
               Delete project…
+            </button>
+            <button
+              type="button"
+              className="project-item"
+              disabled={p.projects.length === 0}
+              onClick={act(p.onExportAll)}
+            >
+              Export all projects…
             </button>
           </div>
         )}

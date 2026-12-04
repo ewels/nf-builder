@@ -640,3 +640,63 @@ describe("F-404 project store export", () => {
     expect(f.store.getState().dialog).toEqual({ kind: "export" });
   });
 });
+
+describe("F-406 project store export all", () => {
+  it("F-406: exportAll downloads the backup name", async () => {
+    const order: string[] = [];
+    const f = fixture(ready(), undefined, undefined, {
+      flushEdits: async () => {
+        order.push("flush");
+      },
+      download: (bytes, name) => order.push(`download:${name}:${bytes.length}`),
+    });
+    (f.workspace as unknown as Record<string, unknown>).exportAll = vi.fn(
+      async () => {
+        order.push("exportAll");
+        return {
+          ok: true,
+          fileName: "nf-builder-backup-2026-11-28.zip",
+          bytes: new Uint8Array([1, 2]),
+          projects: 2,
+          files: 5,
+        };
+      },
+    );
+    clearToasts();
+    await f.store.getState().exportAll();
+    expect(order).toEqual([
+      "flush",
+      "exportAll",
+      "download:nf-builder-backup-2026-11-28.zip:2",
+    ]);
+    expect(toastStore.getState().toasts.map((t) => t.text)).toEqual([
+      "Exported nf-builder-backup-2026-11-28.zip.",
+    ]);
+    clearToasts();
+  });
+
+  it("F-406: a refused Export all throws its message and downloads nothing", async () => {
+    const download = vi.fn();
+    const f = fixture(ready(), undefined, undefined, {
+      flushEdits: async () => undefined,
+      download,
+    });
+    (f.workspace as unknown as Record<string, unknown>).exportAll = vi.fn(
+      async () => ({
+        ok: false,
+        code: "invalid",
+        message: "No projects to export.",
+      }),
+    );
+    await expect(f.store.getState().exportAll()).rejects.toThrow(
+      "No projects to export.",
+    );
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it("F-406: the Export all dialog kind is held in the store", () => {
+    const f = fixture(ready());
+    f.store.getState().showDialog({ kind: "export-all" });
+    expect(f.store.getState().dialog).toEqual({ kind: "export-all" });
+  });
+});
