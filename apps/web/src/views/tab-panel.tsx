@@ -9,6 +9,7 @@ import { ConfigPane } from "../config/config-pane";
 import { fileEditorOf } from "../files/file-kinds";
 import { filesStore } from "../files/files-store";
 import { MarkdownPane } from "../markdown/markdown-pane";
+import { ModuleSpecPane } from "../module-spec/module-spec-pane";
 import { useProblems } from "../problems/problems-store";
 import { useReadOnly } from "../read-only/read-only-store";
 import { workflowTabId } from "../shell/tab-strip";
@@ -103,7 +104,7 @@ export function TabPanel(): JSX.Element {
       data-view-mode={mode}
     >
       {(tab.kind === "file" && fileMode === null) ||
-      (tab.kind === "config" && readOnly) ? (
+      ((tab.kind === "config" || tab.kind === "moduleSpec") && readOnly) ? (
         <ReadOnlyFileNote />
       ) : (
         <PanelLayout
@@ -111,6 +112,11 @@ export function TabPanel(): JSX.Element {
           visual={
             tab.kind === "config" ? (
               <ConfigPane key={`form:${session}:${tab.path}`} path={tab.path} />
+            ) : tab.kind === "moduleSpec" ? (
+              <ModuleSpecPane
+                key={`spec:${session}:${tab.path}`}
+                path={tab.path}
+              />
             ) : tab.kind === "file" ? (
               <MarkdownPane
                 key={`preview:${session}:${tab.path}`}

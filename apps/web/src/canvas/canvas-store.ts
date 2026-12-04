@@ -56,7 +56,7 @@ import {
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { getEngine, onEngineChange } from "../engine/engine-client";
-import { fileEditorOf, openTargetOf } from "../files/file-kinds";
+import { fileEditorOf, isModuleSpec, openTargetOf } from "../files/file-kinds";
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
 import { liveOnlyReason, noComponentReason } from "../registry/registry-insert";
 import { registryStore } from "../registry/registry-store";
@@ -72,10 +72,10 @@ export interface Crumb {
 }
 
 export interface WorkflowTab {
-  /** `<path>#<workflow>`, the empty name for the entry workflow (the projection key prefix, ADR 0036); `file:<path>` for a file tab, `config:<path>` for a config tab (F-601). */
+  /** `<path>#<workflow>`, the empty name for the entry workflow (the projection key prefix, ADR 0036); `file:<path>` for a file tab, `config:<path>` for a config tab (F-601), `meta:<path>` for a meta.yml tab (F-604). */
   readonly id: string;
   /** A workflow's canvas tab, or a code-only tab of a file (F-309, UX-20). */
-  readonly kind: "workflow" | "file" | "config";
+  readonly kind: "workflow" | "file" | "config" | "moduleSpec";
   readonly path: string;
   /** Null for the entry workflow. */
   readonly workflow: string | null;
@@ -586,6 +586,29 @@ export function configTabFor(path: string): WorkflowTab {
     mode: "graph",
     readOnly: readOnlyReason(path),
   };
+}
+
+/** A meta.yml tab (F-604, UX-27): the form of a module's meta.yml, shown as Graph mode (the label says Form), with its code beside it in Split. */
+export function moduleSpecTabFor(path: string): WorkflowTab {
+  return {
+    id: `meta:${path}`,
+    kind: "moduleSpec",
+    path,
+    workflow: null,
+    label: fileLabel(path),
+    title: path,
+    mode: "graph",
+    readOnly: readOnlyReason(path),
+  };
+}
+
+/** The tab of a file that is not a workflow: a config, a meta.yml or a code-only file. */
+function fileLikeTabFor(path: string): WorkflowTab {
+  return languageOf(path) === "config"
+    ? configTabFor(path)
+    : isModuleSpec(path)
+      ? moduleSpecTabFor(path)
+      : fileTabFor(path);
 }
 
 /** Whether a tab has no canvas projection: a code-only file tab or a config tab. */
@@ -1776,7 +1799,11 @@ export function createCanvasStore(
           const to = movedPath(t.path, moves);
           if (to === t.path) return t;
           return {
-            ...(t.kind === "config" ? configTabFor(to) : fileTabFor(to)),
+            ...(t.kind === "config"
+              ? configTabFor(to)
+              : t.kind === "moduleSpec" || isModuleSpec(to)
+                ? moduleSpecTabFor(to)
+                : fileTabFor(to)),
             mode: t.mode,
           };
         };
@@ -1902,13 +1929,8 @@ export function createCanvasStore(
         const workflow = defaultWorkflowRef(
           summary.workflows.filter((w) => w.path === path),
         );
-        const language = languageOf(path);
         await openTab(
-          workflow !== null
-            ? tabFor(workflow)
-            : language === "config"
-              ? configTabFor(path)
-              : fileTabFor(path),
+          workflow !== null ? tabFor(workflow) : fileLikeTabFor(path),
         );
       },
 
@@ -1948,9 +1970,7 @@ export function createCanvasStore(
         }
         // the project may have been replaced while the file was read
         if (text === null || get().session !== session) return "missing";
-        await openTab(
-          languageOf(path) === "config" ? configTabFor(path) : fileTabFor(path),
-        );
+        await openTab(fileLikeTabFor(path));
         return "file";
       },
 

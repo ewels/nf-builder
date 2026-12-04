@@ -236,6 +236,13 @@ export {
   type ProjectModelOptions,
   type TextFile,
 } from "./model/project";
+export type {
+  ModuleSpecUpdatePreview,
+  ModuleSpecView,
+  ParsedSpec,
+  SpecParam,
+  SpecToolRow,
+} from "./module-spec/types";
 export { defaultWorkflowRef } from "./navigation";
 export { installedPackVersions } from "./packs";
 export { loadPalette } from "./palette";

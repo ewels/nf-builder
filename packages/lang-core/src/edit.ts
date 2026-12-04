@@ -552,6 +552,8 @@ export const EDIT_COMMAND_KINDS = [
   "updateStatement",
   "updateInclude",
   "migrateProcess",
+  "setModuleSpecField",
+  "updateModuleSpec",
   "insertRegistryModule",
   "makeLocalCopy",
 ] as const satisfies readonly EditCommand["kind"][];

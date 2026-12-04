@@ -579,6 +579,13 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
           path: `legacy_${c.name.toLowerCase()}.nf`,
           text: `process ${c.name} {\n    input:\n    val x\n    path reads\n\n    output:\n    path 'out.txt', emit: out\n\n    script:\n    """\n    echo \${x} > out.txt\n    """\n}\n`,
         };
+      // F-604: a meta.yml next to the process createProcess writes for the same name, for the meta.yml commands
+      if (c.snippet % 8 === 6)
+        return {
+          kind,
+          path: `modules/local/${c.name.toLowerCase()}/meta.yml`,
+          text: `name: ${c.name.toLowerCase()}\ndescription: A module\nkeywords:\n  - one\ninput:\n  - name: x\n    type: string\n    description: The first input\n`,
+        };
       if (c.snippet % 8 >= 4)
         return {
           kind,
@@ -811,6 +818,18 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
       if (edited === null || JSON.stringify(edited) === JSON.stringify(form))
         return null;
       return { kind, path: p.path, index: p.index, form: edited };
+    }
+    case "setModuleSpecField":
+    case "updateModuleSpec": {
+      // F-604: a meta.yml of the project (the fixed examples write one next to a new process)
+      const meta = pick(
+        paths.filter((p) => p.endsWith("/meta.yml") || p === "meta.yml"),
+        c.a,
+      );
+      if (!meta) return null;
+      return kind === "updateModuleSpec"
+        ? { kind, path: meta }
+        : { kind, path: meta, field: ["description"], value: `Edited ${c.b}` };
     }
     case "migrateProcess": {
       // F-322: a legacy process the migration rule accepts, every input typed String (Path for a path)
@@ -1251,6 +1270,12 @@ function checkAccepted(
       }
       break;
     }
+    case "setModuleSpecField":
+    case "updateModuleSpec": {
+      // F-604: only the meta.yml is patched
+      expect(patches.map((p) => p.path)).toEqual([command.path]);
+      break;
+    }
     case "migrateProcess": {
       // F-322: the process's file is patched, and the process is typed afterwards
       expect(patches.map((p) => p.path)).toContain(command.path);
@@ -1438,6 +1463,9 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
   makeLocalCopy: ["insertRegistryModule"],
   // F-322: real pipelines rarely meet the narrow migration rule, so a legacy module that does is written first
   migrateProcess: ["createFile"],
+  // F-604: a process in modules/local/<name>/main.nf and a meta.yml beside it
+  updateModuleSpec: ["createProcess", "createFile"],
+  setModuleSpecField: ["createFile"],
   // F-305: a workflow with a factory gives it a chain or a factory to edit
   updateStatement: ["addFactory"],
   // F-323: a function in a script, included by another, gives an include an entry that can take an alias

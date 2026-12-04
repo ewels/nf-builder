@@ -16,7 +16,7 @@ import { getEngine } from "../engine/engine-client";
 import { showModalOnce } from "../project/project-dialogs";
 import { popupStore, usePopup } from "./popup-store";
 
-const MigrateDiff = lazy(() => import("./migrate-diff"));
+const TextDiff = lazy(() => import("../code/text-diff"));
 
 /** A chunk that fails to load leaves the dialog usable: the types and Confirm still work. */
 class LoadBoundary extends Component<
@@ -135,10 +135,12 @@ export function MigrateDialog({
         ) : (
           <LoadBoundary>
             <Suspense fallback={<p className="muted">Loading the diff…</p>}>
-              <MigrateDiff
+              <TextDiff
                 name={name}
-                legacy={preview.legacy}
-                typed={preview.typed}
+                language="nextflow"
+                original={preview.legacy}
+                modified={preview.typed}
+                label={`Legacy and typed code of ${name}`}
               />
             </Suspense>
           </LoadBoundary>

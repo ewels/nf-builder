@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   editorLanguageOf,
   fileEditorOf,
+  isModuleSpec,
   LANGUAGE_NAMES,
   openTargetOf,
 } from "../src/files/file-kinds";
@@ -84,5 +85,21 @@ describe("F-605 file kinds", () => {
     });
     expect(openTargetOf("lib/samples.nf", workflows)).toEqual({ kind: "file" });
     expect(openTargetOf("README.md", workflows)).toEqual({ kind: "file" });
+  });
+});
+
+describe("F-604 module spec files", () => {
+  it("F-604: isModuleSpec matches the basename meta.yml only", () => {
+    expect(isModuleSpec("meta.yml")).toBe(true);
+    expect(isModuleSpec("modules/local/a/meta.yml")).toBe(true);
+    for (const no of [
+      "meta.yaml",
+      "Meta.yml",
+      "modules/meta.yml.bak",
+      "xmeta.yml",
+      "modules/meta.yml/main.nf",
+      "environment.yml",
+    ])
+      expect(isModuleSpec(no)).toBe(false);
   });
 });

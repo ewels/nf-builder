@@ -94,3 +94,8 @@ export function openTargetOf(
   const ref = inFile.find((w) => w.name === null) ?? inFile[0];
   return ref === undefined ? { kind: "file" } : { kind: "workflow", ref };
 }
+
+/** A module's meta.yml (F-604, FI-20): the basename is exactly `meta.yml`, wherever the file is. */
+export function isModuleSpec(path: string): boolean {
+  return path.slice(path.lastIndexOf("/") + 1) === "meta.yml";
+}

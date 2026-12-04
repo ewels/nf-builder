@@ -7,6 +7,8 @@ import type {
 } from "@nf-builder/lang-core";
 import type { RegistryFolder } from "../files/types";
 import type { ProjectModel } from "../model/project";
+import { siblingScript } from "../module-spec/sibling";
+import { moduleSpecDiagnostics } from "../module-spec/validate";
 import type { Projector } from "../projection/project";
 import { lintContext } from "./context";
 import { problemRange } from "./ranges";
@@ -96,6 +98,22 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
     }
     for (const d of file.diagnostics)
       out.push({ ...d, message: advise(d.code, d.message) });
+
+    // F-604 ADR-0059: a module's meta.yml, except in registry folders (read-only, FI-22)
+    if (
+      (path === "meta.yml" || path.endsWith("/meta.yml")) &&
+      !registry?.some((f) => path.startsWith(`${f.path}/`))
+    ) {
+      const sibling = model.file(siblingScript(path))?.source;
+      out.push(
+        ...moduleSpecDiagnostics(
+          path,
+          source.text,
+          sibling?.language === "nextflow" ? sibling : null,
+          catalogue.script,
+        ),
+      );
+    }
 
     let context: LintContext | null = null;
     try {

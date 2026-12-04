@@ -44,6 +44,10 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 36 | nf-lang lint | The "`x` is not defined" error is reported one column early (at `(` or `[`) for a bare `if` condition, a bare single index and a parenthesised map key, and at the `$` of a bare `$x` interpolation, and a bare `when:` expression on the label's line | F-324 | no |
 | 37 | nf-lang lint | An undefined name in a function parameter default, a closure parameter default or a `params` block default passes lint, but `nextflow run` fails with "No such variable" | F-324 | no |
 | 38 | nf-lang lint | A typed caller of a legacy process with a sole `emit:` output that reads the call itself (`out.view`) fails lint ("Unrecognized method `view` for type Record"), but `nextflow run` succeeds | F-322 | no |
+| 41 | Nextflow `module spec` | A bare `stdin` inside a `tuple(...)` input crashes `nextflow module spec` with a cast error; lint accepts the file | F-604 | no |
+| 42 | Nextflow `module spec` | A legacy tuple output loses its `emit:` name, and the keys of an nf-core output map are dropped; the v1 schema has nowhere to put either | F-604 | no |
+| 43 | Nextflow `module spec` | Old and new meta.yml entries are paired by position, so removing a middle input puts its description and type on the next one | F-604 | no |
+| 44 | Nextflow `module spec` | nf-core keys (`'*.html'`, `${task.process}`) are copied into `name`, and the file it writes then fails `nextflow module validate -schema <v1>` | F-604 | no |
 
 ## Details
 
@@ -762,3 +766,102 @@ workflow {
 - **What happens:** `nextflow lint .` (26.10.7) reports ``main.nf:10:16: Unrecognized method `view` for type Record { versions: ? }``, but `nextflow run main.nf -stub` succeeds and prints the file. Reading `legacy_out.versions` instead passes lint but fails at run time with "No such variable: versions" (bug 34). So a typed caller has no lint-clean way to read a legacy process's sole named output.
 - **Expected:** lint types the call of a legacy process with one output as that output's channel, as the run does.
 - **nf-builder:** oracle case `f322-sole-typed-caller` records the lint error (`expect: error`) and the successful run; Migrate to typed (ADR 0086) gives a lint-clean typed caller.
+
+### 41. `nextflow module spec` crashes on `stdin` inside a tuple input
+
+`modules/local/c/main.nf`:
+
+```nextflow
+process C {
+    input:
+    tuple val(a), stdin
+
+    output:
+    path "x"
+
+    script:
+    "true"
+}
+```
+
+- **What happens:** `nextflow module spec -dry-run -namespace local modules/local/c` (26.10.7) prints `ERROR ~ Cannot cast object 'org.codehaus.groovy.ast.expr.VariableExpression@...[variable: stdin]' with class 'org.codehaus.groovy.ast.expr.VariableExpression' to class 'org.codehaus.groovy.ast.expr.MethodCallExpression'`. `nextflow lint` accepts the file, and a `stdin` input outside a tuple works (it gives an unnamed `string` entry).
+- **Expected:** the component is an unnamed `string` entry, as for a top-level `stdin`.
+- **nf-builder:** Update from process (F-604, FI-21) reads the component as an unnamed `string`.
+
+### 42. `nextflow module spec` drops the `emit:` name of a tuple output
+
+`modules/local/t/main.nf`:
+
+```nextflow
+process T {
+    input:
+    val meta
+
+    output:
+    tuple val(meta), path("*.bam"), emit: bam
+
+    script:
+    "true"
+}
+```
+
+- **What happens:** `nextflow module spec -dry-run -namespace local modules/local/t` (26.10.7) writes the output as a list of two entries (`meta` and an unnamed `file`) with no name for the tuple. The same happens to the emit keys of an nf-core output map (`output: {html: [...]}`) read from an old meta.yml: they are dropped. The v1 schema has no field for them, although the registry API keys outputs by name. A non-tuple output keeps its `emit:` name.
+- **Expected:** the tuple's emit name is kept, or the schema gives it a place.
+- **nf-builder:** the same sections are written (the oracle check compares them, ADR 0093); the form labels such outputs by position.
+
+### 43. `nextflow module spec` pairs old and new entries by position
+
+`modules/local/p/main.nf` declares `val a` and `val c`; its old `meta.yml` is:
+
+```yaml
+name: local/p
+input:
+  - name: a
+    type: string
+    description: Description of a
+  - name: b
+    type: string
+    description: Description of b
+  - name: c
+    type: string
+    description: Description of c
+```
+
+- **What happens:** `nextflow module spec -dry-run -namespace local modules/local/p` (26.10.7) writes `c` with `description: Description of b` (and `b`'s type): the second old entry is paired with the second new one, though `c` has its own entry. A renamed input keeps its description by the same rule, which is the intent.
+- **Expected:** an entry is paired with the old entry of the same name first, and only then by position.
+- **nf-builder:** pairs by name first and by position only when that old entry's name is unused (`packages/engine/src/module-spec/merge.ts`); the oracle cases compare only renames and appends, where both agree.
+
+### 44. `nextflow module spec` copies nf-core keys into `name`, and its output fails `module validate`
+
+`modules/local/h/main.nf`:
+
+```nextflow
+process H {
+    input:
+    val meta
+
+    output:
+    tuple val(meta), path("*.html"), emit: html
+
+    script:
+    "true"
+}
+```
+
+`modules/local/h/meta.yml` (the nf-core form):
+
+```yaml
+name: local/h
+output:
+  html:
+    - - meta:
+          type: map
+          description: Sample
+      - "*.html":
+          type: file
+          description: The report
+```
+
+- **What happens:** `nextflow module spec -dry-run -namespace local modules/local/h` (26.10.7) writes the second component as `name: '*.html'`: an unnamed component takes the old key as its name. With a `version`, `license`, `description` and a README added, `nextflow module validate -schema <module/v1/schema.json> modules/local/h` fails with ``$.output[0][1].name: does not match the regex pattern ^[a-zA-Z_][a-zA-Z0-9_]*$``. The same happens to `${task.process}` and the `eval` command strings of the nf-core fastqc module.
+- **Expected:** the old key is not copied into `name` unless it is an identifier.
+- **nf-builder:** the same names are written (parity, so the oracle check stays exact; case `f506-local-copy` records it); no v1 schema check is run, since every nf-core meta.yml would fail it (ADR 0093).

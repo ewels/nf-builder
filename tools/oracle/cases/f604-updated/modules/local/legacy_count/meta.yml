@@ -4,35 +4,36 @@ name: local/legacy_count
 kind: Process
 description: Count the lines of a sample's reads
 keywords:
-  - count
-  - lines
+- count
+- lines
 authors:
-  - "@nf-builder"
+- '@nf-builder'
 tools:
-  - wc:
-      description: Print newline, word and byte counts for each file.
-      homepage: https://www.gnu.org/software/coreutils/
-      licence:
-        - GPL-3.0-or-later
+- wc:
+    description: Print newline, word and byte counts for each file.
+    homepage: https://www.gnu.org/software/coreutils/
+    licence:
+    - GPL-3.0-or-later
 input:
-  - - name: meta
-      type: map
-      description: Groovy Map containing sample information, e.g. [ id:'test' ]
-    - name: fastq
-      type: file
-      description: Reads to count
-      pattern: "*.txt"
-  - name: args
-    type: "TODO: Add type"
-    description: "TODO: Add description"
-output:
-  - - name: meta
-      type: map
-      description: Groovy Map containing sample information
-    - type: file
-      description: Line count
-      pattern: "*.count.txt"
-  - name: versions
+- - name: meta
+    type: map
+    description: Groovy Map containing sample information, e.g. [ id:'test' ]
+  - name: fastq
     type: file
-    description: Tool versions
-    pattern: versions.txt
+    description: Reads to count
+    pattern: '*.txt'
+- name: args
+  type: 'TODO: Add type'
+  description: 'TODO: Add description'
+output:
+- - name: meta
+    type: map
+    description: Groovy Map containing sample information
+  - type: file
+    description: Line count
+    pattern: '*.count.txt'
+- name: versions
+  type: file
+  description: Tool versions
+  pattern: versions.txt
+
