@@ -42,6 +42,7 @@ import { deleteNode } from "./commands/delete-node";
 import { deleteNodes } from "./commands/delete-nodes";
 import { insertOperator } from "./commands/insert-operator";
 import { insertRegistryModule } from "./commands/insert-registry-module";
+import { makeLocalCopy } from "./commands/make-local-copy";
 import { planMigration } from "./commands/migrate-process";
 import { moveFile } from "./commands/move-file";
 import { updateOutputs, updateParams } from "./commands/params-outputs";
@@ -159,6 +160,8 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return planMigration(state, command).patches;
     case "insertRegistryModule":
       return insertRegistryModule(state, command);
+    case "makeLocalCopy":
+      return makeLocalCopy(state, command);
     default:
       throw new EditRefusal(
         "invalid",
@@ -182,9 +185,11 @@ export function applyCommand(
     if (options.registryReadOnly !== false)
       registryGuard(state.model, patches, command);
     const result = patchResult(state.model, patches);
-    // vendored bundle files are text like a raw write: they are not held to AR-24 (F-504, ADR 0088)
+    // vendored bundle files are text like a raw write: they are not held to AR-24 (F-504, ADR 0088); a local copy
+    // holds the same text as before (F-506)
     const vendored =
-      command.kind === "insertRegistryModule"
+      command.kind === "insertRegistryModule" ||
+      command.kind === "makeLocalCopy"
         ? new Set(
             result.patches.flatMap((p) =>
               p.kind === "create" ? [p.path] : [],

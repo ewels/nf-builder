@@ -153,6 +153,7 @@ export {
   type FileText,
   type InsertOperator,
   type InsertRegistryModule,
+  type MakeLocalCopy,
   type MemoryUnitName,
   type MigrateProcess,
   type MoveFile,

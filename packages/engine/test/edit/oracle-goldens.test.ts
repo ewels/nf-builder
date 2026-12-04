@@ -633,6 +633,28 @@ workflow {
       }),
     ],
   },
+  // F-506 step 2: the inserted fastqc made a local copy; the include follows
+  "f504-insert-fastqc -> f506-local-copy": {
+    start: "f504-insert-fastqc",
+    expected: "f506-local-copy",
+    steps: [
+      (): EditCommand => ({
+        kind: "makeLocalCopy",
+        folder: "modules/nf-core/fastqc",
+      }),
+    ],
+  },
+  // F-506: a registry subworkflow copied with its nested requires, which keep resolving (ADR 0034)
+  "f504-insert-subworkflow -> f506-local-copy-subworkflow": {
+    start: "f504-insert-subworkflow",
+    expected: "f506-local-copy-subworkflow",
+    steps: [
+      (): EditCommand => ({
+        kind: "makeLocalCopy",
+        folder: "modules/nf-core/bam_applybqsr",
+      }),
+    ],
+  },
   // F-313 step 1: a module renamed and then moved from the Files view; the include follows
   "template-hello-world -> f313-move-module": {
     // without nextflow_schema.json: Biome formats the case's copy, so it could never match the template's bytes

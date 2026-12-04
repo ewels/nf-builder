@@ -1,5 +1,6 @@
 // Registry module status (F-506, UX-32, ADR 0091): what the details pane says about a registry folder. Pure: the page
 // looks up the latest release and the checksum a fresh install of it would have, the engine reads the folder.
+import type { ProjectTree } from "@nf-builder/lang-core";
 import type { RegistryFolder } from "../files/types";
 import type { ProjectModel } from "../model/project";
 import { folderChecksum, parseModuleInfo } from "./checksum";
@@ -116,4 +117,24 @@ export function registryStatus(
     upstream: upstreamUrl(info.module, version ?? undefined),
     snapshot,
   };
+}
+
+/**
+ * Where a local copy of a registry folder goes (F-506, FI-22, ADR 0091): the `<scope>` segment of
+ * `<base>/modules/<scope>/<rest>` or `subworkflows/<scope>/<rest>` becomes `local`. A name already taken in the tree gets
+ * a numbered last segment: `fastqc_2`.
+ */
+export function localCopyFolder(
+  folder: RegistryFolder,
+  tree: ProjectTree,
+): string {
+  const rest = folder.module.slice(folder.module.indexOf("/") + 1);
+  const parent = folder.path.slice(
+    0,
+    folder.path.length - folder.module.length,
+  );
+  const base = `${parent}local/${rest}`;
+  const taken = (path: string) => tree.isFile(path) || tree.isDirectory(path);
+  if (!taken(base)) return base;
+  for (let n = 2; ; n++) if (!taken(`${base}_${n}`)) return `${base}_${n}`;
 }

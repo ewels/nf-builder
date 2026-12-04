@@ -36,6 +36,7 @@ import { applyPatches } from "../../src/edit/patches";
 import { referenceEdits } from "../../src/edit/references";
 import { itemSpan } from "../../src/edit/splice";
 import { folderOf, isManagedPath } from "../../src/files/paths";
+import { registryFoldersOf } from "../../src/files/registry";
 import { declarationSource } from "../../src/form/declaration-text";
 import { migrationBlock, migrationInputs } from "../../src/form/migrate";
 import {
@@ -557,6 +558,15 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
         alias: taken.has(component) ? freshName(component, taken) : null,
         bundle: found ? null : bundle,
       };
+    }
+    case "makeLocalCopy": {
+      // F-506: a registry folder that isn't nested in another; none on trees without one
+      const folders = registryFoldersOf(state.model);
+      const top = folders.filter(
+        (f) => !folders.some((o) => o !== f && f.path.startsWith(`${o.path}/`)),
+      );
+      const folder = pick(top, c.a);
+      return folder ? { kind, folder: folder.path } : null;
     }
     case "createFile": {
       // the fixed examples (snippet 4 and up; random draws stop at 3) also write a typed script with an entry workflow,
@@ -1423,6 +1433,8 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
   createFunction: ["createFile"],
   updateParams: ["createFile"],
   updateOutputs: ["createFile"],
+  // F-506: a registry folder to copy
+  makeLocalCopy: ["insertRegistryModule"],
   // F-322: real pipelines rarely meet the narrow migration rule, so a legacy module that does is written first
   migrateProcess: ["createFile"],
   // F-305: a workflow with a factory gives it a chain or a factory to edit

@@ -183,8 +183,8 @@ export function checkResult(
 
 /**
  * Registry module folders are read-only (FI-22, F-506, ADR 0091): refuses a command with a patch inside one of the
- * model's registry folders. Exempt are `makeLocalCopy`, which moves the folder out, and a `deleteFile` of a whole
- * registry folder or of a folder holding one. Undo and redo apply stored patches and don't come here.
+ * model's registry folders. Exempt are the deletions of a `makeLocalCopy`'s own folder, which it moves out, and a
+ * `deleteFile` of a whole registry folder or of a folder holding one. Undo and redo apply stored patches and don't come here.
  */
 export function registryGuard(
   model: ProjectModel,
@@ -193,6 +193,8 @@ export function registryGuard(
 ): void {
   const registry = registryFoldersOf(model);
   if (registry.length === 0) return;
+  // the copy's own files are deleted from the folder; other registry folders stay protected
+  const exempt = command.kind === "makeLocalCopy" ? `${command.folder}/` : null;
   if (
     command.kind === "deleteFile" &&
     registry.some(
@@ -201,6 +203,12 @@ export function registryGuard(
   )
     return;
   for (const patch of patches) {
+    if (
+      exempt !== null &&
+      patch.kind === "delete" &&
+      patch.path.startsWith(exempt)
+    )
+      continue;
     const folder = registry.find((f) => patch.path.startsWith(`${f.path}/`));
     if (folder)
       throw new EditRefusal(
