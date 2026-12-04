@@ -114,3 +114,14 @@ describe("F-601 view mode labels", () => {
     expect(label("schema", "graph")).toBe("Form");
   });
 });
+
+describe("F-604 meta.yml modes", () => {
+  it("F-604 UX-27: meta.yml tabs offer Form, Split, Code", () => {
+    const modes = modesFor("moduleSpec", "modules/local/a/meta.yml");
+    expect(modes.map((m) => [m.mode, m.label, m.key])).toEqual([
+      ["graph", "Form", "g"],
+      ["split", "Split", "s"],
+      ["code", "Code", "c"],
+    ]);
+  });
+});

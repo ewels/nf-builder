@@ -293,6 +293,8 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     report: () => engine.report(),
     configView: (path) => engine.configView(path),
     schemaView: (path) => engine.schemaView(path),
+    moduleSpecView: (path) => engine.moduleSpecView(path),
+    moduleSpecUpdatePreview: (path) => engine.moduleSpecUpdatePreview(path),
     configSchema: (version) => engine.configSchema(version),
     plugins: () => engine.plugins(),
     setPluginScopes: (scopes) => engine.setPluginScopes(scopes),

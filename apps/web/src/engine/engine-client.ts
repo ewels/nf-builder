@@ -55,6 +55,9 @@ export function connectEngine(
     report: () => race(remote.report()),
     configView: (path) => race(remote.configView(path)),
     schemaView: (path) => race(remote.schemaView(path)),
+    moduleSpecView: (path) => race(remote.moduleSpecView(path)),
+    moduleSpecUpdatePreview: (path) =>
+      race(remote.moduleSpecUpdatePreview(path)),
     configSchema: (version) => race(remote.configSchema(version)),
     plugins: () => race(remote.plugins()),
     setPluginScopes: (scopes) => race(remote.setPluginScopes(scopes)),

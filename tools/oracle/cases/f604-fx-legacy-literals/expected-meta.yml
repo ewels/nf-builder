@@ -1,0 +1,81 @@
+$schema: https://raw.githubusercontent.com/nextflow-io/schemas/refs/heads/main/module/v1/schema.json
+name: local/s
+kind: Process
+input:
+  - type: "TODO: Add type"
+    description: "TODO: Add description"
+  - type: "TODO: Add type"
+    description: "TODO: Add description"
+  - type: string
+    description: "TODO: Add description"
+  - type: "TODO: Add type"
+    description: "TODO: Add description"
+  - - name: a
+      type: "TODO: Add type"
+      description: "TODO: Add description"
+    - type: string
+      description: "TODO: Add description"
+    - name: c
+      type: file
+      description: "TODO: Add description"
+    - name: meta
+      type: map
+      description: "TODO: Add description"
+  - - type: file
+      description: "TODO: Add description"
+    - name: m2
+      type: "TODO: Add type"
+      description: "TODO: Add description"
+output:
+  - type: "TODO: Add type"
+    description: "TODO: Add description"
+  - type: "TODO: Add type"
+    description: "TODO: Add description"
+  - type: map
+    description: "TODO: Add description"
+  - type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: y
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: meta
+    type: map
+    description: "TODO: Add description"
+  - type: file
+    description: "TODO: Add description"
+  - name: y
+    type: file
+    description: "TODO: Add description"
+  - name: y
+    type: file
+    description: "TODO: Add description"
+  - type: file
+    description: "TODO: Add description"
+  - - name: meta
+      type: map
+      description: "TODO: Add description"
+    - name: y
+      type: "TODO: Add type"
+      description: "TODO: Add description"
+  - name: meta
+    type: map
+    description: "TODO: Add description"
+topics:
+  - - name: meta
+      type: map
+      description: "TODO: Add description"
+    - type: file
+      description: "TODO: Add description"
+  - name: meta
+    type: map
+    description: "TODO: Add description"
+  - name: meta
+    type: map
+    description: "TODO: Add description"
+  - name: y
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - type: string
+    description: "TODO: Add description"

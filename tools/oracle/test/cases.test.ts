@@ -174,4 +174,47 @@ describe("F-203 manifest keys", () => {
       expect(c?.run?.expect).toBe("ok");
     }
   });
+
+  it("F-604: moduleSpec keys are validated", () => {
+    const root = tmp();
+    const dir = join(root, "cases");
+    mkdirSync(join(dir, "a", "mod"), { recursive: true });
+    writeFileSync(join(dir, "a", "main.nf"), "");
+    writeFileSync(join(dir, "a", "mod", "meta.yml"), "");
+    const file = join(dir, "cases.yaml");
+    const head = "about: a\n    spec: [F-604]\n    sources: [u]\n";
+    const entry = (spec: string): string =>
+      `cases:\n  - id: a\n    ${head}    moduleSpec: ${spec}\n`;
+    writeFileSync(
+      file,
+      entry("{ module: mod, namespace: local, expected: mod/meta.yml }"),
+    );
+    expect(loadManifest(file, root).cases[0]?.moduleSpec).toEqual({
+      module: "mod",
+      namespace: "local",
+      expected: join(dir, "a", "mod", "meta.yml"),
+      known: [],
+    });
+    writeFileSync(
+      file,
+      entry(
+        "{ module: mod, namespace: local, expected: mod/meta.yml, known: [input] }",
+      ),
+    );
+    expect(loadManifest(file, root).cases[0]?.moduleSpec?.known).toEqual([
+      "input",
+    ]);
+    writeFileSync(
+      file,
+      entry(
+        "{ module: gone, namespace: 'a b', expected: nope.yml, known: [inputs], colour: red }",
+      ),
+    );
+    const message = problemsOf(file, root);
+    expect(message).toContain("moduleSpec.module");
+    expect(message).toContain("moduleSpec.namespace");
+    expect(message).toContain("moduleSpec.expected");
+    expect(message).toContain("moduleSpec.known");
+    expect(message).toContain('unknown key "moduleSpec.colour"');
+  });
 });

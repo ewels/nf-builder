@@ -2,7 +2,8 @@
 // parse problem in a status line. The editor is a lazy chunk, so Configure-only use loads no Monaco (QA-01).
 import type { DraftLints, ParseProblem } from "@nf-builder/engine";
 import type { JSX } from "react";
-import { Component, lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { LoadBoundary } from "../code/load-boundary";
 import { getEngine } from "../engine/engine-client";
 import type { WholeFile } from "./declaration-editor";
 import { currentHoverHint } from "./hover-hint";
@@ -24,24 +25,6 @@ export interface CodeTabProps {
   readonly onToggleWhole: () => void;
   readonly onChange: (text: string) => void;
   readonly onFormat: () => void;
-}
-
-/** A chunk that fails to load leaves the tab usable: Configure keeps working. */
-class LoadBoundary extends Component<
-  { readonly children: JSX.Element },
-  { readonly failed: boolean }
-> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    return this.state.failed ? (
-      <p className="muted">The code editor couldn't load.</p>
-    ) : (
-      this.props.children
-    );
-  }
 }
 
 /** The one line for the lints: a call Apply would break first, then a refusal Apply would give, else the draft's first error or warning (F-321, UX-43). */
@@ -101,7 +84,7 @@ export function CodeTab(props: CodeTabProps): JSX.Element {
         </span>
       </div>
       <div className="code-tab-body">
-        <LoadBoundary>
+        <LoadBoundary message="The code editor couldn't load.">
           <Suspense fallback={<p className="muted">Loading editor…</p>}>
             <DeclarationEditor
               path={path}

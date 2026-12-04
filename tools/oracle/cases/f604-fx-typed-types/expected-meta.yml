@@ -1,0 +1,192 @@
+$schema: https://raw.githubusercontent.com/nextflow-io/schemas/refs/heads/main/module/v1/schema.json
+name: local/t
+kind: Process
+input:
+  - name: a
+    type: file
+    description: "TODO: Add description"
+  - name: b
+    type: file
+    description: "TODO: Add description"
+  - name: c
+    type: file
+    description: "TODO: Add description"
+  - name: d
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: e
+    type: list
+    description: "TODO: Add description"
+  - name: f
+    type: list
+    description: "TODO: Add description"
+  - name: g
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: h
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: j
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: k
+    type: float
+    description: "TODO: Add description"
+  - name: l
+    type: integer
+    description: "TODO: Add description"
+  - name: m
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: n
+    type: channel
+    description: "TODO: Add description"
+  - name: o
+    type: value
+    description: "TODO: Add description"
+  - name: p
+    type: map
+    description: "TODO: Add description"
+  - name: s
+    type: string
+    description: "TODO: Add description"
+  - name: u
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: v
+    type: list
+    description: "TODO: Add description"
+  - name: w
+    type: file
+    description: "TODO: Add description"
+  - name: x
+    type: record
+    description: "TODO: Add description"
+  - name: y
+    type: record
+    description: "TODO: Add description"
+  - name: aa
+    type: file
+    description: "TODO: Add description"
+  - name: ab
+    type: list
+    description: "TODO: Add description"
+  - name: ac
+    type: boolean
+    description: "TODO: Add description"
+  - - name: t1
+      type: file
+      description: "TODO: Add description"
+    - name: t2
+      type: string
+      description: "TODO: Add description"
+    - name: t3
+      type: file
+      description: "TODO: Add description"
+  - - name: r1
+      type: file
+      description: "TODO: Add description"
+    - name: r2
+      type: integer
+      description: "TODO: Add description"
+output:
+  - name: o1
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: o2
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: o3
+    type: boolean
+    description: "TODO: Add description"
+  - name: o4
+    type: string
+    description: "TODO: Add description"
+  - name: o5
+    type: string
+    description: "TODO: Add description"
+  - name: o6
+    type: list
+    description: "TODO: Add description"
+  - name: o7
+    type: map
+    description: "TODO: Add description"
+  - name: o8
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: o9
+    type: file
+    description: "TODO: Add description"
+  - name: o10
+    type: file
+    description: "TODO: Add description"
+  - name: o11
+    type: string
+    description: "TODO: Add description"
+  - name: o12
+    type: string
+    description: "TODO: Add description"
+  - name: o13
+    type: string
+    description: "TODO: Add description"
+  - name: o14
+    type: file
+    description: "TODO: Add description"
+  - name: o15
+    type: file
+    description: "TODO: Add description"
+  - name: o16
+    type: integer
+    description: "TODO: Add description"
+  - name: o17
+    type: record
+    description: "TODO: Add description"
+  - name: o18
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: o19
+    type: file
+    description: "TODO: Add description"
+  - name: o20
+    type: file
+    description: "TODO: Add description"
+  - name: o21
+    type: string
+    description: "TODO: Add description"
+  - name: o22
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: o23
+    type: record
+    description: "TODO: Add description"
+  - name: o24
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: o25
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+  - name: o26
+    type: integer
+    description: "TODO: Add description"
+  - name: o27
+    type: record
+    description: "TODO: Add description"
+  - name: o28
+    type: "TODO: Add type"
+    description: "TODO: Add description"
+topics:
+  - type: string
+    description: "TODO: Add description"
+  - type: string
+    description: "TODO: Add description"
+  - name: a
+    type: file
+    description: "TODO: Add description"
+  - - name: a
+      type: file
+      description: "TODO: Add description"
+    - type: "TODO: Add type"
+      description: "TODO: Add description"
+  - - name: p
+      type: file
+      description: "TODO: Add description"

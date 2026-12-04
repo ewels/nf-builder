@@ -1,5 +1,6 @@
 // The engine service (F-113): one open project, a revision counter, a projector snapshot per revision and a serial
 // call queue. Pure and DOM-free, so it runs in a worker or in Node; every result is plain data.
+
 import type {
   Catalogue,
   CommandResult,
@@ -101,6 +102,11 @@ import {
 import { inRange } from "../layout/sidecar";
 import type { ConfigIncludeModel } from "../model/file-model";
 import type { ModelEvent, ProjectModel } from "../model/project";
+import type {
+  ModuleSpecUpdatePreview,
+  ModuleSpecView,
+} from "../module-spec/types";
+import { moduleSpecUpdatePreview, moduleSpecView } from "../module-spec/view";
 import { calleeWorkflow, callPath, defaultWorkflowRef } from "../navigation";
 import { installedPacks } from "../packs";
 import { loadPalette } from "../palette";
@@ -1169,6 +1175,30 @@ export function createEngineService(
             typed: plan.typed,
             files: plan.files,
           };
+        } catch (error) {
+          if (error instanceof EditRefusal)
+            return refusal(error.code, error.message);
+          throw error;
+        }
+      }),
+
+    moduleSpecView: (path) =>
+      guarded(
+        (open): { revision: number; view: ModuleSpecView } | EngineRefusal => {
+          try {
+            return { revision, view: moduleSpecView(open.state, path) };
+          } catch (error) {
+            if (error instanceof EditRefusal)
+              return refusal(error.code, error.message);
+            throw error;
+          }
+        },
+      ),
+
+    moduleSpecUpdatePreview: (path) =>
+      guarded((open): ModuleSpecUpdatePreview | EngineRefusal => {
+        try {
+          return moduleSpecUpdatePreview(open.state, path, revision);
         } catch (error) {
           if (error instanceof EditRefusal)
             return refusal(error.code, error.message);

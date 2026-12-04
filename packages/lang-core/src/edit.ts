@@ -478,6 +478,31 @@ export interface InsertOperator {
   readonly operator: string;
 }
 
+/** A position in a parsed meta.yml: mapping keys and sequence indexes from the root. */
+export type SpecPointer = readonly (string | number)[];
+/** A JSON value, what a meta.yml field holds. */
+export type SpecJson =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly SpecJson[]
+  | { readonly [key: string]: SpecJson };
+
+/** Set (or with `value` undefined, remove) one form-editable field of a module's meta.yml (FI-20). */
+export interface SetModuleSpecField {
+  readonly kind: "setModuleSpecField";
+  readonly path: string;
+  readonly field: SpecPointer;
+  readonly value: SpecJson | undefined;
+}
+
+/** Regenerate `input`, `output` and `topics` of a meta.yml from the sibling main.nf, leaving every other byte (FI-21). */
+export interface UpdateModuleSpec {
+  readonly kind: "updateModuleSpec";
+  readonly path: string;
+}
+
 export type EditCommand =
   | CreateProcess
   | AddCall
@@ -515,6 +540,8 @@ export type EditCommand =
   | UpdateStatement
   | UpdateInclude
   | MigrateProcess
+  | SetModuleSpecField
+  | UpdateModuleSpec
   | InsertRegistryModule
   | MakeLocalCopy
   | UpdateRegistryModule;
@@ -556,6 +583,8 @@ export const EDIT_COMMAND_KINDS = [
   "updateStatement",
   "updateInclude",
   "migrateProcess",
+  "setModuleSpecField",
+  "updateModuleSpec",
   "insertRegistryModule",
   "makeLocalCopy",
   "updateRegistryModule",

@@ -1,4 +1,11 @@
-import { chmodSync, cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import type { Manifest, OracleCase, Outcome } from "./cases.ts";
 import {
@@ -7,6 +14,7 @@ import {
   evaluateLint,
   evaluateRun,
 } from "./check.ts";
+import { evaluateModuleSpec } from "./module-spec.ts";
 import { type Exec, type ExecResult, parseVersion } from "./nextflow.ts";
 import type { NextflowPin } from "./pin.ts";
 
@@ -78,14 +86,14 @@ function writeToolShims(runsDir: string, id: string, tools: string[]): string {
   return dir;
 }
 
-/** In a fresh copy of the case: lint, then run. Writes lint.log and run.log. */
+/** In a fresh copy of the case: lint, run, then the module spec check. Writes lint.log, run.log and module-spec.log. */
 export function runCase(c: OracleCase, options: RunOptions): CheckResult[] {
   const { exec, runsDir, log = () => {} } = options;
   const dir = join(runsDir, c.id);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(runsDir, { recursive: true });
   cpSync(c.dir, dir, { recursive: true });
-  const { lint, run } = c;
+  const { lint, run, moduleSpec } = c;
   const results: CheckResult[] = [];
   if (lint) {
     log(`${c.id}: nextflow ${LINT_COMMAND.join(" ")}`);
@@ -109,6 +117,23 @@ export function runCase(c: OracleCase, options: RunOptions): CheckResult[] {
         run.expect,
         (r) => evaluateRun(run, r),
         shims || undefined,
+      ),
+    );
+  }
+  if (moduleSpec) {
+    const command = [
+      "module",
+      "spec",
+      "-dry-run",
+      "-namespace",
+      moduleSpec.namespace,
+      moduleSpec.module,
+    ];
+    log(`${c.id}: nextflow ${command.join(" ")}`);
+    const expected = readFileSync(moduleSpec.expected, "utf8");
+    results.push(
+      runCheck(exec, dir, c.id, "module-spec", command, "ok", (r) =>
+        evaluateModuleSpec(moduleSpec, expected, r),
       ),
     );
   }

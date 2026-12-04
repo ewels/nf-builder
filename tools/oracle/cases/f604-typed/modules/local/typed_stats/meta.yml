@@ -1,0 +1,20 @@
+name: local/typed_stats
+kind: Process
+description: Count the lines of a sample's reads
+keywords:
+  - count
+input:
+  - - name: meta
+      type: map
+      description: Sample information
+    - name: fastq
+      type: file
+      description: Reads to count
+  - name: extras
+    type: file
+    description: Further files
+output:
+  - name: counts
+    type: file
+    description: Line count
+    pattern: counts.txt
