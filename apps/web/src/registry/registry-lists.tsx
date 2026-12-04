@@ -5,11 +5,15 @@ import {
   type RegistryModule,
   shortName,
 } from "@nf-builder/sources";
-import { type JSX, useState } from "react";
+import { type JSX, useId, useState } from "react";
 import { GlyphIcon, PALETTE_GLYPHS } from "../glyphs";
 import { writePaletteDrag } from "../palette/palette-drag";
 import { REGISTRY_PAGE, useLazyWindow, windowOf } from "./lazy-window";
-import { registryItemKey } from "./registry-insert";
+import {
+  liveOnlyReason,
+  noComponentReason,
+  registryItemKey,
+} from "./registry-insert";
 
 const count = (n: number) => n.toLocaleString("en-GB");
 
@@ -37,6 +41,7 @@ export function RegistryModuleRow({
   readonly onInsert: (name: string) => void;
   readonly loadPorts: PortsLoader;
 }): JSX.Element {
+  const id = useId();
   const [ports, setPorts] = useState<string | null>(null);
   const [asked, setAsked] = useState(false);
   const read = () => {
@@ -50,6 +55,7 @@ export function RegistryModuleRow({
   return (
     <RegistryModuleRowView
       module={module}
+      descriptionId={id}
       ports={ports}
       onRead={read}
       onInsert={onInsert}
@@ -60,11 +66,14 @@ export function RegistryModuleRow({
 /** The presentational row: `ports` is the summary text once read, else null. */
 export function RegistryModuleRowView({
   module,
+  descriptionId,
   ports,
   onRead,
   onInsert,
 }: {
   readonly module: RegistryModule;
+  /** The id of the hidden description: from `useId`, so rows can't collide. */
+  readonly descriptionId: string;
   readonly ports: string | null;
   readonly onRead: () => void;
   readonly onInsert: (name: string) => void;
@@ -73,11 +82,10 @@ export function RegistryModuleRowView({
   const marks = moduleMarks(module);
   const blocked =
     module.version === null
-      ? `${name} is only in the live registry; it can be inserted after the next snapshot.`
+      ? liveOnlyReason(name)
       : module.component === null
-        ? `The registry doesn't say which name ${name} defines.`
+        ? noComponentReason(name)
         : null;
-  const describedBy = `registry-module-${name.replace(/[^A-Za-z0-9_-]/g, "-")}-summary`;
   return (
     <li
       className="registry-item"
@@ -89,7 +97,7 @@ export function RegistryModuleRowView({
         className="registry-item-button"
         draggable={blocked === null}
         aria-disabled={blocked === null ? undefined : "true"}
-        aria-describedby={describedBy}
+        aria-describedby={descriptionId}
         onFocus={onRead}
         onPointerEnter={onRead}
         onClick={() => {
@@ -111,7 +119,7 @@ export function RegistryModuleRowView({
           <span className="registry-badge-typed">typed</span>
         ) : null}
       </button>
-      <span id={describedBy} className="visually-hidden">
+      <span id={descriptionId} className="visually-hidden">
         {[module.description, blocked, ports].filter(Boolean).join(" ")}
       </span>
     </li>

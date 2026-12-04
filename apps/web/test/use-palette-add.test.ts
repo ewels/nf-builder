@@ -91,7 +91,7 @@ describe("F-504 registry keys", () => {
       path: "modules/nf-core/fastqc/main.nf",
       node: null,
       summary:
-        "Inserted nf-core/fastqc as FASTQC as FASTQC_2 in the entry workflow. The folder modules/nf-core/fastqc was already in the project, so it was reused.",
+        "Inserted nf-core/fastqc as FASTQC_2 in the entry workflow. The folder modules/nf-core/fastqc was already in the project, so it was reused.",
       open: null,
     });
     canvasStore.setState({ activeTab: "main.nf#", insertFromRegistry: insert });

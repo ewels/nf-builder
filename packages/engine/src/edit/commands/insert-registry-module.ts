@@ -1,7 +1,8 @@
-import type {
-  BundleFiles,
-  InsertRegistryModule,
-  TextPatch,
+import {
+  type BundleFiles,
+  type InsertRegistryModule,
+  MODULE_NAME_PATTERN,
+  type TextPatch,
 } from "@nf-builder/lang-core";
 import { createSourceFile } from "../../source/source-file";
 import type { EditState } from "../apply";
@@ -115,7 +116,6 @@ function compareBytes(a: Uint8Array, b: Uint8Array): number {
 
 /** Creates for one bundle at `folder` and, nested, for every bundle it requires. */
 function bundlePatches(
-  state: EditState,
   bundle: BundleFiles,
   folder: string,
   out: Map<string, string>,
@@ -138,13 +138,6 @@ function bundlePatches(
       "invalid",
       `${here} has no main.nf and meta.yml, so Nextflow wouldn't find it. Nothing was changed.`,
     );
-  const prefix = `${folder}/`;
-  if (state.model.paths().some((p) => p.startsWith(prefix)))
-    throw new EditRefusal(
-      "invalid",
-      `${folder} exists but isn't a complete registry module. Nothing was changed.`,
-      folder,
-    );
   for (const f of kept) {
     const path = `${folder}/${f.path}`;
     if (out.has(path))
@@ -155,8 +148,14 @@ function bundlePatches(
       );
     out.set(path, (f as { text: string }).text);
   }
-  for (const r of bundle.requires)
-    bundlePatches(state, r, `${folder}/modules/${r.name}`, out, folders);
+  for (const r of bundle.requires) {
+    if (!MODULE_NAME_PATTERN.test(r.name))
+      throw new EditRefusal(
+        "invalid",
+        `${here} requires "${r.name}", which isn't a registry module name. Nothing was changed.`,
+      );
+    bundlePatches(r, `${folder}/modules/${r.name}`, out, folders);
+  }
   folders.push(folder);
 }
 
@@ -191,6 +190,12 @@ export function insertRegistryModule(
         folder,
       );
   } else {
+    if (incomplete !== null)
+      throw new EditRefusal(
+        "invalid",
+        `${incomplete} exists but isn't a complete registry module. Nothing was changed.`,
+        folder,
+      );
     if (found)
       throw new EditRefusal(
         "invalid",
@@ -203,7 +208,7 @@ export function insertRegistryModule(
         `The bundle is for ${bundle.name}, not ${module}. Nothing was changed.`,
       );
     const folders: string[] = [];
-    bundlePatches(state, bundle, folder, creates, folders);
+    bundlePatches(bundle, folder, creates, folders);
     // each folder records where it came from, nested folders first: a folder's checksum covers the ones under it
     for (const f of folders)
       creates.set(`${f}/${MODULE_INFO}`, moduleInfo(f, creates));

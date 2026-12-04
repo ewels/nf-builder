@@ -13,6 +13,18 @@ export const FIXTURE_VERSIONS: Record<string, string> = {
   "nf-core/samtools/merge": "0.0.0-df69bf6",
 };
 
+const rawOf = (name: string): SnapshotModuleBundle =>
+  JSON.parse(
+    readFileSync(
+      new URL(`${name}/${FIXTURE_VERSIONS[name]}.json`, root),
+      "utf8",
+    ),
+  ) as SnapshotModuleBundle;
+
+/** The name the fixture bundle's main.nf defines, as the index gives it. */
+export const componentOf = (name: string): string =>
+  rawOf(name).component as string;
+
 /** The fixture snapshot's bundle for `name`, as the page would pass it with the pinned requires resolved. */
 export function bundleOf(name: string): BundleFiles {
   const version = FIXTURE_VERSIONS[name] as string;

@@ -125,7 +125,7 @@ test("F-504 step 2 IO-32: dropping it again reuses the bundle; one Undo removes 
   await dropModule(page);
   await expect(node(page, FASTQC_2)).toBeVisible();
   await expect(addStatus(page)).toContainText(
-    "Inserted nf-core/fastqc as FASTQC as FASTQC_2 in the entry workflow.",
+    "Inserted nf-core/fastqc as FASTQC_2 in the entry workflow.",
   );
   await expect(addStatus(page)).toContainText("reused");
   const second = await projectFiles(page);
@@ -177,7 +177,7 @@ test("F-504 QA-11: Enter on a focused module row inserts at the viewport centre"
   await expectBoxContains(await nodeBox(page, FASTQC), await paneCentre(page));
 });
 
-test("F-504 F-703: below 1024 px the palette is gone, so nothing can be inserted and the project is unchanged", async ({
+test("F-504 F-703 UX-04: hiding the palette below 1024 px leaves the project unchanged (the refusal itself is the store unit test)", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");

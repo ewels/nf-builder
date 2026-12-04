@@ -3448,11 +3448,11 @@ describe("F-504 insertFromRegistry", () => {
     for (const [over, text] of [
       [
         { version: null },
-        "it is only in the live registry; it can be inserted after the next snapshot.",
+        "nf-core/fastqc is only in the live registry; it can be inserted after the next snapshot.",
       ],
       [
         { component: null },
-        "the registry doesn't say which name nf-core/fastqc defines.",
+        "The registry doesn't say which name nf-core/fastqc defines.",
       ],
     ] as const) {
       const h = inserting({ module: over });

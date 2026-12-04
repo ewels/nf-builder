@@ -49,15 +49,8 @@ import { processForm } from "../../src/form/read-process";
 import { createProjector } from "../../src/projection/project";
 import { diffNodes } from "../../src/source/equivalent";
 import { createSourceFile } from "../../src/source/source-file";
-import { bundleOf, FIXTURE_VERSIONS } from "./registry-bundles";
+import { bundleOf, componentOf, FIXTURE_VERSIONS } from "./registry-bundles";
 import { structure } from "./structure";
-
-const COMPONENTS: Record<string, string> = {
-  "nf-core/fastqc": "FASTQC",
-  "nf-core/bam_applybqsr": "BAM_APPLYBQSR",
-  "nf-core/gatk4/applybqsr": "GATK4_APPLYBQSR",
-  "nf-core/samtools/merge": "SAMTOOLS_MERGE",
-};
 
 export interface Choice {
   kind: number;
@@ -553,7 +546,7 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
       const module = pick(Object.keys(FIXTURE_VERSIONS), c.b);
       if (!caller || !module) return null;
       const bundle = bundleOf(module);
-      const component = COMPONENTS[module] as string;
+      const component = componentOf(module);
       const taken = new Set(state.model.file(caller)?.scope.keys() ?? []);
       const { found } = registryFolderOf(state, caller, module);
       return {
@@ -561,7 +554,7 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
         caller,
         module,
         component,
-        alias: taken.has(component) ? freshName(`${component}_2`, taken) : null,
+        alias: taken.has(component) ? freshName(component, taken) : null,
         bundle: found ? null : bundle,
       };
     }

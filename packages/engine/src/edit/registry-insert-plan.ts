@@ -65,8 +65,6 @@ export function planRegistryInsert(
     target,
     callee,
   });
-  const shown = (name: string) =>
-    name === component ? name : `${component} as ${name}`;
   const result = (
     name: string,
     include: "new" | "existing",
@@ -92,7 +90,7 @@ export function planRegistryInsert(
       commands,
       node: { key: callKey(name) },
       open: null,
-      summary: `Inserted ${module} as ${shown(name)} in ${where}.${reused}`,
+      summary: `Inserted ${module} as ${name} in ${where}.${reused}`,
       folder,
       present: found,
       needsBundle: include === "new" && !found,

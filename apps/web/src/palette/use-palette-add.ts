@@ -12,7 +12,7 @@ import { flashPlugin } from "../canvas/plugin-strip";
 import { activeViewport } from "../canvas/viewport";
 import { filesStore } from "../files/files-store";
 import { pluginStore } from "../registry/plugin-store";
-import { insertMessage, registryNameOf } from "../registry/registry-insert";
+import { registryNameOf } from "../registry/registry-insert";
 import { REGISTRY_PLUGIN_KEY } from "../registry/registry-lists";
 import { registryStore } from "../registry/registry-store";
 import { toast } from "../ui/toast-store";
@@ -84,7 +84,10 @@ export async function insertRegistryModule(
   });
   if (outcome.ok && outcome.path !== null)
     filesStore.getState().reveal(outcome.path);
-  say(insertMessage(outcome), outcome.ok ? "success" : "error");
+  say(
+    outcome.ok ? outcome.summary : outcome.message,
+    outcome.ok ? "success" : "error",
+  );
 }
 
 /** Inserts the operator `item` into the edge `edge` of the active tab, the chain it makes centred at `at`, and says what happened (F-308). */

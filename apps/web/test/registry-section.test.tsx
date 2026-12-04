@@ -434,6 +434,7 @@ describe("F-504 registry module rows", () => {
   ) =>
     RegistryModuleRowView({
       module,
+      descriptionId: "row-desc",
       ports,
       onRead: () => void reads.push("read"),
       onInsert: (name) => void inserted.push(name),

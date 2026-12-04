@@ -58,6 +58,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { getEngine, onEngineChange } from "../engine/engine-client";
 import { fileEditorOf, openTargetOf } from "../files/file-kinds";
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
+import { liveOnlyReason, noComponentReason } from "../registry/registry-insert";
 import { registryStore } from "../registry/registry-store";
 import { toast } from "../ui/toast-store";
 import { modesFor, type ViewMode } from "../views/view-mode";
@@ -1197,11 +1198,6 @@ export function createCanvasStore(
     }
 
     /**
-     * Applies `commands` one after another under one history group with `label`, as one undo step. A refused
-     * part undoes the parts before it (`discard`, so the step isn't left to redo) and its refusal is returned; else the
-     * last part's outcome. Runs inside a task of the queue.
-     */
-    /**
      * Applies an add plan's `commands` as one undo group with the new node placed at `at` before it is first drawn, then
      * selects it (F-301, F-314, F-504, ADR 0060). A refused group is undone (AR-23).
      */
@@ -1283,6 +1279,11 @@ export function createCanvasStore(
       };
     }
 
+    /**
+     * Applies `commands` one after another under one history group with `label`, as one undo step. A refused
+     * part undoes the parts before it (`discard`, so the step isn't left to redo) and its refusal is returned; else the
+     * last part's outcome. Runs inside a task of the queue.
+     */
     async function applyGroup(
       session: number | undefined,
       group: string,
@@ -2328,14 +2329,9 @@ export function createCanvasStore(
             }
             if (listed === undefined)
               return nothing("it isn't in the registry index.");
-            if (listed.version === null)
-              return nothing(
-                "it is only in the live registry; it can be inserted after the next snapshot.",
-              );
+            if (listed.version === null) return nothing(liveOnlyReason(module));
             if (listed.component === null)
-              return nothing(
-                `the registry doesn't say which name ${module} defines.`,
-              );
+              return nothing(noComponentReason(module));
             const { version, component } = listed;
             const plan = await engine()
               .registryInsertPlan({ module, component, target })

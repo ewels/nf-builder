@@ -184,6 +184,20 @@ describe("insertRegistryModule", () => {
     expect(now[`${FOLDER}/.module-info`]).toContain(FASTQC_CHECKSUM);
   });
 
+  it("F-504 IO-32: a required bundle named like a path (../x) is refused and nothing changes", async () => {
+    const state = await stateFor(template("hello-world"));
+    const before = texts(state);
+    const base = bundleOf("nf-core/fastqc");
+    const evil: BundleFiles = {
+      ...base,
+      requires: [{ ...base, name: "../x" }],
+    };
+    expect(refused(state, insert({ bundle: evil })).message).toContain(
+      "isn't a registry module name",
+    );
+    expect(texts(state)).toEqual(before);
+  });
+
   it("F-504 open point 3: a bundle with a base64 file is refused with the F-407 message", async () => {
     const state = await stateFor(template("hello-world"));
     const base = bundleOf("nf-core/fastqc");
