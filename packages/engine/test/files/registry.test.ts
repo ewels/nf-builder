@@ -3,6 +3,7 @@ import { pack } from "@nf-builder/lang-2610";
 import { describe, expect, it } from "vitest";
 import { projectTreeOf } from "../../src/files/paths";
 import { registryFolders } from "../../src/files/registry";
+import { registryModuleOf } from "../../src/problems/sections";
 import { readTree } from "../model/read-tree";
 
 const cases = new URL("../../../../tools/oracle/cases/", import.meta.url)
@@ -37,7 +38,7 @@ describe("F-210 registry folders", () => {
     ]);
   });
 
-  it("F-210 UX-16: modules/local/ folders, folders missing main.nf or meta.yml, references the pack rejects, modules/b and subworkflows/ folders are not registry folders", () => {
+  it("F-210 UX-16: modules/local/ folders, folders missing main.nf or meta.yml, references the pack rejects, modules/b folders are not registry folders", () => {
     expect(
       of([
         "modules/local/a/main.nf",
@@ -48,11 +49,50 @@ describe("F-210 registry folders", () => {
         "modules/Bad_Scope/x/meta.yml",
         "modules/b/main.nf",
         "modules/b/meta.yml",
-        "subworkflows/nf-core/s/main.nf",
-        "subworkflows/nf-core/s/meta.yml",
         "meta.yml",
       ]),
     ).toEqual([]);
+  });
+
+  it("F-504 F-405 ADR-0063: subworkflows/nf-core/<name>/ with main.nf and meta.yml is a registry folder; subworkflows/local/ and a folder without main.nf or meta.yml are not; registryModuleOf picks the innermost", () => {
+    const folders = of([
+      "subworkflows/nf-core/bam_sort/main.nf",
+      "subworkflows/nf-core/bam_sort/meta.yml",
+      "subworkflows/nf-core/bam_sort/tests/main.nf.test",
+      "subworkflows/nf-core/deep/name/main.nf",
+      "subworkflows/nf-core/deep/name/meta.yml",
+      "subworkflows/local/mine/main.nf",
+      "subworkflows/local/mine/meta.yml",
+      "subworkflows/nf-core/nometa/main.nf",
+      "subworkflows/nf-core/nomain/meta.yml",
+      "subworkflows/meta.yml",
+      "modules/nf-core/fastqc/main.nf",
+      "modules/nf-core/fastqc/meta.yml",
+    ]);
+    expect(folders).toEqual([
+      { path: "modules/nf-core/fastqc", module: "nf-core/fastqc" },
+      {
+        path: "subworkflows/nf-core/bam_sort",
+        module: "nf-core/bam_sort",
+      },
+      { path: "subworkflows/nf-core/deep/name", module: "nf-core/deep/name" },
+    ]);
+    expect(
+      registryModuleOf("subworkflows/nf-core/bam_sort/main.nf", folders),
+    ).toBe("nf-core/bam_sort");
+    expect(
+      registryModuleOf("subworkflows/local/mine/main.nf", folders),
+    ).toBeNull();
+  });
+
+  it("F-504 ADR-0034: an inserted registry subworkflow and its nested requires are registry folders under modules/", () => {
+    expect(of(pathsOf("f504-insert-subworkflow")).map((f) => f.module)).toEqual(
+      [
+        "nf-core/bam_applybqsr",
+        "nf-core/gatk4/applybqsr",
+        "nf-core/samtools/merge",
+      ],
+    );
   });
 
   it("F-210 UX-16: the f205-canvas fixture has exactly one registry folder, modules/nf-core/wordcount", () => {
