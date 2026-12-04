@@ -18,6 +18,7 @@ import type {
   WorkflowRef,
   WorkflowTarget,
 } from "@nf-builder/lang-core";
+import { README_PATH } from "@nf-builder/lang-core";
 import {
   buildFragment,
   type NodeFragment,
@@ -49,6 +50,7 @@ import {
   patchResult,
   patchSequence,
 } from "../edit/apply";
+import { docsPublishingPlan } from "../edit/commands/add-docs-publishing";
 import { planMigration } from "../edit/commands/migrate-process";
 import { connectionTargets } from "../edit/connection-targets";
 import { freshDefinitionName } from "../edit/fresh-name";
@@ -127,7 +129,7 @@ import {
 import { type ProjectReport, projectReport } from "../report/report";
 import { schemaView } from "../schema/view";
 import { createSourceFile } from "../source/source-file";
-import { templateList } from "../templates";
+import { docsPublishingFor, templateList } from "../templates";
 import type {
   ApplyOptions,
   ApplyOutcome,
@@ -138,6 +140,7 @@ import type {
   DeclarationCodeResult,
   DeclarationFormResult,
   DiagnosticsResult,
+  DocsPublishingPreview,
   DraftDiagnosticsResult,
   EngineApi,
   EngineRefusal,
@@ -173,7 +176,8 @@ interface Open {
   /** Which open this is: the clipboard remembers it to tell the project it came from (F-310). */
   readonly id: number;
   readonly version: string;
-  readonly state: EditState;
+  /** Replaced (sharing the model) when the pack's docs-publishing data is loaded for `addDocsPublishing` (F-606). */
+  state: EditState;
   readonly lints: PackLints;
   /** The pack's catalogue with the declared plugins' config scopes merged in (F-505); the pack's own until some are set. */
   catalogue: Catalogue;
@@ -513,6 +517,15 @@ export function createEngineService(
       ...(hints.moves?.length ? { moves: hints.moves } : {}),
     };
   };
+
+  /** Loads the pack's docs-publishing data into the open project's state, once (F-606). */
+  const loadDocsPublishing = (): Promise<void> =>
+    serial(async () => {
+      const open = current;
+      if (!open || open.state.docsPublishing !== undefined) return;
+      const docs = await docsPublishingFor(open.version);
+      open.state = { ...open.state, docsPublishing: docs };
+    });
 
   /**
    * Runs a call that needs the open project; any exception becomes an `internal` refusal. A call marks the point where
@@ -979,12 +992,32 @@ export function createEngineService(
         return changed(open, files, [...touched].sort(), before, {});
       }),
 
-    apply: (command, given, applyOptions) =>
-      guarded((open, startedChanging): ApplyOutcome => {
+    apply: async (command, given, applyOptions) => {
+      if (command.kind === "addDocsPublishing") await loadDocsPublishing();
+      return guarded((open, startedChanging): ApplyOutcome => {
         const old = stale(given);
         if (old) return old;
         return run(open, command, startedChanging, applyOptions);
-      }),
+      });
+    },
+
+    docsPublishingPreview: async () => {
+      await loadDocsPublishing();
+      return serial((): DocsPublishingPreview | EngineRefusal => {
+        const docs = current?.state.docsPublishing;
+        if (!current || docs === undefined)
+          return refusal("no-project", "No project is open.");
+        const plan = docsPublishingPlan(current.state, docs);
+        return {
+          revision,
+          creates: plan.creates.map((f) => f.path),
+          readme:
+            plan.readme !== null ||
+            plan.creates.some((f) => f.path === README_PATH),
+          kept: plan.kept,
+        };
+      });
+    },
 
     applyFix: (fix, given, applyOptions) =>
       guarded((open, startedChanging): ApplyOutcome => {

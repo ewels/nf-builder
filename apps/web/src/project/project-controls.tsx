@@ -7,6 +7,7 @@ import { BackupReportDialog } from "../import/backup-summary";
 import { ImportReportDialog } from "../import/import-report-dialog";
 import { useGithubImport } from "../import/use-github-import";
 import { useReadOnly } from "../read-only/read-only-store";
+import { AddDocsDialog } from "./add-docs-dialog";
 import { ExportAllDialog } from "./export-all-dialog";
 import { ExportDialog } from "./export-dialog";
 import { focusTarget } from "./focus-target";
@@ -36,6 +37,7 @@ export function ProjectControls(): JSX.Element {
   const remove = useProjects((s) => s.remove);
   const exportProject = useProjects((s) => s.exportProject);
   const exportAll = useProjects((s) => s.exportAll);
+  const addDocsPublishing = useProjects((s) => s.addDocsPublishing);
   const showDialog = useProjects((s) => s.showDialog);
   const newRoute = useProjects((s) => s.newRoute);
   const setNewRoute = useProjects((s) => s.setNewRoute);
@@ -65,6 +67,7 @@ export function ProjectControls(): JSX.Element {
         onRename={() => showDialog({ kind: "rename" })}
         onDelete={() => showDialog({ kind: "delete" })}
         onExportAll={() => showDialog({ kind: "export-all" })}
+        onAddDocs={() => showDialog({ kind: "add-docs" })}
       />
       {!readOnly && dialog?.kind === "new" ? (
         <NewProjectDialog
@@ -106,6 +109,17 @@ export function ProjectControls(): JSX.Element {
             return listed.files.map((f) => f.path);
           }}
           onExport={exportProject}
+          onClose={closeDialog}
+        />
+      ) : null}
+      {!readOnly && dialog?.kind === "add-docs" && current ? (
+        <AddDocsDialog
+          preview={async () => {
+            const result = await getEngine().docsPublishingPreview();
+            if ("ok" in result) throw new Error(result.message);
+            return result;
+          }}
+          onAdd={addDocsPublishing}
           onClose={closeDialog}
         />
       ) : null}

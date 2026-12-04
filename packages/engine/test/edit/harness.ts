@@ -47,11 +47,13 @@ import {
 import { formAt } from "../../src/form/read-form";
 import { legacyProcessForm } from "../../src/form/read-legacy";
 import { processForm } from "../../src/form/read-process";
+import { installedPackVersions } from "../../src/packs";
 import { outermostRegistryFolder } from "../../src/problems/sections";
 import { createProjector } from "../../src/projection/project";
 import { formOf, readSchema } from "../../src/schema/document";
 import { diffNodes } from "../../src/source/equivalent";
 import { createSourceFile } from "../../src/source/source-file";
+import { docsPublishingFor } from "../../src/templates";
 import { bundleOf, componentOf, FIXTURE_VERSIONS } from "./registry-bundles";
 import { structure } from "./structure";
 
@@ -308,6 +310,9 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
             ],
           };
     }
+    case "addDocsPublishing":
+      // F-606: refused once set up, so only the first draw per tree is accepted
+      return { kind };
     case "updateSchema": {
       // the schema as it is (none yet: an empty form), then one new top-level param
       const file = state.model.file("nextflow_schema.json")?.source;
@@ -1402,6 +1407,15 @@ export function reset(state: EditState, base: ReadonlyMap<string, string>) {
     if (state.model.file(p)?.source.text !== text) state.model.setFile(p, text);
 }
 
+/** The service loads the pack's docs-publishing data before `addDocsPublishing`; the harness does the same (F-606). */
+const DOCS_PUBLISHING = await docsPublishingFor(
+  installedPackVersions()[0] as string,
+);
+export const withDocs = (state: EditState, command: EditCommand): EditState =>
+  command.kind === "addDocsPublishing"
+    ? { ...state, docsPublishing: DOCS_PUBLISHING }
+    : state;
+
 /** One random sequence; throws (through `expect`) on a violated invariant. Leaves the model changed: call `reset`. */
 export function runSequence(
   state: EditState,
@@ -1417,7 +1431,7 @@ export function runSequence(
       continue;
     }
     const before = snapshot(state);
-    const result = applyCommand(state, command);
+    const result = applyCommand(withDocs(state, command), command);
     if (!result.ok) {
       // (a) AR-24: refused means a message and no change
       expect(

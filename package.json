@@ -30,6 +30,7 @@
     "gen:grammar": "node scripts/gen-grammar.ts",
     "gen:catalogue": "node tools/spec-extract/src/cli.ts",
     "gen:palette": "node scripts/gen-palette.ts",
+    "docs:workflow": "node scripts/docs-workflow.ts",
     "gen:templates": "node scripts/gen-templates.ts",
     "gen:schema-validator": "node scripts/gen-schema-validator.ts",
     "corpus:lint": "node tools/corpus/src/lint-cli.ts",

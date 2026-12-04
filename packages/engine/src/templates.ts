@@ -1,7 +1,9 @@
-import type {
-  LanguagePack,
-  TemplateInfo,
-  TemplateSet,
+import {
+  type DocsPublishing,
+  type LanguagePack,
+  type TemplateInfo,
+  type TemplateSet,
+  withDocsPublishing,
 } from "@nf-builder/lang-core";
 import type { TextFile } from "./model/project";
 import { perPack } from "./packs";
@@ -39,11 +41,20 @@ export async function templateList(
 /** A template id that means "the pack's blank template", so a caller needn't know its id (F-203, ADR 0047). */
 export const BLANK_TEMPLATE = "@blank";
 
-/** One template's files, sorted by path. `BLANK_TEMPLATE` is the pack's blank template. Rejects for an unknown id, naming the id and the version. */
+/** The pack's docs-publishing files and README section (F-606, ADR 0095). */
+export async function docsPublishingFor(
+  version: string,
+  packs?: readonly LanguagePack[],
+): Promise<DocsPublishing> {
+  return (await loadTemplateSet(version, packs)).docsPublishing;
+}
+
+/** One template's files, sorted by path. `BLANK_TEMPLATE` is the pack's blank template. With `publishDocs` the docs files are added and the README section appended (F-606). Rejects for an unknown id, naming the id and the version. */
 export async function templateFiles(
   version: string,
   id: string,
   packs?: readonly LanguagePack[],
+  options: { publishDocs?: boolean } = {},
 ): Promise<readonly TextFile[]> {
   const set = await loadTemplateSet(version, packs);
   const found =
@@ -53,5 +64,8 @@ export async function templateFiles(
   if (!found) {
     throw new Error(`No template "${id}" for Nextflow ${version}`);
   }
-  return found.files.map(({ path, text }) => ({ path, text }));
+  const files = found.files.map(({ path, text }) => ({ path, text }));
+  return options.publishDocs === true
+    ? withDocsPublishing(files, set.docsPublishing)
+    : files;
 }

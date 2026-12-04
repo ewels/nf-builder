@@ -50,6 +50,7 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 42 | Nextflow `module spec` | A legacy tuple output loses its `emit:` name, and the keys of an nf-core output map are dropped; the v1 schema has nowhere to put either | F-604 | no |
 | 43 | Nextflow `module spec` | Old and new meta.yml entries are paired by position, so removing a middle input puts its description and type on the next one | F-604 | no |
 | 44 | Nextflow `module spec` | nf-core keys (`'*.html'`, `${task.process}`) are copied into `name`, and the file it writes then fails `nextflow module validate -schema <v1>` | F-604 | no |
+| 48 | nf-docs | A record input component typed `Path?` and a `Bag<Path>` input are left out of the process inputs | F-606 | no |
 
 ## Details
 
@@ -904,3 +905,60 @@ output:
 - **What happens:** `nextflow module spec -dry-run -namespace local modules/local/h` (26.10.7) writes the second component as `name: '*.html'`: an unnamed component takes the old key as its name. With a `version`, `license`, `description` and a README added, `nextflow module validate -schema <module/v1/schema.json> modules/local/h` fails with ``$.output[0][1].name: does not match the regex pattern ^[a-zA-Z_][a-zA-Z0-9_]*$``. The same happens to `${task.process}` and the `eval` command strings of the nf-core fastqc module.
 - **Expected:** the old key is not copied into `name` unless it is an identifier.
 - **nf-builder:** the same names are written (parity, so the oracle check stays exact; case `f506-local-copy` records it); no v1 schema check is run, since every nf-core meta.yml would fail it (ADR 0093).
+
+### 48. nf-docs leaves `Path?` record components and `Bag<Path>` inputs out of a process's inputs
+
+Reproduced with nf-docs 0.4.0 and the pinned language server (`languageServer` in `upstream.json`, SHA-256 checked). `main.nf`, which passes `nextflow lint` on 26.10.7:
+
+```nextflow
+nextflow.enable.types = true
+
+/**
+ * One.
+ *
+ * @param id The id.
+ * @param a The first file.
+ * @param b The optional file.
+ */
+process ONE {
+    input:
+    record(
+        id: String,
+        a: Path,
+        b: Path?
+    )
+
+    output:
+    stdout()
+
+    script:
+    'echo x'
+}
+
+/**
+ * Two.
+ *
+ * @param reports All the files.
+ */
+process TWO {
+    input:
+    reports: Bag<Path>
+
+    output:
+    stdout()
+
+    script:
+    'echo x'
+}
+
+workflow {
+    ONE(record(id: 'a', a: file('a'), b: null))
+    TWO(channel.of(file('a')).collect())
+}
+```
+
+In a git repository holding it: `nf-docs generate . --format json -o out.json --language-server language-server-all.jar --no-cache`, then read each process's `inputs`.
+
+- **What happens:** `ONE` lists `id` (`val`) and `a` (`path`) only; `b` is missing. `TWO` has no inputs. The `@param` text for `b` and `reports` is not shown anywhere.
+- **Expected:** every input is listed with its type and description.
+- **nf-builder:** the samplesheet-multiqc template uses both shapes (`FASTQC` `fastq_2`, `MULTIQC` `reports`); its oracle case records them as `docs.known` (ADR 0095). The published site of a project built from it lacks those two inputs until nf-docs is fixed.

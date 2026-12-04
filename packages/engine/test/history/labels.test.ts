@@ -207,6 +207,7 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     },
     "Add param new_param",
   ],
+  addDocsPublishing: [{ kind: "addDocsPublishing" }, "Add docs publishing"],
   updateSchema: [
     {
       kind: "updateSchema",

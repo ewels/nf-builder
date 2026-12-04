@@ -2,6 +2,7 @@
 // patches, their inverse and the new text of each changed file; `commit` writes a result into the model.
 import type {
   CommandResult,
+  DocsPublishing,
   EditCommand,
   FileText,
   PaletteDefinition,
@@ -19,6 +20,7 @@ import {
 import { installedPacks } from "../packs";
 import { loadParser } from "../source/parser";
 import { addCall } from "./commands/add-call";
+import { addDocsPublishing } from "./commands/add-docs-publishing";
 import { addFactory } from "./commands/add-factory";
 import { addInclude } from "./commands/add-include";
 import { addStatements } from "./commands/add-statements";
@@ -67,6 +69,8 @@ export interface EditState {
   readonly catalogue: ScriptCatalogue;
   readonly scaffold: Scaffold;
   readonly palette: PaletteDefinition;
+  /** The pack's docs-publishing data, loaded by the service before `addDocsPublishing` is applied (F-606). */
+  readonly docsPublishing?: DocsPublishing;
 }
 
 /** Opens the project with the installed pack for `version`; `trace` is passed to `openProject` (F-113). */
@@ -174,6 +178,8 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return updateModuleSpec(state, command);
     case "updateRegistryModule":
       return updateRegistryModule(state, command);
+    case "addDocsPublishing":
+      return addDocsPublishing(state, command);
     default:
       throw new EditRefusal(
         "invalid",

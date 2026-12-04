@@ -628,7 +628,7 @@ workflow OTHER {
         languageVersion: version,
         files: [],
         template: t.id,
-        publishDocs: true,
+        publishDocs: false,
       });
       expect(meta.languageVersion).toBe(version);
       const stored = await (await s.reader()).readProject(meta.id);
@@ -1454,5 +1454,47 @@ describe("F-407 blocked upgrade", () => {
     const status = await watching;
     expect(status.storage).toBe("ready");
     expect(status.storageError).toBeNull();
+  });
+
+  it("F-606 FI-40 FI-43: createProject with publishDocs writes the docs files; without it none; an import with publishDocs is refused", async () => {
+    const s = setup();
+    await s.watching;
+    const docs = [
+      ".github/workflows/docs.yml",
+      "docs/output.md",
+      "docs/usage.md",
+    ];
+    const on = await s.workspace.createProject({
+      name: "On",
+      languageVersion: version,
+      files: [],
+      template: "hello-world",
+      publishDocs: true,
+    });
+    await s.workspace.openProject(on.id);
+    for (const path of docs)
+      expect(await s.workspace.readFile(path), path).not.toBeNull();
+    expect(await s.workspace.readFile("README.md")).toContain(
+      "Settings → Pages",
+    );
+    const off = await s.workspace.createProject({
+      name: "Off",
+      languageVersion: version,
+      files: [],
+      template: "hello-world",
+      publishDocs: false,
+    });
+    await s.workspace.openProject(off.id);
+    for (const path of docs)
+      expect(await s.workspace.readFile(path), path).toBeNull();
+    await expect(
+      s.workspace.createProject({
+        name: "Imp",
+        languageVersion: version,
+        files: [],
+        publishDocs: true,
+        import: { id: "x", ignore: "" },
+      }),
+    ).rejects.toThrow("Publish docs can't be combined with an import.");
   });
 });

@@ -108,7 +108,7 @@ export interface NewProject {
   readonly files: readonly ProjectFile[];
   /** A template id from the pack, or the engine's `BLANK_TEMPLATE` (F-203): the project starts with that template's files, so `files` must be empty. */
   readonly template?: string;
-  /** The Publish docs to GitHub Pages choice (UX-60). Carried with the request; it has no effect until F-606. */
+  /** The Publish docs to GitHub Pages choice (UX-60). With a template (or the blank start) the project also gets docs/usage.md, docs/output.md and .github/workflows/docs.yml (F-606); true with an import is refused. */
   readonly publishDocs?: boolean;
   /** A staged zip import (F-403): the worker copies its selected files, so `files` must be empty and there is no `template`. */
   readonly import?: ImportChoice;
