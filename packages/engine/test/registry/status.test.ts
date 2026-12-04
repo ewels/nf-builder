@@ -4,6 +4,7 @@ import { registryFolders } from "../../src/files/registry";
 import { installedPackVersions } from "../../src/packs";
 import { installChecksum } from "../../src/registry/checksum";
 import {
+  canUpdate,
   type RegistryModuleInfo,
   registryModuleInfo,
   registryStatus,
@@ -166,3 +167,42 @@ function installedFiles(
     text,
   }));
 }
+
+describe("registryStatus update block (F-507)", () => {
+  it("F-507 UX-32: modified + newer latest gives an update, an updateBlock saying Modified locally, and canUpdate false", () => {
+    const s = registryStatus(info({ current: "zzz" }), latest, "bbb");
+    expect(s.update).toBe("0.0.0-new");
+    expect(s.updateBlock).toContain("Modified locally");
+    expect(canUpdate(s)).toBe(false);
+  });
+
+  it("F-507: untracked and not the latest gives an updateBlock about the missing .module-info", () => {
+    const s = registryStatus(
+      info({ recorded: null, current: "zzz" }),
+      latest,
+      "bbb",
+    );
+    expect(s.update).toBeNull();
+    expect(s.updateBlock).toContain(".module-info");
+    expect(canUpdate(s)).toBe(false);
+  });
+
+  it("F-507: tracked, unmodified, older gives canUpdate true and no updateBlock", () => {
+    const s = registryStatus(info(), latest, "bbb");
+    expect(s.updateBlock).toBeNull();
+    expect(canUpdate(s)).toBe(true);
+  });
+
+  it("F-507: at the latest, or nested, or with no known latest: no update and no updateBlock", () => {
+    for (const s of [
+      registryStatus(info(), latest, "aaa"),
+      registryStatus(info({ nestedIn: "modules/nf-core/x" }), latest, "bbb"),
+      registryStatus(info({ current: "zzz" }), latest, "aaa"),
+      registryStatus(info(), "unavailable", null),
+      registryStatus(info({ recorded: null }), null, null),
+    ]) {
+      expect(s.updateBlock).toBeNull();
+      expect(canUpdate(s)).toBe(false);
+    }
+  });
+});

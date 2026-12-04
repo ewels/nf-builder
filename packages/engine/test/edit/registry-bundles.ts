@@ -42,3 +42,22 @@ export function bundleOf(name: string): BundleFiles {
 /** The text of one file of a fixture bundle. */
 export const fixtureText = (name: string, path: string): string =>
   (bundleOf(name).files.find((f) => f.path === path) as { text: string }).text;
+
+const olderRoot = new URL("./fixtures/registry-older/", import.meta.url);
+
+/**
+ * An older release of a fixture module (F-507), as the page would pass it. nf-core/fastqc 0.0.0-ce17375 is the real
+ * release before 0.0.0-6d1763b, from the registry's tarball (sha256 563ee31e...): it differs from 6d1763b only in
+ * main.nf's three-line licence header and meta.yml's version line.
+ */
+export function olderBundleOf(name: string): BundleFiles {
+  const version = OLDER_VERSIONS[name] as string;
+  const raw = JSON.parse(
+    readFileSync(new URL(`${name}/${version}.json`, olderRoot), "utf8"),
+  ) as SnapshotModuleBundle;
+  return { name, version, files: raw.files, requires: [] };
+}
+
+export const OLDER_VERSIONS: Record<string, string> = {
+  "nf-core/fastqc": "0.0.0-ce17375",
+};

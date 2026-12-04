@@ -175,6 +175,16 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
     bundle: null,
   },
   makeLocalCopy: { kind: "makeLocalCopy", folder: "modules/nf-core/fastqc" },
+  updateRegistryModule: {
+    kind: "updateRegistryModule",
+    folder: "modules/nf-core/fastqc",
+    bundle: {
+      name: "nf-core/fastqc",
+      version: "0.0.0-x",
+      files: [],
+      requires: [],
+    },
+  },
 };
 
 describe("F-111 applyCommand", () => {

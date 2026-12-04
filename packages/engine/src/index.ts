@@ -294,13 +294,14 @@ export {
   type ProjectorOptions,
 } from "./projection/project";
 export { formatFlowType, formatType } from "./projection/types";
-export { installChecksum } from "./registry/checksum";
+export { installChecksum, installFilesAt } from "./registry/checksum";
 export type {
   RegistryModuleInfo,
   RegistryStatus,
   SnapshotState,
 } from "./registry/status";
 export {
+  canUpdate,
   localCopyFolder,
   registryStatus,
   upstreamUrl,

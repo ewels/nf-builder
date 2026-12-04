@@ -36,6 +36,8 @@ export interface RegistryStatus {
   readonly update: string | null;
   /** The folder has a `.module-info`. */
   readonly tracked: boolean;
+  /** Why Update isn't offered although the folder isn't known to be the latest release (F-507), else null. */
+  readonly updateBlock: string | null;
   /** The registry folder this one is nested in, when it is a required module of another: it can't be copied alone. */
   readonly nestedIn: string | null;
   /** Why Make local copy is unavailable, else null. */
@@ -43,6 +45,10 @@ export interface RegistryStatus {
   readonly upstream: string;
   readonly snapshot: SnapshotState;
 }
+
+/** Update is offered: a newer release is known and the folder is tracked, unmodified and top-level (F-507). */
+export const canUpdate = (s: RegistryStatus): boolean =>
+  s.update !== null && s.updateBlock === null;
 
 const segments = (name: string): string =>
   name.split("/").map(encodeURIComponent).join("/");
@@ -111,17 +117,26 @@ export function registryStatus(
     expected !== null &&
     (tracked ? info.recorded === expected : info.current === expected);
   const version = known ? newest : null;
+  const update =
+    newest !== null && tracked && !known && info.nestedIn === null
+      ? newest
+      : null;
+  const modified = tracked && info.current !== info.recorded;
+  const updateBlock =
+    update !== null && modified
+      ? "Modified locally: Update would discard the changes. Make a local copy to keep them."
+      : newest !== null && !tracked && !known && info.nestedIn === null
+        ? "No .module-info, so local changes can't be ruled out: Update isn't offered."
+        : null;
   return {
     module: info.module,
     path: info.path,
     version,
     latest: newest,
-    modified: tracked && info.current !== info.recorded,
+    modified,
     // a required module is updated with the module that requires it
-    update:
-      newest !== null && tracked && !known && info.nestedIn === null
-        ? newest
-        : null,
+    update,
+    updateBlock,
     tracked,
     nestedIn: info.nestedIn,
     copyBlock: info.copyBlock,

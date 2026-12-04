@@ -10,6 +10,7 @@ const status = (over: Partial<RegistryStatus> = {}): RegistryStatus => ({
   latest: "0.0.0-6d1763b",
   modified: false,
   update: null,
+  updateBlock: null,
   tracked: true,
   nestedIn: null,
   copyBlock: null,
