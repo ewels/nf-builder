@@ -27,6 +27,7 @@ import {
 import * as fc from "fast-check";
 import { expect } from "vitest";
 import { applyCommand, commit, type EditState } from "../../src/edit/apply";
+import { registryFolderOf } from "../../src/edit/commands/insert-registry-module";
 import { outputRows, paramRows } from "../../src/edit/commands/params-outputs";
 import { plugins } from "../../src/edit/config/locate";
 import { definitionStyles, problemKeys } from "../../src/edit/guards";
@@ -48,7 +49,15 @@ import { processForm } from "../../src/form/read-process";
 import { createProjector } from "../../src/projection/project";
 import { diffNodes } from "../../src/source/equivalent";
 import { createSourceFile } from "../../src/source/source-file";
+import { bundleOf, FIXTURE_VERSIONS } from "./registry-bundles";
 import { structure } from "./structure";
+
+const COMPONENTS: Record<string, string> = {
+  "nf-core/fastqc": "FASTQC",
+  "nf-core/bam_applybqsr": "BAM_APPLYBQSR",
+  "nf-core/gatk4/applybqsr": "GATK4_APPLYBQSR",
+  "nf-core/samtools/merge": "SAMTOOLS_MERGE",
+};
 
 export interface Choice {
   kind: number;
@@ -535,6 +544,25 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
         name: d.name,
         alias: taken.has(d.name) ? freshName(`${d.name}_2`, taken) : null,
         source: relativeSource(caller, d.path),
+      };
+    }
+    case "insertRegistryModule": {
+      // F-504: a fixture module from the registry snapshot into a script, under a fresh alias when the name is bound;
+      // a folder the project already has is reused (no bundle)
+      const caller = pick(scripts, c.a);
+      const module = pick(Object.keys(FIXTURE_VERSIONS), c.b);
+      if (!caller || !module) return null;
+      const bundle = bundleOf(module);
+      const component = COMPONENTS[module] as string;
+      const taken = new Set(state.model.file(caller)?.scope.keys() ?? []);
+      const { found } = registryFolderOf(state, caller, module);
+      return {
+        kind,
+        caller,
+        module,
+        component,
+        alias: taken.has(component) ? freshName(`${component}_2`, taken) : null,
+        bundle: found ? null : bundle,
       };
     }
     case "createFile": {
@@ -1148,8 +1176,14 @@ function checkAccepted(
     case "createAgent":
     case "createRecord":
     case "createFunction":
+    case "insertRegistryModule":
     case "addInclude": {
       const at = "caller" in command ? command.caller : command.path;
+      // F-504: besides the caller's include, only creates
+      if (command.kind === "insertRegistryModule")
+        for (const p of patches)
+          if (p.path !== at)
+            expect(p.kind, `${label}: ${p.path}`).toBe("create");
       const patch = patches.find((p) => p.path === at);
       const before = state.model.file(at)?.source as ScriptSourceFile;
       const boundaries = new Set<number>([0, before.text.length]);

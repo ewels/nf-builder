@@ -166,6 +166,14 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
     name: "P",
     types: [],
   },
+  insertRegistryModule: {
+    kind: "insertRegistryModule",
+    caller: "main.nf",
+    module: "nf-core/fastqc",
+    component: "FASTQC",
+    alias: null,
+    bundle: null,
+  },
 };
 
 describe("F-111 applyCommand", () => {

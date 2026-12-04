@@ -8,6 +8,7 @@ import type {
   IncludeForm,
 } from "./declaration-form.ts";
 import type { PortRef } from "./projection.ts";
+import type { SnapshotFile } from "./registry-snapshot.ts";
 
 /** A workflow to edit: `workflow` is its name, or null for the unnamed entry workflow. */
 export interface WorkflowTarget {
@@ -278,6 +279,30 @@ export interface AddInclude {
   readonly source: string;
 }
 
+/** A registry bundle's text files for `InsertRegistryModule`, with the bundles it requires (F-504, IO-32). */
+export interface BundleFiles {
+  readonly name: string;
+  readonly version: string;
+  readonly files: readonly SnapshotFile[];
+  readonly requires: readonly BundleFiles[];
+}
+
+/**
+ * Vendor a registry module into the project and include it in the script `caller` (F-504, IO-32, AR-21): the bundle's
+ * files go to `modules/<module>/` (under the caller's own directory when it lies in a `modules/` directory), each
+ * required bundle nested under `modules/<name>/` of that folder, and `include { component } from '<module>'` is added,
+ * as `component as alias` when `alias` is set. `bundle` is null when the folder is already present: it is reused, never
+ * overwritten, and only the include is added. It adds no call.
+ */
+export interface InsertRegistryModule {
+  readonly kind: "insertRegistryModule";
+  readonly caller: string;
+  readonly module: string;
+  readonly component: string;
+  readonly alias: string | null;
+  readonly bundle: BundleFiles | null;
+}
+
 /**
  * Move a file, or every file under a folder, to `newPath` (F-303, LA-12). Include sources that name a moved script are
  * rewritten in the includers and in the moved scripts themselves.
@@ -449,7 +474,8 @@ export type EditCommand =
   | InsertOperator
   | UpdateStatement
   | UpdateInclude
-  | MigrateProcess;
+  | MigrateProcess
+  | InsertRegistryModule;
 
 export const EDIT_COMMAND_KINDS = [
   "createProcess",
@@ -487,6 +513,7 @@ export const EDIT_COMMAND_KINDS = [
   "updateStatement",
   "updateInclude",
   "migrateProcess",
+  "insertRegistryModule",
 ] as const satisfies readonly EditCommand["kind"][];
 
 /** Replace `text.slice(start, end)`: UTF-16 offsets into the file as it was before the patch. */

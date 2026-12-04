@@ -110,5 +110,7 @@ export function commandLabel(command: EditCommand): string {
       return "Edit include";
     case "migrateProcess":
       return `Migrate ${command.name} to typed`;
+    case "insertRegistryModule":
+      return `Insert module ${command.module}`;
   }
 }
