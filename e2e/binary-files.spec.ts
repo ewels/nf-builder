@@ -79,7 +79,9 @@ test("F-407 step 3: v1 database migrates to v2; a v1 open is refused", async ({
   const db = await readStoredDatabase(page);
   expect(db.version).toBe(2);
   expect(
-    (db.stores.projects?.records as { id: string }[]).map((p) => p.id).sort(),
+    ((db.stores.projects?.records ?? []) as { id: string }[])
+      .map((p) => p.id)
+      .sort(),
   ).toEqual(["p1", "p2"]);
   const files = (db.stores.files?.records ?? []) as {
     projectId: string;
