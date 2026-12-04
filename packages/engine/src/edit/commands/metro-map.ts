@@ -7,11 +7,7 @@ import {
   type TextPatch,
 } from "@nf-builder/lang-core";
 import { metroMapText } from "../../metro/generate";
-import {
-  METRO_DIAGRAM,
-  METRO_MMD_PATH,
-  METRO_SVG_PATH,
-} from "../../metro/paths";
+import { METRO_MMD_PATH, METRO_SVG_PATH } from "../../metro/paths";
 import type { EditState } from "../apply";
 import { EditRefusal } from "../refusal";
 import { setConfigOption } from "./config";
@@ -50,7 +46,7 @@ function diagramPatch(state: EditState): TextPatch[] {
       {
         kind: "create",
         path: CONFIG_PATH,
-        text: `manifest {\n    diagram = '${METRO_DIAGRAM}'\n}\n`,
+        text: `manifest {\n    diagram = '${METRO_SVG_PATH}'\n}\n`,
       },
     ];
   return setConfigOption(state, {
@@ -58,7 +54,7 @@ function diagramPatch(state: EditState): TextPatch[] {
     path: CONFIG_PATH,
     context: { profile: null, selector: null },
     option: ["manifest", "diagram"],
-    value: { kind: "string", value: METRO_DIAGRAM },
+    value: { kind: "string", value: METRO_SVG_PATH },
   });
 }
 

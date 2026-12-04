@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -16,6 +17,22 @@ describe("F-607 template maps", () => {
       const text = metroMapText(state);
       expect(text, t.id).not.toBeNull();
       await expect(text).toMatchFileSnapshot(`./templates/${t.id}.mmd`);
+    }
+  });
+});
+
+describe("F-607 oracle fixtures", () => {
+  it("F-607 step 4: every template, blank included, has a metro fixture for the oracle", async () => {
+    const set = await loadTemplateSet(version);
+    const manifest = JSON.parse(
+      readFileSync(new URL("./fixtures.json", import.meta.url), "utf8"),
+    ) as { fixtures: { id: string; mmd: string }[] };
+    const ids = new Set(manifest.fixtures.map((f) => f.id));
+    for (const t of [set.blank, ...set.templates]) {
+      expect(ids.has(t.id), `no fixture for ${t.id}`).toBe(true);
+      expect(manifest.fixtures.find((f) => f.id === t.id)?.mmd, t.id).toBe(
+        `templates/${t.id}.mmd`,
+      );
     }
   });
 });

@@ -4,8 +4,6 @@ import type { MetroReply, MetroRequest } from "./protocol";
 import { loadPyodideFrom, type PyodideApi } from "./pyodide";
 import { PYODIDE_VERSION, WHEELS } from "./runtime";
 
-const BOOT_TIMEOUT_MS = 120_000;
-
 const scope = self as unknown as {
   location: Location;
   postMessage(message: MetroReply): void;
@@ -34,7 +32,7 @@ function boot(): Promise<PyodideApi> {
     const post = (detail: string) =>
       scope.postMessage({ type: "progress", detail });
     post("Starting Python");
-    const pyodide = await loadPyodideFrom(root.href, BOOT_TIMEOUT_MS);
+    const pyodide = await loadPyodideFrom(root.href);
     post("Installing nf-metro");
     await pyodide.loadPackage(WHEELS.map((w) => new URL(w, root).href));
     pyodide.runPython(HELPER);

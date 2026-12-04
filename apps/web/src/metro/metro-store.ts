@@ -5,6 +5,7 @@ import {
   METRO_MMD_PATH,
   METRO_SVG_PATH,
   metroHash,
+  readMetroHeader,
   svgSourceHash,
 } from "@nf-builder/engine";
 import { useStore } from "zustand";
@@ -17,7 +18,16 @@ import { LOADING_TEXT } from "./runtime";
 
 export type MetroStatus = "idle" | "loading" | "rendering" | "error";
 
+export interface MetroFiles {
+  readonly mmd: string | null;
+  readonly svg: string | null;
+}
+
 interface MetroState {
+  /** The two files as last read, for the details pane; null before the first look. */
+  readonly files: MetroFiles | null;
+  /** Stations the entry workflow gives the map (the engine's count). */
+  readonly stations: number;
   readonly status: MetroStatus;
   /** Progress text while loading, the reason when `error`. */
   readonly message: string | null;
@@ -25,11 +35,13 @@ interface MetroState {
 
 interface MetroActions {
   /** Looks at the `.mmd` and the SVG as of `revision` and starts drawing when the SVG is stale. */
-  check(revision: number): Promise<void>;
+  check(): Promise<void>;
 }
 
 export interface MetroStoreDeps {
   readonly read: (path: string) => Promise<string | null>;
+  /** The stations the entry workflow gives the map; nf-metro refuses a map without one. */
+  readonly stations: () => Promise<number>;
   /** Resolves to a refusal's message, or null when written. */
   readonly write: (write: {
     mmd: string;
@@ -47,10 +59,6 @@ export interface MetroStoreDeps {
   readonly clearTimer?: (handle: unknown) => void;
 }
 
-/** A station is a line `id[Label]` of the map; nf-metro refuses a map without one. */
-export const hasStations = (mmd: string): boolean =>
-  /^\s*[A-Za-z_][A-Za-z0-9_]*\s*\[[^\]\n]*\]\s*$/m.test(mmd);
-
 export function createMetroStore(
   deps: MetroStoreDeps,
 ): StoreApi<MetroState & MetroActions> {
@@ -65,17 +73,33 @@ export function createMetroStore(
     let seq = 0;
     let renderer: Promise<MetroRenderer> | undefined;
 
+    const readFiles = async (): Promise<MetroFiles> => {
+      const [mmd, svg] = await Promise.all([
+        deps.read(METRO_MMD_PATH),
+        deps.read(METRO_SVG_PATH),
+      ]);
+      return { mmd, svg };
+    };
+    /** Only a map the builder generated is drawn: an unmarked file is the user's own. */
+    const drawable = async (mmd: string | null): Promise<boolean> =>
+      mmd !== null &&
+      readMetroHeader(mmd) !== null &&
+      (await deps.stations()) > 0;
+    const current = (f: MetroFiles): boolean =>
+      f.mmd !== null &&
+      f.svg !== null &&
+      svgSourceHash(f.svg) === metroHash(f.mmd);
+
     const draw = async (mine: number): Promise<void> => {
-      const mmd = await deps.read(METRO_MMD_PATH);
-      if (mine !== seq || mmd === null || !hasStations(mmd)) {
+      const files = await readFiles();
+      if (mine !== seq) return;
+      set({ files });
+      const mmd = files.mmd;
+      if (mmd === null || !(await drawable(mmd)) || current(files)) {
         if (mine === seq) set({ status: "idle", message: null });
         return;
       }
-      const svg = await deps.read(METRO_SVG_PATH);
-      if (svg !== null && svgSourceHash(svg) === metroHash(mmd)) {
-        set({ status: "idle", message: null });
-        return;
-      }
+      let made: MetroRenderer;
       try {
         const warm = renderer !== undefined;
         set({
@@ -85,40 +109,56 @@ export function createMetroStore(
         renderer ??= deps.renderer((detail) => {
           if (mine === seq) set({ status: "loading", message: detail });
         });
-        const made = await (await renderer).render(mmd);
-        if (mine !== seq) return;
-        const refusal = await deps.write({ mmd, svg: made });
-        if (mine !== seq) return;
-        set({ status: "idle", message: null });
-        // the map changed while it was being drawn: look again
-        if (refusal !== null) void check(0);
+        made = await renderer;
       } catch (error) {
+        // the renderer could not be made: the next render makes it again
+        void renderer?.then(
+          (r) => r.dispose(),
+          () => undefined,
+        );
         renderer = undefined;
-        if (mine === seq)
-          set({
-            status: "error",
-            message: error instanceof Error ? error.message : String(error),
-          });
+        fail(mine, error);
+        return;
+      }
+      try {
+        const svg = await made.render(mmd);
+        if (mine !== seq) return;
+        const refusal = await deps.write({ mmd, svg });
+        if (mine !== seq) return;
+        set({ files: await readFiles(), status: "idle", message: null });
+        // the map changed while it was being drawn: look again
+        if (refusal !== null) void check();
+      } catch (error) {
+        // a failed render leaves the booted renderer as it is
+        fail(mine, error);
       }
     };
 
-    const check = async (_revision: number): Promise<void> => {
+    const fail = (mine: number, error: unknown): void => {
+      if (mine === seq)
+        set({
+          status: "error",
+          message: error instanceof Error ? error.message : String(error),
+        });
+    };
+
+    const check = async (): Promise<void> => {
       const mine = ++seq;
       if (handle !== undefined) clearTimer(handle);
       handle = undefined;
-      if (readOnly() || hidden()) {
-        set({ status: "idle", message: null });
-        return;
-      }
-      const mmd = await deps.read(METRO_MMD_PATH);
+      const files = await readFiles();
       if (mine !== seq) return;
-      if (mmd === null || !hasStations(mmd)) {
-        set({ status: "idle", message: null });
-        return;
-      }
-      const svg = await deps.read(METRO_SVG_PATH);
+      const stations = files.mmd === null ? 0 : await deps.stations();
       if (mine !== seq) return;
-      if (svg !== null && svgSourceHash(svg) === metroHash(mmd)) {
+      set({ files, stations });
+      if (
+        readOnly() ||
+        hidden() ||
+        files.mmd === null ||
+        readMetroHeader(files.mmd) === null ||
+        stations === 0 ||
+        current(files)
+      ) {
         set({ status: "idle", message: null });
         return;
       }
@@ -128,7 +168,7 @@ export function createMetroStore(
       }, delay);
     };
 
-    return { status: "idle", message: null, check };
+    return { files: null, stations: 0, status: "idle", message: null, check };
   });
 }
 
@@ -137,6 +177,10 @@ let store: StoreApi<MetroState & MetroActions> | undefined;
 function metroStore(): StoreApi<MetroState & MetroActions> {
   store ??= createMetroStore({
     read: (path) => getEngine().readFile(path),
+    stations: async () => {
+      const preview = await getEngine().metroPreview();
+      return "stations" in preview ? preview.stations : 0;
+    },
     write: async (write) => {
       const result = await getEngine().setMetroSvg(write);
       return "ok" in result && result.ok === false ? result.message : null;
@@ -157,11 +201,11 @@ export function useMetro<T>(
 export function startMetro(): void {
   const check = () => {
     const summary = canvasStore.getState().summary;
-    if (summary !== null) void metroStore().getState().check(summary.revision);
+    if (summary !== null) void metroStore().getState().check();
   };
   onEngineChange((change) => {
     if (change.files.some((f) => f.path === METRO_MMD_PATH))
-      void metroStore().getState().check(change.revision);
+      void metroStore().getState().check();
   });
   let session = canvasStore.getState().session;
   canvasStore.subscribe((state) => {

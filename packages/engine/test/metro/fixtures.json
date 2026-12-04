@@ -40,6 +40,23 @@
       "validate": {
         "expect": "ok"
       }
+    },
+    {
+      "id": "rnaseq-metro",
+      "mmd": "upstream/rnaseq_metro.mmd",
+      "svg": "upstream/rnaseq_metro.svg",
+      "validate": {
+        "expect": "ok",
+        "strict": false
+      }
+    },
+    {
+      "id": "sarek-metro",
+      "mmd": "upstream/sarek_metro.mmd",
+      "svg": "upstream/sarek_metro.svg",
+      "validate": {
+        "expect": "ok"
+      }
     }
   ]
 }

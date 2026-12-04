@@ -105,7 +105,7 @@ import { inRange } from "../layout/sidecar";
 import { isHandEdited, readMetroHeader } from "../metro/format";
 import { metroMap, metroMapText } from "../metro/generate";
 import { METRO_MMD_PATH, METRO_SVG_PATH } from "../metro/paths";
-import { withSourceMarker } from "../metro/svg";
+import { svgSourceHash, withSourceMarker } from "../metro/svg";
 import type { ConfigIncludeModel } from "../model/file-model";
 import type { ModelEvent, ProjectModel } from "../model/project";
 import type {
@@ -595,6 +595,9 @@ export function createEngineService(
     readonly remodelled: readonly string[];
   } | null => {
     if (paths.includes(METRO_MMD_PATH)) return null;
+    // the map reads the entry workflow and manifest.name only
+    if (!paths.some((p) => p.endsWith(".nf") || p === "nextflow.config"))
+      return null;
     const model = open.state.model;
     const text = model.file(METRO_MMD_PATH)?.source.text;
     if (text === undefined || readMetroHeader(text) === null) return null;
@@ -1195,9 +1198,15 @@ export function createEngineService(
             "stale",
             `${METRO_MMD_PATH} changed after the map was drawn. Nothing was saved.`,
           );
+        const existing = model.file(METRO_SVG_PATH)?.source.text;
+        // an SVG without our marker is the user's own: it isn't overwritten
+        if (existing !== undefined && svgSourceHash(existing) === null)
+          return refusal(
+            "invalid",
+            `${METRO_SVG_PATH} wasn't drawn by NF Builder, so it was left alone. Nothing was saved.`,
+          );
         const text = withSourceMarker(write.svg, write.mmd);
-        if (model.file(METRO_SVG_PATH)?.source.text === text)
-          return { files: [] };
+        if (existing === text) return { files: [] };
         startedChanging();
         model.setFile(METRO_SVG_PATH, text);
         return { files: [{ path: METRO_SVG_PATH, text }] };

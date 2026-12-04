@@ -142,4 +142,34 @@ describe("F-607 engine service metro map", () => {
       await service.setMetroSvg({ mmd: "something else\n", svg }),
     ).toMatchObject({ ok: false, code: "stale" });
   });
+
+  it("F-607 FI-54: setMetroSvg leaves an SVG without the builder's marker alone", async () => {
+    const service = createEngineService();
+    await service.open({
+      version,
+      files: [
+        { path: "main.nf", text: MAIN },
+        { path: "assets/metro_map.mmd", text: "graph LR\n    a[A]\n" },
+        { path: "docs/images/metro_map.svg", text: "<svg>mine</svg>\n" },
+      ],
+    });
+    const refused = await service.setMetroSvg({
+      mmd: "graph LR\n    a[A]\n",
+      svg: "<svg>theirs</svg>\n",
+    });
+    expect(refused).toMatchObject({ ok: false, code: "invalid" });
+    expect(await service.readFile("docs/images/metro_map.svg")).toBe(
+      "<svg>mine</svg>\n",
+    );
+  });
+
+  it("F-607 FI-52: a change that touches no .nf file and no nextflow.config doesn't regenerate the map", async () => {
+    const service = await opened();
+    const before = await service.readFile(MMD);
+    const result = must(
+      await service.writeFiles([{ path: "README.md", text: "# Q\n" }]),
+    ) as { files: readonly { path: string }[] };
+    expect(result.files.map((f) => f.path)).toEqual(["README.md"]);
+    expect(await service.readFile(MMD)).toBe(before);
+  });
 });

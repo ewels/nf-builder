@@ -71,8 +71,9 @@ export const NON_FETCHED_URLS: readonly NonFetchedUrl[] = [
       "Documentation links kept in the palette data (palette.json `docs`); and the config editor's docs links (F-601); the app does not fetch them",
   },
   {
-    match: "prefix",
-    url: "https://cdn.jsdelivr.net/pyodide/v",
+    match: "exact",
+    // pyodide.mjs builds it as `https://cdn.jsdelivr.net/pyodide/v${version}/full/`, so the scan reads it up to the `$`
+    url: "https://cdn.jsdelivr.net/pyodide/v$",
     reason:
       "Pyodide's default package base in pyodide.mjs (F-607, ADR 0097); never used, because the worker passes indexURL and packageBaseUrl and the runtime is served from our own origin",
   },

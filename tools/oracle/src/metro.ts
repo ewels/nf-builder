@@ -17,8 +17,8 @@ import { METRO_FIXTURES_FILE } from "./paths.ts";
 import type { CheckResult } from "./run.ts";
 
 export type MetroValidate =
-  | { expect: "ok" }
-  | { expect: "error"; message: string };
+  /** `strict: false` runs `validate` without `--strict`: an upstream example whose layout warns (the browser check, F-010). */
+  { expect: "ok"; strict?: false } | { expect: "error"; message: string };
 export type MetroFixture = {
   id: string;
   /** Paths relative to fixtures.json. */
@@ -71,7 +71,9 @@ export function readMetroFixtures(
         svg: typeof raw.svg === "string" ? raw.svg : null,
         validate:
           v.expect === "ok"
-            ? { expect: "ok" }
+            ? v.strict === false
+              ? { expect: "ok", strict: false }
+              : { expect: "ok" }
             : { expect: "error", message: v.message as string },
       });
   }
@@ -101,13 +103,16 @@ export const spawnMetro: MetroSpawn = (command) => {
 };
 
 export const VALIDATE_ARGS = ["validate", "--with-layout", "--strict"];
+const validateArgs = (strict: boolean): string[] =>
+  strict ? VALIDATE_ARGS : VALIDATE_ARGS.filter((a) => a !== "--strict");
 
 export function validateMetro(
   nfMetro: string,
   file: string,
   spawn: MetroSpawn = spawnMetro,
+  strict = true,
 ): { ok: boolean; output: string } {
-  const r = spawn([nfMetro, ...VALIDATE_ARGS, file]);
+  const r = spawn([nfMetro, ...validateArgs(strict), file]);
   return { ok: r.status === 0, output: `${r.stdout}${r.stderr}`.trim() };
 }
 
@@ -208,9 +213,10 @@ export function runMetroFixtures(
     }
     log(`${metroCaseId(fixture)}: nf-metro validate`);
     let started = Date.now();
-    const checked = validateMetro(nfMetro, mmd, spawn);
-    const problems: string[] = [];
     const { validate } = fixture;
+    const strict = !(validate.expect === "ok" && validate.strict === false);
+    const checked = validateMetro(nfMetro, mmd, spawn, strict);
+    const problems: string[] = [];
     if (validate.expect === "ok" && !checked.ok)
       problems.push(`nf-metro rejected the map: ${checked.output}`);
     if (validate.expect === "error") {
@@ -222,13 +228,13 @@ export function runMetroFixtures(
     }
     writeFileSync(
       logFile,
-      `$ nf-metro ${[...VALIDATE_ARGS, fixture.mmd].join(" ")}\n${checked.output}\n`,
+      `$ nf-metro ${[...validateArgs(strict), fixture.mmd].join(" ")}\n${checked.output}\n`,
     );
     out.push(
       result(
         fixture,
         "metro",
-        [...VALIDATE_ARGS, fixture.mmd],
+        [...validateArgs(strict), fixture.mmd],
         validate.expect,
         {
           actual: checked.ok ? "ok" : "error",

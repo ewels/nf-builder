@@ -13,6 +13,7 @@ import {
 } from "react";
 import { LoadBoundary } from "../code/load-boundary";
 import { useModal } from "../project/project-dialogs";
+import "./metro.css";
 
 const TextDiff = lazy(() => import("../code/text-diff"));
 
@@ -51,7 +52,7 @@ export function RegenerateDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="migrate-dialog"
+      className="metro-dialog"
       aria-labelledby={titleId}
       onClose={onClose}
     >
@@ -62,7 +63,7 @@ export function RegenerateDialog({
         workflow, and your edits are lost (undo brings them back). Nothing
         changes until you confirm.
       </p>
-      <div className="migrate-diff" data-testid="metro-diff">
+      <div className="metro-diff" data-testid="metro-diff">
         {plan === null ? (
           <p className="muted">
             {loadError === null ? "Preparing the diff…" : ""}

@@ -1,6 +1,6 @@
 // F-607 (FI-50 to FI-55, QA-01): the metro map of a new project, kept current from the canvas, rendered in the browser.
 import { expect, type Page, test } from "@playwright/test";
-import { canvasReady, layoutSettled, node } from "./canvas.ts";
+import { canvasReady, layoutSettled, node, openProject } from "./canvas.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { detailsPane } from "./details.ts";
 import { openPathInUi, preview } from "./markdown.ts";
@@ -10,12 +10,18 @@ import {
   SVG,
   svgIsCurrent,
   watchMetroRequests,
+  withMarker,
   withoutMarker,
 } from "./metro.ts";
 import { addStatus, paletteItem } from "./palette-add.ts";
 import { problemRow, statusCount } from "./problems.ts";
 import { createProjectInUi, readFile, switcher } from "./projects.ts";
-import { createFromTemplate } from "./templates.ts";
+import {
+  createFromTemplate,
+  openNewProjectDialog,
+  templateFilesOnDisk,
+} from "./templates.ts";
+import { PREVIEW_ORIGIN, PREVIEW_URL } from "./urls.ts";
 
 const TEMPLATE = "samplesheet-multiqc";
 const RENDER_MS = 150_000;
@@ -42,17 +48,25 @@ async function addProcess(page: Page): Promise<void> {
   await expect(addStatus(page)).toBeVisible();
 }
 
-test("F-607 step 1 FI-50 FI-53 FI-54 FI-55 QA-30: a template with Generate metro map on gets the golden .mmd, manifest.diagram and a README embed; the app's worker renders the CLI's SVG under the policy, and the details pane shows it", async ({
+test("F-607 F-010 step 1 FI-50 FI-53 FI-54 FI-55 QA-30: a template with Generate metro map on gets the golden .mmd, manifest.diagram and a README embed; the app's worker renders the CLI's SVG under the policy, and the details pane shows it", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   test.setTimeout(RENDER_MS + 60_000);
   const watch = await watchForCspViolations(page);
   const metroRequests = watchMetroRequests(page);
+  // every request, finished or not, so a blocked or failed off-origin request is caught too
+  const urls: string[] = [];
+  page.context().on("request", (request) => urls.push(request.url()));
   let downloaded = 0;
-  page.on("requestfinished", async (request) => {
+  const sizes: Promise<void>[] = [];
+  page.on("requestfinished", (request) => {
     if (!new URL(request.url()).pathname.includes("/metro/")) return;
-    downloaded += (await request.sizes()).responseBodySize;
+    sizes.push(
+      request.sizes().then((size) => {
+        downloaded += size.responseBodySize;
+      }),
+    );
   });
   const started = Date.now();
   await openMapped(page, "Metro one");
@@ -89,10 +103,18 @@ test("F-607 step 1 FI-50 FI-53 FI-54 FI-55 QA-30: a template with Generate metro
     .toBeGreaterThan(0);
 
   expect(await watch.violations()).toEqual([]);
-  expect(
-    watch.consoleErrors.filter((e) => /content security policy/i.test(e)),
-  ).toEqual([]);
+  expect(watch.consoleErrors).toEqual([]);
   expect(metroRequests.length).toBeGreaterThan(0);
+  await Promise.all(sizes);
+  // nothing leaves the app's origin, and the renderer needs neither av nor resvg-py (spike S5)
+  expect(
+    urls.filter(
+      (u) => !(u.startsWith(PREVIEW_ORIGIN) || /^(blob|data):/.test(u)),
+    ),
+  ).toEqual([]);
+  expect(urls.filter((u) => /av-|resvg/.test(u))).toEqual([]);
+  expect(downloaded).toBeGreaterThan(10_000_000);
+  expect(firstRenderMs).toBeLessThan(120_000);
   await testInfo.attach("metro-runtime", {
     body: JSON.stringify({ downloadedBytes: downloaded, firstRenderMs }),
     contentType: "application/json",
@@ -143,6 +165,11 @@ test("F-607 step 3 FI-52: a hand-edited .mmd is left alone, the problems panel s
   await row.getByRole("button", { name: "Regenerate…" }).click();
   const dialog = page.getByRole("dialog", { name: "Regenerate metro map" });
   await expect(dialog).toBeVisible();
+  // the diff shows the hand edit on one side and the new station on the other
+  const diff = dialog.getByTestId("metro-diff");
+  await expect(diff).toBeVisible();
+  await expect(diff).toContainText("my own note");
+  await expect(diff).toContainText("NEW_PROCESS");
   await dialog.getByRole("button", { name: "Regenerate", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   const after = (await readFile(page, MMD)) ?? "";
@@ -162,4 +189,65 @@ test("F-607 FI-54 QA-01: a project without a metro map requests nothing under me
   await layoutSettled(page);
   await page.waitForTimeout(1500);
   expect(metroRequests).toEqual([]);
+});
+
+for (const example of ["rnaseq_metro", "sarek_metro"]) {
+  test(`F-607 F-010 FI-54: the app's worker renders the upstream ${example} example identically to the nf-metro CLI`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    test.setTimeout(RENDER_MS + 60_000);
+    const watch = await watchForCspViolations(page);
+    await page.goto("./");
+    await expect(switcher(page)).toBeEnabled();
+    const files = templateFilesOnDisk("hello-world")
+      .filter((f) => f.path !== MMD)
+      .concat({
+        path: MMD,
+        text: withMarker(goldenFile(example, "mmd", "upstream")),
+      });
+    await openProject(page, files);
+    await rendered(page);
+    const svg = (await readFile(page, SVG)) ?? "";
+    expect(withoutMarker(svg).trimEnd()).toBe(
+      goldenFile(example, "svg", "upstream").trimEnd(),
+    );
+    expect(await watch.violations()).toEqual([]);
+    expect(watch.consoleErrors).toEqual([]);
+  });
+}
+
+test("F-607 QA-30 FI-54: with the metro map on, the worker renders it in a cross-origin iframe with no CSP violation", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  test.setTimeout(RENDER_MS + 60_000);
+  const framed = await page.context().newPage();
+  const framedWatch = await watchForCspViolations(framed);
+  await framed.setContent(
+    `<iframe id="app" src="${PREVIEW_URL}" width="1400" height="900"></iframe>`,
+  );
+  const frame = framed.frameLocator("#app");
+  await expect(switcher(frame)).toBeEnabled();
+  const dialog = await openNewProjectDialog(frame);
+  await dialog.getByLabel("Name").fill("Framed map");
+  await dialog.getByRole("radio", { name: "From a template" }).check();
+  await dialog.getByRole("radio", { name: "Hello world", exact: true }).check();
+  await dialog.getByRole("checkbox", { name: "Generate metro map" }).check();
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  const image = frame.locator("img.metro-map-image");
+  await expect(image).toBeVisible({ timeout: RENDER_MS });
+  expect(
+    await image.evaluate((el: HTMLImageElement) => el.naturalWidth),
+  ).toBeGreaterThan(0);
+  expect(framedWatch.consoleErrors).toEqual([]);
+  const appFrame = framed.frames().find((f) => f.url() === PREVIEW_URL);
+  expect(
+    await appFrame?.evaluate(
+      () =>
+        (window as unknown as { __cspViolations?: string[] }).__cspViolations ??
+        [],
+    ),
+  ).toEqual([]);
 });

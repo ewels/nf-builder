@@ -29,7 +29,6 @@ beforeEach(() => {
 });
 afterEach(() => host.remove());
 
-let revision = 0;
 const MAP = "graph LR\n    a[A]\n";
 const show = async (
   files: Record<string, string | null>,
@@ -41,8 +40,15 @@ const show = async (
   await act(async () =>
     root.render(
       <MetroMapView
-        revision={++revision}
-        read={async (p) => files[p] ?? null}
+        files={
+          files["assets/metro_map.mmd"] === undefined
+            ? null
+            : {
+                mmd: files["assets/metro_map.mmd"] ?? null,
+                svg: files["docs/images/metro_map.svg"] ?? null,
+              }
+        }
+        stations={files["assets/metro_map.mmd"] === MAP ? 1 : 0}
         status={state.status ?? "idle"}
         message={state.message ?? null}
       />,

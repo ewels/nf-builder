@@ -131,7 +131,7 @@ export function DetailsBody({
           onAddPort={onAddPort}
           onEditWorkflow={onEditWorkflow}
           moduleStatus={moduleStatus}
-          mapSlot={<MetroMapView revision={content.revision} />}
+          mapSlot={<MetroMapView />}
           pasteNodes={pasteNodes}
           onPaste={onPaste}
         />

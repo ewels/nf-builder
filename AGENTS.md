@@ -27,7 +27,7 @@ This table lists every root `package.json` script that `pnpm check` doesn't alre
 | `pnpm install` | First run, and after lockfile changes |
 | `pnpm smoke` | Session start: a fresh build plus the `@smoke` end-to-end test on Chromium; fails unless it finishes in under 60 s |
 | `pnpm dev` | Local dev server (http://localhost:5173; no CSP, see ADR 0040) |
-| `pnpm build` | Production build of `apps/web` into `apps/web/dist` (what the `Pages` workflow deploys) |
+| `pnpm build` | Production build of `apps/web` into `apps/web/dist` (what the `Pages` workflow deploys); the first build downloads the pinned metro map runtime (about 17 MB, `scripts/metro-runtime.json`) from `cdn.jsdelivr.net` and `files.pythonhosted.org` into `.cache/metro-runtime/` (or `METRO_RUNTIME_DIR`) and fails without it (ADR 0097) |
 | `pnpm preview` | After `pnpm build`: serve `apps/web/dist` on http://localhost:4173 as GitHub Pages does, with no response headers and no single-page-app fallback (the policy is in `<meta>` elements, ADR 0040); the end-to-end tests do the same under `/nf-builder/` |
 | `pnpm --filter <package> test` | While iterating on one package |
 | `pnpm format` | Before `pnpm check`: apply Biome's formatting and safe fixes |

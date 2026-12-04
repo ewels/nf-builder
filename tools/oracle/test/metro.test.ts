@@ -141,6 +141,19 @@ describe("F-607 pnpm oracle metro check", () => {
     ).toThrow(/boom/);
   });
 
+  it("F-607 F-010: validate: {strict: false} runs validate without --strict", () => {
+    const seen: string[][] = [];
+    const spawn: MetroSpawn = (command) => {
+      seen.push(command);
+      return { status: 0, stdout: "", stderr: "" };
+    };
+    validateMetro("nf-metro", "x.mmd", spawn);
+    validateMetro("nf-metro", "x.mmd", spawn, false);
+    expect(seen[0]).toContain("--strict");
+    expect(seen[1]).not.toContain("--strict");
+    expect(seen[1]).toContain("--with-layout");
+  });
+
   it("F-607 step 4: --case metro-<id> selects one fixture, --shard splits fixtures round-robin, no --nf-metro skips with a note", () => {
     const file = fixtures();
     const rows = (argv: string[], extra: Record<string, unknown> = {}) => {
