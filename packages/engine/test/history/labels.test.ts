@@ -292,6 +292,20 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     { kind: "makeLocalCopy", folder: "modules/nf-core/fastqc" },
     "Make local copy of modules/nf-core/fastqc",
   ],
+  // F-507
+  updateRegistryModule: [
+    {
+      kind: "updateRegistryModule",
+      folder: "modules/nf-core/fastqc",
+      bundle: {
+        name: "nf-core/fastqc",
+        version: "0.0.0-6d1763b",
+        files: [],
+        requires: [],
+      },
+    },
+    "Update module nf-core/fastqc to 0.0.0-6d1763b",
+  ],
 };
 
 const context = (

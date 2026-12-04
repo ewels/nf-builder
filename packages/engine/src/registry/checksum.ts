@@ -95,7 +95,7 @@ export function parseModuleInfo(text: string): {
  * Writes one bundle's installed files at `folder` into `out` and, nested, those of every bundle it requires. Returns
  * the folders written, nested ones first. Throws a refusal for a bundle Nextflow wouldn't find or that we can't write.
  */
-export function collectBundle(
+function collectBundle(
   bundle: BundleFiles,
   folder: string,
   out: Map<string, string>,
@@ -144,7 +144,7 @@ export function collectBundle(
 }
 
 /** Adds each folder's `.module-info` to `files`, nested folders first: a folder's checksum covers the ones under it. */
-export function addModuleInfos(
+function addModuleInfos(
   files: Map<string, string>,
   folders: readonly string[],
 ): void {
@@ -152,12 +152,20 @@ export function addModuleInfos(
     files.set(under(f, MODULE_INFO), moduleInfoText(folderChecksum(f, files)));
 }
 
-/** Every file a fresh install of `bundle` writes, by path relative to its folder, `.module-info` files included. */
-export function installFiles(bundle: BundleFiles): ReadonlyMap<string, string> {
+/** Every file a fresh install of `bundle` writes at `folder` ("" is the project root), `.module-info` files included. */
+export function installFilesAt(
+  bundle: BundleFiles,
+  folder: string,
+): Map<string, string> {
   const files = new Map<string, string>();
-  addModuleInfos(files, collectBundle(bundle, "", files));
+  addModuleInfos(files, collectBundle(bundle, folder, files));
   return files;
 }
+
+/** Every file a fresh install of `bundle` writes, by path relative to its folder, `.module-info` files included. */
+export const installFiles = (
+  bundle: BundleFiles,
+): ReadonlyMap<string, string> => installFilesAt(bundle, "");
 
 /** The checksum a fresh install of `bundle` would record for its folder. */
 export const installChecksum = (bundle: BundleFiles): string =>

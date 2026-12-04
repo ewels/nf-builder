@@ -40,7 +40,7 @@ import { formOf, readSchema } from "../../src/schema/document";
 import { diagnoseFiles } from "../diagnostics/open";
 import { readTree } from "../model/read-tree";
 import { accepted, commit, node, port, stateFor, texts } from "./helpers";
-import { bundleOf } from "./registry-bundles";
+import { bundleOf, olderBundleOf } from "./registry-bundles";
 
 const cases = new URL("../../../../tools/oracle/cases/", import.meta.url)
   .pathname;
@@ -216,6 +216,15 @@ const insertFastqc =
     alias,
     bundle: withBundle ? bundleOf("nf-core/fastqc") : null,
   });
+/** F-507: the older release of nf-core/fastqc inserted in place of the latest. */
+const insertOlderFastqc = (): EditCommand => ({
+  kind: "insertRegistryModule",
+  caller: "main.nf",
+  module: "nf-core/fastqc",
+  component: "FASTQC",
+  alias: null,
+  bundle: olderBundleOf("nf-core/fastqc"),
+});
 const addFastqcCall = (callee: string) => (): EditCommand => ({
   kind: "addCall",
   target: entry,
@@ -635,6 +644,28 @@ workflow {
       }),
     ],
   },
+  // F-507: the older nf-core/fastqc release, called and connected
+  "template-hello-world -> f507-older-fastqc": {
+    start: HELLO_WORLD,
+    expected: "f507-older-fastqc",
+    steps: [
+      insertOlderFastqc,
+      addFastqcCall("FASTQC"),
+      connectGreeting("FASTQC"),
+    ],
+  },
+  // F-507 step 1: Update to the latest release equals a fresh insert of it
+  "f507-older-fastqc -> f504-insert-fastqc": {
+    start: "f507-older-fastqc",
+    expected: "f504-insert-fastqc",
+    steps: [
+      (): EditCommand => ({
+        kind: "updateRegistryModule",
+        folder: "modules/nf-core/fastqc",
+        bundle: bundleOf("nf-core/fastqc"),
+      }),
+    ],
+  },
   // F-506 step 2: the inserted fastqc made a local copy; the include follows
   "f504-insert-fastqc -> f506-local-copy": {
     start: "f504-insert-fastqc",
@@ -716,7 +747,7 @@ workflow {
 
 describe("F-111 oracle goldens", () => {
   for (const [name, g] of Object.entries(goldens))
-    it(`F-111 F-301 F-303 F-311 F-505 IO-33 LA-50 LA-52 step 2 UX-41 step 3 ADR-0011: the scripted edits on ${typeof g.start === "string" ? g.start : "an inline tree"} produce tools/oracle/cases/${g.expected} byte for byte (${name})`, async () => {
+    it(`F-111 F-301 F-303 F-311 F-505 F-507 IO-32 IO-33 LA-50 LA-52 step 2 UX-41 step 3 ADR-0011: the scripted edits on ${typeof g.start === "string" ? g.start : "an inline tree"} produce tools/oracle/cases/${g.expected} byte for byte (${name})`, async () => {
       const result = await run(g.start, g.steps);
       for (const [path, text] of Object.entries(result))
         await expect(text).toMatchFileSnapshot(join(cases, g.expected, path));

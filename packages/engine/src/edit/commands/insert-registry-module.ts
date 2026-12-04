@@ -1,5 +1,5 @@
 import type { InsertRegistryModule, TextPatch } from "@nf-builder/lang-core";
-import { addModuleInfos, collectBundle } from "../../registry/checksum";
+import { installFilesAt } from "../../registry/checksum";
 import { createSourceFile } from "../../source/source-file";
 import type { EditState } from "../apply";
 import { isIdentifier } from "../names";
@@ -48,6 +48,25 @@ export function registryFolderOf(
     found: false,
     incomplete: others ? folder : null,
   };
+}
+
+/** The process, workflow and function names a script defines; null when `text` doesn't parse as a script. */
+export function definedNames(
+  path: string,
+  text: string,
+  parser: EditState["parser"],
+): Set<string> | null {
+  const file = createSourceFile(path, text, parser);
+  if (file.language !== "nextflow" || !file.ast) return null;
+  const names = new Set<string>();
+  for (const item of file.ast.body) {
+    const own = (item as { name?: { name?: string } | null }).name?.name;
+    const head = (item as { head?: { name?: string | null } | null }).head
+      ?.name;
+    if (own) names.add(own);
+    if (head) names.add(head);
+  }
+  return names;
 }
 
 /** Files and an include for a registry module; see `InsertRegistryModule`. */
@@ -99,27 +118,18 @@ export function insertRegistryModule(
         `The bundle is for ${bundle.name}, not ${module}. Nothing was changed.`,
       );
     // each folder records where it came from, nested folders first: a folder's checksum covers the ones under it
-    addModuleInfos(creates, collectBundle(bundle, folder, creates));
-    const main = createSourceFile(
+    for (const [path, text] of installFilesAt(bundle, folder))
+      creates.set(path, text);
+    const names = definedNames(
       `${folder}/main.nf`,
       creates.get(`${folder}/main.nf`) as string,
       state.parser,
     );
-    if (main.language === "nextflow" && main.ast) {
-      const names = new Set<string>();
-      for (const item of main.ast.body) {
-        const own = (item as { name?: { name?: string } | null }).name?.name;
-        const head = (item as { head?: { name?: string | null } | null }).head
-          ?.name;
-        if (own) names.add(own);
-        if (head) names.add(head);
-      }
-      if (!names.has(component))
-        throw new EditRefusal(
-          "invalid",
-          `${module}'s main.nf doesn't define ${component}. Nothing was changed.`,
-        );
-    }
+    if (names && !names.has(component))
+      throw new EditRefusal(
+        "invalid",
+        `${module}'s main.nf doesn't define ${component}. Nothing was changed.`,
+      );
   }
   const include = includeOf(component, module, alias);
   return [

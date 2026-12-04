@@ -20,6 +20,8 @@
       "!tools/oracle/cases/f602-*/nextflow_schema.json",
       "!tools/oracle/cases/f504-*/modules/nf-core",
       "!tools/oracle/cases/f504-*/nextflow_schema.json",
+      "!tools/oracle/cases/f507-*/modules/nf-core",
+      "!tools/oracle/cases/f507-*/nextflow_schema.json",
       "!tools/oracle/cases/f506-*/modules/local/fastqc",
       "!tools/oracle/cases/f506-*/modules/local/bam_applybqsr",
       "!tools/oracle/cases/f506-*/nextflow_schema.json",

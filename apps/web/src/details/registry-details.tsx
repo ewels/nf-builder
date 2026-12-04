@@ -1,4 +1,8 @@
-import { type RegistryStatus, upstreamUrl } from "@nf-builder/engine";
+import {
+  canUpdate,
+  type RegistryStatus,
+  upstreamUrl,
+} from "@nf-builder/engine";
 import type { JSX } from "react";
 
 /** The one line about which release a folder is, and what the snapshot knows of the module (UX-32). */
@@ -33,6 +37,7 @@ export function RegistryDetailsView({
   status,
   readOnly,
   onLocalCopy,
+  onUpdate,
   copyBlock = null,
 }: {
   /** The reference, such as `nf-core/fastqc`. */
@@ -42,6 +47,8 @@ export function RegistryDetailsView({
   readonly readOnly: boolean;
   /** Left out for a module nested in another, which can't be copied alone. */
   readonly onLocalCopy?: () => void;
+  /** Update to the latest release (F-507). */
+  readonly onUpdate?: () => void;
   /** Why Make local copy is unavailable (the engine says: another registry module includes this one). */
   readonly copyBlock?: string | null;
 }): JSX.Element {
@@ -61,7 +68,9 @@ export function RegistryDetailsView({
       {ready?.modified ? (
         <p className="details-note">Modified locally</p>
       ) : null}
-      {ready?.update ? (
+      {ready?.updateBlock ? (
+        <p className="details-note">{ready.updateBlock}</p>
+      ) : ready?.update ? (
         <p className="details-note">Update available: {ready.update}</p>
       ) : null}
       {note === null ? null : <p className="details-note">{note}</p>}
@@ -78,6 +87,19 @@ export function RegistryDetailsView({
       {readOnly || onLocalCopy === undefined || copyBlock === null ? null : (
         <p className="details-note">{copyBlock}</p>
       )}
+      {ready !== null &&
+      canUpdate(ready) &&
+      !readOnly &&
+      onUpdate !== undefined ? (
+        <button
+          type="button"
+          className="details-action"
+          data-action="update-registry-module"
+          onClick={onUpdate}
+        >
+          Update to {ready.update}
+        </button>
+      ) : null}
       {readOnly || onLocalCopy === undefined ? null : (
         <button
           type="button"
