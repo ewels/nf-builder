@@ -85,7 +85,11 @@ describe("F-206 step 1: the node views of the fixtures", () => {
       { path: "modules/nf-core/wordcount", module: "nf-core/wordcount" },
     ]);
     expect(s.modules).toEqual([
-      { module: "nf-core/wordcount", calls: ["WORDCOUNT"] },
+      {
+        module: "nf-core/wordcount",
+        path: "modules/nf-core/wordcount",
+        calls: ["WORDCOUNT"],
+      },
     ]);
     expect(s.params.map((x) => x.name)).toEqual(["greeting", "words"]);
   });

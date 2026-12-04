@@ -147,6 +147,8 @@ export const READ_ONLY_ALLOWED: readonly RegExp[] = [
   /^button: Close problems panel$/,
   // the details pane's link to its problems and suggestions (the entry workflow now lists one, F-312): navigation only
   /^button: Show in problems panel$/,
+  // a registry module's page on the registry, in a new tab (F-506): navigation only; Make local copy is not rendered
+  /^a: View on the registry$/,
 ];
 
 /** Sends `command` through the store's apply, as the UI does, and reports what came back instead of throwing. */

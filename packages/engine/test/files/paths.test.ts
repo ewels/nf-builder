@@ -53,4 +53,19 @@ describe("F-210 files paths", () => {
     expect(readOnlyReason(".nf-builder/layout.json")).toBe("managed");
     expect(readOnlyReason("main.nf")).toBeNull();
   });
+
+  it("F-506 FI-22: readOnlyReason gives registry for a file inside a registry folder, and managed first", () => {
+    const registry = [
+      { path: "modules/nf-core/fastqc", module: "nf-core/fastqc" },
+    ];
+    expect(readOnlyReason("modules/nf-core/fastqc/main.nf", registry)).toBe(
+      "registry",
+    );
+    expect(readOnlyReason("modules/nf-core/fastqc", registry)).toBeNull();
+    expect(readOnlyReason("modules/nf-core/fastqc2/main.nf", registry)).toBe(
+      null,
+    );
+    expect(readOnlyReason(".nf-builder/x", registry)).toBe("managed");
+    expect(readOnlyReason("modules/nf-core/fastqc/main.nf")).toBeNull();
+  });
 });

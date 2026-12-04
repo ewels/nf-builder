@@ -304,6 +304,17 @@ export interface InsertRegistryModule {
 }
 
 /**
+ * Make a local copy of a registry module folder (F-506, FI-22, ADR 0091): every file moves to the matching folder under
+ * `local` (`modules/local/<name>`, or `subworkflows/local/<name>`), apart from the top `.module-info`; includes that
+ * named the folder, by registry reference or by path, now name the copy; nested required modules keep resolving.
+ */
+export interface MakeLocalCopy {
+  readonly kind: "makeLocalCopy";
+  /** The registry folder, such as `modules/nf-core/fastqc`. */
+  readonly folder: string;
+}
+
+/**
  * Move a file, or every file under a folder, to `newPath` (F-303, LA-12). Include sources that name a moved script are
  * rewritten in the includers and in the moved scripts themselves.
  */
@@ -475,7 +486,8 @@ export type EditCommand =
   | UpdateStatement
   | UpdateInclude
   | MigrateProcess
-  | InsertRegistryModule;
+  | InsertRegistryModule
+  | MakeLocalCopy;
 
 export const EDIT_COMMAND_KINDS = [
   "createProcess",
@@ -514,6 +526,7 @@ export const EDIT_COMMAND_KINDS = [
   "updateInclude",
   "migrateProcess",
   "insertRegistryModule",
+  "makeLocalCopy",
 ] as const satisfies readonly EditCommand["kind"][];
 
 /** Replace `text.slice(start, end)`: UTF-16 offsets into the file as it was before the patch. */
@@ -562,6 +575,7 @@ export type RefusalCode =
   | "invalid"
   | "does-not-parse"
   | "mixed-definitions"
+  | "registry-read-only"
   | "internal";
 
 export type CommandResult =

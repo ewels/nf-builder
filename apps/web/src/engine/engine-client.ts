@@ -65,6 +65,7 @@ export function connectEngine(
     portDropPlan: (request) => race(remote.portDropPlan(request)),
     freshName: (request) => race(remote.freshName(request)),
     paletteAddPlan: (request) => race(remote.paletteAddPlan(request)),
+    registryModules: () => race(remote.registryModules()),
     registryInsertPlan: (request) => race(remote.registryInsertPlan(request)),
     includeCandidates: (request) => race(remote.includeCandidates(request)),
     calleeWorkflow: (request) => race(remote.calleeWorkflow(request)),

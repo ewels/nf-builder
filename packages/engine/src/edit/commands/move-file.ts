@@ -57,7 +57,20 @@ const literal = (written: string, source: string): string => {
 };
 
 export function moveFile(state: EditState, command: MoveFile): TextPatch[] {
-  const { path, newPath } = command;
+  return movePatches(state, command.path, command.newPath, false);
+}
+
+/**
+ * The patches that move `path` to `newPath`. With `copy`, the folder is a registry module being made local (F-506,
+ * ADR 0091): it may move although it is registry content, includes that name it by registry reference now name the
+ * copy by path, and its top `.module-info` is dropped.
+ */
+export function movePatches(
+  state: EditState,
+  path: string,
+  newPath: string,
+  copy: boolean,
+): TextPatch[] {
   const { model } = state;
   const paths = model.allPaths();
   const moved = paths.includes(path)
@@ -81,12 +94,14 @@ export function moveFile(state: EditState, command: MoveFile): TextPatch[] {
     const problem = newPathProblem(target(p), model.tree);
     if (problem !== null) throw new EditRefusal("invalid", problem, target(p));
   }
-  const reason = protectedPathReason(
-    path,
-    registryFolders(paths, model.rules, model.tree),
-    "move",
-    newPath,
-  );
+  const reason = copy
+    ? null
+    : protectedPathReason(
+        path,
+        registryFolders(paths, model.rules, model.tree),
+        "move",
+        newPath,
+      );
   if (reason !== null) throw new EditRefusal("invalid", reason, path);
   const movedSet = new Set(moved);
   const mapped = (p: string): string => (movedSet.has(p) ? target(p) : p);
@@ -108,6 +123,12 @@ export function moveFile(state: EditState, command: MoveFile): TextPatch[] {
       if (include.kind === "script") {
         if (model_.source.language !== "nextflow") continue;
         const { range, text, value } = include.node.source;
+        if (include.target.module !== null && copy && movedSet.has(to)) {
+          // the copy is a local module now: includes from outside it name it by path
+          if (movedSet.has(file)) continue;
+          add(file, range, literal(text, relativeSource(file, mapped(to))));
+          continue;
+        }
         if (include.target.module !== null) {
           // a registry reference stays as written while it still resolves to the same module from the new place
           const again = model.rules.scriptInclude(
@@ -197,6 +218,7 @@ export function moveFile(state: EditState, command: MoveFile): TextPatch[] {
     for (const e of [...(unmoved.get(p) ?? [])].reverse())
       text = text.slice(0, e.start) + e.text + text.slice(e.end);
     patches.push({ kind: "delete", path: p });
+    if (copy && p === `${path}/.module-info`) continue;
     patches.push({ kind: "create", path: target(p), text });
   }
   return patches;

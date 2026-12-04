@@ -434,3 +434,6 @@ Stopped at the end of Phase 2, as the maintainer asked. There are no open PRs an
 
 ### F-407 — plan deleted (merged with its PR, ADR 0089)
 - Every open point in the planner's section 7 accepted (10 MB binary cap, blocked upgrade waits, toast notice, UX-16 adds keep skipping, bytes in the engine, exported-format change recorded).
+
+### F-506 — plan deleted (merged with its PR, ADR 0091)
+- Every recommendation in section 6 accepted; the upstream link was verified live; the Update action is F-507.

@@ -1,4 +1,4 @@
-import type { ReadOnlyReason } from "@nf-builder/engine";
+import type { ReadOnlyReason, RegistryFolder } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { lazy, Suspense, useState } from "react";
 import { CanvasErrorBoundary } from "../canvas/canvas-error-boundary";
@@ -22,18 +22,62 @@ function syncText(state: PaneSyncState): string {
   }
 }
 
-const READ_ONLY_TEXT: Record<ReadOnlyReason, string> = {
-  managed: "Read-only: nf-builder keeps .nf-builder/ up to date itself.",
-};
+/** The line a read-only file shows beside its path (IO-02, FI-22). `folder` is the registry folder of a `registry` file. */
+export function readOnlyText(
+  reason: ReadOnlyReason,
+  folder: RegistryFolder | null,
+): string {
+  if (reason === "managed")
+    return "Read-only: nf-builder keeps .nf-builder/ up to date itself.";
+  const what =
+    folder === null ? "registry module" : `registry module ${folder.module}`;
+  return `Read-only: ${what}. Make a local copy to edit it.`;
+}
+
+/**
+ * Why a file can't be edited, with Make local copy for a registry file where `onLocalCopy` is given (F-506, FI-22).
+ * Presentational.
+ */
+export function ReadOnlyCodeNote({
+  reason,
+  folder,
+  onLocalCopy,
+}: {
+  readonly reason: ReadOnlyReason;
+  readonly folder: RegistryFolder | null;
+  readonly onLocalCopy?: () => void;
+}): JSX.Element {
+  return (
+    <>
+      <span className="code-pane-readonly">{readOnlyText(reason, folder)}</span>
+      {reason === "registry" && onLocalCopy !== undefined ? (
+        <button
+          type="button"
+          className="code-pane-action"
+          data-action="make-local-copy"
+          onClick={onLocalCopy}
+        >
+          Make local copy
+        </button>
+      ) : null}
+    </>
+  );
+}
 
 /** The code of a workflow's file (UX-27): its path, the editor and a status line. */
 export function CodePane({
   path,
   readOnly = null,
+  registry = null,
+  onLocalCopy,
 }: {
   readonly path: string;
-  /** Why the file can't be edited (F-210, IO-02), or null. */
+  /** Why the file can't be edited (F-210, IO-02, FI-22), or null. */
   readonly readOnly?: ReadOnlyReason | null;
+  /** The registry folder the file lies in, for the reason (F-506). */
+  readonly registry?: RegistryFolder | null;
+  /** Make local copy for a registry file; left out where editing isn't offered (F-703). */
+  readonly onLocalCopy?: () => void;
 }): JSX.Element {
   const [state, setState] = useState<PaneSyncState>({ status: "idle" });
   return (
@@ -41,7 +85,11 @@ export function CodePane({
       <header className="code-pane-header">
         <span className="code-pane-path">{path}</span>
         {readOnly === null ? null : (
-          <span className="code-pane-readonly">{READ_ONLY_TEXT[readOnly]}</span>
+          <ReadOnlyCodeNote
+            reason={readOnly}
+            folder={registry}
+            onLocalCopy={onLocalCopy}
+          />
         )}
         <span
           className="code-pane-status"

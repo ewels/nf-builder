@@ -316,7 +316,13 @@ describe("F-206 details pane", () => {
           status: "modelled",
         },
       ],
-      modules: [{ module: "nf-core/wordcount", calls: ["WORDCOUNT"] }],
+      modules: [
+        {
+          module: "nf-core/wordcount",
+          path: "modules/nf-core/wordcount",
+          calls: ["WORDCOUNT"],
+        },
+      ],
       coverage: { statements: 4, modelled: 3, percent: 75 },
     };
     const out = renderToStaticMarkup(<WorkflowSummaryView summary={summary} />);
@@ -793,5 +799,83 @@ describe("F-310 details for several nodes", () => {
     expect(body({ pasteNodes: 1, onPaste: () => undefined })).toContain(
       ">Paste 1 node<",
     );
+  });
+});
+
+describe("F-506 registry details in the panes", () => {
+  it("F-506 step 1 UX-32: a registry call's details show the module, its version and the upstream link above the description; a local call's don't", () => {
+    const out = renderToStaticMarkup(
+      <NodeDetailsView
+        view={view}
+        details={ready}
+        registry={{
+          module: "nf-core/trim",
+          status: "loading",
+          readOnly: false,
+          onLocalCopy: () => undefined,
+        }}
+      />,
+    );
+    expect(out).toContain("Registry module");
+    expect(out).toContain("nf-core/trim");
+    expect(out).toContain("Make local copy");
+    expect(out.indexOf("Registry module")).toBeLessThan(
+      out.indexOf("Trims each name."),
+    );
+    expect(html(ready)).not.toContain("Registry module");
+  });
+
+  it("F-506 UX-31: the summary's registry rows show the release, local edits and the newer release", () => {
+    const summary = {
+      ...summaryOf({ statements: 1, modelled: 1, percent: 100 }),
+      modules: [
+        {
+          module: "nf-core/fastqc",
+          path: "modules/nf-core/fastqc",
+          calls: ["FASTQC"],
+        },
+        { module: "nf-core/bwa", path: "modules/nf-core/bwa", calls: ["BWA"] },
+      ],
+    };
+    const status = (over: object) => ({
+      module: "nf-core/fastqc",
+      path: "modules/nf-core/fastqc",
+      version: "0.0.0-6d1763b",
+      latest: "0.0.0-6d1763b",
+      modified: false,
+      update: null,
+      tracked: true,
+      nestedIn: null,
+      copyBlock: null,
+      upstream: "https://registry.nextflow.io/modules/nf-core/fastqc",
+      snapshot: "ok",
+      ...over,
+    });
+    const out = renderToStaticMarkup(
+      <WorkflowSummaryView
+        summary={summary}
+        moduleStatus={
+          new Map([
+            ["modules/nf-core/fastqc", status({}) as never],
+            [
+              "modules/nf-core/bwa",
+              status({
+                version: null,
+                modified: true,
+                update: "0.0.0-new",
+              }) as never,
+            ],
+          ])
+        }
+      />,
+    );
+    expect(out).toContain("Version 0.0.0-6d1763b");
+    expect(out).toContain(
+      "Unknown version · Modified locally · Update available: 0.0.0-new",
+    );
+    const plain = renderToStaticMarkup(
+      <WorkflowSummaryView summary={summary} />,
+    );
+    expect(plain).not.toContain("Unknown version");
   });
 });

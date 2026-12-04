@@ -42,6 +42,7 @@ import { deleteNode } from "./commands/delete-node";
 import { deleteNodes } from "./commands/delete-nodes";
 import { insertOperator } from "./commands/insert-operator";
 import { insertRegistryModule } from "./commands/insert-registry-module";
+import { makeLocalCopy } from "./commands/make-local-copy";
 import { planMigration } from "./commands/migrate-process";
 import { moveFile } from "./commands/move-file";
 import { updateOutputs, updateParams } from "./commands/params-outputs";
@@ -52,7 +53,7 @@ import { addEmit, addTake, withoutRow } from "./commands/take-emit";
 import { updateDeclaration } from "./commands/update-declaration";
 import { updateInclude } from "./commands/update-include";
 import { updateStatement } from "./commands/update-statement";
-import { checkResult } from "./guards";
+import { checkResult, registryGuard } from "./guards";
 import { applyPatches, type FileContent } from "./patches";
 import { EditRefusal } from "./refusal";
 
@@ -159,6 +160,8 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return planMigration(state, command).patches;
     case "insertRegistryModule":
       return insertRegistryModule(state, command);
+    case "makeLocalCopy":
+      return makeLocalCopy(state, command);
     default:
       throw new EditRefusal(
         "invalid",
@@ -178,17 +181,27 @@ function refuseBinary(state: EditState, command: EditCommand): void {
     throw new EditRefusal("invalid", `${path} is a binary file.`, path);
 }
 
-/** Never throws: a refusal, or an error inside a command, comes back as `ok: false`. */
+/**
+ * Never throws: a refusal, or an error inside a command, comes back as `ok: false`. Registry folders are read-only
+ * (FI-22, ADR 0091); `registryReadOnly: false` is for the corpus tests that run the form writers over every vendored
+ * module's text.
+ */
 export function applyCommand(
   state: EditState,
   command: EditCommand,
+  options: { readonly registryReadOnly?: boolean } = {},
 ): CommandResult {
   try {
     refuseBinary(state, command);
-    const result = patchResult(state.model, build(state, command));
-    // vendored bundle files are text like a raw write: they are not held to AR-24 (F-504, ADR 0088)
+    const patches = build(state, command);
+    if (options.registryReadOnly !== false)
+      registryGuard(state.model, patches, command);
+    const result = patchResult(state.model, patches);
+    // vendored bundle files are text like a raw write: they are not held to AR-24 (F-504, ADR 0088); a local copy
+    // holds the same text as before (F-506)
     const vendored =
-      command.kind === "insertRegistryModule"
+      command.kind === "insertRegistryModule" ||
+      command.kind === "makeLocalCopy"
         ? new Set(
             result.patches.flatMap((p) =>
               p.kind === "create" ? [p.path] : [],

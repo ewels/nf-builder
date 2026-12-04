@@ -1,13 +1,16 @@
 import {
   type Diagnostic,
   nodeView,
+  outermostRegistryFolder,
   problemKey,
   problemsView,
   type RegistryFolder,
+  type RegistryStatus,
+  registryFolderOf,
   workflowSuggestions,
   workflowSummary,
 } from "@nf-builder/engine";
-import type { JSX } from "react";
+import { type JSX, useMemo } from "react";
 import {
   type CanvasContent,
   canvasStore,
@@ -16,6 +19,7 @@ import {
 } from "../canvas/canvas-store";
 import { activeViewport } from "../canvas/viewport";
 import { ConfigDetails } from "../config/config-details";
+import { filesStore } from "../files/files-store";
 import { openPopup } from "../popup/popup-store";
 import {
   type DiagnosticsStatus,
@@ -23,9 +27,14 @@ import {
   useProblems,
 } from "../problems/problems-store";
 import { useReadOnly } from "../read-only/read-only-store";
+import {
+  useRegistryStatus,
+  useRegistryStatuses,
+} from "../registry/registry-status";
 import "./details.css";
 import { FileDetails } from "./file-details";
 import { NodeDetailsView } from "./node-details";
+import type { RegistryDetailsView } from "./registry-details";
 import { SelectionSummary } from "./selection-summary";
 import { WorkflowSummaryView } from "./workflow-summary";
 
@@ -47,8 +56,14 @@ export function DetailsBody({
   onDelete,
   pasteNodes = null,
   onPaste,
+  moduleStatus,
+  registryDetails,
 }: {
   readonly content: CanvasContent;
+  /** The summary's registry rows' status by folder (F-506, UX-31). */
+  readonly moduleStatus?: ReadonlyMap<string, RegistryStatus> | "loading";
+  /** The selected call's registry module: version, link, Make local copy (F-506, UX-32). */
+  readonly registryDetails?: Parameters<typeof RegistryDetailsView>[0];
   readonly selected: string | null;
   readonly details: DetailsContent;
   /** The selected nodes' ids; two or more show the selection summary (F-310, UX-30). */
@@ -113,6 +128,7 @@ export function DetailsBody({
           onOpenConfig={onOpenConfig}
           onAddPort={onAddPort}
           onEditWorkflow={onEditWorkflow}
+          moduleStatus={moduleStatus}
           pasteNodes={pasteNodes}
           onPaste={onPaste}
         />
@@ -130,6 +146,7 @@ export function DetailsBody({
         onShowProblems={onShowProblems}
         onCopy={onCopy}
         onDelete={onDelete}
+        registry={registryDetails}
       />
     </div>
   );
@@ -186,6 +203,51 @@ export function DetailsPane(): JSX.Element {
   const list = useProblems((s) => s.diagnostics);
   const registry = useProblems((s) => s.registry);
   const diagnostics = diagnosticsAt(content, status, revision, list);
+  // F-506 (UX-31, UX-32): the registry module a selected call is, and the registry rows of the summary
+  const view =
+    content.status === "ready" && selected !== null && selection.length < 2
+      ? nodeView(content.projection, selected)
+      : null;
+  const calleeFolder =
+    view?.path == null ? null : registryFolderOf(view.path, registry);
+  const calleeStatus = useRegistryStatus(calleeFolder?.path ?? null);
+  const rowPaths = useMemo(
+    () =>
+      content.status === "ready" && view === null && selection.length < 2
+        ? workflowSummary(content.projection, registry).modules.map(
+            (m) => m.path,
+          )
+        : [],
+    [content, view, selection.length, registry],
+  );
+  const moduleStatus = useRegistryStatuses(rowPaths, false);
+  const outermost =
+    view?.path == null
+      ? null
+      : (outermostRegistryFolder(view.path, registry) ?? calleeFolder);
+  const registryDetails =
+    calleeFolder === null
+      ? undefined
+      : {
+          module: calleeFolder.module,
+          status: calleeStatus,
+          readOnly,
+          copyBlock:
+            calleeStatus === null || calleeStatus === "loading"
+              ? null
+              : calleeStatus.copyBlock,
+          onLocalCopy:
+            outermost === null ||
+            (calleeStatus !== null &&
+              calleeStatus !== "loading" &&
+              calleeStatus.nestedIn !== null)
+              ? undefined
+              : () =>
+                  void filesStore.getState().makeLocalCopy(outermost.path, {
+                    folder: "",
+                    session: canvasStore.getState().session,
+                  }),
+        };
   if (configPath !== null) return <ConfigDetails path={configPath} />;
   if (file?.kind === "file") return <FileDetails path={file.path} />;
   return (
@@ -201,6 +263,8 @@ export function DetailsPane(): JSX.Element {
       onPaste={readOnly ? undefined : () => void paste(centreOfCanvas())}
       diagnostics={diagnostics}
       registry={registry}
+      moduleStatus={moduleStatus}
+      registryDetails={registryDetails}
       configPath={rootConfig}
       onOpenConfig={(path) => void openFile(path)}
       onEditWorkflow={

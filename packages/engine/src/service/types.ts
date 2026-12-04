@@ -54,6 +54,7 @@ import type {
 import type { PluginScopes } from "../plugins/config-scopes";
 import type { DeclaredPlugin } from "../plugins/declared";
 import type { DocumentationTarget } from "../problems/doc-target";
+import type { RegistryModuleInfo } from "../registry/status";
 import type { ProjectReport } from "../report/report";
 import type { TemplateList } from "../templates";
 
@@ -477,6 +478,11 @@ export interface EngineApi {
   paletteAddPlan(
     request: PaletteAddRequest,
   ): Promise<PaletteAddPlanResult | EngineRefusal>;
+  /**
+   * Every registry folder with the checksum its `.module-info` recorded and the one its files add up to now, at the
+   * current revision (F-506, UX-32, ADR 0091; amends ADR 0043's API list). Empty with no project.
+   */
+  registryModules(): Promise<readonly RegistryModuleInfo[]>;
   /**
    * Plans inserting a registry module into a workflow tab (F-504, IO-32, F-111, ADR 0088; amends ADR 0043's API list): the
    * folder the include rules look in, whether it is already there, the name the call gets, and the commands, whose first

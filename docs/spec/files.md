@@ -28,7 +28,7 @@ Each file type has an editor. Editors that offer a form also offer the raw text 
 |---|---|
 | FI-20 | Form for name, description, keywords, authors, maintainers, tools, inputs and outputs, following the registry module spec schema. |
 | FI-21 | "Update from process" regenerates inputs and outputs from the module's `main.nf`, as `nextflow module spec` does. The result is a diff to confirm. |
-| FI-22 | Registry module folders open read-only, with a "Make local copy" action. Editing upstream modules in place is not allowed: it breaks updates. |
+| FI-22 | Registry module folders open read-only, with a "Make local copy" action. Editing upstream modules in place is not allowed: it breaks updates. The engine refuses any command that writes inside a registry folder ("<module> is a registry module, so it is read-only. Make a local copy to edit it."), except deleting the whole folder and Make local copy; file tabs and the Code pane show the reason. Make local copy moves the folder to `modules/local/<name>/` (`subworkflows/local/<name>/` for a registry subworkflow; a clash takes a fresh name), drops its top `.module-info`, keeps nested requires (still registry folders) and rewrites every include of it to a relative path, as one undo step; a nested require is copied only through its parent, and a module another registry folder includes only after that folder; files added into a registry folder are skipped (ADR 0091). |
 
 ## Documentation publishing
 

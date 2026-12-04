@@ -1,18 +1,21 @@
 // Planning an upload or drop into a folder (UX-16, F-210). Pure.
 import type { ProjectTree } from "@nf-builder/lang-core";
 import { ancestorsOf, isManagedPath, joinFolder } from "./paths";
-import type { AddConflict, AddPlan } from "./types";
+import type { AddConflict, AddPlan, RegistryFolder } from "./types";
 
 /**
  * Where each path lands under `folder`, which existing files it replaces, and which it skips: anything managed by
- * nf-builder (`.nf-builder/`), a target where a folder is, and a target below a file, existing or added earlier.
+ * nf-builder (`.nf-builder/`), a target inside a registry folder, which is read-only (F-506, FI-22), a target where a
+ * folder is, and a target below a file, existing or added earlier.
  */
 export function planAdd(input: {
   readonly paths: readonly string[];
   readonly folder: string;
   readonly tree: ProjectTree;
+  /** The project's registry folders; none by default. */
+  readonly registry?: readonly RegistryFolder[];
 }): AddPlan {
-  const { paths, folder, tree } = input;
+  const { paths, folder, tree, registry = [] } = input;
   const writes: { from: string; to: string }[] = [];
   const replaced: string[] = [];
   const conflicts: AddConflict[] = [];
@@ -22,6 +25,11 @@ export function planAdd(input: {
     const to = joinFolder(folder, from);
     if (isManagedPath(from) || isManagedPath(to)) {
       conflicts.push({ path: to, reason: "managed" });
+      continue;
+    }
+    const owner = registry.find((r) => to.startsWith(`${r.path}/`));
+    if (owner !== undefined) {
+      conflicts.push({ path: to, reason: "registry", module: owner.module });
       continue;
     }
     const ancestors = ancestorsOf(to);

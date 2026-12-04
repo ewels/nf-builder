@@ -1,3 +1,4 @@
+import { outermostRegistryFolder, readOnlyReason } from "@nf-builder/engine";
 import type { JSX, ReactNode } from "react";
 import { Breadcrumb } from "../canvas/breadcrumb";
 import { CanvasHost } from "../canvas/canvas-host";
@@ -6,7 +7,9 @@ import { PluginStripHost } from "../canvas/plugin-strip";
 import { CodePane } from "../code/code-pane";
 import { ConfigPane } from "../config/config-pane";
 import { fileEditorOf } from "../files/file-kinds";
+import { filesStore } from "../files/files-store";
 import { MarkdownPane } from "../markdown/markdown-pane";
+import { useProblems } from "../problems/problems-store";
 import { useReadOnly } from "../read-only/read-only-store";
 import { workflowTabId } from "../shell/tab-strip";
 import { shownMode, type ViewMode } from "./view-mode";
@@ -65,15 +68,30 @@ export function TabPanel(): JSX.Element {
   const tab = useWorkspace((s) => s.tabs.find((t) => t.id === s.activeTab));
   const openWorkflow = useWorkspace((s) => s.openWorkflow);
   const readOnly = useReadOnly();
+  const registry = useProblems((s) => s.registry);
   if (summary === null || tab === undefined) return <CanvasHost />;
   const fileMode = tab.kind === "file" ? shownFileMode(tab, readOnly) : null;
   const mode =
     tab.kind === "file" ? (fileMode ?? "code") : shownMode(tab.mode, readOnly);
+  // a registry file is read-only until its folder is copied (F-506, FI-22); the outermost folder is the one to copy
+  const reason = readOnlyReason(tab.path, registry);
+  const folder =
+    reason === "registry" ? outermostRegistryFolder(tab.path, registry) : null;
   const code = (
     <CodePane
       key={`code:${session}:${tab.path}`}
       path={tab.path}
-      readOnly={tab.readOnly}
+      readOnly={reason}
+      registry={folder}
+      onLocalCopy={
+        folder === null || readOnly
+          ? undefined
+          : () =>
+              void filesStore.getState().makeLocalCopy(folder.path, {
+                folder: "",
+                session,
+              })
+      }
     />
   );
   return (

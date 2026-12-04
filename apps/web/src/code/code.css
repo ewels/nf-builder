@@ -41,3 +41,7 @@
 .code-pane-readonly {
   color: var(--color-muted);
 }
+
+.code-pane-action {
+  font: inherit;
+}

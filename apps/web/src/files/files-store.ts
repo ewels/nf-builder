@@ -9,6 +9,8 @@ import {
   folderOf,
   folderSet,
   joinFolder,
+  localCopyFolder,
+  projectTreeOf,
   type RegistryFolder,
 } from "@nf-builder/engine";
 import { useStore } from "zustand";
@@ -76,6 +78,11 @@ export interface FilesActions {
   move(path: string, folder: string, at: CreateAt): Promise<string | null>;
   /** Deletes a file, or a folder with everything in it, as one undo step; the refusal's message, or null. */
   remove(path: string, at: CreateAt): Promise<string | null>;
+  /**
+   * Makes a registry module folder a local module (F-506, FI-22): one `MakeLocalCopy`; the refusal's message, or null.
+   * The copy is revealed, and tabs and includes follow it.
+   */
+  makeLocalCopy(folder: string, at: CreateAt): Promise<string | null>;
   notify(notice: FilesNotice | null): void;
 }
 
@@ -343,6 +350,24 @@ export function createFilesStore(deps: {
           folderOf(path),
           (broken) =>
             `Deleted ${path}.${broken === 0 ? "" : ` ${plural(broken)}`}`,
+        );
+      },
+      makeLocalCopy(folder, at) {
+        const module = get().registry.find((r) => r.path === folder);
+        // where the engine will put it, worked out from the same rule, for the reveal and the message
+        const target =
+          module === undefined
+            ? ""
+            : localCopyFolder(
+                module,
+                projectTreeOf(get().files.map((f) => f.path)),
+              );
+        return change(
+          { kind: "makeLocalCopy", folder },
+          at,
+          target,
+          () =>
+            `Made a local copy of ${module?.module ?? folder}${target === "" ? "." : ` in ${target}.`}`,
         );
       },
       notify: (notice) => set({ notice }),

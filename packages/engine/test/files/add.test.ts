@@ -64,3 +64,44 @@ describe("F-210 planAdd", () => {
     ]);
   });
 });
+
+describe("F-506 planAdd registry folders", () => {
+  it("F-506 FI-22: adding files into a registry folder is a registry conflict", () => {
+    const registry = [
+      { path: "modules/nf-core/fastqc", module: "nf-core/fastqc" },
+    ];
+    const tree = projectTreeOf([
+      "main.nf",
+      "modules/nf-core/fastqc/main.nf",
+      "modules/nf-core/fastqc/meta.yml",
+    ]);
+    const plan = planAdd({
+      paths: ["extra.nf", "main.nf", "meta.yml"],
+      folder: "modules/nf-core/fastqc",
+      tree,
+      registry,
+    });
+    expect(plan.writes).toEqual([]);
+    expect(plan.conflicts).toEqual([
+      {
+        path: "modules/nf-core/fastqc/extra.nf",
+        reason: "registry",
+        module: "nf-core/fastqc",
+      },
+      {
+        path: "modules/nf-core/fastqc/main.nf",
+        reason: "registry",
+        module: "nf-core/fastqc",
+      },
+      {
+        path: "modules/nf-core/fastqc/meta.yml",
+        reason: "registry",
+        module: "nf-core/fastqc",
+      },
+    ]);
+    // the same files elsewhere are fine
+    expect(
+      planAdd({ paths: ["extra.nf"], folder: "lib", tree, registry }).writes,
+    ).toHaveLength(1);
+  });
+});

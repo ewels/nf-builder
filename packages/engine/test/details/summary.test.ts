@@ -4,7 +4,7 @@ import { workflowSummary } from "../../src/details/summary";
 import { base, call, flow, port, projection } from "./helpers";
 
 describe("F-206 workflow summary", () => {
-  it("F-206 UX-31: takes and emits with types, calls in projection order, and each registry module once with its calls", () => {
+  it("F-206 UX-31 F-506: takes and emits (registry rows carry the folder) with types, calls in projection order, and each registry module once with its calls", () => {
     const take: GraphNode = {
       ...base("t", "reads", [], [port("out", flow("channel", "Path"))]),
       kind: "take",
@@ -54,8 +54,16 @@ describe("F-206 workflow summary", () => {
     });
     expect(s.calls[4]?.status).toBe("unresolved");
     expect(s.modules).toEqual([
-      { module: "nf-core/fastqc", calls: ["FASTQC", "FASTQC_2"] },
-      { module: "nf-core/bwa", calls: ["ALIGN"] },
+      {
+        module: "nf-core/fastqc",
+        path: "modules/nf-core/fastqc",
+        calls: ["FASTQC", "FASTQC_2"],
+      },
+      {
+        module: "nf-core/bwa",
+        path: "modules/nf-core/bwa",
+        calls: ["ALIGN"],
+      },
     ]);
     expect(structuredClone(s)).toEqual(s);
   });
@@ -69,7 +77,11 @@ describe("F-206 workflow summary", () => {
       { path: "modules/nf-core/fastqc", module: "nf-core/fastqc" },
     ];
     expect(workflowSummary(p, registry).modules).toEqual([
-      { module: "nf-core/fastqc", calls: ["FASTQC"] },
+      {
+        module: "nf-core/fastqc",
+        path: "modules/nf-core/fastqc",
+        calls: ["FASTQC"],
+      },
     ]);
     expect(workflowSummary(p).modules).toEqual([]);
   });

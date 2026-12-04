@@ -4,10 +4,12 @@ export {
   documentationTargets,
 } from "./doc-target";
 export {
+  outermostRegistryFolder,
   problemCounts,
   problemKey,
   problemSections,
   problemsView,
+  registryFolderOf,
   registryModuleOf,
 } from "./sections";
 export { nodeAtRange, problemTarget } from "./target";

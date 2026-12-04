@@ -8,6 +8,8 @@ import type {
   Projection,
   WorkflowRef,
 } from "@nf-builder/lang-core";
+import type { EditState } from "../edit/apply";
+import { localCopyTarget } from "../edit/commands/make-local-copy";
 import { formatNodeKey, parseNodeKey } from "../projection/keys";
 import { workflowPositions } from "./sidecar";
 import type { LayoutDocument, Point, Positions } from "./types";
@@ -235,8 +237,19 @@ export const workflowKey = (w: { path: string; name: string | null }): string =>
   `${w.path}#${w.name ?? ""}`;
 
 /** The hints of a command: the declaration a `renameDeclaration` renamed, the node a `deleteNode` (or the nodes a `deleteNodes`) deleted, the pill a `removeTake` or `removeEmit` removed. */
-export const carryHints = (command: EditCommand | undefined): CarryHints => {
+export const carryHints = (
+  command: EditCommand | undefined,
+  state?: EditState,
+): CarryHints => {
   switch (command?.kind) {
+    case "makeLocalCopy": {
+      // the copy is a folder move: the workflows in it keep their positions and tabs (F-506)
+      try {
+        return state ? { moves: [localCopyTarget(state, command)] } : {};
+      } catch {
+        return {};
+      }
+    }
     case "renameDeclaration":
       return {
         renames: [

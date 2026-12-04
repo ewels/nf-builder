@@ -58,6 +58,9 @@ beforeAll(async () => {
     states.set(id, await createEditState(version, readTree(join(CORPUS, id))));
 });
 
+/** The pins' vendored modules are read-only in the app (FI-22); this test still runs the form writers over their text. */
+const VENDORED = { registryReadOnly: false } as const;
+
 /** Every legacy process of the pin, with its file. */
 function legacyProcesses(state: EditState) {
   return state.model.paths().flatMap((path) => {
@@ -82,12 +85,11 @@ describe("F-306 legacy form corpus", () => {
       for (const { path, name, declaration } of found) {
         const file = state.model.file(path)?.source as ScriptSourceFile;
         const form = legacyProcessForm(file, declaration, state.catalogue);
-        const same = applyCommand(state, {
-          kind: "updateDeclaration",
-          path,
-          name,
-          form,
-        });
+        const same = applyCommand(
+          state,
+          { kind: "updateDeclaration", path, name, form },
+          VENDORED,
+        );
         expect(same.ok, `${id}/${path} ${name} unchanged`).toBe(true);
         if (same.ok) expect(same.files, `${id}/${name} no edit`).toEqual([]);
         // every line written afresh from its row: a trailing space in its options makes it changed, and the line is
@@ -106,12 +108,11 @@ describe("F-306 legacy form corpus", () => {
           fresh.outputs.every((r) => r.kind !== "qualified")
         )
           continue;
-        const result = applyCommand(state, {
-          kind: "updateDeclaration",
-          path,
-          name,
-          form: fresh,
-        });
+        const result = applyCommand(
+          state,
+          { kind: "updateDeclaration", path, name, form: fresh },
+          VENDORED,
+        );
         // no call or reader changes, so nothing may refuse
         expect(
           result.ok ? "" : result.message,

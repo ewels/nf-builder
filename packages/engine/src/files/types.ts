@@ -2,8 +2,11 @@
 import type { SourceLanguage } from "@nf-builder/lang-core";
 import type { FileSummary } from "../service/types";
 
-/** Why a file can't be edited: `managed` files under `.nf-builder/` are written by nf-builder itself (F-207). */
-export type ReadOnlyReason = "managed";
+/**
+ * Why a file can't be edited: `managed` files under `.nf-builder/` are written by nf-builder itself (F-207); `registry`
+ * files lie inside a registry module folder, which is read-only until it is copied (F-506, FI-22).
+ */
+export type ReadOnlyReason = "managed" | "registry";
 
 /** A folder of a registry module (UX-16, AR-03): `module` is its reference, such as `nf-core/fastqc`. */
 export interface RegistryFolder {
@@ -43,7 +46,11 @@ export interface FileTreeRow {
   readonly size?: number;
 }
 
-export type AddConflictReason = "managed" | "folder" | "under-file";
+export type AddConflictReason =
+  | "managed"
+  | "registry"
+  | "folder"
+  | "under-file";
 
 export interface AddConflict {
   /** The target path that was skipped. */
@@ -51,6 +58,8 @@ export interface AddConflict {
   readonly reason: AddConflictReason;
   /** For `under-file`: the file that stands where a folder is needed. */
   readonly ancestor?: string;
+  /** For `registry`: the module whose folder the target lies in. */
+  readonly module?: string;
 }
 
 export interface AddPlan {

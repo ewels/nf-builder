@@ -268,6 +268,7 @@ export {
   documentationTarget,
   documentationTargets,
   nodeAtRange,
+  outermostRegistryFolder,
   type ProblemCounts,
   type ProblemGroup,
   type ProblemSections,
@@ -277,6 +278,7 @@ export {
   problemSections,
   problemsView,
   problemTarget,
+  registryFolderOf,
 } from "./problems";
 export { projectionCoverage } from "./projection/coverage";
 export type {
@@ -292,6 +294,17 @@ export {
   type ProjectorOptions,
 } from "./projection/project";
 export { formatFlowType, formatType } from "./projection/types";
+export { installChecksum } from "./registry/checksum";
+export type {
+  RegistryModuleInfo,
+  RegistryStatus,
+  SnapshotState,
+} from "./registry/status";
+export {
+  localCopyFolder,
+  registryStatus,
+  upstreamUrl,
+} from "./registry/status";
 export {
   legacyShare,
   type ParseFailure,

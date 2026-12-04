@@ -298,3 +298,46 @@ describe("F-305 edit reasons", () => {
     ).toBe("Code nodes have no Configure form yet.");
   });
 });
+
+describe("F-506 registry call actions", () => {
+  const registry = [
+    { path: "modules/nf-core/fastqc", module: "nf-core/fastqc" },
+  ];
+  const call = (path: string) =>
+    ({
+      id: "main.nf#/FASTQC@1",
+      kind: "call",
+      label: "FASTQC",
+      inputs: [],
+      outputs: [],
+      guards: [],
+      callee: {
+        name: "FASTQC",
+        path,
+        status: "modelled",
+        kind: "process",
+        typed: false,
+        module: "nf-core/fastqc",
+        declared: null,
+      },
+    }) as never as GraphNode;
+
+  it("F-506 FI-22: Edit and Code are disabled on a registry call with the reason, and not on a local one", () => {
+    const registryCall = call("modules/nf-core/fastqc/main.nf");
+    expect(editReason(registryCall, registry)).toBe(
+      "nf-core/fastqc is a registry module, so it is read-only. Make a local copy to edit it.",
+    );
+    expect(editReason(registryCall)).toBeNull();
+    expect(
+      editReason(call("modules/local/fastqc/main.nf"), registry),
+    ).toBeNull();
+    const facts = nodeFacts(registryCall, false, false, registry);
+    expect(facts.editReason).toContain("registry module");
+    const items = actionsFor(
+      { kind: "node", id: "n" },
+      state({ node: () => facts }),
+    );
+    for (const id of ["edit", "code"])
+      expect(items.find((a) => a.id === id)?.disabled).toBe(facts.editReason);
+  });
+});

@@ -198,7 +198,10 @@ describe("F-601 config view corpus", () => {
         const before = state.model.file(path)?.source as ConfigSourceFile;
         for (const command of commands) {
           const started = performance.now();
-          const result = applyCommand(state, command);
+          // vendored modules are read-only in the app (FI-22); the config writers are still run over their configs
+          const result = applyCommand(state, command, {
+            registryReadOnly: false,
+          });
           timings.push(performance.now() - started);
           const key = `${command.kind}:${result.ok ? "ok" : result.code}`;
           outcomes.set(key, (outcomes.get(key) ?? 0) + 1);

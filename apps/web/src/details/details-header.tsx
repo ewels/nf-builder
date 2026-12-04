@@ -3,6 +3,7 @@ import { type JSX, useMemo } from "react";
 import { editReason } from "../canvas/canvas-actions";
 import { useWorkspace } from "../canvas/canvas-store";
 import { openPopup } from "../popup/popup-store";
+import { useProblems } from "../problems/problems-store";
 import { useReadOnly } from "../read-only/read-only-store";
 
 /** What the Edit button does: `reason` is null when it opens the popup, else why it can't (UX-32, F-303). */
@@ -90,13 +91,14 @@ export function DetailsHeader(): JSX.Element {
   const content = useWorkspace((s) => s.content);
   const tab = useWorkspace((s) => s.activeTab);
   const readOnly = useReadOnly();
+  const registry = useProblems((s) => s.registry);
   const edit = useMemo((): EditAction | undefined => {
     if (selected === null || tab === null || content.status !== "ready")
       return undefined;
     const node = content.projection.nodes.find((n) => n.id === selected);
     if (node === undefined) return undefined;
     return {
-      reason: editReason(node),
+      reason: editReason(node, registry),
       noun: nounOf(node),
       onOpen: () =>
         void openPopup({
@@ -112,7 +114,7 @@ export function DetailsHeader(): JSX.Element {
           section: "code",
         }),
     };
-  }, [selected, content, tab]);
+  }, [selected, content, tab, registry]);
   return (
     <DetailsHeaderView
       selected={selected !== null}

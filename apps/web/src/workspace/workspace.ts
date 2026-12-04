@@ -183,6 +183,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
       paths: chosen.files.map((f) => f.path),
       folder: choice.folder,
       tree: projectTreeOf(listed.files.map((f) => f.path)),
+      registry: listed.registry,
     });
     return { chosen, listed, plan };
   };
@@ -301,6 +302,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     portDropPlan: (request) => engine.portDropPlan(request),
     freshName: (request) => engine.freshName(request),
     paletteAddPlan: (request) => engine.paletteAddPlan(request),
+    registryModules: () => engine.registryModules(),
     registryInsertPlan: (request) => engine.registryInsertPlan(request),
     includeCandidates: (request) => engine.includeCandidates(request),
     calleeWorkflow: (request) => engine.calleeWorkflow(request),

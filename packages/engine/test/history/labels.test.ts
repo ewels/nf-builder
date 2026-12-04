@@ -279,6 +279,11 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     },
     "Insert module nf-core/fastqc",
   ],
+  // F-506
+  makeLocalCopy: [
+    { kind: "makeLocalCopy", folder: "modules/nf-core/fastqc" },
+    "Make local copy of modules/nf-core/fastqc",
+  ],
 };
 
 const context = (
