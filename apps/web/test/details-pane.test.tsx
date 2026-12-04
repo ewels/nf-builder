@@ -316,7 +316,13 @@ describe("F-206 details pane", () => {
           status: "modelled",
         },
       ],
-      modules: [{ module: "nf-core/wordcount", calls: ["WORDCOUNT"] }],
+      modules: [
+        {
+          module: "nf-core/wordcount",
+          path: "modules/nf-core/wordcount",
+          calls: ["WORDCOUNT"],
+        },
+      ],
       coverage: { statements: 4, modelled: 3, percent: 75 },
     };
     const out = renderToStaticMarkup(<WorkflowSummaryView summary={summary} />);

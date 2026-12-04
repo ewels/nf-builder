@@ -113,6 +113,10 @@ import {
 import { declaredPlugins } from "../plugins/declared";
 import { documentationTargets } from "../problems/doc-target";
 import { createProjector, type Projector } from "../projection/project";
+import {
+  type RegistryModuleInfo,
+  registryModuleInfo,
+} from "../registry/status";
 import { type ProjectReport, projectReport } from "../report/report";
 import { createSourceFile } from "../source/source-file";
 import { templateList } from "../templates";
@@ -179,6 +183,10 @@ interface Open {
   diagnoser?: Diagnoser;
   /** The processes the entry workflow reaches, for selector counts; dropped whenever the revision moves (F-601). */
   uses?: ProcessUses;
+  /** The registry folders at the current revision (F-506); dropped whenever the revision moves. */
+  registry?: readonly RegistryFolder[];
+  /** The registry modules' checksums at the current revision (F-506); dropped whenever the revision moves. */
+  registryInfo?: readonly RegistryModuleInfo[];
   /** Projections built at the current revision, by `path#workflow`; dropped whenever the revision moves (F-207). */
   memo: Map<string, Projection | null>;
   /** The sidecar's entries; empty when it is absent, invalid or newer. */
@@ -368,14 +376,16 @@ export function createEngineService(
   });
 
   const registryOf = (open: Open): readonly RegistryFolder[] => {
+    if (open.registry) return open.registry;
     const pack = installedPacks.find((p) => p.version === open.version);
-    return pack
+    open.registry = pack
       ? registryFolders(
           open.state.model.paths(),
           pack.includes,
           open.state.model.tree,
         )
       : [];
+    return open.registry;
   };
 
   const diagnoserOf = (open: Open): Diagnoser => {
@@ -469,6 +479,8 @@ export function createEngineService(
     open.projector = undefined;
     open.diagnoser = undefined;
     open.uses = undefined;
+    open.registry = undefined;
+    open.registryInfo = undefined;
     open.memo = new Map();
   };
 
@@ -1485,6 +1497,16 @@ export function createEngineService(
             return refusal(error.code, error.message);
           throw error;
         }
+      }),
+
+    registryModules: () =>
+      serial(() => {
+        if (!current) return [];
+        current.registryInfo ??= registryModuleInfo(
+          registryOf(current),
+          current.state.model,
+        );
+        return current.registryInfo;
       }),
 
     registryInsertPlan: (request) =>

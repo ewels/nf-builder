@@ -40,3 +40,29 @@ describe("service registryInsertPlan", () => {
     expect(bad.ok).toBe(false);
   });
 });
+
+describe("service registryModules", () => {
+  it("F-506 ADR-0043: registryModules lists the registry folders with their checksums, and is empty with no project", async () => {
+    const service = createEngineService();
+    expect(await service.registryModules()).toEqual([]);
+    await service.open({
+      version,
+      files: [
+        { path: "main.nf", text: "workflow {\n}\n" },
+        {
+          path: "modules/nf-core/a/main.nf",
+          text: "process A {\n    script:\n    'a'\n}\n",
+        },
+        { path: "modules/nf-core/a/meta.yml", text: "name: a\n" },
+      ],
+    });
+    const [a] = await service.registryModules();
+    expect(a).toMatchObject({
+      path: "modules/nf-core/a",
+      module: "nf-core/a",
+      recorded: null,
+      nestedIn: null,
+    });
+    expect(a?.current).toMatch(/^[0-9a-f]{64}$/);
+  });
+});

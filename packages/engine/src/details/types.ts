@@ -60,6 +60,8 @@ export interface SummaryCall {
 
 export interface SummaryModule {
   readonly module: string;
+  /** The registry folder, to look its status up (F-506). */
+  readonly path: string;
   readonly calls: readonly string[];
 }
 

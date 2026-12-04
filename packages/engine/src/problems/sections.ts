@@ -23,11 +23,11 @@ export const problemKey = (d: Diagnostic): string =>
 
 const severityRank = (d: Diagnostic) => (d.severity === "error" ? 0 : 1);
 
-/** The reference of the innermost registry folder that holds `path`, else null (F-405). */
-export function registryModuleOf(
+/** The innermost registry folder that holds `path`, else null (F-405, F-506). */
+export function registryFolderOf(
   path: string,
   registry: readonly RegistryFolder[],
-): string | null {
+): RegistryFolder | null {
   let best: RegistryFolder | null = null;
   for (const folder of registry)
     if (
@@ -35,8 +35,14 @@ export function registryModuleOf(
       (best === null || folder.path.length > best.path.length)
     )
       best = folder;
-  return best?.module ?? null;
+  return best;
 }
+
+/** The reference of the innermost registry folder that holds `path`, else null (F-405). */
+export const registryModuleOf = (
+  path: string,
+  registry: readonly RegistryFolder[],
+): string | null => registryFolderOf(path, registry)?.module ?? null;
 
 function group(
   list: readonly Diagnostic[],
