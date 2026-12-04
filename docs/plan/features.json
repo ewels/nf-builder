@@ -1546,8 +1546,8 @@
       "steps": [
         "Add a field to the Sample record: a diagnostic offers to add the matching samplesheet column"
       ],
-      "passes": false,
-      "notes": "From F-703: editors aren't shown in read-only; F-605 decides on previews."
+      "passes": true,
+      "notes": "From F-703: editors aren't shown in read-only; F-605 decides on previews. F-603 done (ADR 0096): row mode, `updateSamplesheetSchema`, samplesheet diagnostics with fixes; the Samplesheet to MultiQC template gains `assets/schema_input.json`. Deferred: creating a missing samplesheet schema from a record (fixes can't create files) and comparing `assets/samplesheet.csv` with the record."
     },
     {
       "id": "F-604",
