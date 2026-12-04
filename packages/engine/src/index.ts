@@ -227,6 +227,12 @@ export {
 export { commandLabel } from "./history/labels";
 export type { HoverEntry, HoverKind, HoverResult } from "./hover/hover";
 export * from "./layout";
+export { hashText as metroHash } from "./metro/format";
+export {
+  METRO_MMD_PATH,
+  METRO_SVG_PATH,
+} from "./metro/paths";
+export { svgSourceHash } from "./metro/svg";
 export type {
   Binding,
   ConfigIncludeModel,
@@ -367,6 +373,9 @@ export type {
   IncludeCandidatesResult,
   LoadPhase,
   LoadProgress,
+  MetroPreview,
+  MetroSvgChange,
+  MetroSvgWrite,
   MigrationPreview,
   NodeDetailsResult,
   OpenRequest,

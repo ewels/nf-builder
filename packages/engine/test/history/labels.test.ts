@@ -208,6 +208,8 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     "Add param new_param",
   ],
   addDocsPublishing: [{ kind: "addDocsPublishing" }, "Add docs publishing"],
+  addMetroMap: [{ kind: "addMetroMap" }, "Add metro map"],
+  regenerateMetroMap: [{ kind: "regenerateMetroMap" }, "Regenerate metro map"],
   updateSchema: [
     {
       kind: "updateSchema",

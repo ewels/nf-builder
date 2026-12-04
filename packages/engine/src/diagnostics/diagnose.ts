@@ -7,6 +7,8 @@ import type {
   SchemaOffer,
 } from "@nf-builder/lang-core";
 import type { RegistryFolder } from "../files/types";
+import { metroDiagnostics } from "../metro/diagnose";
+import { METRO_MMD_PATH } from "../metro/paths";
 import type { ProjectModel } from "../model/project";
 import { isModuleSpecPath, siblingScript } from "../module-spec/sibling";
 import { moduleSpecDiagnostics } from "../module-spec/validate";
@@ -169,6 +171,15 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
     if (path === SCHEMA_PATH && source.language === "json")
       out.push(...validateSchema(readSchema(source.text), path));
     out.push(...(syncResult().byPath.get(path) ?? []));
+    // F-607: the metro map, when it was edited by hand
+    if (path === METRO_MMD_PATH)
+      out.push(
+        ...metroDiagnostics(
+          source.text,
+          { model, catalogue: catalogue.script },
+          projector,
+        ),
+      );
     return out.sort(compareDiagnostics);
   }
 

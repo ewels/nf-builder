@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import { applyPatches } from "../../src/edit/patches";
+import { METRO_MMD_PATH } from "../../src/metro/paths";
+import { accepted, commit, refused, stateFor, texts } from "./helpers";
+
+const proc = (n: string) =>
+  `process ${n} {\n    input:\n    val x\n\n    output:\n    val y\n\n    script:\n    '${n}'\n}\n`;
+const MAIN = `${proc("A")}\n${proc("B")}\nworkflow {\n    a = A(channel.of(1))\n    B(a)\n}\n`;
+const files = {
+  "main.nf": MAIN,
+  "nextflow.config": "manifest {\n    name = 'pipe'\n}\n",
+  "README.md": "# P\n",
+};
+const add = { kind: "addMetroMap" } as const;
+const regenerate = { kind: "regenerateMetroMap" } as const;
+
+describe("F-607 addMetroMap and regenerateMetroMap", () => {
+  it("F-607 FI-50 FI-53: addMetroMap is one undo step and undo restores every byte", async () => {
+    const state = await stateFor(files);
+    const before = texts(state);
+    const result = accepted(state, add);
+    expect(result.patches.map((p) => p.path).sort()).toEqual([
+      "README.md",
+      METRO_MMD_PATH,
+      "nextflow.config",
+    ]);
+    commit(state, result);
+    const after = texts(state);
+    expect(after[METRO_MMD_PATH]).toContain("%%metro title: pipe\n");
+    expect(after[METRO_MMD_PATH]).toContain("    a -->|main| b\n");
+    expect(after["nextflow.config"]).toBe(
+      "manifest {\n    name = 'pipe'\n    diagram = 'docs/images/metro_map.svg'\n}\n",
+    );
+    expect(after["README.md"]).toBe(
+      "# P\n\n## Metro map\n\n![Metro map of the pipeline](docs/images/metro_map.svg)\n",
+    );
+    const undone = applyPatches(new Map(Object.entries(after)), result.inverse);
+    for (const [path, text] of undone.files)
+      if (text !== null) expect(text).toBe(before[path]);
+    expect(
+      result.inverse.filter((p) => p.kind === "delete").map((p) => p.path),
+    ).toEqual([METRO_MMD_PATH]);
+  });
+
+  it("F-607 FI-53: a missing config or README is created, an existing diagram value is replaced, a README that names the SVG is left", async () => {
+    const bare = await stateFor({ "main.nf": MAIN });
+    commit(bare, accepted(bare, add));
+    expect(texts(bare)["nextflow.config"]).toBe(
+      "manifest {\n    diagram = 'docs/images/metro_map.svg'\n}\n",
+    );
+    expect(texts(bare)["README.md"]).toContain("## Metro map");
+    const other = await stateFor({
+      ...files,
+      "nextflow.config": "manifest {\n    diagram = 'other.svg'\n}\n",
+      "README.md": "![x](docs/images/metro_map.svg)\n",
+    });
+    const result = accepted(other, add);
+    expect(result.patches.map((p) => p.path)).not.toContain("README.md");
+    commit(other, result);
+    expect(texts(other)["nextflow.config"]).toBe(
+      "manifest {\n    diagram = 'docs/images/metro_map.svg'\n}\n",
+    );
+  });
+
+  it("F-607 FI-50: refused when it exists or there is no entry workflow", async () => {
+    const state = await stateFor(files);
+    commit(state, accepted(state, add));
+    expect(refused(state, add).message).toContain(
+      "assets/metro_map.mmd already exists.",
+    );
+    const none = await stateFor({ "main.nf": proc("A") });
+    expect(refused(none, add).message).toContain(
+      "The project has no entry workflow to draw.",
+    );
+    expect(refused(none, regenerate).code).toBe("not-found");
+  });
+
+  it("F-607 FI-52: regenerateMetroMap replaces a hand-edited map and is refused when up to date", async () => {
+    const state = await stateFor(files);
+    commit(state, accepted(state, add));
+    const generated = texts(state)[METRO_MMD_PATH] as string;
+    expect(refused(state, regenerate).message).toContain("already up to date");
+    state.model.setFile(METRO_MMD_PATH, `${generated}%% mine\n`);
+    const result = accepted(state, regenerate);
+    commit(state, result);
+    expect(texts(state)[METRO_MMD_PATH]).toBe(generated);
+    const undone = applyPatches(
+      new Map([[METRO_MMD_PATH, generated]]),
+      result.inverse,
+    );
+    expect(undone.files.get(METRO_MMD_PATH)).toBe(`${generated}%% mine\n`);
+  });
+});

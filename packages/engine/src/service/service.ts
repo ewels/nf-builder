@@ -55,7 +55,7 @@ import { planMigration } from "../edit/commands/migrate-process";
 import { connectionTargets } from "../edit/connection-targets";
 import { freshDefinitionName } from "../edit/fresh-name";
 import { definitionPath } from "../edit/names";
-import { PatchError } from "../edit/patches";
+import { diffText, PatchError } from "../edit/patches";
 import { portDropPlan } from "../edit/port-drop";
 import { EditRefusal } from "../edit/refusal";
 import { planRegistryInsert } from "../edit/registry-insert-plan";
@@ -102,6 +102,10 @@ import {
   writePositions,
 } from "../layout";
 import { inRange } from "../layout/sidecar";
+import { isHandEdited, readMetroHeader } from "../metro/format";
+import { metroMap, metroMapText } from "../metro/generate";
+import { METRO_MMD_PATH, METRO_SVG_PATH } from "../metro/paths";
+import { withSourceMarker } from "../metro/svg";
 import type { ConfigIncludeModel } from "../model/file-model";
 import type { ModelEvent, ProjectModel } from "../model/project";
 import type {
@@ -149,6 +153,8 @@ import type {
   HistoryOutcome,
   IncludeCandidatesResult,
   LoadProgress,
+  MetroPreview,
+  MetroSvgChange,
   MigrationPreview,
   NodeDetailsResult,
   OutlineResult,
@@ -573,16 +579,76 @@ export function createEngineService(
     path: LAYOUT_PATH,
   });
 
-  const accept = (
+  /**
+   * Keeps assets/metro_map.mmd in step with the entry workflow after a change that didn't touch it (F-607, FI-52): when
+   * the file carries the marker and wasn't edited by hand, a changed map is written as one more patch of the same step.
+   * Never throws; the model already holds the change.
+   */
+  const metroFollowUp = (
+    open: Open,
+    paths: readonly string[],
+  ): {
+    readonly patches: readonly TextPatch[];
+    readonly inverse: readonly TextPatch[];
+    readonly files: readonly FileText[];
+    readonly remodelled: readonly string[];
+  } | null => {
+    if (paths.includes(METRO_MMD_PATH)) return null;
+    const model = open.state.model;
+    const text = model.file(METRO_MMD_PATH)?.source.text;
+    if (text === undefined || readMetroHeader(text) === null) return null;
+    if (isHandEdited(text)) return null;
+    try {
+      // the model changed: the projector and what hangs off it are rebuilt
+      open.projector = undefined;
+      open.memo = new Map();
+      const next = metroMapText(open.state, projectorOf(open));
+      const edit = next === null ? null : diffText(text, next);
+      if (edit === null) return null;
+      const result = patchResult(model, [
+        { kind: "edit", path: METRO_MMD_PATH, edits: [edit] },
+      ]);
+      return {
+        patches: result.patches,
+        inverse: result.inverse,
+        files: result.files,
+        remodelled: commit(open.state, result),
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  /** Writes an accepted result into the model, then the metro map's follow-up; returns what the history records. */
+  const commitResult = (
     open: Open,
     result: Extract<CommandResult, { ok: true }>,
+  ) => {
+    const remodelled = commit(open.state, result);
+    const follow = metroFollowUp(
+      open,
+      result.files.map((f) => f.path),
+    );
+    return {
+      files: follow ? [...result.files, ...follow.files] : result.files,
+      remodelled: follow
+        ? [...new Set([...remodelled, ...follow.remodelled])].sort()
+        : remodelled,
+      patches: follow ? [...result.patches, ...follow.patches] : result.patches,
+      inverse: follow ? [...result.inverse, ...follow.inverse] : result.inverse,
+    };
+  };
+
+  const accept = (
+    open: Open,
+    committed: ReturnType<typeof commitResult>,
     before: BeforeCarry | null,
     hints: CarryHints,
   ): ApplyOutcome => ({
     ok: true,
-    ...changed(open, result.files, commit(open.state, result), before, hints),
-    patches: result.patches,
-    inverse: result.inverse,
+    ...changed(open, committed.files, committed.remodelled, before, hints),
+    patches: committed.patches,
+    inverse: committed.inverse,
   });
 
   /** A fix is stale when its file changed after it was diagnosed, or the project was reopened or changed since (F-309). */
@@ -624,10 +690,11 @@ export function createEngineService(
     );
     startedChanging();
     const hints = carryHints(command, open.state);
+    const committed = commitResult(open, result);
     open.history.record(
       {
-        patches: result.patches,
-        inverse: result.inverse,
+        patches: committed.patches,
+        inverse: committed.inverse,
         renames: hints.renames ?? [],
         moves: hints.moves ?? [],
         deleted: hints.deleted ?? [],
@@ -635,7 +702,7 @@ export function createEngineService(
       options?.label ?? labelOf(command, result.patches),
       options?.group ?? null,
     );
-    return accept(open, result, before, hints);
+    return accept(open, committed, before, hints);
   };
 
   /** Undo and redo share everything but the stack they take from. */
@@ -989,7 +1056,18 @@ export function createEngineService(
           Object.assign(open, readLayout(imported.text));
           open.removed = new RemovedPositions();
         }
-        return changed(open, files, [...touched].sort(), before, {});
+        const follow = metroFollowUp(
+          open,
+          files.map((f) => f.path),
+        );
+        if (follow) for (const p of follow.remodelled) touched.add(p);
+        return changed(
+          open,
+          follow ? [...files, ...follow.files] : files,
+          [...touched].sort(),
+          before,
+          {},
+        );
       }),
 
     apply: async (command, given, applyOptions) => {
@@ -1075,7 +1153,7 @@ export function createEngineService(
         );
         startedChanging();
         open.history.clear();
-        return accept(open, result, before, {});
+        return accept(open, commitResult(open, result), before, {});
       }),
 
     project: (path, workflow) =>
@@ -1093,6 +1171,35 @@ export function createEngineService(
               )
             : {},
         };
+      }),
+
+    metroPreview: () =>
+      guarded((open): MetroPreview => {
+        const current = open.state.model.file(METRO_MMD_PATH)?.source.text;
+        const generated = metroMap(open.state, projectorOf(open));
+        return {
+          revision,
+          current: current ?? null,
+          generated: generated?.text ?? null,
+          stations: generated?.stations ?? 0,
+          handEdited: current !== undefined && isHandEdited(current),
+        };
+      }),
+
+    setMetroSvg: (write) =>
+      guarded((open, startedChanging): MetroSvgChange | EngineRefusal => {
+        const model = open.state.model;
+        if (model.file(METRO_MMD_PATH)?.source.text !== write.mmd)
+          return refusal(
+            "stale",
+            `${METRO_MMD_PATH} changed after the map was drawn. Nothing was saved.`,
+          );
+        const text = withSourceMarker(write.svg, write.mmd);
+        if (model.file(METRO_SVG_PATH)?.source.text === text)
+          return { files: [] };
+        startedChanging();
+        model.setFile(METRO_SVG_PATH, text);
+        return { files: [{ path: METRO_SVG_PATH, text }] };
       }),
 
     setLayout: (write) =>

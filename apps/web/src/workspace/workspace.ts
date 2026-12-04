@@ -11,6 +11,7 @@ import {
   isManagedPath,
   LAYOUT_PATH,
   type LayoutChange,
+  type MetroSvgChange,
   type ProjectChange,
   type ProjectFile,
   planAdd,
@@ -152,7 +153,9 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
       : result;
 
   /** A change that is recorded for autosave when it succeeds; a refusal has no `files`. */
-  const change = <R extends ProjectChange | LayoutChange | EngineRefusal>(
+  const change = <
+    R extends ProjectChange | LayoutChange | MetroSvgChange | EngineRefusal,
+  >(
     call: () => Promise<R>,
   ): Promise<R> =>
     serial(async () => {
@@ -296,6 +299,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     moduleSpecView: (path) => engine.moduleSpecView(path),
     moduleSpecUpdatePreview: (path) => engine.moduleSpecUpdatePreview(path),
     docsPublishingPreview: () => engine.docsPublishingPreview(),
+    metroPreview: () => engine.metroPreview(),
     configSchema: (version) => engine.configSchema(version),
     plugins: () => engine.plugins(),
     setPluginScopes: (scopes) => engine.setPluginScopes(scopes),
@@ -343,6 +347,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
       change(() => engine.applyPatches(patches, revision)),
     paste: (request, revision) => change(() => engine.paste(request, revision)),
     setLayout: (write) => change(() => engine.setLayout(write)),
+    setMetroSvg: (write) => change(() => engine.setMetroSvg(write)),
 
     watch: async (next) => {
       listener = next;
@@ -413,6 +418,8 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
           );
         if (input.import !== undefined && input.publishDocs === true)
           throw new Error("Publish docs can't be combined with an import.");
+        if (input.import !== undefined && input.metroMap === true)
+          throw new Error("A metro map can't be added during an import.");
         let files = input.files;
         let source: ProjectSource | undefined;
         if (input.import !== undefined) {
@@ -431,7 +438,10 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
             input.languageVersion,
             input.template,
             undefined,
-            { publishDocs: input.publishDocs === true },
+            {
+              publishDocs: input.publishDocs === true,
+              metroMap: input.metroMap === true,
+            },
           );
         const time = now();
         const meta: ProjectMeta = {

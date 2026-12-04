@@ -1,0 +1,45 @@
+{
+  "$comment": "F-607: every generated metro map the oracle checks with nf-metro (pnpm oracle --nf-metro <path>): `nf-metro validate --with-layout --strict`, and `nf-metro render` must equal the committed .svg (pnpm oracle --nf-metro <path> --write-metro rewrites them). The .mmd files are written by the engine tests (vitest -u). blank has no stations, which nf-metro refuses (ADR 0097).",
+  "fixtures": [
+    {
+      "id": "blank",
+      "mmd": "templates/blank.mmd",
+      "validate": {
+        "expect": "error",
+        "message": "the map defines no stations"
+      }
+    },
+    {
+      "id": "hello-world",
+      "mmd": "templates/hello-world.mmd",
+      "svg": "templates/hello-world.svg",
+      "validate": {
+        "expect": "ok"
+      }
+    },
+    {
+      "id": "samplesheet-multiqc",
+      "mmd": "templates/samplesheet-multiqc.mmd",
+      "svg": "templates/samplesheet-multiqc.svg",
+      "validate": {
+        "expect": "ok"
+      }
+    },
+    {
+      "id": "f205-canvas",
+      "mmd": "cases/f205-canvas.mmd",
+      "svg": "cases/f205-canvas.svg",
+      "validate": {
+        "expect": "ok"
+      }
+    },
+    {
+      "id": "f601-selectors",
+      "mmd": "cases/f601-selectors.mmd",
+      "svg": "cases/f601-selectors.svg",
+      "validate": {
+        "expect": "ok"
+      }
+    }
+  ]
+}

@@ -124,5 +124,9 @@ export function commandLabel(command: EditCommand): string {
       return `Update module ${command.bundle.name} to ${command.bundle.version}`;
     case "addDocsPublishing":
       return "Add docs publishing";
+    case "addMetroMap":
+      return "Add metro map";
+    case "regenerateMetroMap":
+      return "Regenerate metro map";
   }
 }

@@ -217,6 +217,16 @@ describe("CI workflows", () => {
     expect(job).toContain("name: nextflow-oracle-shard-${{ matrix.shard }}");
   });
 
+  it("F-607 step 4: the oracle job installs nf-metro with --require-hashes and passes --nf-metro", () => {
+    const job = jobOf("oracle");
+    expect(job).toMatch(
+      /pip install --require-hashes --only-binary :all: -r tools\/oracle\/nf-metro-requirements\.txt/,
+    );
+    expect(job).toContain(
+      '--nf-metro "$PWD/.cache/nf-metro-venv/bin/nf-metro"',
+    );
+  });
+
   it("F-201 ADR-0021: Chromium runs in four shards that cover the quarters 1/4 to 4/4, and the playwright-chromium artifact merges every shard's results even when one fails", () => {
     const ci = read(join(WORKFLOWS, "ci.yml"));
     const e2e = jobOf("e2e");

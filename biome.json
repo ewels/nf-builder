@@ -26,6 +26,7 @@
       "!tools/oracle/cases/f506-*/modules/local/fastqc",
       "!tools/oracle/cases/f506-*/modules/local/bam_applybqsr",
       "!tools/oracle/cases/f506-*/nextflow_schema.json",
+      "!packages/engine/test/metro/**/*.svg",
       "!tools/registry-snapshot/test/fixtures/recorded",
       "!tools/registry-snapshot/test/fixtures/expected"
     ]

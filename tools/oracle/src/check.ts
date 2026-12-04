@@ -79,6 +79,8 @@ export type CheckKind =
   | "lint"
   | "run"
   | "docs"
+  | "metro"
+  | "metro-render"
   | "module-spec"
   | "format"
   | "fixed-point";

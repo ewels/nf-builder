@@ -5,6 +5,7 @@ import {
   type TemplateSet,
   withDocsPublishing,
 } from "@nf-builder/lang-core";
+import { applyCommand, commit, createEditState } from "./edit/apply";
 import type { TextFile } from "./model/project";
 import { perPack } from "./packs";
 
@@ -49,12 +50,12 @@ export async function docsPublishingFor(
   return (await loadTemplateSet(version, packs)).docsPublishing;
 }
 
-/** One template's files, sorted by path. `BLANK_TEMPLATE` is the pack's blank template. With `publishDocs` the docs files are added and the README section appended (F-606). Rejects for an unknown id, naming the id and the version. */
+/** One template's files, sorted by path. `BLANK_TEMPLATE` is the pack's blank template. With `publishDocs` the docs files are added and the README section appended (F-606); with `metroMap` then the map, `manifest.diagram` and the README embed (F-607, FI-50, FI-53). Rejects for an unknown id, naming the id and the version. */
 export async function templateFiles(
   version: string,
   id: string,
   packs?: readonly LanguagePack[],
-  options: { publishDocs?: boolean } = {},
+  options: { publishDocs?: boolean; metroMap?: boolean } = {},
 ): Promise<readonly TextFile[]> {
   const set = await loadTemplateSet(version, packs);
   const found =
@@ -65,7 +66,28 @@ export async function templateFiles(
     throw new Error(`No template "${id}" for Nextflow ${version}`);
   }
   const files = found.files.map(({ path, text }) => ({ path, text }));
-  return options.publishDocs === true
-    ? withDocsPublishing(files, set.docsPublishing)
-    : files;
+  const withDocs =
+    options.publishDocs === true
+      ? withDocsPublishing(files, set.docsPublishing)
+      : files;
+  return options.metroMap === true ? withMetroMap(version, withDocs) : withDocs;
+}
+
+/** The files with `addMetroMap` applied to them, sorted by path. */
+async function withMetroMap(
+  version: string,
+  files: readonly TextFile[],
+): Promise<readonly TextFile[]> {
+  const state = await createEditState(version, files);
+  const result = applyCommand(state, { kind: "addMetroMap" });
+  if (!result.ok)
+    throw new Error(`The metro map can't be added: ${result.message}`);
+  commit(state, result);
+  return state.model
+    .paths()
+    .flatMap((path) => {
+      const text = state.model.file(path)?.source.text;
+      return text === undefined ? [] : [{ path, text }];
+    })
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }

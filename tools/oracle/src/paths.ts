@@ -29,3 +29,5 @@ export const PROJECTION_FIXTURES_FILE = `${REPO_ROOT}/packages/engine/test/proje
 export const FREE_VARIABLE_PROBES_FILE = `${REPO_ROOT}/packages/engine/test/projection/code/free-variables.json`;
 /** Read by path, never imported: the F-112 lint fixtures and the errors and warnings recorded for each. */
 export const LINT_FIXTURES_FILE = `${REPO_ROOT}/packages/lang-2610/test/lints/fixtures.json`;
+/** Read by path, never imported: the F-607 metro map fixtures (templates' generated maps and their renders). */
+export const METRO_FIXTURES_FILE = `${REPO_ROOT}/packages/engine/test/metro/fixtures.json`;

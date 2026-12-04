@@ -63,6 +63,8 @@ export function connectEngine(
     plugins: () => race(remote.plugins()),
     setPluginScopes: (scopes) => race(remote.setPluginScopes(scopes)),
     setLayout: (write) => race(remote.setLayout(write)),
+    metroPreview: () => race(remote.metroPreview()),
+    setMetroSvg: (write) => race(remote.setMetroSvg(write)),
     readFile: (path) => race(remote.readFile(path)),
     readBytes: (path) => race(remote.readBytes(path)),
     listFiles: () => race(remote.listFiles()),
