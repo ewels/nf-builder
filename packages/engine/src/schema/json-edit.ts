@@ -70,15 +70,25 @@ export function insertMember(
   key: string,
   valueText: string,
 ): TextEdit[] {
+  return insertMembers(obj, index, [[key, valueText]]);
+}
+
+/** Insert several members, in order, as one edit before `index`. */
+export function insertMembers(
+  obj: JsonObject,
+  index: number,
+  entries: readonly (readonly [string, string])[],
+): TextEdit[] {
+  if (entries.length === 0) return [];
   const n = obj.members.length;
   const at = Math.max(0, Math.min(index, n));
-  const entry = entryText(key, valueText);
+  const texts = entries.map(([k, v]) => entryText(k, v));
   if (n === 0) {
     const inner = obj.lineIndent + obj.unit;
     return [
       {
         ...obj.range,
-        text: `{\n${inner}${entry}\n${obj.lineIndent}}`,
+        text: `{\n${texts.map((t) => inner + t).join(",\n")}\n${obj.lineIndent}}`,
       },
     ];
   }
@@ -89,7 +99,7 @@ export function insertMember(
       {
         start: last.valueRange.end,
         end: last.valueRange.end,
-        text: `,${sep}${entry}`,
+        text: texts.map((t) => `,${sep}${t}`).join(""),
       },
     ];
   }
@@ -98,7 +108,7 @@ export function insertMember(
     {
       start: next.keyRange.start,
       end: next.keyRange.start,
-      text: `${entry},${sep}`,
+      text: texts.map((t) => `${t},${sep}`).join(""),
     },
   ];
 }
@@ -154,4 +164,19 @@ export function moveMember(
     ...removeMember(from, key),
     ...insertMember(to, index, key, valueText),
   ].sort((a, b) => a.start - b.start);
+}
+
+/** The text of `range` of `source` after `edits` (absolute offsets, sorted, inside the range) are applied. */
+export function textWithin(
+  source: string,
+  range: { readonly start: number; readonly end: number },
+  edits: readonly TextEdit[],
+): string {
+  let out = "";
+  let at = range.start;
+  for (const e of [...edits].sort((a, b) => a.start - b.start)) {
+    out += source.slice(at, e.start) + e.text;
+    at = e.end;
+  }
+  return out + source.slice(at, range.end);
 }

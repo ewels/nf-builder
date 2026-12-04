@@ -33,6 +33,7 @@ import { findByRange } from "../nodes";
 import { EditRefusal } from "../refusal";
 import { itemSpan, withEndings } from "../splice";
 import { graphNode, locateWorkflow } from "../workflow";
+import { followParamRenames } from "./params-follow";
 import { renamePublishEntries } from "./params-outputs";
 import { renameParamReads } from "./params-reads";
 import { callSiteEdits, mergePatches } from "./update-common";
@@ -308,7 +309,12 @@ export function replaceDeclaration(
     );
     return mergePatches([
       ...edits,
-      ...(edits.length === 0 ? [] : renameParamReads(state, renames)),
+      ...(edits.length === 0
+        ? []
+        : [
+            ...renameParamReads(state, renames),
+            ...followParamRenames(state, renames),
+          ]),
     ]);
   }
   if (at.kind === "outputs") {

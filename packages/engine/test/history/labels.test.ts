@@ -207,6 +207,14 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     },
     "Add param new_param",
   ],
+  updateSchema: [
+    {
+      kind: "updateSchema",
+      path: "nextflow_schema.json",
+      form: { groups: [], ungrouped: [] },
+    },
+    "Edit nextflow_schema.json",
+  ],
   updateOutputs: [
     {
       kind: "updateOutputs",

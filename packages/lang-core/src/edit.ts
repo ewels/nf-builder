@@ -9,6 +9,7 @@ import type {
 } from "./declaration-form.ts";
 import type { PortRef } from "./projection.ts";
 import type { SnapshotFile } from "./registry-snapshot.ts";
+import type { SchemaForm } from "./schema-form.ts";
 
 /** A workflow to edit: `workflow` is its name, or null for the unnamed entry workflow. */
 export interface WorkflowTarget {
@@ -172,6 +173,18 @@ export interface ReplaceFileText {
   readonly kind: "replaceFileText";
   readonly path: string;
   readonly text: string;
+}
+
+/**
+ * Rewrite the root `nextflow_schema.json` to match `form` (F-602, FI-10, FI-11): entries are matched by `origin`, and
+ * only what changed is spliced, so unchanged entries and keys the builder doesn't know keep their bytes. A missing file
+ * is created. Renaming an entry whose origin is a param of the entry script's params block also renames that param, its
+ * reads and its config assignments.
+ */
+export interface UpdateSchema {
+  readonly kind: "updateSchema";
+  readonly path: string;
+  readonly form: SchemaForm;
 }
 
 /** A process selector as the form addresses it (F-601, FI-06): `withLabel: big_mem`. */
@@ -477,6 +490,7 @@ export type EditCommand =
   | CreateRecord
   | CreateFunction
   | UpdateParams
+  | UpdateSchema
   | UpdateOutputs
   | CreateAgent
   | DeleteFile
@@ -516,6 +530,7 @@ export const EDIT_COMMAND_KINDS = [
   "createRecord",
   "createFunction",
   "updateParams",
+  "updateSchema",
   "updateOutputs",
   "createAgent",
   "deleteFile",

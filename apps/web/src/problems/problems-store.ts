@@ -268,7 +268,11 @@ export function createProblemsStore(options: {
         }
         const tab = ws().tabs.find((t) => t.id === ws().activeTab);
         if (tab?.mode === "graph") ws().setMode(tab.id, "split");
-        ws().revealCode(target.path, target.range);
+        // the schema builder opens at the entry in a later step (F-602); until then the file shows from the top
+        ws().revealCode(
+          target.path,
+          target.kind === "schema" ? SCHEMA_START : target.range,
+        );
       },
 
       async applyFix(d) {
@@ -294,6 +298,15 @@ export function createProblemsStore(options: {
     };
   });
 }
+
+const SCHEMA_START = {
+  start: 0,
+  end: 0,
+  line: 1,
+  column: 1,
+  endLine: 1,
+  endColumn: 1,
+};
 
 export const problemsStore = createProblemsStore({
   engine: getEngine,

@@ -171,4 +171,10 @@ export const NON_FETCHED_URLS: readonly NonFetchedUrl[] = [
     reason:
       "Text of Rolldown's `require` shim error, in the shared runtime chunk that elkjs's CommonJS entry makes necessary (F-207); shown as text, never fetched",
   },
+  {
+    match: "prefix",
+    url: "https://json-schema.org/draft/2020-12/",
+    reason:
+      "Schema and vocabulary identifiers ($id, $vocabulary) in the precompiled 2020-12 meta-schema validator (F-602, FI-12), and the $schema value of a new nextflow_schema.json; identifiers, never fetched",
+  },
 ];

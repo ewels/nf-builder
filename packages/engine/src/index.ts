@@ -360,6 +360,7 @@ export type {
   ProjectSummary,
   RegistryFolder,
   RegistryInsertPlanResult,
+  SchemaViewResult,
   Undone,
 } from "./service/types";
 export {

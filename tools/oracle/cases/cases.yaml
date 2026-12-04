@@ -962,8 +962,8 @@ cases:
     lint: { expect: ok, clean: true }
     run: { expect: ok }
   # F-305: the Configure forms for the params block, the output block, operator chains and channel factories. The goldens in
-  # oracle-goldens.test.ts write f305-forms and f305-output-removed from f305-forms-start. nextflow_schema.json keeps naming
-  # the renamed param: lint does not look at it (ADR 0084, F-602 syncs it).
+  # oracle-goldens.test.ts write f305-forms and f305-output-removed from f305-forms-start. the renamed param follows into
+  # nextflow_schema.json (F-602 amends ADR 0084), so f305-forms names it salutation there.
   - id: f305-forms-start
     about: The Hello world tree with a params block (greeting, suffix), a factory with a graph and a literal argument, a map chain, SAY_HELLO fed by the chain and one published output; the start of the form edits.
     spec: [F-305, UX-41, LA-24, LA-25, LA-26]

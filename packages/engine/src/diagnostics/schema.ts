@@ -1,37 +1,36 @@
-// Which parameters `nextflow_schema.json` describes (LA-53, LA-54). F-602 replaces this with the schema model.
+// Which parameters `nextflow_schema.json` has and describes (LA-53, LA-54), read through the schema model (F-602).
 import type { LintSchema } from "@nf-builder/lang-core";
+import { readSchema, rowOfEntry } from "../schema/document";
 
 export const SCHEMA_PATH = "nextflow_schema.json";
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** The parameters with a non-empty `description`, in `properties`, `$defs` or `definitions`; null when the text isn't a JSON object. */
+/** Every param (`names`) and the ones with a non-empty `description`; null when the text isn't a JSON object. */
 export function schemaParams(text: string | null): LintSchema | null {
-  if (text === null) return { exists: false, described: new Set() };
-  let root: unknown;
-  try {
-    root = JSON.parse(text);
-  } catch {
-    return null;
-  }
-  if (!isObject(root)) return null;
+  if (text === null)
+    return { exists: false, described: new Set(), names: new Set() };
+  const doc = readSchema(text);
+  if (doc.status !== "ok") return null;
   const described = new Set<string>();
-  const read = (holder: unknown): void => {
-    if (!isObject(holder) || !isObject(holder.properties)) return;
-    for (const [name, entry] of Object.entries(holder.properties))
-      if (
-        isObject(entry) &&
-        typeof entry.description === "string" &&
-        entry.description.trim() !== ""
-      )
-        described.add(name);
-  };
-  read(root);
-  for (const key of ["$defs", "definitions"]) {
-    const groups = root[key];
-    if (isObject(groups))
-      for (const group of Object.values(groups)) read(group);
+  const names = new Set<string>();
+  for (const { name, row } of doc.params) {
+    names.add(name);
+    if (row.description.trim() !== "") described.add(name);
   }
-  return { exists: true, described };
+  // a draft-07 `definitions` next to `$defs` still describes params
+  const other = doc.defsKey === "$defs" ? "definitions" : null;
+  const container = doc.root?.members.find((m) => m.key === other)?.value;
+  if (container?.kind === "object")
+    for (const group of container.members)
+      if (group.value.kind === "object") {
+        const props = group.value.members.find(
+          (m) => m.key === "properties",
+        )?.value;
+        if (props?.kind === "object")
+          for (const m of props.members) {
+            names.add(m.key);
+            if (rowOfEntry(m.key, m.value, false).description.trim() !== "")
+              described.add(m.key);
+          }
+      }
+  return { exists: true, described, names };
 }

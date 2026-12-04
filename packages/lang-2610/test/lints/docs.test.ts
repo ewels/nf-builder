@@ -131,7 +131,11 @@ describe("F-312 LA-54 documentation suggestions", () => {
 
   it("F-312 LA-54 LA-53: a parameter with no schema description gives one suggestion that opens the schema", () => {
     const text = `${TYPED}params {\n    input: String\n    outdir: String = 'out'\n}\n`;
-    const schema = { exists: true, described: new Set(["outdir"]) };
+    const schema = {
+      exists: true,
+      described: new Set(["outdir"]),
+      names: new Set(["input", "outdir"]),
+    };
     const found = run(undocumentedParam, text, "script", {
       schema: () => schema,
     });
@@ -152,13 +156,25 @@ describe("F-312 LA-54 documentation suggestions", () => {
     ).toEqual([]);
   });
 
-  it("F-312 LA-53 LA-54: with no schema file the suggestion stays and has no action", () => {
+  it("F-312 LA-53 LA-54: with no schema file the suggestion stays and sets open (the engine resolves it to creating the file)", () => {
     const text = `${TYPED}params {\n    input: String\n}\n`;
     const found = run(undocumentedParam, text, "script", {
-      schema: () => ({ exists: false, described: new Set() }),
+      schema: () => ({ exists: false, described: new Set(), names: new Set() }),
     });
     expect(at(text, found)).toEqual(["input"]);
-    expect(found[0]?.open).toBeUndefined();
+    expect(found[0]?.open?.path).toBe("nextflow_schema.json");
     expect(found[0]?.message).toContain(" -- add ");
+  });
+
+  it("F-602 LA-54: undocumented-param skips params absent from the schema (schema-missing-param covers them)", () => {
+    const text = `${TYPED}params {\n    input: String\n    extra: String\n}\n`;
+    const found = run(undocumentedParam, text, "script", {
+      schema: () => ({
+        exists: true,
+        described: new Set(),
+        names: new Set(["input"]),
+      }),
+    });
+    expect(at(text, found)).toEqual(["input"]);
   });
 });

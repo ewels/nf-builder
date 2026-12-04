@@ -52,6 +52,7 @@ import { replaceFileText } from "./commands/replace-file-text";
 import { addEmit, addTake, withoutRow } from "./commands/take-emit";
 import { updateDeclaration } from "./commands/update-declaration";
 import { updateInclude } from "./commands/update-include";
+import { updateSchema } from "./commands/update-schema";
 import { updateStatement } from "./commands/update-statement";
 import { checkResult, registryGuard } from "./guards";
 import { applyPatches, type FileContent } from "./patches";
@@ -146,6 +147,8 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return createAgent(state, command);
     case "updateParams":
       return updateParams(state, command);
+    case "updateSchema":
+      return updateSchema(state, command);
     case "updateOutputs":
       return updateOutputs(state, command);
     case "deleteFile":
