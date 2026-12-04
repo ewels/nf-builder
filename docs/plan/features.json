@@ -1470,8 +1470,26 @@
         "Select an inserted module: details show version and upstream link",
         "Make local copy: module moves to `modules/local/`, include updated, editing allowed"
       ],
+      "passes": true,
+      "notes": "From F-501: the index version is the module's latest release. From F-206: the summary's registry rows show only `callee.module`; add version, upstream link and update status (UX-32). From F-703: insert and Make local copy are refused or hidden in read-only. From F-210: registry folders come from `listFiles().registry` (the pack's include rule, `local` excluded); the tag is display only. Add `readOnly: \"registry\"` to file tabs and an engine guard (FI-22). From F-505 (ADR 0065): plugins get no update status or version change from the palette in v0.1; a plugin declared at a version other than the snapshot's uses the snapshot release's spec, marked \"spec from <version>\" in its palette heading, and adding it again is refused. If update status lands here for modules, plugins could reuse it. From F-504 (ADR 0088): a present folder is reused whatever its version; `.module-info` (`checksum`, `registryUrl`) is written by `insertRegistryModule` with the engine SHA-256, so update status can compare the folder checksum with the snapshot release and detect local edits (MODIFIED) as `nextflow module list` does. Registry subworkflows are registry folders too. Verified 2026-12-04: steps 1-2 by `e2e/registry-details.spec.ts` (F-506), oracle cases `f506-local-copy`, `f506-local-copy-subworkflow`; registry guard and `makeLocalCopy` (ADR 0091). The Update action is F-507."
+    },
+    {
+      "id": "F-507",
+      "milestone": "M5",
+      "description": "Update a registry module: replace an unmodified registry folder with the snapshot's latest release (bundle, requires and `.module-info`), refused when modified locally or untracked.",
+      "spec": [
+        "UX-32",
+        "IO-32"
+      ],
+      "depends_on": [
+        "F-506"
+      ],
+      "steps": [
+        "Insert a module whose folder holds an older release, select it: Update replaces the folder with the latest release in one undo step, and the details show the new version",
+        "A folder modified locally offers no Update and says why"
+      ],
       "passes": false,
-      "notes": "From F-501: the index version is the module's latest release. From F-206: the summary's registry rows show only `callee.module`; add version, upstream link and update status (UX-32). From F-703: insert and Make local copy are refused or hidden in read-only. From F-210: registry folders come from `listFiles().registry` (the pack's include rule, `local` excluded); the tag is display only. Add `readOnly: \"registry\"` to file tabs and an engine guard (FI-22). From F-505 (ADR 0065): plugins get no update status or version change from the palette in v0.1; a plugin declared at a version other than the snapshot's uses the snapshot release's spec, marked \"spec from <version>\" in its palette heading, and adding it again is refused. If update status lands here for modules, plugins could reuse it. From F-504 (ADR 0088): a present folder is reused whatever its version; `.module-info` (`checksum`, `registryUrl`) is written by `insertRegistryModule` with the engine SHA-256, so update status can compare the folder checksum with the snapshot release and detect local edits (MODIFIED) as `nextflow module list` does. Registry subworkflows are registry folders too."
+      "notes": "Split from F-506 on 2026-12-04 (ADR 0091): F-506 shows version, Modified locally and Update available from `.module-info` and the snapshot's latest release; replacing the folder is this feature. Reuse `installChecksum`, `bundlePatches` and the registry guard's exemption pattern. Plugins could reuse the status UI (F-505 note, ADR 0065)."
     },
     {
       "id": "F-601",
