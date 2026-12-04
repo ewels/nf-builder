@@ -44,6 +44,7 @@ import {
   type QuickFix,
   type ReadOnlyReason,
   readOnlyReason,
+  type SchemaKindResult,
   type WorkflowRef,
   type WorkflowTarget,
 } from "@nf-builder/engine";
@@ -630,6 +631,26 @@ function fileLikeTabFor(path: string): WorkflowTab {
       : isModuleSpecPath(path)
         ? moduleSpecTabFor(path)
         : fileTabFor(path);
+}
+
+/**
+ * The tab of a file that is not a workflow, asking the engine first whether a `.json` file is a samplesheet schema, which
+ * opens in the schema builder's rows mode (F-603). A refusal or an error falls back to the code-only tab.
+ */
+async function fileTabOf(
+  path: string,
+  schemaKind: (path: string) => Promise<SchemaKindResult | EngineRefusal>,
+): Promise<WorkflowTab> {
+  if (!path.endsWith(".json") || isPipelineSchema(path))
+    return fileLikeTabFor(path);
+  try {
+    const answer = await schemaKind(path);
+    return "kind" in answer && answer.kind === "rows"
+      ? schemaTabFor(path)
+      : fileLikeTabFor(path);
+  } catch {
+    return fileLikeTabFor(path);
+  }
 }
 
 /** Whether a tab has no canvas projection: a code-only file tab or a config tab. */
@@ -1820,7 +1841,7 @@ export function createCanvasStore(
           const to = movedPath(t.path, moves);
           if (to === t.path) return t;
           return {
-            ...(isPipelineSchema(to)
+            ...(isPipelineSchema(to) || t.kind === "schema"
               ? schemaTabFor(to)
               : t.kind === "config"
                 ? configTabFor(to)
@@ -1953,7 +1974,9 @@ export function createCanvasStore(
           summary.workflows.filter((w) => w.path === path),
         );
         await openTab(
-          workflow !== null ? tabFor(workflow) : fileLikeTabFor(path),
+          workflow !== null
+            ? tabFor(workflow)
+            : await fileTabOf(path, (p) => engine().schemaKind(p)),
         );
       },
 
@@ -1993,7 +2016,7 @@ export function createCanvasStore(
         }
         // the project may have been replaced while the file was read
         if (text === null || get().session !== session) return "missing";
-        await openTab(fileLikeTabFor(path));
+        await openTab(await fileTabOf(path, (p) => engine().schemaKind(p)));
         return "file";
       },
 

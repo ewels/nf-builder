@@ -69,7 +69,7 @@ function AddParam({
   );
 }
 
-function Rows({
+export function Rows({
   rows,
   home,
   ctx,

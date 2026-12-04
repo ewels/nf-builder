@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type {
   Diagnostic,
+  SamplesheetColumn,
   SchemaForm,
   SchemaParamRow,
   SchemaView,
@@ -12,6 +13,7 @@ import {
   INVALID_JSON_BANNER,
   SchemaEditorView,
 } from "../src/schema/schema-editor";
+import { columnsOfForm } from "../src/schema/schema-ops";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -432,5 +434,177 @@ describe("F-602 schema form", () => {
       field("Description", q('[aria-label="Edit greeting"]')),
     );
     expect(onFocused).toHaveBeenCalled();
+  });
+});
+
+describe("F-603 samplesheet schema rows mode", () => {
+  const column = (name: string, over: Partial<SamplesheetColumn> = {}) =>
+    ({
+      ...row(name),
+      exists: false,
+      errorMessage: "",
+      ...over,
+    }) satisfies SamplesheetColumn;
+  const rowsView = (over: Partial<SchemaView> = {}): SchemaView => ({
+    status: "ok",
+    draft: "2020-12",
+    form: null,
+    offers: [],
+    diagnostics: [],
+    ranges: {},
+    mode: "rows",
+    rows: {
+      columns: [
+        column("id", { required: true }),
+        column("fastq_1", { format: "file-path", exists: true }),
+      ],
+    },
+    link: { param: "input", record: "Sample", recordPath: "main.nf" },
+    samplesheets: {},
+    ...over,
+  });
+  const lastColumns = (apply: ReturnType<typeof vi.fn>): SamplesheetColumn[] =>
+    columnsOfForm(lastForm(apply)).columns as SamplesheetColumn[];
+
+  it("FI-13: renders one Columns card with the rows, and the matching record on the header line", () => {
+    show(rowsView());
+    expect(
+      [...host.querySelectorAll(".schema-group")].map((g) =>
+        g.getAttribute("aria-label"),
+      ),
+    ).toEqual(["Columns"]);
+    expect(
+      [...host.querySelectorAll("[data-param]")].map((r) =>
+        r.getAttribute("data-param"),
+      ),
+    ).toEqual(["id", "fastq_1"]);
+    expect(q(".schema-link").textContent).toBe(
+      "Matches record Sample (main.nf) through params.input",
+    );
+    expect(q('[data-param="id"]').textContent).toContain("required");
+    expect(host.querySelector('[aria-label="Move id to group"]')).toBeNull();
+    expect(host.querySelector('[aria-label="New group title"]')).toBeNull();
+    show(rowsView({ link: null }));
+    expect(q(".schema-link").textContent).toBe(
+      "No record type matches this samplesheet schema.",
+    );
+  });
+
+  it("FI-13: an open column editor has File must exist and Error message, and no Hidden or Help text; each commits the whole columns", () => {
+    const { apply } = show(rowsView(), {
+      expanded: ["fastq_1"],
+      selected: "fastq_1",
+    });
+    const editor = q('[aria-label="Edit fastq_1"]');
+    expect(field("Hidden", editor)).toBeUndefined();
+    expect(field("Help text", editor)).toBeUndefined();
+    const exists = field("File must exist", editor);
+    expect(exists.checked).toBe(true);
+    click(exists);
+    expect(lastColumns(apply).map((c) => [c.name, c.exists])).toEqual([
+      ["id", false],
+      ["fastq_1", false],
+    ]);
+    const message = field("Error message", editor);
+    type(message, "Needs a file");
+    blur(message);
+    expect(lastColumns(apply)[1]?.errorMessage).toBe("Needs a file");
+  });
+
+  it("FI-13: Add column appends a column with no file check, and refuses a name that is already there", () => {
+    const { apply, onSelect } = show(rowsView());
+    const input = q<HTMLInputElement>('[aria-label="New column name"]');
+    type(input, "id");
+    click(q('form.schema-add button[type="submit"]'));
+    expect(apply).not.toHaveBeenCalled();
+    expect(q('[role="alert"]').textContent).toContain("already a column");
+    type(input, "strandedness");
+    click(q('form.schema-add button[type="submit"]'));
+    const added = lastColumns(apply).at(-1);
+    expect(added).toMatchObject({
+      name: "strandedness",
+      origin: null,
+      exists: false,
+      errorMessage: "",
+    });
+    expect(onSelect).toHaveBeenCalledWith("strandedness");
+  });
+
+  it("FI-13: Not in the samplesheet schema offers the record's fields, and Add column hands the name over", () => {
+    const { addOffer } = show(
+      rowsView({
+        offers: [
+          {
+            name: "lane",
+            entry: column("lane", { origin: null, type: "integer" }),
+            range,
+          },
+        ],
+      }),
+    );
+    expect(q('[aria-label="Not in the samplesheet schema"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="Group for lane"]')).toBeNull();
+    click(q('[aria-label="Add column lane to the samplesheet schema"]'));
+    expect(addOffer).toHaveBeenCalledWith("lane", expect.anything());
+  });
+
+  it("FI-13: badges come from the diagnostics inside a column's range", () => {
+    const d: Diagnostic = {
+      path: "assets/schema_input.json",
+      range: { ...range, start: 12, end: 16 },
+      severity: "suggestion",
+      message: "The column `fastq_1` isn't a field",
+      code: "samplesheet-extra-column",
+    };
+    show(
+      rowsView({
+        ranges: {
+          id: { ...range, start: 0, end: 10 },
+          fastq_1: { ...range, start: 11, end: 40 },
+        },
+        diagnostics: [d],
+      }),
+    );
+    expect(q('[data-param="fastq_1"] .schema-badge').textContent).toBe(
+      "Not in the record",
+    );
+    expect(host.querySelector('[data-param="id"] .schema-badge')).toBeNull();
+  });
+
+  it("FI-13: the Move buttons reorder the columns", () => {
+    const { apply } = show(rowsView());
+    click(q('[aria-label="Move id down"]'));
+    expect(lastColumns(apply).map((c) => c.name)).toEqual(["fastq_1", "id"]);
+    expect(q<HTMLButtonElement>('[aria-label="Move id up"]').disabled).toBe(
+      true,
+    );
+  });
+
+  it("FI-13: a samplesheet schema that isn't an array shows a banner and no rows", () => {
+    show(rowsView({ status: "not-array", rows: null }));
+    expect(q(".schema-banner").textContent).toContain(
+      "isn't a samplesheet schema",
+    );
+    expect(host.querySelector("[data-param]")).toBeNull();
+  });
+
+  it("FI-13: in params mode a param that names a samplesheet schema shows it with Open", () => {
+    const onOpenSheet = vi.fn();
+    show(viewOf({ samplesheets: { input: "assets/schema_input.json" } }), {
+      onOpenSheet,
+    });
+    expect(q('[data-param="input"] .schema-sheet').textContent).toContain(
+      "Samplesheet schema: assets/schema_input.json",
+    );
+    click(q('[aria-label="Open assets/schema_input.json"]'));
+    expect(onOpenSheet).toHaveBeenCalledWith("assets/schema_input.json");
+  });
+
+  it("FI-13: with no handlers the rows are read-only", () => {
+    show(rowsView(), { edit: undefined, expanded: ["id"] });
+    expect(host.querySelector('[aria-label="Move id down"]')).toBeNull();
+    expect(
+      (q('[aria-label="Edit id"] input') as HTMLInputElement).disabled,
+    ).toBe(true);
   });
 });

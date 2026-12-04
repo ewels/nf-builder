@@ -3,7 +3,12 @@
 import type { Diagnostic, SchemaForm } from "@nf-builder/engine";
 
 export interface SchemaCtx {
+  /** `rows`: a samplesheet schema, whose columns are the one group of `form` (F-603). */
+  readonly mode: "params" | "rows";
   readonly form: SchemaForm;
+  /** Params mode: param to the samplesheet schema it names. */
+  readonly samplesheets: Readonly<Record<string, string>>;
+  readonly onOpenSheet: (path: string) => void;
   /** False while the file has errors or the form has no handlers: every field is read-only. */
   readonly editable: boolean;
   readonly selected: string | null;

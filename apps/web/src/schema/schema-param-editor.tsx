@@ -1,6 +1,7 @@
 // The editor of one schema param (F-602, FI-10): every field the builder knows. Each field commits as one `UpdateSchema`
 // through `ctx.onApply`; an entry the form can't edit (a type list, a `$ref`) is shown read-only and left as written.
 import type {
+  SamplesheetColumn,
   SchemaFormat,
   SchemaParamRow,
   SchemaType,
@@ -40,11 +41,13 @@ export function SchemaParamEditor({
   readonly ctx: SchemaCtx;
 }): JSX.Element {
   const off = !ctx.editable || !row.editable;
-  const change = (patch: Partial<SchemaParamRow>, label: string): void =>
+  const change = (patch: Partial<SamplesheetColumn>, label: string): void =>
     ctx.onApply(updateRow(ctx.form, row.name, patch), label);
   const focusOn = (field: string): boolean =>
     ctx.focus?.name === row.name && ctx.focus.field === field;
   const hasList = row.type === "object" || row.type === "array";
+  const rows = ctx.mode === "rows";
+  const column = row as Partial<SamplesheetColumn>;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would restyle the column; the group role names the editor
     <div
@@ -163,15 +166,29 @@ export function SchemaParamEditor({
           change({ description: draft }, `Described ${row.name}`)
         }
       />
-      <CommitField
-        label="Help text"
-        value={row.helpText}
-        multiline
-        disabled={off}
-        onCommit={(draft) =>
-          change({ helpText: draft }, `Changed the help text of ${row.name}`)
-        }
-      />
+      {rows ? (
+        <CommitField
+          label="Error message"
+          value={column.errorMessage ?? ""}
+          disabled={off}
+          onCommit={(draft) =>
+            change(
+              { errorMessage: draft },
+              `Changed the error message of ${row.name}`,
+            )
+          }
+        />
+      ) : (
+        <CommitField
+          label="Help text"
+          value={row.helpText}
+          multiline
+          disabled={off}
+          onCommit={(draft) =>
+            change({ helpText: draft }, `Changed the help text of ${row.name}`)
+          }
+        />
+      )}
       <CommitField
         label="Allowed values"
         value={enumText(row)}
@@ -234,20 +251,37 @@ export function SchemaParamEditor({
           />
           Required
         </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={row.hidden}
-            disabled={off}
-            onChange={(e) =>
-              change(
-                { hidden: e.target.checked },
-                `${e.target.checked ? "Hid" : "Showed"} ${row.name}`,
-              )
-            }
-          />
-          Hidden
-        </label>
+        {rows ? (
+          <label>
+            <input
+              type="checkbox"
+              checked={column.exists === true}
+              disabled={off}
+              onChange={(e) =>
+                change(
+                  { exists: e.target.checked },
+                  `${e.target.checked ? "Required a file for" : "Dropped the file check of"} ${row.name}`,
+                )
+              }
+            />
+            File must exist
+          </label>
+        ) : (
+          <label>
+            <input
+              type="checkbox"
+              checked={row.hidden}
+              disabled={off}
+              onChange={(e) =>
+                change(
+                  { hidden: e.target.checked },
+                  `${e.target.checked ? "Hid" : "Showed"} ${row.name}`,
+                )
+              }
+            />
+            Hidden
+          </label>
+        )}
         <button
           type="button"
           className="schema-remove"

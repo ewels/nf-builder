@@ -1,6 +1,8 @@
 // Pure changes of the schema form (F-602, FI-10): each takes a form and returns the next one for one `UpdateSchema`. The
 // engine decides what the file looks like; none of this touches text (AR-31).
 import type {
+  SamplesheetColumn,
+  SamplesheetForm,
   SchemaForm,
   SchemaGroupRow,
   SchemaParamRow,
@@ -37,7 +39,7 @@ const mapRows = (
 export const updateRow = (
   form: SchemaForm,
   name: string,
-  patch: Partial<SchemaParamRow>,
+  patch: Partial<SamplesheetColumn>,
 ): SchemaForm =>
   mapRows(form, (rows) =>
     rows.map((r) => (r.name === name ? { ...r, ...patch } : r)),
@@ -151,3 +153,29 @@ export function formFromOffers(entries: readonly SchemaParamRow[]): SchemaForm {
     ungrouped: [],
   };
 }
+
+/** The key of the one group that holds a samplesheet schema's columns in the form the rows editor shares with the params editor (F-603). */
+export const COLUMNS_KEY = "columns";
+
+/** A samplesheet schema's columns as one group, so the params editor's rows and moves work on them unchanged. */
+export const columnsAsForm = (form: SamplesheetForm): SchemaForm => ({
+  groups: [
+    {
+      origin: COLUMNS_KEY,
+      key: COLUMNS_KEY,
+      title: "Columns",
+      description: "",
+      params: form.columns,
+    },
+  ],
+  ungrouped: [],
+});
+
+/** The columns of a form made by `columnsAsForm`; a row the editor added gets the column keys it lacks. */
+export const columnsOfForm = (form: SchemaForm): SamplesheetForm => ({
+  columns: allRows(form).map((r) => ({
+    exists: false,
+    errorMessage: "",
+    ...r,
+  })),
+});
