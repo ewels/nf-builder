@@ -35,7 +35,8 @@ export type ProjectDialog =
   | { readonly kind: "rename" }
   | { readonly kind: "delete" }
   | { readonly kind: "export" }
-  | { readonly kind: "export-all" };
+  | { readonly kind: "export-all" }
+  | { readonly kind: "add-docs" };
 
 interface ProjectUiState {
   readonly dialog: ProjectDialog | null;
@@ -85,6 +86,8 @@ interface ProjectActions {
   closeBackupReport(): void;
   /** Flushes pending code edits, zips the project and downloads it; throws the refusal's message (F-404, IO-20). */
   exportProject(layout: boolean): Promise<void>;
+  /** Flushes pending code edits, then adds the docs files and the README section as one undo step labelled "Add docs publishing"; throws the refusal's message (F-606, FI-43). */
+  addDocsPublishing(): Promise<void>;
   /** Flushes pending code edits, zips every stored project into one backup and downloads it; throws the refusal's message (F-406, IO-04). */
   exportAll(): Promise<void>;
 }
@@ -355,6 +358,25 @@ export function createProjectStore(
           text: `Exported ${result.fileName}.`,
           tone: "success",
           key: "export",
+        });
+      },
+
+      async addDocsPublishing() {
+        refuseWhenReadOnly();
+        const before = canvasStore.getState();
+        if (before.summary === null) throw new Error("No project is open.");
+        const session = before.session;
+        await (
+          deps.flushEdits ?? (() => canvasStore.getState().flushEdits())
+        )();
+        const outcome = await canvasStore
+          .getState()
+          .apply({ kind: "addDocsPublishing" }, session);
+        if (!outcome.ok) throw new Error(outcome.message);
+        toast({
+          text: "Added docs publishing.",
+          tone: "success",
+          key: "add-docs",
         });
       },
 

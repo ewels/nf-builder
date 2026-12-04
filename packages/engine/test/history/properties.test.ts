@@ -10,7 +10,13 @@ import {
 } from "../../src/edit/apply";
 import { History } from "../../src/history/history";
 import { commandLabel } from "../../src/history/labels";
-import { buildCommand, choiceArb, reset, snapshot } from "../edit/harness";
+import {
+  buildCommand,
+  choiceArb,
+  reset,
+  snapshot,
+  withDocs,
+} from "../edit/harness";
 import { version } from "../edit/helpers";
 import { readTree } from "../model/read-tree";
 
@@ -51,7 +57,7 @@ describe("F-209 history properties", () => {
                 op.choice,
               );
               if (!command) continue;
-              const result = applyCommand(state, command);
+              const result = applyCommand(withDocs(state, command), command);
               if (!result.ok) continue;
               commit(state, result);
               history.record(

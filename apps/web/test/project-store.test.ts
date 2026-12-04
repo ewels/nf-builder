@@ -1,6 +1,7 @@
 import type { ImportPlan } from "@nf-builder/sources";
 import type { GithubClient } from "@nf-builder/sources/github";
 import { describe, expect, it, vi } from "vitest";
+import { canvasStore } from "../src/canvas/canvas-store";
 import type { Review } from "../src/import/github-import";
 import type { NewProjectRequest } from "../src/project/new-project-dialog";
 import {
@@ -589,6 +590,39 @@ describe("F-404 project store export", () => {
     );
     await f.store.getState().exportProject(false);
     expect(order).toEqual(["flush", "export:false", "download:P.zip:1"]);
+  });
+
+  it("F-606 FI-43: addDocsPublishing flushes code edits, then applies one addDocsPublishing command at the session; a refusal throws its message", async () => {
+    const order: string[] = [];
+    const f = fixture(ready(), undefined, undefined, {
+      flushEdits: async () => {
+        order.push("flush");
+      },
+    });
+    const apply = vi.fn(
+      async (
+        command: { kind: string },
+        session: number,
+      ): Promise<{ ok: boolean; message?: string }> => {
+        order.push(`apply:${command.kind}:${session}`);
+        return { ok: true };
+      },
+    );
+    canvasStore.setState({
+      summary: { revision: 1 } as never,
+      session: 4,
+      apply: apply as never,
+    });
+    await f.store.getState().addDocsPublishing();
+    expect(order).toEqual(["flush", "apply:addDocsPublishing:4"]);
+    apply.mockResolvedValueOnce({ ok: false, message: "Nothing to add." });
+    await expect(f.store.getState().addDocsPublishing()).rejects.toThrow(
+      "Nothing to add.",
+    );
+    canvasStore.setState({ summary: null });
+    await expect(f.store.getState().addDocsPublishing()).rejects.toThrow(
+      "No project is open.",
+    );
   });
 
   it("F-319 UX-05: a finished export raises a success toast; a save failure raises an error toast and a save does not", async () => {

@@ -198,6 +198,11 @@ export interface UpdateSamplesheetSchema {
   readonly form: SamplesheetForm;
 }
 
+/** Adds the docs files a project lacks and the Settings → Pages section to README.md; never overwrites (F-606, FI-43). */
+export interface AddDocsPublishing {
+  readonly kind: "addDocsPublishing";
+}
+
 /** A process selector as the form addresses it (F-601, FI-06): `withLabel: big_mem`. */
 export interface ConfigSelectorRef {
   readonly kind: "withName" | "withLabel";
@@ -556,7 +561,8 @@ export type EditCommand =
   | UpdateModuleSpec
   | InsertRegistryModule
   | MakeLocalCopy
-  | UpdateRegistryModule;
+  | UpdateRegistryModule
+  | AddDocsPublishing;
 
 export const EDIT_COMMAND_KINDS = [
   "createProcess",
@@ -601,6 +607,7 @@ export const EDIT_COMMAND_KINDS = [
   "insertRegistryModule",
   "makeLocalCopy",
   "updateRegistryModule",
+  "addDocsPublishing",
 ] as const satisfies readonly EditCommand["kind"][];
 
 /** Replace `text.slice(start, end)`: UTF-16 offsets into the file as it was before the patch. */

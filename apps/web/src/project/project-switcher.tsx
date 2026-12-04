@@ -19,6 +19,8 @@ interface ProjectSwitcherProps {
   readonly onRename: () => void;
   readonly onDelete: () => void;
   readonly onExportAll: () => void;
+  /** Opens the Add docs publishing dialog for the open project (F-606, FI-43). */
+  readonly onAddDocs: () => void;
   readonly disabled?: boolean;
   /** Lets the owner of a dialog put focus back on the switcher button. */
   readonly buttonRef?: RefObject<HTMLButtonElement | null>;
@@ -137,6 +139,14 @@ export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
               onClick={act(p.onDelete)}
             >
               Delete project…
+            </button>
+            <button
+              type="button"
+              className="project-item"
+              disabled={!hasProject}
+              onClick={act(p.onAddDocs)}
+            >
+              Add docs publishing…
             </button>
             <button
               type="button"

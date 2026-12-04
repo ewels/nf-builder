@@ -124,5 +124,7 @@ export function commandLabel(command: EditCommand): string {
       return "Update meta.yml from process";
     case "updateRegistryModule":
       return `Update module ${command.bundle.name} to ${command.bundle.version}`;
+    case "addDocsPublishing":
+      return "Add docs publishing";
   }
 }

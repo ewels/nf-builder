@@ -57,6 +57,7 @@ export function connectEngine(
     schemaView: (path) => race(remote.schemaView(path)),
     schemaKind: (path) => race(remote.schemaKind(path)),
     moduleSpecView: (path) => race(remote.moduleSpecView(path)),
+    docsPublishingPreview: () => race(remote.docsPublishingPreview()),
     moduleSpecUpdatePreview: (path) =>
       race(remote.moduleSpecUpdatePreview(path)),
     configSchema: (version) => race(remote.configSchema(version)),

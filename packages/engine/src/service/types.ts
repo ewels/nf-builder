@@ -230,6 +230,17 @@ export interface Pasted extends ProjectChange {
 
 export type ApplyOutcome = Applied | EngineRefusal;
 
+/** What Add docs publishing would do (F-606). */
+export interface DocsPublishingPreview {
+  readonly revision: number;
+  /** Files it would create, sorted. */
+  readonly creates: readonly string[];
+  /** Whether README.md changes (appended to, or created). */
+  readonly readme: boolean;
+  /** Docs files that already exist and stay as they are. */
+  readonly kept: readonly string[];
+}
+
 /** How `apply` records a command in the undo history (F-209). */
 export interface ApplyOptions {
   /** Commands applied in a row with the same group token make one undo step (F-301, F-310). */
@@ -435,6 +446,8 @@ export interface EngineApi {
   moduleSpecUpdatePreview(
     path: string,
   ): Promise<ModuleSpecUpdatePreview | EngineRefusal>;
+  /** The files Add docs publishing would create or edit, and the docs files it keeps (F-606, FI-43; amends ADR 0043's API list). Paths only, no file text (AR-30). Read-only. */
+  docsPublishingPreview(): Promise<DocsPublishingPreview | EngineRefusal>;
   /** The Configure form, choices and text of what `at` names; `not-found` or `invalid` with the reason when it has none (F-316). */
   formAt(at: FormAddress): Promise<DeclarationFormResult | EngineRefusal>;
   /** The form of the text a Code tab holds; `does-not-parse` with problems on the text's own lines when it isn't one typed process of the declaration's kind (F-304, UX-44). Read-only. */

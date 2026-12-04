@@ -53,6 +53,7 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 45 | Nextflow runtime | A `Channel<R>` samplesheet param can't read a `Duration` or `MemoryUnit` field from CSV or JSON: the run fails with "Cannot cast object '1h' with class 'java.lang.String'" | F-603 | no |
 | 46 | Nextflow runtime | A `List<String>` record field read from the CSV cell `x;y` becomes `[x, ;, y]`, the string split into characters, with no error | F-603 | no |
 | 47 | Nextflow docs | Typed parameters doesn't say that an empty samplesheet cell reads as null (so a non-nullable field fails), that a missing column is allowed for a `T?` field, or that extra columns are kept | F-603 | no |
+| 48 | nf-docs | A record input component typed `Path?` and a `Bag<Path>` input are left out of the process inputs | F-606 | no |
 
 ## Details
 
@@ -965,3 +966,60 @@ Using the record from bug 45 with a `note: String?` field, in `main.nf`, `nextfl
 - **What happens:** with `id,note,extra` and `a,,e` the run prints a record with `note` null and the extra column `extra` kept; with `id,extra` and `a,e` the missing `note` column is accepted (null); with `id,note` and `,n` the run fails with ``Input record [id:null, note:n] is missing field 'id' required by record type 'R'``.
 - **Expected:** the page (https://docs.seqera.io/nextflow/typed-parameters) says that an empty cell is null, that a column may be missing for a nullable field and must not be for a non-nullable one, and that extra columns are kept in the record.
 - **nf-builder:** a field is required exactly when its column is in the samplesheet schema's `items.required` (F-603, ADR 0096); oracle case `f603-empty-required-cell` records the failure.
+
+### 48. nf-docs leaves `Path?` record components and `Bag<Path>` inputs out of a process's inputs
+
+Reproduced with nf-docs 0.4.0 and the pinned language server (`languageServer` in `upstream.json`, SHA-256 checked). `main.nf`, which passes `nextflow lint` on 26.10.7:
+
+```nextflow
+nextflow.enable.types = true
+
+/**
+ * One.
+ *
+ * @param id The id.
+ * @param a The first file.
+ * @param b The optional file.
+ */
+process ONE {
+    input:
+    record(
+        id: String,
+        a: Path,
+        b: Path?
+    )
+
+    output:
+    stdout()
+
+    script:
+    'echo x'
+}
+
+/**
+ * Two.
+ *
+ * @param reports All the files.
+ */
+process TWO {
+    input:
+    reports: Bag<Path>
+
+    output:
+    stdout()
+
+    script:
+    'echo x'
+}
+
+workflow {
+    ONE(record(id: 'a', a: file('a'), b: null))
+    TWO(channel.of(file('a')).collect())
+}
+```
+
+In a git repository holding it: `nf-docs generate . --format json -o out.json --language-server language-server-all.jar --no-cache`, then read each process's `inputs`.
+
+- **What happens:** `ONE` lists `id` (`val`) and `a` (`path`) only; `b` is missing. `TWO` has no inputs. The `@param` text for `b` and `reports` is not shown anywhere.
+- **Expected:** every input is listed with its type and description.
+- **nf-builder:** the samplesheet-multiqc template uses both shapes (`FASTQC` `fastq_2`, `MULTIQC` `reports`); its oracle case records them as `docs.known` (ADR 0095). The published site of a project built from it lacks those two inputs until nf-docs is fixed.

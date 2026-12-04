@@ -358,6 +358,7 @@ export type {
   DeclarationCodeResult,
   DeclarationFormResult,
   DiagnosticsResult,
+  DocsPublishingPreview,
   DraftDiagnosticsRequest,
   DraftDiagnosticsResult,
   EngineApi,
