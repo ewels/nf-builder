@@ -82,3 +82,35 @@ describe("F-301 palette add message", () => {
     );
   });
 });
+
+describe("F-504 registry keys", () => {
+  it("F-504: registry: keys route to insertFromRegistry; the toast names the include and says when the folder was reused", async () => {
+    const insert = vi.fn().mockResolvedValue({
+      ok: true,
+      name: "FASTQC_2",
+      path: "modules/nf-core/fastqc/main.nf",
+      node: null,
+      summary:
+        "Inserted nf-core/fastqc as FASTQC as FASTQC_2 in the entry workflow. The folder modules/nf-core/fastqc was already in the project, so it was reused.",
+      open: null,
+    });
+    canvasStore.setState({ activeTab: "main.nf#", insertFromRegistry: insert });
+    await paletteAdd({ key: "registry:nf-core/fastqc" }, { x: 1, y: 2 });
+    expect(insert).toHaveBeenCalledWith({
+      module: "nf-core/fastqc",
+      tab: "main.nf#",
+      at: { x: 1, y: 2 },
+    });
+    expect(shown().at(-1)).toContain(
+      "was already in the project, so it was reused",
+    );
+    insert.mockResolvedValue({
+      ok: false,
+      message: "Couldn't insert nf-core/fastqc: no. Nothing was changed.",
+    });
+    await paletteAdd({ key: "registry:nf-core/fastqc" }, null);
+    expect(shown().at(-1)?.trim()).toBe(
+      "Couldn't insert nf-core/fastqc: no. Nothing was changed.",
+    );
+  });
+});

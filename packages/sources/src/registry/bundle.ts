@@ -1,4 +1,5 @@
 import {
+  type BundleFiles,
   MODULE_NAME_PATTERN,
   MODULE_VERSION_PATTERN,
   type SnapshotFile,
@@ -124,4 +125,14 @@ export async function resolveBundles(
     return { bundle, requires };
   }
   return walk(root, []);
+}
+
+/** The tree as the engine's `InsertRegistryModule` takes it: names, versions and files, requires nested. */
+export function bundleFilesOf(tree: BundleTree): BundleFiles {
+  return {
+    name: tree.bundle.name,
+    version: tree.bundle.version,
+    files: tree.bundle.files,
+    requires: tree.requires.map(bundleFilesOf),
+  };
 }
