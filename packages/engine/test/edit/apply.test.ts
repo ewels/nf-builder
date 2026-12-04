@@ -135,6 +135,11 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
     path: "nextflow_schema.json",
     form: { groups: [], ungrouped: [] },
   },
+  updateSamplesheetSchema: {
+    kind: "updateSamplesheetSchema",
+    path: "assets/schema_input.json",
+    form: { columns: [] },
+  },
   updateOutputs: {
     kind: "updateOutputs",
     path: "main.nf",

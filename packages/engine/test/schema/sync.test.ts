@@ -177,4 +177,37 @@ describe("F-602 sync", () => {
         .length,
     ).toBe(1);
   });
+
+  it("FI-13 a Channel<E> param agrees with a file-path entry; against a plain string it warns with no fix", async () => {
+    const main = MAIN.replace(
+      "    times: Integer = 2\n",
+      "    times: Integer = 2\n    input: Channel<Record>\n",
+    );
+    const ok = await diagnoseFiles([
+      { path: "main.nf", text: main },
+      {
+        path: "nextflow_schema.json",
+        text: schema({
+          greeting: { type: "string", default: "Hello" },
+          times: { type: "integer", default: 2 },
+          input: { type: "string", format: "file-path" },
+        }),
+      },
+    ]);
+    expect(sync(ok.diagnoser.file("main.nf"))).toEqual([]);
+    const bad = await diagnoseFiles([
+      { path: "main.nf", text: main },
+      {
+        path: "nextflow_schema.json",
+        text: schema({
+          greeting: { type: "string", default: "Hello" },
+          times: { type: "integer", default: 2 },
+          input: { type: "string" },
+        }),
+      },
+    ]);
+    const found = sync(bad.diagnoser.file("main.nf"));
+    expect(found.map((d) => d.code)).toEqual(["schema-param-type"]);
+    expect(found[0]?.fix).toBeUndefined();
+  });
 });

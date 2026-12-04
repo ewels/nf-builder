@@ -12,6 +12,8 @@ const BADGE: Record<string, string> = {
   "schema-default": "Default doesn't fit",
   "schema-duplicate": "Duplicate",
   "schema-invalid": "Invalid",
+  "samplesheet-extra-column": "Not in the record",
+  "samplesheet-not-array": "Not an array",
 };
 
 /** A short label for a diagnostic on an entry; the full message is its tooltip. */
@@ -89,6 +91,23 @@ export function SchemaParamRowView({
         <span className="schema-row-type">{row.type}</span>
         {row.required ? <span className="schema-tag">required</span> : null}
         {row.hidden ? <span className="schema-tag">hidden</span> : null}
+        {ctx.samplesheets[row.name] === undefined ? null : (
+          <span
+            className="schema-sheet"
+            data-sheet={ctx.samplesheets[row.name]}
+          >
+            Samplesheet schema: {ctx.samplesheets[row.name]}{" "}
+            <button
+              type="button"
+              aria-label={`Open ${ctx.samplesheets[row.name]}`}
+              onClick={() =>
+                ctx.onOpenSheet(ctx.samplesheets[row.name] as string)
+              }
+            >
+              Open
+            </button>
+          </span>
+        )}
         {badges.map((d) => (
           <span
             key={`${d.code}:${d.range.start}`}
@@ -125,33 +144,37 @@ export function SchemaParamRowView({
             >
               ↓
             </button>
-            <select
-              aria-label={`Move ${row.name} to group`}
-              value={homeOf(ctx.form, row.name) ?? ""}
-              onChange={(e) => {
-                const to = e.target.value === "" ? null : e.target.value;
-                if (to === home) return;
-                const target =
-                  to === null
-                    ? ctx.form.ungrouped
-                    : (ctx.form.groups.find((g) => g.key === to)?.params ?? []);
-                move(
-                  { group: to, index: target.length },
-                  `Moved ${row.name} to ${
+            {ctx.mode === "rows" ? null : (
+              <select
+                aria-label={`Move ${row.name} to group`}
+                value={homeOf(ctx.form, row.name) ?? ""}
+                onChange={(e) => {
+                  const to = e.target.value === "" ? null : e.target.value;
+                  if (to === home) return;
+                  const target =
                     to === null
-                      ? UNGROUPED_TITLE.toLowerCase()
-                      : (ctx.form.groups.find((g) => g.key === to)?.title ?? to)
-                  }`,
-                );
-              }}
-            >
-              {ctx.form.groups.map((g) => (
-                <option key={g.key} value={g.key}>
-                  {g.title || g.key}
-                </option>
-              ))}
-              <option value="">{UNGROUPED_TITLE}</option>
-            </select>
+                      ? ctx.form.ungrouped
+                      : (ctx.form.groups.find((g) => g.key === to)?.params ??
+                        []);
+                  move(
+                    { group: to, index: target.length },
+                    `Moved ${row.name} to ${
+                      to === null
+                        ? UNGROUPED_TITLE.toLowerCase()
+                        : (ctx.form.groups.find((g) => g.key === to)?.title ??
+                          to)
+                    }`,
+                  );
+                }}
+              >
+                {ctx.form.groups.map((g) => (
+                  <option key={g.key} value={g.key}>
+                    {g.title || g.key}
+                  </option>
+                ))}
+                <option value="">{UNGROUPED_TITLE}</option>
+              </select>
+            )}
           </span>
         ) : null}
       </div>

@@ -1,19 +1,30 @@
 // What the schema tab shows (F-602, FI-10 to FI-12): the form, the params the schema lacks, and the file's diagnostics.
 import type {
   Diagnostic,
+  SamplesheetLinkView,
   SchemaOffer,
   SchemaView,
 } from "@nf-builder/lang-core";
+import { SCHEMA_PATH } from "../diagnostics/schema";
 import { readSchema } from "./document";
+import { readSamplesheetSchema } from "./samplesheet-document";
 import { rangeIn } from "./validate";
+
+const PARAMS_MODE = {
+  mode: "params",
+  rows: null,
+  link: null,
+} as const;
 
 export function schemaView(input: {
   /** The file's text; null when there is no schema file. */
   readonly text: string | null;
   readonly offers: readonly SchemaOffer[];
   readonly diagnostics: readonly Diagnostic[];
+  /** The params whose entry names a samplesheet schema, as param to path (F-603). */
+  readonly samplesheets: Readonly<Record<string, string>>;
 }): SchemaView {
-  const { text, offers, diagnostics } = input;
+  const { text, offers, diagnostics, samplesheets } = input;
   if (text === null)
     return {
       status: "missing",
@@ -22,6 +33,8 @@ export function schemaView(input: {
       offers,
       diagnostics,
       ranges: {},
+      ...PARAMS_MODE,
+      samplesheets,
     };
   const doc = readSchema(text);
   if (doc.status !== "ok")
@@ -32,6 +45,8 @@ export function schemaView(input: {
       offers: [],
       diagnostics,
       ranges: {},
+      ...PARAMS_MODE,
+      samplesheets,
     };
   const ranges: Record<string, ReturnType<typeof rangeIn>> = {};
   for (const loc of doc.params)
@@ -47,5 +62,59 @@ export function schemaView(input: {
     offers,
     diagnostics,
     ranges,
+    ...PARAMS_MODE,
+    samplesheets,
   };
+}
+
+/** What the schema tab shows for a samplesheet schema (F-603, FI-13): its columns, the record it matches and the findings. */
+export function samplesheetView(input: {
+  readonly text: string;
+  readonly link: SamplesheetLinkView | null;
+  /** The record's fields that have no column. */
+  readonly offers: readonly SchemaOffer[];
+  readonly diagnostics: readonly Diagnostic[];
+}): SchemaView {
+  const { text, link, offers, diagnostics } = input;
+  const doc = readSamplesheetSchema(text);
+  const base = {
+    mode: "rows",
+    form: null,
+    link,
+    samplesheets: {},
+    diagnostics,
+  } as const;
+  if (doc.status !== "ok")
+    return {
+      ...base,
+      status: doc.status,
+      draft: doc.draft,
+      rows: null,
+      offers: [],
+      ranges: {},
+    };
+  const ranges: Record<string, ReturnType<typeof rangeIn>> = {};
+  for (const loc of doc.columns)
+    if (!(loc.name in ranges))
+      ranges[loc.name] = rangeIn(text, {
+        start: loc.member.keyRange.start,
+        end: loc.member.valueRange.end,
+      });
+  return {
+    ...base,
+    status: "ok",
+    draft: doc.draft,
+    rows: doc.form,
+    offers,
+    ranges,
+  };
+}
+
+/** Which builder a path opens in: the root schema's, a samplesheet schema's, or none (`sheets` are the existing samplesheet schemas). */
+export function schemaKindOf(
+  path: string,
+  sheets: readonly string[],
+): "params" | "rows" | null {
+  if (path === SCHEMA_PATH) return "params";
+  return sheets.includes(path) ? "rows" : null;
 }

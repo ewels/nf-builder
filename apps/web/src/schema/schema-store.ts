@@ -1,11 +1,13 @@
 // The schema store (F-602, AR-30): the page's read-only copy of the schema tab's view, pulled from the engine once per
 // revision, and the tab's session-only state (the selected row, the rows open for editing). The engine is injected so
-// tests use a fake. Every change goes out as one `UpdateSchema`; the engine decides what the file looks like (AR-31).
+// tests use a fake. Every change goes out as one `UpdateSchema` (`UpdateSamplesheetSchema` for a samplesheet schema's
+// columns, F-603); the engine decides what the file looks like (AR-31).
 import {
   type ApplyOutcome,
   commandLabel,
   type EngineApi,
   type EngineRefusal,
+  type SamplesheetColumn,
   type SchemaForm,
   type SchemaView,
   type SchemaViewResult,
@@ -18,7 +20,14 @@ import {
   type WorkspaceState,
 } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
-import { addRow, formFromOffers, type RowHome, renamesOf } from "./schema-ops";
+import {
+  addRow,
+  columnsAsForm,
+  columnsOfForm,
+  formFromOffers,
+  type RowHome,
+  renamesOf,
+} from "./schema-ops";
 
 export interface SchemaTabState {
   readonly status: "loading" | "ready" | "failed";
@@ -49,6 +58,8 @@ export interface SchemaActions {
     form: SchemaForm,
     label: string,
   ): Promise<ApplyOutcome | null>;
+  /** Adds the record's field `name` as a column of the samplesheet schema (F-603). */
+  addColumnOffer(path: string, name: string): Promise<ApplyOutcome | null>;
   /** Adds the params-block param `name` to the group `home` (null: the ungrouped rows). */
   addOffer(
     path: string,
@@ -159,7 +170,15 @@ export function createSchemaStore(options: {
       if (ws.summary === null) return null;
       const mine = ws.session;
       await ws.flushEdits();
-      const command = { kind: "updateSchema", path, form } as const;
+      // a samplesheet schema's columns travel as the one group of the shared form (F-603)
+      const command =
+        get().tabs[path]?.view?.mode === "rows"
+          ? ({
+              kind: "updateSamplesheetSchema",
+              path,
+              form: columnsOfForm(form),
+            } as const)
+          : ({ kind: "updateSchema", path, form } as const);
       const outcome = await workspace.getState().apply(command, mine);
       if (workspace.getState().session !== mine) return outcome;
       if (outcome.ok) {
@@ -216,6 +235,24 @@ export function createSchemaStore(options: {
           path,
           addRow(view.form, home, offer.entry),
           `Added ${name} to the schema`,
+        );
+        if (outcome?.ok) get().select(path, name);
+        return outcome;
+      },
+
+      async addColumnOffer(path, name) {
+        const view = get().tabs[path]?.view;
+        const offer = view?.offers.find((o) => o.name === name);
+        if (view?.rows == null || offer === undefined) return null;
+        const outcome = await send(
+          path,
+          columnsAsForm({
+            columns: [
+              ...view.rows.columns,
+              { ...(offer.entry as SamplesheetColumn) },
+            ],
+          }),
+          `Added column ${name} to the samplesheet schema`,
         );
         if (outcome?.ok) get().select(path, name);
         return outcome;

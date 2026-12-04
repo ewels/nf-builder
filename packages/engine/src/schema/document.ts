@@ -73,16 +73,16 @@ export interface SchemaDocument {
   readonly params: readonly ParamLoc[];
 }
 
-const asObject = (node: JsonNode | undefined): JsonObject | null =>
+export const asObject = (node: JsonNode | undefined): JsonObject | null =>
   node?.kind === "object" ? node : null;
-const member = (obj: JsonObject, key: string): JsonMember | undefined =>
+export const member = (obj: JsonObject, key: string): JsonMember | undefined =>
   obj.members.find((m) => m.key === key);
-const stringOf = (node: JsonNode | undefined): string | undefined =>
+export const stringOf = (node: JsonNode | undefined): string | undefined =>
   node?.kind === "scalar" && typeof node.value === "string"
     ? node.value
     : undefined;
 
-function requiredOf(obj: JsonObject): Set<string> {
+export function requiredOf(obj: JsonObject): Set<string> {
   const node = member(obj, "required")?.value;
   const out = new Set<string>();
   if (node?.kind === "array")
@@ -186,6 +186,18 @@ const refKey = (node: JsonNode, defsKey: string): string | null => {
   return ref?.startsWith(prefix) ? ref.slice(prefix.length) : null;
 };
 
+/** The draft a root object's `$schema` names; null when it has none. */
+export function draftOf(root: JsonObject): SchemaDocument["draft"] {
+  const text = stringOf(member(root, "$schema")?.value);
+  return text === undefined
+    ? null
+    : text.includes("2020-12")
+      ? "2020-12"
+      : text.includes("draft-07")
+        ? "draft-07"
+        : "other";
+}
+
 export function readSchema(text: string): SchemaDocument {
   const empty = {
     text,
@@ -212,15 +224,7 @@ export function readSchema(text: string): SchemaDocument {
     member(root, "definitions") !== undefined
       ? "definitions"
       : "$defs";
-  const schemaText = stringOf(member(root, "$schema")?.value);
-  const draft =
-    schemaText === undefined
-      ? null
-      : schemaText.includes("2020-12")
-        ? "2020-12"
-        : schemaText.includes("draft-07")
-          ? "draft-07"
-          : "other";
+  const draft = draftOf(root);
 
   const allOf = member(root, "allOf")?.value;
   const allOfRefs: string[] = [];

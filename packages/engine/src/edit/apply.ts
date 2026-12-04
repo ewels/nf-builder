@@ -57,6 +57,7 @@ import { addEmit, addTake, withoutRow } from "./commands/take-emit";
 import { updateDeclaration } from "./commands/update-declaration";
 import { updateInclude } from "./commands/update-include";
 import { updateRegistryModule } from "./commands/update-registry-module";
+import { updateSamplesheetSchema } from "./commands/update-samplesheet-schema";
 import { updateSchema } from "./commands/update-schema";
 import { updateStatement } from "./commands/update-statement";
 import { checkResult, registryGuard } from "./guards";
@@ -156,6 +157,8 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return updateParams(state, command);
     case "updateSchema":
       return updateSchema(state, command);
+    case "updateSamplesheetSchema":
+      return updateSamplesheetSchema(state, command);
     case "updateOutputs":
       return updateOutputs(state, command);
     case "deleteFile":

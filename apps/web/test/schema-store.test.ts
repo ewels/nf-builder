@@ -9,6 +9,7 @@ import {
 } from "@nf-builder/engine";
 import { describe, expect, it } from "vitest";
 import { createCanvasStore } from "../src/canvas/canvas-store";
+import { columnsAsForm } from "../src/schema/schema-ops";
 import { createSchemaStore } from "../src/schema/schema-store";
 
 const range = {
@@ -69,6 +70,10 @@ const viewAt = (status: SchemaView["status"] = "ok"): SchemaView => ({
   offers: [{ name: "times", entry: times, range }],
   diagnostics: [],
   ranges: {},
+  mode: "params",
+  rows: null,
+  link: null,
+  samplesheets: {},
 });
 
 function setup(options: { refuse?: boolean; view?: SchemaView } = {}) {
@@ -82,6 +87,10 @@ function setup(options: { refuse?: boolean; view?: SchemaView } = {}) {
       projection: { workflow: entry, nodes: [], edges: [], statements: [] },
     }),
     history: async () => EMPTY_HISTORY,
+    schemaKind: async (path: string) => ({
+      revision,
+      kind: path === SHEET ? "rows" : null,
+    }),
     schemaView: async (path: string) => {
       calls.push(`view ${path}`);
       return { revision, view: options.view ?? viewAt() };
@@ -140,6 +149,7 @@ function setup(options: { refuse?: boolean; view?: SchemaView } = {}) {
 }
 
 const PATH = "nextflow_schema.json";
+const SHEET = "assets/schema_input.json";
 
 describe("F-602 schema store", () => {
   it("F-602 FI-10: opening the schema tab pulls its view once per revision", async () => {
@@ -174,6 +184,45 @@ describe("F-602 schema store", () => {
     expect(calls.slice(-2)).toEqual(["flush", "apply updateSchema"]);
     expect(applied).toEqual([{ kind: "updateSchema", path: PATH, form }]);
     expect(schema.getState().tabs[PATH]?.notice).toBe("Edited greeting");
+  });
+
+  it("F-603 FI-13: apply on a rows-mode view sends updateSamplesheetSchema with the columns, and addColumnOffer appends the offered one", async () => {
+    const column = { ...row("id"), exists: false, errorMessage: "" };
+    const offered = {
+      ...row("lane"),
+      origin: null,
+      exists: false,
+      errorMessage: "",
+    };
+    const view = {
+      ...viewAt(),
+      mode: "rows" as const,
+      form: null,
+      rows: { columns: [column] },
+      offers: [{ name: "lane", entry: offered, range }],
+    };
+    const { workspace, schema, calls, applied, settle } = setup({ view });
+    await workspace.getState().show(summaryAt(1));
+    await workspace.getState().openFile(SHEET);
+    await settle();
+    const outcome = await schema
+      .getState()
+      .apply(SHEET, columnsAsForm({ columns: [column] }), "Edited id");
+    expect(outcome?.ok).toBe(true);
+    expect(calls.slice(-2)).toEqual(["flush", "apply updateSamplesheetSchema"]);
+    expect(applied.at(-1)).toEqual({
+      kind: "updateSamplesheetSchema",
+      path: SHEET,
+      form: { columns: [column] },
+    });
+    expect(schema.getState().tabs[SHEET]?.notice).toBe("Edited id");
+    await schema.getState().addColumnOffer(SHEET, "lane");
+    expect(applied.at(-1)).toEqual({
+      kind: "updateSamplesheetSchema",
+      path: SHEET,
+      form: { columns: [column, offered] },
+    });
+    expect(schema.getState().tabs[SHEET]?.selected).toBe("lane");
   });
 
   it("F-602 FI-12: a refused change shows the refusal and pulls the view again", async () => {

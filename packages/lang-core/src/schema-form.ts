@@ -58,8 +58,42 @@ export interface SchemaOffer {
   readonly range: Range;
 }
 
+/** A column of a samplesheet schema (F-603, FI-13): a row of `items.properties`; `hidden` and `helpText` are kept, not shown. */
+export interface SamplesheetColumn extends SchemaParamRow {
+  /** nf-schema's `exists` key: the cell names a file that must exist. */
+  readonly exists: boolean;
+  /** nf-schema's `errorMessage`; "" when absent. */
+  readonly errorMessage: string;
+}
+
+/** The columns of a samplesheet schema, in file order. */
+export interface SamplesheetForm {
+  readonly columns: readonly SamplesheetColumn[];
+}
+
+/** The record type a samplesheet schema matches, through a `Channel<R>` param of the params block (F-603). */
+export interface SamplesheetLinkView {
+  readonly param: string;
+  /** The record's name and the file it is declared in; null when the param's type names no record. */
+  readonly record: string | null;
+  readonly recordPath: string | null;
+}
+
 export interface SchemaView {
-  readonly status: "ok" | "missing" | "invalid-json" | "not-object";
+  readonly status:
+    | "ok"
+    | "missing"
+    | "invalid-json"
+    | "not-object"
+    | "not-array";
+  /** `params`: the root nextflow_schema.json; `rows`: a samplesheet schema (F-603). */
+  readonly mode: "params" | "rows";
+  /** Rows mode: the columns; null when the file isn't a readable samplesheet schema. */
+  readonly rows: SamplesheetForm | null;
+  /** Rows mode: the record the schema matches, if any. */
+  readonly link: SamplesheetLinkView | null;
+  /** Params mode: the params whose entry names a samplesheet schema, as param to path. */
+  readonly samplesheets: Readonly<Record<string, string>>;
   readonly draft: "2020-12" | "draft-07" | "other" | null;
   readonly form: SchemaForm | null;
   readonly offers: readonly SchemaOffer[];

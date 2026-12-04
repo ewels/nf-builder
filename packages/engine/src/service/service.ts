@@ -127,7 +127,7 @@ import {
   registryModuleInfo,
 } from "../registry/status";
 import { type ProjectReport, projectReport } from "../report/report";
-import { schemaView } from "../schema/view";
+import { samplesheetView, schemaKindOf, schemaView } from "../schema/view";
 import { createSourceFile } from "../source/source-file";
 import { docsPublishingFor, templateList } from "../templates";
 import type {
@@ -162,6 +162,7 @@ import type {
   ProjectionResult,
   ProjectSummary,
   RegistryInsertPlanResult,
+  SchemaKindResult,
   SchemaViewResult,
 } from "./types";
 
@@ -1411,22 +1412,52 @@ export function createEngineService(
 
     schemaView: (path) =>
       guarded((open): SchemaViewResult | EngineRefusal => {
-        if (path !== SCHEMA_PATH)
-          return {
-            ...refusal("not-found", `${path} has no schema form.`),
-            path,
-          };
-        const file = open.state.model.file(path)?.source;
         const diagnoser = diagnoserOf(open);
+        const sheets = diagnoser.samplesheets();
+        const file = open.state.model.file(path)?.source;
+        if (path !== SCHEMA_PATH) {
+          if (file?.language !== "json" || !sheets.paths.includes(path))
+            return {
+              ...refusal("not-found", `${path} has no schema form.`),
+              path,
+            };
+          const link = sheets.links.find((l) => l.schemaPath === path);
+          return {
+            revision,
+            view: samplesheetView({
+              text: file.text,
+              link: link
+                ? {
+                    param: link.param,
+                    record: link.record?.name ?? null,
+                    recordPath: link.record?.path ?? null,
+                  }
+                : null,
+              offers: sheets.offers.get(path) ?? [],
+              diagnostics: diagnoser.file(path),
+            }),
+          };
+        }
         return {
           revision,
           view: schemaView({
             text: file?.language === "json" ? file.text : null,
             offers: diagnoser.offers(),
             diagnostics: diagnoser.file(path),
+            samplesheets: Object.fromEntries(
+              sheets.links.map((l) => [l.param, l.schemaPath]),
+            ),
           }),
         };
       }),
+
+    schemaKind: (path) =>
+      guarded(
+        (open): SchemaKindResult => ({
+          revision,
+          kind: schemaKindOf(path, diagnoserOf(open).samplesheets().paths),
+        }),
+      ),
 
     configSchema: (version) =>
       serial(async () => {
