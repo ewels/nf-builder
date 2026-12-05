@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { layoutSettled, node, selectNode, viewportZoom } from "./canvas.ts";
-import { editor } from "./code-view.ts";
+import { editor, radio } from "./code-view.ts";
 import {
   DESCRIBE,
   F302_START,
@@ -187,4 +187,66 @@ test("F-701 UX-70: / focuses the palette search; F fits; L lays out; none fire i
   await page.keyboard.press("l");
   await page.keyboard.press("f");
   expect(await viewportZoom(page)).toBe(again);
+});
+
+test("F-701 QA-11: C from a focused node puts focus in the code editor", async ({
+  page,
+}) => {
+  await openStoredFixture(page, "kb-mode-focus", DROP_START);
+  await node(page, SOURCE).focus();
+  await page.keyboard.press("c");
+  await expect(editor(page)).toBeVisible();
+  await expect(
+    page.locator(".monaco-editor .native-edit-context"),
+  ).toBeFocused();
+  // the letters now go to the editor, not to a mode switch
+  await page.keyboard.press("Control+m");
+  await page.keyboard.press("Tab");
+  await expect(
+    page.locator(".monaco-editor .native-edit-context"),
+  ).not.toBeFocused();
+});
+
+test("F-701 QA-11: Ctrl+M then Tab leaves the Code view's and the popup's Monaco", async ({
+  page,
+}) => {
+  await openStoredFixture(page, "kb-monaco-exit", DROP_START);
+  // the Code view
+  await radio(page, "Code").focus();
+  await page.keyboard.press("Space");
+  await expect(editor(page)).toBeVisible();
+  const area = page.locator(".monaco-editor .native-edit-context");
+  await area.focus();
+  await expect(area).toBeFocused();
+  await page.keyboard.press("Tab");
+  // without Ctrl+M, Tab is a tab character: the editor keeps the focus
+  await expect(area).toBeFocused();
+  await page.keyboard.press("Control+m");
+  await page.keyboard.press("Tab");
+  await expect(area).not.toBeFocused();
+  await expect(
+    page.locator(":focus").evaluate((el) => el.closest(".monaco-editor")),
+  ).resolves.toBeNull();
+  // Ctrl+M toggles one setting for every editor: switch it off again so the popup's editor starts as the page's did
+  await area.focus();
+  await page.keyboard.press("Control+m");
+  // the popup's Code tab
+  await radio(page, "Graph").focus();
+  await page.keyboard.press("Space");
+  await selectNode(page, SOURCE);
+  await node(page, SOURCE).focus();
+  await page.keyboard.press("Shift+F10");
+  await page.getByRole("menuitem", { name: /^Edit/ }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Code" }).focus();
+  await page.keyboard.press("Enter");
+  const popupArea = dialog.locator(".monaco-editor .native-edit-context");
+  await popupArea.focus();
+  await page.keyboard.press("Tab");
+  await expect(popupArea).toBeFocused();
+  await page.keyboard.press("Control+m");
+  await page.keyboard.press("Tab");
+  await expect(popupArea).not.toBeFocused();
+  await expect(dialog).toBeVisible();
 });

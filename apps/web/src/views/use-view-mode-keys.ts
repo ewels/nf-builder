@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { canvasStore } from "../canvas/canvas-store";
 import { isReadOnly } from "../read-only/read-only-store";
+import { focusInside, refocusAfterSwitch } from "./focus-after-switch";
 import { modesFor, viewModeForKey } from "./view-mode";
 
 /** G, S and C switch the active tab's view mode (UX-70); typing into a field never does. */
@@ -16,7 +17,11 @@ export function useViewModeKeys(): void {
       const mode = viewModeForKey(event, modesFor(tab.kind, tab.path));
       if (mode === null) return;
       event.preventDefault();
+      const panel = document.getElementById("canvas-panel");
+      const hadFocus = focusInside(panel);
       setMode(tab.id, mode);
+      // a switch that removes the focused node (C) must not drop the focus on the body (QA-11)
+      if (hadFocus) refocusAfterSwitch("canvas-panel");
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
