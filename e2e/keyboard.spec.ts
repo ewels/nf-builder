@@ -1,6 +1,6 @@
 // F-701: keyboard coverage and accessibility (UX-70, QA-11, ADR 0105).
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { layoutSettled, node, selectNode, viewportZoom } from "./canvas.ts";
 import { editor, radio } from "./code-view.ts";
@@ -20,6 +20,7 @@ import {
   openStoredFixture,
   pressUndo,
 } from "./history.ts";
+import { caseFiles, projectFiles } from "./palette-add.ts";
 import { readFile } from "./projects.ts";
 import { resize, WIDE } from "./read-only.ts";
 
@@ -249,4 +250,186 @@ test("F-701 QA-11: Ctrl+M then Tab leaves the Code view's and the popup's Monaco
   await page.keyboard.press("Tab");
   await expect(popupArea).not.toBeFocused();
   await expect(dialog).toBeVisible();
+});
+
+/** Presses Tab until `locator` has the focus: the proof that the keyboard reaches it (Shift+Tab when `back`). */
+async function tabTo(
+  page: Page,
+  locator: Locator,
+  back = false,
+  key = back ? "Shift+Tab" : "Tab",
+) {
+  const handle = await locator.elementHandle({ timeout: 5000 });
+  if (handle === null) throw new Error("no element to tab to");
+  for (let i = 0; i < 400; i++) {
+    if (await handle.evaluate((el) => el === document.activeElement)) return;
+    await page.keyboard.press(key);
+  }
+  throw new Error(`${String(locator)} is not reachable with Tab`);
+}
+
+/** Types into the focused field, replacing what it holds. */
+async function replaceWith(page: Page, text: string) {
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type(text);
+}
+
+test("F-701 step 1 UX-70 QA-11: build Hello world from blank with only the keyboard; the files equal f701-keyboard-hello", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  // no pointer event may reach the page: a mouse press would make the proof worthless
+  await page.addInitScript(() => {
+    const w = window as unknown as { __pointerEvents: number };
+    w.__pointerEvents = 0;
+    for (const type of ["pointerdown", "mousedown", "mouseup", "click"])
+      window.addEventListener(
+        type,
+        (e) => {
+          // a button pressed with Enter or Space dispatches a click with no pointer (detail 0)
+          if (type !== "click" || (e as MouseEvent).detail !== 0)
+            w.__pointerEvents++;
+        },
+        true,
+      );
+  });
+  await page.goto("./");
+  await expect(
+    page.getByRole("button", { name: "New project…" }).first(),
+  ).toBeVisible();
+  // the project: Start blank, with no docs publishing or metro map
+  await tabTo(page, page.getByRole("button", { name: "New project" }).first());
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "New project" });
+  await expect(dialog).toBeVisible();
+  await replaceWith(page, "Keyboard hello");
+  for (const box of ["Publish docs to GitHub Pages", "Generate metro map"]) {
+    await tabTo(page, dialog.getByRole("checkbox", { name: box }));
+    await page.keyboard.press("Space");
+  }
+  await tabTo(page, dialog.getByRole("button", { name: "Create" }));
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.locator('.workflow-canvas[data-canvas-state="ready"]'),
+  ).toBeVisible();
+  // the params
+  const popupDialog = page.getByRole("dialog");
+  await tabTo(page, page.getByRole("group", { name: /^params/ }));
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(popupDialog).toBeVisible();
+  await tabTo(page, popupDialog.getByRole("button", { name: "Add param" }));
+  await page.keyboard.press("Enter");
+  const row = popupDialog.getByRole("tabpanel").getByRole("listitem");
+  await tabTo(page, row.getByRole("textbox", { name: "Param name" }));
+  await page.keyboard.type("greeting");
+  await tabTo(page, row.getByRole("textbox", { name: /^Default of param/ }));
+  await page.keyboard.type("Hello, world!");
+  await tabTo(page, popupDialog.getByRole("button", { name: "Apply" }));
+  await page.keyboard.press("Enter");
+  await expect(popupDialog).toBeHidden();
+  // the factory
+  const palette = page.getByRole("tabpanel", { name: "Components" });
+  await tabTo(
+    page,
+    palette.getByRole("button", { name: "Channel factories", exact: true }),
+    true,
+  );
+  await page.keyboard.press("Enter");
+  await tabTo(page, palette.getByRole("button", { name: "of", exact: true }));
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".react-flow__node")).toHaveCount(2);
+  await tabTo(page, page.getByRole("group", { name: /^channel\.of/ }));
+  await page.keyboard.press("Enter");
+  await expect(popupDialog).toBeVisible();
+  await tabTo(page, popupDialog.getByRole("button", { name: "Add argument" }));
+  await page.keyboard.press("Enter");
+  const arg = popupDialog.getByRole("tabpanel").getByRole("listitem");
+  // the value is an expression, not text: ArrowRight picks the second radio of the group
+  await tabTo(page, arg.getByRole("radio", { name: "Text" }));
+  await page.keyboard.press("ArrowRight");
+  await expect(arg.getByRole("radio", { name: "Expression" })).toBeChecked();
+  await tabTo(
+    page,
+    arg.getByRole("textbox", { name: /^Value of argument/ }),
+    true,
+  );
+  await page.keyboard.type("params.greeting");
+  await tabTo(page, popupDialog.getByRole("button", { name: "Apply" }));
+  await page.keyboard.press("Enter");
+  await expect(popupDialog).toBeHidden();
+  // the process: it keeps the name and the path the palette gives it
+  await tabTo(
+    page,
+    palette.getByRole("button", { name: "Process", exact: true }),
+    true,
+  );
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".react-flow__node")).toHaveCount(3);
+  await tabTo(page, page.getByRole("group", { name: /^NEW_PROCESS/ }));
+  await page.keyboard.press("Enter");
+  await expect(popupDialog).toBeVisible();
+  const panel = popupDialog.getByRole("tabpanel");
+  await tabTo(page, panel.getByRole("textbox", { name: "Process name" }));
+  await replaceWith(page, "SAY_HELLO");
+  await tabTo(page, panel.getByRole("button", { name: "Add input" }));
+  await page.keyboard.press("Enter");
+  await tabTo(page, panel.getByRole("button", { name: "Add output" }));
+  await page.keyboard.press("Enter");
+  const input = panel.getByRole("group", { name: "Inputs" });
+  await tabTo(page, input.getByRole("textbox", { name: "Input name" }), true);
+  await page.keyboard.type("greeting");
+  await tabTo(page, input.getByRole("combobox", { name: "Input type" }));
+  await replaceWith(page, "String");
+  const output = panel.getByRole("group", { name: "Outputs" });
+  await tabTo(page, output.getByRole("textbox", { name: "Output value" }));
+  await page.keyboard.type("greeting.txt");
+  const script = panel.getByRole("textbox", { name: "Script", exact: true });
+  await tabTo(page, script);
+  await replaceWith(page, '"""\necho \'${greeting}\' > greeting.txt\n"""');
+  await tabTo(page, popupDialog.getByRole("button", { name: "Apply" }));
+  await page.keyboard.press("Enter");
+  await expect(popupDialog).toBeHidden();
+  // the connection: Connect… from the factory's menu (Shift+F10)
+  const connect = async (from: RegExp) => {
+    await tabTo(page, page.getByRole("group", { name: from }));
+    await page.keyboard.press("Shift+F10");
+    // a menu moves its focus with the arrow keys
+    await tabTo(
+      page,
+      page.getByRole("menuitem", { name: "Connect…" }),
+      false,
+      "ArrowDown",
+    );
+    await page.keyboard.press("Enter");
+    const choices = page.getByRole("dialog").getByRole("option");
+    await expect(choices.first()).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toBeHidden();
+  };
+  await connect(/^channel\.of/);
+  // the output
+  await tabTo(
+    page,
+    palette.getByRole("button", { name: "Params & outputs", exact: true }),
+    true,
+  );
+  await page.keyboard.press("Enter");
+  await tabTo(
+    page,
+    palette.getByRole("button", { name: "Output", exact: true }),
+  );
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".react-flow__node")).toHaveCount(4);
+  await connect(/^SAY_HELLO/);
+  // the files are what the oracle case holds, which lints clean and runs with -stub
+  await expect
+    .poll(() => projectFiles(page))
+    .toEqual(caseFiles("f701-keyboard-hello"));
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __pointerEvents: number }).__pointerEvents,
+    ),
+  ).toBe(0);
 });
