@@ -3,13 +3,17 @@
 // gated by the CI budget-report job; QA-02, QA-04 and QA-05 are only reported (ADR 0030). Nothing here fails on a breach.
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Measurement, writeMeasurements } from "./budget-report.ts";
+import {
+  type BudgetId,
+  type Measurement,
+  writeMeasurements,
+} from "./budget-report.ts";
 import { type Budget, readBudget } from "./check-bundle-budget.ts";
 import { REPO_ROOT } from "./check-common.ts";
 
 const REPORTS_DIR = join(REPO_ROOT, ".cache/reports");
 
-type TimeId = "QA-02" | "QA-03" | "QA-04" | "QA-05";
+type TimeId = Exclude<BudgetId, "QA-01" | "QA-06">;
 export const readTimeBudget = (id: TimeId): Budget<"maxMs"> =>
   readBudget(id, undefined, "maxMs");
 
@@ -28,7 +32,7 @@ export function median(values: readonly number[]): number {
 
 /** A time row from budgets.json: QA-03 is gated, QA-02 and QA-04 are reported. */
 export function timeMeasurement(
-  id: "QA-02" | "QA-03" | "QA-04",
+  id: Exclude<TimeId, "QA-05">,
   measured: number,
   detail?: string,
 ): Measurement {
@@ -88,7 +92,7 @@ export interface BenchResult {
     files: number;
     /** The median of `coldRunsMs`: the QA-03 value. */
     coldMs: number;
-    /** One cold open per fresh page (ADR 0104). */
+    /** One cold open per fresh context (ADR 0104). */
     coldRunsMs: number[];
     warmMs: number;
     progressEvents: number;
@@ -142,23 +146,20 @@ export function benchReport(result: BenchResult): BenchReport {
   return {
     result,
     edits: { overall, perKind },
-    rows: [
-      row("QA-03", median(result.open.coldRunsMs)),
-      row("QA-04", overall.p95),
-    ],
+    rows: [row("QA-03", result.open.coldMs), row("QA-04", overall.p95)],
   };
 }
 
 /** The QA-03 (gated) and QA-04 (reported) rows for the budget report. */
 export function benchMeasurements(report: BenchReport): Measurement[] {
   const { coldRunsMs } = report.result.open;
-  const cold = median(coldRunsMs);
+  const cold = report.result.open.coldMs;
   const warn = cold > readTimeBudget("QA-03").maxMs * WARN_SHARE;
   return [
     timeMeasurement(
       "QA-03",
       cold,
-      `median of ${coldRunsMs.length} cold opens in fresh pages (${coldRunsMs.map((n) => Math.round(n)).join(", ")} ms)${warn ? `; warning: over ${WARN_SHARE * 100}% of the limit` : ""}`,
+      `median of ${coldRunsMs.length} cold opens in fresh contexts (${coldRunsMs.map((n) => Math.round(n)).join(", ")} ms)${warn ? `; warning: over ${WARN_SHARE * 100}% of the limit` : ""}`,
     ),
     timeMeasurement("QA-04", report.edits.overall.p95, "p95 over all edits"),
   ];
@@ -187,7 +188,7 @@ export function benchMarkdown(report: BenchReport): string {
     "| Open | Value |",
     "|---|---|",
     `| Files | ${result.open.files} |`,
-    `| Cold open (median of ${result.open.coldRunsMs.length}) | ${ms(median(result.open.coldRunsMs))} (${result.open.coldRunsMs.map(ms).join(", ")}) |`,
+    `| Cold open (median of ${result.open.coldRunsMs.length}) | ${ms(result.open.coldMs)} (${result.open.coldRunsMs.map(ms).join(", ")}) |`,
     `| Warm open | ${ms(result.open.warmMs)} |`,
     `| Progress events | ${result.open.progressEvents} |`,
     `| Longest gap between progress events | ${ms(result.open.maxProgressGapMs)} |`,

@@ -13,8 +13,7 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { basePath } from "./base-path.ts";
-import type { Measurement } from "./budget-report.ts";
-import { writeMeasurements } from "./budget-report.ts";
+import { type Measurement, writeMeasurements } from "./budget-report.ts";
 import {
   distExists,
   isMain,
@@ -169,6 +168,15 @@ export function initialJsFiles(
   return collect(manifest, html, base).files;
 }
 
+function sized(distDir: string, file: string): SizedFile {
+  const content = readFileSync(join(distDir, file));
+  return {
+    file,
+    bytes: content.length,
+    gzipBytes: gzipSync(content).length,
+  };
+}
+
 function formatKb(bytes: number): string {
   return `${(bytes / 1000).toFixed(1)} kB`;
 }
@@ -220,12 +228,7 @@ export function checkBundleBudget(
       });
       continue;
     }
-    const content = readFileSync(path);
-    files.push({
-      file: name,
-      bytes: content.length,
-      gzipBytes: gzipSync(content).length,
-    });
+    files.push(sized(distDir, name));
   }
   const totalGzipBytes = files.reduce((sum, f) => sum + f.gzipBytes, 0);
   if (totalGzipBytes > budget.maxBytes) {
@@ -272,14 +275,8 @@ export function budgetReport(result: BudgetResult): string {
 export function workerChunks(distDir: string): SizedFile[] {
   const files: SizedFile[] = [];
   for (const chunk of readWorkerManifest(distDir)) {
-    const path = join(distDir, chunk.file);
-    if (!existsSync(path)) continue;
-    const content = readFileSync(path);
-    files.push({
-      file: chunk.file,
-      bytes: content.length,
-      gzipBytes: gzipSync(content).length,
-    });
+    if (existsSync(join(distDir, chunk.file)))
+      files.push(sized(distDir, chunk.file));
   }
   return files;
 }

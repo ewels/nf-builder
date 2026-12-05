@@ -151,11 +151,17 @@ describe("trace analysis", () => {
         { ph: "I", name: "BeginFrame", pid: 1, tid: 5, ts: 5_000_000 },
       ],
     };
-    expect(framesOver(trace, 32)).toEqual({ frames: 7, over: 2, max: 40 });
+    expect(framesOver(trace, 32)).toEqual({
+      frames: 7,
+      over: 2,
+      max: 40,
+      fallback: false,
+    });
     expect(framesOver({ traceEvents: [draw(1)] }, 32)).toEqual({
       frames: 1,
       over: 0,
       max: 0,
+      fallback: false,
     });
     // no DrawFrame (the headless shell): compositor commits are the frames
     const commit = (ts: number) => ({
@@ -170,7 +176,7 @@ describe("trace analysis", () => {
         { traceEvents: [commit(0), commit(16000), commit(60000)] },
         32,
       ),
-    ).toEqual({ frames: 3, over: 1, max: 44 });
+    ).toEqual({ frames: 3, over: 1, max: 44, fallback: true });
     expect(() => framesOver({ traceEvents: [] }, 32)).toThrow(/DrawFrame/);
   });
 });

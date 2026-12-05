@@ -329,6 +329,10 @@ describe("CI workflows", () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
     // a missing branch fails with a message that says so
     expect(job).toContain("There is no registry-snapshot branch");
+    // only the QA-06 size gates: the check step may not fail the job, budget-report decides on the row
+    expect(job).toMatch(
+      /continue-on-error: true\n\s+run: pnpm check:registry /,
+    );
     // read-only: every checkout drops the token, and nothing in the job can write
     const checkouts =
       job.match(
@@ -343,7 +347,7 @@ describe("CI workflows", () => {
   it("F-702 ADR-0104: budget-report needs budget, bench and registry-budget, runs always, and runs budget:report", () => {
     const job = jobOf("budget-report");
     expect(job).toContain("needs: [budget, bench, registry-budget]");
-    expect(job).toMatch(/^ {4}if: always\(\)$/m);
+    expect(job).toContain("if: ${{ !cancelled() }}");
     const at = stepIndex(job);
     const order = [
       at(/uses: actions\/download-artifact@[0-9a-f]{40}/),

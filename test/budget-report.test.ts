@@ -1,6 +1,8 @@
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   budgetMarkdown,
@@ -107,5 +109,23 @@ describe("F-702 budget report", () => {
         .sort(),
     ).toEqual(["QA-01", "QA-02", "QA-03"]);
     expect(mergeMeasurements(join(dir, "none"))).toEqual([]);
+  });
+
+  it("F-702 QA-01 QA-03 QA-06: the CLI exits 1 on a gated breach and 0 when every gated budget is within", () => {
+    const script = fileURLToPath(
+      new URL("../scripts/budget-report.ts", import.meta.url),
+    );
+    const run = (rows: Measurement[]) => {
+      const dir = tmp();
+      writeMeasurements(rows, join(dir, "budget-all.json"));
+      return spawnSync("node", [script, dir], {
+        encoding: "utf8",
+        env: { ...process.env, GITHUB_STEP_SUMMARY: "", GITHUB_ACTIONS: "" },
+      }).status;
+    };
+    expect(run(all())).toBe(0);
+    expect(run(all({ "QA-03": 31000 }))).toBe(1);
+    // a gated budget with no row fails too
+    expect(run(all().filter((m) => m.id !== "QA-06"))).toBe(1);
   });
 });

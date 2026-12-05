@@ -83,24 +83,25 @@ export function scriptActivity(
   return activity;
 }
 
-export interface FrameStats {
+interface FrameStats {
   /** Frame events counted, summed over processes. */
   frames: number;
   /** Intervals between consecutive frame events (per process) longer than the limit. */
   over: number;
   /** The longest interval in ms; 0 with fewer than two frames. */
   max: number;
+  /** True when the trace had no `DrawFrame` events and the commit intervals were used (they over-state jank). */
+  fallback: boolean;
 }
 
-/** Chromium's headless shell, which CI runs, draws no `DrawFrame` events; each main-thread frame still ends in this commit. */
+/** Chromium's headless shell, which CI runs, draws no `DrawFrame` events; each main-thread frame still ends in this commit. The commit interval includes the input round trip, so with this fallback QA-05 over-states jank. */
 const COMMIT_EVENT = "BeginCommitCompositorFrame";
 
 /** QA-05 (F-702): the intervals between consecutive `DrawFrame` events of a process, as frame durations; those over `ms` are counted. A trace with no DrawFrame events (the headless shell) uses the compositor commit of each main-thread frame instead. Throws on a trace with neither (is the devtools.timeline category on?). */
 export function framesOver(trace: unknown, ms: number): FrameStats {
   const events = (trace as { traceEvents?: TraceEvent[] }).traceEvents ?? [];
-  const name = events.some((e) => e.name === "DrawFrame")
-    ? "DrawFrame"
-    : COMMIT_EVENT;
+  const fallback = !events.some((e) => e.name === "DrawFrame");
+  const name = fallback ? COMMIT_EVENT : "DrawFrame";
   const byProcess = new Map<number, number[]>();
   for (const e of events) {
     if (e.name !== name || e.ts === undefined) continue;
@@ -125,5 +126,5 @@ export function framesOver(trace: unknown, ms: number): FrameStats {
       if (interval > ms) over += 1;
     }
   }
-  return { frames, over, max };
+  return { frames, over, max, fallback };
 }

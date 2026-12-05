@@ -30,7 +30,7 @@ export interface Measurement {
   detail?: string;
 }
 
-export const BUDGET_IDS: readonly BudgetId[] = [
+const BUDGET_IDS: readonly BudgetId[] = [
   "QA-01",
   "QA-02",
   "QA-03",
@@ -56,14 +56,11 @@ function budgetFiles(dir: string): string[] {
   return found.sort();
 }
 
-/** Every row in the `budget-*.json` files under `dir` (a file holds one row or an array of rows). */
+/** Every row in the `budget-*.json` files under `dir` (each file holds an array of rows). */
 export function mergeMeasurements(dir: string): Measurement[] {
   const rows: Measurement[] = [];
   for (const file of budgetFiles(dir)) {
-    const data = JSON.parse(readFileSync(file, "utf8")) as
-      | Measurement
-      | Measurement[];
-    rows.push(...(Array.isArray(data) ? data : [data]));
+    rows.push(...(JSON.parse(readFileSync(file, "utf8")) as Measurement[]));
   }
   return rows;
 }
@@ -85,8 +82,9 @@ export function budgetMarkdown(ms: Measurement[]): string {
   for (const id of BUDGET_IDS) {
     const rows = ms.filter((m) => m.id === id);
     if (rows.length === 0) {
+      const gated = GATED_IDS.includes(id);
       lines.push(
-        `| ${id} | | not measured | | ${GATED_IDS.includes(id) ? "gated" : "reported"} | ${GATED_IDS.includes(id) ? "missing" : "n/a"} |`,
+        `| ${id} | | not measured | | ${gated ? "gated" : "reported"} | ${gated ? "missing" : "n/a"} |`,
       );
       continue;
     }

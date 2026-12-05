@@ -25,10 +25,10 @@ const pluginPath = (id: string, version: string): string =>
   `registry/plugins/${id}/${version}.json`;
 
 /** The QA-06 row for the budget report (ADR 0104): gated, the index's gzip size against its limit. */
-export function registryMeasurement(
-  result: { indexGzipBytes: number },
-  budget: Budget = readBudget("QA-06"),
-): Measurement {
+export function registryMeasurement(result: {
+  indexGzipBytes: number;
+}): Measurement {
+  const budget = readBudget("QA-06");
   return {
     id: "QA-06",
     description: budget.description,

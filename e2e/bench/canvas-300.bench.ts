@@ -22,7 +22,7 @@ test("F-702 QA-05: pan and zoom on a 300-node canvas, frames over 32 ms from a t
   await page.goto("./");
   await openProject(page, generate300());
   await canvasReady(page);
-  const { width, height } = page.viewportSize() ?? { width: 1440, height: 900 };
+  const width = page.viewportSize()?.width ?? 1440;
   // the pane's top-right corner is clear of nodes after the fit-to-view and of the floating controls
   const corner = { x: width - 16, y: 96 };
   // one input per frame, so a gap between frames is the page being slow, not idle
@@ -54,7 +54,7 @@ test("F-702 QA-05: pan and zoom on a 300-node canvas, frames over 32 ms from a t
   expect(stats.frames).toBeGreaterThan(STEPS);
   const row = framesMeasurement(
     stats.over,
-    `${stats.frames} frames drawn, longest ${Math.round(stats.max)} ms, over ${limit} ms: ${stats.over}`,
+    `${stats.frames} frames drawn, longest ${Math.round(stats.max)} ms, over ${limit} ms: ${stats.over}${stats.fallback ? "; commit-interval fallback, includes input round-trip latency and over-states jank" : ""}`,
   );
   writeBudgetMeasurement(row);
   console.log(`QA-05: ${row.detail}`);

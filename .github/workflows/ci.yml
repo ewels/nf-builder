@@ -407,7 +407,11 @@ jobs:
           ref: registry-snapshot
           path: .cache/registry-snapshot
           persist-credentials: false
-      - run: pnpm check:registry .cache/registry-snapshot --measurement .cache/reports/budget-QA-06.json
+      # Only the QA-06 size gates (budget-report reads the row); other integrity problems in the published snapshot are
+      # the Registry snapshot workflow's, not a merge gate (ADR 0035, ADR 0104).
+      - name: Measure the QA-06 index size
+        continue-on-error: true
+        run: pnpm check:registry .cache/registry-snapshot --measurement .cache/reports/budget-QA-06.json
       - name: Upload the QA-06 measurement
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -422,7 +426,7 @@ jobs:
   budget-report:
     name: Performance budget report (QA-01 to QA-06)
     needs: [budget, bench, registry-budget]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

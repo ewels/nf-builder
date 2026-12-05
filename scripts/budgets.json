@@ -6,7 +6,7 @@
     "reason": "QA-01 as specified"
   },
   "QA-02": {
-    "description": "Time to interactive of the app page on the reference profile (page CPU throttled 4x), after canvasReady on a template project",
+    "description": "Time to interactive of the app page on the reference profile (page CPU throttled 4x), load, open and first canvas of the f205-canvas fixture, to the end of the last long task before a 1 s quiet window",
     "maxMs": 3000,
     "reason": "QA-02; reported, not gated (ADR 0030, ADR 0104)"
   },
@@ -21,7 +21,7 @@
     "reason": "QA-04; reported, not gated (ADR 0030)"
   },
   "QA-05": {
-    "description": "Canvas with 300 nodes: longest frame while panning and zooming, from a trace (the measurement counts frames over this)",
+    "description": "Canvas with 300 nodes: longest frame while panning and zooming, from a trace (the measurement counts frames over this; the commit-interval fallback over-states jank)",
     "maxMs": 32,
     "reason": "QA-05; reported, not gated (ADR 0030, ADR 0104)"
   },

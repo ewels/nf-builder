@@ -79,6 +79,7 @@ describe("bench report", () => {
     expect(() => median([])).toThrow();
     const r = result(1000, 5);
     r.open.coldRunsMs = [9000, 40000, 10000];
+    r.open.coldMs = 10000;
     const report = benchReport(r);
     expect(report.rows[0]).toMatchObject({ id: "QA-03", measured: 10000 });
     const qa3 = benchMeasurements(report).find((m) => m.id === "QA-03");
@@ -90,12 +91,14 @@ describe("bench report", () => {
       unit: "ms",
     });
     r.open.coldRunsMs = [26000, 26000, 40000];
+    r.open.coldMs = 26000;
     const warned = benchMeasurements(benchReport(r)).find(
       (m) => m.id === "QA-03",
     );
     expect(warned?.detail).toContain("warning");
     expect(warned?.within).toBe(true);
     r.open.coldRunsMs = [31000, 31000, 1000];
+    r.open.coldMs = 31000;
     expect(
       benchMeasurements(benchReport(r)).find((m) => m.id === "QA-03")?.within,
     ).toBe(false);
