@@ -60,7 +60,7 @@
   flex: 1;
 }
 
-.toast-action {
+.toast .toast-action {
   color: var(--accent);
 }
 

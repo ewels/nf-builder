@@ -53,6 +53,8 @@
 }
 
 .dialog-description {
+  flex-basis: 100%;
+  margin-left: 22px;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
 }

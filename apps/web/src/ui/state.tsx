@@ -29,13 +29,9 @@ export function EmptyState(props: {
 /** Something is loading: a live status with a spinner that assistive technology skips. */
 export function LoadingState(props: {
   readonly children: ReactNode;
-  readonly variant?: "view" | "chip";
 }): JSX.Element {
   return (
-    <div
-      className={`state state-loading state-${props.variant ?? "view"}`}
-      role="status"
-    >
+    <div className="state state-loading" role="status">
       <span className="spinner" aria-hidden="true" />
       <span>{props.children}</span>
     </div>

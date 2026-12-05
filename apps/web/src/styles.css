@@ -602,11 +602,6 @@ html.is-resizing body * {
   overflow-y: auto;
 }
 
-.dialog-description {
-  flex-basis: 100%;
-  margin-left: 22px;
-}
-
 .dialog-projects {
   margin-top: var(--space-3);
 }

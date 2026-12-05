@@ -316,7 +316,8 @@
 /* Layout notices (F-207): over the canvas, below its controls, and empty when there is nothing to say */
 .canvas-notices {
   position: absolute;
-  top: var(--space-2);
+  /* below the floating path and plugin cards, which the fit also leaves free (F-709, UX-26) */
+  top: 88px;
   left: 50%;
   transform: translateX(-50%);
   z-index: var(--z-canvas-ui);

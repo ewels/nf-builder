@@ -124,6 +124,10 @@
   color: var(--accent);
 }
 
+.edit-popup .popup-add:disabled {
+  color: var(--text-disabled);
+}
+
 .popup-migrate {
   margin-right: auto;
 }

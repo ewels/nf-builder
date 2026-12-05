@@ -1,6 +1,12 @@
 // F-709 end-to-end checks of the forms and overlays redesign (ADR 0098, ADR 0102). Values come from tokens.
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import {
+  type Browser,
+  expect,
+  type Page,
+  type TestInfo,
+  test,
+} from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { VISUAL_TAG } from "./browsers.ts";
 import {
@@ -27,6 +33,7 @@ import {
 import { readProject } from "./engine.ts";
 import { expandPath, showFiles, treeRow } from "./files.ts";
 import { openStoredFixture } from "./history.ts";
+import { SIDECAR } from "./layout.ts";
 import { openF605, openPathInUi, preview } from "./markdown.ts";
 import {
   CONFIGURE_START,
@@ -40,6 +47,19 @@ import { statusCount } from "./problems.ts";
 import { createProjectInUi, switcher } from "./projects.ts";
 import { openNewProjectDialog } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
+
+/** A page in its own browser context, so no project from an earlier step is open. */
+async function freshPage(
+  browser: Browser,
+  testInfo: TestInfo,
+  scheme: Scheme,
+): Promise<Page> {
+  const context = await browser.newContext({
+    baseURL: testInfo.project.use.baseURL,
+    colorScheme: scheme,
+  });
+  return context.newPage();
+}
 
 async function openThemed(page: Page, scheme: Scheme): Promise<void> {
   await page.emulateMedia({ colorScheme: scheme });
@@ -57,13 +77,25 @@ const layer = (page: Page, name: string): Promise<string> =>
     name,
   );
 
-const raiseToast = (page: Page, text: string): Promise<string> =>
+const raiseToast = (
+  page: Page,
+  text: string,
+  action?: string,
+): Promise<string> =>
   page.evaluate(
-    (t) =>
+    ([t, a]) =>
       (
-        window as unknown as { nfBuilderToast: (x: { text: string }) => string }
-      ).nfBuilderToast({ text: t }),
-    text,
+        window as unknown as {
+          nfBuilderToast: (x: {
+            text: string;
+            action?: { label: string; run: () => void };
+          }) => string;
+        }
+      ).nfBuilderToast({
+        text: t as string,
+        action: a ? { label: a, run: () => undefined } : undefined,
+      }),
+    [text, action],
   );
 
 test("F-709 step 2 ADR-0098: the page defines no --color-* alias", async ({
@@ -144,6 +176,17 @@ for (const scheme of SCHEMES) {
       await layer(page, "--z-toast"),
     );
     await toast.getByRole("button", { name: "Dismiss" }).click();
+
+    // the action reads the accent colour
+    await raiseToast(page, "With an action", "Open");
+    const action = page
+      .locator("[data-toast]")
+      .filter({ hasText: "With an action" })
+      .getByRole("button", { name: "Open" });
+    await expect(action).toHaveCSS(
+      "color",
+      await tokenColour(page, "--accent"),
+    );
   });
 
   test(`F-709 step 3 UX-05 QA-10: a toast raised over an open dialog is above it, and the dialog takes the highest shadow in ${scheme}`, async ({
@@ -331,13 +374,7 @@ for (const scheme of SCHEMES) {
   }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     // each form gets a fresh browser context, so no project from the one before is open
-    const fresh = async (): Promise<Page> => {
-      const context = await browser.newContext({
-        baseURL: testInfo.project.use.baseURL,
-        colorScheme: scheme,
-      });
-      return context.newPage();
-    };
+    const fresh = () => freshPage(browser, testInfo, scheme);
     let page = await fresh();
 
     // params schema, then the samplesheet schema of the template
@@ -436,12 +473,7 @@ for (const scheme of SCHEMES) {
     await expect(page.locator(".code-pane-header")).toHaveCSS("height", "34px");
 
     // Markdown preview: links read the accent; the page outside the editor has no contrast violation
-    page = await (
-      await browser.newContext({
-        baseURL: testInfo.project.use.baseURL,
-        colorScheme: scheme,
-      })
-    ).newPage();
+    page = await freshPage(browser, testInfo, scheme);
     await page.goto("./");
     await openF605(page);
     await page.getByRole("tab").first().waitFor();
@@ -472,13 +504,7 @@ for (const scheme of SCHEMES) {
     browser,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
-    const fresh = async (): Promise<Page> =>
-      (
-        await browser.newContext({
-          baseURL: testInfo.project.use.baseURL,
-          colorScheme: scheme,
-        })
-      ).newPage();
+    const fresh = () => freshPage(browser, testInfo, scheme);
     let page = await fresh();
     await page.goto("./");
     await expect(switcher(page)).toBeEnabled();
@@ -603,6 +629,21 @@ for (const scheme of SCHEMES) {
     );
     expect(await contrastViolations(page, ".state-empty")).toEqual([]);
   });
+
+  test(`F-709 step 1 QA-10: a project with no workflow shows the No workflow open empty state in ${scheme}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("./");
+    await openProject(page, [{ path: "README.md", text: "# Docs\n" }]);
+    const empty = page.locator(".canvas-area .state-empty");
+    await expect(empty).toBeVisible();
+    await expect(empty.locator(".state-title")).toHaveText("No workflow open");
+    expect(await contrastViolations(page, ".canvas-area .state-empty")).toEqual(
+      [],
+    );
+  });
 }
 
 const PLUGIN_CONFIG = "plugins {\n    id 'nf-schema@3.1.0'\n}\n";
@@ -640,6 +681,8 @@ test("F-709 UX-26 QA-10: after Fit view the floating overlays cover no node; not
   await openProject(page, [
     ...readProject(join(REPO_ROOT, "tools/oracle/cases/f205-canvas")),
     { path: "nextflow.config", text: PLUGIN_CONFIG },
+    // an unreadable layout file puts a notice on the canvas
+    { path: SIDECAR, text: "{ not json" },
   ]);
   await canvasReady(page);
   await layoutSettled(page);
@@ -655,6 +698,7 @@ test("F-709 UX-26 QA-10: after Fit view the floating overlays cover no node; not
   expect(
     await overlapping(page, ".react-flow__node", ".react-flow__controls"),
   ).toEqual([]);
+  await expect(page.locator(".canvas-notices p").first()).toBeVisible();
   // narrow: 1024 px wide
   await page.setViewportSize({ width: 1024, height: 720 });
   await layoutSettled(page);
@@ -676,14 +720,7 @@ test(
   async ({ browser }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     for (const scheme of SCHEMES) {
-      const fresh = async (): Promise<Page> =>
-        (
-          await browser.newContext({
-            baseURL: testInfo.project.use.baseURL,
-            colorScheme: scheme,
-            viewport: { width: 1280, height: 720 },
-          })
-        ).newPage();
+      const fresh = () => freshPage(browser, testInfo, scheme);
 
       let page = await fresh();
       await page.goto("./");

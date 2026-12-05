@@ -115,7 +115,6 @@ const READ_ONLY_ARIA_LABELS = {
   "node.a11yDescription.keyboardDisabled": NODE_DESCRIPTION_READ_ONLY,
 } as const;
 
-const FIT = FIT_OPTIONS;
 /** A toggled chain's nodes are measured again; if that never shows as a new initialisation, the skip lapses after this (F-308). */
 const SKIP_FIT_FALLBACK_MS = 2000;
 function ControlIcon({ d }: { readonly d: string }): JSX.Element {
@@ -612,7 +611,7 @@ function CanvasInner({
   const userSet = useRef(viewport?.user === true);
   const fit = () => {
     userSet.current = false;
-    return fitView(FIT);
+    return fitView(FIT_OPTIONS);
   };
   const [ready, setReady] = useState(false);
   // React Flow reads this prop on every render and drops its queued fit when it changes, which would leave the
@@ -656,7 +655,7 @@ function CanvasInner({
     });
   }, [ready, focus, getNode, getZoom, setCenter]);
   const host = useRef<HTMLDivElement>(null);
-  useRefitOnResize(host, FIT, userSet);
+  useRefitOnResize(host, FIT_OPTIONS, userSet);
   // where the pointer is over the canvas, so a paste key lands the nodes there (F-310)
   const pointer = useRef<{ x: number; y: number } | null>(null);
   // the palette reaches the viewport through this bridge (F-301)
@@ -856,7 +855,7 @@ function CanvasInner({
             edgeTypes={EDGE_TYPES}
             forceColorMode={colorMode}
             fitView={fitOnMount}
-            fitViewOptions={FIT}
+            fitViewOptions={FIT_OPTIONS}
             defaultViewport={viewport}
             onMoveStart={(event) => {
               if (event !== null) userSet.current = true;
