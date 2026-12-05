@@ -44,6 +44,8 @@ interface OptionRowsProps<V extends string> {
   readonly onActivate?: (index: number) => void;
   readonly onHover?: (index: number) => void;
   readonly renderLabel?: (option: SelectOption<V>) => ReactNode;
+  /** A check mark on the selected row; a combobox's active row isn't a chosen one. Default true. */
+  readonly showCheck?: boolean;
 }
 
 export function OptionRows<V extends string>({
@@ -55,6 +57,7 @@ export function OptionRows<V extends string>({
   onActivate,
   onHover,
   renderLabel,
+  showCheck = true,
 }: OptionRowsProps<V>): JSX.Element {
   const rows: ReactNode[] = [];
   let lastGroup: string | undefined;
@@ -93,7 +96,9 @@ export function OptionRows<V extends string>({
           if (!o.disabled && i !== activeIndex) onHover?.(i);
         }}
       >
-        <span className="check">{selected ? <CheckIcon /> : null}</span>
+        {showCheck ? (
+          <span className="check">{selected ? <CheckIcon /> : null}</span>
+        ) : null}
         <span className="option-label">
           {renderLabel ? renderLabel(o) : o.label}
         </span>

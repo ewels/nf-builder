@@ -184,25 +184,10 @@
   color: var(--color-muted);
 }
 
-.directive-picker [role="listbox"] {
-  max-height: 11rem;
-  margin: var(--space-1) 0 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-}
-
-.directive-picker [role="option"] {
+.directive-picker .option-label {
   display: flex;
   gap: var(--space-2);
-  padding: 2px var(--space-2);
-  cursor: pointer;
-}
-
-.directive-picker [role="option"][aria-selected="true"] {
-  background: var(--selection-subtle);
+  min-width: 0;
 }
 
 .directive-name {
