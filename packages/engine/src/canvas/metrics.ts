@@ -18,6 +18,9 @@ export const CANVAS_METRICS = {
   pillToggleWidth: 24,
   /** The uppercase "TAKE" or "EMIT" prefix and its gap. */
   pillPrefixWidth: 40,
+  /** One character of a pill's kind word, and the gap after it; a longer word than "take" widens the prefix. */
+  kindCharWidth: 7,
+  kindGap: 6,
   columnGap: 64,
   rowGap: 24,
 } as const;

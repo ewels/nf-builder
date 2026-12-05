@@ -17,11 +17,11 @@ import {
 } from "./flow-elements";
 
 /** The palette's glyph where there is one; else a cube for modules, arrows for take and emit, braces for code, a warning triangle. */
-const APPEARANCE_GLYPHS: Record<CanvasAppearance, Glyph> = {
+export const APPEARANCE_GLYPHS: Record<CanvasAppearance, Glyph> = {
   process: PALETTE_GLYPHS.process,
   agent: PALETTE_GLYPHS.agent,
   module: {
-    tone: "green",
+    kind: "process",
     path: "M8 2.5l5 2.5v6l-5 2.5L3 11V5zM3 5l5 2.5L13 5M8 7.5v6",
   },
   workflow: PALETTE_GLYPHS.workflow,
@@ -29,10 +29,10 @@ const APPEARANCE_GLYPHS: Record<CanvasAppearance, Glyph> = {
   factory: PALETTE_GLYPHS.factory,
   params: PALETTE_GLYPHS.params,
   output: PALETTE_GLYPHS.output,
-  take: { tone: "grey", path: "M2 8h8M7 5l3 3-3 3M13 3v10" },
-  emit: { tone: "grey", path: "M3 3v10M6 8h8M11 5l3 3-3 3" },
-  code: { tone: "grey", path: "M6 4 3 8l3 4M10 4l3 4-3 4" },
-  unparsed: { tone: "red", path: "M8 2.5 14 13H2zM8 6.5v3M8 11.2v.1" },
+  take: { kind: "code", path: "M2 8h8M7 5l3 3-3 3M13 3v10" },
+  emit: { kind: "code", path: "M3 3v10M6 8h8M11 5l3 3-3 3" },
+  code: { kind: "code", path: "M6 4 3 8l3 4M10 4l3 4-3 4" },
+  unparsed: { kind: "code", path: "M8 2.5 14 13H2zM8 6.5v3M8 11.2v.1" },
 };
 
 type NodeData = CanvasFlowNode["data"];
@@ -144,6 +144,7 @@ function Handles({ data }: { data: NodeData }): JSX.Element {
           type="source"
           position={Position.Right}
           isConnectableEnd={false}
+          className={`is-${p.dataflow}`}
           style={{ top: portY(view, i, p.row) }}
         />
       ))}
@@ -168,7 +169,7 @@ function InputHandle({
       type="target"
       position={Position.Left}
       isConnectableStart={false}
-      className={status === null ? undefined : TARGET_CLASSES[status]}
+      className={`is-${p.dataflow}${status === null ? "" : ` ${TARGET_CLASSES[status]}`}`}
       style={{ top: portY(view, index, p.row) }}
     />
   );
@@ -177,7 +178,7 @@ function InputHandle({
 /** The outer box's classes and the size `canvasView` computed. A card none of whose inputs can take the dragged connection dims. */
 function frame({ view, portLabels }: NodeData, dimmed: boolean) {
   return {
-    className: `canvas-node is-${view.appearance} is-${view.shape}${portLabels ? "" : " is-compact"}${dimmed ? " is-dimmed" : ""}`,
+    className: `canvas-node kind-${APPEARANCE_GLYPHS[view.appearance].kind} is-${view.appearance} is-${view.shape}${portLabels ? "" : " is-compact"}${dimmed ? " is-dimmed" : ""}`,
     style: {
       width: view.width,
       height: view.height,
@@ -272,21 +273,22 @@ export function CardNode({
         className="canvas-node-header"
         style={{ height: CANVAS_METRICS.headerHeight }}
       >
-        <NodeGlyph appearance={view.appearance} />
-        <span className="canvas-node-text">
-          <span
-            className={`canvas-node-title${view.appearance === "code" ? " is-code" : ""}`}
-            title={view.title}
-          >
-            {view.title}
-          </span>
-          {view.subtitle === null ? null : (
-            <span className="canvas-node-subtitle" title={view.subtitle}>
-              {view.subtitle}
+        <div className="canvas-node-strip">
+          <NodeGlyph appearance={view.appearance} />
+          <span className="canvas-node-kind">{view.kindWord}</span>
+          {view.note === null ? null : (
+            <span className="canvas-node-subtitle" title={view.note}>
+              {view.note}
             </span>
           )}
+          <ChainToggle data={data} />
+        </div>
+        <span
+          className={`canvas-node-title${view.appearance === "code" ? " is-code" : ""}`}
+          title={view.title}
+        >
+          {view.title}
         </span>
-        <ChainToggle data={data} />
       </div>
       <StepRows data={data} />
       <PortRows data={data} />
@@ -296,16 +298,14 @@ export function CardNode({
   );
 }
 
-/** Chains, take and emit. Take and emit show their kind as a prefix; a chain has no subtitle. */
+/** Chains, take and emit: the kind word is a prefix of the name. */
 export function PillNode({ data }: NodeProps<CanvasFlowNode>): JSX.Element {
   const { view } = data;
   const dimmed = useDimmed(data);
   return (
     <div {...frame(data, dimmed)}>
       <NodeGlyph appearance={view.appearance} />
-      {view.subtitle === null ? null : (
-        <span className="canvas-pill-prefix">{view.subtitle}</span>
-      )}
+      <span className="canvas-pill-prefix">{view.kindWord}</span>
       <span className="canvas-node-title" title={view.title}>
         {view.title}
       </span>

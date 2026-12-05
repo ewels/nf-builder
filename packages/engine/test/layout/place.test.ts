@@ -28,7 +28,12 @@ function node(
   outputs: string[] = [],
   size = { width: 208, height: 80 },
 ): CanvasNodeView {
-  const port = (p: string) => ({ id: p, label: p, type: null });
+  const port = (p: string) => ({
+    id: p,
+    label: p,
+    type: null,
+    dataflow: "unknown" as const,
+  });
   return {
     id,
     kind,
@@ -36,6 +41,8 @@ function node(
     shape: "card",
     title: id,
     subtitle: null,
+    kindWord: "process",
+    note: null,
     badge: null,
     opens: false,
     inputs: inputs.map(port),

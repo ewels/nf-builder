@@ -15,9 +15,25 @@ export function ReadOnlyNoteView({
   return (
     <div className="read-only-note" role="status">
       {readOnly ? (
-        <p ref={noteRef} tabIndex={-1}>
-          {READ_ONLY_TEXT}
-        </p>
+        <>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM8 7.5V11M8 5v.1" />
+          </svg>
+          <p ref={noteRef} tabIndex={-1}>
+            {READ_ONLY_TEXT}
+          </p>
+        </>
       ) : null}
     </div>
   );

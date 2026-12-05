@@ -5,6 +5,7 @@ import {
   StorageWarning,
 } from "../project/project-status";
 import type { StorageUsage } from "../project/storage-health";
+import { NextflowMark } from "./nextflow-mark";
 import { ThemeControl } from "./theme-control";
 
 const APP_NAME = "nf-builder";
@@ -44,7 +45,13 @@ export function AppHeader({
 }: AppHeaderProps): JSX.Element {
   return (
     <header className="app-header">
-      <h1 className="app-name">{APP_NAME}</h1>
+      <div className="brand">
+        <NextflowMark />
+        <h1 className="app-name">{APP_NAME}</h1>
+      </div>
+      {readOnly ? (
+        <span className="badge badge-info read-only-badge">Read-only</span>
+      ) : null}
       {projectControls}
       <p
         className={saveFailed === null ? "save-state" : "save-state is-failed"}
@@ -62,17 +69,21 @@ export function AppHeader({
         <div className="header-actions">
           <button
             type="button"
-            className="header-button"
+            className="btn btn-secondary btn-sm"
             onClick={onNewProject}
           >
             New project…
           </button>
-          <button type="button" className="header-button" onClick={onImport}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onImport}
+          >
             Import
           </button>
           <button
             type="button"
-            className="header-button"
+            className="btn btn-secondary btn-sm"
             disabled={!canExport}
             onClick={onExport}
           >

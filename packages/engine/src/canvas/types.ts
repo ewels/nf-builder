@@ -23,6 +23,8 @@ export interface CanvasPortView {
   readonly label: string;
   /** The formatted type; null when nothing is known. */
   readonly type: string | null;
+  /** The dataflow of the port's type, which gives its handle its shape; "unknown" when nothing is known (QA-12). */
+  readonly dataflow: EdgeDataflow;
   /** On an expanded chain: the row (the step) the port sits on, counted from the first (F-308). */
   readonly row?: number;
 }
@@ -41,6 +43,10 @@ export interface CanvasNodeView {
   readonly shape: "card" | "pill";
   readonly title: string;
   readonly subtitle: string | null;
+  /** The word the header strip shows beside the kind icon: process, module, operator, call, take ... (UX-21). */
+  readonly kindWord: string;
+  /** What follows the kind word in the strip: the registry name or the reason a call is not drawn as modelled. */
+  readonly note: string | null;
   readonly badge: "typed" | null;
   /** A call of a resolved workflow or pipeline: double-click opens its canvas tab (F-307, UX-50). */
   readonly opens: boolean;

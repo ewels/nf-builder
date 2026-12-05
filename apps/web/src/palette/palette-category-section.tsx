@@ -25,6 +25,9 @@ export function PaletteCategorySection({
 }): JSX.Element {
   const id = `palette-category-${category.id}`;
   const open = searching || expanded;
+  const count =
+    category.items.length +
+    category.groups.reduce((n, g) => n + g.items.length, 0);
   return (
     <div className="palette-category">
       <h3 className="palette-category-heading">
@@ -32,6 +35,7 @@ export function PaletteCategorySection({
           type="button"
           id={`${id}-button`}
           className="palette-category-button"
+          data-count={count}
           aria-expanded={open}
           aria-controls={id}
           aria-disabled={searching ? "true" : undefined}

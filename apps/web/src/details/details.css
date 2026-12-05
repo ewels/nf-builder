@@ -4,16 +4,6 @@
   gap: var(--space-2);
 }
 
-.details-action {
-  font: inherit;
-  font-size: 12px;
-  padding: 0 var(--space-2);
-  color: var(--color-muted);
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-}
-
 .details-action:disabled {
   cursor: not-allowed;
 }
@@ -21,16 +11,31 @@
 .details-name {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
 }
 
-.details-kind,
+/* the kind as a badge under the name */
+.details-kind {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin: var(--space-1) 0 0;
+  padding: 0 6px;
+  border-radius: var(--radius-1);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--text-muted);
+  background: var(--surface-sunken);
+}
+
 .details-note,
 .details-none {
   margin: var(--space-1) 0 0;
-  font-size: 12px;
-  color: var(--color-muted);
+  font-size: var(--text-sm);
+  color: var(--text-subtle);
 }
 
 .details-section {
@@ -39,11 +44,12 @@
 
 .details-section h4 {
   margin: 0 0 var(--space-1);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
-  color: var(--color-muted);
+  color: var(--text-subtle);
 }
 
 .details-file,
@@ -67,12 +73,19 @@
 }
 
 .details-list > li {
-  padding: 2px 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+}
+
+.details-list > li + li {
+  margin-top: var(--space-1);
 }
 
 .details-connections {
   padding-left: var(--space-3);
-  color: var(--color-muted);
+  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 
@@ -83,15 +96,15 @@
 
 .details-port-description {
   margin: 0;
-  color: var(--color-muted);
-  font-size: 12px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 
 .details-type,
 .details-value {
   font-family: var(--font-mono);
-  color: var(--color-muted);
+  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 
@@ -99,13 +112,14 @@
   margin: 0;
   padding: var(--space-2);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1.4;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  background: var(--color-surface-muted);
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
+  color: var(--text);
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
 }
 
 .details-problem-severity {
@@ -113,29 +127,29 @@
 }
 
 .details-problem.is-error .details-problem-severity {
-  color: var(--color-error);
+  color: var(--danger-text);
 }
 .details-problem.is-warning .details-problem-severity {
-  color: var(--color-warning);
+  color: var(--warning-text);
 }
 .details-problem.is-suggestion .details-problem-severity {
-  color: var(--color-suggestion);
+  color: var(--info-text);
 }
 
 .details-show-problems {
   margin-top: 6px;
   padding: 2px 8px;
   font: inherit;
-  color: var(--color-accent);
+  color: var(--accent);
   background: none;
   border: 1px solid currentColor;
-  border-radius: 4px;
+  border-radius: var(--radius-1);
   cursor: pointer;
 }
 
 .details-show-problems:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .details-outline-row {
@@ -170,8 +184,8 @@
 }
 
 .details-outline-row:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .details-actions {
@@ -203,8 +217,8 @@
 }
 
 .port-form-hint {
-  font-size: 12px;
-  color: var(--color-muted);
+  font-size: var(--text-sm);
+  color: var(--text-subtle);
 }
 
 .port-form-actions {
@@ -214,8 +228,8 @@
 
 .port-form [role="alert"] {
   margin: 0;
-  font-size: 12px;
-  color: var(--color-error);
+  font-size: var(--text-sm);
+  color: var(--danger-text);
 }
 
 .metro-map-image {

@@ -72,7 +72,7 @@ export function FileTree({
             row.kind === "folder" ? row.expanded === true : undefined
           }
           tabIndex={row.path === stop ? 0 : -1}
-          style={{ paddingInlineStart: `${(row.level - 1) * 14 + 4}px` }}
+          style={{ paddingInlineStart: `${(row.level - 1) * 16 + 4}px` }}
           onFocus={(event) => {
             if (event.target === event.currentTarget) onSelect(row.path);
           }}

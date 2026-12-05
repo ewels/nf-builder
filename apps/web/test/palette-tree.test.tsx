@@ -90,6 +90,16 @@ describe("palette tree", () => {
     expect(html).toMatch(/agent<\/span><span[^>]*badge-preview[^>]*>preview/);
   });
 
+  it("F-708 UX-12: each category button ends in its item count, hidden from assistive technology", () => {
+    const html = render(["processes"]);
+    expect(html).toMatch(
+      /palette-category-button[^>]*data-count="2"[^>]*>[\s\S]*?Processes<\/button>/,
+    );
+    expect(html).toMatch(
+      /palette-category-button[^>]*data-count="2"[^>]*>[\s\S]*?Operators<\/button>/,
+    );
+  });
+
   it("F-204 UX-11: while searching, every category shown is open and its button is aria-disabled", () => {
     const html = render([], true);
     expect(html).not.toMatch(/ hidden=/);

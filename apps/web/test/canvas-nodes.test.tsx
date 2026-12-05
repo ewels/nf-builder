@@ -38,13 +38,17 @@ const view: CanvasNodeView = {
   shape: "card",
   title: "B",
   subtitle: "process",
+  kindWord: "process",
+  note: null,
   badge: null,
   opens: false,
   inputs: [
-    { id: "x", label: "x", type: "Path" },
-    { id: "y", label: "y", type: "Path" },
+    { id: "x", label: "x", type: "Path", dataflow: "channel" as const },
+    { id: "y", label: "y", type: "Path", dataflow: "channel" as const },
   ],
-  outputs: [{ id: "out", label: "out", type: "Path" }],
+  outputs: [
+    { id: "out", label: "out", type: "Path", dataflow: "channel" as const },
+  ],
   ariaLabel: "B",
   x: 0,
   y: 0,
@@ -158,10 +162,16 @@ describe("F-308 chain nodes", () => {
     shape: "pill",
     title: "map → filter",
     subtitle: null,
+    kindWord: "operator",
+    note: null,
     badge: null,
     opens: false,
-    inputs: [{ id: "in", label: "in", type: null }],
-    outputs: [{ id: "out", label: "out", type: null }],
+    inputs: [
+      { id: "in", label: "in", type: null, dataflow: "unknown" as const },
+    ],
+    outputs: [
+      { id: "out", label: "out", type: null, dataflow: "unknown" as const },
+    ],
     ariaLabel: "map → filter",
     x: 0,
     y: 0,
@@ -180,8 +190,24 @@ describe("F-308 chain nodes", () => {
     subtitle: "operator chain",
     height: 84,
     expanded: true,
-    inputs: [{ id: "in", label: "in", type: null, row: 0 }],
-    outputs: [{ id: "out", label: "out", type: null, row: 1 }],
+    inputs: [
+      {
+        id: "in",
+        label: "in",
+        type: null,
+        dataflow: "unknown" as const,
+        row: 0,
+      },
+    ],
+    outputs: [
+      {
+        id: "out",
+        label: "out",
+        type: null,
+        dataflow: "unknown" as const,
+        row: 1,
+      },
+    ],
   };
 
   function renderChain(
@@ -259,5 +285,134 @@ describe("F-308 chain nodes", () => {
     // header 44, rows 20: the first row's centre is 54, the second's 74
     expect(top(".react-flow__handle.target")).toBe("54px");
     expect(top(".react-flow__handle.source")).toBe("74px");
+  });
+});
+
+describe("F-708 node strip and handle shapes", () => {
+  function renderView(
+    node: CanvasNodeView,
+    Node: typeof CardNode | typeof PillNode = CardNode,
+  ): void {
+    act(() =>
+      root.render(
+        <ReactFlowProvider>
+          <Node
+            {...({
+              selected: false,
+              data: { view: node, portLabels: true },
+            } as unknown as Parameters<typeof Node>[0])}
+          />
+        </ReactFlowProvider>,
+      ),
+    );
+  }
+
+  it("F-708 UX-21 UX-22: the strip holds the glyph, the kind word and the note, and the name is its own element", () => {
+    renderView({ ...view, kindWord: "module", note: "nf-core/fastqc" });
+    const strip = host.querySelector(".canvas-node-strip");
+    expect(strip?.querySelector("[data-glyph] svg")).not.toBeNull();
+    expect(strip?.querySelector(".canvas-node-kind")?.textContent).toBe(
+      "module",
+    );
+    const note = strip?.querySelector(".canvas-node-subtitle");
+    expect(note?.textContent).toBe("nf-core/fastqc");
+    expect(note?.getAttribute("title")).toBe("nf-core/fastqc");
+    expect(host.querySelector(".canvas-node-title")?.textContent).toBe("B");
+    expect(strip?.contains(host.querySelector(".canvas-node-title"))).toBe(
+      false,
+    );
+  });
+
+  it("F-708 UX-21: a node without a note has no note element, and the card carries its kind class", () => {
+    renderView(view);
+    expect(host.querySelector(".canvas-node-subtitle")).toBeNull();
+    const card = host.querySelector(".canvas-node");
+    expect(card?.classList.contains("kind-process")).toBe(true);
+    expect(card?.classList.contains("is-process")).toBe(true);
+  });
+
+  it("F-708 UX-22: each appearance maps to its design kind class", () => {
+    const rows: [CanvasNodeView["appearance"], string][] = [
+      ["agent", "process"],
+      ["module", "process"],
+      ["workflow", "workflow"],
+      ["factory", "factory"],
+      ["params", "param"],
+      ["output", "output"],
+      ["code", "code"],
+      ["unparsed", "code"],
+    ];
+    for (const [appearance, kind] of rows) {
+      renderView({ ...view, appearance });
+      expect(
+        host.querySelector(".canvas-node")?.classList.contains(`kind-${kind}`),
+        appearance,
+      ).toBe(true);
+    }
+  });
+
+  it("F-708 UX-24 QA-12: a handle's class follows its port's dataflow, beside the connection target classes", () => {
+    renderView({
+      ...view,
+      inputs: [
+        { id: "x", label: "x", type: "Path", dataflow: "value" },
+        { id: "y", label: "y", type: null, dataflow: "plain" },
+      ],
+      outputs: [{ id: "out", label: "out", type: "Path", dataflow: "channel" }],
+    });
+    const inputs = [...host.querySelectorAll(".react-flow__handle.target")];
+    expect(inputs[0]?.classList.contains("is-value")).toBe(true);
+    expect(inputs[1]?.classList.contains("is-plain")).toBe(true);
+    expect(
+      host
+        .querySelector(".react-flow__handle.source")
+        ?.classList.contains("is-channel"),
+    ).toBe(true);
+    act(() =>
+      root.render(
+        <ReactFlowProvider>
+          <ConnectTargetsContext.Provider
+            value={new Map([[view.id, new Map([["x", "refused"]])]])}
+          >
+            <CardNode
+              {...({
+                selected: false,
+                data: {
+                  view: {
+                    ...view,
+                    inputs: [
+                      { id: "x", label: "x", type: null, dataflow: "value" },
+                    ],
+                  },
+                  portLabels: true,
+                },
+              } as unknown as Parameters<typeof CardNode>[0])}
+            />
+          </ConnectTargetsContext.Provider>
+        </ReactFlowProvider>,
+      ),
+    );
+    const handle = host.querySelector(".react-flow__handle.target");
+    expect(handle?.classList.contains("is-value")).toBe(true);
+    expect(handle?.classList.contains("is-target-refused")).toBe(true);
+  });
+
+  it("F-708 UX-21: a pill shows its kind word before its name", () => {
+    renderView(
+      {
+        ...view,
+        shape: "pill",
+        appearance: "take",
+        kindWord: "take",
+        title: "reads",
+        subtitle: "take",
+      },
+      PillNode,
+    );
+    expect(host.querySelector(".canvas-pill-prefix")?.textContent).toBe("take");
+    expect(host.querySelector(".canvas-node-title")?.textContent).toBe("reads");
+    expect(
+      host.querySelector(".canvas-node")?.classList.contains("kind-code"),
+    ).toBe(true);
   });
 });

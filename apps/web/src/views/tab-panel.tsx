@@ -130,11 +130,13 @@ export function TabPanel(): JSX.Element {
               />
             ) : (
               <div className="canvas-with-path" key="canvas">
-                <Breadcrumb
-                  tab={tab}
-                  onOpen={(c) => void openWorkflow(c.path, c.workflow)}
-                />
-                {tab.workflow === null ? <PluginStripHost /> : null}
+                <div className="canvas-overlay">
+                  <Breadcrumb
+                    tab={tab}
+                    onOpen={(c) => void openWorkflow(c.path, c.workflow)}
+                  />
+                  {tab.workflow === null ? <PluginStripHost /> : null}
+                </div>
                 <CanvasHost />
               </div>
             )

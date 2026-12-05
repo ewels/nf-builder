@@ -98,6 +98,10 @@
   --edge: #8a94a3;
   --edge-value: #b07a1a; /* value channel: dashed */
   --edge-invalid: #b42318;
+  --edge-unknown: #c3c9d2; /* type not known: solid, thin, quiet (ADR 0101) */
+
+  /* brand: the Nextflow mark in the header (ADR 0098) */
+  --brand: #0dc09d;
 
   /* elevation */
   --shadow-1: 0 1px 2px rgb(16 20 26 / 8%), 0 1px 1px rgb(16 20 26 / 4%);
@@ -187,6 +191,9 @@
   --edge: #6b7584;
   --edge-value: #d9a043;
   --edge-invalid: #ff8a7a;
+  --edge-unknown: #4a5361;
+
+  --brand: #0dc09d;
 
   --shadow-1: 0 1px 2px rgb(0 0 0 / 40%);
   --shadow-2: 0 2px 8px rgb(0 0 0 / 45%);
@@ -274,6 +281,9 @@
     --edge: #6b7584;
     --edge-value: #d9a043;
     --edge-invalid: #ff8a7a;
+    --edge-unknown: #4a5361;
+
+    --brand: #0dc09d;
 
     --shadow-1: 0 1px 2px rgb(0 0 0 / 40%);
     --shadow-2: 0 2px 8px rgb(0 0 0 / 45%);
@@ -373,27 +383,50 @@
   --color-suggestion: var(--info);
 }
 
-/* aliases for the current stylesheets (F-708 removes --tone-*, F-709 removes --color-header*) */
+/* aliases for the current stylesheets (F-709 removes --color-header*) */
 :root,
 .theme-light,
 .theme-dark {
   --color-header: var(--surface);
   --color-header-text: var(--text);
   --color-header-disabled: var(--text-muted);
-  --tone-green-fg: var(--kind-factory-fg);
-  --tone-green-bg: var(--kind-factory-bg);
-  --tone-blue-fg: var(--kind-process-fg);
-  --tone-blue-bg: var(--kind-process-bg);
-  --tone-amber-fg: var(--kind-param-fg);
-  --tone-amber-bg: var(--kind-param-bg);
-  --tone-purple-fg: var(--kind-workflow-fg);
-  --tone-purple-bg: var(--kind-workflow-bg);
-  --tone-pink-fg: var(--kind-output-fg);
-  --tone-pink-bg: var(--kind-output-bg);
-  --tone-grey-fg: var(--kind-operator-fg);
-  --tone-grey-bg: var(--kind-operator-bg);
-  --tone-red-fg: var(--danger-text);
-  --tone-red-bg: var(--danger-subtle);
+}
+
+/* node kind scopes (ADR 0101): a class sets the three colours its children read */
+.kind-process {
+  --kind-fg: var(--kind-process-fg);
+  --kind-bg: var(--kind-process-bg);
+  --kind-edge: var(--kind-process-edge);
+}
+.kind-workflow {
+  --kind-fg: var(--kind-workflow-fg);
+  --kind-bg: var(--kind-workflow-bg);
+  --kind-edge: var(--kind-workflow-edge);
+}
+.kind-param {
+  --kind-fg: var(--kind-param-fg);
+  --kind-bg: var(--kind-param-bg);
+  --kind-edge: var(--kind-param-edge);
+}
+.kind-factory {
+  --kind-fg: var(--kind-factory-fg);
+  --kind-bg: var(--kind-factory-bg);
+  --kind-edge: var(--kind-factory-edge);
+}
+.kind-operator {
+  --kind-fg: var(--kind-operator-fg);
+  --kind-bg: var(--kind-operator-bg);
+  --kind-edge: var(--kind-operator-edge);
+}
+.kind-output {
+  --kind-fg: var(--kind-output-fg);
+  --kind-bg: var(--kind-output-bg);
+  --kind-edge: var(--kind-output-edge);
+}
+.kind-code {
+  --kind-fg: var(--kind-code-fg);
+  --kind-bg: var(--kind-code-bg);
+  --kind-edge: var(--kind-code-edge);
 }
 
 @media (prefers-reduced-motion: reduce) {

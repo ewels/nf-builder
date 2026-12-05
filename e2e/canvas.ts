@@ -104,9 +104,16 @@ export async function canvasReady(page: Page): Promise<void> {
 export const node = (page: Page, id: string): Locator =>
   page.locator(`.react-flow__node[data-id="${id}"]`);
 
-/** Clicks the empty pane, clear of the controls, the minimap and the attribution (clears the selection). */
+/** Clicks the pane's top-right corner, clear of the floating breadcrumb and plugin strip (top left), the toolbar (bottom left) and the minimap (bottom right); clears the selection. */
 export async function clickEmptyCanvas(page: Page): Promise<void> {
-  await page.locator(".react-flow__pane").click({ position: { x: 8, y: 8 } });
+  await clickPaneCorner(page.locator(".react-flow__pane"));
+}
+
+/** Clicks a pane's top-right corner. */
+export async function clickPaneCorner(pane: Locator): Promise<void> {
+  const box = await pane.boundingBox();
+  if (box === null) throw new Error("the pane has no box");
+  await pane.click({ position: { x: box.width - 8, y: 8 } });
 }
 
 /** Clicks a node's title bar, which selects it. */

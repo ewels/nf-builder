@@ -179,6 +179,94 @@ describe("F-205 canvas view", () => {
     }
   });
 
+  it("F-708 UX-21 UX-22: each look carries a kind word and a note for the header strip", () => {
+    const chain = {
+      ...base("c", ".map", [port("in")], [port("out")]),
+      kind: "chain",
+      steps: [{ operator: "map", range, known: true }],
+    } as GraphNode;
+    const rows: [GraphNode, string, string | null][] = [
+      [call("a", { kind: "process" }), "process", null],
+      [call("a", { kind: "agent" }), "agent", null],
+      [call("a", { kind: "workflow" }), "workflow", null],
+      [call("a", { kind: "pipeline" }), "pipeline", null],
+      [call("a", { module: "nf-core/fastqc" }), "module", "nf-core/fastqc"],
+      [
+        call("a", { kind: "workflow", module: "nf-core/sub" }),
+        "workflow",
+        "nf-core/sub",
+      ],
+      [
+        call("a", { status: "unparsed", typed: null }),
+        "call",
+        "could not be parsed",
+      ],
+      [
+        call("a", { status: "unresolved", kind: null, typed: null }),
+        "call",
+        "not found",
+      ],
+      [chain, "operator", null],
+      [
+        {
+          ...base("f", "channel.of", [], [port("out")]),
+          kind: "factory",
+          namespace: "channel",
+          factory: "of",
+        } as GraphNode,
+        "factory",
+        null,
+      ],
+      [
+        { ...base("p", "params", [], [port("x")]), kind: "params" },
+        "params",
+        null,
+      ],
+      [
+        { ...base("o", "output", [port("x")], []), kind: "output" },
+        "output",
+        null,
+      ],
+      [
+        {
+          ...base("t", "reads", [], [port("out")]),
+          kind: "take",
+          name: "reads",
+        },
+        "take",
+        null,
+      ],
+      [
+        { ...base("e", "bam", [port("in")], []), kind: "emit", name: "bam" },
+        "emit",
+        null,
+      ],
+      [{ ...base("k", "x", [], []), kind: "code", text: "x" }, "code", null],
+    ];
+    for (const [node, kindWord, note] of rows) {
+      const v = one(node);
+      expect([v.kindWord, v.note], `${node.kind} ${kindWord}`).toEqual([
+        kindWord,
+        note,
+      ]);
+    }
+  });
+
+  it("F-708 UX-24 QA-12: a port carries its dataflow, and a missing type is unknown", () => {
+    const v = one({
+      ...base(
+        "a",
+        "P",
+        [port("c", flow("channel")), port("n")],
+        [port("v", flow("value")), port("p", flow("plain"))],
+      ),
+      kind: "call",
+      callee: callee(),
+    } as GraphNode);
+    expect(v.inputs.map((p) => p.dataflow)).toEqual(["channel", "unknown"]);
+    expect(v.outputs.map((p) => p.dataflow)).toEqual(["value", "plain"]);
+  });
+
   it("F-307 UX-22 UX-50: opens is true for resolved workflow and pipeline calls only", () => {
     const rows: [Partial<Callee>, boolean][] = [
       [{ kind: "workflow" }, true],
@@ -258,7 +346,19 @@ describe("F-205 canvas view", () => {
         m.pillPadding +
         m.pillPrefixWidth,
     );
-    expect(chain.width).toBe(m.pillMinWidth);
+    // the chain pill carries its kind word "operator", wider than take and emit
+    expect(chain.width).toBe(
+      Math.max(
+        m.pillMinWidth,
+        "map".length * m.pillCharWidth +
+          m.pillPadding +
+          Math.max(
+            m.pillPrefixWidth,
+            "operator".length * m.kindCharWidth + m.kindGap,
+          ) +
+          m.pillToggleWidth,
+      ),
+    );
     const long = one({
       ...base("e", "x", [port("in")], []),
       kind: "emit",
@@ -435,7 +535,13 @@ describe("F-205 canvas view", () => {
         steps: [{ operator: "join", range, known: true }],
       });
       expect(join.width).toBe(
-        "join".length * m.pillCharWidth + m.pillPadding + m.pillToggleWidth,
+        "join".length * m.pillCharWidth +
+          m.pillPadding +
+          Math.max(
+            m.pillPrefixWidth,
+            "operator".length * m.kindCharWidth + m.kindGap,
+          ) +
+          m.pillToggleWidth,
       );
     });
 

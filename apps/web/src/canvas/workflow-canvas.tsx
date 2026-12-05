@@ -26,6 +26,7 @@ import {
   useNodesInitialized,
   useNodesState,
   useReactFlow,
+  useViewportStore,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
@@ -133,6 +134,18 @@ function ControlIcon({ d }: { readonly d: string }): JSX.Element {
     >
       <path d={d} />
     </svg>
+  );
+}
+/** The viewport's zoom as a percentage, between the zoom buttons of the toolbar (UX-21). */
+function ZoomLevel(): JSX.Element {
+  const percent = useViewportStore((state) =>
+    Math.round(state.transform[2] * 100),
+  );
+  return (
+    <span className="canvas-zoom-level">
+      <span className="visually-hidden">Zoom level </span>
+      {percent}%
+    </span>
   );
 }
 /** Held while clicking, these add a node to the selection; Shift also drags a marquee (F-310, UX-26). */
@@ -908,22 +921,15 @@ function CanvasInner({
             onEdgeMouseMove={showTooltip}
             onEdgeMouseLeave={() => setTooltip(null)}
           >
-            <Background />
+            <Background gap={16} />
             <Controls
               showZoom={false}
               showFitView={false}
               showInteractive={false}
+              orientation="horizontal"
+              position="bottom-left"
             >
-              <Tooltip text="Zoom in" side="right">
-                <ControlButton
-                  onClick={() => void zoomIn()}
-                  aria-label="Zoom in"
-                  className="react-flow__controls-zoomin"
-                >
-                  <ControlIcon d="M8 3v10M3 8h10" />
-                </ControlButton>
-              </Tooltip>
-              <Tooltip text="Zoom out" side="right">
+              <Tooltip text="Zoom out" side="top">
                 <ControlButton
                   onClick={() => void zoomOut()}
                   aria-label="Zoom out"
@@ -932,7 +938,18 @@ function CanvasInner({
                   <ControlIcon d="M3 8h10" />
                 </ControlButton>
               </Tooltip>
-              <Tooltip text="Fit view" side="right">
+              <ZoomLevel />
+              <Tooltip text="Zoom in" side="top">
+                <ControlButton
+                  onClick={() => void zoomIn()}
+                  aria-label="Zoom in"
+                  className="react-flow__controls-zoomin"
+                >
+                  <ControlIcon d="M8 3v10M3 8h10" />
+                </ControlButton>
+              </Tooltip>
+              <span className="canvas-toolbar-sep" aria-hidden="true" />
+              <Tooltip text="Fit view" side="top">
                 <ControlButton
                   onClick={() => void fit()}
                   aria-label="Fit view"
@@ -941,17 +958,8 @@ function CanvasInner({
                   <ControlIcon d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
                 </ControlButton>
               </Tooltip>
-              <Tooltip text="Port labels" side="right">
-                <ControlButton
-                  onClick={() => onPortLabelsChange(!portLabels)}
-                  aria-pressed={portLabels}
-                  aria-label="Port labels"
-                >
-                  <ControlIcon d="M2 4h3M7 4h7M2 8h3M7 8h7M2 12h3M7 12h7" />
-                </ControlButton>
-              </Tooltip>
               {readOnly ? null : (
-                <Tooltip text={autoLayoutLabel} side="right">
+                <Tooltip text={autoLayoutLabel} side="top">
                   <ControlButton
                     onClick={() => void runAutoLayout()}
                     aria-label={autoLayoutLabel}
@@ -960,6 +968,15 @@ function CanvasInner({
                   </ControlButton>
                 </Tooltip>
               )}
+              <Tooltip text="Port labels" side="top">
+                <ControlButton
+                  onClick={() => onPortLabelsChange(!portLabels)}
+                  aria-pressed={portLabels}
+                  aria-label="Port labels"
+                >
+                  <ControlIcon d="M2 4h3M7 4h7M2 8h3M7 8h7M2 12h3M7 12h7" />
+                </ControlButton>
+              </Tooltip>
             </Controls>
             {readOnly ? null : <MiniMap pannable zoomable />}
           </ReactFlow>

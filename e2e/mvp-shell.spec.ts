@@ -237,7 +237,7 @@ test("F-319 step 3 UX-03 QA-12: with an error in the project the status bar's pr
   });
   await expect(problems).toContainText("✕");
   const colour = await problems.evaluate((el) => getComputedStyle(el).color);
-  expect(colour).toBe(await tokenColour(page, "--color-error"));
+  expect(colour).toBe(await tokenColour(page, "--danger-text"));
 });
 
 test("F-319 step 2 UX-27: a node dragged in a tab doesn't make the tab refit when it is shown again", async ({
@@ -302,9 +302,13 @@ test("F-319 step 3 UX-26: right-click on the empty canvas offers Fit view, and t
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await blankProject(page, "pane-menu");
-  await page.locator(".react-flow__pane").click({
+  // the floating breadcrumb covers the pane's top-left corner, so the click goes to the top-right
+  const pane = page.locator(".react-flow__pane");
+  const box = await pane.boundingBox();
+  if (box === null) throw new Error("the pane has no box");
+  await pane.click({
     button: "right",
-    position: { x: 20, y: 20 },
+    position: { x: box.width - 20, y: 20 },
   });
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem", { name: /^Paste/ })).toHaveAttribute(

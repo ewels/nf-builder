@@ -93,7 +93,7 @@ export function RegistryDetailsView({
       onUpdate !== undefined ? (
         <button
           type="button"
-          className="details-action"
+          className="btn btn-secondary btn-sm details-action"
           data-action="update-registry-module"
           onClick={onUpdate}
         >
@@ -103,7 +103,7 @@ export function RegistryDetailsView({
       {readOnly || onLocalCopy === undefined ? null : (
         <button
           type="button"
-          className="details-action"
+          className="btn btn-secondary btn-sm details-action"
           data-action="make-local-copy"
           disabled={copyBlock !== null}
           title={

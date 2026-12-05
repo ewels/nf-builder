@@ -11,7 +11,7 @@
 }
 
 .view-divider {
-  background: var(--color-border);
+  background: var(--border);
 }
 
 .view-mode-toggle {
@@ -60,13 +60,19 @@
 
 .history-button {
   font: inherit;
-  font-size: 12px;
-  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
   color: var(--text-muted);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-1);
   cursor: pointer;
+}
+
+.history-button:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface-sunken);
 }
 
 .history-button:disabled {
@@ -75,8 +81,8 @@
 }
 
 .history-button:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .read-only-file-note {
@@ -86,18 +92,43 @@
   color: var(--color-text);
 }
 
+/* The path and the plugins float over the canvas as cards, top left (F-708, UX-21); the overlay lets clicks through. */
 .canvas-with-path {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
 }
 
+.canvas-overlay {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: var(--z-canvas-ui);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: calc(100% - var(--space-4));
+  pointer-events: none;
+}
+
+.breadcrumb,
+.plugin-strip {
+  pointer-events: auto;
+  max-width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  box-shadow: var(--shadow-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--text);
+}
+
 .breadcrumb {
-  font-size: 12px;
-  padding: var(--space-1) var(--space-4);
-  background: var(--color-surface-muted);
-  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-1) var(--space-2);
 }
 
 .breadcrumb ol {
@@ -117,15 +148,57 @@
 .breadcrumb button {
   font: inherit;
   padding: 0 var(--space-1);
-  color: var(--color-accent);
+  color: var(--accent);
   background: none;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-1);
   cursor: pointer;
   text-decoration: underline;
 }
 
+.breadcrumb button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .breadcrumb [aria-current="page"] {
   padding: 0 var(--space-1);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
+}
+
+.plugin-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+}
+
+.plugin-strip-title {
+  color: var(--text-muted);
+}
+
+.plugin-chip {
+  font: inherit;
+  cursor: pointer;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  padding: 0 var(--space-2);
+}
+
+.plugin-chip:hover {
+  background: var(--surface-sunken);
+}
+
+.plugin-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* the plugin just added: an outline, not an animation, so reduced motion needs nothing */
+.plugin-chip[data-new] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
 }
