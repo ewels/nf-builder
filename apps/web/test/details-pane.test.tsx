@@ -679,6 +679,27 @@ describe("F-307 UX-51 UX-04: take and emit forms", () => {
     expect(html(base)).not.toContain("Add take");
     expect(html({ ...base, typed: null }, add)).not.toContain("Add emit");
   });
+
+  it("F-710 step 5 QA-10: Open nextflow.config, Add take and Add emit carry the shared button classes", () => {
+    const out = html(base, add);
+    expect(out).toMatch(
+      /<button[^>]*class="btn btn-ghost btn-sm[^"]*"[^>]*>Add take</,
+    );
+    expect(out).toMatch(
+      /<button[^>]*class="btn btn-ghost btn-sm[^"]*"[^>]*>Add emit</,
+    );
+    const config = renderToStaticMarkup(
+      <WorkflowSummaryView
+        summary={{ ...base, entry: true }}
+        configPath="nextflow.config"
+        onOpenConfig={() => undefined}
+      />,
+    );
+    expect(config).toMatch(
+      /<button[^>]*class="btn btn-link"[^>]*>Open nextflow.config</,
+    );
+    expect(config).not.toContain("config-link");
+  });
 });
 
 describe("F-316 UX-32 UX-51 ADR-0056: Edit and Edit workflow…", () => {

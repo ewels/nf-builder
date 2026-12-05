@@ -43,26 +43,29 @@ export function AddMetroDialog({
       onClose={onClose}
     >
       <h2 id={titleId}>Add metro map</h2>
-      <p>
-        This adds assets/metro_map.mmd, drawn from the entry workflow with
-        nf-metro, sets manifest.diagram to docs/images/metro_map.svg (replacing
-        any value it has now) and adds a Metro map section to README.md. The map
-        is rendered to docs/images/metro_map.svg in your browser and kept up to
-        date as you edit, unless you edit the .mmd by hand.{" "}
-        <a
-          href="https://github.com/seqeralabs/nf-metro"
-          target="_blank"
-          rel="noreferrer"
-        >
-          About nf-metro
-        </a>
-        .
-      </p>
-      {plan !== null && !noEntry && !exists ? (
-        <p>{`The map has ${plan.stations} ${plan.stations === 1 ? "station" : "stations"}.`}</p>
-      ) : null}
-      {exists ? <p>assets/metro_map.mmd already exists.</p> : null}
-      {noEntry ? <p>The project has no entry workflow to draw.</p> : null}
+      <div className="dialog-body">
+        <p>
+          This adds assets/metro_map.mmd, drawn from the entry workflow with
+          nf-metro, sets manifest.diagram to docs/images/metro_map.svg
+          (replacing any value it has now) and adds a Metro map section to
+          README.md. The map is rendered to docs/images/metro_map.svg in your
+          browser and kept up to date as you edit, unless you edit the .mmd by
+          hand.{" "}
+          <a
+            href="https://github.com/seqeralabs/nf-metro"
+            target="_blank"
+            rel="noreferrer"
+          >
+            About nf-metro
+          </a>
+          .
+        </p>
+        {plan !== null && !noEntry && !exists ? (
+          <p>{`The map has ${plan.stations} ${plan.stations === 1 ? "station" : "stations"}.`}</p>
+        ) : null}
+        {exists ? <p>assets/metro_map.mmd already exists.</p> : null}
+        {noEntry ? <p>The project has no entry workflow to draw.</p> : null}
+      </div>
       {(modal.error ?? loadError) ? (
         <p className="dialog-error" role="alert">
           {modal.error ?? loadError}

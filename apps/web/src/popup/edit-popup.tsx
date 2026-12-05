@@ -106,93 +106,98 @@ function PopupDialog(): JSX.Element | null {
           void actions.applyPopup();
         }}
       >
-        <h2 id={titleId}>{formTitle(state.at, state.original.kind)}</h2>
-        <div
-          role="tablist"
-          aria-label="Edit sections"
-          className="popup-tabs"
-          onKeyDown={(event) => {
-            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-            event.preventDefault();
-            const next: Section =
-              state.section === "configure" ? "code" : "configure";
-            void actions.showSection(next);
-            document.getElementById(`${titleId}-${next}`)?.focus();
-          }}
-        >
-          <button
-            className="popup-tab"
-            type="button"
-            role="tab"
-            id={`${titleId}-configure`}
-            aria-selected={state.section === "configure"}
-            aria-controls={`${titleId}-configure-panel`}
-            aria-disabled={codeBlocked || undefined}
-            title={
-              codeBlocked
-                ? `Fix the code first: ${state.code.message ?? ""}`
-                : undefined
-            }
-            tabIndex={state.section === "configure" ? 0 : -1}
-            onClick={() => void actions.showSection("configure")}
+        <div className="dialog-head">
+          <h2 id={titleId}>{formTitle(state.at, state.original.kind)}</h2>
+          <div
+            role="tablist"
+            aria-label="Edit sections"
+            className="popup-tabs"
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+                return;
+              event.preventDefault();
+              const next: Section =
+                state.section === "configure" ? "code" : "configure";
+              void actions.showSection(next);
+              document.getElementById(`${titleId}-${next}`)?.focus();
+            }}
           >
-            Configure
-          </button>
-          <button
-            className="popup-tab"
-            type="button"
-            role="tab"
-            id={`${titleId}-code`}
-            aria-selected={state.section === "code"}
-            aria-controls={`${titleId}-code-panel`}
-            tabIndex={state.section === "code" ? 0 : -1}
-            onClick={() => void actions.showSection("code")}
-          >
-            Code
-          </button>
+            <button
+              className="popup-tab"
+              type="button"
+              role="tab"
+              id={`${titleId}-configure`}
+              aria-selected={state.section === "configure"}
+              aria-controls={`${titleId}-configure-panel`}
+              aria-disabled={codeBlocked || undefined}
+              title={
+                codeBlocked
+                  ? `Fix the code first: ${state.code.message ?? ""}`
+                  : undefined
+              }
+              tabIndex={state.section === "configure" ? 0 : -1}
+              onClick={() => void actions.showSection("configure")}
+            >
+              Configure
+            </button>
+            <button
+              className="popup-tab"
+              type="button"
+              role="tab"
+              id={`${titleId}-code`}
+              aria-selected={state.section === "code"}
+              aria-controls={`${titleId}-code-panel`}
+              tabIndex={state.section === "code" ? 0 : -1}
+              onClick={() => void actions.showSection("code")}
+            >
+              Code
+            </button>
+          </div>
         </div>
-        {state.at.kind === "declaration" &&
-        state.at.path.startsWith("modules/nf-core/") ? (
-          <p className="popup-note">{REGISTRY_NOTE}</p>
-        ) : null}
-        <div
-          role="tabpanel"
-          id={`${titleId}-configure-panel`}
-          aria-labelledby={`${titleId}-configure`}
-          className="popup-panel"
-          hidden={state.section !== "configure"}
-        >
-          <ConfigureForm
-            draft={state.draft}
-            choices={state.choices}
-            fields={state.fields}
-            disabled={applying}
-            onChange={(change) => actions.updateDraft(change)}
-          />
-        </div>
-        <div
-          role="tabpanel"
-          id={`${titleId}-code-panel`}
-          aria-labelledby={`${titleId}-code`}
-          className="popup-panel"
-          hidden={state.section !== "code"}
-        >
-          {codeSeen ? (
-            <CodeTab
-              path={pathOf(state.at)}
-              name={modelName(state.at, state.original.kind)}
-              text={state.code.text}
-              span={state.span}
-              check={state.code.check}
-              problems={state.code.problems}
-              message={state.code.message}
-              lints={state.code.lints}
-              showWhole={showWhole}
-              onToggleWhole={() => setShowWhole((on) => !on)}
-              onChange={(text) => actions.editCode(text)}
-              onFormat={() => void actions.formatCode()}
-            />
+        <div className="dialog-body">
+          {state.at.kind === "declaration" &&
+          state.at.path.startsWith("modules/nf-core/") ? (
+            <p className="popup-note">{REGISTRY_NOTE}</p>
           ) : null}
+          <div
+            role="tabpanel"
+            id={`${titleId}-configure-panel`}
+            aria-labelledby={`${titleId}-configure`}
+            className="popup-panel"
+            hidden={state.section !== "configure"}
+          >
+            <ConfigureForm
+              draft={state.draft}
+              choices={state.choices}
+              fields={state.fields}
+              disabled={applying}
+              onChange={(change) => actions.updateDraft(change)}
+            />
+          </div>
+          <div
+            role="tabpanel"
+            id={`${titleId}-code-panel`}
+            aria-labelledby={`${titleId}-code`}
+            className="popup-panel"
+            hidden={state.section !== "code"}
+          >
+            {codeSeen ? (
+              <CodeTab
+                path={pathOf(state.at)}
+                name={modelName(state.at, state.original.kind)}
+                text={state.code.text}
+                span={state.span}
+                check={state.code.check}
+                problems={state.code.problems}
+                message={state.code.message}
+                lints={state.code.lints}
+                showWhole={showWhole}
+                onToggleWhole={() => setShowWhole((on) => !on)}
+                onChange={(text) => actions.editCode(text)}
+                onFormat={() => void actions.formatCode()}
+              />
+            ) : null}
+          </div>
         </div>
         <p role="status" className="popup-message">
           {state.message}

@@ -57,30 +57,32 @@ export function RegenerateDialog({
       onClose={onClose}
     >
       <h2 id={titleId}>Regenerate metro map</h2>
-      <p>
-        assets/metro_map.mmd was edited by hand, so it no longer follows the
-        canvas. Regenerating replaces it with the map drawn from the entry
-        workflow, and your edits are lost (undo brings them back). Nothing
-        changes until you confirm.
-      </p>
-      <div className="metro-diff" data-testid="metro-diff">
-        {plan === null ? (
-          <p className="muted">
-            {loadError === null ? "Preparing the diff…" : ""}
-          </p>
-        ) : plan.generated !== null && plan.current !== null ? (
-          <LoadBoundary message="The diff couldn't load.">
-            <Suspense fallback={<p className="muted">Loading the diff…</p>}>
-              <TextDiff
-                name="metro_map.mmd"
-                language="plaintext"
-                original={plan.current}
-                modified={plan.generated}
-                label="assets/metro_map.mmd before and after regenerating"
-              />
-            </Suspense>
-          </LoadBoundary>
-        ) : null}
+      <div className="dialog-body">
+        <p>
+          assets/metro_map.mmd was edited by hand, so it no longer follows the
+          canvas. Regenerating replaces it with the map drawn from the entry
+          workflow, and your edits are lost (undo brings them back). Nothing
+          changes until you confirm.
+        </p>
+        <div className="metro-diff" data-testid="metro-diff">
+          {plan === null ? (
+            <p className="muted">
+              {loadError === null ? "Preparing the diff…" : ""}
+            </p>
+          ) : plan.generated !== null && plan.current !== null ? (
+            <LoadBoundary message="The diff couldn't load.">
+              <Suspense fallback={<p className="muted">Loading the diff…</p>}>
+                <TextDiff
+                  name="metro_map.mmd"
+                  language="plaintext"
+                  original={plan.current}
+                  modified={plan.generated}
+                  label="assets/metro_map.mmd before and after regenerating"
+                />
+              </Suspense>
+            </LoadBoundary>
+          ) : null}
+        </div>
       </div>
       {(modal.error ?? loadError) ? (
         <p className="dialog-error" role="alert">

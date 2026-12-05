@@ -49,93 +49,99 @@ export function AddFilesDialog({
       <h2 id={`${ids}-title`}>
         {zip ? `Add files from ${state.name}` : "Add files"}
       </h2>
-      <p>{target}</p>
-      <section className="import-summary" aria-label="What would be added">
-        <p>
-          {plural(preview.summary.files, "file", "files")},{" "}
-          {formatBytes(preview.summary.bytes)}
-        </p>
-        {stripped === null ? null : (
-          <>
-            <p className="muted">Removed the top-level folder {stripped}/.</p>
-            <label className="dialog-choice">
-              <input
-                type="checkbox"
-                checked={state.keepFolder}
-                onChange={(event) => view.setKeepFolder(event.target.checked)}
-              />
-              <span>Keep the folder {stripped}/</span>
-            </label>
-          </>
-        )}
-        <SkippedList groups={preview.summary.skipped} />
-        {replaces ? (
-          <details>
-            <summary>
-              Replaces{" "}
-              {plural(preview.replacedCount, "existing file", "existing files")}
-            </summary>
-            <ul className="import-paths">
-              {preview.replaced.map((path) => (
-                <li key={path}>{path}</li>
-              ))}
-              {preview.replacedCount > preview.replaced.length ? (
-                <li className="muted">
-                  and {preview.replacedCount - preview.replaced.length} more
-                </li>
-              ) : null}
-            </ul>
-          </details>
-        ) : null}
-        {preview.conflictCount > 0 ? (
-          <details>
-            <summary>Not added ({preview.conflictCount})</summary>
-            <ul className="import-paths">
-              {preview.conflicts.map((c) => (
-                <li key={c.path}>
-                  {c.path}: {conflictText(c)}
-                </li>
-              ))}
-              {preview.conflictCount > preview.conflicts.length ? (
-                <li className="muted">
-                  and {preview.conflictCount - preview.conflicts.length} more
-                </li>
-              ) : null}
-            </ul>
-          </details>
-        ) : null}
-        {zip ? (
-          <>
-            <label className="dialog-field" htmlFor={`${ids}-ignore`}>
-              Ignore list
-            </label>
-            <textarea
-              id={`${ids}-ignore`}
-              className="import-ignore"
-              rows={6}
-              spellCheck={false}
-              value={state.ignore}
-              aria-invalid={problems.length > 0}
-              aria-describedby={
-                problems.length > 0 ? `${ids}-problems` : undefined
-              }
-              onChange={(event) => view.setIgnore(event.target.value)}
-            />
-            {problems.length > 0 ? (
-              <ul className="dialog-error" id={`${ids}-problems`}>
-                {problems.map((problem) => (
-                  <li key={problem.line}>
-                    Line {problem.line}: {problem.message}
+      <div className="dialog-body">
+        <p>{target}</p>
+        <section className="import-summary" aria-label="What would be added">
+          <p>
+            {plural(preview.summary.files, "file", "files")},{" "}
+            {formatBytes(preview.summary.bytes)}
+          </p>
+          {stripped === null ? null : (
+            <>
+              <p className="muted">Removed the top-level folder {stripped}/.</p>
+              <label className="dialog-choice">
+                <input
+                  type="checkbox"
+                  checked={state.keepFolder}
+                  onChange={(event) => view.setKeepFolder(event.target.checked)}
+                />
+                <span>Keep the folder {stripped}/</span>
+              </label>
+            </>
+          )}
+          <SkippedList groups={preview.summary.skipped} />
+          {replaces ? (
+            <details>
+              <summary>
+                Replaces{" "}
+                {plural(
+                  preview.replacedCount,
+                  "existing file",
+                  "existing files",
+                )}
+              </summary>
+              <ul className="import-paths">
+                {preview.replaced.map((path) => (
+                  <li key={path}>{path}</li>
+                ))}
+                {preview.replacedCount > preview.replaced.length ? (
+                  <li className="muted">
+                    and {preview.replacedCount - preview.replaced.length} more
+                  </li>
+                ) : null}
+              </ul>
+            </details>
+          ) : null}
+          {preview.conflictCount > 0 ? (
+            <details>
+              <summary>Not added ({preview.conflictCount})</summary>
+              <ul className="import-paths">
+                {preview.conflicts.map((c) => (
+                  <li key={c.path}>
+                    {c.path}: {conflictText(c)}
                   </li>
                 ))}
+                {preview.conflictCount > preview.conflicts.length ? (
+                  <li className="muted">
+                    and {preview.conflictCount - preview.conflicts.length} more
+                  </li>
+                ) : null}
               </ul>
-            ) : null}
-          </>
-        ) : null}
-      </section>
-      <p className="muted">
-        Adding files can't be undone, and it clears the undo history.
-      </p>
+            </details>
+          ) : null}
+          {zip ? (
+            <>
+              <label className="dialog-field" htmlFor={`${ids}-ignore`}>
+                Ignore list
+              </label>
+              <textarea
+                id={`${ids}-ignore`}
+                className="import-ignore"
+                rows={6}
+                spellCheck={false}
+                value={state.ignore}
+                aria-invalid={problems.length > 0}
+                aria-describedby={
+                  problems.length > 0 ? `${ids}-problems` : undefined
+                }
+                onChange={(event) => view.setIgnore(event.target.value)}
+              />
+              {problems.length > 0 ? (
+                <ul className="dialog-error" id={`${ids}-problems`}>
+                  {problems.map((problem) => (
+                    <li key={problem.line}>
+                      Line {problem.line}: {problem.message}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </>
+          ) : null}
+        </section>
+        <p className="muted">
+          Adding files can't be undone, and it clears the undo history.
+        </p>
+      </div>
       {/* one live region that stays in the page, so its changes are announced */}
       <p className="muted" role="status">
         {state.updating ? "Updating…" : state.adding ? "Adding…" : null}

@@ -29,11 +29,13 @@ export function PasteAliasDialog({
       onClose={onCancel}
     >
       <h2 id={titleId}>Paste with new names?</h2>
-      <ul>
-        {aliases.map((a) => (
-          <li key={a.alias}>{sentence(a)}</li>
-        ))}
-      </ul>
+      <div className="dialog-body">
+        <ul>
+          {aliases.map((a) => (
+            <li key={a.alias}>{sentence(a)}</li>
+          ))}
+        </ul>
+      </div>
       <div className="dialog-buttons">
         <button
           className="btn btn-secondary"

@@ -44,6 +44,9 @@ export function sameStructure(
 export const OVERLAY_TOP_PX = 88;
 export const TOOLBAR_BOTTOM_PX = 56;
 
+/** React Flow's default lowest zoom (0.5) is too high to fit a template graph in a Split pane. */
+export const MIN_ZOOM = 0.2;
+
 /** Every fit (first layout, Fit view, refit on resize) keeps the nodes clear of the floating overlays (F-709, UX-26). */
 export const FIT_OPTIONS: FitViewOptions = {
   maxZoom: 1,

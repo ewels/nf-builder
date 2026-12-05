@@ -24,7 +24,10 @@ import { F601_FORMS_AFTER, openConfigTab } from "./config.ts";
 import {
   contrastViolations,
   expectDialogLook,
+  freshPage,
+  openSchemaForm,
   overflowingText,
+  SCHEMA_START,
   SCHEMES,
   type Scheme,
   style,
@@ -47,19 +50,6 @@ import { statusCount } from "./problems.ts";
 import { createProjectInUi, switcher } from "./projects.ts";
 import { openNewProjectDialog } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
-
-/** A page in its own browser context, so no project from an earlier step is open. */
-async function freshPage(
-  browser: Browser,
-  testInfo: TestInfo,
-  scheme: Scheme,
-): Promise<Page> {
-  const context = await browser.newContext({
-    baseURL: testInfo.project.use.baseURL,
-    colorScheme: scheme,
-  });
-  return context.newPage();
-}
 
 async function openThemed(page: Page, scheme: Scheme): Promise<void> {
   await page.emulateMedia({ colorScheme: scheme });
@@ -343,7 +333,6 @@ const TEMPLATE = join(
   REPO_ROOT,
   "packages/lang-2610/templates/samplesheet-multiqc",
 );
-const SCHEMA_START = join(REPO_ROOT, "tools/oracle/cases/f602-start");
 const MODULE_START = join(REPO_ROOT, "tools/oracle/cases/f604-start");
 
 /** Every card in `scope` has a 6 px radius and the standard border; text fields are 32 px; nothing is clipped. */
@@ -378,14 +367,7 @@ for (const scheme of SCHEMES) {
     let page = await fresh();
 
     // params schema, then the samplesheet schema of the template
-    await openStoredFixture(page, "forms-schema", SCHEMA_START);
-    await showFiles(page);
-    await treeRow(page, "nextflow_schema.json").click();
-    const schema = page.locator('[data-schema-state="ready"]');
-    await expect(schema).toBeVisible();
-    // the form is a lazy chunk: wait past its Suspense fallback
-    await expect(schema.getByText("Loading the form…")).toHaveCount(0);
-    await expect(schema.locator("input").first()).toBeVisible();
+    const schema = await openSchemaForm(page, "forms-schema");
     await expectFormLook(page, schema, ".schema-group");
     await expect(
       schema.getByRole("button", { name: /^Remove/ }).first(),
@@ -756,14 +738,7 @@ test(
       });
 
       page = await fresh();
-      await openStoredFixture(page, "visual-schema", SCHEMA_START);
-      await showFiles(page);
-      await treeRow(page, "nextflow_schema.json").click();
-      const schema = page.locator('[data-schema-state="ready"]');
-      await expect(schema).toBeVisible();
-      // the form is a lazy chunk: wait past its Suspense fallback
-      await expect(schema.getByText("Loading the form…")).toHaveCount(0);
-      await expect(schema.locator("input").first()).toBeVisible();
+      const schema = await openSchemaForm(page, "visual-schema");
       await baseline(page, testInfo, `design-schema-${scheme}.png`, {
         target: schema,
       });

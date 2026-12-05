@@ -76,28 +76,30 @@ export default function UpdateDialog({
       }}
     >
       <h2 id={titleId}>Update meta.yml from process</h2>
-      <p>
-        The inputs, outputs and topics are regenerated from the process and
-        nothing else in the file changes. Nothing changes until you confirm.
-      </p>
-      <div className="migrate-diff" data-testid="spec-diff">
-        {preview === null ? (
-          <p className="muted">
-            {problem === null ? "Preparing the diff…" : ""}
-          </p>
-        ) : preview.changed ? (
-          <LoadBoundary message="The diff couldn't load.">
-            <Suspense fallback={<p className="muted">Loading the diff…</p>}>
-              <TextDiff
-                name={path}
-                language="yaml"
-                original={preview.before}
-                modified={preview.after}
-                label={`meta.yml before and after the update of ${preview.definition}`}
-              />
-            </Suspense>
-          </LoadBoundary>
-        ) : null}
+      <div className="dialog-body">
+        <p>
+          The inputs, outputs and topics are regenerated from the process and
+          nothing else in the file changes. Nothing changes until you confirm.
+        </p>
+        <div className="migrate-diff" data-testid="spec-diff">
+          {preview === null ? (
+            <p className="muted">
+              {problem === null ? "Preparing the diff…" : ""}
+            </p>
+          ) : preview.changed ? (
+            <LoadBoundary message="The diff couldn't load.">
+              <Suspense fallback={<p className="muted">Loading the diff…</p>}>
+                <TextDiff
+                  name={path}
+                  language="yaml"
+                  original={preview.before}
+                  modified={preview.after}
+                  label={`meta.yml before and after the update of ${preview.definition}`}
+                />
+              </Suspense>
+            </LoadBoundary>
+          ) : null}
+        </div>
       </div>
       <p role="status" className="popup-message">
         {problem ?? (preview !== null && !preview.changed ? UP_TO_DATE : "")}

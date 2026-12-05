@@ -1,6 +1,11 @@
-import type { ScriptSourceFile, TypedProcess } from "@nf-builder/lang-core";
+import type {
+  OutputRow,
+  ScriptSourceFile,
+  TypedProcess,
+} from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
 import { createEditState } from "../../src/edit/apply";
+import { keptOutput } from "../../src/form/kept-output";
 import { formChoices, processForm } from "../../src/form/read-process";
 import { installedPacks } from "../../src/packs";
 import { version } from "../edit/helpers";
@@ -288,5 +293,62 @@ process LISTED {
     expect(of("time")).toEqual(["duration", "1.h"]);
     expect(of("debug")).toEqual(["boolean", "true"]);
     expect(of("container")).toEqual(["string", ""]);
+  });
+});
+
+describe("F-710 keptOutput", () => {
+  const source = (output: string): string => `nextflow.enable.types = true
+
+process P {
+    output:
+${output}
+
+    script:
+    ""
+}
+`;
+  const outputs = async (output: string) => {
+    const state = await createEditState(version, [
+      { path: "main.nf", text: source(output) },
+    ]);
+    const file = state.model.file("main.nf")?.source as ScriptSourceFile;
+    const declaration = state.model.file("main.nf")?.declarations.get("P")
+      ?.declaration as TypedProcess;
+    return processForm(file, declaration, state.catalogue).outputs;
+  };
+
+  it("F-710 step 3 UX-41: an unnamed record(...) or tuple(...) output is kept as written; named outputs and file(...) outputs are not", async () => {
+    const [record] = await outputs(
+      "    record(\n        id: id,\n        reports: files('*.html'),\n    )",
+    );
+    const kept = keptOutput(record as OutputRow);
+    expect(kept?.startsWith("record(")).toBe(true);
+    expect(kept).toContain("\n");
+    const [tuple] = await outputs("    tuple('a', file('b.txt'))");
+    expect(keptOutput(tuple as OutputRow)).toBe("tuple('a', file('b.txt'))");
+    const [file] = await outputs("    file('x.txt')");
+    expect(keptOutput(file as OutputRow)).toBeNull();
+    const [named] = await outputs("    x: Path = file('x.txt')");
+    expect(keptOutput(named as OutputRow)).toBeNull();
+    expect(
+      keptOutput({
+        origin: null,
+        name: "",
+        type: "",
+        mode: "expression",
+        value: "record  (a: 1)",
+        description: "",
+      }),
+    ).toBe("record  (a: 1)");
+    expect(
+      keptOutput({
+        origin: null,
+        name: "",
+        type: "",
+        mode: "file",
+        value: "record(a: 1)",
+        description: "",
+      }),
+    ).toBeNull();
   });
 });

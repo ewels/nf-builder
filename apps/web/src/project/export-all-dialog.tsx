@@ -57,28 +57,30 @@ export function ExportAllDialog({
       onClose={onClose}
     >
       <h2 id={titleId}>Export all projects</h2>
-      <p>
-        {backupFileName(new Date())}
-        {found === null
-          ? null
-          : `, ${plural(found.projects, "project", "projects")}, ${plural(found.files - 1, "file", "files")}`}
-      </p>
-      {found?.overFiles ? (
-        <p className="dialog-warning">
-          {`This backup has more than ${formatCount(IMPORT_LIMITS.maxEntries)} files, so it can't be imported back in one go.`}
-        </p>
-      ) : null}
-      {found?.overBytes ? (
-        <p className="dialog-warning">
-          {`This backup is more than ${formatBytes(IMPORT_LIMITS.maxTotalBytes)}, so it can't be imported back in one go.`}
-        </p>
-      ) : null}
-      {imported ? (
+      <div className="dialog-body">
         <p>
-          Files skipped when projects were imported (larger than the limits, for
-          example) aren't in the backup.
+          {backupFileName(new Date())}
+          {found === null
+            ? null
+            : `, ${plural(found.projects, "project", "projects")}, ${plural(found.files - 1, "file", "files")}`}
         </p>
-      ) : null}
+        {found?.overFiles ? (
+          <p className="dialog-warning">
+            {`This backup has more than ${formatCount(IMPORT_LIMITS.maxEntries)} files, so it can't be imported back in one go.`}
+          </p>
+        ) : null}
+        {found?.overBytes ? (
+          <p className="dialog-warning">
+            {`This backup is more than ${formatBytes(IMPORT_LIMITS.maxTotalBytes)}, so it can't be imported back in one go.`}
+          </p>
+        ) : null}
+        {imported ? (
+          <p>
+            Files skipped when projects were imported (larger than the limits,
+            for example) aren't in the backup.
+          </p>
+        ) : null}
+      </div>
       {(modal.error ?? loadError) ? (
         <p className="dialog-error" role="alert">
           {modal.error ?? loadError}

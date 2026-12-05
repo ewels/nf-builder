@@ -155,6 +155,37 @@ describe("F-303 configure form", () => {
     expect(host.textContent).toContain("Deprecated");
   });
 
+  it("F-710 step 3 UX-41: a record output renders as read-only code with no name, type or value field", async () => {
+    const record = "record(\n  id: id,\n  reports: files('*.html'),\n)";
+    await render({
+      draft: {
+        ...form,
+        outputs: [
+          {
+            origin: 0,
+            name: "",
+            type: "",
+            mode: "expression",
+            value: record,
+            description: "",
+          },
+        ],
+      },
+    });
+    const outputs = [...host.querySelectorAll("fieldset")].find(
+      (f) => f.querySelector("legend")?.textContent === "Outputs",
+    ) as HTMLElement;
+    expect(outputs.querySelector("code")?.textContent).toBe(record);
+    expect(outputs.textContent).toContain(
+      "Kept as written. Edit it in the Code tab.",
+    );
+    expect(outputs.querySelector('[data-field^="outputs.0."]')).toBeNull();
+    expect(outputs.querySelector("input, select, textarea")).toBeNull();
+    expect(
+      [...outputs.querySelectorAll("button")].map((b) => b.textContent),
+    ).not.toContain("Remove");
+  });
+
   it("F-303 UX-44: field problems mark their inputs aria-invalid, show their message and focus the first", async () => {
     const fields: FieldProblem[] = [
       {

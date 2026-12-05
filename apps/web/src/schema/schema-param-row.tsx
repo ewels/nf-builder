@@ -148,6 +148,7 @@ export function SchemaParamRowView({
             />
             {ctx.mode === "rows" ? null : (
               <Select
+                className="schema-group-select"
                 aria-label={`Move ${row.name} to group`}
                 value={homeOf(ctx.form, row.name) ?? ""}
                 options={[

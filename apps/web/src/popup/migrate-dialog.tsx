@@ -79,60 +79,66 @@ export function MigrateDialog({
       }}
     >
       <h2 id={titleId}>{`Migrate ${name} to typed`}</h2>
-      <p>
-        The process is rewritten as typed code and nothing changes until you
-        confirm. The file also gains <code>nextflow.enable.types = true</code>.
-      </p>
-      {migration.inputs.length > 0 ? (
-        <fieldset className="popup-section" disabled={applying}>
-          <legend>Types of the inputs</legend>
-          {migration.inputs.map((input) => (
-            <label key={input.name} className="migrate-type">
-              <span>{input.name}</span>
-              <input
-                type="text"
-                data-field={`migrate-type-${input.name}`}
-                aria-label={`Type of ${input.name}`}
-                aria-required="true"
-                placeholder="For example Map"
-                value={types[input.name] ?? ""}
-                onChange={(event) =>
-                  setTypes((t) => ({ ...t, [input.name]: event.target.value }))
-                }
-              />
-            </label>
-          ))}
-        </fieldset>
-      ) : null}
-      <div className="migrate-diff" data-testid="migrate-diff">
-        {preview === null ? (
-          <p className="muted">Preparing the diff…</p>
-        ) : (
-          <LoadBoundary message="The code diff couldn't load.">
-            <Suspense fallback={<p className="muted">Loading the diff…</p>}>
-              <TextDiff
-                name={name}
-                language="nextflow"
-                original={preview.legacy}
-                modified={preview.typed}
-                label={`Legacy and typed code of ${name}`}
-              />
-            </Suspense>
-          </LoadBoundary>
-        )}
-      </div>
-      {readers.length > 0 ? (
-        <p className="migrate-readers">
-          Reads of the outputs change in{" "}
-          {readers
-            .map(
-              (f) =>
-                `${f.path} (${f.reads === 1 ? "1 read" : `${f.reads} reads`})`,
-            )
-            .join(", ")}
+      <div className="dialog-body">
+        <p>
+          The process is rewritten as typed code and nothing changes until you
+          confirm. The file also gains <code>nextflow.enable.types = true</code>
           .
         </p>
-      ) : null}
+        {migration.inputs.length > 0 ? (
+          <fieldset className="popup-section" disabled={applying}>
+            <legend>Types of the inputs</legend>
+            {migration.inputs.map((input) => (
+              <label key={input.name} className="migrate-type">
+                <span>{input.name}</span>
+                <input
+                  type="text"
+                  data-field={`migrate-type-${input.name}`}
+                  aria-label={`Type of ${input.name}`}
+                  aria-required="true"
+                  placeholder="For example Map"
+                  value={types[input.name] ?? ""}
+                  onChange={(event) =>
+                    setTypes((t) => ({
+                      ...t,
+                      [input.name]: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
+        <div className="migrate-diff" data-testid="migrate-diff">
+          {preview === null ? (
+            <p className="muted">Preparing the diff…</p>
+          ) : (
+            <LoadBoundary message="The code diff couldn't load.">
+              <Suspense fallback={<p className="muted">Loading the diff…</p>}>
+                <TextDiff
+                  name={name}
+                  language="nextflow"
+                  original={preview.legacy}
+                  modified={preview.typed}
+                  label={`Legacy and typed code of ${name}`}
+                />
+              </Suspense>
+            </LoadBoundary>
+          )}
+        </div>
+        {readers.length > 0 ? (
+          <p className="migrate-readers">
+            Reads of the outputs change in{" "}
+            {readers
+              .map(
+                (f) =>
+                  `${f.path} (${f.reads === 1 ? "1 read" : `${f.reads} reads`})`,
+              )
+              .join(", ")}
+            .
+          </p>
+        ) : null}
+      </div>
       <p role="status" className="popup-message">
         {message ?? problem}
       </p>

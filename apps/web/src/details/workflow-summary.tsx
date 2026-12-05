@@ -54,7 +54,7 @@ function Ports({
         <>
           <button
             type="button"
-            className="details-add-port"
+            className="btn btn-ghost btn-sm details-add-port"
             aria-expanded={open}
             onClick={() => setOpen(true)}
           >
@@ -277,7 +277,7 @@ export function WorkflowSummaryView({
           <h4>Configuration</h4>
           <button
             type="button"
-            className="config-link"
+            className="btn btn-link"
             onClick={() => onOpenConfig?.(configPath)}
           >
             Open {configPath}

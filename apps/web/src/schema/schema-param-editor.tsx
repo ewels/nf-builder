@@ -281,7 +281,7 @@ export function SchemaParamEditor({
         )}
         <button
           type="button"
-          className="schema-remove"
+          className="btn btn-ghost btn-sm schema-remove"
           disabled={!ctx.editable}
           onClick={() =>
             ctx.onApply(removeRow(ctx.form, row.name), `Removed ${row.name}`)

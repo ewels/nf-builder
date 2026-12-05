@@ -154,7 +154,7 @@ export function createFilesStore(deps: {
           const kept = new Set([...expanded].filter((f) => folders.has(f)));
           const exists = (p: string) =>
             folders.has(p) || result.files.some((f) => f.path === p);
-          let next = selected;
+          let next = selected ?? activePath();
           while (next !== null && !exists(next))
             next = folderOf(next) === "" ? null : folderOf(next);
           set({
@@ -188,9 +188,19 @@ export function createFilesStore(deps: {
       if (hasProject && get().visible) void pull();
     };
 
+    /** The file of the active tab, or null. */
+    const activePath = (): string | null => {
+      const { tabs, activeTab } = canvas.getState();
+      return tabs.find((t) => t.id === activeTab)?.path ?? null;
+    };
+
     canvas.subscribe((state, before) => {
       if (state.session !== before.session)
         reset(state.session, state.summary !== null);
+      else if (state.activeTab !== before.activeTab) {
+        const path = activePath();
+        if (path !== null) set({ selected: path });
+      }
     });
     deps.onChange(() => {
       stale = true;
