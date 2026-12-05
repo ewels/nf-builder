@@ -10,6 +10,7 @@ import {
   CODE_THEME_NAMES,
   CODE_THEME_TOKENS,
   codeTheme,
+  EDITOR_FONT,
   rgbToHex,
 } from "../src/code/code-theme";
 
@@ -97,5 +98,27 @@ describe("F-706 code themes (ADR 0098)", () => {
       "",
     ])
       expect(() => rgbToHex(bad, "--code-bg"), bad).toThrow(/--code-bg/);
+  });
+});
+
+describe("F-709 code themes (ADR 0098)", () => {
+  it("F-709 step 1 QA-10: editors use JetBrains Mono 12.5/20 and the suggest and hover widgets take token colours", () => {
+    expect(EDITOR_FONT).toEqual({ fontSize: 12.5, lineHeight: 20 });
+    for (const theme of ["light", "dark"] as const) {
+      const tokens = tokensOf(theme);
+      const colors = codeTheme(theme, tokens).colors ?? {};
+      expect(colors["editorSuggestWidget.background"]).toBe(
+        tokens["--surface"],
+      );
+      expect(colors["editorSuggestWidget.border"]).toBe(tokens["--border"]);
+      expect(colors["editorSuggestWidget.foreground"]).toBe(tokens["--text"]);
+      expect(colors["editorSuggestWidget.selectedBackground"]).toBe(
+        tokens["--selection-subtle"],
+      );
+      expect(colors["editorSuggestWidget.highlightForeground"]).toBe(
+        tokens["--accent"],
+      );
+      expect(colors["editorHoverWidget.foreground"]).toBe(tokens["--text"]);
+    }
   });
 });

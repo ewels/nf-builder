@@ -13,6 +13,7 @@ import { themeStore } from "../theme/theme-store";
 import {
   CODE_THEME_NAMES,
   codeTheme,
+  EDITOR_FONT,
   readCodeTokens,
   readFontMono,
 } from "./code-theme";
@@ -30,6 +31,7 @@ type MonacoForShiki = Parameters<typeof shikiToMonaco>[1];
 export const codeEditorLook = () => ({
   theme: currentCodeTheme(),
   fontFamily: readFontMono(),
+  ...EDITOR_FONT,
 });
 
 /** shikiToMonaco ends by selecting the first loaded theme, so the page's theme is selected again after every call. */

@@ -11,6 +11,7 @@ import {
   openProject,
   selectNode,
 } from "./canvas.ts";
+import { editor, radio } from "./code-view.ts";
 import { F601_FORMS_AFTER, openConfigTab } from "./config.ts";
 import {
   contrastViolations,
@@ -24,10 +25,11 @@ import {
 import { readProject } from "./engine.ts";
 import { expandPath, showFiles, treeRow } from "./files.ts";
 import { openStoredFixture } from "./history.ts";
-import { openPathInUi } from "./markdown.ts";
+import { openF605, openPathInUi, preview } from "./markdown.ts";
 import {
   CONFIGURE_START,
   GREET_NODE,
+  hoverWord,
   openPopupByDoubleClick,
   popup,
 } from "./popup.ts";
@@ -383,5 +385,64 @@ for (const scheme of SCHEMES) {
     expect(
       await contrastViolations(page, '[data-config-state="ready"]'),
     ).toEqual([]);
+  });
+}
+
+for (const scheme of SCHEMES) {
+  test(`F-709 step 1 QA-10: code, split and preview views use the editor font and token-styled widgets in ${scheme}`, async ({
+    page: first,
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    let page = first;
+    await page.emulateMedia({ colorScheme: scheme });
+    await openStoredFixture(page, "code-views", TEMPLATE);
+    await canvasReady(page);
+    await radio(page, "Code").click();
+    const lines = page.locator(".monaco-editor .view-lines").first();
+    await expect(lines).toBeVisible();
+    await expect(lines).toHaveCSS("font-size", "12.5px");
+    await expect(lines.locator(".view-line").first()).toHaveCSS(
+      "line-height",
+      "20px",
+    );
+    expect(await style(lines, "font-family")).toMatch(/^"?JetBrains Mono/);
+
+    // the hover and the suggest widgets: the design's elevation and 6 px radius
+    const hover = await hoverWord(page, editor(page), "flatMap");
+    await expect(hover).toBeVisible();
+    await expect(hover).toHaveCSS(
+      "box-shadow",
+      await tokenShadow(page, "--shadow-3"),
+    );
+    await expect(hover).toHaveCSS("border-radius", "6px");
+    // no completion provider is registered, so there is no suggest widget to open; its rule is covered by code.css
+    await page.mouse.move(0, 0);
+
+    // split: the pane header is 34 px
+    await radio(page, "Split").click();
+    await expect(page.locator(".code-pane-header")).toHaveCSS("height", "34px");
+
+    // Markdown preview: links read the accent; the page outside the editor has no contrast violation
+    page = await (
+      await browser.newContext({
+        baseURL: testInfo.project.use.baseURL,
+        colorScheme: scheme,
+      })
+    ).newPage();
+    await page.goto("./");
+    await openF605(page);
+    await page.getByRole("tab").first().waitFor();
+    await canvasReady(page);
+    await layoutSettled(page);
+    await expect.poll(() => openPathInUi(page, "README.md")).toBe("file");
+    await expect(preview(page)).toHaveAttribute("data-preview-state", "ready");
+    await expect(
+      preview(page).getByRole("heading", { name: "Library example" }),
+    ).toBeVisible();
+    const link = preview(page).locator("a[href]").first();
+    await expect(link).toBeVisible();
+    await expect(link).toHaveCSS("color", await tokenColour(page, "--accent"));
+    expect(await contrastViolations(page, ".markdown-preview")).toEqual([]);
   });
 }

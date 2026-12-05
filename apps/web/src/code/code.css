@@ -10,13 +10,14 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-1) var(--space-3);
-  font-size: 12px;
+  height: 34px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
   border-bottom: 1px solid var(--border);
 }
 
 .code-pane-path {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .code-pane-status:empty {
@@ -44,4 +45,13 @@
 
 .code-pane-action {
   font: inherit;
+}
+
+/* Monaco's floating widgets take the design's elevation, over the vendor rules */
+.monaco-editor .suggest-widget.suggest-widget,
+.monaco-editor .monaco-resizable-hover.monaco-resizable-hover,
+.monaco-editor .monaco-hover.monaco-hover.monaco-hover {
+  box-shadow: var(--shadow-3);
+  border-radius: var(--radius-2);
+  overflow: hidden;
 }
