@@ -366,24 +366,6 @@ html.is-resizing body * {
   color: var(--text-subtle);
 }
 
-.icon-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  color: var(--color-muted);
-  background: transparent;
-  border: 0;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.icon-button:hover {
-  background: var(--color-border);
-}
-
 .column-body {
   flex: 1;
   min-height: 0;

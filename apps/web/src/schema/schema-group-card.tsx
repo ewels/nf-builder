@@ -2,6 +2,8 @@
 // to reorder groups; a drop on the list appends the dragged param. The ungrouped params are a card with no group controls.
 import type { SchemaGroupRow, SchemaParamRow } from "@nf-builder/engine";
 import { type JSX, useState } from "react";
+import { ChevronIcon } from "../shell/icons";
+import { IconButton } from "../ui/icon-button";
 import { CommitField } from "./commit-field";
 import {
   GROUP_DRAG,
@@ -195,9 +197,10 @@ export function SchemaGroupCard({
         />
         {ctx.editable ? (
           <span className="schema-moves">
-            <button
-              type="button"
-              aria-label={`Move group ${group.title || group.key} up`}
+            <IconButton
+              size="sm"
+              label={`Move group ${group.title || group.key} up`}
+              icon={<ChevronIcon direction="up" />}
               disabled={index === 0}
               onClick={() =>
                 ctx.onApply(
@@ -205,12 +208,11 @@ export function SchemaGroupCard({
                   `Moved the group ${group.title} up`,
                 )
               }
-            >
-              ↑
-            </button>
-            <button
-              type="button"
-              aria-label={`Move group ${group.title || group.key} down`}
+            />
+            <IconButton
+              size="sm"
+              label={`Move group ${group.title || group.key} down`}
+              icon={<ChevronIcon direction="down" />}
               disabled={index === last}
               onClick={() =>
                 ctx.onApply(
@@ -218,9 +220,7 @@ export function SchemaGroupCard({
                   `Moved the group ${group.title} down`,
                 )
               }
-            >
-              ↓
-            </button>
+            />
             <button
               type="button"
               disabled={group.params.length > 0}

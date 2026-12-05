@@ -3,6 +3,8 @@
 import { type JSX, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "zustand";
+import { GlyphIcon } from "../shell/icons";
+import { IconButton } from "./icon-button";
 import {
   dismissToast,
   pauseToast,
@@ -69,14 +71,12 @@ function ToastItem({ toast: t }: { toast: Toast }): JSX.Element {
           {t.action.label}
         </button>
       ) : null}
-      <button
-        type="button"
-        className="toast-dismiss"
-        aria-label="Dismiss"
+      <IconButton
+        size="sm"
+        label="Dismiss"
+        icon={<GlyphIcon name="close" />}
         onClick={() => dismissToast(t.id)}
-      >
-        <span aria-hidden="true">×</span>
-      </button>
+      />
     </div>
   );
 }

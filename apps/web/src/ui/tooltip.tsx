@@ -19,7 +19,7 @@ interface TooltipProps {
   readonly text: string;
   /** Appended as "(F)". */
   readonly shortcut?: string;
-  readonly side?: "top" | "right";
+  readonly side?: "top" | "right" | "bottom";
   readonly children: ReactElement<{
     "aria-label"?: string;
     "aria-describedby"?: string;

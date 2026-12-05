@@ -24,6 +24,7 @@ import { useProjects } from "../project/project-store";
 import { isReadOnly } from "../read-only/read-only-store";
 import { GlyphIcon } from "../shell/icons";
 import { ContextMenu } from "../ui/context-menu";
+import { IconButton } from "../ui/icon-button";
 import { toast } from "../ui/toast-store";
 import { type AddFilesState, createAddFiles } from "./add-files";
 import { AddFilesDialog } from "./add-files-dialog";
@@ -107,38 +108,33 @@ export function FilesPanelView({
         <h3 className="files-title" title={projectName}>
           {projectName}
         </h3>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="New file"
-          title="New file"
+        <IconButton
+          size="sm"
+          tooltipSide="bottom"
+          label="New file"
+          icon={<GlyphIcon name="new-file" />}
           onClick={() => onNew?.("file")}
-        >
-          <GlyphIcon name="new-file" />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="New folder"
-          title="New folder"
+        />
+        <IconButton
+          size="sm"
+          tooltipSide="bottom"
+          label="New folder"
+          icon={<GlyphIcon name="new-folder" />}
           onClick={() => onNew?.("folder")}
-        >
-          <GlyphIcon name="new-folder" />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="Upload files"
-          title={
+        />
+        <IconButton
+          size="sm"
+          tooltipSide="bottom"
+          label="Upload files"
+          tooltip={
             uploadDisabled
               ? "Choose a folder other than .nf-builder/"
-              : "Upload files"
+              : undefined
           }
+          icon={<GlyphIcon name="upload" />}
           disabled={uploadDisabled}
           onClick={() => picker.current?.click()}
-        >
-          <GlyphIcon name="upload" />
-        </button>
+        />
         <input
           ref={picker}
           type="file"

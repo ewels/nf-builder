@@ -10,6 +10,7 @@ import {
 } from "../palette/use-palette-add";
 import { useReadOnly } from "../read-only/read-only-store";
 import { RefreshIcon } from "../shell/icons";
+import { IconButton } from "../ui/icon-button";
 import { formatAge, formatBuildTime, sourceName } from "./age";
 import { usePlugins } from "./plugin-store";
 import {
@@ -95,18 +96,17 @@ export function RegistrySectionView({
         <h2 id="registry-heading" className="palette-heading">
           registry.nextflow.io
         </h2>
-        <button
-          type="button"
-          className="registry-refresh"
-          aria-label="Refresh registry data"
+        <IconButton
+          size="sm"
+          tooltipSide="bottom"
+          label="Refresh registry data"
+          tooltip={title}
+          icon={<RefreshIcon />}
           aria-describedby={SOURCE_ID}
           aria-busy={refreshing}
           disabled={!canRefresh || refreshing}
-          title={title}
           onClick={onRefresh}
-        >
-          <RefreshIcon />
-        </button>
+        />
       </div>
       <p id={SOURCE_ID} className="registry-source">
         <span aria-live="polite">{status}</span>
