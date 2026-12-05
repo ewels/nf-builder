@@ -11,7 +11,7 @@ import { REPO_ROOT } from "../scripts/check-common.ts";
 import { VISUAL_TAG } from "./browsers.ts";
 import {
   canvasReady,
-  type expectBaseline,
+  expectBaseline,
   layoutSettled,
   NODE,
   node,
@@ -725,7 +725,7 @@ test(
       ...args: Parameters<typeof expectBaseline>
     ): Promise<void> => {
       try {
-        await baseline(...args);
+        await expectBaseline(...args);
       } catch (error) {
         failures.push(String(error));
       }
