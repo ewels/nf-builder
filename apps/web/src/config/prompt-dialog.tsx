@@ -118,19 +118,21 @@ export function PromptDialog({
     >
       <form onSubmit={send}>
         <h2 id={titleId}>{title}</h2>
-        {fields.map((f, i) => (
-          <FieldInput
-            key={f.name}
-            field={f}
-            first={i === 0}
-            value={values[f.name] ?? ""}
-            invalid={problem !== null}
-            onChange={(value) => {
-              setValues({ ...values, [f.name]: value });
-              modal.setError(null);
-            }}
-          />
-        ))}
+        <div className="dialog-body">
+          {fields.map((f, i) => (
+            <FieldInput
+              key={f.name}
+              field={f}
+              first={i === 0}
+              value={values[f.name] ?? ""}
+              invalid={problem !== null}
+              onChange={(value) => {
+                setValues({ ...values, [f.name]: value });
+                modal.setError(null);
+              }}
+            />
+          ))}
+        </div>
         {problem === null ? null : (
           <p className="dialog-error" role="alert">
             {problem}

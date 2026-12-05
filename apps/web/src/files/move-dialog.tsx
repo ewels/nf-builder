@@ -64,24 +64,26 @@ export function MoveDialog({
     >
       <form onSubmit={submit}>
         <h2 id={titleId}>Move {baseName(path)}</h2>
-        <div className="dialog-field">
-          <span id={labelId}>Move to</span>
-          <Select
-            ref={select}
-            aria-labelledby={labelId}
-            value={folder}
-            aria-describedby={problem === null ? undefined : problemId}
-            aria-invalid={problem !== null}
-            options={options.map((f) => ({
-              value: f,
-              label: `${f === "" ? "Top of the project" : `${f}/`}${f === current ? " (where it is)" : ""}`,
-              disabled: f === current,
-            }))}
-            onChange={(next) => {
-              setFolder(next);
-              modal.setError(null);
-            }}
-          />
+        <div className="dialog-body">
+          <div className="dialog-field">
+            <span id={labelId}>Move to</span>
+            <Select
+              ref={select}
+              aria-labelledby={labelId}
+              value={folder}
+              aria-describedby={problem === null ? undefined : problemId}
+              aria-invalid={problem !== null}
+              options={options.map((f) => ({
+                value: f,
+                label: `${f === "" ? "Top of the project" : `${f}/`}${f === current ? " (where it is)" : ""}`,
+                disabled: f === current,
+              }))}
+              onChange={(next) => {
+                setFolder(next);
+                modal.setError(null);
+              }}
+            />
+          </div>
         </div>
         {problem === null ? null : (
           <p className="dialog-error" id={problemId} role="alert">

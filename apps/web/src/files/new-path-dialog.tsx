@@ -76,28 +76,30 @@ export function PathNameDialog({
     >
       <form onSubmit={submit}>
         <h2 id={titleId}>{title}</h2>
-        <label className="dialog-field">
-          <span>Name</span>
-          <input
-            ref={input}
-            type="text"
-            value={name}
-            autoComplete="off"
-            spellCheck={false}
-            autoFocus
-            aria-describedby={
-              problem === null ? helpId : `${helpId} ${problemId}`
-            }
-            aria-invalid={problem !== null}
-            onChange={(event) => {
-              setName(event.target.value);
-              modal.setError(null);
-            }}
-          />
-        </label>
-        <p className="muted" id={helpId}>
-          {help}
-        </p>
+        <div className="dialog-body">
+          <label className="dialog-field">
+            <span>Name</span>
+            <input
+              ref={input}
+              type="text"
+              value={name}
+              autoComplete="off"
+              spellCheck={false}
+              autoFocus
+              aria-describedby={
+                problem === null ? helpId : `${helpId} ${problemId}`
+              }
+              aria-invalid={problem !== null}
+              onChange={(event) => {
+                setName(event.target.value);
+                modal.setError(null);
+              }}
+            />
+          </label>
+          <p className="muted" id={helpId}>
+            {help}
+          </p>
+        </div>
         {problem === null ? null : (
           <p className="dialog-error" id={problemId} role="alert">
             {problem}

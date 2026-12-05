@@ -1,0 +1,114 @@
+// F-710 end-to-end checks of the fixes for the design audit's bugs (ADR 0102, ADR 0103).
+import { join } from "node:path";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { REPO_ROOT } from "../scripts/check-common.ts";
+import { canvasReady, layoutSettled } from "./canvas.ts";
+import { openStoredFixture } from "./history.ts";
+import { openPathInUi } from "./markdown.ts";
+import { createProjectInUi, switcher } from "./projects.ts";
+import { openNewProjectDialog } from "./templates.ts";
+import { chooseZip, writeZip } from "./zips.ts";
+
+const MODULE_START = join(REPO_ROOT, "tools/oracle/cases/f604-start");
+
+const SIZES = [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 600 },
+] as const;
+
+/** The dialog keeps its title and footer fully in view, the body is the only scroller and the dialog itself doesn't scroll. */
+async function expectFramed(dialog: Locator): Promise<void> {
+  await expect(dialog.getByRole("heading", { level: 2 })).toBeInViewport({
+    ratio: 1,
+  });
+  const buttons = dialog.locator(".dialog-buttons").getByRole("button");
+  for (const button of await buttons.all())
+    await expect(button).toBeInViewport({ ratio: 1 });
+  const body = dialog.locator(".dialog-body").first();
+  await body.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(dialog.getByRole("heading", { level: 2 })).toBeInViewport({
+    ratio: 1,
+  });
+  for (const button of await buttons.all())
+    await expect(button).toBeInViewport({ ratio: 1 });
+  expect(await body.evaluate((el) => getComputedStyle(el).overflowY)).toBe(
+    "auto",
+  );
+  expect(await dialog.evaluate((el) => el.scrollTop)).toBe(0);
+  expect(
+    await dialog.evaluate((el) => el.scrollHeight - el.clientHeight),
+  ).toBeLessThanOrEqual(1);
+}
+
+for (const size of SIZES) {
+  test(`F-710 step 2 UX-60 ADR-0102: New project keeps its title and footer in view on the template and import routes at ${size.width}x${size.height}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.setViewportSize(size);
+    await page.goto("./");
+    const dialog = await openNewProjectDialog(page);
+    await dialog.getByRole("radio", { name: "From a template" }).check();
+    await expect(
+      dialog.getByRole("radio", { name: /Samplesheet/ }),
+    ).toBeVisible();
+    await expectFramed(dialog);
+
+    await dialog.getByRole("radio", { name: "Import" }).check();
+    await expectFramed(dialog);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+
+    const zip = testInfo.outputPath("small.zip");
+    writeZip(
+      {
+        "small/main.nf": "workflow {\n}\n",
+        "small/nextflow.config": "process.cpus = 1\n",
+      },
+      zip,
+    );
+    const review = await chooseZip(page, zip);
+    await expect(
+      review.getByRole("heading", { name: "Import summary" }),
+    ).toBeVisible();
+    await expectFramed(review);
+  });
+}
+
+test("F-710 step 2 ADR-0102: Update meta.yml and Delete project keep their title and footer in view at 1024x700", async ({
+  browser,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  const context = await browser.newContext({
+    baseURL: testInfo.project.use.baseURL,
+    viewport: { width: 1024, height: 700 },
+  });
+  const page: Page = await context.newPage();
+  await page.goto("./");
+  await expect(switcher(page)).toBeEnabled();
+  await createProjectInUi(page, "frame-delete");
+  await canvasReady(page);
+  await layoutSettled(page);
+  await switcher(page).click();
+  await page.getByRole("button", { name: "Delete project…" }).click();
+  const del = page.getByRole("dialog", { name: "Delete project" });
+  await expect(del).toBeVisible();
+  await expectFramed(del);
+  await page.keyboard.press("Escape");
+  await expect(del).toBeHidden();
+
+  await openStoredFixture(page, "frame-meta", MODULE_START);
+  await canvasReady(page);
+  await layoutSettled(page);
+  await expect
+    .poll(() => openPathInUi(page, "modules/local/legacy_count/meta.yml"))
+    .toBe("file");
+  await page.getByRole("button", { name: "Update from process" }).click();
+  const update = page.getByRole("dialog", {
+    name: "Update meta.yml from process",
+  });
+  await expect(update).toBeVisible();
+  await expectFramed(update);
+  await context.close();
+});

@@ -362,197 +362,201 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
         <h2 id={titleId}>
           {backup === null ? "New project" : "Restore backup"}
         </h2>
-        {backup === null ? (
-          <>
-            <label className="dialog-field">
-              <span>Name</span>
-              <input
-                type="text"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                onFocus={(event) => event.target.select()}
-                autoFocus
-                maxLength={PROJECT_NAME_MAX * 2}
-                required
-              />
-            </label>
-            <div className="dialog-field">
-              <span id={`${ids}-version`}>Nextflow version</span>
-              <Select
-                aria-labelledby={`${ids}-version`}
-                value={languageVersion}
-                options={props.languageVersions.map((version) => ({
-                  value: version,
-                  label: version,
-                }))}
-                onChange={setLanguageVersion}
-              />
-            </div>
-          </>
-        ) : null}
-        {reviewing ? (
-          <ImportReview source={source} zip={zipView} github={github} />
-        ) : (
-          <>
-            <fieldset className="dialog-group">
-              <legend>How to start</legend>
-              <label className="dialog-choice">
+        <div className="dialog-body">
+          {backup === null ? (
+            <>
+              <label className="dialog-field">
+                <span>Name</span>
                 <input
-                  type="radio"
-                  name={`${ids}-route`}
-                  checked={route === "blank"}
-                  onChange={() => chooseRoute("blank")}
+                  type="text"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  onFocus={(event) => event.target.select()}
+                  autoFocus
+                  maxLength={PROJECT_NAME_MAX * 2}
+                  required
                 />
-                <span>Start blank</span>
               </label>
-              <label className="dialog-choice">
-                <input
-                  type="radio"
-                  name={`${ids}-route`}
-                  checked={route === "template"}
-                  onChange={() => chooseRoute("template")}
+              <div className="dialog-field">
+                <span id={`${ids}-version`}>Nextflow version</span>
+                <Select
+                  aria-labelledby={`${ids}-version`}
+                  value={languageVersion}
+                  options={props.languageVersions.map((version) => ({
+                    value: version,
+                    label: version,
+                  }))}
+                  onChange={setLanguageVersion}
                 />
-                <span>From a template</span>
-              </label>
-              <label className="dialog-choice">
-                <input
-                  type="radio"
-                  name={`${ids}-route`}
-                  checked={route === "import"}
-                  onChange={() => chooseRoute("import")}
-                />
-                <span>Import</span>
-              </label>
-            </fieldset>
-            {route === "import" ? (
-              <ImportSection
-                view={zipView}
-                github={github}
-                source={source}
-                busy={modal.busy}
-                onSource={chooseSource}
-              />
-            ) : null}
-            {route === "template" ? (
+              </div>
+            </>
+          ) : null}
+          {reviewing ? (
+            <ImportReview source={source} zip={zipView} github={github} />
+          ) : (
+            <>
               <fieldset className="dialog-group">
-                <legend>Template</legend>
-                {templates.status === "loading" ? (
-                  <LoadingState>Loading templates…</LoadingState>
-                ) : null}
-                {templates.status === "error" ? (
-                  <ErrorState>Templates couldn't be loaded.</ErrorState>
-                ) : null}
-                {list?.templates.map((template) => (
-                  <div className="dialog-choice" key={template.id}>
-                    <input
-                      type="radio"
-                      id={`${ids}-t-${template.id}`}
-                      name={`${ids}-template`}
-                      checked={templateId === template.id}
-                      onChange={() => setChosen(template.id)}
-                      aria-describedby={`${ids}-d-${template.id}`}
-                    />
-                    <label htmlFor={`${ids}-t-${template.id}`}>
-                      {template.name}
-                    </label>
-                    <span
-                      className="muted dialog-description"
-                      id={`${ids}-d-${template.id}`}
-                    >
-                      {template.description}
-                    </span>
-                  </div>
-                ))}
-              </fieldset>
-            ) : null}
-            {backup !== null ? <BackupSummaryView backup={backup} /> : null}
-            {route === "import" ? null : (
-              <div className="dialog-choice">
-                <input
-                  type="checkbox"
-                  id={`${ids}-docs`}
-                  checked={publishDocs}
-                  onChange={(event) => setPublishDocs(event.target.checked)}
-                  aria-describedby={`${ids}-docs-description`}
-                />
-                <label htmlFor={`${ids}-docs`}>
-                  Publish docs to GitHub Pages
+                <legend>How to start</legend>
+                <label className="dialog-choice">
+                  <input
+                    type="radio"
+                    name={`${ids}-route`}
+                    checked={route === "blank"}
+                    onChange={() => chooseRoute("blank")}
+                  />
+                  <span>Start blank</span>
                 </label>
-                <span
-                  className="muted dialog-description"
-                  id={`${ids}-docs-description`}
-                >
-                  Adds docs/usage.md, docs/output.md and a GitHub Actions
-                  workflow that builds documentation with nf-docs and publishes
-                  it to GitHub Pages.{" "}
-                  <a
-                    href="https://github.com/ewels/nf-docs"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    About nf-docs
-                  </a>
-                  . Takes effect in a later version.
-                </span>
-              </div>
-            )}
-            {route === "import" ? null : (
-              <div className="dialog-choice">
-                <input
-                  type="checkbox"
-                  id={`${ids}-metro`}
-                  checked={metroMap}
-                  onChange={(event) => setMetroMap(event.target.checked)}
-                  aria-describedby={`${ids}-metro-description`}
+                <label className="dialog-choice">
+                  <input
+                    type="radio"
+                    name={`${ids}-route`}
+                    checked={route === "template"}
+                    onChange={() => chooseRoute("template")}
+                  />
+                  <span>From a template</span>
+                </label>
+                <label className="dialog-choice">
+                  <input
+                    type="radio"
+                    name={`${ids}-route`}
+                    checked={route === "import"}
+                    onChange={() => chooseRoute("import")}
+                  />
+                  <span>Import</span>
+                </label>
+              </fieldset>
+              {route === "import" ? (
+                <ImportSection
+                  view={zipView}
+                  github={github}
+                  source={source}
+                  busy={modal.busy}
+                  onSource={chooseSource}
                 />
-                <label htmlFor={`${ids}-metro`}>Generate metro map</label>
-                <span
-                  className="muted dialog-description"
-                  id={`${ids}-metro-description`}
-                >
-                  Adds assets/metro_map.mmd, drawn from the entry workflow with
-                  nf-metro, renders it to docs/images/metro_map.svg, sets
-                  manifest.diagram and shows the map in the README.{" "}
-                  <a
-                    href="https://github.com/seqeralabs/nf-metro"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    About nf-metro
-                  </a>
-                  .
-                </span>
-              </div>
-            )}
-            <section className="dialog-projects" aria-labelledby={projectsId}>
-              <h3 id={projectsId}>Projects in this browser</h3>
-              {props.projects.length === 0 ? (
-                <p className="muted">No projects in this browser yet.</p>
-              ) : (
-                <div className="project-list">
-                  {props.projects.map((project) => (
-                    <button
-                      type="button"
-                      key={project.id}
-                      className="project-item"
-                      aria-current={
-                        project.id === props.currentId ? "true" : undefined
-                      }
-                      disabled={modal.busy}
-                      onClick={() => modal.run(() => props.onOpen(project.id))}
-                    >
-                      {project.name}
-                    </button>
+              ) : null}
+              {route === "template" ? (
+                <fieldset className="dialog-group">
+                  <legend>Template</legend>
+                  {templates.status === "loading" ? (
+                    <LoadingState>Loading templates…</LoadingState>
+                  ) : null}
+                  {templates.status === "error" ? (
+                    <ErrorState>Templates couldn't be loaded.</ErrorState>
+                  ) : null}
+                  {list?.templates.map((template) => (
+                    <div className="dialog-choice" key={template.id}>
+                      <input
+                        type="radio"
+                        id={`${ids}-t-${template.id}`}
+                        name={`${ids}-template`}
+                        checked={templateId === template.id}
+                        onChange={() => setChosen(template.id)}
+                        aria-describedby={`${ids}-d-${template.id}`}
+                      />
+                      <label htmlFor={`${ids}-t-${template.id}`}>
+                        {template.name}
+                      </label>
+                      <span
+                        className="muted dialog-description"
+                        id={`${ids}-d-${template.id}`}
+                      >
+                        {template.description}
+                      </span>
+                    </div>
                   ))}
+                </fieldset>
+              ) : null}
+              {backup !== null ? <BackupSummaryView backup={backup} /> : null}
+              {route === "import" ? null : (
+                <div className="dialog-choice">
+                  <input
+                    type="checkbox"
+                    id={`${ids}-docs`}
+                    checked={publishDocs}
+                    onChange={(event) => setPublishDocs(event.target.checked)}
+                    aria-describedby={`${ids}-docs-description`}
+                  />
+                  <label htmlFor={`${ids}-docs`}>
+                    Publish docs to GitHub Pages
+                  </label>
+                  <span
+                    className="muted dialog-description"
+                    id={`${ids}-docs-description`}
+                  >
+                    Adds docs/usage.md, docs/output.md and a GitHub Actions
+                    workflow that builds documentation with nf-docs and
+                    publishes it to GitHub Pages.{" "}
+                    <a
+                      href="https://github.com/ewels/nf-docs"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      About nf-docs
+                    </a>
+                    . Takes effect in a later version.
+                  </span>
                 </div>
               )}
-              <p className="muted">
-                Projects are stored in this browser only. Clearing site data
-                deletes them.
-              </p>
-            </section>
-          </>
-        )}
+              {route === "import" ? null : (
+                <div className="dialog-choice">
+                  <input
+                    type="checkbox"
+                    id={`${ids}-metro`}
+                    checked={metroMap}
+                    onChange={(event) => setMetroMap(event.target.checked)}
+                    aria-describedby={`${ids}-metro-description`}
+                  />
+                  <label htmlFor={`${ids}-metro`}>Generate metro map</label>
+                  <span
+                    className="muted dialog-description"
+                    id={`${ids}-metro-description`}
+                  >
+                    Adds assets/metro_map.mmd, drawn from the entry workflow
+                    with nf-metro, renders it to docs/images/metro_map.svg, sets
+                    manifest.diagram and shows the map in the README.{" "}
+                    <a
+                      href="https://github.com/seqeralabs/nf-metro"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      About nf-metro
+                    </a>
+                    .
+                  </span>
+                </div>
+              )}
+              <section className="dialog-projects" aria-labelledby={projectsId}>
+                <h3 id={projectsId}>Projects in this browser</h3>
+                {props.projects.length === 0 ? (
+                  <p className="muted">No projects in this browser yet.</p>
+                ) : (
+                  <div className="project-list">
+                    {props.projects.map((project) => (
+                      <button
+                        type="button"
+                        key={project.id}
+                        className="project-item"
+                        aria-current={
+                          project.id === props.currentId ? "true" : undefined
+                        }
+                        disabled={modal.busy}
+                        onClick={() =>
+                          modal.run(() => props.onOpen(project.id))
+                        }
+                      >
+                        {project.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <p className="muted">
+                  Projects are stored in this browser only. Clearing site data
+                  deletes them.
+                </p>
+              </section>
+            </>
+          )}
+        </div>
         {/* one live region that stays in the page, so the progress is announced */}
         <p className="muted" role="status">
           {modal.busy && githubSelected && progress !== null

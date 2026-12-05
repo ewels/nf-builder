@@ -168,7 +168,7 @@ function PickDialog({
         autoFocus
         onChange={(event) => setFilter(event.target.value)}
       />
-      <div className="config-pick-body">
+      <div className="config-pick-body dialog-body">
         {groups.map((g) => (
           <PickList
             key={g.title ?? ""}

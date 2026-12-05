@@ -64,49 +64,51 @@ export function BackupReportDialog(props: {
       onClose={props.onClose}
     >
       <h2 id={titleId}>Backup restored</h2>
-      <p>
-        {`Restored ${plural(report.projects.length, "project", "projects")}, added to the projects already in this browser.`}
-      </p>
-      <ul className="import-paths">
-        {report.projects.map((project) => (
-          <li key={project.id}>{project.name}</li>
-        ))}
-      </ul>
-      {report.skipped.length > 0 ? (
-        <>
-          <h3>Not restored</h3>
-          <ul className="import-paths">
-            {report.skipped.map((project, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: the list is static between renders
-              <li key={`${index}:${project.name}`}>
-                {project.name} {project.reason}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      <SkippedList groups={report.files} />
-      {report.unlisted.length > 0 ? (
-        <>
-          <h3>Not in the manifest</h3>
-          <p className="muted">{unlistedText(report.unlisted.length)}</p>
-          <ul className="import-paths">
-            {report.unlisted.slice(0, 100).map((path) => (
-              <li key={path}>{path}</li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {report.droppedSources.length > 0 ? (
-        <>
-          <h3>Sources not recognised</h3>
-          <ul className="import-paths">
-            {report.droppedSources.map((text) => (
-              <li key={text}>{text}</li>
-            ))}
-          </ul>
-        </>
-      ) : null}
+      <div className="dialog-body">
+        <p>
+          {`Restored ${plural(report.projects.length, "project", "projects")}, added to the projects already in this browser.`}
+        </p>
+        <ul className="import-paths">
+          {report.projects.map((project) => (
+            <li key={project.id}>{project.name}</li>
+          ))}
+        </ul>
+        {report.skipped.length > 0 ? (
+          <>
+            <h3>Not restored</h3>
+            <ul className="import-paths">
+              {report.skipped.map((project, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: the list is static between renders
+                <li key={`${index}:${project.name}`}>
+                  {project.name} {project.reason}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        <SkippedList groups={report.files} />
+        {report.unlisted.length > 0 ? (
+          <>
+            <h3>Not in the manifest</h3>
+            <p className="muted">{unlistedText(report.unlisted.length)}</p>
+            <ul className="import-paths">
+              {report.unlisted.slice(0, 100).map((path) => (
+                <li key={path}>{path}</li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        {report.droppedSources.length > 0 ? (
+          <>
+            <h3>Sources not recognised</h3>
+            <ul className="import-paths">
+              {report.droppedSources.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+      </div>
       <div className="dialog-buttons">
         <button
           type="button"

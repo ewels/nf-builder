@@ -9,6 +9,39 @@
   box-shadow: var(--shadow-4);
 }
 
+/* the frame (F-710, ADR 0102): the head and the footer stay in view and `.dialog-body` scrolls, never the whole dialog */
+.dialog {
+  overflow: hidden;
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.dialog > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.dialog > h2,
+.dialog > form > h2,
+.dialog-head {
+  flex: none;
+}
+
+/* the scrollbar sits at the dialog's edge and the focus rings inside the body aren't clipped */
+.dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 calc(-1 * var(--dialog-pad));
+  padding: 0 var(--dialog-pad);
+}
+
 .dialog::backdrop {
   background: var(--overlay);
 }
@@ -81,4 +114,5 @@
   padding: var(--space-3) var(--dialog-pad);
   background: var(--surface-2);
   border-top: 1px solid var(--border);
+  flex: none;
 }

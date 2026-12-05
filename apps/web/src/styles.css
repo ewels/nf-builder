@@ -599,7 +599,6 @@ html.is-resizing body * {
 
 .new-project-dialog {
   max-height: 90vh;
-  overflow-y: auto;
 }
 
 .dialog-projects {
