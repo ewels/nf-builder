@@ -1674,8 +1674,8 @@
         "No native <select> remains in apps/web; the config, schema, meta.yml, popup and New project forms use Select with the same choices",
         "Icon-only buttons have an accessible name and a tooltip; view mode, value mode and the sidebar switch use Segmented with arrow keys"
       ],
-      "passes": false,
-      "notes": "Component spec: `docs/design/README.md` (Select, Type-ahead, Icon button, Segmented control, Form row). Tests that used `selectOption` change how they reach an option, never what they assert (ADR 0098)."
+      "passes": true,
+      "notes": "Component spec: `docs/design/README.md` (Select, Type-ahead, Icon button, Segmented control, Form row). Tests that used `selectOption` change how they reach an option, never what they assert (ADR 0098). Done 2026-12-05 (ADR 0100): `Select`, `Listbox`, `Combobox`, `Segmented`, `IconButton`, `FormRow` in `apps/web/src/ui/`; every native select replaced (guard `apps/web/test/no-native-select.test.ts`); directive picker on Combobox; view mode, value mode, theme and the sidebar (tab semantics) on Segmented; icon-only buttons on IconButton. Steps verified by `e2e/shared-controls.spec.ts` (F-707). F-303 step 4's popup check now waits for the form before counting (it had passed by racing the render). Note for later tests: an open Select's listbox shares the trigger's label, so locate the trigger by role (`getByRole(\"combobox\", …)`)."
     },
     {
       "id": "F-708",
