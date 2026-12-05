@@ -17,11 +17,11 @@ import {
 } from "./flow-elements";
 
 /** The palette's glyph where there is one; else a cube for modules, arrows for take and emit, braces for code, a warning triangle. */
-const APPEARANCE_GLYPHS: Record<CanvasAppearance, Glyph> = {
+export const APPEARANCE_GLYPHS: Record<CanvasAppearance, Glyph> = {
   process: PALETTE_GLYPHS.process,
   agent: PALETTE_GLYPHS.agent,
   module: {
-    tone: "green",
+    kind: "process",
     path: "M8 2.5l5 2.5v6l-5 2.5L3 11V5zM3 5l5 2.5L13 5M8 7.5v6",
   },
   workflow: PALETTE_GLYPHS.workflow,
@@ -29,10 +29,10 @@ const APPEARANCE_GLYPHS: Record<CanvasAppearance, Glyph> = {
   factory: PALETTE_GLYPHS.factory,
   params: PALETTE_GLYPHS.params,
   output: PALETTE_GLYPHS.output,
-  take: { tone: "grey", path: "M2 8h8M7 5l3 3-3 3M13 3v10" },
-  emit: { tone: "grey", path: "M3 3v10M6 8h8M11 5l3 3-3 3" },
-  code: { tone: "grey", path: "M6 4 3 8l3 4M10 4l3 4-3 4" },
-  unparsed: { tone: "red", path: "M8 2.5 14 13H2zM8 6.5v3M8 11.2v.1" },
+  take: { kind: "code", path: "M2 8h8M7 5l3 3-3 3M13 3v10" },
+  emit: { kind: "code", path: "M3 3v10M6 8h8M11 5l3 3-3 3" },
+  code: { kind: "code", path: "M6 4 3 8l3 4M10 4l3 4-3 4" },
+  unparsed: { kind: "code", path: "M8 2.5 14 13H2zM8 6.5v3M8 11.2v.1" },
 };
 
 type NodeData = CanvasFlowNode["data"];

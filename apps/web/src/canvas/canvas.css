@@ -23,33 +23,33 @@
 
 .canvas-node.is-process,
 .canvas-node.is-agent {
-  border-color: var(--tone-green-fg);
+  border-color: var(--kind-factory-fg);
 }
 .canvas-node.is-module {
-  border-color: var(--tone-green-fg);
+  border-color: var(--kind-factory-fg);
   border-width: 2px;
 }
 .canvas-node.is-workflow {
-  border-color: var(--tone-blue-fg);
-  box-shadow: 4px 4px 0 var(--tone-blue-bg);
+  border-color: var(--kind-process-fg);
+  box-shadow: 4px 4px 0 var(--kind-process-bg);
 }
 .canvas-node.is-chain {
-  border-color: var(--tone-amber-fg);
-  background: var(--tone-amber-bg);
+  border-color: var(--kind-param-fg);
+  background: var(--kind-param-bg);
 }
 .canvas-node.is-factory,
 .canvas-node.is-params {
-  border-color: var(--tone-purple-fg);
+  border-color: var(--kind-workflow-fg);
 }
 .canvas-node.is-output {
-  border-color: var(--tone-pink-fg);
+  border-color: var(--kind-output-fg);
 }
 .canvas-node.is-take,
 .canvas-node.is-emit,
 .canvas-node.is-unparsed,
 .canvas-node.is-code {
-  border-color: var(--tone-grey-fg);
-  background: var(--tone-grey-bg);
+  border-color: var(--kind-operator-fg);
+  background: var(--kind-operator-bg);
 }
 .canvas-node.is-unparsed {
   border: 2px solid var(--color-error);
@@ -117,9 +117,9 @@
   padding: 0 6px;
   font-size: 10px;
   line-height: 14px;
-  color: var(--tone-blue-fg);
-  background: var(--tone-blue-bg);
-  border: 1px solid var(--tone-blue-fg);
+  color: var(--kind-process-fg);
+  background: var(--kind-process-bg);
+  border: 1px solid var(--kind-process-fg);
   border-radius: 8px;
 }
 
@@ -338,7 +338,7 @@
 }
 .canvas-chain-toggle:hover,
 .canvas-chain-toggle:focus-visible {
-  border-color: var(--tone-amber-fg);
+  border-color: var(--kind-param-fg);
 }
 .canvas-chain-toggle svg {
   transition: transform 0.1s;
@@ -359,7 +359,7 @@
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1;
-  border-top: 1px dotted var(--tone-amber-fg);
+  border-top: 1px dotted var(--kind-param-fg);
 }
 .canvas-step:first-child {
   border-top: 0;

@@ -168,8 +168,8 @@
 .popup-badge {
   padding: 0 var(--space-1);
   font-size: 11px;
-  color: var(--tone-amber-fg);
-  background: var(--tone-amber-bg);
+  color: var(--warning-text);
+  background: var(--warning-subtle);
   border-radius: 4px;
 }
 
@@ -202,7 +202,7 @@
 }
 
 .directive-picker [role="option"][aria-selected="true"] {
-  background: var(--tone-blue-bg);
+  background: var(--selection-subtle);
 }
 
 .directive-name {
@@ -244,7 +244,7 @@
 }
 
 .code-tab-toolbar [aria-pressed="true"] {
-  background: var(--tone-blue-bg);
+  background: var(--accent-subtle);
 }
 
 .code-tab-state {
@@ -280,7 +280,7 @@
 }
 
 .popup-declaration-lines {
-  background: var(--tone-blue-bg);
+  background: var(--selection-subtle);
 }
 
 /* a closure in a small Monaco field (F-305): a few lines high, the text area it stands in for the same size */

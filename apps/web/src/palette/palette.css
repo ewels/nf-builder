@@ -170,42 +170,9 @@
   justify-content: center;
   width: 20px;
   height: 20px;
-  border-radius: 4px;
-}
-
-.tone-green {
-  color: var(--tone-green-fg);
-  background: var(--tone-green-bg);
-}
-
-.tone-blue {
-  color: var(--tone-blue-fg);
-  background: var(--tone-blue-bg);
-}
-
-.tone-amber {
-  color: var(--tone-amber-fg);
-  background: var(--tone-amber-bg);
-}
-
-.tone-purple {
-  color: var(--tone-purple-fg);
-  background: var(--tone-purple-bg);
-}
-
-.tone-pink {
-  color: var(--tone-pink-fg);
-  background: var(--tone-pink-bg);
-}
-
-.tone-grey {
-  color: var(--tone-grey-fg);
-  background: var(--tone-grey-bg);
-}
-
-.tone-red {
-  color: var(--tone-red-fg);
-  background: var(--tone-red-bg);
+  border-radius: var(--radius-1);
+  color: var(--kind-fg);
+  background: var(--kind-bg);
 }
 
 .badge-preview {
@@ -335,8 +302,8 @@
   font-family: var(--font-ui);
   font-size: 11px;
   line-height: 16px;
-  color: var(--tone-blue-fg);
-  background: var(--tone-blue-bg);
+  color: var(--info-text);
+  background: var(--info-subtle);
   border-radius: 8px;
 }
 
@@ -387,8 +354,8 @@
   font-family: var(--font-ui);
   font-size: 11px;
   line-height: 16px;
-  color: var(--tone-green-fg);
-  background: var(--tone-green-bg);
+  color: var(--success-text);
+  background: var(--success-subtle);
   border-radius: 8px;
 }
 
