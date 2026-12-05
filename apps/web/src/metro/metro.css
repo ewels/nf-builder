@@ -2,21 +2,11 @@
 .metro-dialog {
   width: min(960px, 94vw);
   max-height: 92vh;
-  padding: var(--space-4);
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
   overflow-y: auto;
-}
-
-.metro-dialog::backdrop {
-  background: var(--overlay);
 }
 
 .metro-dialog h2 {
   margin: 0 0 var(--space-2);
-  font-size: 16px;
 }
 
 .metro-diff {

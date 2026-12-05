@@ -65,7 +65,7 @@ export function ProjectNameDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="project-dialog"
+      className="dialog project-dialog"
       aria-labelledby={titleId}
       onClose={onClose}
     >
@@ -87,10 +87,18 @@ export function ProjectNameDialog({
           </p>
         ) : null}
         <div className="dialog-buttons">
-          <button type="button" onClick={() => modal.ref.current?.close()}>
+          <button
+            className="btn btn-secondary"
+            type="button"
+            onClick={() => modal.ref.current?.close()}
+          >
             Cancel
           </button>
-          <button type="submit" className="primary" disabled={modal.busy}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={modal.busy}
+          >
             Rename
           </button>
         </div>
@@ -116,7 +124,7 @@ export function DeleteProjectDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="project-dialog"
+      className="dialog project-dialog"
       aria-labelledby={titleId}
       onClose={onClose}
     >
@@ -132,6 +140,7 @@ export function DeleteProjectDialog({
       ) : null}
       <div className="dialog-buttons">
         <button
+          className="btn btn-secondary"
           type="button"
           ref={cancel}
           onClick={() => modal.ref.current?.close()}
@@ -140,7 +149,7 @@ export function DeleteProjectDialog({
         </button>
         <button
           type="button"
-          className="danger"
+          className="btn btn-danger"
           disabled={modal.busy}
           onClick={() => modal.run(onConfirm)}
         >

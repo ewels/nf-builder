@@ -41,7 +41,7 @@ export function AddDocsDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="project-dialog"
+      className="dialog project-dialog"
       aria-labelledby={titleId}
       onClose={onClose}
     >
@@ -89,12 +89,16 @@ export function AddDocsDialog({
         </p>
       ) : null}
       <div className="dialog-buttons">
-        <button type="button" onClick={() => modal.ref.current?.close()}>
+        <button
+          className="btn btn-secondary"
+          type="button"
+          onClick={() => modal.ref.current?.close()}
+        >
           Cancel
         </button>
         <button
           type="button"
-          className="primary"
+          className="btn btn-primary"
           disabled={modal.busy || plan === null || nothing}
           onClick={() => void modal.run(onAdd)}
         >

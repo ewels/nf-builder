@@ -69,7 +69,7 @@ export function ImportReportDialog(props: {
   return (
     <dialog
       ref={ref}
-      className="project-dialog"
+      className="dialog project-dialog"
       aria-labelledby={titleId}
       onClose={props.onClose}
     >
@@ -92,7 +92,7 @@ export function ImportReportDialog(props: {
       <div className="dialog-buttons">
         <button
           type="button"
-          className="primary"
+          className="btn btn-primary"
           onClick={() => ref.current?.close()}
         >
           Close

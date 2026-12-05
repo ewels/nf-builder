@@ -52,7 +52,7 @@ export function RegenerateDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="metro-dialog"
+      className="dialog metro-dialog"
       aria-labelledby={titleId}
       onClose={onClose}
     >
@@ -90,12 +90,16 @@ export function RegenerateDialog({
         <p role="status">The metro map is already up to date.</p>
       ) : null}
       <div className="dialog-buttons">
-        <button type="button" onClick={() => modal.ref.current?.close()}>
+        <button
+          className="btn btn-secondary"
+          type="button"
+          onClick={() => modal.ref.current?.close()}
+        >
           Cancel
         </button>
         <button
           type="button"
-          className="primary"
+          className="btn btn-primary"
           disabled={modal.busy || plan === null || same}
           onClick={() => void modal.run(onRegenerate)}
         >
