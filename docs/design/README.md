@@ -7,8 +7,9 @@ The design lives on a Claude Design canvas: https://claude.ai/artifact/5MKqDu7oA
 |---|---|
 | `tokens.css` | Every token as CSS custom properties, light and dark. Dark applies with `data-theme="dark"` on `<html>`, or follows the OS when no `data-theme` is set. The current `--color-*` names are kept as aliases so features can move over one stylesheet at a time. |
 | `components.css` | Reference styles for every component below, written on the tokens. Class names are a suggestion; the implementation maps them onto `apps/web/src/ui/` and each feature's CSS. |
-| `capture/INDEX.md` | The 70 screenshots of the current app (light, plus dark where it differs: it doesn't), what each shows and what couldn't be captured. |
+| `capture/INDEX.md` | The 70 screenshots of the app before the redesign (light, plus dark where it differs: it doesn't), what each shows and what couldn't be captured. |
 | `capture/*.png` | The screenshots. |
+| `artboards/` | The approved artboards themselves: each board's HTML source and a 1:1 render in light and dark (see `artboards/README.md`). The reference for how each screen looks and is laid out. |
 | `capture/shots.cap.ts.txt` | The Playwright script that took them, reusing the `e2e/` helpers. Renamed so the type check skips it. |
 
 Not decided here (implementation records each in an ADR): self-hosting Inter and JetBrains Mono as `woff2` assets (Latin subsets, size to be measured; fonts are not JavaScript, so they sit outside the QA-01 budget), the theme toggle and where its choice is stored.

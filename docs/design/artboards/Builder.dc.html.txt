@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Builder</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+<link rel="stylesheet" href="./components.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+.pal-item{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:4px}
+.pal-item:hover{background:var(--surface-sunken)}
+.dl{display:grid;grid-template-columns:72px 1fr;gap:6px 10px;font-size:12px}
+.dl dt{color:var(--text-subtle)} .dl dd{margin:0;font-family:var(--font-mono);font-size:11.5px;word-break:break-all}
+</style>
+</helmet>
+<div class="nfb {{themeClass}}" style="width: 1440px; height: 900px; display: grid; grid-template-rows: 44px minmax(0, 1fr) 26px; overflow: hidden">
+
+  <header class="app-header">
+    <div class="brand"><svg class="nf-logo" width="22" height="22" viewBox="0 0 251 251" role="img" aria-label="Nextflow"><path d="M0 47.0195C39.45 49.6394 71.06 81.3272 73.54 120.815H119.61C117.05 55.8589 64.93 3.64245 0 0.942627V47.0195Z" fill="#0DC09D"/><path d="M73.8 131.324C71.18 170.771 39.49 202.379 0 204.859V250.926C64.96 248.366 117.18 196.249 119.88 131.324H73.8Z" fill="#0DC09D"/><path d="M176.201 120.545C178.821 81.0972 210.511 49.4894 250.001 47.0095V0.942627C185.041 3.50245 132.821 55.619 130.121 120.545H176.201Z" fill="#0DC09D"/><path d="M250.001 204.849C210.551 202.229 178.941 170.542 176.461 131.054H130.391C132.951 196.01 185.071 248.226 250.001 250.926V204.849Z" fill="#0DC09D"/></svg>nf-builder</div>
+    <span style="width: 1px; height: 20px; background: var(--border); margin: 0 4px"></span>
+    <button class="btn btn-ghost" type="button" aria-haspopup="menu">rnaseq-lite<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
+    <span class="hint" style="display: flex; align-items: center; gap: 4px"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>Saved in this browser</span>
+    <div style="display: flex; gap: 2px; margin-left: 8px">
+      <button class="icon-btn" type="button" aria-label="Undo"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 4L2 7l3 3M2 7h7.5a3.5 3.5 0 010 7H7"/></svg></button>
+      <button class="icon-btn" type="button" aria-label="Redo" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M11 4l3 3-3 3M14 7H6.5a3.5 3.5 0 000 7H9"/></svg></button>
+    </div>
+    <div style="flex: 1"></div>
+    <button class="btn btn-ghost" type="button">New project…</button>
+    <button class="btn btn-ghost" type="button">Import</button>
+    <button class="btn btn-primary" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2.5v8M4.5 7L8 10.5 11.5 7M3 13.5h10"/></svg>Export .zip</button>
+    <span style="width: 1px; height: 20px; background: var(--border); margin: 0 4px"></span>
+    <span class="hint">Nextflow</span><button class="select-trigger" type="button" style="width: 76px; height: 28px">26.10<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
+    <button class="icon-btn" type="button" aria-label="Theme: light"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13 9.5A5.5 5.5 0 016.5 3 5.5 5.5 0 1013 9.5z"/></svg></button>
+  </header>
+
+  <div style="display: grid; grid-template-columns: 264px minmax(0, 1fr) 320px; min-height: 0; background: var(--border); gap: 1px">
+    <aside class="col" aria-label="Palette">
+      <div style="padding: 10px 10px 8px; display: flex; flex-direction: column; gap: 8px">
+        <div class="seg" role="tablist" style="width: 100%"><button type="button" aria-pressed="true" style="flex: 1">Components</button><button type="button" aria-pressed="false" style="flex: 1">Files</button></div>
+        <div class="input"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" style="color: var(--text-subtle)" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><span class="ph">Search components</span><span class="kbd" style="margin-left: auto">/</span></div>
+      </div>
+      <div style="overflow: hidden; padding: 0 6px; display: flex; flex-direction: column; gap: 2px">
+        <div class="caps" style="padding: 6px 8px">Nextflow language 26.10</div>
+        <sc-for list="{{palette}}" as="sec" hint-placeholder-count="7">
+          <div>
+            <div class="pal-item" style="font-weight: 600"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" style="color: var(--text-subtle); transform: rotate({{sec.rot}})" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>{{sec.name}}</div>
+            <sc-for list="{{sec.items}}" as="it" hint-placeholder-count="2">
+              <div class="pal-item" style="padding-left: 26px"><span class="badge {{it.k}}" style="width: 20px; justify-content: center; padding: 0">{{it.g}}</span>{{it.name}}<sc-if value="{{it.tag}}" hint-placeholder-val="{{false}}"><span class="badge badge-warning" style="margin-left: auto">{{it.tag}}</span></sc-if></div>
+            </sc-for>
+          </div>
+        </sc-for>
+        <div style="height: 1px; background: var(--border); margin: 8px 0"></div>
+        <div style="display: flex; align-items: center; padding: 0 8px"><span class="caps" style="flex: 1">Registry</span><button class="icon-btn icon-btn-sm" type="button" aria-label="Refresh registry"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13 8a5 5 0 11-1.5-3.5M13 2.5v3h-3"/></svg></button></div>
+        <div class="hint" style="padding: 4px 8px">Type to search modules and plugins. Snapshot from 3 Dec 2026.</div>
+        <a href="#" style="color: var(--accent); font-size: 12px; padding: 0 8px">Browse registry.nextflow.io</a>
+      </div>
+    </aside>
+
+    <main class="col" style="background: var(--canvas-bg)">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" aria-selected="true" type="button"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" style="color: var(--kind-workflow-edge)" aria-hidden="true"><circle cx="4" cy="4" r="2"/><circle cx="12" cy="12" r="2"/><path d="M6 4h3a3 3 0 013 3v3"/></svg>main.nf</button>
+        <button class="tab" role="tab" aria-selected="false" type="button">ALIGN<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" aria-label="Close ALIGN"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+        <button class="tab" role="tab" aria-selected="false" type="button">nextflow.config</button>
+        <button class="tab" role="tab" aria-selected="false" type="button">nextflow_schema.json</button>
+        <button class="icon-btn" type="button" aria-label="Open file" style="align-self: center; margin-left: 4px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+      </div>
+      <div class="canvas-pane" style="flex: 1">
+        <div style="position: absolute; left: 12px; right: 12px; top: 10px; display: flex; align-items: center; gap: 8px; z-index: 2">
+          <nav class="toolbar" aria-label="Breadcrumb" style="padding: 0 10px; height: 30px; gap: 6px; font-size: 12px"><span class="mono subtle">main.nf</span><span class="subtle">/</span><span style="font-weight: 600">entry workflow</span></nav>
+          <div class="toolbar" style="padding: 0 4px 0 10px; height: 30px; gap: 6px; font-size: 12px; box-shadow: none"><span class="subtle">Plugins</span><span class="chip">nf-schema@2.5.1</span></div>
+          <div style="flex: 1"></div>
+          <div class="seg" role="radiogroup" aria-label="View mode" style="background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-2)"><button type="button" role="radio" aria-checked="true">Graph</button><button type="button" role="radio" aria-checked="false">Split</button><button type="button" role="radio" aria-checked="false">Code</button></div>
+        </div>
+        <svg width="856" height="700" style="position: absolute; left: 0; top: 0" aria-hidden="true">
+          <path class="edge-path" d="M146 311 C 190 311, 170 151, 214 151"/>
+          <path class="edge-path is-selected" d="M146 311 C 180 311, 180 331, 214 331"/>
+          <path class="edge-path value" d="M146 333 C 300 333, 330 471, 454 471"/>
+          <path class="edge-path value" d="M146 355 C 290 355, 320 493, 454 493"/>
+          <path class="edge-path" d="M434 173 C 446 173, 440 219, 452 219"/>
+          <path class="edge-path" d="M434 353 C 446 353, 440 219, 452 219"/>
+          <path class="edge-path" d="M434 331 C 444 331, 440 449, 454 449"/>
+          <path class="edge-path" d="M592 219 C 600 219, 602 191, 610 191"/>
+          <path class="edge-path" d="M830 191 C 870 191, 650 511, 690 511"/>
+          <path class="edge-path" d="M674 449 C 684 449, 680 533, 690 533"/>
+        </svg>
+        <div class="node" style="left: 24px; top: 270px; width: 128px"><div class="node-head k-param"><span class="kind">Params</span></div><div class="port out">input<span class="handle"></span></div><div class="port out">fasta<span class="handle value"></span></div><div class="port out">gtf<span class="handle value"></span></div></div>
+        <div class="node" style="left: 214px; top: 104px"><div class="node-head k-process"><span class="kind">Process</span><span class="name">FASTQC</span><span class="hint" style="margin-left: auto">nf-core</span></div><div class="node-ports"><div><div class="port in"><span class="handle"></span>reads</div></div><div><div class="port out">html<span class="handle"></span></div><div class="port out">zip<span class="handle"></span></div></div></div></div>
+        <div class="node is-selected" style="left: 214px; top: 284px" tabindex="0" aria-label="TRIMGALORE, process, selected"><div class="node-head k-process"><span class="kind">Process</span><span class="name">TRIMGALORE</span><span class="badge badge-neutral" style="margin-left: auto">typed</span></div><div class="node-ports"><div><div class="port in"><span class="handle"></span>sample</div></div><div><div class="port out">trimmed<span class="handle"></span></div><div class="port out">report<span class="handle"></span></div></div></div></div>
+        <div class="node" style="left: 452px; top: 200px; width: 140px; border-radius: 999px"><div style="display: flex; align-items: center; gap: 6px; padding: 8px 12px"><span class="badge k-operator">f</span><span class="mono">mix</span><span class="subtle mono">collect</span></div></div>
+        <div class="node" style="left: 610px; top: 144px"><div class="node-head k-process"><span class="kind">Process</span><span class="name">MULTIQC</span><span class="hint" style="margin-left: auto">nf-core</span></div><div class="node-ports"><div><div class="port in"><span class="handle"></span>files</div></div><div><div class="port out">report<span class="handle"></span></div></div></div></div>
+        <div class="node is-error" style="left: 454px; top: 402px"><div class="node-head k-workflow"><span class="kind">Workflow</span><span class="name">ALIGN</span><span class="badge badge-danger" style="margin-left: auto">1 error</span></div><div class="node-ports"><div><div class="port in"><span class="handle"></span>reads</div><div class="port in"><span class="handle value"></span>fasta</div><div class="port in"><span class="handle value"></span>gtf</div></div><div><div class="port out">bam<span class="handle"></span></div><div class="port out">logs<span class="handle"></span></div></div></div></div>
+        <div class="node" style="left: 690px; top: 470px; width: 150px"><div class="node-head k-output"><span class="kind">Output</span><span class="name">publish</span></div><div class="port in"><span class="handle"></span>multiqc</div><div class="port in"><span class="handle"></span>bams</div></div>
+
+        <div class="toolbar" role="toolbar" aria-label="Canvas" style="position: absolute; left: 12px; bottom: 12px">
+          <button class="icon-btn" type="button" aria-label="Zoom out"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 8h10"/></svg></button>
+          <span class="mono subtle" style="width: 40px; text-align: center; font-size: 11px">100%</span>
+          <button class="icon-btn" type="button" aria-label="Zoom in"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+          <span class="toolbar-sep"></span>
+          <button class="icon-btn" type="button" aria-label="Fit view"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
+          <button class="icon-btn" type="button" aria-label="Auto-layout selected nodes"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="2" width="5" height="4" rx="1"/><rect x="9" y="10" width="5" height="4" rx="1"/><path d="M4.5 6v3.5a1 1 0 001 1H9"/></svg></button>
+          <button class="icon-btn is-on" type="button" aria-label="Port labels" aria-pressed="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 8.5V3h5.5L14 9.5 9.5 14z"/></svg></button>
+        </div>
+        <div class="card" style="position: absolute; right: 12px; bottom: 12px; width: 150px; height: 96px; box-shadow: var(--shadow-2); background: var(--surface)" aria-hidden="true">
+          <div style="position: absolute; left: 20px; top: 34px; width: 16px; height: 10px; border-radius: 2px; background: var(--kind-param-bg)"></div><div style="position: absolute; left: 44px; top: 18px; width: 28px; height: 10px; border-radius: 2px; background: var(--kind-process-bg)"></div><div style="position: absolute; left: 44px; top: 38px; width: 28px; height: 10px; border-radius: 2px; background: var(--selection)"></div><div style="position: absolute; left: 84px; top: 56px; width: 28px; height: 12px; border-radius: 2px; background: var(--kind-workflow-bg)"></div><div style="position: absolute; left: 112px; top: 22px; width: 28px; height: 10px; border-radius: 2px; background: var(--kind-process-bg)"></div>
+          <div style="position: absolute; inset: 8px; border: 1.5px solid var(--accent); border-radius: 3px"></div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="col" aria-label="Details" style="overflow: hidden">
+      <div style="display: flex; align-items: center; gap: 4px; height: 34px; padding: 0 6px 0 12px; border-bottom: 1px solid var(--border); background: var(--surface-2)">
+        <span class="caps" style="flex: 1">Details</span>
+        <button class="icon-btn icon-btn-sm" type="button" aria-label="Edit (Enter)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></svg></button>
+        <button class="icon-btn icon-btn-sm" type="button" aria-label="Code"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5.5 4L2 8l3.5 4M10.5 4L14 8l-3.5 4"/></svg></button>
+        <button class="icon-btn icon-btn-sm" type="button" aria-label="More actions"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="12.5" cy="8" r="1.2"/></svg></button>
+      </div>
+      <div style="padding: 16px; display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; gap: 10px; align-items: flex-start">
+          <span class="badge k-process" style="width: 32px; height: 32px; justify-content: center; font-size: 13px">P</span>
+          <div><div style="font-size: 15px; font-weight: 600" class="mono">TRIMGALORE</div><div class="hint">Typed process · local module</div></div>
+        </div>
+        <p style="margin: 0">Adapter and quality trimming for paired-end reads.</p>
+        <dl class="dl" style="margin: 0"><dt>File</dt><dd>modules/local/trimgalore/main.nf</dd><dt>Label</dt><dd>process_high</dd><dt>Container</dt><dd>quay.io/biocontainers/trim-galore:0.6.10</dd><dt>Tag</dt><dd>sample.id</dd></dl>
+        <div>
+          <div class="caps" style="margin-bottom: 6px">Inputs</div>
+          <div class="card" style="padding: 8px 10px"><div style="display: flex; gap: 6px; font-size: 12px"><span class="mono" style="font-weight: 600">sample</span><span class="mono" style="color: var(--code-type)">Sample</span><span class="subtle" style="margin-left: auto">from params.input</span></div><div class="hint" style="margin-top: 2px">Paired-end reads for one sample</div></div>
+        </div>
+        <div>
+          <div class="caps" style="margin-bottom: 6px">Outputs</div>
+          <div class="card">
+            <div style="display: flex; gap: 6px; font-size: 12px; padding: 7px 10px; border-bottom: 1px solid var(--border)"><span class="mono" style="font-weight: 600">trimmed</span><span class="mono" style="color: var(--code-type)">Sample</span><span class="subtle" style="margin-left: auto">to ALIGN.reads</span></div>
+            <div style="display: flex; gap: 6px; font-size: 12px; padding: 7px 10px"><span class="mono" style="font-weight: 600">report</span><span class="mono" style="color: var(--code-type)">Path</span><span class="subtle" style="margin-left: auto">to mix</span></div>
+          </div>
+        </div>
+        <div>
+          <div class="caps" style="margin-bottom: 6px">Script</div>
+          <div class="code" style="padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); font-size: 11.5px; line-height: 18px">trim_galore --paired --gzip \
+  --cores <span class="tk-t">${task.cpus}</span> \
+  <span class="tk-t">${sample.fastq_1}</span> <span class="tk-t">${sample.fastq_2}</span></div>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 6px; background: var(--success-subtle); color: var(--success-text); font-size: 12px"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>Valid for Nextflow 26.10</div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="status-bar">
+    <button class="btn btn-ghost btn-sm sev-error" type="button" style="height: 20px; color: var(--danger-text)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 5v3.5M8 11v.5"/></svg>1 error</button>
+    <button class="btn btn-link" type="button" style="font-size: 12px">2 suggestions</button>
+    <span>7 nodes · 10 channels</span>
+    <span style="flex: 1"></span>
+    <span class="mono" style="font-size: 11px">nextflow.enable.types = true</span>
+    <span>Nextflow 26.10</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const open = (name, items) => ({ name, rot: '90deg', items });
+    const shut = (name) => ({ name, rot: '0deg', items: [] });
+    return {
+      themeClass: (this.props.theme ?? 'light') === 'dark' ? 'theme-dark' : 'theme-light',
+      palette: [
+        open('Processes', [{ name: 'Process', g: 'P', k: 'k-process' }, { name: 'Exec process', g: 'P', k: 'k-process' }, { name: 'Agent', g: 'A', k: 'k-process', tag: 'Preview' }]),
+        open('Workflows', [{ name: 'Workflow', g: 'W', k: 'k-workflow' }, { name: 'Include pipeline', g: 'W', k: 'k-workflow' }]),
+        open('Params & outputs', [{ name: 'Param', g: 'p', k: 'k-param' }, { name: 'Output', g: 'o', k: 'k-output' }]),
+        shut('Channel factories'), shut('Operators'), shut('Types, functions & includes'), shut('Plugins & config')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>New project dialog</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+<link rel="stylesheet" href="./components.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="nfb {{themeClass}}" style="width: 1440px; height: 900px; position: relative; background: var(--bg); overflow: hidden">
+  <div style="position: absolute; inset: 0; background: var(--overlay)"></div>
+  <div role="dialog" aria-modal="true" aria-labelledby="np-title" class="dialog" style="position: absolute; left: 50%; top: 20px; transform: translateX(-50%); width: 760px">
+    <div class="dialog-head"><h2 id="np-title">New project</h2><button class="icon-btn" type="button" aria-label="Close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+    <div style="display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 0">
+      <nav aria-label="How to start" style="padding: 12px; border-right: 1px solid var(--border); background: var(--surface-2); display: flex; flex-direction: column; gap: 2px">
+        <div class="caps" style="padding: 4px 8px 6px">How to start</div>
+        <div class="tree-row" style="height: 32px">Start blank</div>
+        <div class="tree-row is-selected" style="height: 32px" aria-current="true">From a template</div>
+        <div class="tree-row" style="height: 32px">Import</div>
+        <div class="tree-row" style="height: 32px">Restore backup</div>
+      </nav>
+      <div class="dialog-body" style="display: flex; flex-direction: column; gap: 4px">
+        <div class="caps" style="margin-bottom: 4px">Template</div>
+        <div role="radiogroup" aria-label="Template" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px">
+          <div class="card card-pick" role="radio" aria-checked="false" tabindex="-1"><span style="font-weight: 600">Hello world</span><span class="hint">A typed pipeline with one process that writes a greeting to a file.</span><span class="hint mono" style="margin-top: 4px">1 process · 3 files</span></div>
+          <div class="card card-pick" role="radio" aria-checked="true" tabindex="0"><span style="font-weight: 600; color: var(--accent-text)">Samplesheet to MultiQC</span><span class="hint" style="color: var(--accent-text)">Reads a samplesheet, runs FastQC on each sample and summarises the results in one MultiQC report.</span><span class="hint mono" style="margin-top: 4px; color: var(--accent-text)">2 processes · 11 files</span></div>
+        </div>
+        <div class="form-row"><label for="np-name">Name</label><div class="input is-focus" id="np-name">samplesheet-qc<span style="width: 1px; height: 16px; background: var(--text)"></span></div><span></span><div class="help hint">Used for the folder and the exported zip</div></div>
+        <div class="form-row"><label>Nextflow version</label><button class="select-trigger" type="button" style="width: 140px">26.10<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button><span></span></div>
+        <div class="form-row" style="align-items: start"><span class="label">Options</span>
+          <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 6px">
+            <label style="display: flex; gap: 10px; align-items: flex-start"><span class="checkbox is-on"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></span><span><span style="font-weight: 500">Publish docs to GitHub Pages</span><br><span class="hint">Adds docs/usage.md, docs/output.md and a GitHub Actions workflow that builds documentation with nf-docs and publishes it to GitHub Pages. <a href="#" style="color: var(--accent)">About nf-docs</a></span></span></label>
+            <label style="display: flex; gap: 10px; align-items: flex-start"><span class="checkbox"></span><span><span style="font-weight: 500">Generate metro map</span><br><span class="hint">Adds assets/metro_map.mmd, drawn from the entry workflow, and keeps it in step.</span></span></label>
+          </div><span></span></div>
+      </div>
+    </div>
+    <div class="dialog-foot"><span class="hint">Stored in this browser only</span><span class="spacer"></span><button class="btn btn-secondary" type="button">Cancel</button><button class="btn btn-primary" type="button">Create project</button></div>
+  </div>
+  <div style="position: absolute; left: 50%; transform: translateX(-50%); bottom: 16px; width: 760px; display: flex; gap: 20px; align-items: flex-start"><div class="card" style="flex: 1; padding: 14px; box-shadow: var(--shadow-3)">
+    <div class="caps" style="margin-bottom: 8px">Import route, step 1 of 2</div>
+    <div class="seg" style="margin-bottom: 10px"><button type="button" aria-pressed="true">GitHub</button><button type="button" aria-pressed="false">Zip file</button></div>
+    <div class="form-row form-row-stack" style="padding: 0 0 6px"><label>Repository</label><div class="input"><span class="ph">owner/name or URL</span></div></div>
+    <div class="form-row form-row-stack" style="padding: 0 0 6px"><label>Branch, tag or commit</label><div class="input"><span class="ph">Default branch</span></div></div>
+    <div style="display: flex; justify-content: flex-end"><button class="btn btn-primary btn-sm" type="button">Review</button></div>
+  </div>
+  <div class="card" style="flex: 1; padding: 14px; box-shadow: var(--shadow-3)">
+    <div class="caps" style="margin-bottom: 8px">Import route, step 2: review</div>
+    <div style="display: flex; gap: 6px; margin-bottom: 8px"><span class="badge badge-success">42 files</span><span class="badge badge-warning">3 skipped</span></div>
+    <div style="font-size: 12px; display: flex; flex-direction: column; gap: 6px">
+      <div><span style="font-weight: 500">Larger than 1 MB, too big to edit here</span><div class="hint mono">assets/test.bam</div></div>
+      <div><span style="font-weight: 500">Matched the ignore list</span><div class="hint mono">.nf-test/, work/</div></div>
+    </div>
+    <div style="display: flex; justify-content: space-between; margin-top: 10px"><button class="btn btn-ghost btn-sm" type="button">Back</button><button class="btn btn-primary btn-sm" type="button">Create</button></div>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { themeClass: (this.props.theme ?? "light") === "dark" ? "theme-dark" : "theme-light" }; }
+}
+</script>
+</body>
+</html>

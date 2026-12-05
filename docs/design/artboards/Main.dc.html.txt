@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Foundations</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+<link rel="stylesheet" href="./components.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+.sw{display:flex;align-items:center;gap:10px;padding:6px 0}
+.chipc{width:40px;height:28px;border-radius:4px;border:1px solid var(--border);flex:none}
+</style>
+</helmet>
+<div class="nfb theme-light" style="width: 1440px; min-height: 1240px; padding: 48px 56px; display: flex; flex-direction: column; gap: 32px; background: var(--surface)">
+  <div style="display: flex; align-items: flex-end; gap: 32px">
+    <div style="flex: 1">
+      <div class="caps">nf-builder design pass, phase 5</div>
+      <h1 style="margin: 6px 0 8px; font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -0.01em">Foundations</h1>
+      <p class="muted" style="margin: 0; max-width: 760px">A quiet, dense tool surface. Neutral cool greys carry the structure, one teal accent marks what you can act on, a separate blue marks focus and selection, and colour by node kind stays in the header strip so the graph reads at a glance. Every token below exists in light and dark in <span class="mono">tokens.css</span>; the current <span class="mono">--color-*</span> names are kept as aliases so features migrate one file at a time.</p>
+    </div>
+    <div style="display: flex; gap: 8px">
+      <span class="badge badge-neutral">Inter, self-hosted</span>
+      <span class="badge badge-neutral">JetBrains Mono, self-hosted</span>
+      <span class="badge badge-success">WCAG AA pairs</span>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+    <sc-for list="{{themes}}" as="th" hint-placeholder-count="2">
+      <div class="{{th.cls}}" style="background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 24px; display: flex; flex-direction: column; gap: 20px; color: var(--text)">
+        <div style="display: flex; align-items: center; justify-content: space-between">
+          <div style="font-size: 15px; font-weight: 600">{{th.name}}</div>
+          <div style="display: flex; gap: 8px"><button class="btn btn-primary btn-sm" type="button">Primary</button><button class="btn btn-secondary btn-sm" type="button">Secondary</button><a href="#" style="color: var(--accent); font-size: 12px; align-self: center">Link</a></div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 20px">
+          <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+            <div>
+              <div class="caps" style="margin-bottom: 4px">{{g.name}}</div>
+              <sc-for list="{{g.items}}" as="s" hint-placeholder-count="6">
+                <div class="sw"><div class="chipc" style="background: var({{s.v}})"></div><div><div class="mono" style="font-size: 11px">{{s.v}}</div><div class="hint">{{s.use}}</div></div></div>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+        <div>
+          <div class="caps" style="margin-bottom: 8px">Node kinds: header strip and edge colour</div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px">
+            <sc-for list="{{kinds}}" as="k" hint-placeholder-count="7">
+              <span class="badge {{k.cls}}" style="height: 22px; padding: 0 8px; font-size: 11px; letter-spacing: .04em; text-transform: uppercase">{{k.name}}</span>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 24px">
+    <div class="card" style="padding: 20px">
+      <div class="caps" style="margin-bottom: 12px">Type: Inter for UI, JetBrains Mono for code and identifiers</div>
+      <sc-for list="{{type}}" as="t" hint-placeholder-count="6">
+        <div style="display: flex; align-items: baseline; gap: 16px; padding: 4px 0; border-bottom: 1px solid var(--border)">
+          <span class="mono subtle" style="width: 120px; font-size: 11px">{{t.tok}}</span>
+          <span style="font-size: {{t.size}}; line-height: {{t.lh}}; font-weight: {{t.w}}">{{t.sample}}</span>
+        </div>
+      </sc-for>
+      <div class="mono" style="margin-top: 10px">FASTQC(ch_reads) // --font-mono 12/20</div>
+    </div>
+    <div class="card" style="padding: 20px">
+      <div class="caps" style="margin-bottom: 12px">Space: 4 px grid</div>
+      <sc-for list="{{space}}" as="s" hint-placeholder-count="9">
+        <div style="display: flex; align-items: center; gap: 12px; height: 22px"><span class="mono subtle" style="width: 72px; font-size: 11px">{{s.tok}}</span><span style="height: 10px; width: {{s.px}}; background: var(--accent); border-radius: 2px"></span><span class="hint">{{s.px}}</span></div>
+      </sc-for>
+      <div class="caps" style="margin: 16px 0 8px">Control heights</div>
+      <div style="display: flex; align-items: flex-end; gap: 8px"><button class="btn btn-secondary btn-sm" type="button">24 sm</button><button class="btn btn-secondary" type="button">32 md</button><button class="btn btn-secondary btn-lg" type="button">40 lg</button></div>
+    </div>
+    <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
+      <div class="caps">Radius</div>
+      <div style="display: flex; gap: 12px">
+        <sc-for list="{{radii}}" as="r" hint-placeholder-count="4">
+          <div style="text-align: center"><div style="width: 56px; height: 44px; border: 1.5px solid var(--border-strong); border-radius: {{r.px}}; background: var(--surface-2)"></div><div class="hint" style="margin-top: 4px">{{r.name}}</div></div>
+        </sc-for>
+      </div>
+      <div class="caps">Elevation</div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 4px; background: var(--bg); border-radius: 6px">
+        <sc-for list="{{shadows}}" as="e" hint-placeholder-count="4">
+          <div style="background: var(--surface); border-radius: 6px; padding: 10px; box-shadow: var({{e.tok}})"><div class="mono" style="font-size: 11px">{{e.tok}}</div><div class="hint">{{e.use}}</div></div>
+        </sc-for>
+      </div>
+      <div class="hint">Focus: 2 px surface gap plus 2 px <span class="mono">--focus</span> ring on every interactive element. Motion: 120 ms and 200 ms, off under reduced motion.</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const groups = [
+      { name: 'Surfaces', items: [
+        { v: '--bg', use: 'App ground' }, { v: '--surface', use: 'Columns, dialogs' }, { v: '--surface-2', use: 'Tab strip, table heads' },
+        { v: '--surface-sunken', use: 'Hover, segmented track' }, { v: '--canvas-bg', use: 'React Flow pane' }, { v: '--border', use: 'Dividers' }, { v: '--border-strong', use: 'Control edges, 3:1' } ] },
+      { name: 'Text and accent', items: [
+        { v: '--text', use: 'Body, labels' }, { v: '--text-muted', use: 'Secondary text' }, { v: '--text-subtle', use: 'Hints, 4.5:1 min' },
+        { v: '--accent', use: 'Primary, links' }, { v: '--accent-subtle', use: 'Selected row' }, { v: '--focus', use: 'Focus ring' }, { v: '--selection', use: 'Selected node, edge' } ] },
+      { name: 'Status', items: [
+        { v: '--danger', use: 'Errors' }, { v: '--danger-subtle', use: 'Error row' }, { v: '--warning', use: 'Warnings' },
+        { v: '--success', use: 'Saved, passed' }, { v: '--info', use: 'Suggestions' }, { v: '--edge', use: 'Queue channel' }, { v: '--edge-value', use: 'Value channel, dashed' } ] }
+    ];
+    const kinds = ['process', 'workflow', 'param', 'factory', 'operator', 'output', 'code'].map((n) => ({ name: n, cls: 'k-' + n }));
+    return {
+      themes: [{ name: 'Light', cls: 'theme-light' }, { name: 'Dark', cls: 'theme-dark' }],
+      groups, kinds,
+      type: [
+        { tok: '--text-2xl 28/36', size: '28px', lh: '36px', w: 600, sample: 'Build Nextflow pipelines' },
+        { tok: '--text-xl 20/28', size: '20px', lh: '28px', w: 600, sample: 'New project' },
+        { tok: '--text-lg 15/22', size: '15px', lh: '22px', w: 600, sample: 'Inputs and outputs' },
+        { tok: '--text-md 13/20', size: '13px', lh: '20px', w: 400, sample: 'Default body and control text' },
+        { tok: '--text-sm 12/16', size: '12px', lh: '16px', w: 400, sample: 'Hints, ports, metadata' },
+        { tok: '--text-xs 11/16', size: '11px', lh: '16px', w: 600, sample: 'BADGES AND SECTION LABELS' }
+      ],
+      space: [['--space-0', 2], ['--space-1', 4], ['--space-2', 8], ['--space-3', 12], ['--space-4', 16], ['--space-5', 20], ['--space-6', 24], ['--space-8', 32], ['--space-12', 48]].map(([tok, n]) => ({ tok, px: n + 'px' })),
+      radii: [{ name: '4 controls', px: '4px' }, { name: '6 nodes', px: '6px' }, { name: '10 dialogs', px: '10px' }, { name: 'full chips', px: '999px' }],
+      shadows: [{ tok: '--shadow-1', use: 'Nodes at rest' }, { tok: '--shadow-2', use: 'Canvas toolbars' }, { tok: '--shadow-3', use: 'Menus, toasts' }, { tok: '--shadow-4', use: 'Dialogs, popup' }]
+    };
+  }
+}
+</script>
+</body>
+</html>

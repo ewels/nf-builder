@@ -1,0 +1,168 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-04T22:17:57Z"
+  },
+  "title": "nf-builder UI redesign",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1240,
+      "title": "Foundations: tokens"
+    },
+    "Components.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1960,
+      "title": "Component spec and states"
+    },
+    "Welcome.dc.html": {
+      "x": 0,
+      "y": 2540,
+      "w": 1440,
+      "h": 900,
+      "title": "Welcome"
+    },
+    "NewProject.dc.html": {
+      "x": 1520,
+      "y": 2540,
+      "w": 1440,
+      "h": 900,
+      "title": "New project dialog"
+    },
+    "Builder.dc.html": {
+      "x": 3040,
+      "y": 2540,
+      "w": 1440,
+      "h": 900,
+      "title": "Builder: canvas, selection, details"
+    },
+    "BuilderDark.dc.html": {
+      "x": 4560,
+      "y": 2540,
+      "w": 1440,
+      "h": 900,
+      "title": "Builder, dark"
+    },
+    "Popup.dc.html": {
+      "x": 0,
+      "y": 3560,
+      "w": 1440,
+      "h": 1300,
+      "title": "Add and edit popup"
+    },
+    "CodeViews.dc.html": {
+      "x": 1520,
+      "y": 3560,
+      "w": 1440,
+      "h": 1300,
+      "title": "Code, Split and Preview"
+    },
+    "Schema.dc.html": {
+      "x": 3040,
+      "y": 3560,
+      "w": 1440,
+      "h": 1300,
+      "title": "Schema builder"
+    },
+    "MetaYml.dc.html": {
+      "x": 4560,
+      "y": 3560,
+      "w": 1440,
+      "h": 900,
+      "title": "meta.yml form"
+    },
+    "FilesMetro.dc.html": {
+      "x": 0,
+      "y": 4980,
+      "w": 1440,
+      "h": 900,
+      "title": "Files view and metro map"
+    },
+    "Problems.dc.html": {
+      "x": 1520,
+      "y": 4980,
+      "w": 1440,
+      "h": 900,
+      "title": "Problems panel"
+    },
+    "Dialogs.dc.html": {
+      "x": 3040,
+      "y": 4980,
+      "w": 1440,
+      "h": 900,
+      "title": "Dialogs"
+    },
+    "States.dc.html": {
+      "x": 4560,
+      "y": 4980,
+      "w": 1440,
+      "h": 900,
+      "title": "Empty, loading and error states"
+    },
+    "ReadOnly.dc.html": {
+      "x": 6080,
+      "y": 2540,
+      "w": 1440,
+      "h": 900,
+      "title": "Read-only below 1024 px"
+    },
+    "BeforeAfter.dc.html": {
+      "x": 0,
+      "y": 6400,
+      "w": 1440,
+      "h": 13075,
+      "title": "Before and after"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Components.dc.html",
+    "Welcome.dc.html",
+    "NewProject.dc.html",
+    "Builder.dc.html",
+    "BuilderDark.dc.html",
+    "Popup.dc.html",
+    "CodeViews.dc.html",
+    "Schema.dc.html",
+    "MetaYml.dc.html",
+    "FilesMetro.dc.html",
+    "Problems.dc.html",
+    "Dialogs.dc.html",
+    "States.dc.html",
+    "ReadOnly.dc.html",
+    "BeforeAfter.dc.html"
+  ],
+  "notes": {
+    "t1": {
+      "x": 0,
+      "y": -300,
+      "text": "Visual system",
+      "kind": "title1",
+      "maxW": 2960
+    },
+    "t2": {
+      "x": 0,
+      "y": 2240,
+      "text": "Screens",
+      "kind": "title1",
+      "maxW": 7200
+    },
+    "t3": {
+      "x": 0,
+      "y": 6100,
+      "text": "Before and after",
+      "kind": "title1",
+      "maxW": 1440
+    }
+  },
+  "designSystems": []
+}
