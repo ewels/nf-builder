@@ -2,7 +2,8 @@
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
-import { node, selectNode } from "./canvas.ts";
+import { layoutSettled, node, selectNode, viewportZoom } from "./canvas.ts";
+import { editor } from "./code-view.ts";
 import {
   DESCRIBE,
   F302_START,
@@ -125,4 +126,65 @@ test("F-701 QA-11 UX-26: Shift+Enter extends the selection; the live region read
   await page.keyboard.press("Escape");
   await expect(page.locator(".react-flow__node.selected")).toHaveCount(0);
   await expect(live).toHaveText("Selection cleared");
+});
+
+test("F-701 UX-70: / focuses the palette search; F fits; L lays out; none fire in a text field, Monaco or a dialog", async ({
+  page,
+}) => {
+  await openStoredFixture(page, "kb-page-keys", DROP_START);
+  await expect(node(page, SOURCE)).toBeVisible();
+  await layoutSettled(page);
+  const fitted = await viewportZoom(page);
+  const home = await node(page, SOURCE).boundingBox();
+  // / moves the focus to the palette search, and typing there fits and lays out nothing
+  await page.locator(".react-flow__pane").focus();
+  await page.keyboard.press("/");
+  const search = page.getByRole("searchbox", { name: "Search components" });
+  await expect(search).toBeFocused();
+  await page.keyboard.type("fl");
+  await expect(search).toHaveValue("fl");
+  await search.fill("");
+  // zoom out with the canvas control, then F fits again
+  await page.getByRole("button", { name: "Zoom out" }).click();
+  await page.getByRole("button", { name: "Zoom out" }).click();
+  await expect.poll(() => viewportZoom(page)).toBeLessThan(fitted);
+  const zoomed = await viewportZoom(page);
+  await node(page, SOURCE).focus();
+  // none of the keys fires in a text field
+  await search.focus();
+  await page.keyboard.type("f");
+  expect(await viewportZoom(page)).toBe(zoomed);
+  await search.fill("");
+  // or in a dialog
+  const dialog = await openConnect(page, SOURCE);
+  await page.keyboard.press("f");
+  await page.keyboard.press("l");
+  expect(await viewportZoom(page)).toBe(zoomed);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  // F fits
+  await node(page, SOURCE).focus();
+  await page.keyboard.press("f");
+  await expect.poll(() => viewportZoom(page)).toBeCloseTo(fitted, 2);
+  // L lays the nodes out again: a node moved with the arrow keys goes back
+  await page.keyboard.press("Enter");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
+  await layoutSettled(page);
+  const moved = await node(page, SOURCE).boundingBox();
+  expect(moved?.y).not.toBe(home?.y);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("l");
+  await layoutSettled(page);
+  await expect
+    .poll(async () => (await node(page, SOURCE).boundingBox())?.y)
+    .toBeCloseTo(home?.y ?? 0, 0);
+  // Monaco keeps its letters
+  await page.keyboard.press("s");
+  await expect(editor(page)).toBeVisible();
+  await page.getByRole("button", { name: "Zoom out" }).click();
+  const again = await viewportZoom(page);
+  await page.locator(".monaco-editor .view-lines").click();
+  await page.keyboard.press("l");
+  await page.keyboard.press("f");
+  expect(await viewportZoom(page)).toBe(again);
 });

@@ -21,6 +21,7 @@ import { LeftColumn } from "./shell/left-column";
 import { SideColumn } from "./shell/side-column";
 import { StatusBar, type StatusProblems } from "./shell/status-bar";
 import { TabStrip } from "./shell/tab-strip";
+import { usePageKeys } from "./shell/use-page-keys";
 import { showWelcome, WelcomeScreen } from "./shell/welcome-screen";
 import { ToastRegion } from "./ui/toast";
 import { TabPanel } from "./views/tab-panel";
@@ -73,6 +74,7 @@ export function AppShell(): JSX.Element {
   useFileDropGuard();
   useHistoryKeys();
   useClipboardKeys();
+  usePageKeys();
   const readOnly = useReadOnly();
   const left = useLayout((s) => s.left);
   const right = useLayout((s) => s.right);

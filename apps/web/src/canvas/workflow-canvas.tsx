@@ -82,7 +82,12 @@ import { openNode, opensPopup } from "./node-keys";
 import { selectionMessage } from "./selection-announcement";
 import { useDropDwell } from "./use-drop-dwell";
 import { useRefitOnResize } from "./use-refit-on-resize";
-import { FIT_OPTIONS, registerViewport, sameStructure } from "./viewport";
+import {
+  FIT_OPTIONS,
+  registerCanvasCommands,
+  registerViewport,
+  sameStructure,
+} from "./viewport";
 
 const NODE_DESCRIPTION =
   "Press Enter or Space to select, Shift+Enter to add to the selection, then the arrow keys to move it";
@@ -697,6 +702,16 @@ function CanvasInner({
       }),
     [tab, screenToFlowPosition],
   );
+  // the page keys F and L reach the buttons' actions through this bridge (F-701, UX-70)
+  const commands = useRef({ fit: () => {}, layoutAll: () => {} });
+  useEffect(
+    () =>
+      registerCanvasCommands(tab, {
+        fit: () => commands.current.fit(),
+        layoutAll: () => commands.current.layoutAll(),
+      }),
+    [tab],
+  );
   const edgeUnder = (event: DragEvent): string | null =>
     edgeAtPoint(
       host.current?.ownerDocument ?? document,
@@ -797,6 +812,10 @@ function CanvasInner({
     } finally {
       setArranging(false);
     }
+  };
+  commands.current = {
+    fit: () => void fit(),
+    layoutAll: () => void runAutoLayout([]),
   };
   // expanding or collapsing a chain redraws it where it is: the viewport stays (F-308, UX-28)
   const toggleChain = (id: string) => {
