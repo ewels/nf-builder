@@ -18,6 +18,7 @@ import { focusTarget } from "../project/focus-target";
 import { useProjects } from "../project/project-store";
 import { useReadOnly } from "../read-only/read-only-store";
 import { PROBLEMS_PANEL_ID, statusLinkId } from "../shell/status-bar";
+import { EmptyState } from "../ui/state";
 import { focusAfterFix, nextRowFocus, type RowFocus } from "./problem-keys";
 import { ProblemRow } from "./problem-row";
 import { useProblems } from "./problems-store";
@@ -242,7 +243,7 @@ export function ProblemsPanelView({
         onKeyDown={onListKey}
       >
         {groups.length === 0 ? (
-          <p className="problems-empty">{EMPTY[view]}</p>
+          <EmptyState title={EMPTY[view]} />
         ) : (
           groups.map((group, position) => (
             <section key={group.path} className="problems-group">

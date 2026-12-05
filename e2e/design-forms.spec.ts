@@ -34,6 +34,7 @@ import {
   openPopupByDoubleClick,
   popup,
 } from "./popup.ts";
+import { statusCount } from "./problems.ts";
 import { createProjectInUi, switcher } from "./projects.ts";
 import { openNewProjectDialog } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
@@ -535,5 +536,69 @@ for (const scheme of SCHEMES) {
     await expect(update).toBeVisible();
     await expectDialogLook(update, page);
     expect(await overflowingText(update)).toEqual([]);
+  });
+}
+
+for (const scheme of SCHEMES) {
+  test(`F-709 step 1 QA-10: empty, loading and error states follow the design in ${scheme}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    // templates held back: a loading status with a spinner that is static under reduced motion
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/templates*", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("./");
+    const dialog = await openNewProjectDialog(page);
+    await dialog.getByRole("radio", { name: "From a template" }).check();
+    const loading = dialog.locator(".state-loading");
+    await expect(loading).toBeVisible();
+    await expect(loading).toHaveAttribute("role", "status");
+    await expect(loading.locator(".spinner")).toHaveCSS(
+      "animation-name",
+      "none",
+    );
+    expect(await contrastViolations(page, "dialog[open]")).toEqual([]);
+    release();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  test(`F-709 step 1 QA-10: a failed templates request shows an error state in ${scheme}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.route("**/templates*", (route) => route.abort());
+    await page.goto("./");
+    const dialog = await openNewProjectDialog(page);
+    await dialog.getByRole("radio", { name: "From a template" }).check();
+    const failed = dialog.locator(".state-error");
+    await expect(failed).toBeVisible();
+    await expect(failed).toHaveAttribute("role", "alert");
+    expect(await contrastViolations(page, "dialog[open]")).toEqual([]);
+  });
+
+  test(`F-709 step 1 QA-10: No workflow open and the empty problems panel are empty states in ${scheme}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("./");
+    await expect(switcher(page)).toBeEnabled();
+    await createProjectInUi(page, "empty-problems");
+    await canvasReady(page);
+    await statusCount(page, "problems").click();
+    const empty = page.locator(".state-empty");
+    await expect(empty.first()).toBeVisible();
+    await expect(empty.first().locator(".state-title")).toHaveText(
+      "No problems",
+    );
+    expect(await contrastViolations(page, ".state-empty")).toEqual([]);
   });
 }

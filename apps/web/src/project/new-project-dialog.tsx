@@ -22,6 +22,7 @@ import { plural } from "../import/import-summary";
 import { type ImportErrorAction, importErrorView } from "../import/messages";
 import type { GithubImportView } from "../import/use-github-import";
 import { Select } from "../ui/select";
+import { ErrorState, LoadingState } from "../ui/state";
 import {
   DEFAULT_PROJECT_NAME,
   normaliseProjectName,
@@ -436,10 +437,10 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
               <fieldset className="dialog-group">
                 <legend>Template</legend>
                 {templates.status === "loading" ? (
-                  <p className="muted">Loading templates…</p>
+                  <LoadingState>Loading templates…</LoadingState>
                 ) : null}
                 {templates.status === "error" ? (
-                  <p className="muted">Templates couldn't be loaded.</p>
+                  <ErrorState>Templates couldn't be loaded.</ErrorState>
                 ) : null}
                 {list?.templates.map((template) => (
                   <div className="dialog-choice" key={template.id}>
