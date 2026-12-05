@@ -605,7 +605,6 @@ html.is-resizing body * {
 .dialog-description {
   flex-basis: 100%;
   margin-left: 22px;
-  font-size: 12px;
 }
 
 .dialog-projects {
@@ -698,6 +697,18 @@ html.is-resizing body * {
   max-width: 560px;
   margin: var(--space-12) auto;
   padding: var(--space-4);
+}
+
+.welcome h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-2xl);
+  line-height: var(--leading-2xl);
+  font-weight: var(--weight-semibold);
+}
+
+.welcome > p {
+  margin: 0;
+  color: var(--text-muted);
 }
 
 .welcome-actions {

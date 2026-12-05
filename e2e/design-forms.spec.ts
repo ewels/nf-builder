@@ -8,8 +8,17 @@ import {
   openFixture,
   selectNode,
 } from "./canvas.ts";
-import { SCHEMES, type Scheme, style, tokenShadow } from "./design.ts";
+import {
+  contrastViolations,
+  expectDialogLook,
+  overflowingText,
+  SCHEMES,
+  type Scheme,
+  style,
+  tokenShadow,
+} from "./design.ts";
 import { createProjectInUi, switcher } from "./projects.ts";
+import { openNewProjectDialog } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
 
 async function openThemed(page: Page, scheme: Scheme): Promise<void> {
@@ -147,5 +156,60 @@ for (const scheme of SCHEMES) {
       );
     });
     expect(topmost).toBe(true);
+  });
+}
+
+for (const scheme of SCHEMES) {
+  test(`F-709 step 1 UX-60 QA-10: the welcome screen and the New project dialog follow the design in ${scheme}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("./");
+    const colour = (name: string) => tokenColour(page, name);
+    const welcome = page.locator(".welcome");
+    await expect(welcome).toBeVisible();
+    await expect(welcome.getByRole("heading", { level: 2 })).toHaveCSS(
+      "font-size",
+      "28px",
+    );
+    const start = welcome.getByRole("button", { name: "New project" });
+    await expect(start).toHaveCSS("background-color", await colour("--accent"));
+    await expect(start).toHaveCSS("color", await colour("--text-on-accent"));
+    for (const name of ["From template", "Import"])
+      await expect(
+        welcome.getByRole("button", { name, exact: true }),
+      ).toHaveCSS("border-top-color", await colour("--border-strong"));
+    expect(await contrastViolations(page)).toEqual([]);
+
+    await createProjectInUi(page, "welcome-row");
+    await page.goto("./");
+    const dialog = await openNewProjectDialog(page);
+    await expectDialogLook(dialog, page);
+    const name = dialog.getByLabel("Name");
+    expect(await name.evaluate((el) => el.getBoundingClientRect().height)).toBe(
+      32,
+    );
+    // the Name field has the focus on open
+    await name.evaluate((el) => (el as HTMLElement).blur());
+    await expect(name).toHaveCSS(
+      "border-top-color",
+      await colour("--border-strong"),
+    );
+    await name.focus();
+    await expect(name).toHaveCSS("border-top-color", await colour("--focus"));
+    expect(await style(name, "box-shadow")).toContain(await colour("--focus"));
+    for (const route of ["Start blank", "From a template", "Import"]) {
+      await dialog.getByRole("radio", { name: route }).check();
+      for (const radio of await dialog.getByRole("radio").all())
+        await expect(radio).toHaveCSS("accent-color", await colour("--accent"));
+      expect(await overflowingText(dialog)).toEqual([]);
+      expect(await contrastViolations(page, "dialog[open]")).toEqual([]);
+    }
+    await dialog.getByRole("radio", { name: "Start blank" }).check();
+    await expect(dialog.getByRole("link", { name: "About nf-docs" })).toHaveCSS(
+      "color",
+      await colour("--accent"),
+    );
   });
 }
