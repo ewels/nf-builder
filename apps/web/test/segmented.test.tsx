@@ -131,4 +131,35 @@ describe("F-707 Segmented (QA-10)", () => {
     ]);
     expect(buttons()[0]?.hasAttribute("aria-checked")).toBe(false);
   });
+
+  it("F-707 QA-10: a value that matches no option leaves the first enabled option as the tab stop", () => {
+    mount(
+      <Segmented
+        aria-label="View mode"
+        options={[
+          { value: "g", label: "Graph", disabled: true },
+          { value: "s", label: "Split" },
+          { value: "c", label: "Code" },
+        ]}
+        value="none"
+        onChange={() => undefined}
+      />,
+    );
+    expect(buttons().map((b) => b.tabIndex)).toEqual([-1, 0, -1]);
+  });
+
+  it("F-707 QA-10 ADR 0100: tabs semantics moves on left and right only; radios keep all four arrows", () => {
+    const tabsChange = vi.fn();
+    mount(<Harness semantics="tabs" onChange={tabsChange} />);
+    press(buttons()[1] as Element, "ArrowDown");
+    press(buttons()[1] as Element, "ArrowUp");
+    expect(tabsChange).not.toHaveBeenCalled();
+    press(buttons()[1] as Element, "ArrowRight");
+    expect(tabsChange).toHaveBeenLastCalledWith("c");
+    document.body.replaceChildren();
+    const radioChange = vi.fn();
+    mount(<Harness onChange={radioChange} />);
+    press(buttons()[1] as Element, "ArrowDown");
+    expect(radioChange).toHaveBeenLastCalledWith("c");
+  });
 });

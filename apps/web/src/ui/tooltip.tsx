@@ -97,7 +97,13 @@ export function Tooltip({
     >
       {cloneElement(
         children,
-        shown && !named ? { "aria-describedby": id } : {},
+        shown && !named
+          ? {
+              "aria-describedby": [children.props["aria-describedby"], id]
+                .filter(Boolean)
+                .join(" "),
+            }
+          : {},
       )}
       {shown ? (
         <span

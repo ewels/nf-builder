@@ -40,6 +40,9 @@ export function Segmented<V extends string>(
     className,
   } = props;
   const tabs = semantics === "tabs";
+  const stop = options.some((o) => o.value === value)
+    ? value
+    : options.find((o) => !o.disabled)?.value;
   const buttons = (event: KeyboardEvent<HTMLDivElement>) =>
     [...event.currentTarget.querySelectorAll("button")] as HTMLButtonElement[];
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -47,13 +50,12 @@ export function Segmented<V extends string>(
     const from = options.findIndex((o) => o.value === value);
     const moves = {
       ArrowRight: "next",
-      ArrowDown: "next",
       ArrowLeft: "previous",
-      ArrowUp: "previous",
+      ...(tabs ? {} : { ArrowDown: "next", ArrowUp: "previous" }),
       Home: "first",
       End: "last",
-    } as const;
-    const move = moves[event.key as keyof typeof moves];
+    } as Record<string, "next" | "previous" | "first" | "last">;
+    const move = moves[event.key];
     if (move === undefined) return;
     event.preventDefault();
     const to = moveActive(options, from, move, true);
@@ -94,7 +96,7 @@ export function Segmented<V extends string>(
                 : `${o.label} (${o.shortcut})`
             }
             disabled={o.disabled}
-            tabIndex={chosen ? 0 : -1}
+            tabIndex={o.value === stop ? 0 : -1}
             onClick={() => onChange(o.value)}
           >
             {o.label}

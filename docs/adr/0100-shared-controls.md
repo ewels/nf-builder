@@ -5,7 +5,7 @@
 
 ## Context
 
-ADR 0098 adds shared controls in `apps/web/src/ui/` and calls the sidebar switch (Components, Files) a segmented radio group. The sidebar is today a correct tablist with tabpanels, which F-204 and about a dozen end-to-end tests rely on. The design also lists the palette search, registry, Add scope, Add option and an add popup as type-ahead users. Plan: `docs/plan/handoff/plan-F-707.md`.
+ADR 0098 adds shared controls in `apps/web/src/ui/` and calls the sidebar switch (Components, Files) a segmented radio group. The sidebar is today a correct tablist with tabpanels, which F-204 and about a dozen end-to-end tests rely on. The design also lists the palette search, registry, Add scope, Add option and an add popup as type-ahead users.
 
 ## Decision
 

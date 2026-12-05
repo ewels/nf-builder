@@ -1,8 +1,8 @@
 /* Shared controls (F-707, ADR 0098): select trigger, listbox and options, segmented control, icon button, form row.
    Written on the tokens only; the reference is docs/design/components.css. */
 
-/* a popover element is positioned by React `style`; the UA centres it with `inset: 0` unless reset */
-[popover] {
+/* a listbox popover is positioned by React `style`; the UA centres it with `inset: 0` unless reset */
+.listbox[popover] {
   margin: 0;
   inset: auto;
   padding: 0;

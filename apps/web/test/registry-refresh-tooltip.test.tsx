@@ -72,4 +72,35 @@ describe("F-502 registry refresh tooltip (UX-14, ADR-0009)", () => {
       "Live data read 22 Nov 2026, 05:00 UTC; snapshot built 21 Nov 2026, 00:00 UTC",
     );
   });
+
+  it("F-502 F-707 UX-14 QA-10: the tooltip adds its id to the Refresh button's own aria-describedby", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    act(() =>
+      root.render(
+        <RegistrySectionView
+          state={{
+            status: "ready",
+            index: index({}),
+            refreshing: false,
+            refreshFailure: null,
+          }}
+          now={new Date("2026-11-22T05:00:00Z")}
+          query=""
+          matches={null}
+          onRefresh={() => undefined}
+        />,
+      ),
+    );
+    mounted.push(() => act(() => root.unmount()));
+    const button = host.querySelector(
+      'button[aria-label="Refresh registry data"]',
+    ) as HTMLButtonElement;
+    act(() => button.focus());
+    const tip = host.querySelector('[role="tooltip"]') as HTMLElement;
+    const ids = (button.getAttribute("aria-describedby") ?? "").split(" ");
+    expect(ids).toContain("registry-source");
+    expect(ids).toContain(tip.id);
+  });
 });
