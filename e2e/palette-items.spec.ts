@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady, layoutSettled, node } from "./canvas.ts";
+import { chooseOption } from "./controls.ts";
 import { readProject } from "./engine.ts";
 import { historyStatus, openStoredFixture, pressUndo } from "./history.ts";
 import {
@@ -63,7 +64,7 @@ async function addFromDialog(
   await add(page, label);
   const dialog = page.getByRole("dialog", { name: label, exact: true });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("listbox").selectOption({ label: option });
+  await chooseOption(dialog.getByRole("listbox"), { label: option });
   await dialog.getByRole("button", { name: label, exact: true }).click();
   await expect(dialog).toBeHidden();
   // confirming returns focus to the palette item, as Cancel does (UX-15, QA-11)

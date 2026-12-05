@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { layoutSettled, node } from "./canvas.ts";
+import { expectSelected } from "./controls.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
 import {
@@ -56,7 +57,8 @@ test("F-306 step 1 LA-10 UX-41: editing LEGACY_COUNT's inputs in the popup keeps
   const form = dialog(page);
   await expect(form).toBeVisible();
   // the tuple is one line with a row per component; the legacy form has no Stage or Topics sections
-  await expect(form.locator('[data-field="inputs.0.qualifier"]')).toHaveValue(
+  await expectSelected(
+    form.locator('[data-field="inputs.0.qualifier"]'),
     "tuple",
   );
   await expect(form.locator("legend", { hasText: /^Stage$/ })).toHaveCount(0);
@@ -126,7 +128,8 @@ test("F-306 step 2 UX-45 ADR-0007: after editing every section and Apply, no fil
   }
   // the node is still a legacy process: its popup is still the legacy form
   await openPopupByDoubleClick(page, COUNT_NODE);
-  await expect(
+  await expectSelected(
     dialog(page).locator('[data-field="inputs.0.qualifier"]'),
-  ).toHaveValue("tuple");
+    "tuple",
+  );
 });

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { layoutSettled, node, openProject } from "./canvas.ts";
+import { chooseOption, chooseSegment } from "./controls.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
 import { showFiles, treeRow } from "./files.ts";
@@ -59,7 +60,10 @@ async function addTimes(page: Page): Promise<void> {
   await form.getByRole("button", { name: "Add param", exact: true }).click();
   await form.locator('[data-field="params.2.name"]').fill("times");
   await form.locator('[data-field="params.2.type"]').fill("Integer");
-  await form.locator('[data-field="params.2.value.mode"]').click();
+  await chooseSegment(
+    form.locator('[data-field="params.2.value.mode"]'),
+    "Expression",
+  );
   await form.locator('[data-field="params.2.value"]').fill("2");
   await applyPopup(page, form);
 }
@@ -146,7 +150,7 @@ test("F-602 step 2: changing a type in the schema puts a diagnostic with a quick
   const editor = entry(page, "times").getByRole("group", {
     name: "Edit times",
   });
-  await editor.getByLabel("Type", { exact: true }).selectOption("number");
+  await chooseOption(editor.getByLabel("Type", { exact: true }), "number");
   await expect
     .poll(
       async () =>
@@ -211,9 +215,10 @@ test("F-602 FI-10: drag reorders and regroups, and every property is editable", 
       )
       .toEqual(["suffix"]);
     // keyboard: back again with Move to group
-    await entry(page, "suffix")
-      .getByLabel("Move suffix to group")
-      .selectOption("greeting_options");
+    await chooseOption(
+      entry(page, "suffix").getByLabel("Move suffix to group"),
+      "greeting_options",
+    );
     await expect.poll(order).toEqual(["greeting", "suffix"]);
     await extra.getByRole("button", { name: "Remove group" }).click();
     await expect(extra).toHaveCount(0);
@@ -228,7 +233,7 @@ test("F-602 FI-10: drag reorders and regroups, and every property is editable", 
     await setField(editor, "Description", "What to say.");
     await setField(editor, "Allowed values", "Hello, world!\nHi");
     await setField(editor, "Pattern", "^H");
-    await editor.getByLabel("Format", { exact: true }).selectOption("path");
+    await chooseOption(editor.getByLabel("Format", { exact: true }), "path");
     await editor.getByLabel("Required").click();
     await editor.getByLabel("Hidden").click();
     await expect

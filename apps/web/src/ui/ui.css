@@ -51,8 +51,7 @@
   flex: 1;
 }
 
-.toast-action,
-.toast-dismiss {
+.toast-action {
   font: inherit;
   cursor: pointer;
   color: var(--color-accent);
@@ -78,13 +77,19 @@
   padding: var(--space-1) var(--space-2);
   font-size: 12px;
   white-space: nowrap;
-  color: var(--color-header-text);
-  background: var(--color-header);
+  color: var(--surface);
+  background: var(--text);
   border-radius: var(--radius-1);
 }
 
 .tooltip[data-side="top"] {
   bottom: calc(100% + var(--space-1));
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.tooltip[data-side="bottom"] {
+  top: calc(100% + var(--space-1));
   left: 50%;
   transform: translateX(-50%);
 }

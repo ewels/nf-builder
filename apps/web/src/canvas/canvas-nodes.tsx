@@ -8,6 +8,7 @@ import {
 import { Handle, type NodeProps, Position } from "@xyflow/react";
 import { type CSSProperties, createContext, type JSX, useContext } from "react";
 import { type Glyph, GlyphIcon, PALETTE_GLYPHS } from "../glyphs";
+import { IconButton } from "../ui/icon-button";
 import { ConnectTargetsContext } from "./connect-targets";
 import {
   type CanvasFlowNode,
@@ -53,34 +54,33 @@ function ChainToggle({ data }: { data: NodeData }): JSX.Element | null {
   const expanded = view.expanded === true;
   const label = expanded ? "Collapse chain" : "Expand chain";
   return (
-    <button
-      type="button"
+    <IconButton
       className="canvas-chain-toggle nodrag nopan"
       aria-expanded={expanded}
-      aria-label={label}
-      title={label}
+      label={label}
+      icon={
+        <svg
+          width="10"
+          height="10"
+          viewBox="0 0 10 10"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M3.5 1.5 7 5 3.5 8.5" />
+        </svg>
+      }
       onClick={(event) => {
         event.stopPropagation();
         toggle(view.id);
       }}
       onKeyDown={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
-    >
-      <svg
-        width="10"
-        height="10"
-        viewBox="0 0 10 10"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path d="M3.5 1.5 7 5 3.5 8.5" />
-      </svg>
-    </button>
+    />
   );
 }
 

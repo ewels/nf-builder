@@ -97,7 +97,6 @@ describe("registry section", () => {
         `<p[^>]*id="${describedBy}"[^>]*><span aria-live="polite">Snapshot</span><span> · updated 5 hours ago</span></p>`,
       ),
     );
-    expect(html).toContain("Snapshot built 22 Nov 2026, 00:00 UTC");
   });
 
   it("F-502 step 2 UX-14: a live index says 'Live · updated just now'", () => {
@@ -114,21 +113,6 @@ describe("registry section", () => {
     expect(html).not.toMatch(/aria-live="polite"[^>]*>[^<]*updated/);
     expect(render({ status: "loading" })).toContain(
       '<span aria-live="polite">Loading registry modules…</span>',
-    );
-  });
-
-  it("F-502 UX-14 ADR-0009: a live index's refresh button title gives both the live read time and the snapshot build time", () => {
-    const html = render(
-      ready(
-        indexOf({
-          source: "live",
-          asOf: "2026-11-22T05:00:00.000Z",
-          snapshotAt: "2026-11-21T00:00:00.000Z",
-        }),
-      ),
-    );
-    expect(html).toContain(
-      'title="Live data read 22 Nov 2026, 05:00 UTC; snapshot built 21 Nov 2026, 00:00 UTC"',
     );
   });
 

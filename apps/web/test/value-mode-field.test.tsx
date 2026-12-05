@@ -36,26 +36,39 @@ const render = (props: Partial<Parameters<typeof ValueModeField>[0]> = {}) =>
   );
 
 describe("F-318 value mode field", () => {
-  it("F-318 QA-11: the Expression toggle is a pressed button named with the field", async () => {
+  const segments = () =>
+    [...host.querySelectorAll<HTMLButtonElement>('[role="radio"]')].map((r) => [
+      r.textContent,
+      r.getAttribute("aria-checked"),
+    ]);
+
+  it("F-318 QA-11: two modes are a Text and Expression radio group named with the field", async () => {
     const onChange = vi.fn();
     await render({ onChange });
-    const toggle = host.querySelector("button") as HTMLButtonElement;
-    expect(toggle.getAttribute("aria-pressed")).toBe("false");
-    expect(toggle.getAttribute("aria-label")).toBe(
-      "Expression for Value of container",
+    const group = host.querySelector('[role="radiogroup"]') as HTMLElement;
+    expect(group.getAttribute("aria-label")).toBe(
+      "Value mode for Value of container",
     );
-    await act(async () => toggle.click());
+    expect(group.getAttribute("data-field")).toBe("directives.0.args.mode");
+    expect(segments()).toEqual([
+      ["Text", "true"],
+      ["Expression", "false"],
+    ]);
+    const expression = host.querySelectorAll<HTMLElement>('[role="radio"]')[1];
+    await act(async () => expression?.click());
     expect(onChange).toHaveBeenCalledWith({
       mode: "expression",
       text: "'quay.io/x'",
     });
     await render({ mode: "expression", value: "'quay.io/x'" });
-    const pressed = host.querySelector("button") as HTMLButtonElement;
-    expect(pressed.getAttribute("aria-pressed")).toBe("true");
+    expect(segments()).toEqual([
+      ["Text", "false"],
+      ["Expression", "true"],
+    ]);
     expect(host.querySelector("input")?.className).toContain("mono");
   });
 
-  it("F-318 QA-11: outputs offer File, Files, Text and Expression in a select", async () => {
+  it("F-318 QA-11: outputs offer File, Files, Text and Expression as one radio group", async () => {
     const onChange = vi.fn();
     await render({
       label: "Output value",
@@ -65,19 +78,20 @@ describe("F-318 value mode field", () => {
       modes: ["file", "files", "string", "expression"],
       onChange,
     });
-    const select = host.querySelector("select") as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toEqual([
+    expect(segments().map((s) => s[0])).toEqual([
       "File",
       "Files",
       "Text",
       "Expression",
     ]);
-    expect(select.getAttribute("aria-label")).toBe("Kind of Output value");
-    expect(host.querySelector("button")).toBeNull();
-    await act(async () => {
-      select.value = "expression";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    const group = host.querySelector('[role="radiogroup"]') as HTMLElement;
+    expect(group.getAttribute("aria-label")).toBe(
+      "Value mode for Output value",
+    );
+    expect(group.getAttribute("data-field")).toBe("outputs.0.value.mode");
+    expect(host.querySelector("select")).toBeNull();
+    const expression = host.querySelectorAll<HTMLElement>('[role="radio"]')[3];
+    await act(async () => expression?.click());
     expect(onChange).toHaveBeenCalledWith({
       mode: "expression",
       text: "file('*.html')",

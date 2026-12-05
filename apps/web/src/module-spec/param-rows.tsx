@@ -2,6 +2,7 @@
 // tuple's components are rows of their own. Adding, removing or reordering entries is Update from process or Code.
 import type { SpecJson, SpecParam, SpecPointer } from "@nf-builder/engine";
 import { type JSX, useState } from "react";
+import { Select } from "../ui/select";
 
 /** The v1 schema's type enum (module/v1/schema.json). */
 export const SPEC_TYPES = [
@@ -88,24 +89,19 @@ function Entry({
   return (
     <li className="spec-param" data-spec-param={label}>
       <span className="spec-param-name">{param.name ?? "(unnamed)"}</span>
-      <select
+      <Select
         aria-label={`Type of ${label}`}
         value={type}
         disabled={disabled}
-        onChange={(e) => onSet(field("type"), e.target.value)}
-      >
-        {type === "" || (!known && isPlaceholder(type)) ? (
-          <option value={type}>{type === "" ? "No type" : type}</option>
-        ) : null}
-        {!known && !isPlaceholder(type) ? (
-          <option value={type}>{type}</option>
-        ) : null}
-        {SPEC_TYPES.map((t) => (
-          <option key={t} value={t}>
-            {t}
-          </option>
-        ))}
-      </select>
+        options={[
+          // a missing or placeholder type, or one the list doesn't have, stays selectable as it is
+          ...(type === "" || !known
+            ? [{ value: type, label: type === "" ? "No type" : type }]
+            : []),
+          ...SPEC_TYPES.map((t) => ({ value: t, label: t })),
+        ]}
+        onChange={(next) => onSet(field("type"), next)}
+      />
       <CommitInput
         label={`Description of ${label}`}
         value={

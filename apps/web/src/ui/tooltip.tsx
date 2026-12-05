@@ -19,7 +19,7 @@ interface TooltipProps {
   readonly text: string;
   /** Appended as "(F)". */
   readonly shortcut?: string;
-  readonly side?: "top" | "right";
+  readonly side?: "top" | "right" | "bottom";
   readonly children: ReactElement<{
     "aria-label"?: string;
     "aria-describedby"?: string;
@@ -97,7 +97,13 @@ export function Tooltip({
     >
       {cloneElement(
         children,
-        shown && !named ? { "aria-describedby": id } : {},
+        shown && !named
+          ? {
+              "aria-describedby": [children.props["aria-describedby"], id]
+                .filter(Boolean)
+                .join(" "),
+            }
+          : {},
       )}
       {shown ? (
         <span

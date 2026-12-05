@@ -129,9 +129,16 @@ describe("F-303 configure form", () => {
       "Script",
       "Stub",
     ]);
-    expect(host.querySelector('select:not([data-field$=".mode"])')).toBeNull();
+    // a value-mode radio group (data-field ends in .mode) is not a kind control
+    expect(
+      host.querySelector(
+        'select, button[role="combobox"]:not([data-field$=".mode"])',
+      ),
+    ).toBeNull();
     expect(host.querySelector('input[type="radio"]')).toBeNull();
-    expect(host.querySelector('[role="radiogroup"]')).toBeNull();
+    expect(
+      host.querySelector('[role="radiogroup"]:not([data-field$=".mode"])'),
+    ).toBeNull();
     const labels = [...host.querySelectorAll("label, legend")].map(
       (l) => l.textContent?.toLowerCase() ?? "",
     );
@@ -337,13 +344,13 @@ describe("F-318 configure form value modes", () => {
   it("F-318 UX-41: switching an output to files turns Path into Set<Path>", async () => {
     const onChange = vi.fn();
     await render({ onChange });
-    const select = host.querySelector(
+    const group = host.querySelector(
       '[data-field="outputs.0.value.mode"]',
-    ) as HTMLSelectElement;
-    await act(async () => {
-      select.value = "files";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    ) as HTMLElement;
+    const files = [
+      ...group.querySelectorAll<HTMLElement>('[role="radio"]'),
+    ].find((r) => r.textContent === "Files");
+    await act(async () => files?.click());
     expect(last(onChange).outputs[0]).toMatchObject({
       mode: "files",
       type: "Set<Path>",

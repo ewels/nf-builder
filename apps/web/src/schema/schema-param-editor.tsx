@@ -7,6 +7,7 @@ import type {
   SchemaType,
 } from "@nf-builder/engine";
 import type { JSX } from "react";
+import { Select } from "../ui/select";
 import { CommitField } from "./commit-field";
 import type { SchemaCtx } from "./schema-ctx";
 import {
@@ -82,13 +83,16 @@ export function SchemaParamEditor({
         }
       />
       <div className="schema-field">
-        <label htmlFor={`${row.name}-type`}>Type</label>
-        <select
+        <label id={`${row.name}-type-label`} htmlFor={`${row.name}-type`}>
+          Type
+        </label>
+        <Select
           id={`${row.name}-type`}
+          aria-labelledby={`${row.name}-type-label`}
           value={row.type}
+          options={TYPES.map((t) => ({ value: t, label: t }))}
           disabled={off}
-          onChange={(e) => {
-            const type = e.target.value as SchemaType;
+          onChange={(type: SchemaType) => {
             const fitDefault = parseDefault(type, defaultText(row));
             const fitEnum = parseEnum(type, enumText(row));
             change(
@@ -102,35 +106,33 @@ export function SchemaParamEditor({
               `Changed ${row.name} to ${type}`,
             );
           }}
-        >
-          {TYPES.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
+        />
       </div>
       {row.type === "boolean" ? (
         <div className="schema-field">
-          <label htmlFor={`${row.name}-default`}>Default</label>
-          <select
+          <label
+            id={`${row.name}-default-label`}
+            htmlFor={`${row.name}-default`}
+          >
+            Default
+          </label>
+          <Select
             id={`${row.name}-default`}
+            aria-labelledby={`${row.name}-default-label`}
             value={row.default === null ? "" : String(row.default)}
+            options={[
+              { value: "", label: "No default" },
+              { value: "true", label: "true" },
+              { value: "false", label: "false" },
+            ]}
             disabled={off}
-            onChange={(e) =>
+            onChange={(next) =>
               change(
-                {
-                  default:
-                    e.target.value === "" ? null : e.target.value === "true",
-                },
+                { default: next === "" ? null : next === "true" },
                 `Changed the default of ${row.name}`,
               )
             }
-          >
-            <option value="">No default</option>
-            <option value="true">true</option>
-            <option value="false">false</option>
-          </select>
+          />
         </div>
       ) : (
         <CommitField
@@ -217,24 +219,19 @@ export function SchemaParamEditor({
         }
       />
       <div className="schema-field">
-        <label htmlFor={`${row.name}-format`}>Format</label>
-        <select
+        <label id={`${row.name}-format-label`} htmlFor={`${row.name}-format`}>
+          Format
+        </label>
+        <Select
           id={`${row.name}-format`}
+          aria-labelledby={`${row.name}-format-label`}
           value={row.format}
+          options={FORMATS.map(([value, label]) => ({ value, label }))}
           disabled={off || row.type !== "string"}
-          onChange={(e) =>
-            change(
-              { format: e.target.value as SchemaFormat },
-              `Changed the format of ${row.name}`,
-            )
+          onChange={(format: SchemaFormat) =>
+            change({ format }, `Changed the format of ${row.name}`)
           }
-        >
-          {FORMATS.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
+        />
       </div>
       <div className="schema-checks">
         <label>

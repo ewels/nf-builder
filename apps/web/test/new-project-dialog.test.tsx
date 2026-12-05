@@ -188,9 +188,9 @@ describe("F-203 new project dialog", () => {
     const html = dialog();
     expect(html).toContain("New project");
     expect(html).toContain('value="Untitled project"');
-    const options = [...html.matchAll(/<option value="([^"]+)"/g)].map(
-      (m) => m[1],
-    );
+    const options = [
+      ...html.matchAll(/<div role="option"[^>]*data-value="([^"]+)"/g),
+    ].map((m) => m[1]);
     expect(options).toEqual(["26.10", "26.04"]);
     expect(html).toMatch(
       /<input[^>]*type="radio"[^>]*checked=""[^>]*>[\s\S]*?Start blank/,

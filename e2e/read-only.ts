@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady } from "./canvas.ts";
+import { selectedValue } from "./controls.ts";
 import { readProject } from "./engine.ts";
 import { saveState, switcher } from "./projects.ts";
 
@@ -62,7 +63,7 @@ export async function openStoredCanvas(
   await page.setViewportSize(WIDE);
   await page.goto("./");
   await expect(switcher(page)).toBeEnabled();
-  const version = await page.getByLabel("Nextflow version").inputValue();
+  const version = await selectedValue(page.getByLabel("Nextflow version"));
   await storeCanvasProject(page, name, version);
   await canvasReady(page);
   await expect(saveState(page)).toHaveText("Saved");

@@ -216,7 +216,7 @@ test("F-703 step 1 UX-04: at 390 px wide a stored project shows its canvas and d
   for (const gone of [
     "#column-left",
     '[role="separator"]',
-    'select[aria-label="Nextflow version"]',
+    '[role="combobox"][aria-label="Nextflow version"]',
     '[role="radiogroup"][aria-label="View mode"]',
     ".react-flow__minimap",
     ".react-flow__node.draggable",

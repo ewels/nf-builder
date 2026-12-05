@@ -14,6 +14,7 @@ import {
   SchemaEditorView,
 } from "../src/schema/schema-editor";
 import { columnsOfForm } from "../src/schema/schema-ops";
+import { pickOption } from "./ui-helpers";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -144,14 +145,7 @@ const click = (el: Element) =>
   act(() => {
     (el as HTMLElement).click();
   });
-const choose = (el: HTMLSelectElement, value: string) =>
-  act(() => {
-    Object.getOwnPropertyDescriptor(
-      HTMLSelectElement.prototype,
-      "value",
-    )?.set?.call(el, value);
-    el.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+const choose = (el: HTMLElement, value: string) => pickOption(el, value);
 const lastForm = (apply: ReturnType<typeof vi.fn>): SchemaForm =>
   apply.mock.calls.at(-1)?.[0] as SchemaForm;
 
@@ -259,7 +253,7 @@ describe("F-602 schema form", () => {
     };
     const { apply } = show(viewOf({ form: f }), { expanded: ["flag", "odd"] });
     const dflt = field("Default", q('[aria-label="Edit flag"]'));
-    expect(dflt.tagName).toBe("SELECT");
+    expect(dflt.getAttribute("role")).toBe("combobox");
     choose(dflt, "");
     expect(lastForm(apply).ungrouped[0]?.default).toBeNull();
     const odd = q('[aria-label="Edit odd"]');
@@ -331,10 +325,9 @@ describe("F-602 schema form", () => {
     );
     const offers = q('[aria-label="Not in the schema"]');
     expect(offers.textContent).toContain("times");
-    expect((offers.querySelector("select") as HTMLSelectElement).value).toBe(
-      "io",
-    );
-    choose(offers.querySelector("select") as HTMLSelectElement, "opts");
+    const group = offers.querySelector('[role="combobox"]') as HTMLElement;
+    expect(group.getAttribute("data-value")).toBe("io");
+    choose(group, "opts");
     click(
       offers.querySelector(
         '[aria-label="Add times to the schema"]',
@@ -403,13 +396,10 @@ describe("F-602 schema form", () => {
     expect(names(0)).toEqual(["greeting", "input", "count"]);
     click(up("count"));
     expect(names(0)).toEqual(["input", "count", "greeting"]);
-    choose(
-      q<HTMLSelectElement>('[aria-label="Move greeting to group"]'),
-      "opts",
-    );
+    choose(q<HTMLElement>('[aria-label="Move greeting to group"]'), "opts");
     expect(names(0)).toEqual(["input", "count"]);
     expect(names(1)).toEqual(["greeting"]);
-    choose(q<HTMLSelectElement>('[aria-label="Move input to group"]'), "");
+    choose(q<HTMLElement>('[aria-label="Move input to group"]'), "");
     expect(lastForm(apply).ungrouped.map((p) => p.name)).toEqual([
       "loose",
       "input",

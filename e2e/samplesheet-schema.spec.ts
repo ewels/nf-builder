@@ -6,6 +6,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { layoutSettled } from "./canvas.ts";
 import { insertAfterLine, radio } from "./code-view.ts";
+import { chooseOption } from "./controls.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
 import { expandPath, showFiles, treeRow } from "./files.ts";
@@ -130,10 +131,12 @@ test("F-603 FI-13: editing a column type in row mode puts samplesheet-column-typ
   await openStoredFixture(page, "sheet-fi-13", TEMPLATE);
   await openSheetTab(page);
   await column(page, "id").locator(".schema-row-toggle").click();
-  await column(page, "id")
-    .getByRole("group", { name: "Edit id" })
-    .getByLabel("Type", { exact: true })
-    .selectOption("integer");
+  await chooseOption(
+    column(page, "id")
+      .getByRole("group", { name: "Edit id" })
+      .getByLabel("Type", { exact: true }),
+    "integer",
+  );
   await expect
     .poll(async () =>
       (await engineDiagnostics(page)).find(

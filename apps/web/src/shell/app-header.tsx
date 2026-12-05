@@ -1,10 +1,11 @@
-import type { JSX, ReactNode } from "react";
+import { type JSX, type ReactNode, useState } from "react";
 import {
   isFramed,
   PersistenceNote,
   StorageWarning,
 } from "../project/project-status";
 import type { StorageUsage } from "../project/storage-health";
+import { Select } from "../ui/select";
 import { NextflowMark } from "./nextflow-mark";
 import { ThemeControl } from "./theme-control";
 
@@ -28,6 +29,26 @@ interface AppHeaderProps {
   readonly canExport: boolean;
   /** Below 1024 px (F-703, UX-04): no New project…, Import, Export or version selector. */
   readonly readOnly?: boolean;
+}
+
+function VersionPicker({
+  languageVersions,
+}: {
+  readonly languageVersions: readonly string[];
+}): JSX.Element {
+  const [version, setVersion] = useState(languageVersions[0] ?? "");
+  return (
+    <div className="version-picker">
+      <span className="version-label">Nextflow</span>
+      <Select
+        aria-label="Nextflow version"
+        size="sm"
+        value={version}
+        options={languageVersions.map((v) => ({ value: v, label: v }))}
+        onChange={setVersion}
+      />
+    </div>
+  );
 }
 
 export function AppHeader({
@@ -89,16 +110,7 @@ export function AppHeader({
           >
             Export
           </button>
-          <label className="version-picker">
-            <span className="version-label">Nextflow</span>
-            <select aria-label="Nextflow version">
-              {languageVersions.map((version) => (
-                <option key={version} value={version}>
-                  {version}
-                </option>
-              ))}
-            </select>
-          </label>
+          <VersionPicker languageVersions={languageVersions} />
         </div>
       )}
       <ThemeControl />

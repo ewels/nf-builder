@@ -9,6 +9,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfigureForm } from "../src/popup/configure-form";
 import { draftProblems } from "../src/popup/popup-store";
+import { optionValues, pickOption } from "./ui-helpers";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -156,9 +157,8 @@ describe("F-306 legacy process form", () => {
 
   it("F-306 UX-41: the qualifier select lists the catalogue's non-deprecated qualifiers, inputs and outputs apart", async () => {
     await render();
-    const options = (name: string) =>
-      [...field(name).querySelectorAll("option")].map((o) => o.value);
-    expect(field("inputs.1.qualifier").tagName).toBe("SELECT");
+    const options = (name: string) => optionValues(field(name));
+    expect(field("inputs.1.qualifier").getAttribute("role")).toBe("combobox");
     expect(options("inputs.1.qualifier")).toEqual(choices.qualifiers?.inputs);
     expect(options("outputs.0.qualifier")).toEqual(choices.qualifiers?.outputs);
     expect(options("inputs.1.qualifier")).not.toContain("file");
@@ -172,9 +172,9 @@ describe("F-306 legacy process form", () => {
     );
     // a component can't itself be a tuple or an each
     expect(
-      [...field("inputs.0.components.0.qualifier").querySelectorAll("option")]
-        .map((o) => o.value)
-        .filter((v) => v === "tuple" || v === "each"),
+      optionValues(field("inputs.0.components.0.qualifier")).filter(
+        (v) => v === "tuple" || v === "each",
+      ),
     ).toEqual([]);
     await typeInto("inputs.0.components.1.arg", "fastq");
     expect(last(onChange).inputs[0]).toMatchObject({
@@ -216,14 +216,7 @@ describe("F-306 legacy process form", () => {
   it("F-306 UX-41: switching a row to tuple gives it a component and clears its value", async () => {
     const onChange = vi.fn();
     await render({ onChange });
-    const select = field("inputs.1.qualifier") as HTMLSelectElement;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(
-        HTMLSelectElement.prototype,
-        "value",
-      )?.set?.call(select, "tuple");
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    pickOption(field("inputs.1.qualifier"), "tuple");
     expect(last(onChange).inputs[1]).toMatchObject({
       qualifier: "tuple",
       arg: "",

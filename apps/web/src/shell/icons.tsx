@@ -1,6 +1,7 @@
 import type { JSX } from "react";
 
 const CHEVRON_PATHS = {
+  up: "M3 10l5-5 5 5",
   left: "M10 3 5 8l5 5",
   right: "M6 3l5 5-5 5",
   down: "M3 6l5 5 5-5",
@@ -9,7 +10,7 @@ const CHEVRON_PATHS = {
 export function ChevronIcon({
   direction,
 }: {
-  readonly direction: "left" | "right" | "down";
+  readonly direction: "left" | "right" | "up" | "down";
 }): JSX.Element {
   return (
     <svg

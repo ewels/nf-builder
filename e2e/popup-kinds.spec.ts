@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { layoutSettled, node } from "./canvas.ts";
+import { chooseSegment } from "./controls.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
 import {
@@ -93,7 +94,10 @@ test("F-305 step 1 UX-41 LA-24 LA-25 LA-26: for each kind, changing a property t
     await form.getByRole("button", { name: "Add param", exact: true }).click();
     await form.locator('[data-field="params.2.name"]').fill("times");
     await form.locator('[data-field="params.2.type"]').fill("Integer");
-    await form.locator('[data-field="params.2.value.mode"]').click();
+    await chooseSegment(
+      form.locator('[data-field="params.2.value.mode"]'),
+      "Expression",
+    );
     await form.locator('[data-field="params.2.value"]').fill("2");
     await apply(page, form);
     const files = await scripts(page);

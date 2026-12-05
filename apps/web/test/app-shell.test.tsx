@@ -42,9 +42,9 @@ describe("@nf-builder/web", () => {
     expect(header).toMatch(/<button(?![^>]*disabled)[^>]*>Import<\/button>/);
     expect(header).toMatch(/<button[^>]*disabled[^>]*>Export<\/button>/);
     expect(header).toContain('aria-label="Nextflow version"');
-    const options = [...header.matchAll(/<option value="([^"]+)"/g)].map(
-      (m) => m[1],
-    );
+    const options = [
+      ...header.matchAll(/<div role="option"[^>]*data-value="([^"]+)"/g),
+    ].map((m) => m[1]);
     expect(options).toEqual([...installedPackVersions()]);
     expect(options.length).toBeGreaterThan(0);
   });

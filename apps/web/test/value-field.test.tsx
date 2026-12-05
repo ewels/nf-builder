@@ -30,9 +30,13 @@ describe("F-601 value field", () => {
     expect(text).toContain('value="quay.io/x"');
     expect(text).toContain('aria-describedby="f-note"');
     const bool = render("boolean", { kind: "boolean", value: false });
-    expect(bool).toContain("<select");
+    expect(bool).toContain('role="combobox"');
+    expect(bool).toContain('aria-labelledby="f-label"');
     expect(bool).toContain(">Not set<");
-    expect(bool).toMatch(/<option value="false" selected/);
+    expect(bool).toMatch(
+      /<div role="option"[^>]*data-value="false"[^>]*aria-selected="true"/,
+    );
+    expect(bool).toMatch(/<button[^>]*role="combobox"[^>]*data-value="false"/);
     expect(render("memory", mem(8))).toContain('value="8.GB"');
     const list = render("stringList", {
       kind: "stringList",

@@ -2,6 +2,9 @@
 // open. A row drags by its handle-less body: a drop on a row puts the dragged row before it.
 import type { Diagnostic, SchemaParamRow } from "@nf-builder/engine";
 import type { JSX } from "react";
+import { ChevronIcon } from "../shell/icons";
+import { IconButton } from "../ui/icon-button";
+import { Select } from "../ui/select";
 import { PARAM_DRAG, type SchemaCtx, UNGROUPED_TITLE } from "./schema-ctx";
 import { insertionIndex, moveParam, type RowSpot } from "./schema-drag";
 import { homeOf, type RowHome } from "./schema-ops";
@@ -121,19 +124,19 @@ export function SchemaParamRowView({
         ))}
         {ctx.editable ? (
           <span className="schema-moves">
-            <button
-              type="button"
-              aria-label={`Move ${row.name} up`}
+            <IconButton
+              size="sm"
+              label={`Move ${row.name} up`}
+              icon={<ChevronIcon direction="up" />}
               disabled={index === 0}
               onClick={() =>
                 move({ group: home, index: index - 1 }, `Moved ${row.name} up`)
               }
-            >
-              ↑
-            </button>
-            <button
-              type="button"
-              aria-label={`Move ${row.name} down`}
+            />
+            <IconButton
+              size="sm"
+              label={`Move ${row.name} down`}
+              icon={<ChevronIcon direction="down" />}
               disabled={index === count - 1}
               onClick={() =>
                 move(
@@ -141,15 +144,20 @@ export function SchemaParamRowView({
                   `Moved ${row.name} down`,
                 )
               }
-            >
-              ↓
-            </button>
+            />
             {ctx.mode === "rows" ? null : (
-              <select
+              <Select
                 aria-label={`Move ${row.name} to group`}
                 value={homeOf(ctx.form, row.name) ?? ""}
-                onChange={(e) => {
-                  const to = e.target.value === "" ? null : e.target.value;
+                options={[
+                  ...ctx.form.groups.map((g) => ({
+                    value: g.key,
+                    label: g.title || g.key,
+                  })),
+                  { value: "", label: UNGROUPED_TITLE },
+                ]}
+                onChange={(next) => {
+                  const to = next === "" ? null : next;
                   if (to === home) return;
                   const target =
                     to === null
@@ -166,14 +174,7 @@ export function SchemaParamRowView({
                     }`,
                   );
                 }}
-              >
-                {ctx.form.groups.map((g) => (
-                  <option key={g.key} value={g.key}>
-                    {g.title || g.key}
-                  </option>
-                ))}
-                <option value="">{UNGROUPED_TITLE}</option>
-              </select>
+              />
             )}
           </span>
         ) : null}

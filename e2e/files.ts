@@ -2,6 +2,7 @@
 import { join } from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
+import { chooseOption } from "./controls.ts";
 import type { EngineHook } from "./engine.ts";
 
 /** Malformed on purpose: a syntax error in one process, so the file fails to parse completely. */
@@ -195,7 +196,7 @@ export async function moveRow(
   const menu = await rowMenu(page, path);
   await menu.getByRole("menuitem", { name: /^Move to…/ }).click();
   const dialog = page.getByRole("dialog", { name: /^Move / });
-  await dialog.getByLabel("Move to").selectOption(folder);
+  await chooseOption(dialog.getByLabel("Move to"), folder);
   await dialog.getByRole("button", { name: "Move", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
 }

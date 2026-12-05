@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { useModal } from "../project/project-dialogs";
+import { Select } from "../ui/select";
 
 export function MoveDialog({
   path,
@@ -31,7 +32,8 @@ export function MoveDialog({
   const modal = useModal(onClose);
   const titleId = useId();
   const problemId = useId();
-  const select = useRef<HTMLSelectElement>(null);
+  const labelId = useId();
+  const select = useRef<HTMLButtonElement>(null);
   useEffect(() => select.current?.focus(), []);
   const current = folderOf(path);
   // a folder can't move into itself or below
@@ -62,26 +64,25 @@ export function MoveDialog({
     >
       <form onSubmit={submit}>
         <h2 id={titleId}>Move {baseName(path)}</h2>
-        <label className="dialog-field">
-          <span>Move to</span>
-          <select
-            value={folder}
+        <div className="dialog-field">
+          <span id={labelId}>Move to</span>
+          <Select
             ref={select}
+            aria-labelledby={labelId}
+            value={folder}
             aria-describedby={problem === null ? undefined : problemId}
             aria-invalid={problem !== null}
-            onChange={(event) => {
-              setFolder(event.target.value);
+            options={options.map((f) => ({
+              value: f,
+              label: `${f === "" ? "Top of the project" : `${f}/`}${f === current ? " (where it is)" : ""}`,
+              disabled: f === current,
+            }))}
+            onChange={(next) => {
+              setFolder(next);
               modal.setError(null);
             }}
-          >
-            {options.map((f) => (
-              <option key={f} value={f} disabled={f === current}>
-                {f === "" ? "Top of the project" : `${f}/`}
-                {f === current ? " (where it is)" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
+          />
+        </div>
         {problem === null ? null : (
           <p className="dialog-error" id={problemId} role="alert">
             {problem}

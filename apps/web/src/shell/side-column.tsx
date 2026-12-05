@@ -1,5 +1,6 @@
 import type { JSX, ReactNode } from "react";
 import { type Side, useLayout } from "../layout/layout-store";
+import { IconButton } from "../ui/icon-button";
 import { ChevronIcon } from "./icons";
 
 interface SideColumnProps {
@@ -35,18 +36,16 @@ export function SideColumn({
       <div className="column-header">
         {collapsed ? null : header}
         {collapsible ? (
-          <button
-            type="button"
+          <IconButton
             id={`${id}-toggle`}
-            className="icon-button"
+            size="sm"
+            tooltipSide="bottom"
             aria-expanded={!collapsed}
             aria-controls={`${id}-body`}
-            aria-label={name}
-            title={name}
+            label={name}
+            icon={<ChevronIcon direction={direction} />}
             onClick={() => toggle(side)}
-          >
-            <ChevronIcon direction={direction} />
-          </button>
+          />
         ) : null}
       </div>
       <div id={`${id}-body`} className="column-body" hidden={collapsed}>

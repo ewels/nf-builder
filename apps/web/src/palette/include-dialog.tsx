@@ -5,6 +5,7 @@ import type { IncludeCandidate } from "@nf-builder/engine";
 import { type JSX, useId, useState } from "react";
 import { useStore } from "zustand";
 import { useModal } from "../project/project-dialogs";
+import { Listbox } from "../ui/listbox";
 import { includePickerStore } from "./include-picker-store";
 import { paletteAdd } from "./use-palette-add";
 
@@ -60,27 +61,19 @@ export function IncludeDialog({
           ? "Choose the pipeline to include. It is called from this workflow."
           : "Choose what to include. A process, workflow or agent is also called from this workflow."}
       </p>
-      <select
+      <Listbox
         className="include-list"
-        size={Math.min(8, Math.max(3, pick.candidates.length))}
+        rows={Math.min(8, Math.max(3, pick.candidates.length))}
         aria-labelledby={titleId}
         aria-describedby={listId}
         value={chosen}
-        onChange={(event) => setChosen(event.target.value)}
-        onDoubleClick={add}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            add();
-          }
-        }}
-      >
-        {pick.candidates.map((c) => (
-          <option key={keyOf(c)} value={keyOf(c)}>
-            {optionText(c)}
-          </option>
-        ))}
-      </select>
+        options={pick.candidates.map((c) => ({
+          value: keyOf(c),
+          label: optionText(c),
+        }))}
+        onChange={setChosen}
+        onActivate={add}
+      />
       <div className="dialog-buttons">
         <button type="button" onClick={() => modal.ref.current?.close()}>
           Cancel
