@@ -299,13 +299,9 @@ html.is-resizing body * {
   color: var(--color-header-disabled);
 }
 
-.version-picker select {
-  font: inherit;
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  padding: var(--space-1) var(--space-2);
+.version-picker .select-trigger {
+  width: auto;
+  min-width: 88px;
 }
 
 .app-columns {

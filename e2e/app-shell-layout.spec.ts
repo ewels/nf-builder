@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { SMOKE_TAG, VISUAL_TAG } from "./browsers.ts";
+import { selectedValue, selectOptions } from "./controls.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { createProjectInUi, switcher } from "./projects.ts";
 
@@ -149,10 +150,11 @@ test("F-201 UX-01: the header shows the project switcher, save state, New projec
       .getByRole("radio", { name: "Import" }),
   ).toBeChecked();
   await expect(header.getByText("Nothing to save")).toBeVisible();
-  const select = header.getByRole("combobox", { name: "Nextflow version" });
-  const values = await select
-    .locator("option")
-    .evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+  // the open New project dialog sits inside the header and has a version select of its own, named by its label
+  const select = header.locator(
+    '[role="combobox"][aria-label="Nextflow version"]',
+  );
+  const values = await selectOptions(select);
   expect(values.length).toBeGreaterThan(0);
   for (const v of values) expect(v).toMatch(/^\d+\.\d+$/);
 });
@@ -161,9 +163,9 @@ test("F-201 UX-03: the status bar shows problems and suggestions counts, node an
   page,
 }) => {
   await page.goto("./");
-  const version = await page
-    .getByRole("combobox", { name: "Nextflow version" })
-    .inputValue();
+  const version = await selectedValue(
+    page.getByRole("combobox", { name: "Nextflow version" }),
+  );
   const bar = page.getByRole("contentinfo");
   for (const text of [
     "No problems",

@@ -21,6 +21,7 @@ import { ImportErrorActions } from "../import/import-error-actions";
 import { plural } from "../import/import-summary";
 import { type ImportErrorAction, importErrorView } from "../import/messages";
 import type { GithubImportView } from "../import/use-github-import";
+import { Select } from "../ui/select";
 import {
   DEFAULT_PROJECT_NAME,
   normaliseProjectName,
@@ -374,19 +375,18 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
                 required
               />
             </label>
-            <label className="dialog-field">
-              <span>Nextflow version</span>
-              <select
+            <div className="dialog-field">
+              <span id={`${ids}-version`}>Nextflow version</span>
+              <Select
+                aria-labelledby={`${ids}-version`}
                 value={languageVersion}
-                onChange={(event) => setLanguageVersion(event.target.value)}
-              >
-                {props.languageVersions.map((version) => (
-                  <option key={version} value={version}>
-                    {version}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={props.languageVersions.map((version) => ({
+                  value: version,
+                  label: version,
+                }))}
+                onChange={setLanguageVersion}
+              />
+            </div>
           </>
         ) : null}
         {reviewing ? (

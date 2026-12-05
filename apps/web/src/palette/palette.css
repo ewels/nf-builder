@@ -343,10 +343,5 @@
 }
 
 .include-list {
-  display: block;
   width: 100%;
-  font: inherit;
-  padding: var(--space-1);
-  border: 1px solid var(--border);
-  border-radius: 6px;
 }

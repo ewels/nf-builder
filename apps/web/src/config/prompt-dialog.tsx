@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { useModal } from "../project/project-dialogs";
+import { Select } from "../ui/select";
 
 export interface PromptField {
   readonly name: string;
@@ -41,7 +42,9 @@ function FieldInput({
   }, [first]);
   return (
     <div className="dialog-field">
-      <label htmlFor={id}>{field.label}</label>
+      <label id={`${id}-label`} htmlFor={id}>
+        {field.label}
+      </label>
       {field.options === undefined ? (
         <input
           ref={input}
@@ -54,17 +57,13 @@ function FieldInput({
           onChange={(event) => onChange(event.target.value)}
         />
       ) : (
-        <select
+        <Select
           id={id}
+          aria-labelledby={`${id}-label`}
           value={value}
-          onChange={(event) => onChange(event.target.value)}
-        >
-          {field.options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+          options={field.options}
+          onChange={onChange}
+        />
       )}
       {field.help === undefined ? null : (
         <span className="muted">{field.help}</span>

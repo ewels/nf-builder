@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady, openProject } from "./canvas.ts";
+import { chooseOption } from "./controls.ts";
 import { readProject } from "./engine.ts";
 
 const CASES = join(REPO_ROOT, "tools/oracle/cases");
@@ -97,7 +98,7 @@ export async function addSelector(
     .getByRole("button", { name: "Add selector…" })
     .click();
   const dialog = page.getByRole("dialog", { name: "Add selector" });
-  await dialog.getByLabel("Kind").selectOption(kind);
+  await chooseOption(dialog.getByLabel("Kind"), kind);
   await dialog.getByLabel("Pattern").fill(pattern);
   await dialog.getByRole("button", { name: "Add" }).click();
   await dialog.waitFor({ state: "hidden" });

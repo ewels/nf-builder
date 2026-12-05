@@ -19,13 +19,14 @@ describe("F-313 move dialog", () => {
     expect(out).toContain(">Move main.nf<");
     expect(out).toContain("Top of the project");
     for (const f of ["modules/local/", "docs/"]) expect(out).toContain(f);
-    const current = /<option[^>]*value="modules\/local\/a"[^>]*>/.exec(
-      out,
-    )?.[0];
-    expect(current).toContain("disabled");
-    expect(/<option[^>]*value="docs"[^>]*>/.exec(out)?.[0]).not.toContain(
-      "disabled",
-    );
+    const current =
+      /<div role="option"[^>]*data-value="modules\/local\/a"[^>]*>/.exec(
+        out,
+      )?.[0];
+    expect(current).toContain('aria-disabled="true"');
+    expect(
+      /<div role="option"[^>]*data-value="docs"[^>]*>/.exec(out)?.[0],
+    ).not.toContain("aria-disabled");
   });
 
   it("F-313: a clash shows inline and disables Move", () => {

@@ -26,10 +26,12 @@ describe("F-314 include dialog", () => {
     expect(out).toMatch(/<h2 id="[^"]+">Include<\/h2>/);
     const titleId = /<h2 id="([^"]+)"/.exec(out)?.[1];
     const noteId = /<p id="([^"]+)"/.exec(out)?.[1];
-    expect(out).toMatch(/<select[^>]*size="3"/);
+    const listbox = /<div[^>]*role="listbox"[^>]*>/.exec(out)?.[0] ?? "";
+    expect(listbox).toContain("--rows:3");
+    expect(out.match(/role="option"/g)).toHaveLength(2);
     // the title names the list; the instructions describe it
-    expect(out).toContain(`aria-labelledby="${titleId}"`);
-    expect(out).toContain(`aria-describedby="${noteId}"`);
+    expect(listbox).toContain(`aria-labelledby="${titleId}"`);
+    expect(listbox).toContain(`aria-describedby="${noteId}"`);
     expect(out).toContain("shout (function) from lib.nf");
     expect(out).toContain("SAY (process) from modules/local/say/main.nf");
     expect(out).toContain("Cancel");

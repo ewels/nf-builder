@@ -6,6 +6,7 @@ import {
 import { policyMetaHtml } from "../scripts/security-policy-meta.ts";
 import { SMOKE_TAG } from "./browsers.ts";
 import { F208_BEFORE } from "./code-view.ts";
+import { selectedValue } from "./controls.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
 import { E2E_BASE_PATH, PREVIEW_ORIGIN, PREVIEW_URL } from "./urls.ts";
@@ -111,7 +112,7 @@ test("F-011 step 4 QA-30 ADR-0044 F-208: inside a cross-origin iframe the Code v
   ).toBeVisible();
   const appFrame = page.frames().find((f) => f.url() === PREVIEW_URL);
   expect(appFrame).toBeDefined();
-  const version = await frame.getByLabel("Nextflow version").inputValue();
+  const version = await selectedValue(frame.getByLabel("Nextflow version"));
   await appFrame?.evaluate(
     async ({ files, version }) => {
       const hook = (
