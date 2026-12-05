@@ -1,0 +1,191 @@
+/* Shared controls (F-707, ADR 0098): select trigger, listbox and options, segmented control, icon button, form row.
+   Written on the tokens only; the reference is docs/design/components.css. */
+
+/* a popover element is positioned by React `style`; the UA centres it with `inset: 0` unless reset */
+[popover] {
+  margin: 0;
+  inset: auto;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  overflow: visible;
+}
+
+.select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  height: var(--control-md);
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--text-md);
+  text-align: left;
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-1);
+  cursor: pointer;
+}
+
+.select-trigger.is-sm {
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.select-trigger.is-mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.select-trigger:hover {
+  border-color: var(--border-hover);
+}
+
+.select-trigger:focus-visible,
+.select-trigger[aria-expanded="true"] {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+  outline: none;
+}
+
+.select-trigger[aria-invalid="true"] {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+.select-trigger[aria-readonly="true"] {
+  background: var(--surface-2);
+  border-style: dashed;
+  cursor: default;
+}
+
+.select-trigger:disabled {
+  color: var(--text-disabled);
+  background: var(--surface-sunken);
+  border-color: var(--border);
+  cursor: not-allowed;
+}
+
+.select-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.select-label.is-placeholder {
+  color: var(--text-subtle);
+}
+
+.select-chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-subtle);
+}
+
+.listbox {
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  max-width: min(480px, calc(100vw - 2 * var(--space-2)));
+  padding: var(--space-1);
+  overflow-y: auto;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  box-shadow: var(--shadow-3);
+  z-index: var(--z-popover);
+}
+
+.listbox[hidden] {
+  display: none;
+}
+
+/* a listbox that is on the page, not a popup */
+.listbox.is-inline {
+  --rows: 6;
+  position: static;
+  max-width: none;
+  max-height: calc(var(--rows) * 28px + 2 * var(--space-1));
+  box-shadow: none;
+  border-color: var(--border-strong);
+}
+
+.listbox.is-inline:focus-visible {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+  outline: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: var(--space-1) var(--space-2);
+  color: var(--text);
+  border-radius: var(--radius-1);
+  cursor: pointer;
+}
+
+.option.is-active {
+  background: var(--selection-subtle);
+}
+
+.option[aria-selected="true"] {
+  font-weight: var(--weight-semibold);
+}
+
+.option[aria-disabled="true"] {
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+.option-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.option-desc {
+  margin-left: auto;
+  padding-left: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  color: var(--text-subtle);
+}
+
+.option mark {
+  color: var(--accent-text);
+  font-weight: var(--weight-semibold);
+  background: none;
+}
+
+.option-group {
+  padding: var(--space-1) var(--space-2) var(--space-0);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.check {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+
+.listbox-empty,
+.listbox-status {
+  padding: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-subtle);
+}
