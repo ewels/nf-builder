@@ -85,11 +85,11 @@ test("F-710 step 2 ADR-0102: Update meta.yml and Delete project keep their title
   browser,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
-  const context = await browser.newContext({
+  let context = await browser.newContext({
     baseURL: testInfo.project.use.baseURL,
     viewport: { width: 1024, height: 700 },
   });
-  const page: Page = await context.newPage();
+  let page: Page = await context.newPage();
   await page.goto("./");
   await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, "frame-delete");
@@ -103,6 +103,13 @@ test("F-710 step 2 ADR-0102: Update meta.yml and Delete project keep their title
   await page.keyboard.press("Escape");
   await expect(del).toBeHidden();
 
+  // a fresh context, so the project from the Delete part isn't open
+  await context.close();
+  context = await browser.newContext({
+    baseURL: testInfo.project.use.baseURL,
+    viewport: { width: 1024, height: 700 },
+  });
+  page = await context.newPage();
   await openStoredFixture(page, "frame-meta", MODULE_START);
   await canvasReady(page);
   await layoutSettled(page);
