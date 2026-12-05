@@ -9,6 +9,7 @@ import { CanvasPlaceholder } from "../project/project-status";
 import { useProjects } from "../project/project-store";
 import { useReadOnly } from "../read-only/read-only-store";
 import { EmptyState } from "../ui/state";
+import { toast } from "../ui/toast-store";
 import { CanvasErrorBoundary } from "./canvas-error-boundary";
 import { canvasStore, useWorkspace } from "./canvas-store";
 import { PasteAliasDialog } from "./paste-dialog";
@@ -42,6 +43,7 @@ export function CanvasHost(): JSX.Element {
   const connectionTargets = useWorkspace((s) => s.connectionTargets);
   const portDropPlan = useWorkspace((s) => s.portDropPlan);
   const addPortAndConnect = useWorkspace((s) => s.addPortAndConnect);
+  const connectChoices = useWorkspace((s) => s.connectChoices);
   const openCallee = useWorkspace((s) => s.openCallee);
   const setViewport = useWorkspace((s) => s.setViewport);
   const clipboard = useWorkspace((s) => s.clipboard);
@@ -105,6 +107,16 @@ export function CanvasHost(): JSX.Element {
             onConnect={(from, to) => void connect(from, to)}
             onPortDropPlan={portDropPlan}
             onPortDrop={(answer) => void addPortAndConnect(answer)}
+            onConnectChoices={connectChoices}
+            onConnectChoose={(from, choice, message) =>
+              void (
+                choice.kind === "port"
+                  ? connect(from, { node: choice.node, port: choice.port })
+                  : addPortAndConnect(choice.plan)
+              ).then((outcome) => {
+                if (outcome.ok) toast({ text: message, tone: "success" });
+              })
+            }
             onDisconnect={(port) => void disconnect(port)}
             onOpenCallee={(node) => void openCallee(node)}
             onOpenNode={

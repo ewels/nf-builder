@@ -1,0 +1,102 @@
+// F-701: keyboard coverage and accessibility (UX-70, QA-11, ADR 0105).
+import { join } from "node:path";
+import { expect, type Page, test } from "@playwright/test";
+import { REPO_ROOT } from "../scripts/check-common.ts";
+import { node, selectNode } from "./canvas.ts";
+import { F302_START, F302_TYPED, mainOf, PARAMS } from "./connect.ts";
+import { readProject } from "./engine.ts";
+import {
+  currentFiles,
+  engineFiles,
+  historyStatus,
+  openStoredFixture,
+  pressUndo,
+} from "./history.ts";
+import { readFile } from "./projects.ts";
+import { resize, WIDE } from "./read-only.ts";
+
+const CASES = join(REPO_ROOT, "tools/oracle/cases");
+const DROP_START = join(CASES, "f320-drop-start");
+const DROP_INPUT = join(CASES, "f320-drop-input");
+const SOURCE = "main.nf#/greeting_file";
+
+const main = async (page: Page) => (await readFile(page, "main.nf")) ?? "";
+const treeOf = (dir: string): Record<string, string> =>
+  Object.fromEntries(readProject(dir).map((f) => [f.path, f.text]));
+
+/** Selects `id`, focuses it and opens Connect… from its menu with the keyboard. */
+async function openConnect(page: Page, id: string) {
+  await selectNode(page, id);
+  await node(page, id).focus();
+  await page.keyboard.press("Shift+F10");
+  await page.getByRole("menuitem", { name: "Connect…" }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+test.beforeEach(async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await resize(page, WIDE);
+});
+
+test("F-701 QA-11 UX-25: Connect… lists the targets; a refused one is disabled with its reason", async ({
+  page,
+}) => {
+  await openStoredFixture(page, "kb-refused", DROP_START);
+  const dialog = await openConnect(page, SOURCE);
+  const options = dialog.getByRole("option");
+  await expect(options.first()).toContainText("output · greeting_file");
+  const itself = options.filter({ hasText: "SAY_HELLO · greeting" });
+  await expect(itself).toHaveAttribute("aria-disabled", "true");
+  await expect(itself).toContainText("SAY_HELLO can't be connected to itself.");
+  // the highlighted row is the first one that can be chosen
+  await expect(dialog.getByRole("option", { selected: true })).toContainText(
+    "output · greeting_file",
+  );
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(node(page, SOURCE)).toBeFocused();
+});
+
+test("F-701 QA-11 UX-25: Enter connects in one undo step", async ({ page }) => {
+  await openStoredFixture(page, "kb-connect", F302_START);
+  const before = await historyStatus(page);
+  const dialog = await openConnect(page, PARAMS);
+  await expect(
+    dialog.getByRole("option", { name: /DESCRIBE · sample/ }),
+  ).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => main(page)).toBe(mainOf(F302_TYPED));
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator("[data-toast] .toast-text").last()).toHaveText(
+    `Connected params to DESCRIBE`,
+  );
+  const after = await historyStatus(page);
+  expect(after.undoCount).toBe(before.undoCount + 1);
+  await pressUndo(page);
+  await expect.poll(() => main(page)).toBe(mainOf(F302_START));
+});
+
+test("F-701 QA-11 UX-25 UX-51: Connect… 'New input on COUNT' on f320-drop-start gives f320-drop-input; one undo restores it", async ({
+  page,
+}) => {
+  await openStoredFixture(page, "kb-add", DROP_START);
+  const before = await currentFiles(page);
+  const history = await historyStatus(page);
+  const dialog = await openConnect(page, SOURCE);
+  await page.keyboard.press("Tab");
+  await dialog.getByRole("listbox").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(dialog.getByRole("option", { selected: true })).toContainText(
+    "New input on COUNT",
+  );
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => engineFiles(page, Object.keys(treeOf(DROP_INPUT))))
+    .toEqual(treeOf(DROP_INPUT));
+  expect((await historyStatus(page)).undoCount).toBe(history.undoCount + 1);
+  await pressUndo(page);
+  await expect.poll(() => currentFiles(page)).toEqual(before);
+});

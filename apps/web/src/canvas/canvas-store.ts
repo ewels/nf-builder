@@ -5,8 +5,10 @@ import {
   type ApplyOptions,
   type ApplyOutcome,
   type ClipboardSummary,
+  type ConnectChoice,
   type ConnectionTarget,
   canvasView,
+  connectChoices,
   type DeclarationForm,
   declarationNoun,
   defaultWorkflowRef,
@@ -396,6 +398,15 @@ export interface WorkspaceActions {
     from: PortRef,
     session?: number,
   ): Promise<readonly ConnectionTarget[] | null>;
+  /**
+   * Everything the keyboard route to Connect offers for the output `from` (UX-25, UX-51, QA-11, F-701): the input
+   * ports with their status, then an add choice for each call node that can grow a matching input or take. Null when
+   * `connectionTargets` is, or the tab shows no workflow.
+   */
+  connectChoices(
+    from: PortRef,
+    session?: number,
+  ): Promise<readonly ConnectChoice[] | null>;
   /**
    * What holding the output `from` over the call node `node` of the active workflow would add and connect (F-320,
    * UX-25): the plan, or the engine's reason there is none. Null when the project or tab moved on, nothing is offered
@@ -2769,6 +2780,31 @@ export function createCanvasStore(
           }
         }
         return null;
+      },
+
+      async connectChoices(from, session) {
+        const mine = session ?? get().session;
+        const shown = get().content;
+        if (shown.status !== "ready") return null;
+        const targets = await get().connectionTargets(from, mine);
+        if (targets === null) return null;
+        const calls = shown.projection.nodes
+          .filter((n) => n.kind === "call")
+          .map((n) => n.id);
+        const plans = await Promise.all(
+          calls.map((id) => get().portDropPlan(from, id, mine)),
+        );
+        const drops = new Map<string, PortDropResult | EngineRefusal>();
+        calls.forEach((id, i) => {
+          const plan = plans[i];
+          if (plan !== null && plan !== undefined) drops.set(id, plan);
+        });
+        return connectChoices(
+          canvasView(shown.projection, { portLabels: false }),
+          from,
+          targets,
+          drops,
+        );
       },
 
       addPortAndConnect(answer, session) {

@@ -1,5 +1,6 @@
 // The canvas of one workflow, in a lazily loaded chunk (F-205, QA-01, ADR 0003): React Flow stays out of the initial JS.
 import {
+  type ConnectChoice,
   type ConnectionTarget,
   canvasView,
   type EngineRefusal,
@@ -60,6 +61,7 @@ import {
 } from "./canvas-actions";
 import { ChainToggleContext, NODE_TYPES } from "./canvas-nodes";
 import type { Placement, TabViewport } from "./canvas-store";
+import { ConnectDialog } from "./connect-dialog";
 import {
   ConnectTargetsContext,
   portRefOfHandle,
@@ -212,6 +214,16 @@ interface WorkflowCanvasProps {
   ) => Promise<PortDropResult | EngineRefusal | null>;
   /** An output was dropped on a node whose offer was shown: add the input or take and connect, or say why not (F-320). */
   readonly onPortDrop: (answer: PortDropResult | EngineRefusal) => void;
+  /** Everything Connect… can offer for an output: ports, then adds; null when the engine can't answer (F-701, QA-11). */
+  readonly onConnectChoices: (
+    from: PortRef,
+  ) => Promise<readonly ConnectChoice[] | null>;
+  /** A choice of the Connect… dialog: connect, or add the input or take and connect; `message` is the toast on success (F-701). */
+  readonly onConnectChoose: (
+    from: PortRef,
+    choice: ConnectChoice,
+    message: string,
+  ) => void;
   /** The selected or focused edge's target port is disconnected (F-302, UX-70). */
   readonly onDisconnect: (port: PortRef) => void;
   /** A workflow call was double-clicked, or Enter was pressed on it once selected: open its canvas tab; also read-only (F-307, UX-50). */
@@ -260,6 +272,8 @@ function CanvasInner({
   onConnect,
   onPortDropPlan,
   onPortDrop,
+  onConnectChoices,
+  onConnectChoose,
   onDisconnect,
   onOpenCallee,
   onOpenNode,
@@ -772,6 +786,26 @@ function CanvasInner({
     host.current?.querySelector<HTMLElement>(
       `.react-flow__node[data-id="${CSS.escape(id)}"]`,
     ) ?? null;
+  // the Connect… dialog: the keyboard route to a connection (F-701, QA-11, ADR 0105)
+  const [connecting, setConnecting] = useState<PortRef | null>(null);
+  const [choices, setChoices] = useState<readonly ConnectChoice[] | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new projection (a new revision) asks again
+  useEffect(() => {
+    if (connecting === null) return;
+    let cancelled = false;
+    void onConnectChoices(connecting).then((answer) => {
+      if (!cancelled) setChoices(answer ?? []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [connecting, onConnectChoices, projection]);
+  const closeConnect = () => {
+    const id = connecting?.node;
+    setConnecting(null);
+    setChoices(null);
+    if (id !== undefined) nodeElement(id)?.focus();
+  };
   const menuActions =
     menu === null
       ? []
@@ -793,6 +827,11 @@ function CanvasInner({
           run: {
             edit: (id) => onOpenNode?.(id, nodeElement(id)),
             code: (id) => onOpenCode?.(id, nodeElement(id)),
+            connect: (id) => {
+              const first = view.nodes.find((n) => n.id === id)?.outputs[0];
+              if (first !== undefined)
+                setConnecting({ node: id, port: first.id });
+            },
             openCallee: onOpenCallee,
             copy: onCopy,
             remove: onDelete,
@@ -988,6 +1027,29 @@ function CanvasInner({
           at={menu.at}
           fallbackFocus={() => host.current}
           onClose={() => setMenu(null)}
+        />
+      )}
+      {connecting === null ? null : (
+        <ConnectDialog
+          from={connecting}
+          outputs={
+            view.nodes.find((n) => n.id === connecting.node)?.outputs ?? []
+          }
+          choices={choices}
+          onFrom={(port) => {
+            setChoices(null);
+            setConnecting({ node: connecting.node, port });
+          }}
+          onChoose={(choice) => {
+            const title = (id: string) =>
+              view.nodes.find((n) => n.id === id)?.title ?? id;
+            onConnectChoose(
+              connecting,
+              choice,
+              `Connected ${title(connecting.node)} to ${title(choice.node)}`,
+            );
+          }}
+          onClose={closeConnect}
         />
       )}
       {shownTooltip === null ? null : (
