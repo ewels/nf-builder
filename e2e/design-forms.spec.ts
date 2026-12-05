@@ -11,7 +11,7 @@ import { REPO_ROOT } from "../scripts/check-common.ts";
 import { VISUAL_TAG } from "./browsers.ts";
 import {
   canvasReady,
-  expectBaseline,
+  type expectBaseline,
   layoutSettled,
   NODE,
   node,
@@ -719,22 +719,33 @@ test(
   { tag: VISUAL_TAG },
   async ({ browser }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
+    const failures: string[] = [];
+    const baseline = async (
+      ...args: Parameters<typeof expectBaseline>
+    ): Promise<void> => {
+      try {
+        await baseline(...args);
+      } catch (error) {
+        failures.push(String(error));
+      }
+    };
     for (const scheme of SCHEMES) {
       const fresh = () => freshPage(browser, testInfo, scheme);
 
       let page = await fresh();
       await page.goto("./");
       await expect(page.locator(".welcome")).toBeVisible();
-      await expectBaseline(page, testInfo, `design-welcome-${scheme}.png`);
+      await baseline(page, testInfo, `design-welcome-${scheme}.png`);
       const dialog = await openNewProjectDialog(page);
-      await expectBaseline(page, testInfo, `design-new-project-${scheme}.png`, {
+      await baseline(page, testInfo, `design-new-project-${scheme}.png`, {
         target: dialog,
       });
 
       page = await fresh();
       await openStoredFixture(page, "visual-popup", CONFIGURE_START);
       await openPopupByDoubleClick(page, GREET_NODE);
-      await expectBaseline(page, testInfo, `design-popup-${scheme}.png`, {
+      await baseline(page, testInfo, `design-popup-${scheme}.png`, {
         target: popup(page),
       });
 
@@ -744,7 +755,7 @@ test(
       await treeRow(page, "nextflow_schema.json").click();
       const schema = page.locator('[data-schema-state="ready"]');
       await expect(schema).toBeVisible();
-      await expectBaseline(page, testInfo, `design-schema-${scheme}.png`, {
+      await baseline(page, testInfo, `design-schema-${scheme}.png`, {
         target: schema,
       });
 
@@ -757,7 +768,7 @@ test(
         .toBe("file");
       const meta = page.locator('[data-spec-state="ready"]');
       await expect(meta).toBeVisible();
-      await expectBaseline(page, testInfo, `design-meta-yml-${scheme}.png`, {
+      await baseline(page, testInfo, `design-meta-yml-${scheme}.png`, {
         target: meta,
       });
 
@@ -769,14 +780,9 @@ test(
       await openFromSwitcher(page, "Delete project…");
       const del = projectDialog(page, "Delete project");
       await expect(del).toBeVisible();
-      await expectBaseline(
-        page,
-        testInfo,
-        `design-dialog-delete-${scheme}.png`,
-        {
-          target: del,
-        },
-      );
+      await baseline(page, testInfo, `design-dialog-delete-${scheme}.png`, {
+        target: del,
+      });
 
       page = await fresh();
       await page.goto("./");
@@ -784,9 +790,10 @@ test(
       await createProjectInUi(page, "visual-states");
       await canvasReady(page);
       await statusCount(page, "problems").click();
-      await expectBaseline(page, testInfo, `design-states-${scheme}.png`, {
+      await baseline(page, testInfo, `design-states-${scheme}.png`, {
         target: page.locator(".state-empty").first(),
       });
     }
+    expect(failures, failures.join("\n")).toEqual([]);
   },
 );
