@@ -81,7 +81,7 @@ test("F-206 UX-24: edges touching the selected node are highlighted until the se
       getComputedStyle(el).stroke,
       getComputedStyle(el).strokeWidth,
     ]);
-  expect(stroke).toEqual([await tokenColour(page, "--color-accent"), "3px"]);
+  expect(stroke).toEqual([await tokenColour(page, "--selection"), "2.5px"]);
   // highlighted edges paint above other edges but not above nodes (no elevation on select)
   const zIndex = (target: Locator, selector?: string) =>
     target.evaluate(
@@ -107,7 +107,7 @@ test("F-206 UX-24: edges touching the selected node are highlighted until the se
     await highlighted
       .first()
       .evaluate((el) => getComputedStyle(el).strokeWidth),
-  ).toBe("3px");
+  ).toBe("2.5px");
   await selectNode(page, NODE.counted);
   await expect(node(page, NODE.greeted)).not.toHaveClass(/selected/);
   await expect(node(page, NODE.counted)).toHaveClass(/selected/);

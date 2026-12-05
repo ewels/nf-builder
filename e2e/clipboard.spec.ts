@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   canvasReady,
   clickEmptyCanvas,
+  clickPaneCorner,
   layoutSettled,
   node,
   selectNode,
@@ -291,7 +292,7 @@ test("F-310 ADR-0044 UX-26: copy and paste work in a cross-origin iframe without
   await switcher(frame).click();
   await frame.getByRole("button", { name: "Framed target" }).last().click();
   await expect(switcher(frame)).toHaveText(/Framed target/);
-  await frame.locator(".react-flow__pane").click({ position: { x: 8, y: 8 } });
+  await clickPaneCorner(frame.locator(".react-flow__pane"));
   await pressPaste(page);
   await expect(frame.locator("[data-toast] .toast-text").last()).toHaveText(
     "Pasted 2 nodes and 1 connection.",

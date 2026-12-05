@@ -130,8 +130,11 @@ test("F-308 UX-15: an operator dropped on empty canvas says to drop it on an edg
   await open(page, "insert-pane", START);
   const before = await currentFiles(page);
   const history = await historyStatus(page);
+  // empty canvas: the floating breadcrumb covers the top-left corner, so the drop goes to the top-right
+  const canvas = await page.locator(".workflow-canvas").boundingBox();
+  if (canvas === null) throw new Error("no canvas");
   await filterItem(page).dragTo(page.locator(".workflow-canvas"), {
-    targetPosition: { x: 30, y: 30 },
+    targetPosition: { x: canvas.width - 30, y: 30 },
   });
   await expect(addStatus(page)).toHaveText(
     "Drop an operator on an edge to insert it.",

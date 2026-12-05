@@ -144,6 +144,7 @@ function Handles({ data }: { data: NodeData }): JSX.Element {
           type="source"
           position={Position.Right}
           isConnectableEnd={false}
+          className={`is-${p.dataflow}`}
           style={{ top: portY(view, i, p.row) }}
         />
       ))}
@@ -168,7 +169,7 @@ function InputHandle({
       type="target"
       position={Position.Left}
       isConnectableStart={false}
-      className={status === null ? undefined : TARGET_CLASSES[status]}
+      className={`is-${p.dataflow}${status === null ? "" : ` ${TARGET_CLASSES[status]}`}`}
       style={{ top: portY(view, index, p.row) }}
     />
   );
@@ -177,7 +178,7 @@ function InputHandle({
 /** The outer box's classes and the size `canvasView` computed. A card none of whose inputs can take the dragged connection dims. */
 function frame({ view, portLabels }: NodeData, dimmed: boolean) {
   return {
-    className: `canvas-node is-${view.appearance} is-${view.shape}${portLabels ? "" : " is-compact"}${dimmed ? " is-dimmed" : ""}`,
+    className: `canvas-node kind-${APPEARANCE_GLYPHS[view.appearance].kind} is-${view.appearance} is-${view.shape}${portLabels ? "" : " is-compact"}${dimmed ? " is-dimmed" : ""}`,
     style: {
       width: view.width,
       height: view.height,
@@ -272,21 +273,22 @@ export function CardNode({
         className="canvas-node-header"
         style={{ height: CANVAS_METRICS.headerHeight }}
       >
-        <NodeGlyph appearance={view.appearance} />
-        <span className="canvas-node-text">
-          <span
-            className={`canvas-node-title${view.appearance === "code" ? " is-code" : ""}`}
-            title={view.title}
-          >
-            {view.title}
-          </span>
-          {view.subtitle === null ? null : (
-            <span className="canvas-node-subtitle" title={view.subtitle}>
-              {view.subtitle}
+        <div className="canvas-node-strip">
+          <NodeGlyph appearance={view.appearance} />
+          <span className="canvas-node-kind">{view.kindWord}</span>
+          {view.note === null ? null : (
+            <span className="canvas-node-subtitle" title={view.note}>
+              {view.note}
             </span>
           )}
+          <ChainToggle data={data} />
+        </div>
+        <span
+          className={`canvas-node-title${view.appearance === "code" ? " is-code" : ""}`}
+          title={view.title}
+        >
+          {view.title}
         </span>
-        <ChainToggle data={data} />
       </div>
       <StepRows data={data} />
       <PortRows data={data} />
@@ -296,16 +298,14 @@ export function CardNode({
   );
 }
 
-/** Chains, take and emit. Take and emit show their kind as a prefix; a chain has no subtitle. */
+/** Chains, take and emit: the kind word is a prefix of the name. */
 export function PillNode({ data }: NodeProps<CanvasFlowNode>): JSX.Element {
   const { view } = data;
   const dimmed = useDimmed(data);
   return (
     <div {...frame(data, dimmed)}>
       <NodeGlyph appearance={view.appearance} />
-      {view.subtitle === null ? null : (
-        <span className="canvas-pill-prefix">{view.subtitle}</span>
-      )}
+      <span className="canvas-pill-prefix">{view.kindWord}</span>
       <span className="canvas-node-title" title={view.title}>
         {view.title}
       </span>

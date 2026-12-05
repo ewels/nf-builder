@@ -132,7 +132,7 @@ test("F-205 UX-21 UX-22: each node shows its icon, title and subtitle, inputs on
   const greeted = node(page, NODE.greeted);
   await expect(greeted.locator("[data-glyph='process'] svg")).toBeVisible();
   await expect(greeted.locator(".canvas-node-title")).toHaveText("GREET");
-  await expect(greeted.locator(".canvas-node-subtitle")).toHaveText("process");
+  await expect(greeted.locator(".canvas-node-kind")).toHaveText(/^process$/i);
   await expect(node(page, NODE.wc).locator(".canvas-node-subtitle")).toHaveText(
     "nf-core/wordcount",
   );
@@ -209,7 +209,7 @@ test('F-205 UX-22: an unparsed callee draws with an error outline and "could not
   await expect(bad).toHaveCSS("border-top-width", "2px");
   await expect(bad).toHaveCSS(
     "border-top-color",
-    await tokenColour(page, "--color-error"),
+    await tokenColour(page, "--danger"),
   );
   await expect(bad.locator("[data-glyph='unparsed'] svg")).toBeVisible();
 });
@@ -245,7 +245,7 @@ test("F-205 step 2 UX-24 QA-12 LA-28: value edges are dashed, channel edges soli
   expect(await width("channel")).not.toBe("1px");
 });
 
-test("F-205 UX-21: node names are in monospace, take and emit pills are grey, and an unparsed node has a grey background", async ({
+test("F-205 UX-21: node names are in monospace, take and emit pills are grey, and an unparsed node has a grey strip and an error outline", async ({
   page,
 }) => {
   await page.goto("./");
@@ -263,32 +263,28 @@ test("F-205 UX-21: node names are in monospace, take and emit pills are grey, an
   expect(await family(title)).toBe(mono);
   await openWorkflow(page, "workflows.nf", "SHOUT");
   await canvasReady(page);
-  const grey = await page.evaluate(() => {
-    const s = getComputedStyle(document.documentElement);
-    return {
-      fg: s.getPropertyValue("--tone-grey-fg").trim(),
-      bg: s.getPropertyValue("--tone-grey-bg").trim(),
-    };
-  });
-  const rgb = (hex: string) => {
-    const n = Number.parseInt(hex.slice(1), 16);
-    return `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`;
-  };
+  const edge = await tokenColour(page, "--kind-code-edge");
+  const background = await tokenColour(page, "--kind-code-bg");
   for (const kind of ["take", "emit"]) {
     const pill = page.locator(`.canvas-node.is-${kind}`).first();
-    await expect(pill).toHaveCSS("border-top-color", rgb(grey.fg));
-    await expect(pill).toHaveCSS("background-color", rgb(grey.bg));
+    await expect(pill).toHaveCSS("border-top-color", edge);
+    await expect(pill).toHaveCSS("background-color", background);
     await expect(pill).toHaveCSS("border-top-style", "solid");
     await expect(pill.locator("[data-glyph] ").first()).toHaveClass(
-      /tone-grey/,
+      /kind-code/,
     );
   }
   await page.goto("./");
   await openBadDeclaration(page);
   await canvasReady(page);
-  await expect(page.locator(".canvas-node.is-unparsed")).toHaveCSS(
+  const bad = page.locator(".canvas-node.is-unparsed");
+  await expect(bad.locator(".canvas-node-strip")).toHaveCSS(
     "background-color",
-    rgb(grey.bg),
+    background,
+  );
+  await expect(bad).toHaveCSS(
+    "border-top-color",
+    await tokenColour(page, "--danger"),
   );
 });
 
