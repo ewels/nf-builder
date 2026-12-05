@@ -82,6 +82,7 @@ export function ToolRows({
               />
             </div>
             <button
+              className="btn btn-ghost btn-sm"
               type="button"
               disabled={disabled}
               aria-label={`Remove tool ${tool.name}`}
@@ -114,7 +115,11 @@ export function ToolRows({
           disabled={disabled}
           onChange={(e) => setName(e.target.value)}
         />
-        <button type="submit" disabled={disabled || name.trim() === ""}>
+        <button
+          className="btn btn-secondary"
+          type="submit"
+          disabled={disabled || name.trim() === ""}
+        >
           Add tool
         </button>
       </form>

@@ -15,7 +15,11 @@ export function Breadcrumb({
       <ol>
         {(tab.trail ?? []).map((c) => (
           <li key={`${c.path}#${c.workflow ?? ""}`}>
-            <button type="button" onClick={() => onOpen(c)}>
+            <button
+              className="breadcrumb-link"
+              type="button"
+              onClick={() => onOpen(c)}
+            >
               {c.label}
             </button>
             <span aria-hidden="true"> › </span>

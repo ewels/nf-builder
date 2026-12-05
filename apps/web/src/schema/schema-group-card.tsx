@@ -65,7 +65,11 @@ export function AddParam({
         disabled={!ctx.editable}
         onChange={(e) => setName(e.target.value)}
       />
-      <button type="submit" disabled={!ctx.editable}>
+      <button
+        className="btn btn-secondary"
+        type="submit"
+        disabled={!ctx.editable}
+      >
         Add {noun}
       </button>
       {message === null ? null : (
@@ -222,6 +226,7 @@ export function SchemaGroupCard({
               }
             />
             <button
+              className="btn btn-ghost btn-sm"
               type="button"
               disabled={group.params.length > 0}
               title={

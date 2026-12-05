@@ -18,10 +18,7 @@ function walk(dir: string, ext: string): string[] {
 }
 
 const rel = (p: string): string => relative(SRC, p);
-// T4 removes this list: these files are restyled in the next commit.
-const DEFERRED =
-  /^(canvas\/breadcrumb|details\/port-form|import\/import-error-actions|module-spec\/|popup\/|schema\/|shell\/status-bar|ui\/combobox|ui\/segmented)/;
-const TSX = walk(SRC, ".tsx").filter((f) => !DEFERRED.test(rel(f)));
+const TSX = walk(SRC, ".tsx");
 
 /** The opening tags `<tag …>` of a source, up to the first `>` outside braces and strings. */
 function openings(

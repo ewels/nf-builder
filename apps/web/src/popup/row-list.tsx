@@ -72,6 +72,7 @@ export function RowList<T>({
                   {onMove ? (
                     <>
                       <button
+                        className="btn btn-ghost btn-sm"
                         type="button"
                         disabled={i === 0}
                         onClick={() => onMove(i, -1)}
@@ -79,6 +80,7 @@ export function RowList<T>({
                         {`Move ${noun} ${name} up`}
                       </button>
                       <button
+                        className="btn btn-ghost btn-sm"
                         type="button"
                         disabled={i === rows.length - 1}
                         onClick={() => onMove(i, 1)}
@@ -87,7 +89,11 @@ export function RowList<T>({
                       </button>
                     </>
                   ) : null}
-                  <button type="button" onClick={() => onRemove(i)}>
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    type="button"
+                    onClick={() => onRemove(i)}
+                  >
                     {`Remove ${noun} ${name}`}
                   </button>
                 </span>
@@ -98,7 +104,11 @@ export function RowList<T>({
       </ul>
       {children}
       {onAdd ? (
-        <button type="button" className="popup-add" onClick={onAdd}>
+        <button
+          type="button"
+          className="btn btn-ghost popup-add"
+          onClick={onAdd}
+        >
           {addLabel ?? `Add ${noun}`}
         </button>
       ) : null}

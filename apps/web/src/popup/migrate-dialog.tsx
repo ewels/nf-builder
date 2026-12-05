@@ -71,7 +71,7 @@ export function MigrateDialog({
   return (
     <dialog
       ref={dialog}
-      className="migrate-dialog"
+      className="dialog migrate-dialog"
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
@@ -137,12 +137,17 @@ export function MigrateDialog({
         {message ?? problem}
       </p>
       <div className="dialog-buttons">
-        <button type="button" onClick={onClose} disabled={applying}>
+        <button
+          className="btn btn-secondary"
+          type="button"
+          onClick={onClose}
+          disabled={applying}
+        >
           Cancel
         </button>
         <button
           type="button"
-          className="primary"
+          className="btn btn-primary"
           disabled={applying || missing !== undefined}
           onClick={() =>
             void popupStore.getState().confirmMigrate(

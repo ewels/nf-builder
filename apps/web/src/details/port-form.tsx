@@ -76,8 +76,10 @@ export function PortForm({
         </>
       ) : null}
       <div className="port-form-actions">
-        <button type="submit">Add</button>
-        <button type="button" onClick={onCancel}>
+        <button className="btn btn-primary btn-sm" type="submit">
+          Add
+        </button>
+        <button className="btn btn-secondary" type="button" onClick={onCancel}>
           Cancel
         </button>
       </div>

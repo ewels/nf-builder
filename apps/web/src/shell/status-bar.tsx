@@ -70,7 +70,6 @@ function ProblemCounters({
   const link = (view: ProblemsView, title?: string) => ({
     type: "button" as const,
     id: statusLinkId(view),
-    className: "status-item status-link",
     "aria-controls": PROBLEMS_PANEL_ID,
     "aria-expanded": open === view,
     title,
@@ -79,6 +78,7 @@ function ProblemCounters({
   return (
     <>
       <button
+        className="status-item status-link"
         {...link(
           "problems",
           `${formatCount(counts.errors, "error", "errors")}, ${formatCount(counts.warnings, "warning", "warnings")}`,
@@ -89,7 +89,11 @@ function ProblemCounters({
         <ProblemsGlyph counts={counts} />
         {formatCount(counts.problems, "problem", "problems", "No problems")}
       </button>
-      <button {...link("suggestions")} data-count={counts.suggestions}>
+      <button
+        className="status-item status-link"
+        {...link("suggestions")}
+        data-count={counts.suggestions}
+      >
         {formatCount(
           counts.suggestions,
           "suggestion",
