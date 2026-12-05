@@ -6,12 +6,14 @@
 // - add the transitive closure over manifest `imports` (static imports);
 // - chunks reachable only through `dynamicImports` are excluded (ADR 0003: Monaco and the optional
 //   language server are lazy-loaded, so a static import of them blows the budget);
-// - CSS is excluded, and worker bundles are excluded until F-702.
+// - CSS is excluded, and so are worker bundles: QA-01 is the initial load (ADR 0104). They are reported as a separate,
+//   ungated row from .vite/worker-manifest.json (the engine worker, the parser, the catalogues).
 // Size is the gzip size (node:zlib, default level) of each file, summed. 1 kB = 1000 bytes, as in Vite's log.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { basePath } from "./base-path.ts";
+import { type Measurement, writeMeasurements } from "./budget-report.ts";
 import {
   distExists,
   isMain,
@@ -20,6 +22,7 @@ import {
   reportProblems,
   WEB_DIST,
 } from "./check-common.ts";
+import { readWorkerManifest } from "./worker-manifest.ts";
 
 type ManifestChunk = {
   file: string;
@@ -165,6 +168,15 @@ export function initialJsFiles(
   return collect(manifest, html, base).files;
 }
 
+function sized(distDir: string, file: string): SizedFile {
+  const content = readFileSync(join(distDir, file));
+  return {
+    file,
+    bytes: content.length,
+    gzipBytes: gzipSync(content).length,
+  };
+}
+
 function formatKb(bytes: number): string {
   return `${(bytes / 1000).toFixed(1)} kB`;
 }
@@ -216,12 +228,7 @@ export function checkBundleBudget(
       });
       continue;
     }
-    const content = readFileSync(path);
-    files.push({
-      file: name,
-      bytes: content.length,
-      gzipBytes: gzipSync(content).length,
-    });
+    files.push(sized(distDir, name));
   }
   const totalGzipBytes = files.reduce((sum, f) => sum + f.gzipBytes, 0);
   if (totalGzipBytes > budget.maxBytes) {
@@ -264,18 +271,64 @@ export function budgetReport(result: BudgetResult): string {
   ].join("\n");
 }
 
+/** The gzip size of every worker chunk in `distDir` (read from .vite/worker-manifest.json); not part of the QA-01 total. */
+export function workerChunks(distDir: string): SizedFile[] {
+  const files: SizedFile[] = [];
+  for (const chunk of readWorkerManifest(distDir)) {
+    if (existsSync(join(distDir, chunk.file)))
+      files.push(sized(distDir, chunk.file));
+  }
+  return files;
+}
+
+/** The QA-01 rows for the budget report (ADR 0104): the gated initial JavaScript, and the reported worker chunks. */
+export function bundleMeasurements(
+  result: BudgetResult,
+  workers: SizedFile[],
+): Measurement[] {
+  const workerBytes = workers.reduce((sum, f) => sum + f.gzipBytes, 0);
+  const rows: Measurement[] = [
+    {
+      id: "QA-01",
+      description: result.budget.description,
+      measured: result.totalGzipBytes,
+      limit: result.budget.maxBytes,
+      unit: "bytes",
+      gated: true,
+      within: result.totalGzipBytes <= result.budget.maxBytes,
+    },
+  ];
+  if (workers.length > 0)
+    rows.push({
+      id: "QA-01",
+      description: "Worker chunks (engine worker, parser, catalogues), gzipped",
+      measured: workerBytes,
+      limit: workerBytes,
+      unit: "bytes",
+      gated: false,
+      within: true,
+      detail: `${workers.length} worker chunks outside the QA-01 total, reported only, no limit (ADR 0104)`,
+    });
+  return rows;
+}
+
+const DEFAULT_MEASUREMENT = join(REPO_ROOT, ".cache/reports/budget-QA-01.json");
+
 function main(argv: string[]): number {
   let dist = WEB_DIST;
   let budgets = BUDGETS_FILE;
+  let measurement = DEFAULT_MEASUREMENT;
   for (let i = 0; i < argv.length; i++) {
     const next = argv[i + 1];
     if (argv[i] === "--dist" && next !== undefined)
       dist = resolve(argv[++i] ?? "");
     else if (argv[i] === "--budgets" && next !== undefined)
       budgets = resolve(argv[++i] ?? "");
+    else if (argv[i] === "--measurement" && next !== undefined)
+      measurement = resolve(argv[++i] ?? "");
     else {
       console.error(
-        "usage: node scripts/check-bundle-budget.ts [--dist <path>] [--budgets <path>]",
+        "usage: node scripts/check-bundle-budget.ts [--dist <path>] [--budgets <path>] [--measurement <file>]",
       );
       return 2;
     }
@@ -293,6 +346,11 @@ function main(argv: string[]): number {
   const result = checkBundleBudget(dist, budget, base);
   const report = budgetReport(result);
   console.log(report);
+  if (result.files.length > 0)
+    writeMeasurements(
+      bundleMeasurements(result, workerChunks(dist)),
+      measurement,
+    );
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);
   if (!reportProblems(budget.id, result.problems)) return 1;

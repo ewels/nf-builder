@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { median } from "../../scripts/bench-report.ts";
 
 /** ADR 0010; the definitions are in the spike report. */
 export const THRESHOLDS = {
@@ -55,16 +56,6 @@ export type ReferenceResult = {
   firstDiagnosticsMs: number;
   editDiagnosticsMs: number[];
 };
-
-export function median(values: readonly number[]): number {
-  if (values.length === 0) throw new Error("median of no values");
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  const upper = sorted[mid] as number;
-  return sorted.length % 2 === 1
-    ? upper
-    : ((sorted[mid - 1] as number) + upper) / 2;
-}
 
 function stat(values: readonly number[]): Stat {
   return { median: median(values), max: Math.max(...values) };
