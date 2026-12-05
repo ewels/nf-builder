@@ -27,24 +27,46 @@ interface Look {
   readonly shape: "card" | "pill";
   readonly title: string;
   readonly subtitle: string | null;
+  readonly kindWord: string;
+  readonly note: string | null;
 }
 
 const card = (
   appearance: CanvasAppearance,
   title: string,
   subtitle: string,
-): Look => ({ appearance, shape: "card", title, subtitle });
+  kindWord: string,
+  note: string | null = null,
+): Look => ({ appearance, shape: "card", title, subtitle, kindWord, note });
 
 function callLook(label: string, callee: Callee): Look {
   if (callee.status === "unparsed")
-    return card("unparsed", label, "could not be parsed");
+    return card(
+      "unparsed",
+      label,
+      "could not be parsed",
+      "call",
+      "could not be parsed",
+    );
   if (callee.status === "unresolved")
-    return card("unparsed", label, "not found");
+    return card("unparsed", label, "not found", "call", "not found");
   if (callee.kind === "workflow" || callee.kind === "pipeline")
-    return card("workflow", label, callee.module ?? callee.kind);
-  if (callee.module !== null) return card("module", label, callee.module);
-  if (callee.kind === "agent") return card("agent", label, "agent");
-  return card("process", label, callee.kind ?? "process");
+    return card(
+      "workflow",
+      label,
+      callee.module ?? callee.kind,
+      callee.kind,
+      callee.module,
+    );
+  if (callee.module !== null)
+    return card("module", label, callee.module, "module", callee.module);
+  if (callee.kind === "agent") return card("agent", label, "agent", "agent");
+  return card(
+    "process",
+    label,
+    callee.kind ?? "process",
+    callee.kind ?? "process",
+  );
 }
 
 function look(node: GraphNode, expanded = false): Look {
@@ -59,15 +81,24 @@ function look(node: GraphNode, expanded = false): Look {
             shape: "card",
             title,
             subtitle: "operator chain",
+            kindWord: "operator",
+            note: null,
           }
-        : { appearance: "chain", shape: "pill", title, subtitle: null };
+        : {
+            appearance: "chain",
+            shape: "pill",
+            title,
+            subtitle: null,
+            kindWord: "operator",
+            note: null,
+          };
     }
     case "factory":
-      return card("factory", node.label, "channel factory");
+      return card("factory", node.label, "channel factory", "factory");
     case "params":
-      return card("params", "params", "pipeline inputs");
+      return card("params", "params", "pipeline inputs", "params");
     case "output":
-      return card("output", "output", "publish");
+      return card("output", "output", "publish", "output");
     case "take":
     case "emit":
       return {
@@ -75,9 +106,11 @@ function look(node: GraphNode, expanded = false): Look {
         shape: "pill",
         title: node.name,
         subtitle: node.kind,
+        kindWord: node.kind,
+        note: null,
       };
     case "code":
-      return card("code", node.label, "code");
+      return card("code", node.label, "code", "code");
   }
 }
 
@@ -94,6 +127,7 @@ const portView = (p: Port): CanvasPortView => ({
   id: p.id,
   label: p.label,
   type: typeText(p.type),
+  dataflow: p.type?.dataflow ?? "unknown",
 });
 
 /**
@@ -128,7 +162,7 @@ const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 function size(
   shape: "card" | "pill",
   title: string,
-  prefixed: boolean,
+  prefixWidth: number,
   ports: number,
   rowHeight: number,
   toggle = false,
@@ -142,7 +176,7 @@ function size(
           m.pillMinWidth,
           title.length * m.pillCharWidth +
             m.pillPadding +
-            (prefixed ? m.pillPrefixWidth : 0) +
+            prefixWidth +
             (toggle ? m.pillToggleWidth : 0),
         ),
       ),
@@ -167,7 +201,11 @@ export function canvasView(
     const dims = size(
       l.shape,
       l.title,
-      l.subtitle !== null,
+      Math.max(
+        CANVAS_METRICS.pillPrefixWidth,
+        l.kindWord.length * CANVAS_METRICS.kindCharWidth +
+          CANVAS_METRICS.kindGap,
+      ),
       node.kind === "chain" && open
         ? Math.max(node.steps.length, 1)
         : Math.max(node.inputs.length, node.outputs.length),
@@ -213,6 +251,8 @@ export function canvasView(
         shape: l.shape,
         title: l.title,
         subtitle: l.subtitle,
+        kindWord: l.kindWord,
+        note: l.note,
         badge,
         opens:
           node.kind === "call" &&

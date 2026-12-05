@@ -38,13 +38,17 @@ const view: CanvasNodeView = {
   shape: "card",
   title: "B",
   subtitle: "process",
+  kindWord: "process",
+  note: null,
   badge: null,
   opens: false,
   inputs: [
-    { id: "x", label: "x", type: "Path" },
-    { id: "y", label: "y", type: "Path" },
+    { id: "x", label: "x", type: "Path", dataflow: "channel" as const },
+    { id: "y", label: "y", type: "Path", dataflow: "channel" as const },
   ],
-  outputs: [{ id: "out", label: "out", type: "Path" }],
+  outputs: [
+    { id: "out", label: "out", type: "Path", dataflow: "channel" as const },
+  ],
   ariaLabel: "B",
   x: 0,
   y: 0,
@@ -158,10 +162,16 @@ describe("F-308 chain nodes", () => {
     shape: "pill",
     title: "map → filter",
     subtitle: null,
+    kindWord: "operator",
+    note: null,
     badge: null,
     opens: false,
-    inputs: [{ id: "in", label: "in", type: null }],
-    outputs: [{ id: "out", label: "out", type: null }],
+    inputs: [
+      { id: "in", label: "in", type: null, dataflow: "unknown" as const },
+    ],
+    outputs: [
+      { id: "out", label: "out", type: null, dataflow: "unknown" as const },
+    ],
     ariaLabel: "map → filter",
     x: 0,
     y: 0,
@@ -180,8 +190,24 @@ describe("F-308 chain nodes", () => {
     subtitle: "operator chain",
     height: 84,
     expanded: true,
-    inputs: [{ id: "in", label: "in", type: null, row: 0 }],
-    outputs: [{ id: "out", label: "out", type: null, row: 1 }],
+    inputs: [
+      {
+        id: "in",
+        label: "in",
+        type: null,
+        dataflow: "unknown" as const,
+        row: 0,
+      },
+    ],
+    outputs: [
+      {
+        id: "out",
+        label: "out",
+        type: null,
+        dataflow: "unknown" as const,
+        row: 1,
+      },
+    ],
   };
 
   function renderChain(
