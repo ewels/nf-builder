@@ -79,7 +79,12 @@ import { nodeAt } from "./node-at";
 import { openNode, opensPopup } from "./node-keys";
 import { useDropDwell } from "./use-drop-dwell";
 import { useRefitOnResize } from "./use-refit-on-resize";
-import { FIT_OPTIONS, registerViewport, sameStructure } from "./viewport";
+import {
+  FIT_OPTIONS,
+  MIN_ZOOM,
+  registerViewport,
+  sameStructure,
+} from "./viewport";
 
 const NODE_DESCRIPTION =
   "Press enter or space to select this node, then use the arrow keys to move it.";
@@ -856,6 +861,7 @@ function CanvasInner({
             forceColorMode={colorMode}
             fitView={fitOnMount}
             fitViewOptions={FIT_OPTIONS}
+            minZoom={MIN_ZOOM}
             defaultViewport={viewport}
             onMoveStart={(event) => {
               if (event !== null) userSet.current = true;

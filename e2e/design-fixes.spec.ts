@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady, layoutSettled } from "./canvas.ts";
+import { editor, openCodeFixture, radio } from "./code-view.ts";
+import { showFiles } from "./files.ts";
 import { currentFiles, openStoredFixture } from "./history.ts";
 import { openPathInUi } from "./markdown.ts";
 import { addDirective, openPopupByDoubleClick, popup } from "./popup.ts";
@@ -231,3 +233,72 @@ test("F-710 step 3 UX-41: FASTQC's record output shows as read-only text like it
   const after = (await currentFiles(page))[FASTQC_FILE] as string;
   expect(recordBlock(after)).toBe(recordBlock(before));
 });
+
+/** Every node's box against the canvas pane, and the viewport's zoom. */
+const fitState = (page: Page) =>
+  page.evaluate(() => {
+    const pane = document
+      .querySelector(".canvas-area .react-flow")
+      ?.getBoundingClientRect();
+    if (pane === undefined) throw new Error("no canvas pane");
+    const nodes = [...document.querySelectorAll(".react-flow__node")].map(
+      (el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          r.left >= pane.left - 1 &&
+          r.right <= pane.right + 1 &&
+          r.top >= pane.top - 1 &&
+          r.bottom <= pane.bottom + 1
+        );
+      },
+    );
+    const transform = getComputedStyle(
+      document.querySelector(".react-flow__viewport") as Element,
+    ).transform;
+    return {
+      allInside: nodes.every(Boolean),
+      zoom: new DOMMatrixReadOnly(transform).a,
+      width: pane.width,
+    };
+  });
+
+for (const files of [false, true])
+  for (const source of ["template", "fixture"] as const)
+    test(`F-710 step 4 UX-27: after Graph, Split, Graph the graph is refitted to the full pane (${source}${files ? ", Files panel showing" : ""})`, async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+      await page.goto("./");
+      await expect(switcher(page)).toBeEnabled();
+      if (source === "template")
+        await createFromTemplate(page, "Samplesheet to MultiQC", "refit");
+      else await openCodeFixture(page);
+      await canvasReady(page);
+      await layoutSettled(page);
+      if (files) await showFiles(page);
+      await layoutSettled(page);
+      const before = await fitState(page);
+      expect(before.allInside).toBe(true);
+
+      await radio(page, "Split").click();
+      await expect(editor(page)).toBeVisible();
+      await expect
+        .poll(async () => (await fitState(page)).allInside)
+        .toBe(true);
+      const split = await fitState(page);
+      expect(split.width).toBeLessThan(before.width);
+
+      await radio(page, "Graph").click();
+      await expect(editor(page)).toHaveCount(0);
+      await expect
+        .poll(async () => (await fitState(page)).width)
+        .toBeGreaterThan(split.width + 50);
+      await expect
+        .poll(async () => (await fitState(page)).allInside, {
+          timeout: 5000,
+        })
+        .toBe(true);
+      await expect
+        .poll(async () => (await fitState(page)).zoom, { timeout: 5000 })
+        .toBeCloseTo(before.zoom, 1);
+    });

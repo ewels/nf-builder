@@ -45,7 +45,11 @@ export const OVERLAY_TOP_PX = 88;
 export const TOOLBAR_BOTTOM_PX = 56;
 
 /** Every fit (first layout, Fit view, refit on resize) keeps the nodes clear of the floating overlays (F-709, UX-26). */
+/** React Flow's own lowest zoom is 0.5, which a half-width pane (Split) needs less than for a full-width template graph. */
+export const MIN_ZOOM = 0.2;
+
 export const FIT_OPTIONS: FitViewOptions = {
+  minZoom: MIN_ZOOM,
   maxZoom: 1,
   padding: {
     top: `${OVERLAY_TOP_PX}px`,
