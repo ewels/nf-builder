@@ -1654,8 +1654,8 @@
         "axe reports no colour-contrast violations on the welcome screen and on the builder with a node selected, in light and in dark",
         "Monaco and the canvas switch theme with the page without a reload"
       ],
-      "passes": false,
-      "notes": "Design and hand-off: `docs/design/` (README, tokens.css, components.css, capture/) and ADR 0098."
+      "passes": true,
+      "notes": "Design and hand-off: `docs/design/` (README, tokens.css, components.css, capture/) and ADR 0098. Done 2026-12-05 (ADR 0098, ADR 0099): `apps/web/src/tokens.css`, theme store and header radio group, vendored fonts, Monaco and React Flow themed; steps verified by `e2e/theme.spec.ts` (F-706), token-only unit test `apps/web/test/design-tokens.test.ts`."
     },
     {
       "id": "F-707",
@@ -1699,7 +1699,7 @@
         "The read-only layout below 1024 px matches the design's Read-only screen"
       ],
       "passes": false,
-      "notes": "Screens: Builder, Files and metro, Problems, Read-only on the design canvas (`docs/design/README.md`). From F-706 (ADR 0098): the `--tone-*` aliases (palette and canvas glyph tones onto the kind tokens) go with the node and palette restyle; the header is light through `--color-header*` aliases and gains the Nextflow mark here."
+      "notes": "Screens: Builder, Files and metro, Problems, Read-only on the design canvas (`docs/design/README.md`). From F-706 (ADR 0098): the `--tone-*` aliases (palette and canvas glyph tones onto the kind tokens) go with the node and palette restyle; the header is light through `--color-header*` aliases and gains the Nextflow mark here. From F-706 review: map the remaining React Flow `--xy-*` defaults (selection box, `--xy-edge-stroke-selected`, node defaults) to tokens; the minimap mask uses `--overlay` and reads too dark; native radios in the theme control use the browser accent until F-707's Segmented."
     },
     {
       "id": "F-709",
@@ -1723,7 +1723,7 @@
         "Dialogs, menus, toasts and tooltips use the design's elevation and layers: a toast shows above an open dialog"
       ],
       "passes": false,
-      "notes": "Screens: Welcome, New project, Popup, Code views, Schema, meta.yml, Dialogs, States on the design canvas (`docs/design/README.md`). From F-706: remove the `--color-header*` aliases with the other `--color-*` ones. From F-707: the Combobox's only consumer is the directive picker; palette and registry search stay a filter (UX-11, UX-14, UX-15), Add scope and Add option keep buttons (descriptions hold links), and the design's add popup is not in the app."
+      "notes": "Screens: Welcome, New project, Popup, Code views, Schema, meta.yml, Dialogs, States on the design canvas (`docs/design/README.md`). From F-706: remove the `--color-header*` aliases with the other `--color-*` ones. From F-707: the Combobox's only consumer is the directive picker; palette and registry search stay a filter (UX-11, UX-14, UX-15), Add scope and Add option keep buttons (descriptions hold links), and the design's add popup is not in the app. From F-706 review: links without a colour (for example About nf-docs in the New project dialog) use the browser's dark link colour in dark; give them `--accent`. Monaco details from the design (JetBrains Mono 12.5/20, hover and suggest widgets with `--shadow-3` and `--radius-2`) are not applied yet."
     },
     {
       "id": "F-701",
