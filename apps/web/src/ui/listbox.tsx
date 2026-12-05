@@ -1,5 +1,5 @@
 // The rows of a listbox and a listbox that sits on the page (F-707, QA-10, QA-11). `OptionRows` is presentational and
-// shared by the Select, the Combobox and `Listbox`; `Listbox` replaces `<select size>`: one focusable `role="listbox"`
+// shared by the Select, the Combobox and `Listbox`; `Listbox` replaces a native list box: one focusable `role="listbox"`
 // whose selection follows the arrow keys and which activates on Enter or double-click.
 import {
   type CSSProperties,
