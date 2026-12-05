@@ -12,7 +12,10 @@ import { readOnlyStore } from "./read-only/read-only-store";
 import { registryStore } from "./registry/registry-store";
 import { toast } from "./ui/toast-store";
 import "./tokens.css";
+import "./ui/base.css";
+import "./ui/button.css";
 import "./styles.css";
+import "./ui/dialog.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("nf-builder: #root element missing");
