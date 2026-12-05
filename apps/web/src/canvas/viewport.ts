@@ -1,6 +1,7 @@
 // The bridge from the palette to the canvas's viewport (F-301, UX-15): the palette lives outside the React Flow provider,
 // so the mounted canvas registers what it can answer, like `registerFlush` in the canvas store.
 import type { Point, Projection } from "@nf-builder/engine";
+import type { FitViewOptions } from "@xyflow/react";
 
 export interface CanvasViewport {
   /** The workflow tab whose canvas this is. */
@@ -38,3 +39,17 @@ export function sameStructure(
     x.length === y.length && x.every((item, i) => item.id === y[i]?.id);
   return same(a.nodes, b.nodes) && same(a.edges, b.edges);
 }
+
+/** The height the floating breadcrumb and plugin strip cover at the top of the canvas, and the toolbar at the bottom. */
+export const OVERLAY_TOP_PX = 88;
+export const TOOLBAR_BOTTOM_PX = 56;
+
+/** Every fit (first layout, Fit view, refit on resize) keeps the nodes clear of the floating overlays (F-709, UX-26). */
+export const FIT_OPTIONS: FitViewOptions = {
+  maxZoom: 1,
+  padding: {
+    top: `${OVERLAY_TOP_PX}px`,
+    bottom: `${TOOLBAR_BOTTOM_PX}px`,
+    x: 0.1,
+  },
+};

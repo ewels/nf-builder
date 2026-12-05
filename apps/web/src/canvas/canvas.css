@@ -494,3 +494,8 @@
 .workflow-canvas .react-flow__attribution a {
   color: var(--text-muted);
 }
+
+/* the attribution sits above the toolbar row, so on a narrow pane the two never overlap (F-709, UX-26) */
+.workflow-canvas .react-flow__attribution {
+  margin-bottom: 56px;
+}

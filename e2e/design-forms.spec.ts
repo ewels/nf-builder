@@ -602,3 +602,68 @@ for (const scheme of SCHEMES) {
     expect(await contrastViolations(page, ".state-empty")).toEqual([]);
   });
 }
+
+const PLUGIN_CONFIG = "plugins {\n    id 'nf-schema@3.1.0'\n}\n";
+
+/** The selectors of the visible elements whose boxes overlap those of `against`, from page geometry. */
+const overlapping = (
+  page: Page,
+  items: string,
+  against: string,
+): Promise<string[]> =>
+  page.evaluate(
+    ([a, b]) => {
+      const visible = (sel: string): DOMRect[] =>
+        [...document.querySelectorAll(sel)]
+          .map((e) => e.getBoundingClientRect())
+          .filter((r) => r.width > 0 && r.height > 0);
+      const hit = (x: DOMRect, y: DOMRect) =>
+        x.left < y.right &&
+        y.left < x.right &&
+        x.top < y.bottom &&
+        y.top < x.bottom;
+      const others = visible(b as string);
+      return visible(a as string)
+        .filter((x) => others.some((y) => hit(x, y)))
+        .map(() => a as string);
+    },
+    [items, against],
+  );
+
+test("F-709 UX-26 QA-10: after Fit view the floating overlays cover no node; notices and the attribution stay clear on narrow panes", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await page.goto("./");
+  await openProject(page, [
+    ...readProject(join(REPO_ROOT, "tools/oracle/cases/f205-canvas")),
+    { path: "nextflow.config", text: PLUGIN_CONFIG },
+  ]);
+  await canvasReady(page);
+  await layoutSettled(page);
+  await expect(page.locator(".canvas-overlay:visible").first()).toBeVisible();
+  await page
+    .locator(".react-flow__controls")
+    .getByRole("button", { name: "Fit view", exact: true })
+    .click();
+  await layoutSettled(page);
+  expect(
+    await overlapping(page, ".react-flow__node", ".canvas-overlay"),
+  ).toEqual([]);
+  expect(
+    await overlapping(page, ".react-flow__node", ".react-flow__controls"),
+  ).toEqual([]);
+  // narrow: 1024 px wide
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await layoutSettled(page);
+  expect(
+    await overlapping(page, ".canvas-notices p", ".canvas-overlay"),
+  ).toEqual([]);
+  expect(
+    await overlapping(
+      page,
+      ".react-flow__attribution",
+      ".react-flow__controls",
+    ),
+  ).toEqual([]);
+});

@@ -79,7 +79,7 @@ import { nodeAt } from "./node-at";
 import { openNode, opensPopup } from "./node-keys";
 import { useDropDwell } from "./use-drop-dwell";
 import { useRefitOnResize } from "./use-refit-on-resize";
-import { registerViewport, sameStructure } from "./viewport";
+import { FIT_OPTIONS, registerViewport, sameStructure } from "./viewport";
 
 const NODE_DESCRIPTION =
   "Press enter or space to select this node, then use the arrow keys to move it.";
@@ -115,7 +115,7 @@ const READ_ONLY_ARIA_LABELS = {
   "node.a11yDescription.keyboardDisabled": NODE_DESCRIPTION_READ_ONLY,
 } as const;
 
-const FIT = { maxZoom: 1 } as const;
+const FIT = FIT_OPTIONS;
 /** A toggled chain's nodes are measured again; if that never shows as a new initialisation, the skip lapses after this (F-308). */
 const SKIP_FIT_FALLBACK_MS = 2000;
 function ControlIcon({ d }: { readonly d: string }): JSX.Element {
