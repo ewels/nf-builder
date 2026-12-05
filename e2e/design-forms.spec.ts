@@ -2,8 +2,10 @@
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
+import { VISUAL_TAG } from "./browsers.ts";
 import {
   canvasReady,
+  expectBaseline,
   layoutSettled,
   NODE,
   node,
@@ -667,3 +669,87 @@ test("F-709 UX-26 QA-10: after Fit view the floating overlays cover no node; not
     ),
   ).toEqual([]);
 });
+
+test(
+  "F-709 step 1 @visual: forms and overlays in light and dark",
+  { tag: VISUAL_TAG },
+  async ({ browser }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    for (const scheme of SCHEMES) {
+      const fresh = async (): Promise<Page> =>
+        (
+          await browser.newContext({
+            baseURL: testInfo.project.use.baseURL,
+            colorScheme: scheme,
+            viewport: { width: 1280, height: 720 },
+          })
+        ).newPage();
+
+      let page = await fresh();
+      await page.goto("./");
+      await expect(page.locator(".welcome")).toBeVisible();
+      await expectBaseline(page, testInfo, `design-welcome-${scheme}.png`);
+      const dialog = await openNewProjectDialog(page);
+      await expectBaseline(page, testInfo, `design-new-project-${scheme}.png`, {
+        target: dialog,
+      });
+
+      page = await fresh();
+      await openStoredFixture(page, "visual-popup", CONFIGURE_START);
+      await openPopupByDoubleClick(page, GREET_NODE);
+      await expectBaseline(page, testInfo, `design-popup-${scheme}.png`, {
+        target: popup(page),
+      });
+
+      page = await fresh();
+      await openStoredFixture(page, "visual-schema", SCHEMA_START);
+      await showFiles(page);
+      await treeRow(page, "nextflow_schema.json").click();
+      const schema = page.locator('[data-schema-state="ready"]');
+      await expect(schema).toBeVisible();
+      await expectBaseline(page, testInfo, `design-schema-${scheme}.png`, {
+        target: schema,
+      });
+
+      page = await fresh();
+      await openStoredFixture(page, "visual-meta", MODULE_START);
+      await canvasReady(page);
+      await layoutSettled(page);
+      await expect
+        .poll(() => openPathInUi(page, "modules/local/legacy_count/meta.yml"))
+        .toBe("file");
+      const meta = page.locator('[data-spec-state="ready"]');
+      await expect(meta).toBeVisible();
+      await expectBaseline(page, testInfo, `design-meta-yml-${scheme}.png`, {
+        target: meta,
+      });
+
+      page = await fresh();
+      await page.goto("./");
+      await expect(switcher(page)).toBeEnabled();
+      await createProjectInUi(page, "visual-delete");
+      await canvasReady(page);
+      await openFromSwitcher(page, "Delete project…");
+      const del = projectDialog(page, "Delete project");
+      await expect(del).toBeVisible();
+      await expectBaseline(
+        page,
+        testInfo,
+        `design-dialog-delete-${scheme}.png`,
+        {
+          target: del,
+        },
+      );
+
+      page = await fresh();
+      await page.goto("./");
+      await expect(switcher(page)).toBeEnabled();
+      await createProjectInUi(page, "visual-states");
+      await canvasReady(page);
+      await statusCount(page, "problems").click();
+      await expectBaseline(page, testInfo, `design-states-${scheme}.png`, {
+        target: page.locator(".state-empty").first(),
+      });
+    }
+  },
+);
