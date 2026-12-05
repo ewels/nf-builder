@@ -2,8 +2,7 @@
 // never a file's (ADR 0048). A lazy chunk, so Configure-only use loads no Monaco (QA-01).
 import type { JSX } from "react";
 import { useEffect, useRef } from "react";
-import { readFontMono } from "../code/code-theme";
-import { currentCodeTheme, registerLanguage } from "../code/languages";
+import { codeEditorLook, registerLanguage } from "../code/languages";
 import { monaco } from "../code/monaco";
 
 export interface ClosureEditorProps {
@@ -52,8 +51,7 @@ export default function ClosureEditor(props: ClosureEditorProps): JSX.Element {
       host.current.dataset.language = "nextflow";
       const editor = monaco.editor.create(host.current, {
         model: text,
-        theme: currentCodeTheme(),
-        fontFamily: readFontMono(),
+        ...codeEditorLook(),
         automaticLayout: true,
         fixedOverflowWidgets: true,
         minimap: { enabled: false },

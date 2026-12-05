@@ -6,13 +6,8 @@ import { safeStorage } from "../layout/safe-storage";
 export type ThemeChoice = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 
-/** Raw "light" or "dark"; absent means System. Not zustand's persist JSON, so the bootstrap can read it plainly. */
+/** Raw "light" or "dark"; absent means System. Not zustand's persist JSON, so it can be read plainly. */
 export const THEME_STORAGE_KEY = "nf-builder:theme";
-export const THEME_CHOICES: readonly ThemeChoice[] = [
-  "light",
-  "dark",
-  "system",
-];
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 export function parseThemeChoice(stored: string | null): ThemeChoice {
@@ -87,28 +82,8 @@ export function createThemeStore(env: ThemeEnv = {}): StoreApi<ThemeState> {
   return store;
 }
 
-let instance: StoreApi<ThemeState> | undefined;
-
-function current(): StoreApi<ThemeState> {
-  if (instance === undefined) instance = createThemeStore();
-  return instance;
-}
-
-/** The app's store, made on first use. */
-export const themeStore: StoreApi<ThemeState> = {
-  getState: () => current().getState(),
-  getInitialState: () => current().getInitialState(),
-  setState: ((...args: unknown[]) =>
-    (current().setState as (...a: unknown[]) => void)(
-      ...args,
-    )) as StoreApi<ThemeState>["setState"],
-  subscribe: (listener) => current().subscribe(listener),
-};
-
-/** Reads the stored choice and sets `data-theme`; called first in the entry module, before React renders. */
-export function startTheme(): void {
-  current();
-}
+/** The app's store. Importing this module first in the entry reads the choice and sets `data-theme` before React renders. */
+export const themeStore: StoreApi<ThemeState> = createThemeStore();
 
 export function useTheme<T>(selector: (state: ThemeState) => T): T {
   return useStore(themeStore, selector);

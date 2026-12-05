@@ -4,8 +4,7 @@
 import type { JSX } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { EditorLanguage } from "../files/file-kinds";
-import { readFontMono } from "./code-theme";
-import { currentCodeTheme, registerLanguage } from "./languages";
+import { codeEditorLook, registerLanguage } from "./languages";
 import { monaco } from "./monaco";
 
 interface Mounted {
@@ -57,8 +56,7 @@ export default function TextDiff(props: {
       );
       host.current.dataset.language = language;
       const editor = monaco.editor.createDiffEditor(host.current, {
-        theme: currentCodeTheme(),
-        fontFamily: readFontMono(),
+        ...codeEditorLook(),
         automaticLayout: true,
         readOnly: true,
         originalEditable: false,

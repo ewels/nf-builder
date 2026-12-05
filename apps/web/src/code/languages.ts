@@ -10,7 +10,12 @@ import nextflow from "shiki/langs/nextflow.mjs";
 import { getEngine } from "../engine/engine-client";
 import type { EditorLanguage } from "../files/file-kinds";
 import { themeStore } from "../theme/theme-store";
-import { CODE_THEME_NAMES, codeTheme, readCodeTokens } from "./code-theme";
+import {
+  CODE_THEME_NAMES,
+  codeTheme,
+  readCodeTokens,
+  readFontMono,
+} from "./code-theme";
 import { registerNextflowHover } from "./hover";
 import { monaco, NEXTFLOW_LANGUAGE_ID } from "./monaco";
 
@@ -20,6 +25,12 @@ export function currentCodeTheme(): string {
 }
 
 type MonacoForShiki = Parameters<typeof shikiToMonaco>[1];
+
+/** The theme and font every editor is created with. */
+export const codeEditorLook = () => ({
+  theme: currentCodeTheme(),
+  fontFamily: readFontMono(),
+});
 
 /** shikiToMonaco ends by selecting the first loaded theme, so the page's theme is selected again after every call. */
 function bindHighlighting(highlighter: HighlighterCore): void {
