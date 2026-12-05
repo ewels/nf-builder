@@ -9,6 +9,7 @@ import {
   node,
   selectNode,
 } from "./canvas.ts";
+import { chooseSegment } from "./controls.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
 import {
@@ -166,9 +167,14 @@ test("F-303 step 4 UX-42: there is no control for changing kind", async ({
   await start(page, "popup-kind");
   await openPopupByDoubleClick(page, GREET_NODE);
   const dialog = popup(page);
+  // the form renders after the dialog opens: without this wait the counts below pass before there is anything to count
+  await expect(dialog.locator('[data-field="name"]')).toBeVisible();
   await expect(dialog.getByLabel(/kind/i)).toHaveCount(0);
   await expect(
-    dialog.locator("select, input[type=radio], [role=radiogroup]"),
+    // a value-mode radio group (data-field ends in .mode) is not a kind control
+    dialog.locator(
+      'select, input[type=radio], [role=radiogroup]:not([data-field$=".mode"])',
+    ),
   ).toHaveCount(0);
   // the one list box is the directive picker's; the other combos are type and stage fields with suggestions
   await expect(dialog.getByRole("listbox")).toHaveCount(1);
@@ -234,9 +240,10 @@ test("F-303 UX-44: a refused value keeps the popup open, marks the field and say
   await openPopupByDoubleClick(page, GREET_NODE);
   const dialog = popup(page);
   // File mode quotes whatever is typed, so only an expression can be malformed
-  await dialog
-    .locator('[data-field="outputs.0.value.mode"]')
-    .selectOption("expression");
+  await chooseSegment(
+    dialog.locator('[data-field="outputs.0.value.mode"]'),
+    "Expression",
+  );
   await dialog.locator('[data-field="outputs.0.value"]').fill("file('a'");
   await dialog.getByRole("button", { name: "Apply" }).click();
   await expect(

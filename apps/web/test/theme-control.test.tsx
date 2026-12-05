@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 const radios = (host: HTMLElement) => [
-  ...host.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+  ...host.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
 ];
 
 describe("F-706 theme control (ADR 0098)", () => {
@@ -46,7 +46,10 @@ describe("F-706 theme control (ADR 0098)", () => {
     const group = host.querySelector('[role="radiogroup"]');
     expect(group?.getAttribute("aria-label")).toBe("Theme");
     expect(
-      radios(host).map((r) => [r.labels?.[0]?.textContent, r.checked]),
+      radios(host).map((r) => [
+        r.textContent,
+        r.getAttribute("aria-checked") === "true",
+      ]),
     ).toEqual([
       ["Light", false],
       ["Dark", false],
@@ -56,11 +59,11 @@ describe("F-706 theme control (ADR 0098)", () => {
 
   it("F-706 UX-01: choosing Light updates the store", () => {
     const host = mount(<ThemeControl />);
-    const light = radios(host)[0] as HTMLInputElement;
+    const light = radios(host)[0] as HTMLButtonElement;
     act(() => light.click());
     expect(themeStore.getState().choice).toBe("light");
-    expect(radios(host)[0]?.checked).toBe(true);
-    expect(radios(host)[2]?.checked).toBe(false);
+    expect(radios(host)[0]?.getAttribute("aria-checked")).toBe("true");
+    expect(radios(host)[2]?.getAttribute("aria-checked")).toBe("false");
   });
 
   it("F-706 UX-04: the control is in the read-only header as well", () => {

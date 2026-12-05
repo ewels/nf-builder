@@ -1,5 +1,6 @@
 import type { JSX } from "react";
 import { type ThemeChoice, themeStore, useTheme } from "../theme/theme-store";
+import { Segmented } from "../ui/segmented";
 
 const OPTIONS: readonly { value: ThemeChoice; label: string }[] = [
   { value: "light", label: "Light" },
@@ -7,23 +8,16 @@ const OPTIONS: readonly { value: ThemeChoice; label: string }[] = [
   { value: "system", label: "System" },
 ];
 
-/** Light, Dark or System (F-706, ADR 0098). Native radios; F-707's Segmented replaces them. */
+/** Light, Dark or System (F-706, ADR 0098), as a segmented control (F-707). */
 export function ThemeControl(): JSX.Element {
   const choice = useTheme((s) => s.choice);
   return (
-    <div role="radiogroup" aria-label="Theme" className="theme-control">
-      {OPTIONS.map((option) => (
-        <label key={option.value} className="theme-option">
-          <input
-            type="radio"
-            name="theme"
-            value={option.value}
-            checked={choice === option.value}
-            onChange={() => themeStore.getState().setChoice(option.value)}
-          />
-          {option.label}
-        </label>
-      ))}
-    </div>
+    <Segmented
+      aria-label="Theme"
+      className="theme-control"
+      options={OPTIONS}
+      value={choice}
+      onChange={(value) => themeStore.getState().setChoice(value)}
+    />
   );
 }

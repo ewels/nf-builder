@@ -1,10 +1,11 @@
-import type { JSX, KeyboardEvent } from "react";
+import type { JSX } from "react";
 import { useEffect, useState } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
 import { FilesPanel } from "../files/files-panel";
 import { filesStore } from "../files/files-store";
 import { useLayout } from "../layout/layout-store";
 import { PalettePanel } from "../palette/palette-panel";
+import { Segmented } from "../ui/segmented";
 import { SideColumn } from "./side-column";
 
 type LeftView = "components" | "files";
@@ -20,44 +21,17 @@ function LeftColumnTabs({
   readonly view: LeftView;
   readonly onChange: (view: LeftView) => void;
 }): JSX.Element {
-  const move = (event: KeyboardEvent<HTMLDivElement>) => {
-    const index = VIEWS.findIndex((v) => v.view === view);
-    const last = VIEWS.length - 1;
-    const targets: Record<string, number> = {
-      ArrowRight: index === last ? 0 : index + 1,
-      ArrowLeft: index === 0 ? last : index - 1,
-      Home: 0,
-      End: last,
-    };
-    const target = VIEWS[targets[event.key] ?? -1];
-    if (!target) return;
-    event.preventDefault();
-    onChange(target.view);
-    document.getElementById(`left-tab-${target.view}`)?.focus();
-  };
   return (
-    <div
-      role="tablist"
+    <Segmented
+      semantics="tabs"
       aria-label="Left column view"
       className="left-tabs"
-      onKeyDown={move}
-    >
-      {VIEWS.map((v) => (
-        <button
-          key={v.view}
-          type="button"
-          role="tab"
-          id={`left-tab-${v.view}`}
-          className="left-tab"
-          aria-selected={view === v.view}
-          aria-controls={`left-panel-${v.view}`}
-          tabIndex={view === v.view ? 0 : -1}
-          onClick={() => onChange(v.view)}
-        >
-          {v.label}
-        </button>
-      ))}
-    </div>
+      options={VIEWS.map((v) => ({ value: v.view, label: v.label }))}
+      value={view}
+      onChange={onChange}
+      idOf={(v) => `left-tab-${v}`}
+      panelIdOf={(v) => `left-panel-${v}`}
+    />
   );
 }
 

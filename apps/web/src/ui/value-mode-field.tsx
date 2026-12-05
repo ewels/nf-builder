@@ -3,6 +3,7 @@
 // unquoted content in every mode but Expression; the engine writes the quotes (AR-31).
 import { switchMode, type ValueMode } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
+import { Segmented } from "./segmented";
 import "./field.css";
 
 const MODE_LABEL: Record<ValueMode, string> = {
@@ -41,7 +42,6 @@ export function ValueModeField({
   ].filter((v) => v !== null);
   const pick = (to: ValueMode) =>
     onChange(switchMode({ mode, text: value }, to));
-  const toggled = modes.length === 2;
   return (
     <span className="value-mode-field">
       <span className="value-mode-row">
@@ -58,35 +58,13 @@ export function ValueModeField({
           value={value}
           onChange={(event) => onChange({ mode, text: event.target.value })}
         />
-        {toggled ? (
-          <button
-            type="button"
-            className="value-mode-toggle"
-            data-field={`${field}.mode`}
-            aria-pressed={mode === "expression"}
-            aria-label={`Expression for ${label}`}
-            onClick={() =>
-              pick(
-                mode === "expression" ? (modes[0] as ValueMode) : "expression",
-              )
-            }
-          >
-            Expression
-          </button>
-        ) : (
-          <select
-            data-field={`${field}.mode`}
-            aria-label={`Kind of ${label}`}
-            value={mode}
-            onChange={(event) => pick(event.target.value as ValueMode)}
-          >
-            {modes.map((m) => (
-              <option key={m} value={m}>
-                {MODE_LABEL[m]}
-              </option>
-            ))}
-          </select>
-        )}
+        <Segmented
+          data-field={`${field}.mode`}
+          aria-label={`Value mode for ${label}`}
+          options={modes.map((m) => ({ value: m, label: MODE_LABEL[m] }))}
+          value={mode}
+          onChange={pick}
+        />
       </span>
       {hint ? (
         <span id={hintId} className="value-mode-hint">

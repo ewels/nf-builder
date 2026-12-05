@@ -189,3 +189,53 @@
   font-size: var(--text-sm);
   color: var(--text-subtle);
 }
+
+/* segmented control: a sunken track with a raised selected segment */
+.seg {
+  display: inline-flex;
+  gap: var(--space-0);
+  padding: var(--space-0);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-1);
+}
+
+.seg button {
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-1);
+  cursor: pointer;
+}
+
+.seg.is-md button {
+  height: calc(var(--control-md) - 2 * var(--space-0));
+  padding: 0 var(--space-3);
+  font-size: var(--text-md);
+}
+
+.seg button:hover {
+  color: var(--text);
+}
+
+.seg button[aria-checked="true"],
+.seg button[aria-selected="true"] {
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.seg button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.seg button:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
