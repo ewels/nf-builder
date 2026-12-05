@@ -422,8 +422,22 @@ async function visualReady(page: Page): Promise<Locator[]> {
         ),
     )
     .toBeGreaterThan(2);
+  // the web fonts are in and Monaco has measured them (it measures again on a late font)
+  await page.evaluate(() => document.fonts.ready);
   await layoutSettled(page);
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+  // Monaco shows its overlay scrollbar while the pointer is over the editor and for a moment after the editor is laid
+  // out, then fades it: move the pointer away and wait for the fade
+  await page.mouse.move(0, 0);
+  await expect
+    .poll(() =>
+      page
+        .locator(".monaco-editor .scrollbar.vertical")
+        .evaluateAll((els) =>
+          els.every((el) => el.classList.contains("invisible")),
+        ),
+    )
+    .toBe(true);
   return [page.locator(".monaco-editor .cursors-layer")];
 }
 
