@@ -49,7 +49,7 @@ describe("F-708 header brand and read-only badge", () => {
   });
 
   it("F-708 UX-01: the header buttons use the secondary small button classes", () => {
-    const buttons = header(false).querySelectorAll(".header-actions button");
+    const buttons = header(false).querySelectorAll(".header-actions > button");
     expect(buttons).toHaveLength(3);
     for (const button of buttons)
       expect(button.className).toBe("btn btn-secondary btn-sm");
