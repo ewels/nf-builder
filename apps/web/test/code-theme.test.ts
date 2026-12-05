@@ -10,6 +10,7 @@ import {
   CODE_THEME_NAMES,
   CODE_THEME_TOKENS,
   codeTheme,
+  rgbToHex,
 } from "../src/code/code-theme";
 
 const css = readFileSync(
@@ -83,5 +84,18 @@ describe("F-706 code themes (ADR 0098)", () => {
       codeTheme("light", { ...tokens, "--code-keyword": "#fff" }),
     ).toThrow(/--code-keyword/);
     expect(() => codeTheme("dark", {})).toThrow(/not #rrggbb/);
+  });
+
+  it("F-706: rgbToHex reads rgb() and opaque rgba() only, and says which token is wrong otherwise", () => {
+    expect(rgbToHex("rgb(138, 47, 158)", "--a")).toBe("#8a2f9e");
+    expect(rgbToHex("rgba(0, 0, 0, 1)", "--a")).toBe("#000000");
+    for (const bad of [
+      "rgba(0, 0, 0, 0.5)",
+      "color(srgb 0.1 0.2 0.3)",
+      "oklch(60% 0.1 200)",
+      "rgb(300, 0, 0)",
+      "",
+    ])
+      expect(() => rgbToHex(bad, "--code-bg"), bad).toThrow(/--code-bg/);
   });
 });

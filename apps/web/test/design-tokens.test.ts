@@ -14,7 +14,7 @@
 //   - The metro map SVG is an exported file in the nf-metro palette and must look the same on GitHub; it is made
 //     by the engine, outside apps/web/src.
 //   - Vendor stylesheets (monaco, @xyflow/react) are imported from packages and are not under apps/web/src.
-//   - Properties set by script (ALLOWED_EXTERNAL) are defined at run time, not in a stylesheet.
+//   - Properties set by script or by React Flow (ALLOWED_EXTERNAL) are defined at run time, not in this app's stylesheets.
 /// <reference types="node" />
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -70,7 +70,48 @@ const NOT_COLOUR_PROPERTIES = new Set([
 ]);
 
 /** Allowed custom properties read but not declared in a stylesheet: set by script or by a vendor stylesheet. */
-const ALLOWED_EXTERNAL = [/^--port-row$/, /^--xy-/];
+const XY_VARIABLES = [
+  "attribution-background-color",
+  "background-color",
+  "background-pattern-color",
+  "connectionline-stroke",
+  "connectionline-stroke-width",
+  "controls-box-shadow",
+  "controls-button-background-color",
+  "controls-button-background-color-hover",
+  "controls-button-border-color",
+  "controls-button-color",
+  "controls-button-color-hover",
+  "edge-label-background-color",
+  "edge-label-color",
+  "edge-stroke",
+  "edge-stroke-selected",
+  "edge-stroke-width",
+  "handle-background-color",
+  "handle-border-color",
+  "minimap-background-color",
+  "minimap-mask-background-color",
+  "minimap-mask-stroke-color",
+  "minimap-mask-stroke-width",
+  "minimap-node-background-color",
+  "minimap-node-stroke-color",
+  "minimap-node-stroke-width",
+  "node-background-color",
+  "node-border",
+  "node-border-radius",
+  "node-boxshadow-hover",
+  "node-boxshadow-selected",
+  "node-color",
+  "node-group-background-color",
+  "resize-background-color",
+  "selection-background-color",
+  "selection-border",
+].map((name) => `--xy-${name}`);
+// the variables React Flow 13 reads (@xyflow/react/dist/style.css, without its -default and -props forms)
+const ALLOWED_EXTERNAL = [
+  /^--port-row$/,
+  new RegExp(`^(?:${XY_VARIABLES.join("|")})$`),
+];
 
 interface Declaration {
   readonly prop: string;
@@ -164,6 +205,32 @@ export function colourProblem(d: Declaration): string | null {
   return null;
 }
 
+const STRING_RE = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`/g;
+// hex of 3, 4, 6 or 8 digits anywhere in a string, but not an HTML entity or a word part
+const STRING_HEX_RE = /(?<![\w&])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b/i;
+const STYLE_VALUE_RE = /(?:^|[;{\s"'`])[a-z-]+\s*:\s*([^;}]*)/gi;
+const STYLE_KEY_NAMED_RE = new RegExp(
+  `\\b(?:color|background|backgroundColor|fill|stroke|border\\w*|outline\\w*)\\s*:\\s*["'\`](?:${NAMED.join("|")})["'\`]`,
+  "i",
+);
+
+/** What is wrong with one line of TypeScript: a literal colour in a string, style value or paint attribute. */
+export function codeLineProblems(line: string): string[] {
+  const out: string[] = [];
+  const code = line.replace(/\/\/.*$/, "");
+  for (const m of code.matchAll(STRING_RE)) {
+    const text = m[0];
+    if (STRING_HEX_RE.test(text) || FN_RE.test(text)) out.push(text);
+    else
+      for (const v of text.matchAll(STYLE_VALUE_RE))
+        if (NAMED_RE.test(v[1] as string)) out.push(`${text} (named colour)`);
+  }
+  if (STYLE_KEY_NAMED_RE.test(code)) out.push(`${code.trim()} (named colour)`);
+  for (const m of code.matchAll(/\b(?:fill|stroke|color)="([^"]*)"/g))
+    if (!["currentColor", "none"].includes(m[1] as string)) out.push(m[0]);
+  return out;
+}
+
 function walk(dir: string, exts: readonly string[]): string[] {
   const out: string[] = [];
   for (const name of readdirSync(dir)) {
@@ -213,6 +280,23 @@ describe("F-706 scanner self-test", () => {
     expect(check('"red"', [".a"], "content")).toBeNull();
     expect(check("red", [".a"], "animation-name")).toBeNull();
     expect(check('url("a#fff.woff2")', [".a"], "src")).toBeNull();
+  });
+
+  it("F-706: the TypeScript scanner flags hex of every length inside longer strings, named colours in style values and paint attributes", () => {
+    const bad = (line: string) => Number(codeLineProblems(line).length > 0);
+    expect(bad('const a = "#fff";')).toBe(1);
+    expect(bad('const a = "border: 1px solid #5b667c";')).toBe(1);
+    expect(bad("const a = `box-shadow: 0 0 #0008`;")).toBe(1);
+    expect(bad('el.style.cssText = "color: red; margin: 0";')).toBe(1);
+    expect(bad('const s = { color: "tomato" };')).toBe(1);
+    expect(bad('<path fill="#123456" />')).toBe(1);
+    expect(bad('<path stroke="red" />')).toBe(1);
+    expect(bad('const a = "rgb(0 0 0)";')).toBe(1);
+    expect(bad('<path fill="none" stroke="currentColor" />')).toBe(0);
+    expect(bad('const a = "var(--text)"; // #fff')).toBe(0);
+    expect(bad('const a = "&#x27; and &#39;";')).toBe(0);
+    expect(bad('const a = "Red is a word, not: a style";')).toBe(0);
+    expect(bad('const a = "#root";')).toBe(0);
   });
 
   it("F-706: the parser keeps selectors out of declarations, strips comments and tracks at-rules", () => {
@@ -283,24 +367,12 @@ describe("F-706 design tokens in stylesheets (ADR 0098)", () => {
   it("F-706: no .ts or .tsx file has a literal colour in a string or a fill, stroke or color attribute other than currentColor or none", () => {
     const problems: string[] = [];
     for (const file of CODE_FILES) {
-      const lines = read(file).split("\n");
-      lines.forEach((line, i) => {
-        const code = line.replace(/\/\/.*$/, "");
-        for (const m of code.matchAll(
-          /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`/g,
-        )) {
-          const s = m[0];
-          if (
-            /^["'`]#[0-9a-f]{3,8}["'`]$/i.test(s) ||
-            /(?:^|[^\w-])#[0-9a-f]{6}(?:[0-9a-f]{2})?\b/i.test(s) ||
-            FN_RE.test(s)
-          )
-            problems.push(`${rel(file)}:${i + 1}: ${s}`);
-        }
-        for (const m of code.matchAll(/\b(?:fill|stroke|color)="([^"]*)"/g))
-          if (!["currentColor", "none"].includes(m[1] as string))
-            problems.push(`${rel(file)}:${i + 1}: ${m[0]}`);
-      });
+      read(file)
+        .split("\n")
+        .forEach((line, i) => {
+          for (const why of codeLineProblems(line))
+            problems.push(`${rel(file)}:${i + 1}: ${why}`);
+        });
     }
     expect(problems).toEqual([]);
   });

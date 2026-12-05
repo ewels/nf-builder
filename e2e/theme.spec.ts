@@ -125,8 +125,15 @@ test("F-706 step 4 UX-27 QA-30: the code editor and the canvas follow the theme 
       canvas: await tokenColour(page, "--canvas-bg"),
     };
   };
-  const isDarkEditor = (dark: boolean) =>
-    expect(editor(page).first()).toHaveClass(dark ? /\bvs-dark\b/ : /\bvs\b/);
+  const isDarkEditor = async (dark: boolean) => {
+    await expect(editor(page).first()).toHaveClass(
+      dark ? /\bvs-dark\b/ : /\bvs\b/,
+    );
+    // React Flow's own colour mode follows too (forceColorMode)
+    await expect(page.locator(".react-flow").first()).toHaveClass(
+      dark ? /\bdark\b/ : /\blight\b/,
+    );
+  };
 
   // light: the default of a light system
   const light = await expected("light");

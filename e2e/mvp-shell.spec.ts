@@ -1,6 +1,5 @@
 // MVP feedback, shell (F-319): toasts, the plugin strip, viewport per tab, tooltips, the status colour, the context menu,
 // the welcome screen and the import Review step.
-
 import { expect, type Page, test } from "@playwright/test";
 import { canvasReady, layoutSettled, node, selectNode } from "./canvas.ts";
 import {

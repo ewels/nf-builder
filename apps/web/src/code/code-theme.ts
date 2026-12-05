@@ -30,6 +30,23 @@ export const CODE_THEME_TOKENS: readonly string[] = [
 const hex = (n: number): string => n.toString(16).padStart(2, "0");
 
 /**
+ * A computed colour as `#rrggbb`. Only plain opaque rgb notation is read: Monaco takes
+ * opaque `#rrggbb`, so a translucent or wide-gamut token is an error here, not a guess.
+ */
+export function rgbToHex(computed: string, name: string): string {
+  const m =
+    /^rgba?\(\s*(\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})(?:,\s*(1(?:\.0+)?))?\s*\)$/.exec(
+      computed.trim(),
+    );
+  const channels = m?.slice(1, 4).map(Number) as number[] | undefined;
+  if (!channels || channels.some((c) => c > 255))
+    throw new Error(
+      `code theme: ${name} resolves to "${computed}", not an opaque rgb colour`,
+    );
+  return `#${channels.map(hex).join("")}`;
+}
+
+/**
  * Reads the tokens as `theme` sets them, through a hidden probe that carries the theme's scoping class. The browser
  * resolves each one to its rgb form, which becomes `#rrggbb`: the built stylesheet may spell a colour shorter.
  */
@@ -45,16 +62,7 @@ export function readCodeTokens(
     return Object.fromEntries(
       CODE_THEME_TOKENS.map((name) => {
         probe.style.color = `var(${name})`;
-        const channels = /\d+(?:\.\d+)?/g;
-        const [r, g, b] = (getComputedStyle(probe).color.match(channels) ?? [])
-          .slice(0, 3)
-          .map(Number);
-        return [
-          name,
-          r === undefined || g === undefined || b === undefined
-            ? ""
-            : `#${hex(r)}${hex(g)}${hex(b)}`,
-        ];
+        return [name, rgbToHex(getComputedStyle(probe).color, name)];
       }),
     );
   } finally {
