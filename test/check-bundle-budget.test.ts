@@ -1,6 +1,12 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -9,10 +15,12 @@ import config from "../apps/web/vite.config.ts";
 import {
   type Budget,
   budgetReport,
+  bundleMeasurements,
   checkBundleBudget,
   initialJsFiles,
   type Manifest,
   readBudget,
+  workerChunks,
 } from "../scripts/check-bundle-budget.ts";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 
@@ -198,5 +206,77 @@ describe("QA-01 bundle budget", () => {
     const missing = run("--dist", join(tmp, "nope"));
     expect(missing.status).toBe(2);
     expect(missing.stdout + missing.stderr).toContain("run pnpm build");
+  });
+
+  it("F-702 QA-01 ADR-0104: the worker chunks are reported and excluded from the gated total", () => {
+    const files = {
+      "assets/index.js": rand(3000),
+      "assets/vendor.js": rand(5000),
+      "assets/shared.js": rand(1000),
+      "assets/engine.worker-1.js": rand(7000),
+      ".vite/worker-manifest.json": JSON.stringify([
+        {
+          file: "assets/engine.worker-1.js",
+          src: "src/engine/engine.worker.ts",
+          isEntry: true,
+          dynamicImports: [],
+        },
+      ]),
+    };
+    const dist = makeDist(files, MANIFEST);
+    const result = checkBundleBudget(dist, budget(1_000_000));
+    const expected = ["index", "vendor", "shared"].reduce(
+      (sum, n) =>
+        sum + gzipSync(Buffer.from(files[`assets/${n}.js` as never])).length,
+      0,
+    );
+    expect(result.totalGzipBytes).toBe(expected);
+    const workers = workerChunks(dist);
+    expect(workers.map((w) => w.file)).toEqual(["assets/engine.worker-1.js"]);
+    const [gated, worker] = bundleMeasurements(result, workers);
+    expect(gated).toMatchObject({
+      id: "QA-01",
+      measured: expected,
+      limit: 1_000_000,
+      unit: "bytes",
+      gated: true,
+      within: true,
+    });
+    expect(worker).toMatchObject({
+      id: "QA-01",
+      measured: workers[0]?.gzipBytes,
+      gated: false,
+    });
+    const over = bundleMeasurements(
+      checkBundleBudget(dist, budget(10)),
+      workers,
+    );
+    expect(over[0]?.within).toBe(false);
+  });
+
+  it("F-702 QA-01: --measurement writes budget-QA-01.json with the gated row", () => {
+    const dist = makeDist(
+      {
+        "assets/index.js": rand(300),
+        "assets/vendor.js": rand(300),
+        "assets/shared.js": rand(300),
+      },
+      MANIFEST,
+    );
+    const tmp = mkdtempSync(join(tmpdir(), "nf-builder-budgets-"));
+    dirs.push(tmp);
+    const out = join(tmp, "reports/budget-QA-01.json");
+    const run = spawnSync(
+      "node",
+      ["scripts/check-bundle-budget.ts", "--dist", dist, "--measurement", out],
+      {
+        cwd: REPO_ROOT,
+        encoding: "utf8",
+        env: { ...process.env, GITHUB_ACTIONS: "", GITHUB_STEP_SUMMARY: "" },
+      },
+    );
+    expect(run.status).toBe(0);
+    const rows = JSON.parse(readFileSync(out, "utf8"));
+    expect(rows[0]).toMatchObject({ id: "QA-01", gated: true, within: true });
   });
 });

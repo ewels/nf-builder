@@ -145,7 +145,16 @@ jobs:
           path: .cache/metro-runtime
           key: metro-runtime-v1-${{ hashFiles('scripts/metro-runtime.json') }}
       - run: pnpm build
+      # Writes .cache/reports/budget-QA-01.json even when the budget is exceeded (F-702, ADR 0104).
       - run: pnpm check:budget
+      - name: Upload the QA-01 measurement
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: budget-QA-01
+          path: .cache/reports/budget-QA-01.json
+          retention-days: 14
+          if-no-files-found: ignore
 
   hosts:
     name: Network host allow-list (IO-41)
@@ -328,10 +337,11 @@ jobs:
           if-no-files-found: ignore
 
   bench:
-    name: Engine benchmark (QA-03, QA-04; reported, not gated, ADR 0030)
+    name: Performance budgets (QA-02 to QA-05; QA-03 gated)
     # Pinned like the e2e job: the timings are only comparable on the same image.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # sarek is opened three times (ADR 0104)
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -345,7 +355,7 @@ jobs:
       - uses: ./.github/actions/corpus
       - name: Install chromium
         run: pnpm exec playwright install --with-deps chromium
-      # Fails only when a measurement fails; the table lands in the job summary (scripts/bench-report.ts).
+      # Fails only when a measurement fails; each bench writes its budget-*.json row, and the budget-report job gates QA-03.
       - run: pnpm bench
       - name: Upload the bench report
         if: always()
@@ -353,6 +363,14 @@ jobs:
         with:
           name: engine-bench
           path: .cache/reports/bench.*
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Upload the budget measurements
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: budget-bench
+          path: .cache/reports/budget-*.json
           retention-days: 14
           if-no-files-found: ignore
       - name: Upload the bench traces on failure
@@ -363,6 +381,69 @@ jobs:
           path: test-results/bench/
           retention-days: 14
           if-no-files-found: ignore
+
+  # F-702 (ADR 0104): QA-06 on the published registry-snapshot branch, read-only. A missing branch fails.
+  registry-budget:
+    name: Registry snapshot budget (QA-06)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: The registry-snapshot branch exists
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+          REPO_URL: https://github.com/${{ github.repository }}.git
+        run: |
+          if ! git ls-remote --exit-code --heads "$REPO_URL" registry-snapshot > /dev/null; then
+            echo "::error::There is no registry-snapshot branch to check QA-06 on: run the Registry snapshot workflow on main first."
+            exit 1
+          fi
+      - name: Check out the registry snapshot
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: registry-snapshot
+          path: .cache/registry-snapshot
+          persist-credentials: false
+      # Only the QA-06 size gates (budget-report reads the row); other integrity problems in the published snapshot are
+      # the Registry snapshot workflow's, not a merge gate (ADR 0035, ADR 0104).
+      - name: Measure the QA-06 index size
+        continue-on-error: true
+        run: pnpm check:registry .cache/registry-snapshot --measurement .cache/reports/budget-QA-06.json
+      - name: Upload the QA-06 measurement
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: budget-QA-06
+          path: .cache/reports/budget-QA-06.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # F-702 (ADR 0104): one report of QA-01 to QA-06. It fails when a gated budget (QA-01, QA-03, QA-06) is over or has no
+  # row, whatever happened in the jobs that measure.
+  budget-report:
+    name: Performance budget report (QA-01 to QA-06)
+    needs: [budget, bench, registry-budget]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          install: "false"
+      - name: Download the measurements
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: budget-*
+          path: .cache/reports
+          merge-multiple: true
+      # Writes the table to the job summary and exits 1 on a gated breach or a missing gated row.
+      - run: pnpm budget:report .cache/reports
 
   catalogue:
     name: Catalogue regenerates without a diff (ADR 0005)

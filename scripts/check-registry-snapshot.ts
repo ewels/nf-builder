@@ -5,6 +5,7 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
+import { type Measurement, writeMeasurements } from "./budget-report.ts";
 import { type Budget, readBudget } from "./check-bundle-budget.ts";
 import { isMain, type Problem, reportProblems } from "./check-common.ts";
 
@@ -22,6 +23,22 @@ const bundlePath = (name: string, version: string): string =>
   `registry/modules/${name}/${version}.json`;
 const pluginPath = (id: string, version: string): string =>
   `registry/plugins/${id}/${version}.json`;
+
+/** The QA-06 row for the budget report (ADR 0104): gated, the index's gzip size against its limit. */
+export function registryMeasurement(result: {
+  indexGzipBytes: number;
+}): Measurement {
+  const budget = readBudget("QA-06");
+  return {
+    id: "QA-06",
+    description: budget.description,
+    measured: result.indexGzipBytes,
+    limit: budget.maxBytes,
+    unit: "bytes",
+    gated: true,
+    within: result.indexGzipBytes <= budget.maxBytes,
+  };
+}
 
 type Sample = { modules: number; plugins: number };
 
@@ -238,8 +255,15 @@ export async function checkDeployedSnapshot(
 
 async function main(argv: string[]): Promise<number> {
   const usage =
-    "usage: node scripts/check-registry-snapshot.ts <dir> | --url <site> --generated-at <iso> [--all]";
+    "usage: node scripts/check-registry-snapshot.ts <dir> | --url <site> --generated-at <iso> [--all] [--measurement <file>]";
   const all = argv.includes("--all");
+  const measurementAt = argv.indexOf("--measurement");
+  const measurementFile =
+    measurementAt >= 0 ? argv[measurementAt + 1] : undefined;
+  if (measurementAt >= 0 && !measurementFile) {
+    console.error(usage);
+    return 2;
+  }
   const urlAt = argv.indexOf("--url");
   const stampAt = argv.indexOf("--generated-at");
   let result: SnapshotCheck;
@@ -258,7 +282,9 @@ async function main(argv: string[]): Promise<number> {
         log: (m) => console.log(m),
       });
     } else {
-      const dir = argv.find((a) => !a.startsWith("--"));
+      const dir = argv.find(
+        (a, i) => !a.startsWith("--") && i !== measurementAt + 1,
+      );
       if (!dir) {
         console.error(usage);
         return 2;
@@ -269,6 +295,8 @@ async function main(argv: string[]): Promise<number> {
     console.error(error instanceof Error ? error.message : String(error));
     return 2;
   }
+  if (measurementFile && result.indexGzipBytes > 0)
+    writeMeasurements([registryMeasurement(result)], resolve(measurementFile));
   const summary = `QA-06: registry/index.json is ${kb(result.indexGzipBytes)} gzipped`;
   for (const warning of result.warnings)
     console.log(`warning: ${warning.message}`);

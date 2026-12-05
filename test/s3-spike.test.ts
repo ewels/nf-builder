@@ -24,7 +24,6 @@ import {
 } from "../e2e/s3-spike/lsp-framing.ts";
 import {
   type Environment,
-  median,
   parseVmHwmKb,
   parseVmRssKb,
   type RunMetrics,
@@ -49,6 +48,7 @@ import {
   runSession,
   type Transport,
 } from "../e2e/s3-spike/session.ts";
+import { median } from "../scripts/bench-report.ts";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import {
   cspProblems,
