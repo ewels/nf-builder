@@ -1,4 +1,4 @@
-/* Shared components (F-319): minimal rules on the tokens, for a later design pass to restyle. */
+/* Shared components (F-319, F-709): toast, tooltip and context menu on the design's elevation and layers. */
 .toast-region {
   position: fixed;
   left: 50%;
@@ -8,7 +8,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  max-width: min(560px, calc(100vw - 2 * var(--space-4)));
+  width: min(420px, calc(100vw - 2 * var(--space-4)));
   pointer-events: none;
 }
 
@@ -27,18 +27,27 @@
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--accent);
-  border-radius: var(--radius-1);
-  box-shadow: var(--shadow-1);
+  border-radius: var(--radius-2);
+  box-shadow: var(--shadow-3);
   transition: opacity var(--motion-fast);
 }
 
-.toast[data-tone="success"] {
-  border-left-color: var(--success);
+/* the status dot, by tone */
+.toast::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--info);
 }
 
-.toast[data-tone="error"] {
-  border-left-color: var(--danger);
+.toast[data-tone="success"]::before {
+  background: var(--success);
+}
+
+.toast[data-tone="error"]::before {
+  background: var(--danger);
 }
 
 .toast:focus-visible,
@@ -52,12 +61,7 @@
 }
 
 .toast-action {
-  font: inherit;
-  cursor: pointer;
   color: var(--accent);
-  background: none;
-  border: 0;
-  padding: var(--space-1);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -75,11 +79,12 @@
   position: absolute;
   z-index: var(--z-tooltip);
   padding: var(--space-1) var(--space-2);
-  font-size: 12px;
+  font-size: var(--text-sm);
   white-space: nowrap;
   color: var(--surface);
   background: var(--text);
   border-radius: var(--radius-1);
+  box-shadow: var(--shadow-2);
 }
 
 .tooltip[data-side="top"] {
@@ -105,20 +110,22 @@
   z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
-  min-width: 180px;
+  min-width: 220px;
   padding: var(--space-1);
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-1);
-  box-shadow: var(--shadow-1);
+  border-radius: var(--radius-2);
+  box-shadow: var(--shadow-3);
 }
 
 .context-menu-item {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-1) var(--space-3);
+  height: 28px;
+  padding: 0 var(--space-3);
   font: inherit;
   text-align: left;
   color: inherit;
@@ -129,19 +136,22 @@
 }
 
 .context-menu-item:hover,
+.context-menu-item:focus {
+  background: var(--selection-subtle);
+}
+
 .context-menu-item:focus-visible {
-  background: var(--surface-2);
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .context-menu-item[aria-disabled="true"] {
-  color: var(--text-muted);
+  color: var(--text-disabled);
   cursor: default;
 }
 
 .context-menu-shortcut {
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--text-muted);
 }
