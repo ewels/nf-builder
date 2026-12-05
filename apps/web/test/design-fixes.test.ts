@@ -21,8 +21,6 @@ const rel = (p: string): string => relative(SRC, p);
 const TSX = walk(SRC, ".tsx");
 const CSS = walk(SRC, ".css");
 
-const framed = TSX;
-
 const count = (source: string, text: string): number =>
   source.split(text).length - 1;
 
@@ -43,10 +41,26 @@ function rules(css: string): { selector: string; body: string }[] {
   }));
 }
 
+/** The bodies of every rule that lists the selector, joined. */
+function ruleBody(
+  css: { selector: string; body: string }[],
+  selector: string,
+): string {
+  return css
+    .filter((r) =>
+      r.selector
+        .split(",")
+        .map((x) => x.trim())
+        .includes(selector),
+    )
+    .map((r) => r.body)
+    .join("\n");
+}
+
 describe("F-710 dialog frame", () => {
   it("F-710 step 2 QA-10 ADR-0102: every dialog has a dialog-body and a dialog-buttons footer", () => {
     const problems: string[] = [];
-    for (const file of framed) {
+    for (const file of TSX) {
       const source = readFileSync(file, "utf8");
       const dialogs = (source.match(/<dialog\s/g) ?? []).length;
       if (dialogs === 0) continue;
@@ -60,7 +74,7 @@ describe("F-710 dialog frame", () => {
 
   it("F-710 step 2 ADR-0102: no dialog's own class makes the whole dialog scroll", () => {
     const own = new Set<string>();
-    for (const file of framed)
+    for (const file of TSX)
       for (const c of dialogClasses(readFileSync(file, "utf8"))) own.add(c);
     expect(own.size).toBeGreaterThan(0);
     const problems: string[] = [];
@@ -80,16 +94,7 @@ describe("F-710 dialog frame", () => {
 
   it("F-710 step 2 ADR-0102: dialog.css pins head and footer", () => {
     const css = rules(readFileSync(join(SRC, "ui/dialog.css"), "utf8"));
-    const rule = (selector: string) =>
-      css
-        .filter((r) =>
-          r.selector
-            .split(",")
-            .map((x) => x.trim())
-            .includes(selector),
-        )
-        .map((r) => r.body)
-        .join("\n");
+    const rule = (selector: string) => ruleBody(css, selector);
     expect(rule(".dialog")).toMatch(/overflow:\s*hidden/);
     expect(rule(".dialog[open]")).toMatch(/display:\s*flex/);
     expect(rule(".dialog[open]")).toMatch(/flex-direction:\s*column/);
@@ -101,16 +106,7 @@ describe("F-710 dialog frame", () => {
 
   it("F-710 step 1 UX-41: popup sections can shrink below their content", () => {
     const css = rules(readFileSync(join(SRC, "popup/popup.css"), "utf8"));
-    const rule = (selector: string) =>
-      css
-        .filter((r) =>
-          r.selector
-            .split(",")
-            .map((x) => x.trim())
-            .includes(selector),
-        )
-        .map((r) => r.body)
-        .join("\n");
+    const rule = (selector: string) => ruleBody(css, selector);
     expect(rule(".popup-section")).toMatch(/min-width:\s*0/);
     expect(rule(".directive-picker .option-label")).toMatch(
       /overflow:\s*hidden/,

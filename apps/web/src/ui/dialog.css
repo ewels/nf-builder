@@ -7,10 +7,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-3);
   box-shadow: var(--shadow-4);
-}
-
-/* the frame (F-710, ADR 0102): the head and the footer stay in view and `.dialog-body` scrolls, never the whole dialog */
-.dialog {
+  /* the frame (F-710, ADR 0102): the head and the footer stay in view and `.dialog-body` scrolls, never the whole dialog */
   overflow: hidden;
 }
 

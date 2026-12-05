@@ -172,6 +172,32 @@ describe("F-210 files store", () => {
     expect(t.files.getState().selected).toBe("README.md");
   });
 
+  it("F-710 step 8 UX-16: New file and Upload target the active tab's folder when no folder was chosen", async () => {
+    const t = setup();
+    t.files.getState().setVisible(true);
+    await t.show();
+    await tick();
+    await t.reply();
+    // no click in the tree: the selection is the active tab's file, main.nf, at the top
+    expect(t.files.getState().targetFolder()).toBe("");
+    t.canvas.setState({
+      tabs: [
+        ...t.canvas.getState().tabs,
+        {
+          id: "file:modules/local/a/main.nf",
+          kind: "file",
+          path: "modules/local/a/main.nf",
+          workflow: null,
+          label: "main.nf",
+          mode: "code",
+          readOnly: null,
+        },
+      ],
+      activeTab: "file:modules/local/a/main.nf",
+    } as never);
+    expect(t.files.getState().targetFolder()).toBe("modules/local/a");
+  });
+
   it("F-210 UX-16: showing a project pulls once; a change while visible pulls again, coalesced to one queued pull; a change while hidden pulls when the panel is shown", async () => {
     const t = setup();
     t.files.getState().setVisible(true);

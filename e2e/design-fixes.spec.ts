@@ -4,7 +4,14 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady, layoutSettled, node } from "./canvas.ts";
 import { editor, openCodeFixture, radio } from "./code-view.ts";
-import { expandPath, showFiles, treeRow } from "./files.ts";
+import {
+  freshPage,
+  heightOf,
+  openSchemaForm,
+  SCHEMA_START,
+  SCHEMES,
+} from "./design.ts";
+import { expandPath, showFiles } from "./files.ts";
 import { currentFiles, openStoredFixture } from "./history.ts";
 import { openPathInUi } from "./markdown.ts";
 import { addDirective, openPopupByDoubleClick, popup } from "./popup.ts";
@@ -85,11 +92,8 @@ test("F-710 step 2 ADR-0102: Update meta.yml and Delete project keep their title
   browser,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
-  let context = await browser.newContext({
-    baseURL: testInfo.project.use.baseURL,
-    viewport: { width: 1024, height: 700 },
-  });
-  let page: Page = await context.newPage();
+  const viewport = { width: 1024, height: 700 };
+  let page = await freshPage(browser, testInfo, "light", viewport);
   await page.goto("./");
   await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, "frame-delete");
@@ -104,12 +108,8 @@ test("F-710 step 2 ADR-0102: Update meta.yml and Delete project keep their title
   await expect(del).toBeHidden();
 
   // a fresh context, so the project from the Delete part isn't open
-  await context.close();
-  context = await browser.newContext({
-    baseURL: testInfo.project.use.baseURL,
-    viewport: { width: 1024, height: 700 },
-  });
-  page = await context.newPage();
+  await page.context().close();
+  page = await freshPage(browser, testInfo, "light", viewport);
   await openStoredFixture(page, "frame-meta", MODULE_START);
   await canvasReady(page);
   await layoutSettled(page);
@@ -122,7 +122,7 @@ test("F-710 step 2 ADR-0102: Update meta.yml and Delete project keep their title
   });
   await expect(update).toBeVisible();
   await expectFramed(update);
-  await context.close();
+  await page.context().close();
 });
 
 const FASTQC_NODE = "main.nf#/fastqc";
@@ -146,7 +146,7 @@ for (const size of [
   { width: 1440, height: 900 },
   { width: 1024, height: 768 },
 ] as const)
-  for (const scheme of ["light", "dark"] as const)
+  for (const scheme of SCHEMES)
     test(`F-710 step 1 UX-40 UX-41: the directive picker and Directives stay inside the edit popup at ${size.width}x${size.height} in ${scheme}`, async ({
       page,
     }, testInfo) => {
@@ -162,8 +162,8 @@ for (const size of [
         clientWidth: el.clientWidth,
       }));
       expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 1);
-      const right = (await dialog.boundingBox())?.x;
-      const edge = (right ?? 0) + ((await dialog.boundingBox())?.width ?? 0);
+      const dialogBox = await dialog.boundingBox();
+      const edge = (dialogBox?.x ?? 0) + (dialogBox?.width ?? 0);
       for (const selector of [
         ".popup-section",
         ".directive-picker",
@@ -312,20 +312,6 @@ for (const files of [false, true])
         .toBeCloseTo(before.zoom, 1);
     });
 
-const SCHEMA_START = join(REPO_ROOT, "tools/oracle/cases/f602-start");
-
-/** Opens the params schema of f602-start in its form and waits past the lazy chunk's fallback. */
-async function openSchemaForm(page: Page, name: string): Promise<Locator> {
-  await openStoredFixture(page, name, SCHEMA_START);
-  await showFiles(page);
-  await treeRow(page, "nextflow_schema.json").click();
-  const schema = page.locator('[data-schema-state="ready"]');
-  await expect(schema).toBeVisible();
-  await expect(schema.getByText("Loading the form…")).toHaveCount(0);
-  await expect(schema.locator("input").first()).toBeVisible();
-  return schema;
-}
-
 /** A button looks like the shared `btn`: its class, and 24 px high for `btn-sm`. */
 async function expectSharedButton(
   button: Locator,
@@ -335,23 +321,16 @@ async function expectSharedButton(
   await expect(button).toHaveClass(/\bbtn\b/);
   for (const cls of kind.split(" "))
     await expect(button).toHaveClass(new RegExp(`\\b${cls}\\b`));
-  if (kind === "btn-ghost btn-sm")
-    expect(Math.round((await button.boundingBox())?.height ?? 0)).toBe(24);
+  if (kind === "btn-ghost btn-sm") expect(await heightOf(button)).toBe(24);
 }
 
-for (const scheme of ["light", "dark"] as const)
+for (const scheme of SCHEMES)
   test(`F-710 step 5 QA-10: Open nextflow.config, Add take, Add emit and Remove <name> use the shared button classes in ${scheme}`, async ({
     browser,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     // each fixture gets a fresh context, so no project from the one before is open
-    const fresh = async (): Promise<Page> =>
-      (
-        await browser.newContext({
-          baseURL: testInfo.project.use.baseURL,
-          colorScheme: scheme,
-        })
-      ).newPage();
+    const fresh = () => freshPage(browser, testInfo, scheme);
     let page = await fresh();
 
     // the entry summary on a fresh page: the config chunk's CSS isn't loaded yet

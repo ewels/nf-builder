@@ -1766,7 +1766,7 @@
         "Schema parameter rows keep their move arrows and group select on one line at 1440 px; meta.yml tool fields show each label beside its field in a grid with values not cut off",
         "The Files tree highlights the active tab's file"
       ],
-      "passes": false,
+      "passes": true,
       "notes": "Bugs 1 to 8 of the audit. The dialog frame fix (fixed head and footer, scrolling body) is the shared one in ui/dialog.css that F-711 and F-712 build on."
     },
     {
@@ -1797,7 +1797,7 @@
         "@visual baselines for the typed popup, the popup scrolled to Directives, the picker open and the legacy popup, light and dark, are compared side by side with the Popup artboard PNGs before merge"
       ],
       "passes": false,
-      "notes": "Audit: Edit and add popup. ADR 0103 supersedes ADR 0102's popup line (badge, path, close, Docs tab, footer hint). The add popup at the drop point is F-718."
+      "notes": "Audit: Edit and add popup. ADR 0103 supersedes ADR 0102's popup line (badge, path, close, Docs tab, footer hint). The add popup at the drop point is F-718. Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes."
     },
     {
       "id": "F-712",
@@ -1826,7 +1826,7 @@
         "@visual baselines for each dialog in light and dark are compared side by side with the NewProject and Dialogs artboard PNGs before merge"
       ],
       "passes": false,
-      "notes": "Audit: New project, Dialogs. ADR 0103 supersedes ADR 0102's dialog close-button and footer-hint lines. The \"Projects in this browser\" list moves to the welcome page (F-714)."
+      "notes": "Audit: New project, Dialogs. ADR 0103 supersedes ADR 0102's dialog close-button and footer-hint lines. The \"Projects in this browser\" list moves to the welcome page (F-714). Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes."
     },
     {
       "id": "F-713",
@@ -1857,7 +1857,7 @@
         "@visual baselines for the builder with a process selected, light and dark, and for both templates' initial fit are compared side by side with the Builder and BuilderDark PNGs before merge"
       ],
       "passes": false,
-      "notes": "Audit: Builder. ADR 0103 decides the node anatomy and fit zoom (revisits ADR 0101 Metrics) and the attribution. The grouped type-ahead palette search from the component spec is not adopted: the palette stays a filter (UX-11, UX-14, UX-15; ADR 0103)."
+      "notes": "Audit: Builder. ADR 0103 decides the node anatomy and fit zoom (revisits ADR 0101 Metrics) and the attribution. The grouped type-ahead palette search from the component spec is not adopted: the palette stays a filter (UX-11, UX-14, UX-15; ADR 0103). From F-710: the canvas min zoom is 0.2 so a Split pane can fit a template graph; the 0.85 fit floor from ADR 0103 applies to the first fit and Fit view, not the refit after Split (F-710 step 4 keeps every node inside the pane). Run expectNoAxeViolations (F-701's e2e/a11y.ts) on the screens it changes."
     },
     {
       "id": "F-714",
@@ -1884,7 +1884,7 @@
         "@visual baselines for the welcome and each state, light and dark, are compared side by side with the Welcome and States PNGs before merge"
       ],
       "passes": false,
-      "notes": "Audit: Welcome, Empty, loading and error states. Skeleton bars and new Retry and Reload actions stay out (ADR 0102)."
+      "notes": "Audit: Welcome, Empty, loading and error states. Skeleton bars and new Retry and Reload actions stay out (ADR 0102). Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes."
     },
     {
       "id": "F-715",
@@ -1911,7 +1911,7 @@
         "@visual baselines for the schema builder (parameters, an expanded row, samplesheet rows) and the config form, light and dark, are compared side by side with the Schema PNGs before merge"
       ],
       "passes": false,
-      "notes": "Audit: Schema builder; Component spec (config form). The filter field and More-menu items beyond Remove can stay out per ADR 0102 if ADR 0103 says so."
+      "notes": "Audit: Schema builder; Component spec (config form). The filter field and More-menu items beyond Remove can stay out per ADR 0102 if ADR 0103 says so. Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes."
     },
     {
       "id": "F-716",
@@ -1939,7 +1939,7 @@
         "@visual baselines for the meta.yml form, the Files view and the metro map view, light and dark, are compared side by side with the MetaYml and FilesMetro PNGs before merge"
       ],
       "passes": false,
-      "notes": "Audit: meta.yml form, Files and metro map. ADR 0103 supersedes ADR 0102's chip-input line."
+      "notes": "Audit: meta.yml form, Files and metro map. ADR 0103 supersedes ADR 0102's chip-input line. Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes."
     },
     {
       "id": "F-717",
@@ -1963,7 +1963,7 @@
         "@visual baselines for the problems panel, the code and split views and the read-only view, light and dark, are compared side by side with the Problems, CodeViews and ReadOnly PNGs before merge"
       ],
       "passes": false,
-      "notes": "Audit: Problems panel, Code, Split and Preview, Read-only. ADR 0103 decides read-only Export (spec UX-04)."
+      "notes": "Audit: Problems panel, Code, Split and Preview, Read-only. ADR 0103 decides read-only Export (spec UX-04). Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes."
     },
     {
       "id": "F-701",
