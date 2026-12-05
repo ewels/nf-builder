@@ -2,14 +2,16 @@
 import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
-import { canvasReady, layoutSettled } from "./canvas.ts";
+import { canvasReady, layoutSettled, node } from "./canvas.ts";
 import { editor, openCodeFixture, radio } from "./code-view.ts";
-import { showFiles } from "./files.ts";
+import { expandPath, showFiles, treeRow } from "./files.ts";
 import { currentFiles, openStoredFixture } from "./history.ts";
 import { openPathInUi } from "./markdown.ts";
 import { addDirective, openPopupByDoubleClick, popup } from "./popup.ts";
 import { createProjectInUi, switcher } from "./projects.ts";
 import { createFromTemplate, openNewProjectDialog } from "./templates.ts";
+import { tokenColour } from "./tokens.ts";
+import { ALIGNED, openAlignFixture, tabNamed } from "./workflow-tabs.ts";
 import { chooseZip, writeZip } from "./zips.ts";
 
 const MODULE_START = join(REPO_ROOT, "tools/oracle/cases/f604-start");
@@ -302,3 +304,181 @@ for (const files of [false, true])
         .poll(async () => (await fitState(page)).zoom, { timeout: 5000 })
         .toBeCloseTo(before.zoom, 1);
     });
+
+const SCHEMA_START = join(REPO_ROOT, "tools/oracle/cases/f602-start");
+
+/** Opens the params schema of f602-start in its form and waits past the lazy chunk's fallback. */
+async function openSchemaForm(page: Page, name: string): Promise<Locator> {
+  await openStoredFixture(page, name, SCHEMA_START);
+  await showFiles(page);
+  await treeRow(page, "nextflow_schema.json").click();
+  const schema = page.locator('[data-schema-state="ready"]');
+  await expect(schema).toBeVisible();
+  await expect(schema.getByText("Loading the form…")).toHaveCount(0);
+  await expect(schema.locator("input").first()).toBeVisible();
+  return schema;
+}
+
+/** A button looks like the shared `btn`: its class, and 24 px high for `btn-sm`. */
+async function expectSharedButton(
+  button: Locator,
+  kind: "btn-ghost btn-sm" | "btn-link",
+): Promise<void> {
+  await expect(button).toBeVisible();
+  await expect(button).toHaveClass(/\bbtn\b/);
+  for (const cls of kind.split(" "))
+    await expect(button).toHaveClass(new RegExp(`\\b${cls}\\b`));
+  if (kind === "btn-ghost btn-sm")
+    expect(Math.round((await button.boundingBox())?.height ?? 0)).toBe(24);
+}
+
+for (const scheme of ["light", "dark"] as const)
+  test(`F-710 step 5 QA-10: Open nextflow.config, Add take, Add emit and Remove <name> use the shared button classes in ${scheme}`, async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    // each fixture gets a fresh context, so no project from the one before is open
+    const fresh = async (): Promise<Page> =>
+      (
+        await browser.newContext({
+          baseURL: testInfo.project.use.baseURL,
+          colorScheme: scheme,
+        })
+      ).newPage();
+    let page = await fresh();
+
+    // the entry summary on a fresh page: the config chunk's CSS isn't loaded yet
+    await openStoredFixture(page, `buttons-${scheme}`, SCHEMA_START);
+    await canvasReady(page);
+    await layoutSettled(page);
+    const link = page.getByRole("button", { name: "Open nextflow.config" });
+    await expectSharedButton(link, "btn-link");
+    const configRules = await page.evaluate(
+      () =>
+        [...document.styleSheets].filter((sheet) => {
+          try {
+            return [...sheet.cssRules].some((r) =>
+              r.cssText.includes(".config-link"),
+            );
+          } catch {
+            return false;
+          }
+        }).length,
+    );
+    expect(configRules).toBe(0);
+    await expect(link).toHaveCSS("color", await tokenColour(page, "--accent"));
+
+    page = await fresh();
+    await openAlignFixture(page, `buttons-align-${scheme}`);
+    await node(page, ALIGNED).locator(".canvas-node-title").first().dblclick();
+    await expect(tabNamed(page, "ALIGN")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await canvasReady(page);
+    for (const name of ["Add take", "Add emit"]) {
+      const button = page.getByRole("button", { name });
+      await expectSharedButton(button, "btn-ghost btn-sm");
+      await expect(button).toHaveCSS(
+        "color",
+        await tokenColour(page, "--text"),
+      );
+    }
+
+    page = await fresh();
+    const schema = await openSchemaForm(page, `buttons-schema-${scheme}`);
+    await schema.locator('[data-param="greeting"] .schema-row-toggle').click();
+    await expectSharedButton(
+      schema.getByRole("button", { name: "Remove greeting" }),
+      "btn-ghost btn-sm",
+    );
+  });
+
+test("F-710 step 6: schema parameter rows keep move arrows and group select on one line at 1440 px", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const schema = await openSchemaForm(page, "schema-rows");
+  const heads = schema.locator(".schema-row-head");
+  expect(await heads.count()).toBeGreaterThan(0);
+  for (const height of await heads.evaluateAll((els) =>
+    els.map((el) => el.getBoundingClientRect().height),
+  ))
+    expect(height).toBeLessThanOrEqual(40);
+});
+
+test("F-710 step 7: meta.yml tool fields have their label beside the field, aligned, values not cut off", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await openStoredFixture(page, "meta-tools", MODULE_START);
+  await canvasReady(page);
+  await layoutSettled(page);
+  await expect
+    .poll(() => openPathInUi(page, "modules/local/legacy_count/meta.yml"))
+    .toBe("file");
+  const meta = page.locator('[data-spec-state="ready"]');
+  await expect(meta).toBeVisible();
+  const fields = meta.locator(".spec-tool-field");
+  expect(await fields.count()).toBeGreaterThan(1);
+  const boxes = await fields.evaluateAll((els) =>
+    els.map((el) => {
+      const label = el.querySelector("span")?.getBoundingClientRect();
+      const input = el.querySelector("input");
+      const box = input?.getBoundingClientRect();
+      const row = el.getBoundingClientRect();
+      return {
+        beside:
+          label !== undefined &&
+          box !== undefined &&
+          box.left >= label.right - 1 &&
+          Math.abs(box.top - label.top) < 24,
+        inputLeft: Math.round(box?.left ?? 0),
+        inside: box !== undefined && box.right <= row.right + 1,
+        cut:
+          input !== null &&
+          input.scrollWidth > input.clientWidth + 1 &&
+          input.value.length < 20,
+      };
+    }),
+  );
+  for (const b of boxes) {
+    expect(b.beside).toBe(true);
+    expect(b.inside).toBe(true);
+    expect(b.cut).toBe(false);
+  }
+  expect(new Set(boxes.map((b) => b.inputLeft)).size).toBe(1);
+});
+
+/** The tree rows that are selected. */
+const selectedRows = (page: Page): Promise<(string | null)[]> =>
+  page
+    .getByRole("tabpanel", { name: "Files" })
+    .locator('[role="treeitem"][aria-selected="true"]')
+    .evaluateAll((els) => els.map((el) => el.getAttribute("data-path")));
+
+test("F-710 step 8: the Files tree highlights the active tab's file", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await openAlignFixture(page, "files-highlight");
+  await canvasReady(page);
+  await layoutSettled(page);
+  await showFiles(page);
+  await expect.poll(() => selectedRows(page)).toEqual(["main.nf"]);
+
+  // expanding the folders by click selects them; the tab switch then moves the highlight
+  await expandPath(page, "subworkflows/local/align/main.nf");
+  await node(page, ALIGNED).locator(".canvas-node-title").first().dblclick();
+  await expect(tabNamed(page, "ALIGN")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect
+    .poll(() => selectedRows(page))
+    .toEqual(["subworkflows/local/align/main.nf"]);
+
+  await tabNamed(page, "main.nf").click();
+  await expect.poll(() => selectedRows(page)).toEqual(["main.nf"]);
+});
