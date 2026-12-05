@@ -39,6 +39,7 @@ function Offer({
         />
       )}
       <button
+        className="btn btn-secondary btn-sm"
         type="button"
         aria-label={
           rows

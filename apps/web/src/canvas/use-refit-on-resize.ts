@@ -1,4 +1,4 @@
-import { useReactFlow } from "@xyflow/react";
+import { type FitViewOptions, useReactFlow } from "@xyflow/react";
 import { type RefObject, useEffect } from "react";
 
 /**
@@ -8,11 +8,10 @@ import { type RefObject, useEffect } from "react";
  */
 export function useRefitOnResize(
   host: RefObject<HTMLElement | null>,
-  options: { readonly maxZoom: number },
+  options: FitViewOptions,
   userSet: RefObject<boolean>,
 ): void {
   const { fitView } = useReactFlow();
-  const maxZoom = options.maxZoom;
   useEffect(() => {
     const el = host.current;
     if (el === null) return;
@@ -26,7 +25,7 @@ export function useRefitOnResize(
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         if (userSet.current) return;
-        void fitView({ maxZoom });
+        void fitView(options);
       });
     });
     observer.observe(el);
@@ -34,5 +33,5 @@ export function useRefitOnResize(
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [host, fitView, maxZoom, userSet]);
+  }, [host, fitView, options, userSet]);
 }

@@ -1,0 +1,84 @@
+/* The shared dialog frame (F-709, ADR 0102): every <dialog> carries `dialog` beside its own class, which keeps layout only. */
+.dialog {
+  --dialog-pad: var(--space-4);
+  padding: var(--dialog-pad);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-3);
+  box-shadow: var(--shadow-4);
+}
+
+.dialog::backdrop {
+  background: var(--overlay);
+}
+
+.dialog h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+  font-weight: var(--weight-semibold);
+}
+
+.dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+
+.dialog-group {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+}
+
+.dialog-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-2);
+}
+
+.dialog-choice:hover {
+  background: var(--surface-2);
+}
+
+.dialog-choice label {
+  font-weight: var(--weight-semibold);
+}
+
+.dialog-description {
+  flex-basis: 100%;
+  margin-left: 22px;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.dialog-error {
+  margin: var(--space-2) 0 0;
+  color: var(--danger);
+}
+
+.dialog-warning {
+  margin: var(--space-2) 0 0;
+  color: var(--warning-text);
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+/* the footer: full-bleed, on the raised surface, primary action last */
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin: var(--space-4) calc(-1 * var(--dialog-pad))
+    calc(-1 * var(--dialog-pad));
+  padding: var(--space-3) var(--dialog-pad);
+  background: var(--surface-2);
+  border-top: 1px solid var(--border);
+}

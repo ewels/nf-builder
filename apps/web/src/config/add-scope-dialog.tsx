@@ -152,7 +152,7 @@ function PickDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="project-dialog config-pick-dialog"
+      className="dialog project-dialog config-pick-dialog"
       aria-labelledby={titleId}
       onClose={onClose}
     >
@@ -180,7 +180,11 @@ function PickDialog({
         ))}
       </div>
       <div className="dialog-buttons">
-        <button type="button" onClick={() => modal.ref.current?.close()}>
+        <button
+          className="btn btn-secondary"
+          type="button"
+          onClick={() => modal.ref.current?.close()}
+        >
           Cancel
         </button>
       </div>

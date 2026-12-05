@@ -167,6 +167,7 @@ export function QualifiedLine({
                   { mono: true },
                 )}
                 <button
+                  className="btn btn-ghost btn-sm"
                   type="button"
                   onClick={() =>
                     onChange({ components: withoutAt(line.components, j) })
@@ -179,7 +180,7 @@ export function QualifiedLine({
           })}
           <button
             type="button"
-            className="popup-add"
+            className="btn btn-ghost popup-add"
             onClick={() =>
               onChange({
                 components: [

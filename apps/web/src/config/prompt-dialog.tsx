@@ -112,7 +112,7 @@ export function PromptDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="project-dialog"
+      className="dialog project-dialog"
       aria-labelledby={titleId}
       onClose={onClose}
     >
@@ -137,10 +137,18 @@ export function PromptDialog({
           </p>
         )}
         <div className="dialog-buttons">
-          <button type="button" onClick={() => modal.ref.current?.close()}>
+          <button
+            className="btn btn-secondary"
+            type="button"
+            onClick={() => modal.ref.current?.close()}
+          >
             Cancel
           </button>
-          <button type="submit" className="primary" disabled={modal.busy}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={modal.busy}
+          >
             Add
           </button>
         </div>

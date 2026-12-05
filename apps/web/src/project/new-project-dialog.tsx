@@ -22,6 +22,7 @@ import { plural } from "../import/import-summary";
 import { type ImportErrorAction, importErrorView } from "../import/messages";
 import type { GithubImportView } from "../import/use-github-import";
 import { Select } from "../ui/select";
+import { ErrorState, LoadingState } from "../ui/state";
 import {
   DEFAULT_PROJECT_NAME,
   normaliseProjectName,
@@ -353,7 +354,7 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
   return (
     <dialog
       ref={modal.ref}
-      className="project-dialog new-project-dialog"
+      className="dialog project-dialog new-project-dialog"
       aria-labelledby={titleId}
       onClose={props.onClose}
     >
@@ -436,10 +437,10 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
               <fieldset className="dialog-group">
                 <legend>Template</legend>
                 {templates.status === "loading" ? (
-                  <p className="muted">Loading templates…</p>
+                  <LoadingState>Loading templates…</LoadingState>
                 ) : null}
                 {templates.status === "error" ? (
-                  <p className="muted">Templates couldn't be loaded.</p>
+                  <ErrorState>Templates couldn't be loaded.</ErrorState>
                 ) : null}
                 {list?.templates.map((template) => (
                   <div className="dialog-choice" key={template.id}>
@@ -578,6 +579,7 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
         <div className="dialog-buttons">
           {reviewing ? (
             <button
+              className="btn btn-secondary"
               type="button"
               disabled={modal.busy}
               onClick={() => goTo("source")}
@@ -586,17 +588,25 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
             </button>
           ) : null}
           {modal.busy && githubSelected ? (
-            <button type="button" onClick={() => abort.current?.abort()}>
+            <button
+              className="btn btn-secondary"
+              type="button"
+              onClick={() => abort.current?.abort()}
+            >
               Cancel import
             </button>
           ) : (
-            <button type="button" onClick={() => modal.ref.current?.close()}>
+            <button
+              className="btn btn-secondary"
+              type="button"
+              onClick={() => modal.ref.current?.close()}
+            >
               Cancel
             </button>
           )}
           <button
             type="submit"
-            className="primary"
+            className="btn btn-primary"
             disabled={modal.busy || github.state.status === "checking"}
           >
             {backup !== null

@@ -70,7 +70,7 @@ export function PathNameDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="project-dialog"
+      className="dialog project-dialog"
       aria-labelledby={titleId}
       onClose={onClose}
     >
@@ -104,12 +104,16 @@ export function PathNameDialog({
           </p>
         )}
         <div className="dialog-buttons">
-          <button type="button" onClick={() => modal.ref.current?.close()}>
+          <button
+            className="btn btn-secondary"
+            type="button"
+            onClick={() => modal.ref.current?.close()}
+          >
             Cancel
           </button>
           <button
             type="submit"
-            className="primary"
+            className="btn btn-primary"
             disabled={modal.busy || typed !== null || unchanged}
           >
             {submitLabel}

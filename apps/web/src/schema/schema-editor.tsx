@@ -59,7 +59,11 @@ function AddGroup({ ctx }: { readonly ctx: SchemaCtx }): JSX.Element {
         disabled={!ctx.editable}
         onChange={(e) => setTitle(e.target.value)}
       />
-      <button type="submit" disabled={!ctx.editable}>
+      <button
+        className="btn btn-secondary"
+        type="submit"
+        disabled={!ctx.editable}
+      >
         Add group
       </button>
     </form>

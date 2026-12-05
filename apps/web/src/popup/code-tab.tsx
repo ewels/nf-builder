@@ -66,6 +66,7 @@ export function CodeTab(props: CodeTabProps): JSX.Element {
     <div className="code-tab">
       <div className="code-tab-toolbar">
         <button
+          className="btn btn-secondary btn-sm"
           type="button"
           onClick={props.onFormat}
           disabled={check !== "valid" || showWhole}
@@ -73,6 +74,7 @@ export function CodeTab(props: CodeTabProps): JSX.Element {
           Format
         </button>
         <button
+          className="btn btn-secondary btn-sm"
           type="button"
           aria-pressed={showWhole}
           onClick={props.onToggleWhole}

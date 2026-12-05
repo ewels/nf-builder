@@ -52,6 +52,7 @@ function ListEditor({
               }
             />
             <button
+              className="btn btn-ghost btn-sm"
               type="button"
               disabled={disabled}
               aria-label={`Remove ${title.toLowerCase()} ${item}`}
@@ -78,7 +79,11 @@ function ListEditor({
           disabled={disabled}
           onChange={(e) => setNext(e.target.value)}
         />
-        <button type="submit" disabled={disabled || next.trim() === ""}>
+        <button
+          className="btn btn-secondary btn-sm"
+          type="submit"
+          disabled={disabled || next.trim() === ""}
+        >
           Add
         </button>
       </form>
@@ -112,6 +117,7 @@ export function ModuleSpecForm({
       )}
       <div className="spec-actions">
         <button
+          className="btn btn-secondary"
           type="button"
           data-action="update-from-process"
           disabled={readOnly || !view.update.available}

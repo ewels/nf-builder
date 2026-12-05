@@ -147,7 +147,7 @@ export function ScriptSections({
         {stub === null ? (
           <button
             type="button"
-            className="popup-add"
+            className="btn btn-ghost popup-add"
             onClick={() => onStub("")}
           >
             Add stub
@@ -157,7 +157,7 @@ export function ScriptSections({
             {area("stub", "Stub", stub, (v) => onStub(v), true, 4)}
             <button
               type="button"
-              className="popup-add"
+              className="btn btn-ghost popup-add"
               onClick={() => onStub(null)}
             >
               Remove stub

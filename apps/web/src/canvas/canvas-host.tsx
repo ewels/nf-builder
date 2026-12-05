@@ -8,6 +8,7 @@ import { useProblems } from "../problems/problems-store";
 import { CanvasPlaceholder } from "../project/project-status";
 import { useProjects } from "../project/project-store";
 import { useReadOnly } from "../read-only/read-only-store";
+import { EmptyState } from "../ui/state";
 import { CanvasErrorBoundary } from "./canvas-error-boundary";
 import { canvasStore, useWorkspace } from "./canvas-store";
 import { PasteAliasDialog } from "./paste-dialog";
@@ -145,7 +146,7 @@ export function CanvasHost(): JSX.Element {
     body = <p className="muted">{content.message}</p>;
   else if (content.status === "loading")
     body = <p className="muted">Loading workflow…</p>;
-  else body = <p className="muted">No workflow open</p>;
+  else body = <EmptyState icon="file" title="No workflow open" />;
   return (
     <div className="canvas-area">
       {body}

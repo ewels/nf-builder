@@ -62,7 +62,7 @@ function ToastItem({ toast: t }: { toast: Toast }): JSX.Element {
       {t.action ? (
         <button
           type="button"
-          className="toast-action"
+          className="btn btn-ghost btn-sm toast-action"
           onClick={() => {
             t.action?.run();
             dismissToast(t.id);

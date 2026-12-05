@@ -90,7 +90,7 @@ function PopupDialog(): JSX.Element | null {
   return (
     <dialog
       ref={dialog}
-      className="edit-popup"
+      className="dialog edit-popup"
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
@@ -121,6 +121,7 @@ function PopupDialog(): JSX.Element | null {
           }}
         >
           <button
+            className="popup-tab"
             type="button"
             role="tab"
             id={`${titleId}-configure`}
@@ -138,6 +139,7 @@ function PopupDialog(): JSX.Element | null {
             Configure
           </button>
           <button
+            className="popup-tab"
             type="button"
             role="tab"
             id={`${titleId}-code`}
@@ -200,6 +202,7 @@ function PopupDialog(): JSX.Element | null {
             <p>Discard your changes to the code?</p>
             <button
               type="button"
+              className="btn btn-secondary"
               // the safe choice has the focus, so Enter doesn't discard
               // biome-ignore lint/a11y/noAutofocus: the prompt appears on Esc and takes the focus from the editor
               autoFocus
@@ -207,7 +210,11 @@ function PopupDialog(): JSX.Element | null {
             >
               Keep editing
             </button>
-            <button type="button" onClick={() => actions.closePopup()}>
+            <button
+              className="btn btn-danger"
+              type="button"
+              onClick={() => actions.closePopup()}
+            >
               Discard
             </button>
           </div>
@@ -217,7 +224,7 @@ function PopupDialog(): JSX.Element | null {
           {state.migration !== null && !readOnly && !edited ? (
             <button
               type="button"
-              className="popup-migrate"
+              className="btn btn-secondary popup-migrate"
               onClick={() => actions.openMigrate()}
               disabled={applying}
             >
@@ -225,6 +232,7 @@ function PopupDialog(): JSX.Element | null {
             </button>
           ) : null}
           <button
+            className="btn btn-secondary"
             type="button"
             onClick={() => actions.closePopup()}
             disabled={applying}
@@ -233,7 +241,7 @@ function PopupDialog(): JSX.Element | null {
           </button>
           <button
             type="submit"
-            className="primary"
+            className="btn btn-primary"
             disabled={applying || !canApply(state)}
           >
             {applying ? "Applying…" : "Apply"}

@@ -51,7 +51,7 @@ export function IncludeDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="project-dialog include-dialog"
+      className="dialog project-dialog include-dialog"
       aria-labelledby={titleId}
       onClose={close}
     >
@@ -75,10 +75,14 @@ export function IncludeDialog({
         onActivate={add}
       />
       <div className="dialog-buttons">
-        <button type="button" onClick={() => modal.ref.current?.close()}>
+        <button
+          className="btn btn-secondary"
+          type="button"
+          onClick={() => modal.ref.current?.close()}
+        >
           Cancel
         </button>
-        <button type="button" className="primary" onClick={add}>
+        <button type="button" className="btn btn-primary" onClick={add}>
           {title}
         </button>
       </div>

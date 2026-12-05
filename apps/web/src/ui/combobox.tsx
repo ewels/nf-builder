@@ -222,7 +222,11 @@ export function Combobox<V extends string>(
         <div className="listbox-status" role="alert">
           {errorText ?? "Couldn't load the results."}{" "}
           {onRetry ? (
-            <button type="button" onClick={onRetry}>
+            <button
+              className="btn btn-secondary btn-sm"
+              type="button"
+              onClick={onRetry}
+            >
               Retry
             </button>
           ) : null}

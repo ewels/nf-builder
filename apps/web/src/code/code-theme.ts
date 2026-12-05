@@ -25,6 +25,7 @@ export const CODE_THEME_TOKENS: readonly string[] = [
   "--success-subtle",
   "--danger-subtle",
   "--surface-2",
+  "--accent",
 ];
 
 const hex = (n: number): string => n.toString(16).padStart(2, "0");
@@ -70,6 +71,9 @@ export function readCodeTokens(
   }
 }
 
+/** The editor text size and line height (design: 12.5/20), shared by every Monaco editor. */
+export const EDITOR_FONT = { fontSize: 12.5, lineHeight: 20 } as const;
+
 /** The monospace stack, so Monaco measures the font the page loads. */
 export function readFontMono(doc: Document = document): string {
   return getComputedStyle(doc.documentElement)
@@ -109,6 +113,12 @@ export function codeTheme(
       "editorWidget.border": get("--border"),
       "editorHoverWidget.background": get("--surface"),
       "editorHoverWidget.border": get("--border"),
+      "editorHoverWidget.foreground": foreground,
+      "editorSuggestWidget.background": get("--surface"),
+      "editorSuggestWidget.border": get("--border"),
+      "editorSuggestWidget.foreground": foreground,
+      "editorSuggestWidget.selectedBackground": get("--selection-subtle"),
+      "editorSuggestWidget.highlightForeground": get("--accent"),
       "diffEditor.insertedTextBackground": get("--success-subtle"),
       "diffEditor.removedTextBackground": get("--danger-subtle"),
     },

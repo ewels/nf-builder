@@ -301,7 +301,7 @@
 
 .edge-tooltip {
   position: fixed;
-  z-index: 10;
+  z-index: var(--z-tooltip);
   max-width: 320px;
   padding: var(--space-1) var(--space-2);
   font-size: var(--text-sm);
@@ -316,7 +316,8 @@
 /* Layout notices (F-207): over the canvas, below its controls, and empty when there is nothing to say */
 .canvas-notices {
   position: absolute;
-  top: var(--space-2);
+  /* below the floating path and plugin cards, which the fit also leaves free (F-709, UX-26) */
+  top: 88px;
   left: 50%;
   transform: translateX(-50%);
   z-index: var(--z-canvas-ui);
@@ -493,4 +494,9 @@
 /* the library's attribution link is #999 on a light ground: 2.8:1 (QA-13) */
 .workflow-canvas .react-flow__attribution a {
   color: var(--text-muted);
+}
+
+/* the attribution sits above the toolbar row, so on a narrow pane the two never overlap (F-709, UX-26) */
+.workflow-canvas .react-flow__attribution {
+  margin-bottom: 56px;
 }

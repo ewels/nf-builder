@@ -101,6 +101,7 @@ export function SchemaParamRowView({
           >
             Samplesheet schema: {ctx.samplesheets[row.name]}{" "}
             <button
+              className="btn btn-secondary btn-sm"
               type="button"
               aria-label={`Open ${ctx.samplesheets[row.name]}`}
               onClick={() =>

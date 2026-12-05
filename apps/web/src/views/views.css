@@ -59,7 +59,7 @@
   margin: 0;
   padding: var(--space-4);
   font-size: 13px;
-  color: var(--color-text);
+  color: var(--text);
 }
 
 /* The path and the plugins float over the canvas as cards, top left (F-708, UX-21); the overlay lets clicks through. */

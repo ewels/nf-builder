@@ -99,7 +99,7 @@ export function ChainFormView({
                 {row.closure === null ? (
                   <button
                     type="button"
-                    className="popup-add"
+                    className="btn btn-ghost popup-add"
                     onClick={() =>
                       set(replaceAt(draft.steps, i, { ...row, closure: "" }))
                     }
@@ -118,6 +118,7 @@ export function ChainFormView({
                       }
                     />
                     <button
+                      className="btn btn-ghost btn-sm"
                       type="button"
                       onClick={() =>
                         set(

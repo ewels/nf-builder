@@ -82,6 +82,7 @@ export function Segmented<V extends string>(
         return (
           // biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-checked is set for radios, aria-selected for tabs
           <button
+            className="segmented-option"
             key={o.value}
             type="button"
             role={tabs ? "tab" : "radio"}

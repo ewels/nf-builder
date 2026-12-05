@@ -68,7 +68,7 @@ export default function UpdateDialog({
   return (
     <dialog
       ref={dialog}
-      className="migrate-dialog spec-update-dialog"
+      className="dialog migrate-dialog spec-update-dialog"
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
@@ -103,12 +103,17 @@ export default function UpdateDialog({
         {problem ?? (preview !== null && !preview.changed ? UP_TO_DATE : "")}
       </p>
       <div className="dialog-buttons">
-        <button type="button" onClick={onClose} disabled={applying}>
+        <button
+          className="btn btn-secondary"
+          type="button"
+          onClick={onClose}
+          disabled={applying}
+        >
           Cancel
         </button>
         <button
           type="button"
-          className="primary"
+          className="btn btn-primary"
           disabled={applying || preview === null || !preview.changed}
           onClick={() => void confirm()}
         >

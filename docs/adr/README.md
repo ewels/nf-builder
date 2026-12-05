@@ -105,3 +105,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0099](0099-axe-devdependency.md) | Check accessibility in end-to-end tests with @axe-core/playwright | Accepted (agent) |
 | [0100](0100-shared-controls.md) | Keep tab semantics for the sidebar switch and scope the shared controls | Accepted (agent) |
 | [0101](0101-canvas-anatomy.md) | Colour nodes by kind in a header strip and shape handles by channel kind | Accepted (agent) |
+| [0102](0102-forms-dialogs-overlays.md) | Restyle forms, dialogs and overlays with classes, not new components | Accepted (agent) |

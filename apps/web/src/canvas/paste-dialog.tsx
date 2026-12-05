@@ -24,7 +24,7 @@ export function PasteAliasDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="project-dialog"
+      className="dialog project-dialog"
       aria-labelledby={titleId}
       onClose={onCancel}
     >
@@ -35,12 +35,16 @@ export function PasteAliasDialog({
         ))}
       </ul>
       <div className="dialog-buttons">
-        <button type="button" onClick={() => modal.ref.current?.close()}>
+        <button
+          className="btn btn-secondary"
+          type="button"
+          onClick={() => modal.ref.current?.close()}
+        >
           Cancel
         </button>
         <button
           type="button"
-          className="primary"
+          className="btn btn-primary"
           onClick={() => {
             // closing runs `onClose` (cancel) after the paste is confirmed, so the store ignores it: pendingPaste is gone
             onPaste();

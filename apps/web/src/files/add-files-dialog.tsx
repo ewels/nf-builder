@@ -42,7 +42,7 @@ export function AddFilesDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="project-dialog add-files-dialog"
+      className="dialog project-dialog add-files-dialog"
       aria-labelledby={`${ids}-title`}
       onClose={onClose}
     >
@@ -141,12 +141,16 @@ export function AddFilesDialog({
         {state.updating ? "Updating…" : state.adding ? "Adding…" : null}
       </p>
       <div className="dialog-buttons">
-        <button type="button" onClick={() => modal.ref.current?.close()}>
+        <button
+          className="btn btn-secondary"
+          type="button"
+          onClick={() => modal.ref.current?.close()}
+        >
           Cancel
         </button>
         <button
           type="button"
-          className="primary"
+          className="btn btn-primary"
           disabled={blocked}
           onClick={() => void view.confirm()}
         >

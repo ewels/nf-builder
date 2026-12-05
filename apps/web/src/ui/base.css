@@ -1,0 +1,113 @@
+/* Element baselines on the tokens (F-709, ADR 0098). Zero-specificity selectors where a component class may restyle. */
+a {
+  color: var(--accent);
+}
+
+a:hover {
+  color: var(--accent-hover);
+}
+
+a:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-1);
+}
+
+/* every state sits inside :where(), so a component's single-class rule wins over the baseline (ADR 0102) */
+input:where(
+  :not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="file"],
+    [type="range"],
+    [type="hidden"]
+  )
+),
+textarea:where(:not(.inputarea)) {
+  box-sizing: border-box;
+  height: var(--control-md);
+  padding: 0 10px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-color: var(--border-strong);
+  border-radius: var(--radius-1);
+  font: inherit;
+  transition: border-color var(--motion-fast);
+}
+
+textarea:where(:not(.inputarea)) {
+  height: auto;
+  padding: 6px 10px;
+}
+
+input:where(
+  :not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="file"],
+    [type="range"],
+    [type="hidden"]
+  ):hover
+),
+textarea:where(:not(.inputarea):hover) {
+  border-color: var(--border-hover);
+}
+
+input:where(
+  :not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="file"],
+    [type="range"],
+    [type="hidden"]
+  ):focus-visible
+),
+textarea:where(:not(.inputarea):focus-visible) {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+
+input:where([aria-invalid="true"]),
+textarea:where([aria-invalid="true"]) {
+  border-color: var(--danger);
+}
+
+input:where(
+  :not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="file"],
+    [type="hidden"]
+  ):read-only
+),
+textarea:where(:not(.inputarea):read-only) {
+  background: var(--surface-2);
+  border-style: dashed;
+}
+
+input:where(:disabled),
+textarea:where(:disabled) {
+  color: var(--text-disabled);
+  background: var(--surface-sunken);
+  border-color: var(--border);
+  cursor: not-allowed;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent);
+}
+
+kbd {
+  display: inline-block;
+  padding: 0 4px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--leading-xs);
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+}

@@ -170,63 +170,6 @@ html.is-resizing body * {
   flex: none;
 }
 
-/* .btn, .btn-secondary and .btn-sm: the design's button, on the tokens (docs/design/components.css) */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: var(--control-md);
-  padding: 0 12px;
-  border-radius: var(--radius-1);
-  border: 1px solid transparent;
-  font: inherit;
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background var(--motion-fast),
-    border-color var(--motion-fast);
-}
-
-.btn:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.btn-secondary {
-  background: var(--surface);
-  color: var(--text);
-  border-color: var(--border-strong);
-}
-
-.btn-secondary:hover {
-  border-color: var(--border-hover);
-  background: var(--surface-2);
-}
-
-.btn-ghost {
-  background: transparent;
-  color: var(--text);
-}
-
-.btn-ghost:hover {
-  background: var(--surface-sunken);
-}
-
-.btn-sm {
-  height: var(--control-sm);
-  padding: 0 8px;
-  font-size: var(--text-sm);
-}
-
-.btn:disabled {
-  background: var(--surface-sunken);
-  color: var(--text-disabled);
-  border-color: transparent;
-  cursor: not-allowed;
-}
-
 .badge {
   display: inline-flex;
   align-items: center;
@@ -296,7 +239,7 @@ html.is-resizing body * {
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--color-header-disabled);
+  color: var(--text-muted);
 }
 
 .version-picker .select-trigger {
@@ -558,15 +501,15 @@ html.is-resizing body * {
   position: absolute;
   top: calc(100% + var(--space-1));
   left: 0;
-  z-index: 10;
+  z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
   min-width: 240px;
   max-width: 360px;
   padding: var(--space-1);
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 6px;
   box-shadow: var(--shadow-3);
 }
@@ -582,14 +525,14 @@ html.is-resizing body * {
   overflow: auto;
   padding-bottom: var(--space-1);
   margin-bottom: var(--space-1);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--border);
 }
 
 .project-empty {
   margin: 0;
   padding: var(--space-2) var(--space-3);
   font-size: 13px;
-  color: var(--color-muted);
+  color: var(--text-muted);
 }
 
 .project-actions {
@@ -612,17 +555,17 @@ html.is-resizing body * {
 }
 
 .project-item:hover:not(:disabled) {
-  background: var(--color-surface-muted);
+  background: var(--surface-2);
 }
 
 .project-item:disabled {
-  color: var(--color-muted);
+  color: var(--text-muted);
   cursor: default;
 }
 
 .project-item[aria-current="true"] {
   font-weight: 600;
-  background: var(--color-surface-muted);
+  background: var(--surface-2);
 }
 
 .save-state.is-failed {
@@ -652,59 +595,11 @@ html.is-resizing body * {
 .project-dialog {
   min-width: 340px;
   max-width: 440px;
-  padding: var(--space-4);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-}
-
-.project-dialog::backdrop {
-  background: var(--overlay);
-}
-
-.project-dialog h2 {
-  margin: 0 0 var(--space-3);
-  font-size: 16px;
-}
-
-.dialog-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin-bottom: var(--space-3);
-}
-
-.dialog-field input {
-  font: inherit;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
 }
 
 .new-project-dialog {
   max-height: 90vh;
   overflow-y: auto;
-}
-
-.dialog-group {
-  margin: 0 0 var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-}
-
-.dialog-choice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
-}
-
-.dialog-description {
-  flex-basis: 100%;
-  margin-left: 22px;
-  font-size: 12px;
 }
 
 .dialog-projects {
@@ -716,55 +611,10 @@ html.is-resizing body * {
   font-size: 13px;
 }
 
-.dialog-error {
-  margin: var(--space-2) 0 0;
-  color: var(--danger);
-}
-
-.dialog-warning {
-  margin: var(--space-2) 0 0;
-  color: var(--warning-text);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
 .dialog-warning-list {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.dialog-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
-}
-
-.dialog-buttons button {
-  font: inherit;
-  padding: var(--space-1) var(--space-3);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.dialog-buttons .primary {
-  color: var(--text-on-accent);
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-}
-
-.dialog-buttons .danger {
-  color: var(--text-on-accent);
-  background: var(--danger);
-  border-color: var(--danger);
-}
-
-.dialog-buttons button:disabled {
-  opacity: 0.6;
-  cursor: default;
 }
 
 .opening {
@@ -844,6 +694,18 @@ html.is-resizing body * {
   padding: var(--space-4);
 }
 
+.welcome h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-2xl);
+  line-height: var(--leading-2xl);
+  font-weight: var(--weight-semibold);
+}
+
+.welcome > p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
 .welcome-actions {
   display: flex;
   flex-wrap: wrap;
@@ -863,5 +725,5 @@ html.is-resizing body * {
   justify-content: space-between;
   gap: var(--space-3);
   padding-block: var(--space-1);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--border);
 }

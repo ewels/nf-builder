@@ -58,7 +58,9 @@ export function WelcomeScreen({
           <button
             key={route}
             type="button"
-            className={route === "blank" ? "primary" : undefined}
+            className={
+              route === "blank" ? "btn btn-primary" : "btn btn-secondary"
+            }
             onClick={() => onNew(route)}
           >
             {label}
@@ -73,6 +75,7 @@ export function WelcomeScreen({
               <li key={project.id}>
                 <span className="welcome-project-name">{project.name}</span>
                 <button
+                  className="btn btn-secondary btn-sm"
                   type="button"
                   aria-label={`Open ${project.name}`}
                   onClick={() => onOpen(project.id)}

@@ -45,7 +45,12 @@ export function ImportErrorActions({
             {label}
           </a>
         ) : (
-          <button key={action} type="button" onClick={run}>
+          <button
+            className="btn btn-secondary"
+            key={action}
+            type="button"
+            onClick={run}
+          >
             {label}
           </button>
         ),
