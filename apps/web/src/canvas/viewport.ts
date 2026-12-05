@@ -50,6 +50,6 @@ export const FIT_OPTIONS: FitViewOptions = {
   padding: {
     top: `${OVERLAY_TOP_PX}px`,
     bottom: `${TOOLBAR_BOTTOM_PX}px`,
-    x: 0.1,
+    x: "10%",
   },
 };

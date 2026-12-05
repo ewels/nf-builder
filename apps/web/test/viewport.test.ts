@@ -89,6 +89,7 @@ describe("F-709 fit options", () => {
     const px = (v: unknown): number => Number.parseFloat(String(v));
     expect(FIT_OPTIONS.maxZoom).toBe(1);
     const padding = FIT_OPTIONS.padding as { top: string; bottom: string };
+    expect((FIT_OPTIONS.padding as { x: string }).x).toBe("10%");
     expect(px(padding.top)).toBeGreaterThanOrEqual(OVERLAY_TOP_PX);
     expect(px(padding.bottom)).toBeGreaterThanOrEqual(TOOLBAR_BOTTOM_PX);
 
