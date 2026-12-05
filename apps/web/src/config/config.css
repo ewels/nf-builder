@@ -17,14 +17,16 @@
 .config-banner {
   margin: 0;
   padding: var(--space-2) var(--space-3);
-  font-size: 13px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  font-size: var(--text-md);
+  color: var(--info-text);
+  background: var(--info-subtle);
+  border: 1px solid var(--info);
+  border-radius: var(--radius-2);
 }
 
 .config-card {
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-2);
   padding: var(--space-2) var(--space-3);
 }
 
@@ -103,8 +105,8 @@
   font-size: 12px;
   min-width: 0;
   padding: 2px var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-1);
   background: transparent;
   color: inherit;
 }
@@ -154,8 +156,8 @@
   padding: 2px var(--space-2);
   color: inherit;
   background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-1);
   cursor: pointer;
 }
 
@@ -300,7 +302,7 @@
   overflow: auto;
   padding: var(--space-2);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-2);
 }
 
 .config-empty {

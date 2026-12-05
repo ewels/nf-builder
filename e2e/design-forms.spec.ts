@@ -8,8 +8,10 @@ import {
   NODE,
   node,
   openFixture,
+  openProject,
   selectNode,
 } from "./canvas.ts";
+import { F601_FORMS_AFTER, openConfigTab } from "./config.ts";
 import {
   contrastViolations,
   expectDialogLook,
@@ -19,7 +21,10 @@ import {
   style,
   tokenShadow,
 } from "./design.ts";
+import { readProject } from "./engine.ts";
+import { expandPath, showFiles, treeRow } from "./files.ts";
 import { openStoredFixture } from "./history.ts";
+import { openPathInUi } from "./markdown.ts";
 import {
   CONFIGURE_START,
   GREET_NODE,
@@ -274,5 +279,109 @@ for (const scheme of SCHEMES) {
     await expectDialogLook(dialog, page);
     expect(await overflowingText(dialog)).toEqual([]);
     expect(await contrastViolations(page, "dialog[open]")).toEqual([]);
+  });
+}
+
+const TEMPLATE = join(
+  REPO_ROOT,
+  "packages/lang-2610/templates/samplesheet-multiqc",
+);
+const SCHEMA_START = join(REPO_ROOT, "tools/oracle/cases/f602-start");
+const MODULE_START = join(REPO_ROOT, "tools/oracle/cases/f604-start");
+
+/** Every card in `scope` has a 6 px radius and the standard border; text fields are 32 px; nothing is clipped. */
+async function expectFormLook(
+  page: Page,
+  scope: ReturnType<Page["locator"]>,
+  card: string,
+): Promise<void> {
+  const first = scope.locator(card).first();
+  await expect(first).toBeVisible();
+  await expect(first).toHaveCSS("border-radius", "6px");
+  await expect(first).toHaveCSS(
+    "border-top-color",
+    await tokenColour(page, "--border"),
+  );
+  const heights = await scope
+    .locator('input[type="text"]:visible')
+    .evaluateAll((els) =>
+      els.map((e) => Math.round(e.getBoundingClientRect().height)),
+    );
+  for (const h of heights) expect(h).toBe(32);
+  expect(await overflowingText(scope)).toEqual([]);
+}
+
+for (const scheme of SCHEMES) {
+  test(`F-709 step 1 QA-10: the schema builder, meta.yml and config forms follow the design in ${scheme}`, async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    // each form gets a fresh browser context, so no project from the one before is open
+    const fresh = async (): Promise<Page> => {
+      const context = await browser.newContext({
+        baseURL: testInfo.project.use.baseURL,
+        colorScheme: scheme,
+      });
+      return context.newPage();
+    };
+    let page = await fresh();
+
+    // params schema, then the samplesheet schema of the template
+    await openStoredFixture(page, "forms-schema", SCHEMA_START);
+    await showFiles(page);
+    await treeRow(page, "nextflow_schema.json").click();
+    const schema = page.locator('[data-schema-state="ready"]');
+    await expect(schema).toBeVisible();
+    await expectFormLook(page, schema, ".schema-group");
+    await expect(
+      schema.getByRole("button", { name: /^Remove/ }).first(),
+    ).toBeVisible();
+    expect(
+      await contrastViolations(page, '[data-schema-state="ready"]'),
+    ).toEqual([]);
+
+    page = await fresh();
+    await page.goto("./");
+    await openProject(page, readProject(TEMPLATE));
+    await canvasReady(page);
+    await layoutSettled(page);
+    await showFiles(page);
+    await expandPath(page, "assets/schema_input.json");
+    await treeRow(page, "assets/schema_input.json").click();
+    const sheet = page.locator('[data-schema-state="ready"]');
+    await expect(sheet).toBeVisible();
+    await expectFormLook(page, sheet, ".schema-group");
+    expect(
+      await contrastViolations(page, '[data-schema-state="ready"]'),
+    ).toEqual([]);
+
+    // meta.yml
+    page = await fresh();
+    await page.goto("./");
+    await openProject(page, readProject(MODULE_START));
+    await canvasReady(page);
+    await layoutSettled(page);
+    await expect
+      .poll(() => openPathInUi(page, "modules/local/legacy_count/meta.yml"))
+      .toBe("file");
+    const meta = page.locator('[data-spec-state="ready"]');
+    await expect(meta).toBeVisible();
+    await expect(
+      meta.getByRole("button", { name: "Update from process" }),
+    ).toHaveClass(/\bbtn\b/);
+    expect(await overflowingText(meta)).toEqual([]);
+    expect(await contrastViolations(page, '[data-spec-state="ready"]')).toEqual(
+      [],
+    );
+
+    // config
+    page = await fresh();
+    await page.goto("./");
+    await openConfigTab(page, F601_FORMS_AFTER);
+    const config = page.locator('[data-config-state="ready"]');
+    await expectFormLook(page, config, ".config-card.is-card");
+    expect(
+      await contrastViolations(page, '[data-config-state="ready"]'),
+    ).toEqual([]);
   });
 }
