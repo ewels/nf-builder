@@ -5,9 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type BenchResult,
   benchMarkdown,
+  benchMeasurements,
   benchReport,
+  framesMeasurement,
+  median,
   percentile,
   readTimeBudget,
+  timeMeasurement,
   writeBenchReport,
 } from "../scripts/bench-report.ts";
 
@@ -23,6 +27,7 @@ const result = (coldMs: number, editMs: number): BenchResult => ({
   open: {
     files: 885,
     coldMs,
+    coldRunsMs: [coldMs, coldMs, coldMs],
     warmMs: 1500,
     progressEvents: 900,
     maxProgressGapMs: 2900,
@@ -61,11 +66,61 @@ describe("bench report", () => {
     expect(md).toContain("| QA-03 |");
     expect(md).toContain("| QA-04 |");
     expect(md).toContain("over");
-    expect(md).toContain("reported, not gated (ADR 0030)");
+    expect(md).toContain("QA-04 is reported, not gated (ADR 0030)");
     expect(md).toContain("unthrottled");
     const ok = benchReport(result(1000, 5));
     expect(ok.rows.every((r) => r.within)).toBe(true);
     expect(benchMarkdown(ok)).toContain("within");
+  });
+
+  it("F-702 QA-03: the median of cold opens is the gated value", () => {
+    expect(median([30, 10, 20])).toBe(20);
+    expect(median([10, 20])).toBe(15);
+    expect(() => median([])).toThrow();
+    const r = result(1000, 5);
+    r.open.coldRunsMs = [9000, 40000, 10000];
+    const report = benchReport(r);
+    expect(report.rows[0]).toMatchObject({ id: "QA-03", measured: 10000 });
+    const qa3 = benchMeasurements(report).find((m) => m.id === "QA-03");
+    expect(qa3).toMatchObject({
+      measured: 10000,
+      limit: 30000,
+      gated: true,
+      within: true,
+      unit: "ms",
+    });
+    r.open.coldRunsMs = [26000, 26000, 40000];
+    const warned = benchMeasurements(benchReport(r)).find(
+      (m) => m.id === "QA-03",
+    );
+    expect(warned?.detail).toContain("warning");
+    expect(warned?.within).toBe(true);
+    r.open.coldRunsMs = [31000, 31000, 1000];
+    expect(
+      benchMeasurements(benchReport(r)).find((m) => m.id === "QA-03")?.within,
+    ).toBe(false);
+  });
+
+  it("F-702 QA-02 QA-05: rows come from budgets.json", () => {
+    expect(timeMeasurement("QA-02", 4000)).toMatchObject({
+      id: "QA-02",
+      limit: 3000,
+      unit: "ms",
+      gated: false,
+      within: false,
+    });
+    expect(framesMeasurement(0)).toMatchObject({
+      id: "QA-05",
+      limit: 0,
+      unit: "frames",
+      gated: false,
+      within: true,
+    });
+    expect(framesMeasurement(3).within).toBe(false);
+    const qa4 = benchMeasurements(benchReport(result(1000, 250))).find(
+      (m) => m.id === "QA-04",
+    );
+    expect(qa4).toMatchObject({ limit: 100, gated: false, within: false });
   });
 
   it("F-113 step 1: a report writes bench.json and bench.md", () => {
@@ -77,6 +132,10 @@ describe("bench report", () => {
       JSON.parse(readFileSync(join(dir, "bench.json"), "utf8")).rows,
     ).toHaveLength(2);
     expect(readFileSync(join(dir, "bench.md"), "utf8")).toContain("QA-03");
+    for (const id of ["QA-03", "QA-04"])
+      expect(
+        JSON.parse(readFileSync(join(dir, `budget-${id}.json`), "utf8"))[0].id,
+      ).toBe(id);
   });
 
   it("F-113 step 1: budgets.json holds QA-03 (30000 ms) and QA-04 (100 ms) with reasons", () => {
