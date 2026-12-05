@@ -1,6 +1,7 @@
 // Params of the params block that the schema lacks (F-602, FI-11): each with a group to put it in and Add.
 import type { SchemaForm, SchemaOffer } from "@nf-builder/engine";
 import { type JSX, useState } from "react";
+import { Select } from "../ui/select";
 import { UNGROUPED_TITLE } from "./schema-ctx";
 import type { RowHome } from "./schema-ops";
 
@@ -23,21 +24,19 @@ function Offer({
       <span className="schema-offer-name">{offer.name}</span>
       <span className="schema-row-type">{offer.entry.type}</span>
       {rows ? null : (
-        <select
+        <Select
           aria-label={`Group for ${offer.name}`}
           value={home ?? ""}
           disabled={disabled}
-          onChange={(e) =>
-            setHome(e.target.value === "" ? null : e.target.value)
-          }
-        >
-          {form.groups.map((g) => (
-            <option key={g.key} value={g.key}>
-              {g.title || g.key}
-            </option>
-          ))}
-          <option value="">{UNGROUPED_TITLE}</option>
-        </select>
+          options={[
+            ...form.groups.map((g) => ({
+              value: g.key,
+              label: g.title || g.key,
+            })),
+            { value: "", label: UNGROUPED_TITLE },
+          ]}
+          onChange={(next) => setHome(next === "" ? null : next)}
+        />
       )}
       <button
         type="button"

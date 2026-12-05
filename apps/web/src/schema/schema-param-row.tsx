@@ -4,6 +4,7 @@ import type { Diagnostic, SchemaParamRow } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { ChevronIcon } from "../shell/icons";
 import { IconButton } from "../ui/icon-button";
+import { Select } from "../ui/select";
 import { PARAM_DRAG, type SchemaCtx, UNGROUPED_TITLE } from "./schema-ctx";
 import { insertionIndex, moveParam, type RowSpot } from "./schema-drag";
 import { homeOf, type RowHome } from "./schema-ops";
@@ -145,11 +146,18 @@ export function SchemaParamRowView({
               }
             />
             {ctx.mode === "rows" ? null : (
-              <select
+              <Select
                 aria-label={`Move ${row.name} to group`}
                 value={homeOf(ctx.form, row.name) ?? ""}
-                onChange={(e) => {
-                  const to = e.target.value === "" ? null : e.target.value;
+                options={[
+                  ...ctx.form.groups.map((g) => ({
+                    value: g.key,
+                    label: g.title || g.key,
+                  })),
+                  { value: "", label: UNGROUPED_TITLE },
+                ]}
+                onChange={(next) => {
+                  const to = next === "" ? null : next;
                   if (to === home) return;
                   const target =
                     to === null
@@ -166,14 +174,7 @@ export function SchemaParamRowView({
                     }`,
                   );
                 }}
-              >
-                {ctx.form.groups.map((g) => (
-                  <option key={g.key} value={g.key}>
-                    {g.title || g.key}
-                  </option>
-                ))}
-                <option value="">{UNGROUPED_TITLE}</option>
-              </select>
+              />
             )}
           </span>
         ) : null}
