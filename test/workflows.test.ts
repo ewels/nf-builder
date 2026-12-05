@@ -63,6 +63,8 @@ describe("CI workflows", () => {
       "oracle",
       "corpus-parse",
       "bench",
+      "registry-budget",
+      "budget-report",
       "catalogue",
       "docs-workflow",
       "docs-workflow-artifact",
@@ -74,7 +76,7 @@ describe("CI workflows", () => {
     }
     const jobs = ci.split(/^jobs:/m)[1] ?? "";
     const blocks = jobs.split(/^ {2}(?=[\w-]+:\s*$)/m).slice(1);
-    expect(blocks.length).toBe(16);
+    expect(blocks.length).toBe(18);
     for (const block of blocks) expect(block).toContain("timeout-minutes:");
     for (const command of [
       "pnpm check",
@@ -287,12 +289,72 @@ describe("CI workflows", () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order[0]).toBeGreaterThanOrEqual(0);
     expect(job).toContain("runs-on: ubuntu-24.04");
-    expect(job).toContain("timeout-minutes: 20");
+    expect(job).toContain("timeout-minutes: 30");
+    expect(job).toContain(
+      "name: Performance budgets (QA-02 to QA-05; QA-03 gated)",
+    );
     expect(job).toContain("name: engine-bench");
     expect(job).toContain("path: .cache/reports/bench.*");
+    expect(job).toContain("name: budget-bench");
+    expect(job).toContain("path: .cache/reports/budget-*.json");
     expect(job).toMatch(/if: always\(\)/);
-    // reported, not gated: nothing in the job reads a budget verdict
+    // the gate is the budget-report job's, which reads the uploaded rows; the bench job itself only fails on a failed measurement
     expect(job).not.toMatch(/check:budget|exit 1/);
+  });
+
+  it("F-702 ADR-0104: budget uploads budget-QA-01.json even when over", () => {
+    const job = jobOf("budget");
+    expect(job).toContain("name: budget-QA-01");
+    expect(job).toContain("path: .cache/reports/budget-QA-01.json");
+    expect(job.indexOf("run: pnpm check:budget")).toBeLessThan(
+      job.indexOf("name: budget-QA-01"),
+    );
+    expect(job).toMatch(
+      /if: always\(\)\n\s+uses: actions\/upload-artifact@[0-9a-f]{40}/,
+    );
+  });
+
+  it("F-702 QA-06: registry-budget checks out registry-snapshot with persist-credentials: false and runs check:registry", () => {
+    const job = jobOf("registry-budget");
+    const at = stepIndex(job);
+    const order = [
+      at("uses: ./.github/actions/setup"),
+      at("git ls-remote --exit-code --heads"),
+      at("ref: registry-snapshot"),
+      at(
+        "run: pnpm check:registry .cache/registry-snapshot --measurement .cache/reports/budget-QA-06.json",
+      ),
+      at("name: budget-QA-06"),
+    ];
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    // a missing branch fails with a message that says so
+    expect(job).toContain("There is no registry-snapshot branch");
+    // read-only: every checkout drops the token, and nothing in the job can write
+    const checkouts =
+      job.match(
+        /uses: actions\/checkout@[0-9a-f]{40}[^\n]*\n(?: {8,}[^\n]*\n)*/g,
+      ) ?? [];
+    expect(checkouts).toHaveLength(2);
+    for (const checkout of checkouts)
+      expect(checkout).toContain("persist-credentials: false");
+    expect(job).not.toMatch(/contents: write|git push/);
+  });
+
+  it("F-702 ADR-0104: budget-report needs budget, bench and registry-budget, runs always, and runs budget:report", () => {
+    const job = jobOf("budget-report");
+    expect(job).toContain("needs: [budget, bench, registry-budget]");
+    expect(job).toMatch(/^ {4}if: always\(\)$/m);
+    const at = stepIndex(job);
+    const order = [
+      at(/uses: actions\/download-artifact@[0-9a-f]{40}/),
+      at("run: pnpm budget:report .cache/reports"),
+    ];
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(job).toContain("pattern: budget-*");
+    expect(job).toContain("merge-multiple: true");
+    // the verdict is budget:report's exit status; nothing masks it
+    expect(job).not.toMatch(/continue-on-error|\|\| true/);
+    expect(job).toContain("timeout-minutes:");
   });
 
   it("F-006 ADR-0005: the catalogue job sets up Java, caches the language server jar and fails on a catalogue diff", () => {
