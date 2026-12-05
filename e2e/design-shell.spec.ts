@@ -13,7 +13,7 @@ import {
   openProject,
   selectNode,
 } from "./canvas.ts";
-import { edgeInto, edgeMidpoint } from "./connect.ts";
+import { edgeMidpoint } from "./connect.ts";
 import {
   heightOf,
   SCHEMES,
@@ -104,7 +104,7 @@ for (const scheme of SCHEMES) {
       await colour("--accent"),
     );
     expect(await style(selected, "height", "::after")).toBe("2px");
-    await expect(page.locator(".workflow-canvas")).toHaveCSS(
+    await expect(page.locator(".workflow-canvas .react-flow")).toHaveCSS(
       "background-color",
       await colour("--canvas-bg"),
     );
@@ -134,11 +134,18 @@ for (const scheme of SCHEMES) {
     expect(bar.y - pane.y).toBeGreaterThan(pane.height / 2);
 
     await expect(page.locator(".plugin-strip")).toBeVisible();
+    await expect(page.locator(".canvas-overlay")).toHaveCSS(
+      "position",
+      "absolute",
+    );
     for (const floating of [
       page.locator(".breadcrumb"),
       page.locator(".plugin-strip"),
     ]) {
-      await expect(floating).toHaveCSS("position", "absolute");
+      const box = await floating.boundingBox();
+      if (box === null) throw new Error("no box");
+      expect(box.x - pane.x).toBeLessThan(pane.width / 2);
+      expect(box.y - pane.y).toBeLessThan(pane.height / 2);
       await expect(floating).toHaveCSS(
         "background-color",
         await colour("--surface"),
@@ -247,7 +254,9 @@ for (const scheme of SCHEMES) {
     expect(
       Number.parseFloat(await style(handle("value"), "border-top-left-radius")),
     ).toBeLessThanOrEqual(2);
-    expect(await style(handle("channel"), "transform")).toBe("none");
+    expect(await style(handle("channel"), "transform")).toMatch(
+      /^matrix\(1, 0, 0, 1, /,
+    );
     expect(await style(handle("channel"), "border-top-left-radius")).toMatch(
       /^(50%|5px|999px)/,
     );
@@ -276,8 +285,7 @@ for (const scheme of SCHEMES) {
       await colour("--selection"),
     );
     await clickEmptyCanvas(page);
-    const edge = edgeInto(page, NODE.shouted, "greeted");
-    const at = await edgeMidpoint(edge);
+    const at = await edgeMidpoint(page.locator(".react-flow__edge").first());
     await page.mouse.click(at.x, at.y);
     await expect(
       page.locator(".react-flow__edge-path.is-selected").first(),

@@ -39,7 +39,7 @@ export function DetailsHeaderView({
       {title}
       <button
         type="button"
-        className="details-action"
+        className="btn btn-ghost btn-sm details-action"
         data-action="edit"
         disabled={!canEdit}
         title={
@@ -53,7 +53,7 @@ export function DetailsHeaderView({
       </button>
       <button
         type="button"
-        className="details-action"
+        className="btn btn-ghost btn-sm details-action"
         data-action="code"
         disabled={!canCode}
         title={

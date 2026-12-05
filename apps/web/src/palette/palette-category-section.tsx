@@ -25,6 +25,9 @@ export function PaletteCategorySection({
 }): JSX.Element {
   const id = `palette-category-${category.id}`;
   const open = searching || expanded;
+  const count =
+    category.items.length +
+    category.groups.reduce((n, g) => n + g.items.length, 0);
   return (
     <div className="palette-category">
       <h3 className="palette-category-heading">
@@ -41,6 +44,9 @@ export function PaletteCategorySection({
         >
           <ChevronIcon direction={open ? "down" : "right"} />
           {category.label}
+          <span className="palette-count" aria-hidden="true">
+            {count}
+          </span>
         </button>
       </h3>
       <div id={id} hidden={!open}>
