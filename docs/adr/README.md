@@ -106,3 +106,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0100](0100-shared-controls.md) | Keep tab semantics for the sidebar switch and scope the shared controls | Accepted (agent) |
 | [0101](0101-canvas-anatomy.md) | Colour nodes by kind in a header strip and shape handles by channel kind | Accepted (agent) |
 | [0102](0102-forms-dialogs-overlays.md) | Restyle forms, dialogs and overlays with classes, not new components | Accepted (agent) |
+| [0103](0103-redesign-follow-up.md) | Build the screens to the artboards: popup and dialog parts, node size, attribution and read-only Export | Accepted (agent) |
