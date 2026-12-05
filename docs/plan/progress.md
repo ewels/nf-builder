@@ -1223,3 +1223,6 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - State: all three steps pass. `pnpm check`; `pnpm build` with `BASE_PATH=/nf-builder/`, `pnpm check:budget` 166.0 kB, `pnpm check:hosts`; `pnpm test:e2e -- --grep F-709` (24 passed) and each task's greps. Visual baselines come from CI.
 - Review fixes: the fit's side padding was 0.1 px (a bare number is pixels in React Flow's per-side form), which broke F-208 UX-27 in Split; now 10%. Canvas notices sit below the breadcrumb; base-layer states under `:where()`; toast action in the accent colour; port form primary last; disabled popup Add looks disabled.
 - Blockers: none.
+
+## 2026-12-05 · F-702 performance budgets in CI · Claude (autonomous)
+- Decisions: [ADR 0104](../adr/0104-performance-budget-gates.md): QA-01 keeps worker chunks outside the gated total and reports them as a separate row; QA-06 is checked in `CI` on the published `registry-snapshot` branch; QA-02 (4x throttled TTI after `canvasReady`) and QA-05 (300-node pan and zoom, frames over 32 ms from a CDP trace) reported; QA-03 gated on the median of three cold opens, warning above 24 s; the extra bench rows in F-702's notes not built; workflow edits (`bench` renamed, `registry-budget`, `budget-report`) recorded.
