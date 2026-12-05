@@ -518,7 +518,7 @@ describe("F-601 config editor editing", () => {
     });
     expect(out).toContain('data-option="enabled"');
     expect(out).toContain('aria-label="Discard docker.enabled"');
-    expect(out).toContain("<select");
+    expect(out).toContain('role="combobox"');
   });
 
   it("F-601 FI-02 QA-12: an applied edit and a refusal show in a status line", () => {

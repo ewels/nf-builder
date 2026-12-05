@@ -3,6 +3,7 @@
 // no engine knowledge (AR-31).
 import type { QualifiedItem } from "@nf-builder/engine";
 import type { JSX } from "react";
+import { Select } from "../ui/select";
 import { type FormFields, replaceAt, withoutAt } from "./form-fields";
 
 /** The qualifiers to offer when the pack gave none. */
@@ -52,17 +53,12 @@ function QualifierSelect({
       <span className="popup-field-label" aria-hidden="true">
         {label}
       </span>
-      <select
+      <Select
         {...f.props}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {list.map((q) => (
-          <option key={q} value={q}>
-            {q}
-          </option>
-        ))}
-      </select>
+        options={list.map((q) => ({ value: q, label: q }))}
+        onChange={onChange}
+      />
       {f.message}
     </span>
   );

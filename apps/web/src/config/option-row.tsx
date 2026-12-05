@@ -168,6 +168,7 @@ export function OptionRowView({
           kind={row.valueKind}
           value={row.value}
           id={id}
+          labelId={`${id}-label`}
           describedBy={`${id}-note`}
           disabled={!ok}
           onCommit={(v) =>
@@ -182,6 +183,7 @@ export function OptionRowView({
           kind={row.valueKind}
           value={null}
           id={id}
+          labelId={`${id}-label`}
           describedBy={`${id}-note`}
           onCommit={async (v) => {
             await edit.onSet(context, row.option, v);
@@ -251,6 +253,7 @@ export function PendingRowView({
         kind={row.valueKind}
         value={null}
         id={id}
+        labelId={`${id}-label`}
         disabled={!canEdit(handlers)}
         onCommit={(v) =>
           edit?.onSet(row.context, row.option, v) ?? Promise.resolve()

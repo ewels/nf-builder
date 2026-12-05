@@ -28,6 +28,7 @@ import {
   projectFile,
   selectorCard,
 } from "./config.ts";
+import { expectSelected } from "./controls.ts";
 import { readProject } from "./engine.ts";
 import { historyStatus } from "./history.ts";
 import { editorSelection, engineDiagnostics } from "./problems.ts";
@@ -369,8 +370,11 @@ test("F-601 UX-70 QA-11: the form, the Add scope dialog and the option fields wo
   await addOption(page, configCard(page, "docker"), "docker", "enabled");
   const enabled = optionField(configCard(page, "docker"), "enabled");
   await enabled.focus();
+  // the custom select opens on ArrowDown, then ArrowDown moves to "true" and Enter chooses it
   await page.keyboard.press("ArrowDown");
-  await expect(enabled).toHaveValue("true");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expectSelected(enabled, "true");
 });
 
 test(

@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady, layoutSettled } from "./canvas.ts";
 import { configCard, configReady } from "./config.ts";
+import { chooseOption } from "./controls.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
 import { historyStatus } from "./history.ts";
@@ -171,11 +172,11 @@ test("F-505 FI-01: in the nextflow.config form, Add scope lists validation and s
   await options.getByRole("button", { name: /^monochromeLogs\b/ }).click();
   await options.waitFor({ state: "hidden" });
   const field = card.locator(
-    '[data-option="monochromeLogs"] :is(input, select)',
+    '[data-option="monochromeLogs"] :is(input, [role="combobox"])',
   );
   await field.first().focus();
   await expect(page.locator(".config-details")).toContainText("monochromeLogs");
-  await field.first().selectOption("true");
+  await chooseOption(field.first(), "true");
   await expect
     .poll(() => readFile(page, "nextflow.config"))
     .toContain("monochromeLogs = true");

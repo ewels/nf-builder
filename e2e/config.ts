@@ -44,7 +44,7 @@ export const configCard = (page: Page, scope: string): Locator =>
 /** The value field of an option row directly in `card`, not in a selector or profile nested in it. */
 export const optionField = (card: Locator, label: string): Locator =>
   card.locator(
-    `:scope > .config-card-body > .config-rows [data-option="${label}"] :is(input, select, textarea)`,
+    `:scope > .config-card-body > .config-rows [data-option="${label}"] :is(input, [role="combobox"], textarea)`,
   );
 
 /** The selector card written `written` (`withLabel: big_mem`). */

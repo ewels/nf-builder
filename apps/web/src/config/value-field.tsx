@@ -7,6 +7,7 @@ import {
   valueText,
 } from "@nf-builder/engine";
 import { type JSX, useEffect, useId, useState } from "react";
+import { Select } from "../ui/select";
 
 export type Decision =
   | { readonly action: "none" }
@@ -43,6 +44,8 @@ interface FieldProps {
   readonly kind: ConfigValueKind;
   readonly value: ConfigValue | null;
   readonly id: string;
+  /** The id of the row label; a Select is named by it. Defaults to `${id}-label`. */
+  readonly labelId?: string;
   readonly describedBy?: string;
   readonly disabled?: boolean;
   readonly onCommit: (value: ConfigValue) => Promise<unknown>;
@@ -133,9 +136,16 @@ function TextField({
   );
 }
 
+const BOOLEAN_OPTIONS = [
+  { value: "", label: "Not set" },
+  { value: "true", label: "true" },
+  { value: "false", label: "false" },
+] as const;
+
 function BooleanField({
   value,
   id,
+  labelId,
   describedBy,
   disabled,
   onCommit,
@@ -143,22 +153,20 @@ function BooleanField({
 }: FieldProps): JSX.Element {
   const current = value?.kind === "boolean" ? String(value.value) : "";
   return (
-    <select
+    <Select
       id={id}
-      className="config-row-value"
+      className="config-row-select"
+      mono
+      aria-labelledby={labelId ?? `${id}-label`}
       value={current}
+      options={BOOLEAN_OPTIONS}
       disabled={disabled}
       aria-describedby={describedBy}
-      onChange={(event) => {
-        const next = event.target.value;
+      onChange={(next) => {
         if (next === "") void onClear();
         else void onCommit({ kind: "boolean", value: next === "true" });
       }}
-    >
-      <option value="">Not set</option>
-      <option value="true">true</option>
-      <option value="false">false</option>
-    </select>
+    />
   );
 }
 
