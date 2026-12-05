@@ -1282,6 +1282,23 @@
       "notes": "Deferred past v0.1 by the maintainer on 2026-11-22 (ADR 0030); milestone M8 holds deferred features. From F-401: add the token field, an `Authorization` header (which preflights; S4 saw 204 with `*`) and the blobs API to `createGithubClient` in `@nf-builder/sources/github` (ADR 0057)."
     },
     {
+      "id": "F-718",
+      "milestone": "M8",
+      "description": "The add popup: a 340 px type-ahead card at the drop point when a port is dropped on empty canvas (Popup artboard, component spec).",
+      "spec": [
+        "UX-40",
+        "ADR-0103"
+      ],
+      "depends_on": [
+        "F-711"
+      ],
+      "steps": [
+        "Dropping a port on empty canvas opens the add popup at the drop point; choosing an item adds it connected to the port as one undo step; it matches the Popup artboard's add card in light and dark"
+      ],
+      "passes": false,
+      "notes": "Deferred past v0.1 (ADR 0030, ADR 0103): new behaviour, not a layout fix."
+    },
+    {
       "id": "F-403",
       "milestone": "M4",
       "description": "Zip import in a worker with top-level folder stripping and size limits.",
@@ -1726,6 +1743,229 @@
       "notes": "Screens: Welcome, New project, Popup, Code views, Schema, meta.yml, Dialogs, States on the design canvas (`docs/design/README.md`). From F-706: remove the `--color-header*` aliases with the other `--color-*` ones. From F-707: the Combobox's only consumer is the directive picker; palette and registry search stay a filter (UX-11, UX-14, UX-15), Add scope and Add option keep buttons (descriptions hold links), and the design's add popup is not in the app. From F-706 review: links without a colour (for example About nf-docs in the New project dialog) use the browser's dark link colour in dark; give them `--accent`. Monaco details from the design (JetBrains Mono 12.5/20, hover and suggest widgets with `--shadow-3` and `--radius-2`) are not applied yet. From F-708 (ADR 0101): out of scope there and not required here unless a step needs it: problems severity filter, filter field, resizable panel and grid role; details More menu; status-bar settings; tab unsaved dot and separate close button; node error badge; drop-target outline; inline port types; shortcut hints in canvas tooltips. Still unstyled after F-708: plain buttons outside the shell and details pane, such as the welcome and dialog buttons (browser defaults, light in dark); the details Edit and Code buttons could become IconButtons. The React Flow attribution sits close to the canvas toolbar at narrow widths. From F-708 review: after Fit view the floating breadcrumb and plugin strip (about 80 px) can cover top-left nodes; consider top padding in the fit. Canvas notices can overlap the breadcrumb on narrow panes. `--edge-unknown` in dark is faint (about 2.3:1 on the canvas; within QA-10's canvas exemption). Done (ADR 0102): `--color-*` aliases removed; every button carries a class and every dialog the `dialog` frame (unit guards); base, button, dialog and state stylesheets; overlays on layer tokens with the toast above an open dialog; editors at 12.5/20 px with token suggest and hover widgets; shared fit padding clears the canvas overlays; design behaviour the app lacks listed in ADR 0102. Left for later: \"Nothing selected\" in the details pane stays plain text (its markup is asserted); the suggest widget has no e2e check (no completion provider); banner tints are not asserted (they show only in locked states)."
     },
     {
+      "id": "F-710",
+      "milestone": "M7",
+      "description": "Fix the bugs the design audit found (docs/design/audit.md, Bugs): the directive picker overflowing the edit popup, dialogs and the popup scrolling their footer out of view, record outputs in single-line fields, the graph not refitted after Split, unstyled buttons, ragged schema rows, meta.yml tool fields, and the Files tree highlight.",
+      "spec": [
+        "UX-27",
+        "UX-40",
+        "UX-41",
+        "UX-60",
+        "ADR-0102",
+        "ADR-0103"
+      ],
+      "depends_on": [
+        "F-709"
+      ],
+      "steps": [
+        "The directive picker and the Directives section stay inside the edit popup at 1440×900 and 1024×768, in light and dark",
+        "Every dialog, the edit popup included, keeps its head and footer in view while its body scrolls, at 1440×900 and 1024×700; Cancel and the primary are visible in the New project template and import routes",
+        "A record output (Samplesheet to MultiQC, FASTQC) shows read-only like a record input, with no empty name and type fields and no single-line field holding newlines",
+        "After Graph, Split, Graph the graph is refitted to the full pane: no node is cut off",
+        "\"Open nextflow.config\", \"Add take\", \"Add emit\" and the schema \"Remove <name>\" use the shared button classes in light and dark, also before the config chunk loads",
+        "Schema parameter rows keep their move arrows and group select on one line at 1440 px; meta.yml tool fields show each label beside its field in a grid with values not cut off",
+        "The Files tree highlights the active tab's file"
+      ],
+      "passes": false,
+      "notes": "Bugs 1 to 8 of the audit. The dialog frame fix (fixed head and footer, scrolling body) is the shared one in ui/dialog.css that F-711 and F-712 build on."
+    },
+    {
+      "id": "F-711",
+      "milestone": "M7",
+      "description": "Edit popup to the Popup artboard: pinned head, tabs and footer with a scrolling body; form rows; section heads with Add buttons; compact declaration, output and directive rows; reordering by drag and Alt+arrow; the legacy form in the same pattern.",
+      "spec": [
+        "UX-40",
+        "UX-41",
+        "UX-43",
+        "UX-46",
+        "QA-10",
+        "QA-11",
+        "ADR-0102",
+        "ADR-0103"
+      ],
+      "depends_on": [
+        "F-710"
+      ],
+      "steps": [
+        "The edit popup on a typed process matches the Popup artboard in light and dark: a head with the kind tile, the name in mono, the file path and kind (\"modules/local/…/main.nf · typed process\") and an × close; Configure, Code and Docs tabs; head, tabs and footer pinned while the body scrolls; the footer hint \"Changes apply as one undo step\" beside Cancel and Apply",
+        "Name and Description, and every section the app adds (Stage, Topics, Script), use form rows (132 px label, control, trailing action) in unbordered sections with an h3 head; each section's \"Add …\" is a ghost accent button with a + icon at the right of the head",
+        "Inputs show one header row (Name, Type), then per row a grip, name, type and an × icon button named \"Remove <name>\", with the description on its own row under name and type; no per-row field labels or text Move and Remove buttons",
+        "Outputs show grip, name, the value-mode control and the value on one line; value modes read String, File, Files, Expr for outputs and String, Expr for directives",
+        "Directives show one form row each: the name as a mono label, a control suited to the directive (a select for `label`, a value-mode field for `container` and `tag`), an inline error under it and an × remove; the picker opens from \"Add directive\" in the section head and stays inside the popup",
+        "Rows reorder by dragging the grip and with Alt+Up and Alt+Down from a focused row, as one undo step each, announced in a live region",
+        "The legacy process form uses the same rows, icon buttons and section heads; the Docs tab edits the process description and the input and output descriptions",
+        "@visual baselines for the typed popup, the popup scrolled to Directives, the picker open and the legacy popup, light and dark, are compared side by side with the Popup artboard PNGs before merge"
+      ],
+      "passes": false,
+      "notes": "Audit: Edit and add popup. ADR 0103 supersedes ADR 0102's popup line (badge, path, close, Docs tab, footer hint). The add popup at the drop point is F-718."
+    },
+    {
+      "id": "F-712",
+      "milestone": "M7",
+      "description": "Dialog frame, dialog bodies and the New project dialog to the NewProject and Dialogs artboards.",
+      "spec": [
+        "UX-60",
+        "UX-61",
+        "IO-10",
+        "IO-11",
+        "FI-21",
+        "QA-10",
+        "ADR-0102",
+        "ADR-0103"
+      ],
+      "depends_on": [
+        "F-710"
+      ],
+      "steps": [
+        "Every dialog has a head with its title and an × close, a scrolling body and a footer with an optional hint at the left and the actions at the right, as in the Dialogs artboard, in light and dark",
+        "New project matches the NewProject artboard in light and dark: a two-pane dialog with a \"How to start\" list (Start blank, From a template, Import, Restore backup) and the chosen route on the right; template cards with title, description and mono metadata, the chosen one in the accent tint; form rows for Name (hint \"Used for the folder and the exported zip\"), Nextflow version and Options; the primary reads \"Create project\"; no project list in the dialog; footer hint \"Stored in this browser only\"",
+        "Import step 1 shows a GitHub / Zip file segmented control with the placeholders \"owner/name or URL\" and \"Default branch\"; the review shows file and skipped counts as badges and skipped files grouped by reason with mono paths, with Back and Create",
+        "Regenerate metro map and Update meta.yml show a unified diff with the file path above it, line numbers, a + and − column and tinted rows",
+        "Add docs publishing lists files with a + or ✓ icon and a status (New, Kept as it is), an info note about turning on Pages, and a primary that says what it does (\"Add 3 files\"); Add metro map has a short description, a Title field, \"Show it in the README\", the primary \"Add metro map\" and an inline error when the file exists",
+        "Delete project asks \"Delete <name>?\", its primary reads \"Delete project\", and the danger button stays disabled until the project name is typed",
+        "@visual baselines for each dialog in light and dark are compared side by side with the NewProject and Dialogs artboard PNGs before merge"
+      ],
+      "passes": false,
+      "notes": "Audit: New project, Dialogs. ADR 0103 supersedes ADR 0102's dialog close-button and footer-hint lines. The \"Projects in this browser\" list moves to the welcome page (F-714)."
+    },
+    {
+      "id": "F-713",
+      "milestone": "M7",
+      "description": "Builder shell, canvas and details pane to the Builder and BuilderDark artboards, with the node anatomy and fit zoom decided in ADR 0103.",
+      "spec": [
+        "UX-01",
+        "UX-02",
+        "UX-11",
+        "UX-20",
+        "UX-21",
+        "UX-22",
+        "UX-30",
+        "QA-10",
+        "QA-12",
+        "ADR-0101",
+        "ADR-0103"
+      ],
+      "depends_on": [
+        "F-710"
+      ],
+      "steps": [
+        "The builder with a process selected matches the Builder artboard in light and the BuilderDark artboard in dark",
+        "Header: New project… and Import as ghost buttons, a primary \"Export .zip\" with a download icon, \"✓ Saved in this browser\" with Undo and Redo icon buttons beside it, \"Nextflow\" before the version, a plain project switcher with a chevron, dividers between groups, a theme icon button with a menu for Light, Dark and System, and the storage-persistence message as a banner instead of header text",
+        "Palette: search with a search icon, the `/` key hint and the placeholder \"Search components\"; letter badges (P, W, A, p, o) in the kind tints; Processes, Workflows and Params & outputs open by default; the registry block reads \"Registry\" and \"Type to search modules and plugins. Snapshot from <date>.\"; the Components and Files switch spans the column",
+        "Canvas: a + button in the tab strip; the breadcrumb shows \"<file> / <workflow>\" with the plugin strip beside it; the view-mode control floats at the canvas's top right; node badges sit inside the strip; nodes use the anatomy in ADR 0103 and both templates open with readable labels; the minimap is smaller with kind-tinted nodes and the selection in the selection colour; the React Flow attribution as ADR 0103 decides; context menu items have icons, separators, keys and Delete in the danger colour",
+        "Details pane: kind tile, name and subtitle (\"Typed process · local module\"); a definition list for File, Label, Container and Tag; input and output cards with the link right-aligned on the name line and the description under it; a status note (\"✓ Valid for Nextflow 26.10\" or the problem count); the status bar shows the `nextflow.enable.types = true` hint when types are on",
+        "@visual baselines for the builder with a process selected, light and dark, and for both templates' initial fit are compared side by side with the Builder and BuilderDark PNGs before merge"
+      ],
+      "passes": false,
+      "notes": "Audit: Builder. ADR 0103 decides the node anatomy and fit zoom (revisits ADR 0101 Metrics) and the attribution. The grouped type-ahead palette search from the component spec is not adopted: the palette stays a filter (UX-11, UX-14, UX-15; ADR 0103)."
+    },
+    {
+      "id": "F-714",
+      "milestone": "M7",
+      "description": "Welcome page with the project list, and the empty, loading and error states, to the Welcome and States artboards.",
+      "spec": [
+        "UX-01",
+        "UX-03",
+        "UX-60",
+        "IO-01",
+        "IO-03",
+        "IO-04",
+        "QA-10",
+        "ADR-0103"
+      ],
+      "depends_on": [
+        "F-712"
+      ],
+      "steps": [
+        "The welcome matches the Welcome artboard in light and dark: a page of its own between a slim header (mark, \"No project open\", New project…, Import, theme) and the status bar; the large mark, \"Welcome to nf-builder\" and three cards (Start blank, From a template, Import, each with icon, title and one line); the line \"Your projects never leave this browser unless you export them. Clearing site data deletes them.\"",
+        "A \"Projects in this browser\" card lists each project with name, last opened, file count and Open, with \"Back up all projects\" and \"Restore backup\"; the welcome is reachable with projects present (closing the last tab or from the project switcher)",
+        "With no project the status bar shows \"Nextflow 26.10\" and the storage used",
+        "States match the States artboard in light and dark: the empty workflow (\"This workflow is empty\", the hint and \"Search components\"), nothing selected (icon tile and hint), registry with no query (counts of modules and plugins), no results (search tile, title and hint), booting (spinner), and the GitHub import error as a danger alert with \"Change repository\" and \"Open on GitHub\"",
+        "@visual baselines for the welcome and each state, light and dark, are compared side by side with the Welcome and States PNGs before merge"
+      ],
+      "passes": false,
+      "notes": "Audit: Welcome, Empty, loading and error states. Skeleton bars and new Retry and Reload actions stay out (ADR 0102)."
+    },
+    {
+      "id": "F-715",
+      "milestone": "M7",
+      "description": "Schema builder to the Schema artboard, and the config form on the same form rows and icon buttons.",
+      "spec": [
+        "FI-01",
+        "FI-10",
+        "FI-13",
+        "LA-53",
+        "QA-10",
+        "ADR-0102",
+        "ADR-0103"
+      ],
+      "depends_on": [
+        "F-711"
+      ],
+      "steps": [
+        "The schema builder matches the Schema artboard in light and dark: a header strip with the file path and a \"Valid 2020-12\" badge; a Parameters / Samplesheet rows segmented control; group cards showing title and description as text with a grip, an edit button and a More button; parameter rows in fixed columns (grip, chevron, mono name with a red * when required, type badge, description, default, More); \"+ Add parameter\" per group and Add group in the toolbar",
+        "An expanded parameter uses form rows: Type as a select, Description, Pattern with its hint, Schema, and Required and Hidden on one Flags row",
+        "Samplesheet rows show as a table (Column, Type, Format, Meta, Required) with \"+ Add column\"",
+        "The details pane for the schema file shows the file, \"Pipeline parameter schema\", and the Groups, Parameters and Used by counts",
+        "The config form uses form rows, ghost \"Add scope\" and \"Add option\" buttons in section heads and × icon buttons for Remove",
+        "@visual baselines for the schema builder (parameters, an expanded row, samplesheet rows) and the config form, light and dark, are compared side by side with the Schema PNGs before merge"
+      ],
+      "passes": false,
+      "notes": "Audit: Schema builder; Component spec (config form). The filter field and More-menu items beyond Remove can stay out per ADR 0102 if ADR 0103 says so."
+    },
+    {
+      "id": "F-716",
+      "milestone": "M7",
+      "description": "meta.yml form, Files view and metro map to the MetaYml and FilesMetro artboards.",
+      "spec": [
+        "FI-20",
+        "FI-21",
+        "FI-50",
+        "FI-54",
+        "FI-55",
+        "UX-16",
+        "QA-10",
+        "ADR-0097",
+        "ADR-0103"
+      ],
+      "depends_on": [
+        "F-711"
+      ],
+      "steps": [
+        "The meta.yml form matches the MetaYml artboard in light and dark: a Module card and a Tools card with form rows and \"Not set\" placeholders, \"+ Add tool\" in the Tools head and a danger \"Remove tool\"; keywords, authors and maintainers as chip inputs (Enter or comma adds, Backspace removes the last); the update banner (\"Inputs and outputs differ from the process…\", Review update) only when they differ",
+        "The details pane for meta.yml shows \"Module spec (YAML)\" and its problem note",
+        "Files matches the FilesMetro artboard in light and dark: a full-width Configuration button with a gear and icon buttons for new file and new folder; mono tree rows with folder icons at 26 px; drop text only while files are dragged over",
+        "`assets/metro_map.mmd` opens in a metro map view with Preview, Split and Code, the out-of-date banner with \"Regenerate…\", the legend, and a zoom and download toolbar; its details pane shows \"Metro map (nf-metro)\", where the map comes from, \"Regenerate…\" and \"About nf-metro\"; while rendering it shows a spinner and \"Drawing the metro map…\" instead of the raw text; the map in the workflow details pane is not cut off",
+        "@visual baselines for the meta.yml form, the Files view and the metro map view, light and dark, are compared side by side with the MetaYml and FilesMetro PNGs before merge"
+      ],
+      "passes": false,
+      "notes": "Audit: meta.yml form, Files and metro map. ADR 0103 supersedes ADR 0102's chip-input line."
+    },
+    {
+      "id": "F-717",
+      "milestone": "M7",
+      "description": "Problems panel, code status line and read-only view to the Problems, CodeViews and ReadOnly artboards.",
+      "spec": [
+        "UX-03",
+        "UX-04",
+        "UX-27",
+        "QA-10",
+        "ADR-0101",
+        "ADR-0103"
+      ],
+      "depends_on": [
+        "F-713"
+      ],
+      "steps": [
+        "The problems panel matches the Problems artboard in light and dark: rows in fixed columns (severity icon and word, a one-line message with an ellipsis and a tooltip, the quick fix as a small secondary button, line:col, rule); collapsible file groups; an × close icon button; the circled and triangled ! severity icons; a severity filter and a filter field",
+        "The code view shows a status line (\"Ln 9, Col 5\", the language, the format note) and no file-name strip; the split canvas shows the hint \"Selecting a node highlights its lines\"",
+        "Read-only matches the ReadOnly artboard: the note reads \"Editing needs a window at least 1024 px wide. You can look around, select nodes and export.\", Export is offered as ADR 0103 decides, and the canvas toolbar keeps only Fit view",
+        "@visual baselines for the problems panel, the code and split views and the read-only view, light and dark, are compared side by side with the Problems, CodeViews and ReadOnly PNGs before merge"
+      ],
+      "passes": false,
+      "notes": "Audit: Problems panel, Code, Split and Preview, Read-only. ADR 0103 decides read-only Export (spec UX-04)."
+    },
+    {
       "id": "F-701",
       "milestone": "M7",
       "description": "Keyboard coverage and accessibility: all UX-70 shortcuts, keyboard port connection, axe clean.",
@@ -1797,7 +2037,15 @@
       "depends_on": [
         "F-701",
         "F-702",
-        "F-703"
+        "F-703",
+        "F-710",
+        "F-711",
+        "F-712",
+        "F-713",
+        "F-714",
+        "F-715",
+        "F-716",
+        "F-717"
       ],
       "steps": [
         "Tag v0.1.0; https://ewels.github.io/nf-builder/ (or the custom domain that replaces it, ADR 0040) serves the release build; README explains what the app does and where projects are stored"
