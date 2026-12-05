@@ -189,7 +189,7 @@ export function WorkflowSummaryView({
         <section className="details-section">
           <button
             type="button"
-            className="details-action"
+            className="btn btn-secondary btn-sm details-action"
             data-action="edit-workflow"
             onClick={onEditWorkflow}
           >
@@ -199,7 +199,11 @@ export function WorkflowSummaryView({
       )}
       {pasteNodes === null || onPaste === undefined ? null : (
         <section className="details-section">
-          <button type="button" className="details-action" onClick={onPaste}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm details-action"
+            onClick={onPaste}
+          >
             {`Paste ${pasteNodes} node${pasteNodes === 1 ? "" : "s"}`}
           </button>
         </section>

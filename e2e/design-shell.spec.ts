@@ -157,6 +157,11 @@ for (const scheme of SCHEMES) {
 
     await selectNode(page, NODE.greeted);
     expect(await heightOf(details.locator(".column-header"))).toBe(34);
+    for (const action of await details.locator(".details-actions button").all())
+      await expect(action).toHaveCSS(
+        "background-color",
+        await colour("--surface"),
+      );
 
     await page.evaluate(() =>
       (
@@ -250,10 +255,15 @@ for (const scheme of SCHEMES) {
 
     const handle = (cls: string) =>
       page.locator(`.react-flow__handle.is-${cls}`).first();
-    expect(await style(handle("value"), "transform")).not.toBe("none");
-    expect(
-      Number.parseFloat(await style(handle("value"), "border-top-left-radius")),
-    ).toBeLessThanOrEqual(2);
+    for (const shape of ["value", "plain"]) {
+      expect(await style(handle(shape), "transform"), shape).not.toMatch(
+        /^matrix\(1, 0, 0, 1,/,
+      );
+      expect(
+        Number.parseFloat(await style(handle(shape), "border-top-left-radius")),
+        shape,
+      ).toBeLessThanOrEqual(2);
+    }
     expect(await style(handle("channel"), "transform")).toMatch(
       /^matrix\(1, 0, 0, 1, /,
     );

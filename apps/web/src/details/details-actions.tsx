@@ -14,12 +14,20 @@ export function DetailsActions({
   return (
     <div className="details-actions">
       {onCopy === undefined ? null : (
-        <button type="button" className="details-action" onClick={onCopy}>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm details-action"
+          onClick={onCopy}
+        >
           Copy
         </button>
       )}
       {onDelete === undefined ? null : (
-        <button type="button" className="details-action" onClick={onDelete}>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm details-action"
+          onClick={onDelete}
+        >
           Delete
         </button>
       )}

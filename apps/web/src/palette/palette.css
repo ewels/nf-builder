@@ -94,13 +94,15 @@
   text-align: left;
 }
 
-.palette-category-button svg,
-.palette-count {
+.palette-category-button svg {
   color: var(--text-subtle);
 }
 
-.palette-count {
+/* the count is drawn, not text: it stays out of the heading's text and name */
+.palette-category-button::after {
+  content: attr(data-count) / "";
   margin-left: auto;
+  color: var(--text-subtle);
   font-size: var(--text-sm);
   font-weight: var(--weight-regular);
   font-variant-numeric: tabular-nums;

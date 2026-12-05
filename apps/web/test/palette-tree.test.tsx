@@ -67,7 +67,7 @@ describe("palette tree", () => {
   it("F-204 UX-12: each category is a heading whose button has aria-expanded and aria-controls naming its panel; collapsed panels are hidden", () => {
     const html = render(["processes"]);
     expect(html).toMatch(
-      /<h3[^>]*><button[^>]*aria-expanded="true"[^>]*aria-controls="palette-category-processes"[^>]*>[\s\S]*?Processes(?:<span[^>]*palette-count[^>]*>\d+<\/span>)?<\/button><\/h3>/,
+      /<h3[^>]*><button[^>]*aria-expanded="true"[^>]*aria-controls="palette-category-processes"[^>]*>[\s\S]*?Processes<\/button><\/h3>/,
     );
     expect(html).toMatch(
       /<button[^>]*aria-expanded="false"[^>]*aria-controls="palette-category-operators"/,
@@ -92,11 +92,11 @@ describe("palette tree", () => {
 
   it("F-708 UX-12: each category button ends in its item count, hidden from assistive technology", () => {
     const html = render(["processes"]);
-    expect(html).toContain(
-      'Processes<span class="palette-count" aria-hidden="true">2</span>',
+    expect(html).toMatch(
+      /palette-category-button[^>]*data-count="2"[^>]*>[\s\S]*?Processes<\/button>/,
     );
-    expect(html).toContain(
-      'Operators<span class="palette-count" aria-hidden="true">2</span>',
+    expect(html).toMatch(
+      /palette-category-button[^>]*data-count="2"[^>]*>[\s\S]*?Operators<\/button>/,
     );
   });
 

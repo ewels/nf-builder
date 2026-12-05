@@ -35,6 +35,7 @@ export function PaletteCategorySection({
           type="button"
           id={`${id}-button`}
           className="palette-category-button"
+          data-count={count}
           aria-expanded={open}
           aria-controls={id}
           aria-disabled={searching ? "true" : undefined}
@@ -44,9 +45,6 @@ export function PaletteCategorySection({
         >
           <ChevronIcon direction={open ? "down" : "right"} />
           {category.label}
-          <span className="palette-count" aria-hidden="true">
-            {count}
-          </span>
         </button>
       </h3>
       <div id={id} hidden={!open}>
