@@ -144,6 +144,34 @@ function setup(readOnly = false) {
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 describe("F-210 files store", () => {
+  it("F-710 step 8: the tree selection follows the active tab", async () => {
+    const t = setup();
+    t.files.getState().setVisible(true);
+    await t.show();
+    await tick();
+    await t.reply();
+    // the loaded list selects the active tab's file
+    expect(t.canvas.getState().activeTab).not.toBeNull();
+    expect(t.files.getState().selected).toBe("main.nf");
+    // another tab moves the selection
+    t.canvas.setState({
+      tabs: [
+        ...t.canvas.getState().tabs,
+        {
+          id: "file:README.md",
+          kind: "file",
+          path: "README.md",
+          workflow: null,
+          label: "README.md",
+          mode: "code",
+          readOnly: null,
+        },
+      ],
+      activeTab: "file:README.md",
+    } as never);
+    expect(t.files.getState().selected).toBe("README.md");
+  });
+
   it("F-210 UX-16: showing a project pulls once; a change while visible pulls again, coalesced to one queued pull; a change while hidden pulls when the panel is shown", async () => {
     const t = setup();
     t.files.getState().setVisible(true);
@@ -325,7 +353,7 @@ describe("F-210 files store", () => {
     expect(await t.files.getState().createFile("notes.txt", at)).toBe(message);
     expect(await t.files.getState().createFolder("data", at)).toBe(message);
     expect(t.calls).toEqual([]);
-    expect(t.files.getState().selected).toBeNull();
+    expect(t.files.getState().selected).toBe("main.nf"); // the active tab's file, as before the call
   });
 
   it('F-210 AR-23 UX-16: createFile and createFolder send createFile through canvas apply with the session, label a folder "Create folder <path>", and return a refusal message', async () => {
@@ -337,7 +365,7 @@ describe("F-210 files store", () => {
     // a refusal comes back as its message and changes nothing
     const at = { folder: "modules", session: t.canvas.getState().session };
     expect(await t.files.getState().createFile("notes.txt", at)).toBe("No.");
-    expect(t.files.getState().selected).toBeNull();
+    expect(t.files.getState().selected).toBe("main.nf"); // unchanged by the refusal
     t.setOutcome(() => ({
       ok: true,
       revision: 2,

@@ -295,11 +295,14 @@ test("F-210 UX-70 QA-10: the tree works by keyboard (arrows, Right and Left, Hom
     "modules",
     "pipelines",
   ]);
-  await expect(treeRow(page, "legacy.nf")).toBeFocused();
-  await expect(treeRow(page, "legacy.nf")).toHaveAttribute(
+  // Tab lands on the selected row: the file of the active tab (F-710 step 8)
+  await expect(treeRow(page, "main.nf")).toBeFocused();
+  await expect(treeRow(page, "main.nf")).toHaveAttribute(
     "aria-selected",
     "true",
   );
+  await page.keyboard.press("Home");
+  await expect(treeRow(page, "legacy.nf")).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(treeRow(page, "main.nf")).toBeFocused();
   await page.keyboard.press("End");
