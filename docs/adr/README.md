@@ -103,3 +103,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0097](0097-metro-map.md) | Generate the metro map from the entry workflow and render it in the browser with self-hosted Pyodide | Accepted (agent) |
 | [0098](0098-design-system.md) | Adopt the design pass tokens, light and dark themes, self-hosted fonts and shared controls | Accepted (agent) |
 | [0099](0099-axe-devdependency.md) | Check accessibility in end-to-end tests with @axe-core/playwright | Accepted (agent) |
+| [0101](0101-canvas-anatomy.md) | Colour nodes by kind in a header strip and shape handles by channel kind | Accepted (agent) |
