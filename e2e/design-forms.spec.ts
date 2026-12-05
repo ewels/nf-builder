@@ -30,6 +30,7 @@ import {
   CONFIGURE_START,
   GREET_NODE,
   hoverWord,
+  openCodeTab,
   openPopupByDoubleClick,
   popup,
 } from "./popup.ts";
@@ -264,6 +265,14 @@ for (const scheme of SCHEMES) {
     await expect(apply).toHaveCSS("background-color", await colour("--accent"));
     expect(await overflowingText(dialog)).toEqual([]);
     expect(await contrastViolations(page, "dialog[open]")).toEqual([]);
+    await openCodeTab(page);
+    const lines = dialog.locator(".view-lines").first();
+    await expect(lines).toHaveCSS("font-size", "12.5px");
+    await expect(lines.locator(".view-line").first()).toHaveCSS(
+      "line-height",
+      "20px",
+    );
+    expect(await style(lines, "font-family")).toMatch(/^"?JetBrains Mono/);
   });
 
   test(`F-709 step 1 UX-41 QA-10: the legacy process popup follows the design in ${scheme}`, async ({
@@ -444,5 +453,87 @@ for (const scheme of SCHEMES) {
     await expect(link).toBeVisible();
     await expect(link).toHaveCSS("color", await tokenColour(page, "--accent"));
     expect(await contrastViolations(page, ".markdown-preview")).toEqual([]);
+  });
+}
+
+const projectDialog = (page: Page, name: string) =>
+  page.getByRole("dialog", { name, exact: true });
+
+async function openFromSwitcher(page: Page, item: string): Promise<void> {
+  await switcher(page).click();
+  await page.getByRole("button", { name: item }).click();
+}
+
+for (const scheme of SCHEMES) {
+  test(`F-709 step 1 QA-10: dialogs follow the design in ${scheme}`, async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    const fresh = async (): Promise<Page> =>
+      (
+        await browser.newContext({
+          baseURL: testInfo.project.use.baseURL,
+          colorScheme: scheme,
+        })
+      ).newPage();
+    let page = await fresh();
+    await page.goto("./");
+    await expect(switcher(page)).toBeEnabled();
+    await createProjectInUi(page, "dialog-look");
+    await canvasReady(page);
+    await layoutSettled(page);
+
+    const cases: [string, string, string][] = [
+      ["Rename project…", "Rename project", "btn-primary"],
+      ["Delete project…", "Delete project", "btn-danger"],
+      ["Add docs publishing…", "Add docs publishing", "btn-primary"],
+    ];
+    for (const [item, title, variant] of cases) {
+      await openFromSwitcher(page, item);
+      const dialog = projectDialog(page, title);
+      await expect(dialog).toBeVisible();
+      await expectDialogLook(dialog, page);
+      const last = dialog.locator(".dialog-buttons").getByRole("button").last();
+      await expect(last).toHaveClass(new RegExp(`\\b${variant}\\b`));
+      if (variant === "btn-danger")
+        await expect(last).toHaveCSS(
+          "background-color",
+          await tokenColour(page, "--danger"),
+        );
+      await dialog
+        .locator(".dialog-buttons")
+        .getByRole("button")
+        .first()
+        .focus();
+      // a key press makes the focus a keyboard one, which shows the ring
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Shift+Tab");
+      expect(
+        await style(
+          dialog.locator(".dialog-buttons").getByRole("button").first(),
+          "box-shadow",
+        ),
+      ).toBe(await tokenShadow(page, "--focus-ring"));
+      expect(await overflowingText(dialog)).toEqual([]);
+      expect(await contrastViolations(page, "dialog[open]")).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+    }
+
+    // Update meta.yml from process
+    page = await fresh();
+    await openStoredFixture(page, "dialog-meta", MODULE_START);
+    await canvasReady(page);
+    await layoutSettled(page);
+    await expect
+      .poll(() => openPathInUi(page, "modules/local/legacy_count/meta.yml"))
+      .toBe("file");
+    await page.getByRole("button", { name: "Update from process" }).click();
+    const update = page.getByRole("dialog", {
+      name: "Update meta.yml from process",
+    });
+    await expect(update).toBeVisible();
+    await expectDialogLook(update, page);
+    expect(await overflowingText(update)).toEqual([]);
   });
 }

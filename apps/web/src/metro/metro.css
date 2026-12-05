@@ -11,7 +11,7 @@
 
 .metro-diff {
   position: relative;
-  height: min(46vh, 24rem);
+  height: min(52vh, 28rem);
   margin-bottom: var(--space-2);
   border: 1px solid var(--border);
 }
