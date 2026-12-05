@@ -3,7 +3,14 @@ import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { node, selectNode } from "./canvas.ts";
-import { F302_START, F302_TYPED, mainOf, PARAMS } from "./connect.ts";
+import {
+  DESCRIBE,
+  F302_START,
+  F302_TYPED,
+  mainOf,
+  PARAMS,
+  TOUCH,
+} from "./connect.ts";
 import { readProject } from "./engine.ts";
 import {
   currentFiles,
@@ -99,4 +106,23 @@ test("F-701 QA-11 UX-25 UX-51: Connect… 'New input on COUNT' on f320-drop-star
   expect((await historyStatus(page)).undoCount).toBe(history.undoCount + 1);
   await pressUndo(page);
   await expect.poll(() => currentFiles(page)).toEqual(before);
+});
+
+test("F-701 QA-11 UX-26: Shift+Enter extends the selection; the live region reads '2 nodes selected'; Escape announces 'Selection cleared'", async ({
+  page,
+}) => {
+  await openStoredFixture(page, "kb-select", F302_START);
+  const live = page.locator(".canvas-announcer");
+  await node(page, TOUCH).focus();
+  await page.keyboard.press("Enter");
+  await expect(node(page, TOUCH)).toHaveClass(/selected/);
+  await expect(live).toHaveText("TOUCH selected");
+  await node(page, DESCRIBE).focus();
+  await page.keyboard.press("Shift+Enter");
+  await expect(node(page, TOUCH)).toHaveClass(/selected/);
+  await expect(node(page, DESCRIBE)).toHaveClass(/selected/);
+  await expect(live).toHaveText("2 nodes selected");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".react-flow__node.selected")).toHaveCount(0);
+  await expect(live).toHaveText("Selection cleared");
 });

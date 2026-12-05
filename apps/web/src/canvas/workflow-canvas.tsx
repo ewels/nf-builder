@@ -79,16 +79,18 @@ import {
 } from "./flow-elements";
 import { nodeAt } from "./node-at";
 import { openNode, opensPopup } from "./node-keys";
+import { selectionMessage } from "./selection-announcement";
 import { useDropDwell } from "./use-drop-dwell";
 import { useRefitOnResize } from "./use-refit-on-resize";
 import { FIT_OPTIONS, registerViewport, sameStructure } from "./viewport";
 
 const NODE_DESCRIPTION =
-  "Press enter or space to select this node, then use the arrow keys to move it.";
+  "Press Enter or Space to select, Shift+Enter to add to the selection, then the arrow keys to move it";
 /** Read-only (F-703): nodes don't move, so the description doesn't offer it. */
-const NODE_DESCRIPTION_READ_ONLY = "Press enter or space to select this node.";
+const NODE_DESCRIPTION_READ_ONLY =
+  "Press Enter or Space to select, Shift+Enter to add to the selection";
 
-/** Sentence-case labels with no node delete wording (nodes can't be deleted yet); an edge is disconnected with Delete, which its own label says. */
+/** Sentence-case labels; an edge is disconnected with Delete, which its own label says. */
 const CANVAS_ARIA_LABELS = {
   "node.a11yDescription.default": NODE_DESCRIPTION,
   "node.a11yDescription.keyboardDisabled": NODE_DESCRIPTION,
@@ -102,7 +104,7 @@ const CANVAS_ARIA_LABELS = {
     y: number;
   }) => `Moved selected node ${direction}. New position x ${x}, y ${y}`,
   "edge.a11yDescription.default":
-    "A channel between two nodes; hover to see its type.",
+    "A channel between two nodes; its name gives its type.",
   "controls.ariaLabel": "Canvas controls",
   "controls.zoomIn.ariaLabel": "Zoom in",
   "controls.zoomOut.ariaLabel": "Zoom out",
@@ -511,6 +513,13 @@ function CanvasInner({
     });
   const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
+    // Escape on a focused node clears the whole selection, not only that node (UX-26, UX-70, F-701)
+    if (
+      event.key === "Escape" &&
+      chosenIds.current.length > 0 &&
+      target.closest(".react-flow__node") !== null
+    )
+      onSelectNodes([]);
     // Shift+F10 and the ContextMenu key open the menu of the focused node, edge or the pane (UX-70)
     if (
       event.key === "ContextMenu" ||
@@ -732,6 +741,21 @@ function CanvasInner({
   }, [nodes, fitView]);
   const chosen = nodes.filter((n) => n.selected).map((n) => n.id);
   const several = chosen.length >= 2;
+  // the live region: what a selection made with the keys comes to (QA-11, F-701); silent until the first change
+  const [announcement, setAnnouncement] = useState("");
+  const announced = useRef(false);
+  const chosenKey = chosen.join("\u0000");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a change of the selection is announced
+  useEffect(() => {
+    if (!announced.current) {
+      announced.current = true;
+      return;
+    }
+    const labelOf = (id: string) =>
+      view.nodes.find((n) => n.id === id)?.title ?? id;
+    const edge = view.edges.find((e) => e.id === selectedEdge);
+    setAnnouncement(selectionMessage(chosen, labelOf, edge ?? null));
+  }, [chosenKey, selectedEdge]);
   const autoLayoutLabel = several
     ? "Auto-layout selected nodes"
     : "Auto-layout all nodes";
@@ -877,6 +901,9 @@ function CanvasInner({
       onFocus={onFocus}
       data-canvas-state={ready ? "ready" : "loading"}
     >
+      <div role="status" className="visually-hidden canvas-announcer">
+        {announcement}
+      </div>
       <div role="status" className="canvas-notices">
         {placing || arranging ? <p>Laying out nodes…</p> : null}
         {notices.map((text) => (
