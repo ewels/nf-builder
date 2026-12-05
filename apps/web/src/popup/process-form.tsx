@@ -4,6 +4,7 @@
 import {
   type FieldProblem,
   type FormChoices,
+  keptOutput,
   retypeOutput,
   type TypedProcessForm,
   type ValueMode,
@@ -201,7 +202,7 @@ export function ProcessForm({
           noun="output"
           rows={draft.outputs}
           label={(row, i) => row.name || `${i + 1}`}
-          code={() => null}
+          code={keptOutput}
           onAdd={() =>
             append("outputs", {
               origin: null,

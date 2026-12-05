@@ -114,6 +114,11 @@
   gap: 2px;
 }
 
+/* a multi-line record reads as written */
+.popup-kept code {
+  white-space: pre-wrap;
+}
+
 .popup-row-actions {
   display: flex;
   gap: var(--space-1);

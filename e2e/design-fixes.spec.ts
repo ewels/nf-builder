@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady, layoutSettled } from "./canvas.ts";
-import { openStoredFixture } from "./history.ts";
+import { currentFiles, openStoredFixture } from "./history.ts";
 import { openPathInUi } from "./markdown.ts";
 import { addDirective, openPopupByDoubleClick, popup } from "./popup.ts";
 import { createProjectInUi, switcher } from "./projects.ts";
@@ -194,3 +194,40 @@ for (const size of [
       });
     expect(await dialog.evaluate((el) => el.scrollTop)).toBe(0);
   });
+
+const FASTQC_FILE = "modules/local/fastqc/main.nf";
+const recordBlock = (text: string): string => {
+  const at = text.indexOf("    output:\n") + "    output:\n".length;
+  return text.slice(at, text.indexOf("\n\n", at));
+};
+
+test("F-710 step 3 UX-41: FASTQC's record output shows as read-only text like its record input", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  const dialog = await openFastqcPopup(page, "record-output");
+  const outputs = dialog.locator(".popup-section", {
+    has: page.getByText("Outputs", { exact: true }),
+  });
+  const kept = outputs.locator(".popup-kept code");
+  await expect(kept).toContainText("record(");
+  await expect(kept).toContainText("reports: files(");
+  expect(await kept.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe(
+    "pre-wrap",
+  );
+  await expect(outputs.locator("input, select, textarea")).toHaveCount(0);
+  await expect(
+    outputs.getByRole("button", { name: /^(Remove|Move)/ }),
+  ).toHaveCount(0);
+  const before = (await currentFiles(page))[FASTQC_FILE] as string;
+  expect(recordBlock(before)).toContain("record(");
+
+  await addDirective(page, "cpus", "cpus");
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(async () => (await currentFiles(page))[FASTQC_FILE])
+    .toContain("cpus");
+  const after = (await currentFiles(page))[FASTQC_FILE] as string;
+  expect(recordBlock(after)).toBe(recordBlock(before));
+});
