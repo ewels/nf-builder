@@ -21,9 +21,7 @@ const rel = (p: string): string => relative(SRC, p);
 const TSX = walk(SRC, ".tsx");
 const CSS = walk(SRC, ".css");
 
-// TODO(F-710 task 2): the edit popup moves to the shared frame in task 2, which removes this skip.
-const SKIPPED = new Set(["popup/edit-popup.tsx"]);
-const framed = TSX.filter((f) => !SKIPPED.has(rel(f)));
+const framed = TSX;
 
 const count = (source: string, text: string): number =>
   source.split(text).length - 1;
@@ -99,5 +97,25 @@ describe("F-710 dialog frame", () => {
     expect(rule(".dialog-body")).toMatch(/overflow-y:\s*auto/);
     expect(rule(".dialog-body")).toMatch(/min-height:\s*0/);
     expect(rule(".dialog-buttons")).toMatch(/flex:\s*none/);
+  });
+
+  it("F-710 step 1 UX-41: popup sections can shrink below their content", () => {
+    const css = rules(readFileSync(join(SRC, "popup/popup.css"), "utf8"));
+    const rule = (selector: string) =>
+      css
+        .filter((r) =>
+          r.selector
+            .split(",")
+            .map((x) => x.trim())
+            .includes(selector),
+        )
+        .map((r) => r.body)
+        .join("\n");
+    expect(rule(".popup-section")).toMatch(/min-width:\s*0/);
+    expect(rule(".directive-picker .option-label")).toMatch(
+      /overflow:\s*hidden/,
+    );
+    expect(rule(".directive-name")).toMatch(/flex:\s*none/);
+    expect(rule(".directive-summary")).toMatch(/min-width:\s*0/);
   });
 });

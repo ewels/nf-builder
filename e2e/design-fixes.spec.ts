@@ -5,8 +5,9 @@ import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady, layoutSettled } from "./canvas.ts";
 import { openStoredFixture } from "./history.ts";
 import { openPathInUi } from "./markdown.ts";
+import { addDirective, openPopupByDoubleClick, popup } from "./popup.ts";
 import { createProjectInUi, switcher } from "./projects.ts";
-import { openNewProjectDialog } from "./templates.ts";
+import { createFromTemplate, openNewProjectDialog } from "./templates.ts";
 import { chooseZip, writeZip } from "./zips.ts";
 
 const MODULE_START = join(REPO_ROOT, "tools/oracle/cases/f604-start");
@@ -112,3 +113,84 @@ test("F-710 step 2 ADR-0102: Update meta.yml and Delete project keep their title
   await expectFramed(update);
   await context.close();
 });
+
+const FASTQC_NODE = "main.nf#/fastqc";
+
+async function openFastqcPopup(page: Page, name: string): Promise<Locator> {
+  await page.goto("./");
+  await expect(switcher(page)).toBeEnabled();
+  await createFromTemplate(page, "Samplesheet to MultiQC", name);
+  await canvasReady(page);
+  await layoutSettled(page);
+  await openPopupByDoubleClick(page, FASTQC_NODE);
+  const dialog = popup(page);
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("combobox", { name: "Add a directive" }),
+  ).toBeVisible();
+  return dialog;
+}
+
+for (const size of [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+] as const)
+  for (const scheme of ["light", "dark"] as const)
+    test(`F-710 step 1 UX-40 UX-41: the directive picker and Directives stay inside the edit popup at ${size.width}x${size.height} in ${scheme}`, async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+      await page.setViewportSize(size);
+      await page.emulateMedia({ colorScheme: scheme });
+      const dialog = await openFastqcPopup(page, `overflow-${scheme}`);
+      await dialog.getByRole("combobox", { name: "Add a directive" }).fill("c");
+      await expect(dialog.getByRole("option").first()).toBeVisible();
+      const body = dialog.locator(".dialog-body");
+      const { scrollWidth, clientWidth } = await body.evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      }));
+      expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 1);
+      const right = (await dialog.boundingBox())?.x;
+      const edge = (right ?? 0) + ((await dialog.boundingBox())?.width ?? 0);
+      for (const selector of [
+        ".popup-section",
+        ".directive-picker",
+        '[role="option"]',
+      ])
+        for (const item of await dialog.locator(selector).all()) {
+          const box = await item.boundingBox();
+          if (box) expect(box.x + box.width).toBeLessThanOrEqual(edge + 1);
+        }
+    });
+
+for (const size of [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 700 },
+] as const)
+  test(`F-710 step 2 UX-40 ADR-0102: the edit popup keeps its title, tabs and footer in view while its body scrolls at ${size.width}x${size.height}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.setViewportSize(size);
+    const dialog = await openFastqcPopup(page, "popup-frame");
+    // grow the body past the popup's height with directives
+    for (const name of ["cpus", "memory", "time", "queue", "label", "tag"])
+      await addDirective(page, name, name);
+    const body = dialog.locator(".dialog-body");
+    expect(
+      await body.evaluate((el) => el.scrollHeight - el.clientHeight),
+    ).toBeGreaterThan(0);
+    await body.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect(dialog.getByRole("heading", { level: 2 })).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(dialog.getByRole("tablist")).toBeInViewport({ ratio: 1 });
+    for (const name of ["Cancel", "Apply"])
+      await expect(dialog.getByRole("button", { name })).toBeInViewport({
+        ratio: 1,
+      });
+    expect(await dialog.evaluate((el) => el.scrollTop)).toBe(0);
+  });
