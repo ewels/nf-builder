@@ -19,11 +19,11 @@ workflow {
     say_hello = SAY_HELLO(of_ch)
 
     publish:
-    new_output = say_hello
+    greeting_file = say_hello
 }
 
 output {
-    new_output: Channel<Path> {
-        path 'new_output'
+    greeting_file: Channel<Path> {
+        path 'greetings'
     }
 }

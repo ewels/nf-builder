@@ -2801,7 +2801,6 @@ export function createCanvasStore(
         });
         return connectChoices(
           canvasView(shown.projection, { portLabels: false }),
-          from,
           targets,
           drops,
         );

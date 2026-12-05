@@ -12,7 +12,7 @@ import {
   PARAMS,
   TOUCH,
 } from "./connect.ts";
-import { readProject } from "./engine.ts";
+import { showFiles } from "./files.ts";
 import {
   currentFiles,
   engineFiles,
@@ -26,12 +26,9 @@ import { resize, WIDE } from "./read-only.ts";
 
 const CASES = join(REPO_ROOT, "tools/oracle/cases");
 const DROP_START = join(CASES, "f320-drop-start");
-const DROP_INPUT = join(CASES, "f320-drop-input");
 const SOURCE = "main.nf#/greeting_file";
 
 const main = async (page: Page) => (await readFile(page, "main.nf")) ?? "";
-const treeOf = (dir: string): Record<string, string> =>
-  Object.fromEntries(readProject(dir).map((f) => [f.path, f.text]));
 
 /** Selects `id`, focuses it and opens Connect… from its menu with the keyboard. */
 async function openConnect(page: Page, id: string) {
@@ -94,6 +91,7 @@ test("F-701 QA-11 UX-25 UX-51: Connect… 'New input on COUNT' on f320-drop-star
   await openStoredFixture(page, "kb-add", DROP_START);
   const before = await currentFiles(page);
   const history = await historyStatus(page);
+  const dropInput = caseFiles("f320-drop-input");
   const dialog = await openConnect(page, SOURCE);
   await page.keyboard.press("Tab");
   await dialog.getByRole("listbox").focus();
@@ -103,8 +101,8 @@ test("F-701 QA-11 UX-25 UX-51: Connect… 'New input on COUNT' on f320-drop-star
   );
   await page.keyboard.press("Enter");
   await expect
-    .poll(() => engineFiles(page, Object.keys(treeOf(DROP_INPUT))))
-    .toEqual(treeOf(DROP_INPUT));
+    .poll(() => engineFiles(page, Object.keys(dropInput)))
+    .toEqual(dropInput);
   expect((await historyStatus(page)).undoCount).toBe(history.undoCount + 1);
   await pressUndo(page);
   await expect.poll(() => currentFiles(page)).toEqual(before);
@@ -190,6 +188,22 @@ test("F-701 UX-70: / focuses the palette search; F fits; L lays out; none fire i
   expect(await viewportZoom(page)).toBe(again);
 });
 
+test("F-701 UX-70: / with the Files view showing switches to Components and focuses the search", async ({
+  page,
+}) => {
+  await openStoredFixture(page, "kb-search-files", DROP_START);
+  await showFiles(page);
+  await expect(page.getByRole("tabpanel", { name: "Components" })).toBeHidden();
+  await node(page, SOURCE).focus();
+  await page.keyboard.press("/");
+  await expect(
+    page.getByRole("searchbox", { name: "Search components" }),
+  ).toBeFocused();
+  await expect(
+    page.getByRole("tabpanel", { name: "Components" }),
+  ).toBeVisible();
+});
+
 test("F-701 QA-11: C from a focused node puts focus in the code editor", async ({
   page,
 }) => {
@@ -252,13 +266,8 @@ test("F-701 QA-11: Ctrl+M then Tab leaves the Code view's and the popup's Monaco
   await expect(dialog).toBeVisible();
 });
 
-/** Presses Tab until `locator` has the focus: the proof that the keyboard reaches it (Shift+Tab when `back`). */
-async function tabTo(
-  page: Page,
-  locator: Locator,
-  back = false,
-  key = back ? "Shift+Tab" : "Tab",
-) {
+/** Presses Tab until `locator` has the focus: the proof that the keyboard reaches it (`key` is Shift+Tab to go backwards). */
+async function tabTo(page: Page, locator: Locator, key = "Tab") {
   const handle = await locator.elementHandle({ timeout: 5000 });
   if (handle === null) throw new Error("no element to tab to");
   for (let i = 0; i < 400; i++) {
@@ -278,17 +287,31 @@ test("F-701 step 1 UX-70 QA-11: build Hello world from blank with only the keybo
   page,
 }) => {
   test.setTimeout(240_000);
-  // no pointer event may reach the page: a mouse press would make the proof worthless
+  // no pointer event may reach the page: a mouse press would make the proof worthless. A click is allowed only as
+  // the browser's own activation of a button by Enter or Space: trusted, with no pointer (detail 0), right after
+  // that key went down. `locator.click` is trusted with detail 1, `dispatchEvent` and `element.click()` are untrusted.
   await page.addInitScript(() => {
     const w = window as unknown as { __pointerEvents: number };
     w.__pointerEvents = 0;
+    let activatedAt = Number.NEGATIVE_INFINITY;
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.isTrusted && (e.key === "Enter" || e.key === " "))
+          activatedAt = performance.now();
+      },
+      true,
+    );
     for (const type of ["pointerdown", "mousedown", "mouseup", "click"])
       window.addEventListener(
         type,
         (e) => {
-          // a button pressed with Enter or Space dispatches a click with no pointer (detail 0)
-          if (type !== "click" || (e as MouseEvent).detail !== 0)
-            w.__pointerEvents++;
+          const byKey =
+            type === "click" &&
+            e.isTrusted &&
+            (e as MouseEvent).detail === 0 &&
+            performance.now() - activatedAt < 1000;
+          if (!byKey) w.__pointerEvents++;
         },
         true,
       );
@@ -334,7 +357,7 @@ test("F-701 step 1 UX-70 QA-11: build Hello world from blank with only the keybo
   await tabTo(
     page,
     palette.getByRole("button", { name: "Channel factories", exact: true }),
-    true,
+    "Shift+Tab",
   );
   await page.keyboard.press("Enter");
   await tabTo(page, palette.getByRole("button", { name: "of", exact: true }));
@@ -353,7 +376,7 @@ test("F-701 step 1 UX-70 QA-11: build Hello world from blank with only the keybo
   await tabTo(
     page,
     arg.getByRole("textbox", { name: /^Value of argument/ }),
-    true,
+    "Shift+Tab",
   );
   await page.keyboard.type("params.greeting");
   await tabTo(page, popupDialog.getByRole("button", { name: "Apply" }));
@@ -363,7 +386,7 @@ test("F-701 step 1 UX-70 QA-11: build Hello world from blank with only the keybo
   await tabTo(
     page,
     palette.getByRole("button", { name: "Process", exact: true }),
-    true,
+    "Shift+Tab",
   );
   await page.keyboard.press("Enter");
   await expect(page.locator(".react-flow__node")).toHaveCount(3);
@@ -378,7 +401,11 @@ test("F-701 step 1 UX-70 QA-11: build Hello world from blank with only the keybo
   await tabTo(page, panel.getByRole("button", { name: "Add output" }));
   await page.keyboard.press("Enter");
   const input = panel.getByRole("group", { name: "Inputs" });
-  await tabTo(page, input.getByRole("textbox", { name: "Input name" }), true);
+  await tabTo(
+    page,
+    input.getByRole("textbox", { name: "Input name" }),
+    "Shift+Tab",
+  );
   await page.keyboard.type("greeting");
   await tabTo(page, input.getByRole("combobox", { name: "Input type" }));
   await replaceWith(page, "String");
@@ -399,7 +426,6 @@ test("F-701 step 1 UX-70 QA-11: build Hello world from blank with only the keybo
     await tabTo(
       page,
       page.getByRole("menuitem", { name: "Connect…" }),
-      false,
       "ArrowDown",
     );
     await page.keyboard.press("Enter");
@@ -413,7 +439,7 @@ test("F-701 step 1 UX-70 QA-11: build Hello world from blank with only the keybo
   await tabTo(
     page,
     palette.getByRole("button", { name: "Params & outputs", exact: true }),
-    true,
+    "Shift+Tab",
   );
   await page.keyboard.press("Enter");
   await tabTo(
@@ -423,6 +449,22 @@ test("F-701 step 1 UX-70 QA-11: build Hello world from blank with only the keybo
   await page.keyboard.press("Enter");
   await expect(page.locator(".react-flow__node")).toHaveCount(4);
   await connect(/^SAY_HELLO/);
+  // the output keeps the name and the path Hello world gives it (the variables are named by the engine)
+  await tabTo(page, page.getByRole("group", { name: /^output, publish/ }));
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(popupDialog).toBeVisible();
+  const outputs = popupDialog.getByRole("tabpanel");
+  await tabTo(page, outputs.getByRole("textbox", { name: "Output name" }));
+  await replaceWith(page, "greeting_file");
+  await tabTo(
+    page,
+    outputs.getByRole("textbox", { name: /^Published path of output/ }),
+  );
+  await replaceWith(page, "greetings");
+  await tabTo(page, popupDialog.getByRole("button", { name: "Apply" }));
+  await page.keyboard.press("Enter");
+  await expect(popupDialog).toBeHidden();
   // the files are what the oracle case holds, which lints clean and runs with -stub
   await expect
     .poll(() => projectFiles(page))

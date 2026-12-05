@@ -75,5 +75,3 @@ export async function expectDialogLook(
     /\bbtn-(primary|danger)\b/,
   );
 }
-
-export { contrastViolations } from "./a11y.ts";

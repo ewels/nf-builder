@@ -8,6 +8,7 @@ import {
   test,
 } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
+import { contrastViolations } from "./a11y.ts";
 import { VISUAL_TAG } from "./browsers.ts";
 import {
   canvasReady,
@@ -22,7 +23,6 @@ import {
 import { editor, radio } from "./code-view.ts";
 import { F601_FORMS_AFTER, openConfigTab } from "./config.ts";
 import {
-  contrastViolations,
   expectDialogLook,
   overflowingText,
   SCHEMES,

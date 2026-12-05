@@ -1,7 +1,6 @@
 // What the keyboard route to Connect offers for one output port (UX-25, UX-51, QA-11, F-701): every input port the
 // engine says Connect can reach, then the call nodes that can grow a matching input or take. Pure: it only orders and
 // labels what `connectionTargets` and `portDropPlan` returned.
-import type { PortRef } from "@nf-builder/lang-core";
 import type { CanvasView } from "../canvas/types";
 import type { EngineRefusal, PortDropResult } from "../service/types";
 import type { ConnectionStatus, ConnectionTarget } from "./connection-targets";
@@ -28,10 +27,9 @@ const rank: Record<ConnectionStatus, number> = {
   refused: 3,
 };
 
-/** The choices in the order ok, mismatch, add, refused; ties keep the engine's (graph) order. */
+/** The choices in the order ok, mismatch, add, refused; ties keep the order of `targets`, then of `drops`. */
 export function connectChoices(
   view: CanvasView,
-  from: PortRef,
   targets: readonly ConnectionTarget[],
   drops: ReadonlyMap<string, PortDropResult | EngineRefusal>,
 ): ConnectChoice[] {
@@ -64,8 +62,6 @@ export function connectChoices(
       },
     });
   }
-  return ranked
-    .map((r, i) => ({ ...r, i }))
-    .sort((a, b) => a.rank - b.rank || a.i - b.i)
-    .map((r) => r.choice);
+  // `sort` is stable, so equal ranks keep the order they were pushed in
+  return ranked.sort((a, b) => a.rank - b.rank).map((r) => r.choice);
 }

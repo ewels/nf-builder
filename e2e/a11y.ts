@@ -7,8 +7,11 @@ import { REPO_ROOT } from "../scripts/check-common.ts";
 import {
   canvasReady,
   layoutSettled,
+  NODE,
+  node,
   openFixture,
   openProject,
+  selectNode,
 } from "./canvas.ts";
 import { editor, radio } from "./code-view.ts";
 import { F601_FORMS_AFTER, openConfigTab } from "./config.ts";
@@ -27,23 +30,17 @@ import { openProblemsFixture, problemsReady, statusCount } from "./problems.ts";
 import { NARROW, openStoredCanvas, resize } from "./read-only.ts";
 
 /** The rule sets QA-14 asks for: WCAG 2.0, 2.1 and 2.2, levels A and AA. */
-export const AXE_TAGS = [
-  "wcag2a",
-  "wcag2aa",
-  "wcag21a",
-  "wcag21aa",
-  "wcag22aa",
-];
+const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 /** The canvas drawing: QA-10 exempts it from colour contrast, and from nothing else. */
-export const CANVAS_DRAWING = [".react-flow__edges", ".react-flow__nodes"];
+const CANVAS_DRAWING = [".react-flow__edges", ".react-flow__nodes"];
 
 /**
- * The nodes on the canvas scale with its zoom, so a control inside one (the chain toggle, 18 px at 100 %) is smaller
- * than 24 px on screen once the graph is fitted (WCAG 2.5.8). Its function has an equivalent control of full size, the
- * Expand chain and Collapse chain items of the node's menu, which WCAG 2.5.8 accepts. Left out of `target-size` only (ADR 0105).
+ * The chain toggle sits on a node, and the nodes scale with the canvas zoom: at 100 % it is 18 px, so on a fitted graph
+ * it is smaller than 24 px on screen (WCAG 2.5.8). Its function has an equivalent control of full size, the Expand chain
+ * and Collapse chain items of the node's menu, which WCAG 2.5.8 accepts. Left out of `target-size` only (ADR 0105).
  */
-export const CANVAS_NODES = [".react-flow__nodes"];
+const CHAIN_TOGGLE = [".canvas-chain-toggle"];
 
 export interface AxeOptions {
   /** Limits the check to this selector (the whole page by default). */
@@ -54,7 +51,7 @@ export interface AxeOptions {
   readonly noTargetSize?: readonly string[];
 }
 
-export interface AxeViolation {
+interface AxeViolation {
   readonly id: string;
   readonly nodes: string[];
 }
@@ -123,13 +120,13 @@ export async function expectNoAxeViolations(
 ): Promise<void> {
   const found = await axeViolations(page, {
     noContrast: CANVAS_DRAWING,
-    noTargetSize: CANVAS_NODES,
+    noTargetSize: CHAIN_TOGGLE,
     ...options,
   });
   expect(found, `axe violations on ${screen}`).toEqual([]);
 }
 
-export interface MainScreen {
+interface MainScreen {
   readonly id: string;
   readonly name: string;
   /** Opens the screen in a fresh page at 1440 px, with the colour scheme already emulated. */
@@ -149,7 +146,6 @@ async function openBuilder(page: Page): Promise<void> {
 async function waitForForm(page: Page, state: string): Promise<void> {
   const form = page.locator(`[${state}="ready"]`);
   await expect(form).toBeVisible();
-  await expect(form.getByText("Loading the form…")).toHaveCount(0);
   await expect(form.locator("input, textarea, button").first()).toBeVisible();
 }
 
@@ -195,6 +191,18 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       await openBuilder(page);
       await radio(page, "Code").click();
       await expect(editor(page)).toBeVisible();
+    },
+  },
+  {
+    id: "connect",
+    name: "the Connect… dialog",
+    open: async (page) => {
+      await openBuilder(page);
+      await selectNode(page, NODE.params);
+      await node(page, NODE.params).focus();
+      await page.keyboard.press("Shift+F10");
+      await page.getByRole("menuitem", { name: "Connect…" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
     },
   },
   {

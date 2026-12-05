@@ -51,13 +51,10 @@ const refusal: EngineRefusal = {
   problems: [],
 };
 
-const from = { node: "p", port: "out" };
-
 describe("F-701 connectChoices", () => {
   it("F-701 QA-11 UX-25: choices order ok, mismatch, add, refused; refused carry the reason", () => {
     const choices = connectChoices(
       view,
-      from,
       [
         target("a", "extra", "refused", "Already connected."),
         target("a", "sample", "mismatch", "Type error."),
@@ -91,7 +88,6 @@ describe("F-701 connectChoices", () => {
   it("F-701 UX-51: a call node gets an add choice from its drop plan; a refusal gives none", () => {
     const choices = connectChoices(
       view,
-      from,
       [],
       new Map<string, PortDropResult | EngineRefusal>([
         ["b", plan("input")],

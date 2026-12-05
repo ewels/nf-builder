@@ -55,7 +55,7 @@ export const FIT_OPTIONS: FitViewOptions = {
 };
 
 /** What the page keys ask of a mounted canvas (F-701, UX-70): the Fit view and Auto-layout buttons, by key. */
-export interface CanvasCommands {
+interface CanvasCommands {
   fit(): void;
   layoutAll(): void;
 }

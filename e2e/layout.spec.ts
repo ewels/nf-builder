@@ -253,7 +253,7 @@ test("F-207 QA-11 UX-30: a node's description says to select it with Enter or Sp
   await openStoredProject(page);
   const descriptions = page.locator('[id^="react-flow__node-desc-"]');
   await expect(descriptions).toHaveText(
-    "Press Enter or Space to select, Shift+Enter to add to the selection, then the arrow keys to move it",
+    "Press Enter or Space to select, Shift+Enter to add to the selection, then the arrow keys to move it.",
   );
 });
 

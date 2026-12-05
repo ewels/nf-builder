@@ -90,10 +90,10 @@ import {
 } from "./viewport";
 
 const NODE_DESCRIPTION =
-  "Press Enter or Space to select, Shift+Enter to add to the selection, then the arrow keys to move it";
+  "Press Enter or Space to select, Shift+Enter to add to the selection, then the arrow keys to move it.";
 /** Read-only (F-703): nodes don't move, so the description doesn't offer it. */
 const NODE_DESCRIPTION_READ_ONLY =
-  "Press Enter or Space to select, Shift+Enter to add to the selection";
+  "Press Enter or Space to select, Shift+Enter to add to the selection.";
 
 /** Sentence-case labels; an edge is disconnected with Delete, which its own label says. */
 const CANVAS_ARIA_LABELS = {
@@ -757,6 +757,8 @@ function CanvasInner({
   const chosen = nodes.filter((n) => n.selected).map((n) => n.id);
   const several = chosen.length >= 2;
   // the live region: what a selection made with the keys comes to (QA-11, F-701); silent until the first change
+  const titleOf = (id: string) =>
+    view.nodes.find((n) => n.id === id)?.title ?? id;
   const [announcement, setAnnouncement] = useState("");
   const announced = useRef(false);
   const chosenKey = chosen.join("\u0000");
@@ -766,10 +768,8 @@ function CanvasInner({
       announced.current = true;
       return;
     }
-    const labelOf = (id: string) =>
-      view.nodes.find((n) => n.id === id)?.title ?? id;
     const edge = view.edges.find((e) => e.id === selectedEdge);
-    setAnnouncement(selectionMessage(chosen, labelOf, edge ?? null));
+    setAnnouncement(selectionMessage(chosen, titleOf, edge ?? null));
   }, [chosenKey, selectedEdge]);
   const autoLayoutLabel = several
     ? "Auto-layout selected nodes"
@@ -1087,12 +1087,10 @@ function CanvasInner({
             setConnecting({ node: connecting.node, port });
           }}
           onChoose={(choice) => {
-            const title = (id: string) =>
-              view.nodes.find((n) => n.id === id)?.title ?? id;
             onConnectChoose(
               connecting,
               choice,
-              `Connected ${title(connecting.node)} to ${title(choice.node)}`,
+              `Connected ${titleOf(connecting.node)} to ${titleOf(choice.node)}`,
             );
           }}
           onClose={closeConnect}

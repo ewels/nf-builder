@@ -2,7 +2,7 @@
 // whether the app is read-only is passed in.
 import { ignoredByShortcuts, type ViewModeKey } from "../views/view-mode";
 
-export type PageKeyAction = "search" | "fit" | "layout";
+type PageKeyAction = "search" | "fit" | "layout";
 
 export interface PageKeyEvent extends ViewModeKey {
   readonly shiftKey: boolean;
