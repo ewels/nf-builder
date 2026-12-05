@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scriptActivity } from "../e2e/trace.ts";
+import { framesOver, scriptActivity } from "../e2e/trace.ts";
 
 const url = "http://localhost:4173/assets/source-abc.js";
 const thread = (pid: number, tid: number, name: string) => ({
@@ -127,5 +127,56 @@ describe("trace analysis", () => {
       compiles: 0,
     });
     expect(activity.get("DedicatedWorker thread")?.total).toBe(1);
+  });
+
+  it("F-702 QA-05: framesOver counts DrawFrame intervals over 32 ms", () => {
+    const draw = (ts: number, pid = 1) => ({
+      ph: "I",
+      name: "DrawFrame",
+      pid,
+      tid: 5,
+      ts,
+    });
+    const trace = {
+      traceEvents: [
+        // 16 ms, 16 ms, 40 ms, 33 ms, 32 ms (not over)
+        draw(1_000_000),
+        draw(1_016_000),
+        draw(1_032_000),
+        draw(1_072_000),
+        draw(1_105_000),
+        draw(1_137_000),
+        // another process's frames don't join the first's intervals
+        draw(9_000_000, 2),
+        { ph: "I", name: "BeginFrame", pid: 1, tid: 5, ts: 5_000_000 },
+      ],
+    };
+    expect(framesOver(trace, 32)).toEqual({
+      frames: 7,
+      over: 2,
+      max: 40,
+      fallback: false,
+    });
+    expect(framesOver({ traceEvents: [draw(1)] }, 32)).toEqual({
+      frames: 1,
+      over: 0,
+      max: 0,
+      fallback: false,
+    });
+    // no DrawFrame (the headless shell): compositor commits are the frames
+    const commit = (ts: number) => ({
+      ph: "I",
+      name: "BeginCommitCompositorFrame",
+      pid: 1,
+      tid: 5,
+      ts,
+    });
+    expect(
+      framesOver(
+        { traceEvents: [commit(0), commit(16000), commit(60000)] },
+        32,
+      ),
+    ).toEqual({ frames: 3, over: 1, max: 44, fallback: true });
+    expect(() => framesOver({ traceEvents: [] }, 32)).toThrow(/DrawFrame/);
   });
 });

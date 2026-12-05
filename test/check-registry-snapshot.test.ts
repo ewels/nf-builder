@@ -367,4 +367,41 @@ describe("F-501 registry snapshot check", () => {
       server.close();
     }
   });
+
+  it("F-702 QA-06: --measurement writes an over-limit row for an inflated fixture index", async () => {
+    const out = mkdtempSync(join(tmpdir(), "nf-registry-measure-"));
+    dirs.push(out);
+    const run = (dir: string, file: string): Promise<number | null> =>
+      new Promise((resolve) => {
+        spawn(
+          process.execPath,
+          [
+            join(import.meta.dirname, "../scripts/check-registry-snapshot.ts"),
+            "--measurement",
+            file,
+            dir,
+          ],
+          { stdio: "ignore", env: { ...process.env, GITHUB_STEP_SUMMARY: "" } },
+        ).on("exit", resolve);
+      });
+    const over = copyGolden();
+    bloated(over, 301000);
+    const overFile = join(out, "over/budget-QA-06.json");
+    expect(await run(over, overFile)).toBe(1);
+    const [row] = JSON.parse(readFileSync(overFile, "utf8"));
+    expect(row).toMatchObject({
+      id: "QA-06",
+      limit: 300000,
+      unit: "bytes",
+      gated: true,
+      within: false,
+    });
+    expect(row.measured).toBeGreaterThan(300000);
+
+    const okFile = join(out, "ok/budget-QA-06.json");
+    expect(await run(golden, okFile)).toBe(0);
+    expect(JSON.parse(readFileSync(okFile, "utf8"))[0]).toMatchObject({
+      within: true,
+    });
+  });
 });
