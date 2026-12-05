@@ -301,7 +301,7 @@
 
 .edge-tooltip {
   position: fixed;
-  z-index: 10;
+  z-index: var(--z-tooltip);
   max-width: 320px;
   padding: var(--space-1) var(--space-2);
   font-size: var(--text-sm);

@@ -4,7 +4,7 @@
   min-height: 0;
   overflow: auto;
   padding: var(--space-3);
-  background: var(--color-surface);
+  background: var(--surface);
 }
 
 .schema-editor {
@@ -18,7 +18,7 @@
   margin: 0;
   padding: var(--space-2) var(--space-3);
   font-size: 13px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: 4px;
 }
 
@@ -26,12 +26,12 @@
   margin: 0;
   min-height: 1.2em;
   font-size: 12px;
-  color: var(--color-muted);
+  color: var(--text-muted);
 }
 
 .schema-group,
 .schema-offers {
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: var(--space-2) var(--space-3);
 }
@@ -91,7 +91,7 @@
 }
 
 .schema-row[data-selected="true"] {
-  border-color: var(--color-border);
+  border-color: var(--border);
 }
 
 .schema-row-toggle {
@@ -114,7 +114,7 @@
 
 .schema-handle {
   cursor: grab;
-  color: var(--color-muted);
+  color: var(--text-muted);
   user-select: none;
 }
 
@@ -124,7 +124,7 @@
 .schema-sheet,
 .schema-hint {
   font-size: 12px;
-  color: var(--color-muted);
+  color: var(--text-muted);
 }
 
 .schema-link {
@@ -134,12 +134,12 @@
 .schema-badge {
   font-size: 12px;
   padding: 0 var(--space-1);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: 4px;
 }
 
 .schema-badge[data-severity="error"] {
-  border-color: var(--color-error);
+  border-color: var(--danger);
 }
 
 .schema-moves {
@@ -161,10 +161,10 @@
 
 .schema-field label {
   font-size: 12px;
-  color: var(--color-muted);
+  color: var(--text-muted);
 }
 
 .schema-field-error {
   font-size: 12px;
-  color: var(--color-error);
+  color: var(--danger);
 }

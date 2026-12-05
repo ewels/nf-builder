@@ -3,9 +3,9 @@
   width: min(760px, 92vw);
   max-height: 90vh;
   padding: var(--space-4);
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 8px;
   overflow-y: auto;
 }
@@ -23,13 +23,13 @@
   display: flex;
   gap: var(--space-1);
   margin-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--border);
 }
 
 .popup-tabs [role="tab"] {
   font: inherit;
   padding: var(--space-1) var(--space-3);
-  color: var(--color-text);
+  color: var(--text);
   background: none;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -37,11 +37,11 @@
 }
 
 .popup-tabs [role="tab"][aria-selected="true"] {
-  border-bottom-color: var(--color-accent);
+  border-bottom-color: var(--accent);
 }
 
 .popup-tabs [role="tab"][aria-disabled="true"] {
-  color: var(--color-muted);
+  color: var(--text-muted);
   cursor: default;
 }
 
@@ -56,7 +56,7 @@
 .popup-section {
   margin: 0 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: 6px;
 }
 
@@ -87,14 +87,14 @@
 
 .popup-field-label {
   font-size: 12px;
-  color: var(--color-muted);
+  color: var(--text-muted);
 }
 
 .edit-popup input[type="text"],
 .edit-popup textarea {
   font: inherit;
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: 6px;
 }
 
@@ -109,18 +109,18 @@
 }
 
 .edit-popup [aria-invalid="true"] {
-  border-color: var(--color-error);
+  border-color: var(--danger);
 }
 
 .popup-problem {
   font-size: 12px;
-  color: var(--color-error);
+  color: var(--danger);
 }
 
 .popup-note {
   margin: 0 0 var(--space-2);
   font-size: 12px;
-  color: var(--color-muted);
+  color: var(--text-muted);
 }
 
 .popup-kept {
@@ -139,8 +139,8 @@
   font: inherit;
   font-size: 13px;
   padding: 2px var(--space-2);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 6px;
   cursor: pointer;
 }
@@ -181,7 +181,7 @@
   display: block;
   margin-bottom: 2px;
   font-size: 12px;
-  color: var(--color-muted);
+  color: var(--text-muted);
 }
 
 .directive-picker .option-label {
@@ -196,20 +196,20 @@
 
 .directive-summary {
   overflow: hidden;
-  color: var(--color-muted);
+  color: var(--text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .directive-none {
   margin: var(--space-1) 0 0;
-  color: var(--color-muted);
+  color: var(--text-muted);
 }
 
 .popup-message {
   min-height: 1.2em;
   margin: var(--space-2) 0 0;
-  color: var(--color-error);
+  color: var(--danger);
 }
 
 .popup-message:empty {
@@ -217,7 +217,7 @@
 }
 
 .popup-tabs [role="tab"]:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 
@@ -233,19 +233,19 @@
 }
 
 .code-tab-state {
-  color: var(--color-muted);
+  color: var(--text-muted);
 }
 
 .code-tab-body {
   position: relative;
   height: min(50vh, 26rem);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
 }
 
 .code-tab-problem {
   min-height: 1.2em;
   margin: var(--space-2) 0 0;
-  color: var(--color-error);
+  color: var(--danger);
 }
 
 .code-tab-problem:empty {
@@ -280,11 +280,11 @@
 .closure-editor-host {
   box-sizing: border-box;
   height: 5.5rem;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
 }
 
 .closure-editor-host[data-invalid] {
-  border-color: var(--color-error);
+  border-color: var(--danger);
 }
 
 /* Migrate to typed (F-322, UX-45). */
@@ -292,9 +292,9 @@
   width: min(960px, 94vw);
   max-height: 92vh;
   padding: var(--space-4);
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 8px;
   overflow-y: auto;
 }
@@ -323,7 +323,7 @@
 .migrate-diff {
   position: relative;
   height: min(46vh, 24rem);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
 }
 
 .migrate-readers {

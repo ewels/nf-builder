@@ -4,7 +4,7 @@
   min-height: 0;
   overflow: auto;
   padding: var(--space-3);
-  background: var(--color-surface);
+  background: var(--surface);
 }
 
 .config-editor {
@@ -18,12 +18,12 @@
   margin: 0;
   padding: var(--space-2) var(--space-3);
   font-size: 13px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: 4px;
 }
 
 .config-card {
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: var(--space-2) var(--space-3);
 }
@@ -67,7 +67,7 @@
 .config-card-summary,
 .config-row-note {
   font-size: 12px;
-  color: var(--color-muted);
+  color: var(--text-muted);
 }
 
 .config-card-body {
@@ -103,7 +103,7 @@
   font-size: 12px;
   min-width: 0;
   padding: 2px var(--space-2);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: 4px;
   background: transparent;
   color: inherit;
@@ -128,7 +128,7 @@
 .config-row-message {
   display: block;
   font-size: 12px;
-  color: var(--color-error);
+  color: var(--danger);
 }
 
 .config-toolbar {
@@ -139,7 +139,7 @@
 .config-notice {
   margin: 0;
   font-size: 12px;
-  color: var(--color-muted);
+  color: var(--text-muted);
 }
 
 /* the status region stays in the page for screen readers, but an empty one takes no room (not even a flex gap) */
@@ -154,7 +154,7 @@
   padding: 2px var(--space-2);
   color: inherit;
   background: transparent;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: 4px;
   cursor: pointer;
 }
@@ -236,7 +236,7 @@
 .config-pick-tag,
 .config-pick-description {
   font-size: 12px;
-  color: var(--color-muted);
+  color: var(--text-muted);
 }
 
 .config-pick-item {
@@ -262,7 +262,7 @@
 .config-flag {
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-warning);
+  color: var(--warning);
 }
 
 .config-link {
@@ -299,12 +299,12 @@
 .catalogue-text pre {
   overflow: auto;
   padding: var(--space-2);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: 4px;
 }
 
 .config-empty {
   margin: 0;
   font-size: 12px;
-  color: var(--color-muted);
+  color: var(--text-muted);
 }

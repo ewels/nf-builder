@@ -416,3 +416,24 @@ describe("F-706 tokens.css themes (ADR 0098)", () => {
     expect(Object.fromEntries(media)).toEqual(Object.fromEntries(dark));
   });
 });
+
+describe("F-709 design tokens: aliases and layers (ADR 0098)", () => {
+  it("F-709 step 2 ADR-0098: no stylesheet defines or reads a --color-* custom property", () => {
+    const problems: string[] = [];
+    for (const file of [...CSS_FILES, ...CODE_FILES])
+      if (/--color-/.test(read(file))) problems.push(rel(file));
+    expect(problems).toEqual([]);
+  });
+
+  it("F-709 step 3 QA-10: every z-index above 1 reads a --z-* layer token", () => {
+    const problems: string[] = [];
+    for (const file of CSS_FILES)
+      for (const d of declarations(read(file)))
+        if (
+          d.prop === "z-index" &&
+          !/^(auto|0|1|-1|var\(--z-[\w-]+\))$/.test(d.value.trim())
+        )
+          problems.push(`${rel(file)}: ${d.value}`);
+    expect(problems).toEqual([]);
+  });
+});
