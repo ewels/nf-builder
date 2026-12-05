@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { canvasStore } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
 import { editorLanguageOf } from "../files/file-kinds";
-import { NEXTFLOW_THEME, registerLanguage } from "./languages";
+import { codeEditorLook, registerLanguage } from "./languages";
 import { problemsToMarkers } from "./markers";
 import { modelFor } from "./models";
 import { monaco } from "./monaco";
@@ -120,7 +120,7 @@ export default function CodeEditor({
         model,
         wordWrap:
           language === "markdown" || language === "plaintext" ? "on" : "off",
-        theme: NEXTFLOW_THEME,
+        ...codeEditorLook(),
         automaticLayout: true,
         fixedOverflowWidgets: true,
         minimap: { enabled: false },

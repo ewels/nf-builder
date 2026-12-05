@@ -10,7 +10,9 @@
   font: inherit;
   font-size: 12px;
   padding: 2px var(--space-3);
-  color: #3d4659; /* 6.4:1 on the tab list's #d0d5dd (QA-13) */
+  color: var(
+    --text-muted
+  ); /* 7.0:1 or better on the tab list's --surface-2 (QA-13) */
   background: transparent;
   border: 0;
   border-radius: 4px;
@@ -213,9 +215,9 @@
   font-size: 11px;
   line-height: 16px;
   border-radius: 8px;
-  color: #78350f;
-  background: #fbe8c4;
-  border: 1px solid #e0b565;
+  color: var(--warning-text);
+  background: var(--warning-subtle);
+  border: 1px solid var(--warning);
 }
 
 .palette-message {
@@ -224,7 +226,7 @@
 }
 
 .palette-message.is-error {
-  color: #9b1c1c;
+  color: var(--danger);
 }
 
 .palette-registry {
@@ -330,7 +332,7 @@
 .registry-badge-typed {
   flex: none;
   padding: 0 6px;
-  font-family: var(--font-sans, inherit);
+  font-family: var(--font-ui);
   font-size: 11px;
   line-height: 16px;
   color: var(--tone-blue-fg);
@@ -382,7 +384,7 @@
 .registry-badge-added {
   flex: none;
   padding: 0 6px;
-  font-family: var(--font-sans, inherit);
+  font-family: var(--font-ui);
   font-size: 11px;
   line-height: 16px;
   color: var(--tone-green-fg);

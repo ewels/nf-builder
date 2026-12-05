@@ -27,6 +27,7 @@ import { viewportTransform } from "./palette-add.ts";
 import { engineDiagnostics, statusCount } from "./problems.ts";
 import { readFile } from "./projects.ts";
 import { resize } from "./read-only.ts";
+import { tokenColour } from "./tokens.ts";
 
 const main = async (page: Page) => (await readFile(page, "main.nf")) ?? "";
 const typeErrors = async (page: Page) =>
@@ -107,7 +108,7 @@ test("F-302 step 2 UX-24 LA-32: dragging TOUCH's output onto DESCRIBE sample tur
   expect(
     await path.evaluate((el) => getComputedStyle(el).stroke),
     "the error colour",
-  ).toBe("rgb(155, 28, 28)");
+  ).toBe(await tokenColour(page, "--color-error"));
   await expect(page.locator(".edge-mismatch-glyph")).toBeVisible();
   const at = await edgeMidpoint(edge);
   await page.mouse.move(at.x - 20, at.y - 20);
@@ -133,7 +134,7 @@ test("F-302 UX-24: mismatch red wins over the selection highlight", async ({
   await expect(path).toHaveClass(/is-highlighted/);
   await expect(path).toHaveClass(/is-mismatch/);
   expect(await path.evaluate((el) => getComputedStyle(el).stroke)).toBe(
-    "rgb(155, 28, 28)",
+    await tokenColour(page, "--color-error"),
   );
 });
 

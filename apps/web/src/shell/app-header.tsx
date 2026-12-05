@@ -5,6 +5,7 @@ import {
   StorageWarning,
 } from "../project/project-status";
 import type { StorageUsage } from "../project/storage-health";
+import { ThemeControl } from "./theme-control";
 
 const APP_NAME = "nf-builder";
 
@@ -89,6 +90,7 @@ export function AppHeader({
           </label>
         </div>
       )}
+      <ThemeControl />
     </header>
   );
 }

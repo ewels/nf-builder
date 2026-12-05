@@ -5,7 +5,7 @@ import type { Diagnostic, ParseProblem } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { useEffect, useRef, useState } from "react";
 import { canvasStore } from "../canvas/canvas-store";
-import { NEXTFLOW_THEME, registerLanguage } from "../code/languages";
+import { codeEditorLook, registerLanguage } from "../code/languages";
 import { diagnosticsToMarkers, problemsToMarkers } from "../code/markers";
 import { monaco } from "../code/monaco";
 import { currentHoverHint } from "./hover-hint";
@@ -93,7 +93,7 @@ export default function DeclarationEditor(
       host.current.dataset.language = "nextflow";
       const editor = monaco.editor.create(host.current, {
         model: declaration,
-        theme: NEXTFLOW_THEME,
+        ...codeEditorLook(),
         automaticLayout: true,
         fixedOverflowWidgets: true,
         minimap: { enabled: false },

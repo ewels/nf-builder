@@ -272,17 +272,18 @@ test("F-208 UX-27 ADR-0003: Nextflow highlighting gives a keyword and an identif
   page,
 }) => {
   await openSplit(page);
-  const tokenClass = async (text: string) =>
+  // the design's code theme gives identifiers the default colour, so Monaco merges one with the text around it
+  const tokenClass = async (text: RegExp) =>
     page
       .locator(".monaco-editor .view-line span[class^='mtk']")
-      .filter({ hasText: new RegExp(`^${text}$`) })
+      .filter({ hasText: text })
       .first()
       .getAttribute("class");
   await expect(
     page.locator(".monaco-editor .view-line span[class^='mtk']").first(),
   ).toBeVisible();
-  const keyword = await tokenClass("process");
-  const identifier = await tokenClass("name");
+  const keyword = await tokenClass(/^process$/);
+  const identifier = await tokenClass(/\bname:/);
   expect(keyword).not.toBeNull();
   expect(identifier).not.toBeNull();
   expect(keyword).not.toBe(identifier);
@@ -421,8 +422,22 @@ async function visualReady(page: Page): Promise<Locator[]> {
         ),
     )
     .toBeGreaterThan(2);
+  // the web fonts are in and Monaco has measured them (it measures again on a late font)
+  await page.evaluate(() => document.fonts.ready);
   await layoutSettled(page);
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+  // Monaco shows its overlay scrollbar while the pointer is over the editor and for a moment after the editor is laid
+  // out, then fades it: move the pointer away and wait for the fade
+  await page.mouse.move(0, 0);
+  await expect
+    .poll(() =>
+      page
+        .locator(".monaco-editor .scrollbar.vertical")
+        .evaluateAll((els) =>
+          els.every((el) => el.classList.contains("invisible")),
+        ),
+    )
+    .toBe(true);
   return [page.locator(".monaco-editor .cursors-layer")];
 }
 

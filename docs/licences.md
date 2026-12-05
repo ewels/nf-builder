@@ -52,3 +52,6 @@ Every vendored file and runtime dependency with terms beyond a standard permissi
 | marked 18.2.1 (markedjs/marked) | Markdown preview in `@nf-builder/web` (F-605) | MIT | npm package licence; lazy preview chunk |
 | DOMPurify 3.4.18 (cure53/DOMPurify) | Sanitising the Markdown preview in `@nf-builder/web` (F-605, QA-31) | MPL-2.0 OR Apache-2.0, used under Apache-2.0 | Lazy preview chunk; licence comment stripped by minification, so F-704 carries the text. Separate from Monaco's bundled copy |
 | jsdom 31.0.1 | Sanitiser unit tests in `@nf-builder/web` (F-605) | MIT | Dev dependency only; not shipped |
+| Inter variable, Latin subset (`apps/web/src/fonts/InterVariable.woff2`, from `@fontsource-variable/inter` 5.3.0) | UI typeface (F-706, ADR 0098) | OFL-1.1 | Vendored; licence in `OFL-Inter.txt`, provenance in `SOURCE.md`; notices page is F-704's |
+| JetBrains Mono variable, Latin subset (`apps/web/src/fonts/JetBrainsMono-Variable.woff2`, from `@fontsource-variable/jetbrains-mono` 5.3.0) | code typeface (F-706, ADR 0098) | OFL-1.1 | Vendored; licence in `OFL-JetBrainsMono.txt`, provenance in `SOURCE.md`; notices page is F-704's |
+| `@axe-core/playwright` and `axe-core` 4.14.1 (dequelabs) | Colour-contrast checks in end-to-end tests (F-706, ADR 0099) | MPL-2.0 | Dev dependency, end-to-end tests only; not shipped |

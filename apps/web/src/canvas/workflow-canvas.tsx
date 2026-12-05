@@ -48,6 +48,7 @@ import {
   readPaletteDrag,
 } from "../palette/palette-drag";
 import { useProblems } from "../problems/problems-store";
+import { useTheme } from "../theme/theme-store";
 import { ContextMenu } from "../ui/context-menu";
 import { Tooltip } from "../ui/tooltip";
 import {
@@ -582,6 +583,7 @@ function CanvasInner({
     zoomIn,
     zoomOut,
   } = useReactFlow();
+  const colorMode = useTheme((s) => s.resolved);
   const keepViewport = useRef(!refit);
   keepViewport.current = !refit;
   // set by a chain toggle: the next time the nodes are initialised again is not a reason to refit (F-308)
@@ -839,7 +841,7 @@ function CanvasInner({
             elevateEdgesOnSelect={false}
             nodeTypes={NODE_TYPES}
             edgeTypes={EDGE_TYPES}
-            forceColorMode="light"
+            forceColorMode={colorMode}
             fitView={fitOnMount}
             fitViewOptions={FIT}
             defaultViewport={viewport}
