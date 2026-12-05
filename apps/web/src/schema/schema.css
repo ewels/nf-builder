@@ -146,6 +146,13 @@
 
 .schema-moves {
   margin-left: auto;
+  flex-wrap: nowrap;
+  flex: none;
+}
+
+.select-trigger.schema-group-select {
+  width: auto;
+  max-width: 12rem;
 }
 
 .schema-editor-fields {
