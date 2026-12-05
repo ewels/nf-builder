@@ -383,6 +383,9 @@ for (const scheme of SCHEMES) {
     await treeRow(page, "nextflow_schema.json").click();
     const schema = page.locator('[data-schema-state="ready"]');
     await expect(schema).toBeVisible();
+    // the form is a lazy chunk: wait past its Suspense fallback
+    await expect(schema.getByText("Loading the form…")).toHaveCount(0);
+    await expect(schema.locator("input").first()).toBeVisible();
     await expectFormLook(page, schema, ".schema-group");
     await expect(
       schema.getByRole("button", { name: /^Remove/ }).first(),
@@ -401,6 +404,9 @@ for (const scheme of SCHEMES) {
     await treeRow(page, "assets/schema_input.json").click();
     const sheet = page.locator('[data-schema-state="ready"]');
     await expect(sheet).toBeVisible();
+    // the form is a lazy chunk: wait past its Suspense fallback
+    await expect(sheet.getByText("Loading the form…")).toHaveCount(0);
+    await expect(sheet.locator("input").first()).toBeVisible();
     await expectFormLook(page, sheet, ".schema-group");
     expect(
       await contrastViolations(page, '[data-schema-state="ready"]'),
@@ -755,6 +761,9 @@ test(
       await treeRow(page, "nextflow_schema.json").click();
       const schema = page.locator('[data-schema-state="ready"]');
       await expect(schema).toBeVisible();
+      // the form is a lazy chunk: wait past its Suspense fallback
+      await expect(schema.getByText("Loading the form…")).toHaveCount(0);
+      await expect(schema.locator("input").first()).toBeVisible();
       await baseline(page, testInfo, `design-schema-${scheme}.png`, {
         target: schema,
       });
