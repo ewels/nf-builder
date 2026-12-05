@@ -1,5 +1,7 @@
 // F-709 end-to-end checks of the forms and overlays redesign (ADR 0098, ADR 0102). Values come from tokens.
+import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { REPO_ROOT } from "../scripts/check-common.ts";
 import {
   canvasReady,
   layoutSettled,
@@ -17,6 +19,13 @@ import {
   style,
   tokenShadow,
 } from "./design.ts";
+import { openStoredFixture } from "./history.ts";
+import {
+  CONFIGURE_START,
+  GREET_NODE,
+  openPopupByDoubleClick,
+  popup,
+} from "./popup.ts";
 import { createProjectInUi, switcher } from "./projects.ts";
 import { openNewProjectDialog } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
@@ -211,5 +220,59 @@ for (const scheme of SCHEMES) {
       "color",
       await colour("--accent"),
     );
+  });
+}
+
+const LEGACY_START = join(REPO_ROOT, "tools/oracle/cases/f306-start");
+
+for (const scheme of SCHEMES) {
+  test(`F-709 step 1 UX-40 UX-41 QA-10: the edit popup follows the design in ${scheme}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.emulateMedia({ colorScheme: scheme });
+    const colour = (name: string) => tokenColour(page, name);
+    await openStoredFixture(page, "popup-design", CONFIGURE_START);
+    await openPopupByDoubleClick(page, GREET_NODE);
+    const dialog = popup(page);
+    await expect(dialog).toBeVisible();
+    expect((await dialog.boundingBox())?.width).toBe(720);
+    await expectDialogLook(dialog, page);
+    const selected = dialog.getByRole("tab", { selected: true });
+    await expect(selected).toHaveCSS("border-bottom-width", "2px");
+    await expect(selected).toHaveCSS(
+      "border-bottom-color",
+      await colour("--accent"),
+    );
+    await expect(dialog.locator(".popup-section").first()).toHaveCSS(
+      "border-radius",
+      "6px",
+    );
+    const add = dialog.getByRole("button", { name: "Add input", exact: true });
+    await expect(add).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(add).toHaveCSS("color", await colour("--accent"));
+    const apply = dialog.getByRole("button", { name: "Apply", exact: true });
+    await add.click();
+    await expect(apply).toBeEnabled();
+    await expect(apply).toHaveCSS("background-color", await colour("--accent"));
+    expect(await overflowingText(dialog)).toEqual([]);
+    expect(await contrastViolations(page, "dialog[open]")).toEqual([]);
+  });
+
+  test(`F-709 step 1 UX-41 QA-10: the legacy process popup follows the design in ${scheme}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.emulateMedia({ colorScheme: scheme });
+    await openStoredFixture(page, "popup-legacy-design", LEGACY_START);
+    await openPopupByDoubleClick(page, "main.nf#/legacy_out");
+    const dialog = page.getByRole("dialog", {
+      name: "Edit process LEGACY_COUNT",
+    });
+    await expect(dialog).toBeVisible();
+    expect((await dialog.boundingBox())?.width).toBe(720);
+    await expectDialogLook(dialog, page);
+    expect(await overflowingText(dialog)).toEqual([]);
+    expect(await contrastViolations(page, "dialog[open]")).toEqual([]);
   });
 }

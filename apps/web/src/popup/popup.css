@@ -1,22 +1,12 @@
 /* The edit popup (F-303, UX-40 to UX-44). */
 .edit-popup {
-  width: min(760px, 92vw);
+  width: min(720px, 92vw);
   max-height: 90vh;
-  padding: var(--space-4);
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
   overflow-y: auto;
-}
-
-.edit-popup::backdrop {
-  background: var(--overlay);
 }
 
 .edit-popup h2 {
   margin: 0 0 var(--space-2);
-  font-size: 16px;
 }
 
 .popup-tabs {
@@ -28,20 +18,23 @@
 
 .popup-tabs [role="tab"] {
   font: inherit;
+  font-weight: var(--weight-medium);
   padding: var(--space-1) var(--space-3);
-  color: var(--text);
+  color: var(--text-muted);
   background: none;
   border: 0;
   border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
   cursor: pointer;
 }
 
 .popup-tabs [role="tab"][aria-selected="true"] {
+  color: var(--text);
   border-bottom-color: var(--accent);
 }
 
 .popup-tabs [role="tab"][aria-disabled="true"] {
-  color: var(--text-muted);
+  color: var(--text-disabled);
   cursor: default;
 }
 
@@ -57,12 +50,12 @@
   margin: 0 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-2);
 }
 
 .popup-section legend {
   padding: 0 var(--space-1);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .popup-rows {
@@ -90,22 +83,14 @@
   color: var(--text-muted);
 }
 
-.edit-popup input[type="text"],
-.edit-popup textarea {
-  font: inherit;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
 .edit-popup textarea {
   width: 100%;
   box-sizing: border-box;
 }
 
 .edit-popup .popup-mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
 }
 
 .edit-popup [aria-invalid="true"] {
@@ -135,19 +120,12 @@
   margin-left: auto;
 }
 
-.edit-popup button {
-  font: inherit;
-  font-size: 13px;
-  padding: 2px var(--space-2);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  cursor: pointer;
+.edit-popup .popup-add {
+  color: var(--accent);
 }
 
-.edit-popup button:disabled {
-  opacity: 0.6;
-  cursor: default;
+.popup-migrate {
+  margin-right: auto;
 }
 
 .popup-check {
@@ -291,21 +269,11 @@
 .migrate-dialog {
   width: min(960px, 94vw);
   max-height: 92vh;
-  padding: var(--space-4);
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
   overflow-y: auto;
-}
-
-.migrate-dialog::backdrop {
-  background: var(--overlay);
 }
 
 .migrate-dialog h2 {
   margin: 0 0 var(--space-2);
-  font-size: 16px;
 }
 
 .migrate-type {
