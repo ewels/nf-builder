@@ -9,7 +9,7 @@ import { readProject } from "./engine.ts";
 import { historyStatus } from "./history.ts";
 import { addStatus } from "./palette-add.ts";
 import { engineDiagnostics } from "./problems.ts";
-import { createProjectInUi, readFile, switcher } from "./projects.ts";
+import { appStarted, createProjectInUi, readFile } from "./projects.ts";
 import { chooseZip, closeImportReport, writeZip } from "./zips.ts";
 
 /** The oracle case the blank template plus the nf-schema plugin must equal (CI lints it). */
@@ -28,7 +28,7 @@ const pluginButton = (page: Page): Locator =>
 /** A new stored project from the blank template, its canvas drawn, with nf-schema found in the palette. */
 async function blankWithSearch(page: Page, name: string): Promise<void> {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createProjectInUi(page, name);
   await canvasReady(page);
   await layoutSettled(page);
@@ -123,7 +123,7 @@ test("F-505 IO-33 AR-23: a project with no nextflow.config gets one with the plu
   const main = readProject(CASE).find((f) => f.path === "main.nf")?.text ?? "";
   writeZip({ "main.nf": main }, zip);
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   const dialog = await chooseZip(page, zip);
   await dialog.getByLabel("Name").fill("plugin-no-config");
   await dialog.getByRole("button", { name: "Create" }).click();

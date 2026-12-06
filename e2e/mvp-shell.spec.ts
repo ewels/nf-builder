@@ -14,6 +14,7 @@ import { mockGithub, reportRepo } from "./github-mock.ts";
 import { historyStatus, openStoredFixture, pressUndo } from "./history.ts";
 import { dragNode } from "./layout.ts";
 import {
+  appStarted,
   confirmDelete,
   createProjectInUi,
   deleteDialog,
@@ -35,7 +36,7 @@ const toasts = (page: Page) => page.locator("[data-toast]");
 
 async function blankProject(page: Page, name: string): Promise<void> {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createProjectInUi(page, name);
   await canvasReady(page);
   await layoutSettled(page);
@@ -156,7 +157,7 @@ test("F-319 step 2 UX-27: pan and zoom in workflow tab A, switch to workflow tab
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await openAlignFixture(page, "viewport-tabs");
   // tab B: the ALIGN subworkflow, opened from its call in the entry workflow (tab A)
   await node(page, ALIGNED).locator(".canvas-node-title").first().dblclick();
@@ -282,7 +283,7 @@ test("F-319 step 3 UX-26 UX-70: Shift+F10 on a node opens the context menu; Dele
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await openStoredFixture(page, "Menu", F310_DELETE_START);
   await selectNode(page, STAMP);
   await node(page, STAMP).focus();
@@ -366,7 +367,7 @@ test("F-319 step 5 UX-61: a zip import goes Source, Review with Back, and Create
     zip,
   );
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   const dialog = await openNewProjectDialog(page);
   await dialog.getByRole("radio", { name: "Import" }).check();
   await dialog.getByRole("radio", { name: "Zip file" }).check();
@@ -409,7 +410,7 @@ test("F-319 step 5 UX-61 IO-14: a missing GitHub repository offers Open on GitHu
     }),
   });
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   const dialog = await reviewGithub(page, "ewels/missing-demo", "");
   await expect(dialog.getByRole("alert")).toContainText("wasn't found");
   await expect(

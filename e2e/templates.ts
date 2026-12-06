@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { readProject } from "./engine.ts";
-import { switcher } from "./projects.ts";
+import { clickNewProject } from "./projects.ts";
 
 export interface TemplateCase {
   /** The template id, which is its directory in the pack. */
@@ -62,11 +62,7 @@ export const newProjectDialog = (root: Page | FrameLocator): Locator =>
 export async function openNewProjectDialog(
   root: Page | FrameLocator,
 ): Promise<Locator> {
-  await switcher(root).click();
-  await root
-    .locator(".project-panel")
-    .getByRole("button", { name: "New project…" })
-    .click();
+  await clickNewProject(root);
   const dialog = newProjectDialog(root);
   await dialog.waitFor();
   return dialog;

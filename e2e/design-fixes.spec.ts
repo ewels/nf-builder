@@ -15,7 +15,12 @@ import { expandPath, showFiles } from "./files.ts";
 import { currentFiles, openStoredFixture } from "./history.ts";
 import { openPathInUi } from "./markdown.ts";
 import { addDirective, openPopupByDoubleClick, popup } from "./popup.ts";
-import { createProjectInUi, deleteDialog, switcher } from "./projects.ts";
+import {
+  appStarted,
+  createProjectInUi,
+  deleteDialog,
+  switcher,
+} from "./projects.ts";
 import { createFromTemplate, openNewProjectDialog } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
 import { ALIGNED, openAlignFixture, tabNamed } from "./workflow-tabs.ts";
@@ -95,7 +100,7 @@ test("F-710 step 2 ADR-0102: Update meta.yml and Delete project keep their title
   const viewport = { width: 1024, height: 700 };
   let page = await freshPage(browser, testInfo, "light", viewport);
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createProjectInUi(page, "frame-delete");
   await canvasReady(page);
   await layoutSettled(page);
@@ -129,7 +134,7 @@ const FASTQC_NODE = "main.nf#/fastqc";
 
 async function openFastqcPopup(page: Page, name: string): Promise<Locator> {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Samplesheet to MultiQC", name);
   await canvasReady(page);
   await layoutSettled(page);
@@ -281,7 +286,7 @@ for (const files of [false, true])
     }, testInfo) => {
       test.skip(testInfo.project.name !== "chromium", "one browser is enough");
       await page.goto("./");
-      await expect(switcher(page)).toBeEnabled();
+      await appStarted(page);
       if (source === "template")
         await createFromTemplate(page, "Samplesheet to MultiQC", "refit");
       else await openCodeFixture(page);

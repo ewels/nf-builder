@@ -7,10 +7,10 @@ import { canvasReady, canvasStill, layoutSettled, node } from "./canvas.ts";
 import { selectedValue } from "./controls.ts";
 import { readProject } from "./engine.ts";
 import {
+  appStarted,
   readFile,
   readStoredDatabase,
   saveState,
-  switcher,
 } from "./projects.ts";
 
 const LAYOUT_FIXTURE = join(REPO_ROOT, "tools/oracle/cases/f111-start-typed");
@@ -37,7 +37,7 @@ export async function openStoredProject(
   extra: { path: string; text: string }[] = [],
 ): Promise<void> {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   const version = await selectedValue(page.getByLabel("Nextflow version"));
   const files = [...readProject(LAYOUT_FIXTURE), ...extra];
   await page.evaluate(

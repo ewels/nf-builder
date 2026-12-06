@@ -30,7 +30,12 @@ import {
   storedFiles,
 } from "./history.ts";
 import { dragNode, waitSaved } from "./layout.ts";
-import { createProjectInUi, readFile, switcher } from "./projects.ts";
+import {
+  appStarted,
+  createProjectInUi,
+  readFile,
+  switcher,
+} from "./projects.ts";
 import { PREVIEW_URL } from "./urls.ts";
 
 const tree = (dir: string): Record<string, string> =>
@@ -245,7 +250,7 @@ test("F-310 ADR-0044 UX-26: copy and paste work in a cross-origin iframe without
     `<iframe id="app" src="${PREVIEW_URL}" width="1200" height="800"></iframe>`,
   );
   const frame = page.frameLocator("#app");
-  await expect(switcher(frame)).toBeEnabled();
+  await appStarted(frame);
   const appFrame = page.frames().find((f) => f.url() === PREVIEW_URL);
   if (appFrame === undefined) throw new Error("the app frame isn't there");
   const make = (name: string, files: { path: string; text: string }[]) =>

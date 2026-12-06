@@ -7,7 +7,7 @@ import { SMOKE_TAG } from "./browsers.ts";
 import { lazyJsFiles } from "./code-view.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
-import { readStoredDatabase, switcher } from "./projects.ts";
+import { appStarted, readStoredDatabase, switcher } from "./projects.ts";
 import { templateFilesOnDisk } from "./templates.ts";
 import { PREVIEW_URL } from "./urls.ts";
 import {
@@ -75,7 +75,7 @@ test("F-403 step 1 IO-11 IO-12 QA-30: a GitHub archive zip of rnaseq-nf imports 
   gitArchiveZip(dir, top, zip);
   const watch = await watchForCspViolations(page);
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   const dialog = await chooseZip(page, zip);
   const summary = dialog.locator(".import-summary");
   await expect(summary).toContainText("23 files");
@@ -114,7 +114,7 @@ test("F-403 IO-12: removing /data/ from the ignore list before confirming update
   const zip = testInfo.outputPath("rnaseq-nf-main.zip");
   gitArchiveZip(dir, "rnaseq-nf-main", zip);
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   const dialog = await chooseZip(page, zip);
   await expect(dialog.locator(".import-summary")).toContainText("23 files");
   const list = dialog.getByLabel("Ignore list");
@@ -143,7 +143,7 @@ test("F-403 step 2 IO-12 QA-32: a zip with more than 20,000 entries is refused w
   const zip = testInfo.outputPath("many.zip");
   writeZip(entries, zip, 0);
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   const before = (await stored(page)).projects.length;
   const dialog = await chooseZip(page, zip);
   await expect(dialog.getByRole("alert")).toHaveText(
@@ -162,7 +162,7 @@ test("F-403 step 2 IO-12 QA-32: a zip that expands to more than 200 MB is refuse
   const zip = testInfo.outputPath("big.zip");
   writeZip({ "big/zeros.txt": new Uint8Array(201_000_000) }, zip, 1);
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   const before = (await stored(page)).projects.length;
   const started = Date.now();
   const dialog = await chooseZip(page, zip);
@@ -181,7 +181,7 @@ test("F-403 IO-11 IO-12: a zip with no top-level folder keeps its paths, a file 
   const notZip = testInfo.outputPath("not.zip");
   writeFileSync(notZip, "this is not a zip archive, only some text of a size");
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   const dialog = await chooseZip(page, flat);
   await expect(dialog.locator(".import-summary")).toContainText("2 files");
   await expect(dialog.locator(".import-summary")).not.toContainText(
@@ -206,7 +206,7 @@ test(
     const zip = testInfo.outputPath("hello-world-main.zip");
     gitArchiveZip(dir, "hello-world-main", zip);
     await page.goto("./");
-    await expect(switcher(page)).toBeEnabled();
+    await appStarted(page);
     const dialog = await chooseZip(page, zip);
     await expect(
       dialog.getByRole("heading", { name: "Review", exact: true }),
@@ -244,7 +244,7 @@ test("F-403 IO-11 QA-30 ADR-0044: inside a cross-origin iframe a zip is read and
     `<iframe id="app" src="${PREVIEW_URL}" width="1200" height="800"></iframe>`,
   );
   const frame = page.frameLocator("#app");
-  await expect(switcher(frame)).toBeEnabled();
+  await appStarted(frame);
   const dialog = await chooseZip(frame, zip);
   await expect(dialog.locator(".import-summary")).toContainText("1 file");
   const appFrame = page.frames().find((f) => f.url() === PREVIEW_URL);

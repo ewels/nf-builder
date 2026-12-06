@@ -15,7 +15,7 @@ import {
   projectFiles,
   viewportTransform,
 } from "./palette-add.ts";
-import { createProjectInUi, readFile, switcher } from "./projects.ts";
+import { appStarted, createProjectInUi, readFile } from "./projects.ts";
 
 const PROCESS = "main.nf#/NEW_PROCESS@1";
 const WORKFLOW = "main.nf#/NEW_WORKFLOW@1";
@@ -23,7 +23,7 @@ const WORKFLOW = "main.nf#/NEW_WORKFLOW@1";
 /** A new stored project from the blank template, its canvas drawn and settled. */
 async function blank(page: Page, name: string): Promise<void> {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createProjectInUi(page, name);
   await canvasReady(page);
   await layoutSettled(page);

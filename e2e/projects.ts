@@ -28,20 +28,49 @@ export const readFile = (page: Page, path: string): Promise<string | null> =>
 export const switcher = (root: Page | FrameLocator): Locator =>
   root.getByRole("banner").locator(".project-switcher-button");
 
+/**
+ * Waits until the app has started: the welcome page (no project) or the builder header's enabled project button.
+ * Works on both layouts (F-714).
+ */
+export async function appStarted(root: Page | FrameLocator): Promise<void> {
+  await root
+    .locator(".welcome, .project-switcher-button:not(:disabled)")
+    .first()
+    .waitFor();
+}
+
+/** The "New project…" button of the header, which both the builder header and the welcome header have (F-714). */
+export const headerNewProject = (root: Page | FrameLocator): Locator =>
+  root.getByRole("banner").getByRole("button", { name: "New project…" });
+
+/**
+ * Opens the New project dialog the way a person does on whichever header is showing: through the project panel when
+ * the builder header has one (focus returns to the switcher, QA-10), else the welcome header's button (F-714).
+ */
+export async function clickNewProject(
+  root: Page | FrameLocator,
+): Promise<void> {
+  if ((await switcher(root).count()) === 0) {
+    await headerNewProject(root).click();
+    return;
+  }
+  await switcher(root).click();
+  await root
+    .locator(".project-panel")
+    .getByRole("button", { name: "New project…" })
+    .click();
+}
+
 /** The save-state text in the header. */
 export const saveState = (page: Page): Locator =>
   page.getByRole("banner").locator(".save-state");
 
-/** Creates and opens a project through the header panel and the New project dialog, by Start blank (F-203). */
+/** Creates and opens a project through New project… and the New project dialog, by Start blank (F-203). */
 export async function createProjectInUi(
   page: Page,
   name: string,
 ): Promise<void> {
-  await switcher(page).click();
-  await page
-    .locator(".project-panel")
-    .getByRole("button", { name: "New project…" })
-    .click();
+  await clickNewProject(page);
   const dialog = page.getByRole("dialog", { name: "New project" });
   await dialog.getByLabel("Name").fill(name);
   await dialog.getByRole("radio", { name: "Start blank" }).check();
@@ -56,6 +85,15 @@ export async function createProjectInUi(
     .getByRole("banner")
     .getByRole("button", { name, exact: true })
     .waitFor();
+}
+
+/** Creates and opens a blank project and waits for the builder (F-714). */
+export async function openBlankProject(
+  page: Page,
+  name: string,
+): Promise<void> {
+  await appStarted(page);
+  await createProjectInUi(page, name);
 }
 
 /**

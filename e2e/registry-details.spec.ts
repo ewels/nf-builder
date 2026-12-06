@@ -13,7 +13,7 @@ import { expandPath, showFiles, treeRow } from "./files.ts";
 import { historyStatus } from "./history.ts";
 import { addStatus, caseFiles, projectFiles } from "./palette-add.ts";
 import { popup } from "./popup.ts";
-import { readFile, switcher } from "./projects.ts";
+import { appStarted, readFile } from "./projects.ts";
 import {
   applyOutcome,
   NARROW,
@@ -34,7 +34,7 @@ const UPSTREAM = `https://registry.nextflow.io/modules/${MODULE}@${VERSION}`;
 /** Hello world with nf-core/fastqc inserted and connected: the f504-insert-fastqc project. */
 async function helloWithFastqc(page: Page, name: string): Promise<void> {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Hello world", name);
   await canvasReady(page);
   await layoutSettled(page);

@@ -47,7 +47,7 @@ import {
   popup,
 } from "./popup.ts";
 import { statusCount } from "./problems.ts";
-import { createProjectInUi, switcher } from "./projects.ts";
+import { appStarted, createProjectInUi, switcher } from "./projects.ts";
 import { openNewProjectDialog } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
 
@@ -185,7 +185,7 @@ for (const scheme of SCHEMES) {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("./");
-    await expect(switcher(page)).toBeEnabled();
+    await appStarted(page);
     await createProjectInUi(page, "layers");
     await canvasReady(page);
     await switcher(page).click();
@@ -496,7 +496,7 @@ for (const scheme of SCHEMES) {
     const fresh = () => freshPage(browser, testInfo, scheme);
     let page = await fresh();
     await page.goto("./");
-    await expect(switcher(page)).toBeEnabled();
+    await appStarted(page);
     await createProjectInUi(page, "dialog-look");
     await canvasReady(page);
     await layoutSettled(page);
@@ -612,7 +612,7 @@ for (const scheme of SCHEMES) {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("./");
-    await expect(switcher(page)).toBeEnabled();
+    await appStarted(page);
     await createProjectInUi(page, "empty-problems");
     await canvasReady(page);
     await statusCount(page, "problems").click();
@@ -772,7 +772,7 @@ test(
 
       page = await fresh();
       await page.goto("./");
-      await expect(switcher(page)).toBeEnabled();
+      await appStarted(page);
       await createProjectInUi(page, "visual-delete");
       await canvasReady(page);
       await openFromSwitcher(page, "Delete project…");
@@ -784,7 +784,7 @@ test(
 
       page = await fresh();
       await page.goto("./");
-      await expect(switcher(page)).toBeEnabled();
+      await appStarted(page);
       await createProjectInUi(page, "visual-states");
       await canvasReady(page);
       await statusCount(page, "problems").click();

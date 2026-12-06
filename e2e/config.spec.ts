@@ -32,7 +32,7 @@ import { expectSelected } from "./controls.ts";
 import { readProject } from "./engine.ts";
 import { historyStatus } from "./history.ts";
 import { editorSelection, engineDiagnostics } from "./problems.ts";
-import { switcher } from "./projects.ts";
+import { appStarted } from "./projects.ts";
 import { NARROW, resize, WIDE } from "./read-only.ts";
 import { createFromTemplate } from "./templates.ts";
 
@@ -317,7 +317,7 @@ test("F-601 F-203: manifest.name is set through the form on a Hello world projec
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Hello world", "Hello config");
   await canvasReady(page);
   await page.getByRole("button", { name: "Open nextflow.config" }).click();

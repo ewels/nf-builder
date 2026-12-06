@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { expandPath, showFiles, treeRow } from "./files.ts";
 import { pressUndo } from "./history.ts";
-import { readFile, switcher } from "./projects.ts";
+import { appStarted, readFile, switcher } from "./projects.ts";
 import { createFromTemplate, templateFilesOnDisk } from "./templates.ts";
 import { chooseZip, closeImportReport, writeZip } from "./zips.ts";
 
@@ -18,7 +18,7 @@ test("F-606 step 1 FI-40 FI-42: from a template with Publish docs on, Files show
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Hello world", "Docs on", {
     publishDocs: true,
   });
@@ -32,7 +32,7 @@ test("F-606 step 1 FI-40 FI-42: from a template with Publish docs on, Files show
 
 test("F-606 step 1: with Publish docs off, none of them", async ({ page }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Hello world", "Docs off", {
     publishDocs: false,
   });
@@ -49,7 +49,7 @@ test("F-606 step 3 FI-43: a zip import of the hello-world tree has no docs files
   const zip = testInfo.outputPath("hello.zip");
   writeZip(files, zip);
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   const dialog = await chooseZip(page, zip);
   await dialog.getByLabel("Name").fill("Imported hello");
   await dialog.getByRole("button", { name: "Create" }).click();

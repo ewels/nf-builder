@@ -15,7 +15,7 @@ import {
   popup,
 } from "./popup.ts";
 import { engineDiagnostics } from "./problems.ts";
-import { switcher } from "./projects.ts";
+import { appStarted } from "./projects.ts";
 import { registryRegion } from "./registry-snapshots.ts";
 import { createFromTemplate } from "./templates.ts";
 
@@ -73,7 +73,7 @@ test("F-318 step 2 FI-02: a Hello world manifest card shows only the set options
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Hello world", "Forms config");
   await canvasReady(page);
   // The Files view's Configuration button opens the config tab.

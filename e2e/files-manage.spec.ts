@@ -17,7 +17,7 @@ import {
 import { historyStatus } from "./history.ts";
 import { projectFiles } from "./palette-add.ts";
 import { engineDiagnostics } from "./problems.ts";
-import { switcher } from "./projects.ts";
+import { appStarted } from "./projects.ts";
 import { applyOutcome, PHONE } from "./read-only.ts";
 import { createFromTemplate, templateFilesOnDisk } from "./templates.ts";
 
@@ -38,7 +38,7 @@ const toastText = (page: Page) =>
 /** A new stored project from the Hello world template with the Files view shown. */
 async function hello(page: Page, name: string): Promise<void> {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Hello world", name);
   await canvasReady(page);
   await layoutSettled(page);
@@ -126,7 +126,7 @@ test("F-313 step 2 UX-16 AR-23: delete a file and a folder: rows and tabs go, un
   const gone = await projectFiles(page);
   expect(Object.keys(gone)).not.toContain("README.md");
   await page.reload();
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await showFiles(page);
   await expect(filesPanel(page)).toBeVisible();
   await expect(treeRow(page, "main.nf")).toBeVisible();

@@ -6,7 +6,7 @@ import { unzipSync } from "fflate";
 import { centralEntries } from "../packages/sources/test/fixtures/zip-attrs.ts";
 import { canvasReady } from "./canvas.ts";
 import type { ExportedZip } from "./export.ts";
-import { readStoredDatabase, switcher } from "./projects.ts";
+import { appStarted, readStoredDatabase, switcher } from "./projects.ts";
 import { canvasNodeIds } from "./templates.ts";
 
 /** Opens Export all projects… in the switcher panel and downloads the backup. */
@@ -49,7 +49,7 @@ export async function clearStorage(page: Page): Promise<void> {
       }),
   );
   await page.reload();
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await expect(switcher(page)).toHaveText(/No project/);
   const db = await readStoredDatabase(page);
   expect(db.stores.projects?.records).toEqual([]);

@@ -27,11 +27,11 @@ import {
 } from "./files.ts";
 import { historyStatus } from "./history.ts";
 import {
+  appStarted,
   createProjectInUi,
   readFile,
   readStoredDatabase,
   saveState,
-  switcher,
 } from "./projects.ts";
 import { PHONE } from "./read-only.ts";
 import { writeZip } from "./zips.ts";
@@ -64,7 +64,7 @@ const undoButton = (page: Page) =>
 /** A new stored project with the Files view shown. */
 async function blankProject(page: Page, name: string): Promise<void> {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createProjectInUi(page, name);
   await showFiles(page);
 }
@@ -120,7 +120,7 @@ test("F-210 step 1 UX-16 IO-01 QA-30: a file and a folder created from the Files
   );
   await expect(saveState(page)).toHaveText("Saved in this browser");
   await page.reload();
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await showFiles(page);
   for (const path of [
     "notes.txt",
@@ -483,7 +483,7 @@ test("F-210 F-703 UX-04: a file dropped on the page at 390 px, where the Files v
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await page.setViewportSize(PHONE);
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await expect(page.locator("#column-left")).toHaveCount(0);
   const url = page.url();
   expect(

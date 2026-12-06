@@ -31,7 +31,7 @@ import {
   problemsReady,
   statusCount,
 } from "./problems.ts";
-import { readFile, switcher } from "./projects.ts";
+import { appStarted, readFile, switcher } from "./projects.ts";
 import {
   applyOutcome,
   horizontalOverflow,
@@ -59,7 +59,7 @@ test("F-703 UX-04: at 390 px the app starts read-only with the note and without 
   const watch = await watchForCspViolations(page);
   await page.setViewportSize(PHONE);
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await expect(readOnlyNote(page)).toHaveText(NOTE_TEXT);
   await expect(palette(page)).toHaveCount(0);
   await expect(page.locator('[role="separator"]')).toHaveCount(0);
@@ -83,7 +83,7 @@ test("F-703 UX-04: the switch is at 1024 px, and canvas and details stack below 
 }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await expect(readOnlyNote(page)).toHaveCount(0);
   await expect(palette(page)).toBeVisible();
 
@@ -296,7 +296,7 @@ test("F-703 UX-04 F-207: viewing a project without a sidecar at 390 px lays it o
 }) => {
   await page.setViewportSize(PHONE);
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   // stored through the raw engine hook, which no viewport guards: a project that never had a sidecar
   await storeCanvasProject(page, "No sidecar", "26.10");
   await canvasReady(page);
@@ -363,7 +363,7 @@ test("F-703 UX-04 ADR-0044: inside a 390 px cross-origin iframe the app is read-
   await expect(
     frame.getByRole("complementary", { name: "Components and files" }),
   ).toHaveCount(0);
-  await expect(switcher(frame)).toBeEnabled();
+  await appStarted(frame);
   expect(await watch.violations()).toEqual([]);
 });
 
@@ -379,7 +379,7 @@ test.describe("touch", () => {
     page,
   }) => {
     await page.goto("./");
-    await expect(switcher(page)).toBeEnabled();
+    await appStarted(page);
     await storeCanvasProject(page, "Touch project", "26.10");
     await canvasReady(page);
     await expect(readOnlyNote(page)).toHaveText(NOTE_TEXT);

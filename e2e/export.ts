@@ -6,7 +6,7 @@ import {
   type CentralEntry,
   centralEntries,
 } from "../packages/sources/test/fixtures/zip-attrs.ts";
-import { switcher } from "./projects.ts";
+import { appStarted } from "./projects.ts";
 import { chooseZip, closeImportReport } from "./zips.ts";
 
 export interface ExportedZip {
@@ -73,7 +73,7 @@ export async function importZip(
   name: string,
 ): Promise<void> {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   const dialog = await chooseZip(page, zip);
   await dialog.getByLabel("Name").fill(name);
   // the Review step's primary
