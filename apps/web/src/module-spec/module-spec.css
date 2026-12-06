@@ -115,11 +115,11 @@
   font-weight: var(--weight-semibold);
 }
 
-.spec-add-tool {
+.btn.spec-add-tool {
   color: var(--accent);
 }
 
-.spec-remove-tool {
+.btn.spec-remove-tool {
   color: var(--danger-text);
 }
 

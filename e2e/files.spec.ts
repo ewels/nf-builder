@@ -111,7 +111,7 @@ test("F-210 step 1 UX-16 IO-01 QA-30: a file and a folder created from the Files
     "extra-main/modules/local/extra/main.nf": EXTRA_MAIN,
     "extra-main/docs/usage.md": "# Usage\n",
   });
-  await dropFiles(page, filesPanel(page).locator(".files-hint"), [zip]);
+  await dropFiles(page, filesPanel(page).locator("[data-file-drop]"), [zip]);
   await expect(addDialog(page)).toContainText("Add files from extra.zip");
   await expect(addDialog(page)).toContainText("To the top of the project");
   await confirmAdd(page);
@@ -200,7 +200,9 @@ test(
     // Playwright/Firefox limitation, not the app's), so the drop path runs on Chromium; Firefox and WebKit take the
     // same zip through the Upload input, which reaches the same Add files dialog.
     if (testInfo.project.name === "chromium")
-      await dropFiles(page, filesPanel(page).locator(".files-hint"), [zip]);
+      await dropFiles(page, filesPanel(page).locator("[data-file-drop]"), [
+        zip,
+      ]);
     else await uploadFiles(page, [zip]);
     await confirmAdd(page);
     await expect(treeRow(page, "one.txt")).toBeVisible();
@@ -437,7 +439,7 @@ test("F-210 UX-16 IO-12 QA-32: a dropped zip with more than 20,000 entries is re
   const entries: Record<string, string> = {};
   for (let i = 0; i <= 20_000; i += 1) entries[`many/f${i}.txt`] = "";
   const zip = zipOf(testInfo, "many.zip", entries, 0);
-  await dropFiles(page, filesPanel(page).locator(".files-hint"), [zip]);
+  await dropFiles(page, filesPanel(page).locator("[data-file-drop]"), [zip]);
   await expect(filesPanel(page).getByRole("alert")).toHaveText(
     "This zip has more than 20,000 files and folders. Imports take up to 20,000.",
   );
@@ -460,7 +462,7 @@ test("F-210 UX-16: dropping a folder is refused with a message, and a file dropp
   const listed = ((await engineFileList(page)).files ?? [])
     .map((f) => f.path)
     .sort();
-  await dropFolder(page, filesPanel(page).locator(".files-hint"));
+  await dropFolder(page, filesPanel(page).locator("[data-file-drop]"));
   await expect(filesPanel(page).getByRole("alert")).toHaveText(
     "Folders can't be dropped. Drop the files in it, or a zip of the folder.",
   );

@@ -20,7 +20,6 @@ import type {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { canvasStore, useWorkspace } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
-import { useProjects } from "../project/project-store";
 import { isReadOnly } from "../read-only/read-only-store";
 import { GlyphIcon } from "../shell/icons";
 import { ContextMenu } from "../ui/context-menu";
@@ -56,11 +55,10 @@ const DROP_HINT = "Drop files or a .zip here to add them to the project.";
 const MANAGED_TARGET =
   "nf-builder keeps .nf-builder/ up to date itself. Choose another folder.";
 
-/** The panel's layout: the header with its actions, the status line, the tree or why there isn't one, and the drop hint. */
+/** The panel's layout: the header with Configuration and its actions, the status line, the tree or why there isn't one, and the drop hint while a file is dragged over. */
 export function FilesPanelView({
   status,
   message,
-  projectName,
   rows,
   selected,
   notice,
@@ -77,7 +75,6 @@ export function FilesPanelView({
 }: {
   readonly status: FilesStatus;
   readonly message: string | null;
-  readonly projectName?: string;
   readonly rows: readonly FileTreeRow[];
   readonly selected: string | null;
   readonly notice?: FilesNotice | null;
@@ -105,25 +102,35 @@ export function FilesPanelView({
   return (
     <div className="files-panel">
       <header className="files-header">
-        <h3 className="files-title" title={projectName}>
-          {projectName}
-        </h3>
+        {onOpenConfig === undefined ? null : (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm files-config"
+            onClick={onOpenConfig}
+          >
+            <GlyphIcon name="settings" />
+            Configuration
+          </button>
+        )}
         <IconButton
           size="sm"
+          variant="outline"
           tooltipSide="bottom"
           label="New file"
-          icon={<GlyphIcon name="new-file" />}
+          icon={<GlyphIcon name="plus" />}
           onClick={() => onNew?.("file")}
         />
         <IconButton
           size="sm"
+          variant="outline"
           tooltipSide="bottom"
           label="New folder"
-          icon={<GlyphIcon name="new-folder" />}
+          icon={<GlyphIcon name="folder" />}
           onClick={() => onNew?.("folder")}
         />
         <IconButton
           size="sm"
+          variant="outline"
           tooltipSide="bottom"
           label="Upload files"
           tooltip={
@@ -167,15 +174,6 @@ export function FilesPanelView({
         <p className="muted">Loading files…</p>
       ) : (
         <>
-          {onOpenConfig === undefined ? null : (
-            <button
-              type="button"
-              className="files-config"
-              onClick={onOpenConfig}
-            >
-              Configuration
-            </button>
-          )}
           <FileTree
             rows={rows}
             selected={selected}
@@ -187,7 +185,9 @@ export function FilesPanelView({
           />
         </>
       )}
-      <p className="files-hint muted">{DROP_HINT}</p>
+      {dropTarget === null ? null : (
+        <p className="files-hint muted">{DROP_HINT}</p>
+      )}
       {dialogs}
     </div>
   );
@@ -207,9 +207,7 @@ export function FilesPanel(): JSX.Element {
   const selected = useFiles((s) => s.selected);
   const notice = useFiles((s) => s.notice);
   const session = useWorkspace((s) => s.session);
-  const source = useWorkspace((s) => s.source);
   const openFile = useWorkspace((s) => s.openFile);
-  const current = useProjects((s) => s.status.current);
   const rows = useMemo(
     () => fileTreeRows({ files, registry, expanded }),
     [files, registry, expanded],
@@ -393,8 +391,6 @@ export function FilesPanel(): JSX.Element {
   };
 
   const tree = () => projectTreeOf(files.map((f) => f.path));
-  const projectName =
-    source === "project" && current !== null ? current.name : "Unsaved project";
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a drop zone has no keyboard equivalent; Upload files is the one
     <div
@@ -421,7 +417,6 @@ export function FilesPanel(): JSX.Element {
       <FilesPanelView
         status={status}
         message={message}
-        projectName={projectName}
         rows={rows}
         selected={selected}
         notice={notice}

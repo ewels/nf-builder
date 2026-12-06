@@ -1,4 +1,4 @@
-import type { OutlineItem } from "@nf-builder/engine";
+import type { Diagnostic, OutlineItem } from "@nf-builder/engine";
 import { isModuleSpecPath, languageOf } from "@nf-builder/engine";
 import type { JSX, ReactNode } from "react";
 import { useEffect, useState } from "react";
@@ -129,6 +129,9 @@ export function FileDetailsView({
   );
 }
 
+/** One array for "none", so the selector returns the same value each time (a new `[]` would re-render forever). */
+const NO_DIAGNOSTICS: readonly Diagnostic[] = [];
+
 /** The note under a meta.yml's head: the one problem, or how many there are; nothing when there are none (F-716). */
 export function ProblemNote({
   messages,
@@ -156,8 +159,9 @@ export function FileDetails({ path }: { readonly path: string }): JSX.Element {
   const isSpec = isModuleSpecPath(path);
   const problemMessages = useProblems((s) =>
     isSpec
-      ? (s.sections.problems.find((g) => g.path === path)?.diagnostics ?? [])
-      : [],
+      ? (s.sections.problems.find((g) => g.path === path)?.diagnostics ??
+        NO_DIAGNOSTICS)
+      : NO_DIAGNOSTICS,
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: `revision` and `session` read the outline again
   useEffect(() => {
