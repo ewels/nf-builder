@@ -215,7 +215,8 @@ test("F-309 UX-30: activating a problem inside a node selects and centres that n
   expect(await inside()).toBe(false);
 
   const go = problemRow(page, "deprecated-channel").locator(".problem-go");
-  await go.click();
+  // the quick fix sits above the middle of the row, so click at its start, on the severity
+  await go.click({ position: { x: 24, y: 12 } });
   await expect(numbers).toHaveClass(/selected/);
   await expect.poll(inside).toBe(true);
   await expect(page.locator(".details-name")).toHaveText("channel.of");

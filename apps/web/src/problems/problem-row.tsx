@@ -1,5 +1,6 @@
 import type { Diagnostic, DocumentationTarget } from "@nf-builder/engine";
 import type { JSX, ReactNode } from "react";
+import { Tooltip } from "../ui/tooltip";
 import { QuotedText } from "./quoted-text";
 import { SEVERITY_WORDS } from "./severity";
 import { SeverityIcon } from "./severity-icon";
@@ -58,34 +59,36 @@ export function ProblemRow({
           : null;
   return (
     <li className={`problem-row is-${d.severity}`}>
-      <button
-        type="button"
-        className="problem-go"
-        data-problem-index={index}
-        data-part="go"
-        tabIndex={tabIndexGo}
-        onClick={onGo}
-        onFocus={() => onFocusPart("go")}
-      >
-        <span className="problem-severity">
-          <SeverityIcon severity={d.severity} />
-          {SEVERITY_WORDS[d.severity]}
-        </span>
-        <span className="problem-message" id={messageId}>
-          {d.message}
-        </span>
-        <span
-          className="problem-location"
-          title={`Line ${d.range.line}, column ${d.range.column}`}
+      <Tooltip text={d.message} side={index === 0 ? "bottom" : "top"}>
+        <button
+          type="button"
+          className="problem-go"
+          data-problem-index={index}
+          data-part="go"
+          tabIndex={tabIndexGo}
+          onClick={onGo}
+          onFocus={() => onFocusPart("go")}
         >
-          {d.range.line}:{d.range.column}
-        </span>
-        <span className="problem-code">{d.code}</span>
-      </button>
+          <span className="problem-severity">
+            <SeverityIcon severity={d.severity} />
+            {SEVERITY_WORDS[d.severity]}
+          </span>
+          <span className="problem-message" id={messageId}>
+            {d.message}
+          </span>
+          <span
+            className="problem-location"
+            title={`Line ${d.range.line}, column ${d.range.column}`}
+          >
+            {d.range.line}:{d.range.column}
+          </span>
+          <span className="problem-code">{d.code}</span>
+        </button>
+      </Tooltip>
       {action === null || readOnly ? null : (
         <button
           type="button"
-          className="problem-fix"
+          className="btn btn-secondary btn-sm problem-fix"
           data-problem-index={index}
           data-part="fix"
           tabIndex={tabIndexFix}

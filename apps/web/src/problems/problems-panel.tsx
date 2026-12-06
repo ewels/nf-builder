@@ -186,7 +186,8 @@ export function ProblemsPanelView({
       id={PROBLEMS_PANEL_ID}
       className="problems-panel"
       aria-label="Problems and suggestions"
-      onKeyDown={(event) => {
+      // in the capture phase, so a row's open tooltip (which takes its own Escape) doesn't keep the panel open
+      onKeyDownCapture={(event) => {
         if (event.key !== "Escape") return;
         event.preventDefault();
         onClose();

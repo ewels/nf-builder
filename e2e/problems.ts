@@ -51,3 +51,15 @@ export function engineDiagnostics(page: Page) {
 /** The code editor's selection as `line:column-line:column` (its `data-selection`), or null with no editor. */
 export const editorSelection = (page: Page): Promise<string | null> =>
   page.locator(".code-editor-host").getAttribute("data-selection");
+
+/** The collapse button of a file group's head. */
+export const problemGroupToggle = (page: Page, path: string): Locator =>
+  problemsPanel(page).locator(".problems-group-toggle", { hasText: path });
+
+/** The severity radio group of the panel's header (the Problems tab only). */
+export const severityFilter = (page: Page): Locator =>
+  problemsPanel(page).getByRole("radiogroup", { name: "Severity" });
+
+/** The panel's filter field. */
+export const problemsFilter = (page: Page): Locator =>
+  problemsPanel(page).getByRole("searchbox", { name: "Filter problems" });

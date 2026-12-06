@@ -81,17 +81,28 @@ describe("problems panel", () => {
   it("F-309 ADR-0042: a fixable row has a button named by the fix title, with its backticked words in code, and aria-disabled (still focusable) while that fix is applying", () => {
     const idle = render([warning, error]);
     expect(idle).toMatch(
-      /<button[^>]*class="problem-fix"[^>]*>Replace <code>Channel<\/code> with <code>channel<\/code><\/button>/,
+      /<button[^>]*class="[^"]*\bproblem-fix\b[^"]*"[^>]*>Replace <code>Channel<\/code> with <code>channel<\/code><\/button>/,
     );
-    expect(idle.slice(idle.indexOf('class="problem-fix"'))).not.toContain("`");
+    expect(idle.slice(idle.indexOf("problem-fix"))).not.toContain("`");
     expect(idle).not.toMatch(
-      /class="problem-fix"[^>]*(disabled|aria-disabled)/,
+      /class="[^"]*\bproblem-fix\b[^"]*"[^>]*(disabled|aria-disabled)/,
     );
     const busy = render([warning, error], { applying: problemKey(warning) });
-    expect(busy).toMatch(/class="problem-fix"[^>]*aria-disabled="true"/);
-    expect(busy).not.toMatch(/class="problem-fix"[^>]*\sdisabled/);
+    expect(busy).toMatch(
+      /class="[^"]*\bproblem-fix\b[^"]*"[^>]*aria-disabled="true"/,
+    );
+    expect(busy).not.toMatch(
+      /class="[^"]*\bproblem-fix\b[^"]*"[^>]*\sdisabled/,
+    );
     // the syntax error has no fix button
-    expect(idle.match(/class="problem-fix"/g)).toHaveLength(1);
+    expect(idle.match(/class="[^"]*\bproblem-fix\b[^"]*"/g)).toHaveLength(1);
+  });
+
+  it("F-717 step 1: a fixable row's fix button is a small secondary button", () => {
+    const html = render([warning, error]);
+    expect(html).toMatch(
+      /class="btn btn-secondary btn-sm problem-fix"[^>]*data-part="fix"|data-part="fix"[^>]*class="btn btn-secondary btn-sm problem-fix"/,
+    );
   });
 
   it("F-703 UX-04 F-309: read-only, a fixable row has no fix button but still has its go button", () => {
@@ -132,15 +143,19 @@ describe("problems panel", () => {
       view: "suggestions",
       documentation,
     });
-    expect(html.match(/class="problem-fix"/g)).toHaveLength(2);
+    expect(html.match(/class="[^"]*\bproblem-fix\b[^"]*"/g)).toHaveLength(2);
     expect(html).toMatch(
-      /class="problem-fix"[^>]*aria-haspopup="dialog"[^>]*>Describe…</,
+      /class="[^"]*\bproblem-fix\b[^"]*"[^>]*aria-haspopup="dialog"[^>]*>Describe…</,
     );
     expect(html.match(/aria-haspopup/g)).toHaveLength(1);
-    expect(html).toMatch(/class="problem-fix"[^>]*>Show in code</);
+    expect(html).toMatch(
+      /class="[^"]*\bproblem-fix\b[^"]*"[^>]*>Show in code</,
+    );
     // each button is described by its own row's message
     const described = [
-      ...html.matchAll(/class="problem-fix"[^>]*aria-describedby="([^"]+)"/g),
+      ...html.matchAll(
+        /class="[^"]*\bproblem-fix\b[^"]*"[^>]*aria-describedby="([^"]+)"/g,
+      ),
     ].map((m) => m[1]);
     expect(new Set(described).size).toBe(2);
     for (const id of described) expect(html).toContain(`id="${id}"`);
