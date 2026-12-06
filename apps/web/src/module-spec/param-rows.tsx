@@ -1,7 +1,7 @@
 // The input, output and topic rows of the meta.yml form (F-604, FI-20): type, description and pattern of each entry; a
 // tuple's components are rows of their own. Adding, removing or reordering entries is Update from process or Code.
 import type { SpecJson, SpecParam, SpecPointer } from "@nf-builder/engine";
-import { type JSX, useState } from "react";
+import { type JSX, type ReactNode, useState } from "react";
 import { Select } from "../ui/select";
 
 /** The v1 schema's type enum (module/v1/schema.json). */
@@ -31,12 +31,18 @@ export function CommitInput({
   disabled,
   onCommit,
   multiline = false,
+  id,
+  placeholder,
+  className,
 }: {
   readonly value: string;
   readonly label: string;
   readonly disabled: boolean;
   readonly onCommit: (value: string) => void;
   readonly multiline?: boolean;
+  readonly id?: string;
+  readonly placeholder?: string;
+  readonly className?: string;
 }): JSX.Element {
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? value;
@@ -46,6 +52,9 @@ export function CommitInput({
   };
   return multiline ? (
     <textarea
+      id={id}
+      className={className}
+      placeholder={placeholder}
       aria-label={label}
       value={shown}
       disabled={disabled}
@@ -55,6 +64,9 @@ export function CommitInput({
     />
   ) : (
     <input
+      id={id}
+      className={className}
+      placeholder={placeholder}
       type="text"
       aria-label={label}
       value={shown}
@@ -129,21 +141,27 @@ export function ParamRows({
   params,
   disabled,
   onSet,
+  action,
 }: {
   readonly title: string;
   readonly section: "input" | "output" | "topics";
   readonly params: readonly SpecParam[];
   readonly disabled: boolean;
   readonly onSet: SetField;
+  /** Shown at the right of the card's head. */
+  readonly action?: ReactNode;
 }): JSX.Element {
   return (
     <section
-      className="spec-section"
+      className="card spec-section"
       aria-label={title}
       data-spec-section={section}
     >
-      <h3>{title}</h3>
-      {params.length === 0 ? <p className="muted">None.</p> : null}
+      <div className="spec-card-head">
+        <span className="caps">{title}</span>
+        {action}
+      </div>
+      {params.length === 0 ? <p className="muted spec-none">None.</p> : null}
       <ol>
         {params.map((p, i) =>
           p.components === null ? (
