@@ -183,7 +183,6 @@ test("F-607 FI-54 QA-01: a project without a metro map requests nothing under me
 }) => {
   const metroRequests = watchMetroRequests(page);
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, "No map");
   await canvasReady(page);
   await layoutSettled(page);
@@ -228,7 +227,6 @@ test("F-607 QA-30 FI-54: with the metro map on, the worker renders it in a cross
     `<iframe id="app" src="${PREVIEW_URL}" width="1400" height="900"></iframe>`,
   );
   const frame = framed.frameLocator("#app");
-  await appStarted(frame);
   const dialog = await openNewProjectDialog(frame);
   await dialog.getByLabel("Name").fill("Framed map");
   await dialog.getByRole("radio", { name: "From a template" }).check();

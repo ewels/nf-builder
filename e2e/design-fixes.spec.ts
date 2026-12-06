@@ -100,7 +100,6 @@ test("F-710 step 2 ADR-0102: Update meta.yml and Delete project keep their title
   const viewport = { width: 1024, height: 700 };
   let page = await freshPage(browser, testInfo, "light", viewport);
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, "frame-delete");
   await canvasReady(page);
   await layoutSettled(page);

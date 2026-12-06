@@ -83,7 +83,6 @@ async function projectPage(
 ): Promise<Page> {
   const page = await freshPage(browser, testInfo, scheme, viewport);
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, name);
   await canvasReady(page);
   await layoutSettled(page);
@@ -199,7 +198,6 @@ test("F-712 step 1 QA-10 WCAG-2.4.3: the × of a dialog returns focus to the con
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, "focus-back");
   await openFromSwitcher(page, "Rename project…");
   const dialog = page.getByRole("dialog", { name: "Rename project" });
@@ -215,7 +213,6 @@ for (const scheme of SCHEMES) {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     const page = await freshPage(browser, testInfo, scheme, WIDE);
     await page.goto("./");
-    await appStarted(page);
     const dialog = await openNewProjectDialog(page);
     await expect(dialog.getByLabel("Name")).toBeFocused();
 
@@ -294,7 +291,6 @@ test("F-712 step 2 UX-60 IO-04: Restore backup refuses a project zip and points 
   const zip = testInfo.outputPath("project.zip");
   writeZip({ "p/main.nf": "workflow {\n}\n" }, zip);
   await page.goto("./");
-  await appStarted(page);
   const dialog = await openNewProjectDialog(page);
   await dialog.getByRole("radio", { name: "Restore backup" }).check();
   await dialog.getByLabel("Backup file").setInputFiles(zip);
@@ -308,7 +304,6 @@ test("F-712 step 3 UX-61 IO-10 IO-11: Import has a GitHub / Zip file control wit
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await page.goto("./");
-  await appStarted(page);
   const open = await openNewProjectDialog(page);
   await open.getByRole("radio", { name: "Import" }).check();
   await open.getByRole("radio", { name: "GitHub" }).check();
@@ -485,7 +480,6 @@ test("F-712 step 6 UX-01: Delete project keeps the danger button disabled until 
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, "to-delete");
   await openFromSwitcher(page, "Delete project…");
   const dialog = deleteDialog(page);
@@ -529,7 +523,6 @@ test(
     for (const scheme of SCHEMES) {
       let page = await freshPage(browser, testInfo, scheme, WIDE);
       await page.goto("./");
-      await appStarted(page);
       let dialog = await openNewProjectDialog(page);
       await dialog.getByRole("radio", { name: "From a template" }).check();
       await expect(dialog.getByText("Loading templates…")).toHaveCount(0);

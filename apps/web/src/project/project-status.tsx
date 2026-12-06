@@ -31,8 +31,11 @@ export function isFramed(): boolean {
 
 export function CanvasPlaceholder({
   status,
+  started,
 }: {
   readonly status: WorkspaceStatus;
+  /** Whether the app has finished starting; before that there is nothing to report yet. */
+  readonly started: boolean;
 }): JSX.Element {
   if (status.storage === "unavailable")
     return (
@@ -72,5 +75,6 @@ export function CanvasPlaceholder({
       </p>
     );
   if (status.current) return <p className="muted">No workflow open</p>;
-  return <LoadingState>Starting…</LoadingState>;
+  if (!started) return <LoadingState>Starting…</LoadingState>;
+  return <p className="muted">No project open</p>;
 }

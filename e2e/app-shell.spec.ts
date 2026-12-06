@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { CONTENT_SECURITY_POLICY } from "../scripts/security-policy.ts";
 import { SMOKE_TAG } from "./browsers.ts";
 import { watchForCspViolations } from "./csp.ts";
-import { openBlankProject } from "./projects.ts";
+import { createProjectInUi } from "./projects.ts";
 import { DEV_URL, E2E_BASE_PATH } from "./urls.ts";
 
 const DEEP_ROUTE = "projects/example/pipeline";
@@ -41,7 +41,7 @@ test("F-002: the app shell shows the header with the app name and three columns,
   await expect(
     page.getByRole("complementary", { name: "Components and files" }),
   ).toHaveCount(0);
-  await openBlankProject(page, "Shell");
+  await createProjectInUi(page, "Shell");
   await expect(
     page.getByRole("complementary", { name: "Components and files" }),
   ).toBeVisible();
@@ -60,7 +60,7 @@ test("F-002 UX-02: the left column is 264 px and the right 320 px by default; th
   page,
 }) => {
   await page.goto("./");
-  await openBlankProject(page, "Widths");
+  await createProjectInUi(page, "Widths");
   const left = await page
     .getByRole("complementary", { name: "Components and files" })
     .boundingBox();

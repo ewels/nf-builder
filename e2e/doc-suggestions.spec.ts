@@ -18,7 +18,6 @@ const PROCESS = "main.nf#/NEW_PROCESS@1";
 /** A new stored project from the blank template, its canvas drawn and settled. */
 async function blank(page: Page, name: string): Promise<void> {
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, name);
   await canvasReady(page);
   await layoutSettled(page);

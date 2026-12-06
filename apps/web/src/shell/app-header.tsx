@@ -25,8 +25,6 @@ interface AppHeaderProps {
   readonly canExport: boolean;
   /** Below 1024 px (F-703, UX-04): no New project…, Import, Export or version selector. */
   readonly readOnly?: boolean;
-  /** No project is open (F-714, UX-01): the brand, "No project open", New project…, Import and the theme control only. */
-  readonly slim?: boolean;
 }
 
 function VersionPicker({
@@ -53,6 +51,34 @@ const Divider = (): JSX.Element => (
   <span className="header-divider" aria-hidden="true" />
 );
 
+/** The header with no project open (F-714, UX-01): the brand, "No project open", New project…, Import and the theme control only. */
+export function WelcomeHeader({
+  onNewProject,
+  onImport,
+}: {
+  readonly onNewProject: () => void;
+  readonly onImport: () => void;
+}): JSX.Element {
+  return (
+    <header className="app-header">
+      <div className="brand">
+        <NextflowMark />
+        <h1 className="app-name">{APP_NAME}</h1>
+      </div>
+      <span className="hint header-status">No project open</span>
+      <div className="header-actions">
+        <button type="button" className="btn btn-ghost" onClick={onNewProject}>
+          New project…
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={onImport}>
+          Import
+        </button>
+      </div>
+      <ThemeControl />
+    </header>
+  );
+}
+
 export function AppHeader({
   languageVersions,
   projectControls,
@@ -65,31 +91,7 @@ export function AppHeader({
   onExport,
   canExport,
   readOnly = false,
-  slim = false,
 }: AppHeaderProps): JSX.Element {
-  if (slim)
-    return (
-      <header className="app-header">
-        <div className="brand">
-          <NextflowMark />
-          <h1 className="app-name">{APP_NAME}</h1>
-        </div>
-        <span className="hint header-status">No project open</span>
-        <div className="header-actions">
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={onNewProject}
-          >
-            New project…
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={onImport}>
-            Import
-          </button>
-        </div>
-        <ThemeControl />
-      </header>
-    );
   return (
     <header className="app-header">
       <div className="brand">

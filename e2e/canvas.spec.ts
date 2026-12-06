@@ -519,7 +519,6 @@ test("F-205 F-202 UX-20 IO-01: a project created in the UI shows its canvas, and
   page,
 }) => {
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, "Canvas project");
   // F-203: Start blank stores the blank template, whose entry workflow already shows its params node.
   await canvasReady(page);
@@ -537,7 +536,6 @@ test("F-205 F-202 UX-20 IO-01: after a reload the reopened project's canvas show
   page,
 }) => {
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, "Reload me");
   await writeMain(page);
   await canvasReady(page);
@@ -559,7 +557,6 @@ test("F-205 F-202 UX-20: deleting the open project resets the canvas, and a hook
   page,
 }) => {
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, "Doomed canvas");
   await writeMain(page);
   await canvasReady(page);

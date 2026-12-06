@@ -33,7 +33,7 @@ import {
 } from "./problems.ts";
 import {
   appStarted,
-  openBlankProject,
+  createProjectInUi,
   readFile,
   switcher,
 } from "./projects.ts";
@@ -88,7 +88,7 @@ test("F-703 UX-04: the switch is at 1024 px, and canvas and details stack below 
 }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto("./");
-  await openBlankProject(page, "Switch");
+  await createProjectInUi(page, "Switch");
   await expect(readOnlyNote(page)).toHaveCount(0);
   await expect(palette(page)).toBeVisible();
 

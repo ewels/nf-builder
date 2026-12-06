@@ -5,6 +5,7 @@ import {
   type RegistryMatches,
 } from "@nf-builder/sources";
 import { type JSX, useEffect, useMemo, useState } from "react";
+import { plural } from "../import/import-summary";
 import {
   addRegistryPlugin,
   insertRegistryModule,
@@ -56,12 +57,9 @@ interface RegistrySectionViewProps {
 
 const NO_PLUGINS: ReadonlySet<string> = new Set();
 
-const count = (n: number, singular: string, plural: string): string =>
-  `${n.toLocaleString("en-GB")} ${n === 1 ? singular : plural}`;
-
 /** "Type to search 2,330 modules and 96 plugins. Snapshot from 3 Dec 2026." or "... Live from registry.nextflow.io." (F-714, UX-14). */
 export function registryPrompt(index: RegistryIndex): string {
-  return `Type to search ${count(index.modules.length, "module", "modules")} and ${count(index.plugins.length, "plugin", "plugins")}. ${
+  return `Type to search ${plural(index.modules.length, "module", "modules")} and ${plural(index.plugins.length, "plugin", "plugins")}. ${
     index.source === "live"
       ? "Live from registry.nextflow.io."
       : `Snapshot from ${formatDay(index.asOf)}.`

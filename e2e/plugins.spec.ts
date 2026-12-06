@@ -28,7 +28,6 @@ const pluginButton = (page: Page): Locator =>
 /** A new stored project from the blank template, its canvas drawn, with nf-schema found in the palette. */
 async function blankWithSearch(page: Page, name: string): Promise<void> {
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, name);
   await canvasReady(page);
   await layoutSettled(page);

@@ -185,7 +185,6 @@ for (const scheme of SCHEMES) {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("./");
-    await appStarted(page);
     await createProjectInUi(page, "layers");
     await canvasReady(page);
     await switcher(page).click();
@@ -503,7 +502,6 @@ for (const scheme of SCHEMES) {
     const fresh = () => freshPage(browser, testInfo, scheme);
     let page = await fresh();
     await page.goto("./");
-    await appStarted(page);
     await createProjectInUi(page, "dialog-look");
     await canvasReady(page);
     await layoutSettled(page);
@@ -619,15 +617,13 @@ for (const scheme of SCHEMES) {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("./");
-    await appStarted(page);
     await createProjectInUi(page, "empty-problems");
     await canvasReady(page);
     await statusCount(page, "problems").click();
-    const empty = page.locator(".state-empty");
-    await expect(empty.first()).toBeVisible();
-    await expect(empty.first().locator(".state-title")).toHaveText(
-      "No problems",
-    );
+    // the blank workflow's own empty state is one too (F-714): pick the problems panel's
+    const empty = page.locator(".state-empty", { hasText: "No problems" });
+    await expect(empty).toBeVisible();
+    await expect(empty.locator(".state-title")).toHaveText("No problems");
     expect(await contrastViolations(page, ".state-empty")).toEqual([]);
   });
 
@@ -779,7 +775,6 @@ test(
 
       page = await fresh();
       await page.goto("./");
-      await appStarted(page);
       await createProjectInUi(page, "visual-delete");
       await canvasReady(page);
       await openFromSwitcher(page, "Delete project…");
@@ -791,7 +786,6 @@ test(
 
       page = await fresh();
       await page.goto("./");
-      await appStarted(page);
       await createProjectInUi(page, "visual-states");
       await canvasReady(page);
       await statusCount(page, "problems").click();

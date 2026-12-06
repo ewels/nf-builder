@@ -64,7 +64,6 @@ const undoButton = (page: Page) =>
 /** A new stored project with the Files view shown. */
 async function blankProject(page: Page, name: string): Promise<void> {
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, name);
   await showFiles(page);
 }

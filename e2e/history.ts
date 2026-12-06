@@ -157,7 +157,6 @@ export async function openStoredFixture(
   dir: string = HISTORY_FIXTURE,
 ): Promise<void> {
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, name);
   const files = readProject(dir);
   await page.evaluate(async (files) => {

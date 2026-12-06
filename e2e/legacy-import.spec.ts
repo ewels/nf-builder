@@ -31,7 +31,6 @@ test("F-405 step 1 UX-23 ADR-0007 UX-03 ADR-0004 UX-31: an imported legacy pipel
   const csp = await watchForCspViolations(page);
   await mockGithub(page, [corpusRepo("rnaseq", "nf-core/rnaseq", "3.28.0")]);
   await page.goto("./");
-  await appStarted(page);
   await importFromGithub(page, "nf-core/rnaseq", "3.28.0");
   const report = reportDialog(page);
   await expect(report).toBeVisible({ timeout: 120_000 });

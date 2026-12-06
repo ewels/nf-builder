@@ -187,7 +187,6 @@ test("F-314 step 4 LA-40: in a new blank project add an output: the output node 
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, "blank-output");
   await canvasReady(page);
   await layoutSettled(page);

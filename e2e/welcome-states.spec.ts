@@ -18,7 +18,6 @@ import {
   appStarted,
   createProjectInUi,
   expectNoProject,
-  openBlankProject,
   stubStorage,
   switcher,
 } from "./projects.ts";
@@ -74,7 +73,6 @@ for (const scheme of SCHEMES) {
     );
     release();
     await page.unrouteAll({ behavior: "ignoreErrors" });
-    await appStarted(page);
     await createProjectInUi(page, "booted");
     await expect(page.locator(".palette .state-loading")).toHaveCount(0);
   });
@@ -174,7 +172,6 @@ test("F-714 step 2 UX-60 IO-01 IO-04 UX-20: Close project and closing the only t
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, "First");
   await canvasReady(page);
   await createProjectInUi(page, "Second");
@@ -239,7 +236,6 @@ for (const scheme of SCHEMES) {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("./");
-    await appStarted(page);
     await createProjectInUi(page, "empty-workflow");
     await canvasReady(page);
     await layoutSettled(page);
@@ -278,7 +274,6 @@ test("F-714 step 4 UX-14: the registry line shows the fixture's counts, and a qu
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, "registry-states");
   const registry = page.getByRole("region", { name: "Registry", exact: true });
   // the registry fixture snapshot: three modules and two plugins
@@ -315,7 +310,6 @@ test("F-714 step 4 UX-61 IO-14: a missing repository shows the danger note with 
         : undefined,
   });
   await page.goto("./");
-  await appStarted(page);
   const dialog = await reviewGithub(page, "ewels/missing-demo", "");
   const note = dialog.locator(".dialog-note");
   await expect(dialog.getByRole("alert")).toContainText("ewels/missing-demo");
@@ -417,14 +411,14 @@ const welcomeProjects: Screen = async (page) => {
 
 const blankCanvas: Screen = async (page) => {
   await page.goto("./");
-  await openBlankProject(page, "empty-states");
+  await createProjectInUi(page, "empty-states");
   await canvasReady(page);
   await expect(page.locator(".canvas-empty")).toBeVisible();
 };
 
 const registryNoResults: Screen = async (page) => {
   await page.goto("./");
-  await openBlankProject(page, "no-results");
+  await createProjectInUi(page, "no-results");
   await page
     .getByRole("searchbox", { name: "Search components" })
     .fill("fastqx");
@@ -447,7 +441,6 @@ const importError: Screen = async (page) => {
         : undefined,
   });
   await page.goto("./");
-  await appStarted(page);
   const dialog = await reviewGithub(page, "ewels/missing-demo", "");
   await expect(dialog.locator(".dialog-note")).toBeVisible();
 };
@@ -530,7 +523,7 @@ test(
 
       page = await fresh(scheme);
       await page.goto("./");
-      await openBlankProject(page, "registry-prompt");
+      await createProjectInUi(page, "registry-prompt");
       const registry = page.locator(".palette-registry");
       await expect(registry.locator(".registry-source")).toBeVisible();
       await settle(page);
@@ -557,7 +550,9 @@ test(
       await page.goto("./");
       await expect(page.locator(".palette .state-loading")).toBeVisible();
       await settle(page);
-      await baseline(page, testInfo, `state-booting-${scheme}.png`);
+      await baseline(page, testInfo, `state-booting-${scheme}.png`, {
+        target: page.locator(".palette"),
+      });
       release();
 
       page = await fresh(scheme);

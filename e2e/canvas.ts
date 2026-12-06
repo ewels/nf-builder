@@ -9,7 +9,6 @@ import {
 } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { readProject } from "./engine.ts";
-import { LANGUAGE_VERSION } from "./projects.ts";
 
 interface WorkspaceHook {
   open(request: {
@@ -44,7 +43,7 @@ export async function openProject(
   page: Page,
   files: { path: string; text: string }[],
 ): Promise<void> {
-  const version = LANGUAGE_VERSION;
+  const version = "26.10";
   await page.evaluate(
     async ({ files, version }) => {
       const hook = (window as unknown as { nfBuilderWorkspace: WorkspaceHook })

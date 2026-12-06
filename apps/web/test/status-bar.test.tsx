@@ -2,7 +2,11 @@ import { installedPackVersions } from "@nf-builder/engine";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { StatusProblems } from "../src/shell/status-bar";
-import { formatCount, StatusBar } from "../src/shell/status-bar";
+import {
+  formatCount,
+  StatusBar,
+  WelcomeStatusBar,
+} from "../src/shell/status-bar";
 
 describe("status bar", () => {
   it('UX-03: counts read "No problems", "1 problem", "2 problems", and likewise for suggestions, nodes and channels', () => {
@@ -165,14 +169,7 @@ describe("F-713 status bar types hint", () => {
 describe("F-714 status bar with no project", () => {
   const render = (storage: string | null) =>
     renderToStaticMarkup(
-      <StatusBar
-        diagnostics={null}
-        nodes={null}
-        channels={null}
-        languageVersion="26.10"
-        typesHint={false}
-        storage={storage}
-      />,
+      <WelcomeStatusBar languageVersion="26.10" storage={storage} />,
     );
 
   it("F-714 step 3 UX-03 IO-03: with no project the bar reads Nextflow 26.10 at the left and the storage text at the right, with no counts; the storage text is left out when null", () => {

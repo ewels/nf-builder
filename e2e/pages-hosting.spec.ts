@@ -8,7 +8,7 @@ import { SMOKE_TAG } from "./browsers.ts";
 import { F208_BEFORE } from "./code-view.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
-import { LANGUAGE_VERSION, openBlankProject } from "./projects.ts";
+import { createProjectInUi } from "./projects.ts";
 import { E2E_BASE_PATH, PREVIEW_ORIGIN, PREVIEW_URL } from "./urls.ts";
 
 type HeadMetas = { first: string[]; second: string[] };
@@ -75,7 +75,7 @@ test("F-011 step 4 QA-30: inside a cross-origin iframe the app loads and works",
   await expect(
     frame.getByRole("banner").getByRole("heading", { name: "nf-builder" }),
   ).toBeVisible();
-  await openBlankProject(frame, "Frame");
+  await createProjectInUi(frame, "Frame");
   await expect(
     frame.getByRole("complementary", { name: "Components and files" }),
   ).toBeVisible();
@@ -108,13 +108,13 @@ test("F-011 step 4 QA-30 ADR-0044 F-208: inside a cross-origin iframe the Code v
     `<iframe id="app" src="${PREVIEW_URL}" width="1200" height="800"></iframe>`,
   );
   const frame = page.frameLocator("#app");
-  await openBlankProject(frame, "Frame");
+  await createProjectInUi(frame, "Frame");
   await expect(
     frame.getByRole("complementary", { name: "Components and files" }),
   ).toBeVisible();
   const appFrame = page.frames().find((f) => f.url() === PREVIEW_URL);
   expect(appFrame).toBeDefined();
-  const version = LANGUAGE_VERSION;
+  const version = "26.10";
   await appFrame?.evaluate(
     async ({ files, version }) => {
       const hook = (

@@ -223,7 +223,6 @@ test("F-404 QA-30: exporting logs no CSP violation and no console error, at top 
     `<iframe id="app" src="${PREVIEW_URL}" width="1200" height="800"></iframe>`,
   );
   const frame = framed.frameLocator("#app");
-  await appStarted(frame);
   const dialog = await openNewProjectDialog(frame);
   await dialog.getByLabel("Name").fill("Framed");
   await dialog.getByRole("radio", { name: "From a template" }).check();

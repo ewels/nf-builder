@@ -251,7 +251,10 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
     } else if (github.state.status === "failed") setWantReview(false);
   }, [wantReview, github.state]);
   // what a failed GitHub download offers; shown with the inline message
-  const [failure, setFailure] = useState<ImportErrorView | null>(null);
+  const [failure, setFailure] = useState<Omit<
+    ImportErrorView,
+    "message"
+  > | null>(null);
   // focus to move once the step has rendered
   const focusAfter = useRef<string | null>(null);
   useEffect(() => {
@@ -299,7 +302,6 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
       // a limit breached: the ignore list on this Review step is the way out
       setFailure({
         title: "Repository too large",
-        message: problem,
         actions: ["add-ignore"],
       });
       modal.setError(problem);

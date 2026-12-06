@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ReadOnlyNoteView } from "../src/read-only/read-only-note";
-import { AppHeader } from "../src/shell/app-header";
+import { AppHeader, WelcomeHeader } from "../src/shell/app-header";
 
 const props = {
   languageVersions: ["26.10"],
@@ -115,15 +115,9 @@ describe("F-714 slim header", () => {
   it('F-714 step 1 UX-01: the slim header has the mark, "No project open", New project…, Import and Theme, and no switcher, save state, Undo, Export or version', () => {
     const host = document.createElement("div");
     host.innerHTML = renderToStaticMarkup(
-      <AppHeader
-        {...props}
-        slim
-        projectControls={
-          <button type="button" className="project-switcher-button">
-            No project
-          </button>
-        }
-        history={<button type="button" aria-label="Undo" />}
+      <WelcomeHeader
+        onNewProject={props.onNewProject}
+        onImport={props.onImport}
       />,
     );
     expect(host.querySelector(".brand svg")?.getAttribute("aria-label")).toBe(

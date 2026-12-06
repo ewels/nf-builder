@@ -67,9 +67,6 @@ export async function clickNewProject(
     .click();
 }
 
-/** The language version of the only installed pack: the header's version picker is gone with no project (F-714). */
-export const LANGUAGE_VERSION = "26.10";
-
 /** No project is open: the slim header says so and has no project switcher (F-714). */
 export async function expectNoProject(
   root: Page | FrameLocator,
@@ -102,15 +99,6 @@ export async function createProjectInUi(
     .getByRole("banner")
     .getByRole("button", { name, exact: true })
     .waitFor();
-}
-
-/** Creates and opens a blank project and waits for the builder (F-714). */
-export async function openBlankProject(
-  page: Page | FrameLocator,
-  name: string,
-): Promise<void> {
-  await appStarted(page);
-  await createProjectInUi(page, name);
 }
 
 /**

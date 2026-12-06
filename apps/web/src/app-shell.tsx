@@ -21,11 +21,15 @@ import { StorageNotice } from "./project/storage-banner";
 import { storageUsedText } from "./project/storage-health";
 import { ReadOnlyNote } from "./read-only/read-only-note";
 import { useReadOnly } from "./read-only/read-only-store";
-import { AppHeader } from "./shell/app-header";
+import { AppHeader, WelcomeHeader } from "./shell/app-header";
 import { ColumnSeparator } from "./shell/column-separator";
 import { LeftColumn } from "./shell/left-column";
 import { SideColumn } from "./shell/side-column";
-import { StatusBar, type StatusProblems } from "./shell/status-bar";
+import {
+  StatusBar,
+  type StatusProblems,
+  WelcomeStatusBar,
+} from "./shell/status-bar";
 import { TabStrip } from "./shell/tab-strip";
 import { usePageKeys } from "./shell/use-page-keys";
 import { WelcomePage } from "./shell/welcome-page";
@@ -124,32 +128,16 @@ export function AppShell(): JSX.Element {
   const onImport = () => showDialog({ kind: "new", route: "import" });
   if (welcome)
     return (
-      <div className="app-shell is-welcome">
-        <AppHeader
-          slim
-          languageVersions={languageVersions}
-          projectControls={null}
-          saveLabel=""
-          saved={false}
-          saveFailed={null}
-          history={null}
-          onNewProject={onNewProject}
-          onImport={onImport}
-          onExport={() => undefined}
-          canExport={false}
-        />
+      <div className="app-shell">
+        <WelcomeHeader onNewProject={onNewProject} onImport={onImport} />
         <div className="app-notices">
           <StorageNotice readOnly={readOnly} />
         </div>
         <WelcomePage />
         <ProjectDialogs />
         <ToastRegion />
-        <StatusBar
-          diagnostics={null}
-          nodes={null}
-          channels={null}
+        <WelcomeStatusBar
           languageVersion={languageVersions[0]}
-          typesHint={false}
           storage={usage === null ? null : storageUsedText(usage)}
         />
       </div>

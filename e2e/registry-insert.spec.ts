@@ -212,7 +212,6 @@ test("F-504 QA-30: insert logs no CSP violation at top level and in a cross-orig
     `<iframe id="app" src="${PREVIEW_URL}" width="1400" height="900"></iframe>`,
   );
   const frame = framed.frameLocator("#app");
-  await appStarted(frame);
   const dialog = await openNewProjectDialog(frame);
   await dialog.getByLabel("Name").fill("Framed");
   await dialog.getByRole("radio", { name: "From a template" }).check();

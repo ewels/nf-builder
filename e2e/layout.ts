@@ -7,7 +7,6 @@ import { canvasReady, canvasStill, layoutSettled, node } from "./canvas.ts";
 import { readProject } from "./engine.ts";
 import {
   appStarted,
-  LANGUAGE_VERSION,
   readFile,
   readStoredDatabase,
   saveState,
@@ -38,7 +37,7 @@ export async function openStoredProject(
 ): Promise<void> {
   await page.goto("./");
   await appStarted(page);
-  const version = LANGUAGE_VERSION;
+  const version = "26.10";
   const files = [...readProject(LAYOUT_FIXTURE), ...extra];
   await page.evaluate(
     async ({ files, version }) => {

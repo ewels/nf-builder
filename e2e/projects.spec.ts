@@ -10,7 +10,6 @@ import {
   deleteDialog,
   editReadme,
   expectNoProject,
-  openBlankProject,
   readFile,
   readStoredDatabase,
   recordSaveStates,
@@ -62,7 +61,6 @@ test("F-202 step 2 IO-01: after an edit the header shows Saving… and then Save
   page,
 }) => {
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, "Timing");
   // F-207: the new project's canvas lays out its nodes and saves the sidecar; let that finish before timing an edit
   await canvasReady(page);
@@ -100,7 +98,6 @@ test("F-202 step 3 IO-03: at 79% no warning shows; after a save that takes usage
 }) => {
   await stubStorage(page, { fraction: 0.79, persisted: true });
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, "Quota");
   await expect(saveState(page)).toHaveText("Saved in this browser");
   await expect(warning(page)).toHaveCount(0);
@@ -132,7 +129,6 @@ test("F-202 IO-03: nothing is requested when storage is already persistent", asy
 }) => {
   await stubStorage(page, { fraction: 0.1, persisted: true });
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, "Already persistent");
   await editReadme(page, "a\n", "b\n");
   await expect(saveState(page)).toHaveText("Saved in this browser");
@@ -143,7 +139,6 @@ test("F-202 UX-01 UX-70: switch between two projects with the keyboard; each kee
   page,
 }) => {
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, "Alpha");
   await editReadme(page, "alpha\n", "alpha edited\n");
   await expect(saveState(page)).toHaveText("Saved in this browser");
@@ -172,7 +167,6 @@ test("F-202 UX-01: Cancel keeps a project; Delete removes it and it stays gone a
   page,
 }) => {
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, "Keeper");
   await createProjectInUi(page, "Doomed");
   await switcher(page).click();
@@ -207,7 +201,6 @@ test("F-202 ADR-0002 IO-01: the stored records match the recorded IndexedDB form
   page,
 }) => {
   await page.goto("./");
-  await appStarted(page);
   await createProjectInUi(page, "Format");
   // F-207: let the canvas place its nodes and save the sidecar before the edit, so the stored files are settled
   await canvasReady(page);
@@ -263,7 +256,7 @@ test("F-202 QA-10: focus returns to the switcher after Escape, Cancel, Create an
 }) => {
   await page.goto("./");
   // F-714: the switcher is in the builder header, so a project is open first
-  await openBlankProject(page, "Focus 0");
+  await createProjectInUi(page, "Focus 0");
   await switcher(page).click();
   await page.keyboard.press("Escape");
   await expect(switcher(page)).toBeFocused();
@@ -329,7 +322,6 @@ test("F-202 IO-01 ADR-0044: inside a cross-origin iframe a project can be create
   const frame = page.frameLocator("#app");
   const button = frame.getByRole("banner").locator(".project-switcher-button");
   // F-714: with no project the header has New project… and no switcher, which appears once the project is created
-  await appStarted(frame);
   await clickNewProject(frame);
   const dialog = frame.getByRole("dialog", { name: "New project" });
   await dialog.getByLabel("Name").fill("Framed");

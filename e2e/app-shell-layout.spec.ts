@@ -4,12 +4,7 @@ import { SMOKE_TAG, VISUAL_TAG } from "./browsers.ts";
 import { canvasReady, layoutSettled } from "./canvas.ts";
 import { selectedValue, selectOptions } from "./controls.ts";
 import { watchForCspViolations } from "./csp.ts";
-import {
-  appStarted,
-  createProjectInUi,
-  openBlankProject,
-  saveState,
-} from "./projects.ts";
+import { appStarted, createProjectInUi, saveState } from "./projects.ts";
 
 const BASELINE = "app-shell-default.png";
 
@@ -45,7 +40,7 @@ test("F-201 step 1 UX-02 QA-30: dragging the separators resizes both side column
 }) => {
   const watch = await watchForCspViolations(page);
   await page.goto("./");
-  await openBlankProject(page, "Layout");
+  await createProjectInUi(page, "Layout");
   await drag(page, leftSep(page), 100);
   expect(await width(left(page))).toBe(364);
   await expect(page.locator("html")).not.toHaveClass(/is-resizing/);
@@ -68,7 +63,7 @@ test("F-201 step 1 UX-02 UX-70: the separators resize with the arrow keys, Home 
   tag: SMOKE_TAG,
 }, async ({ page }) => {
   await page.goto("./");
-  await openBlankProject(page, "Layout");
+  await createProjectInUi(page, "Layout");
   await leftSep(page).focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
@@ -94,7 +89,7 @@ test("F-201 step 1 UX-02: both side columns collapse and expand with their butto
   page,
 }) => {
   await page.goto("./");
-  await openBlankProject(page, "Layout");
+  await createProjectInUi(page, "Layout");
   const centreBefore = await width(centre(page));
   await page
     .getByRole("button", { name: "Collapse components and files" })
@@ -123,7 +118,7 @@ test("F-201 step 1 UX-02 UX-70: Enter on a separator collapses its column and mo
   page,
 }) => {
   await page.goto("./");
-  await openBlankProject(page, "Layout");
+  await createProjectInUi(page, "Layout");
   await leftSep(page).focus();
   await page.keyboard.press("Enter");
   const expand = page.getByRole("button", {
@@ -141,7 +136,7 @@ test("F-201 UX-01: the header shows the project switcher, save state, New projec
 }) => {
   await page.goto("./");
   // F-714: with no project the header is the slim one, so the full header is checked with a project open
-  await openBlankProject(page, "Header");
+  await createProjectInUi(page, "Header");
   const header = page.getByRole("banner");
   // F-202: the switcher is a live disclosure button once storage is ready. F-203: New project… is enabled; Export
   // is enabled while a project is open (F-404).
@@ -175,7 +170,7 @@ test("F-201 UX-03: the status bar shows problems and suggestions counts, node an
   page,
 }) => {
   await page.goto("./");
-  await openBlankProject(page, "Status");
+  await createProjectInUi(page, "Status");
   const version = await selectedValue(
     page.getByRole("combobox", { name: "Nextflow version" }),
   );
@@ -196,7 +191,6 @@ test("F-201 UX-02: the centre column shows a tab strip above the canvas area", a
 }) => {
   await page.goto("./");
   // with no project the centre shows the welcome screen (F-319); the strip belongs to an open project
-  await appStarted(page);
   await createProjectInUi(page, "Strip");
   const strip = centre(page).locator(".tab-strip");
   await expect(strip).toBeVisible();
@@ -216,7 +210,7 @@ test(
     await page.goto("./");
     await page.getByRole("contentinfo").waitFor();
     // F-714: with no project the page is the welcome, so the shell is shown with a blank project open
-    await openBlankProject(page, "Default");
+    await createProjectInUi(page, "Default");
     await canvasReady(page);
     await layoutSettled(page);
     await expect(saveState(page)).toHaveText("Saved in this browser");

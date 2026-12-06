@@ -8,7 +8,7 @@ import {
 import { packFor, WEB_DIST } from "../scripts/check-common.ts";
 import { SMOKE_TAG } from "./browsers.ts";
 import { watchForCspViolations } from "./csp.ts";
-import { openBlankProject } from "./projects.ts";
+import { createProjectInUi } from "./projects.ts";
 import { E2E_BASE_PATH } from "./urls.ts";
 
 const CATEGORIES = [
@@ -32,7 +32,7 @@ const search = (page: Page) =>
 async function open(page: Page) {
   await page.goto("./");
   // F-714: the palette is the builder's, shown once a project is open
-  await openBlankProject(page, "Palette");
+  await createProjectInUi(page, "Palette");
   await category(page, "Processes").waitFor();
 }
 async function panelOf(page: Page, label: string) {
@@ -188,9 +188,11 @@ test("F-204 UX-11: search matches descriptions, ignores case, and says when noth
     palette(page).locator(".palette-item-label", { hasText: /^Process$/ }),
   ).toBeVisible();
   await search(page).fill("zzzz");
-  await expect(palette(page).getByRole("status")).toHaveText(
+  // F-714: the registry's own no-results state is a status too
+  await expect(palette(page).getByRole("status")).toHaveText([
     'No components match "zzzz".',
-  );
+    /No modules or plugins match “zzzz”/,
+  ]);
 });
 
 test("F-204 step 3 UX-13 ADR-0007: no legacy-only operator or factory appears, every modern one does, and searching a legacy name finds nothing", async ({
@@ -214,9 +216,10 @@ test("F-204 step 3 UX-13 ADR-0007: no legacy-only operator or factory appears, e
   for (const n of modern) expect(labels).toContain(n);
   for (const n of ["groupTuple", "branch", "fromFilePairs"]) {
     await search(page).fill(n);
-    await expect(palette(page).getByRole("status")).toContainText(
-      "No components match",
-    );
+    await expect(palette(page).getByRole("status")).toHaveText([
+      /No components match/,
+      /No modules or plugins match/,
+    ]);
   }
 });
 

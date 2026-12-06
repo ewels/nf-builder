@@ -24,11 +24,6 @@ interface StatusBarProps {
   readonly languageVersion: string | undefined;
   /** The open workflow is typed: it needs `nextflow.enable.types = true` (UX-03, ADR 0103). */
   readonly typesHint: boolean;
-  /**
-   * Given only by the welcome page, which has no project (F-714, UX-03, IO-03): the bar is then "Nextflow 26.10" at the
-   * left and this text at the right ("Storage: 2.1 MB of 10 GB used"; null leaves it out), with no problems or counts.
-   */
-  readonly storage?: string | null;
 }
 
 export function formatCount(
@@ -112,29 +107,40 @@ function ProblemCounters({
   );
 }
 
+/**
+ * The bar with no project (F-714, UX-03, IO-03): "Nextflow 26.10" at the left and the storage text at the right
+ * ("Storage: 2.1 MB of 10 GB used"; null leaves it out), with no problems or counts.
+ */
+export function WelcomeStatusBar({
+  languageVersion,
+  storage,
+}: {
+  readonly languageVersion: string | undefined;
+  readonly storage: string | null;
+}): JSX.Element {
+  return (
+    <footer className="status-bar">
+      <div className="status-group">
+        {languageVersion === undefined ? null : (
+          <span className="status-item">Nextflow {languageVersion}</span>
+        )}
+      </div>
+      <div className="status-group">
+        {storage === null ? null : (
+          <span className="status-item">{storage}</span>
+        )}
+      </div>
+    </footer>
+  );
+}
+
 export function StatusBar({
   diagnostics,
   nodes,
   channels,
   languageVersion,
   typesHint,
-  storage,
 }: StatusBarProps): JSX.Element {
-  if (storage !== undefined)
-    return (
-      <footer className="status-bar">
-        <div className="status-group">
-          {languageVersion === undefined ? null : (
-            <span className="status-item">Nextflow {languageVersion}</span>
-          )}
-        </div>
-        <div className="status-group">
-          {storage === null ? null : (
-            <span className="status-item">{storage}</span>
-          )}
-        </div>
-      </footer>
-    );
   return (
     <footer className="status-bar" data-diagnostics={diagnostics?.status}>
       <div className="status-group">
