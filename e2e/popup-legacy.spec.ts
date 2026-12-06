@@ -109,6 +109,9 @@ test("F-306 step 2 UX-45 ADR-0007: after editing every section and Apply, no fil
   await form
     .locator('[data-field="outputs.2.description"]')
     .fill("The log, when there is one.");
+  await form
+    .getByRole("button", { name: "Add directive", exact: true })
+    .click();
   await form.getByRole("combobox", { name: "Add a directive" }).fill("cpus");
   await form
     .getByRole("option")

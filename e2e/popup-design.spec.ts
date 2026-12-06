@@ -119,3 +119,64 @@ test("F-711 step 6 UX-44 QA-11: dragging the grip and Alt+ArrowUp reorder rows; 
     .poll(async () => (await currentFiles(page))[file])
     .toBe(original);
 });
+
+for (const size of [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+] as const)
+  test(`F-711 step 5 UX-41: Add directive opens the picker inside the popup at ${size.width}x${size.height}; Escape clears, then closes the picker, and the popup stays open`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.setViewportSize(size);
+    await openStoredFixture(
+      page,
+      `popup-picker-${size.width}`,
+      CONFIGURE_START,
+    );
+    await openPopupByDoubleClick(page, GREET_NODE);
+    const dialog = popup(page);
+    const add = dialog.getByRole("button", {
+      name: "Add directive",
+      exact: true,
+    });
+    await expect(
+      dialog.getByRole("combobox", { name: "Add a directive" }),
+    ).toHaveCount(0);
+    await add.click();
+    const combo = dialog.getByRole("combobox", { name: "Add a directive" });
+    await expect(combo).toBeFocused();
+    await expect(dialog.getByRole("option").first()).toBeVisible();
+    const box = await dialog.boundingBox();
+    const edge = (box?.x ?? 0) + (box?.width ?? 0);
+    for (const o of await dialog
+      .locator('.directive-picker, [role="option"]')
+      .all()) {
+      const b = await o.boundingBox();
+      if (b) expect(b.x + b.width).toBeLessThanOrEqual(edge + 1);
+    }
+    await combo.fill("cp");
+    await page.keyboard.press("Escape");
+    await expect(combo).toHaveValue("");
+    await expect(combo).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(combo).toHaveCount(0);
+    await expect(add).toBeFocused();
+    await expect(dialog).toBeVisible();
+    // a picked directive closes the picker and focuses its value
+    await add.click();
+    await dialog
+      .getByRole("combobox", { name: "Add a directive" })
+      .fill("cpus");
+    await page.keyboard.press("Enter");
+    await expect(
+      dialog.locator('[data-field="directives.0.args"]'),
+    ).toBeFocused();
+    await expect(
+      dialog.getByRole("combobox", { name: "Add a directive" }),
+    ).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Remove cpus" }).click();
+    await expect(
+      dialog.locator('[data-field="directives.0.args"]'),
+    ).toHaveCount(0);
+  });

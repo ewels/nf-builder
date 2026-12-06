@@ -183,6 +183,9 @@ test("F-707 step 1 QA-10: the directive picker is a combobox: typing filters, Ar
   await expect(node(page, GREET_NODE)).toBeVisible();
   await openPopupByDoubleClick(page, GREET_NODE);
   const dialog = popup(page);
+  await dialog
+    .getByRole("button", { name: "Add directive", exact: true })
+    .click();
   const combo = dialog.getByRole("combobox", { name: "Add a directive" });
   await expect(combo).toHaveAttribute("aria-autocomplete", "list");
   await combo.fill("cpu");
@@ -198,10 +201,13 @@ test("F-707 step 1 QA-10: the directive picker is a combobox: typing filters, Ar
   await expect(
     dialog.locator('[data-field^="directives."]').first(),
   ).toBeVisible();
-  await expect(dialog.locator(".popup-directive-name").first()).toContainText(
+  await expect(dialog.locator(".form-row label code").first()).toHaveText(
     second as string,
   );
-  // Escape with text clears it and the popup stays open
+  // Escape with text clears it and the popup stays open (the picker closed when it added the directive)
+  await dialog
+    .getByRole("button", { name: "Add directive", exact: true })
+    .click();
   await combo.fill("cp");
   await combo.press("Escape");
   await expect(combo).toHaveValue("");

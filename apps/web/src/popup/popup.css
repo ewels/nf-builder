@@ -286,13 +286,6 @@
   margin: var(--space-2) 0;
 }
 
-.directive-picker-label {
-  display: block;
-  margin-bottom: 2px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
 .directive-picker .option-label {
   display: flex;
   flex: 1 1 auto;

@@ -117,7 +117,11 @@ describe("F-303 configure form", () => {
   it("F-303 step 4 UX-42: the form has no kind control, and the section heads are exactly UX-41's sections", async () => {
     await render();
     expect(
-      [...host.querySelectorAll(".form-row > label")].map((l) => l.textContent),
+      [
+        ...host.querySelectorAll(
+          ".popup-section:first-of-type .form-row > label",
+        ),
+      ].map((l) => l.textContent),
     ).toEqual(["Name", "Description"]);
     expect([...host.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
       "Inputs",
@@ -488,7 +492,7 @@ describe("F-303 draft problems", () => {
       ["Stage", "Add stage entry"],
       ["Outputs", "Add output"],
       ["Topics", "Add topic"],
-      ["Directives", "Choose a directive"],
+      ["Directives", "Add directive"],
       ["Script", null],
       ["Stub", null],
     ]);
@@ -638,5 +642,96 @@ describe("F-303 draft problems", () => {
         /^Move /.test(b.textContent ?? ""),
       ),
     ).toBe(false);
+  });
+
+  it("F-711 step 5: directive rows are form rows with a mono label, an inline error and ×", async () => {
+    const onChange = vi.fn();
+    await render({
+      onChange,
+      fields: [
+        {
+          field: { section: "directives", row: 0, part: "args" },
+          message: "Not an expression.",
+        },
+      ],
+    });
+    const directives = [...host.querySelectorAll("section")].find(
+      (x) => x.querySelector("h3")?.textContent === "Directives",
+    ) as HTMLElement;
+    const rows = [...directives.querySelectorAll(".form-row")];
+    expect(rows.map((r) => r.querySelector("label code")?.textContent)).toEqual(
+      ["cpus", "storeDir"],
+    );
+    const input = directives.querySelector(
+      '[data-field="directives.0.args"]',
+    ) as HTMLInputElement;
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(rows[0]?.querySelector(".error")?.textContent).toBe(
+      "Not an expression.",
+    );
+    expect(input.getAttribute("aria-describedby")).toBe(
+      rows[0]?.querySelector(".error")?.id,
+    );
+    // the picker is closed until Add directive opens it, and picking closes it again
+    expect(directives.querySelector('[role="combobox"]')).toBeNull();
+    await act(async () =>
+      (directives.querySelector(".popup-add") as HTMLElement).click(),
+    );
+    const picker = directives.querySelector(
+      '[role="combobox"]',
+    ) as HTMLInputElement;
+    expect(document.activeElement).toBe(picker);
+    await act(async () =>
+      (directives.querySelector('[role="option"]') as HTMLElement).click(),
+    );
+    expect(directives.querySelector('[role="combobox"]')).toBeNull();
+    const added = onChange.mock.calls.at(-1)?.[0](form) as TypedProcessForm;
+    expect(added.directives).toHaveLength(3);
+    // × removes
+    await act(async () =>
+      (
+        directives.querySelector('[aria-label="Remove cpus"]') as HTMLElement
+      ).click(),
+    );
+    const removed = onChange.mock.calls.at(-1)?.[0](form) as TypedProcessForm;
+    expect(removed.directives.map((d) => d.kind === "named" && d.name)).toEqual(
+      ["storeDir"],
+    );
+  });
+
+  it("F-711 step 5 UX-41: a label directive's value is an editable combobox of the project's labels", async () => {
+    const onChange = vi.fn();
+    await render({
+      onChange,
+      choices: { ...choices, labels: ["process_high", "process_low"] },
+      draft: {
+        ...form,
+        directives: [
+          {
+            origin: 0,
+            kind: "named",
+            name: "label",
+            mode: "string",
+            args: "process_",
+            deprecated: false,
+            known: true,
+          },
+        ],
+      },
+    });
+    const input = host.querySelector(
+      '[data-field="directives.0.args"]',
+    ) as HTMLInputElement;
+    expect(input.getAttribute("role")).toBe("combobox");
+    await act(async () => input.focus());
+    await act(async () =>
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+      ),
+    );
+    const options = [...host.querySelectorAll('[role="option"]')].map(
+      (o) => o.textContent,
+    );
+    expect(options).toEqual(["process_high", "process_low", "process_"]);
   });
 });

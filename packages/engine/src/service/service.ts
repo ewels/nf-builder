@@ -74,6 +74,7 @@ import {
   parseDeclarationText,
   withPrefix,
 } from "../form/declaration-text";
+import { collectLabels } from "../form/labels";
 import { migrationBlock, migrationInputs } from "../form/migrate";
 import { popupTarget } from "../form/popup-target";
 import { formAt } from "../form/read-form";
@@ -336,11 +337,20 @@ export function createEngineService(
           : binding.entry.declaration;
       return d?.kind === "Record" || d?.kind === "Enum" ? [name] : [];
     });
+    open.uses ??= processUses(open.state.model);
+    const uses = open.uses;
     return formChoices(
       open.state.catalogue,
       open.configRules,
       local,
       installedPacks.find((p) => p.version === open.version)?.standardTypes,
+      collectLabels(
+        uses,
+        open.state.model.paths().flatMap((path) => {
+          const source = open.state.model.file(path)?.source;
+          return source?.language === "config" ? [source.text] : [];
+        }),
+      ),
     );
   };
 

@@ -138,7 +138,11 @@ describe("F-306 legacy process form", () => {
   it("F-306 UX-41 UX-42: the sections are name, description, inputs, outputs, directives, script and stub, and there is no kind control and no migration", async () => {
     await render();
     expect(
-      [...host.querySelectorAll(".form-row > label")].map((l) => l.textContent),
+      [
+        ...host.querySelectorAll(
+          ".popup-section:first-of-type .form-row > label",
+        ),
+      ].map((l) => l.textContent),
     ).toEqual(["Name", "Description"]);
     expect([...host.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
       "Inputs",

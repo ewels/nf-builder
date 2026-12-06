@@ -250,6 +250,7 @@ export function LegacyProcessFormView({
           fields={ff}
           rows={draft.directives}
           choices={choices.directives}
+          labels={choices.labels ?? []}
           onChange={(rows) => set("directives", rows)}
         />
 
