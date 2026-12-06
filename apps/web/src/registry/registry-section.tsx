@@ -11,7 +11,7 @@ import {
 import { useReadOnly } from "../read-only/read-only-store";
 import { RefreshIcon } from "../shell/icons";
 import { IconButton } from "../ui/icon-button";
-import { formatAge, formatBuildTime, sourceName } from "./age";
+import { formatAge, formatBuildTime, formatDay } from "./age";
 import { usePlugins } from "./plugin-store";
 import {
   type PortsLoader,
@@ -75,26 +75,29 @@ export function RegistrySectionView({
   const index = state.status === "ready" ? state.index : null;
   const canRefresh = state.status === "ready" || state.status === "failed";
   const refreshing = canRefresh && state.refreshing;
-  // The live region holds only what changes on a state change; the age ticks outside it.
+  // The live region holds only what changes on a state change; the age is in the refresh button's tooltip.
   let status: string;
   if (refreshing) status = "Refreshing…";
-  else if (index) status = sourceName(index);
+  else if (index)
+    status = `Type to search modules and plugins. ${
+      index.source === "live"
+        ? "Live from registry.nextflow.io."
+        : `Snapshot from ${formatDay(index.asOf)}.`
+    }`;
   else if (state.status === "failed")
     status = FAILURE_MESSAGES[state.failure.code];
   else status = "Loading registry modules…";
-  const age =
-    index && !refreshing ? ` · updated ${formatAge(index.asOf, now)}` : null;
   const title = !index
     ? "Refresh registry data"
     : index.source === "live"
-      ? `Live data read ${formatBuildTime(index.asOf)}; snapshot built ${formatBuildTime(index.snapshotAt)}`
-      : `Snapshot built ${formatBuildTime(index.asOf)}`;
+      ? `Live · updated ${formatAge(index.asOf, now)}; read ${formatBuildTime(index.asOf)}; snapshot built ${formatBuildTime(index.snapshotAt)}`
+      : `Snapshot · updated ${formatAge(index.asOf, now)}; built ${formatBuildTime(index.asOf)}`;
 
   return (
     <section aria-labelledby="registry-heading" className="palette-registry">
       <div className="registry-heading-row">
         <h2 id="registry-heading" className="palette-heading">
-          registry.nextflow.io
+          Registry
         </h2>
         <IconButton
           size="sm"
@@ -110,7 +113,6 @@ export function RegistrySectionView({
       </div>
       <p id={SOURCE_ID} className="registry-source">
         <span aria-live="polite">{status}</span>
-        {age === null ? null : <span>{age}</span>}
       </p>
       {index?.liveFailure ? (
         <p className="registry-note">The live registry couldn't be reached.</p>
@@ -144,9 +146,7 @@ export function RegistrySectionView({
               ) : null}
             </>
           )
-        ) : (
-          <p className="registry-note">Type to search modules and plugins</p>
-        )
+        ) : null
       ) : null}
       <p className="registry-note">
         <a
