@@ -7,6 +7,7 @@ import type {
   FormAddress,
   GraphNodeKind,
 } from "@nf-builder/lang-core";
+import type { CanvasAppearance } from "../canvas/types";
 
 export interface PortConnection {
   readonly direction: "from" | "to";
@@ -29,6 +30,10 @@ export interface PortDetail {
 }
 
 export interface NodeView {
+  /** How the canvas draws the node (F-713). */
+  readonly appearance: CanvasAppearance;
+  /** "local module" for a call into another file of the project that isn't a registry module. */
+  readonly origin: "local module" | null;
   readonly id: string;
   readonly kind: GraphNodeKind;
   readonly name: string;

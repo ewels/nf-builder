@@ -19,7 +19,7 @@ const CATEGORIES = [
   "Types, functions & includes",
   "Plugins & config",
 ];
-const DEFAULT_OPEN = new Set(["Processes", "Workflows", "Operators"]);
+const DEFAULT_OPEN = new Set(["Processes", "Workflows", "Params & outputs"]);
 
 const palette = (page: Page) =>
   page.getByRole("tabpanel", { name: "Components" });
@@ -61,9 +61,9 @@ async function expectState(page: Page, label: string, expanded: boolean) {
 }
 async function version(page: Page): Promise<string> {
   const text = await page
-    .getByRole("heading", { name: /^Nextflow language · / })
+    .getByRole("heading", { name: /^Nextflow language \d/ })
     .textContent();
-  return (text ?? "").replace(/^.*·\s*/, "").trim();
+  return (text ?? "").replace(/^Nextflow language\s*/, "").trim();
 }
 
 test("F-204 step 1 UX-12: every category expands and collapses with its button", async ({
@@ -71,7 +71,7 @@ test("F-204 step 1 UX-12: every category expands and collapses with its button",
 }) => {
   await open(page);
   const headings = await palette(page)
-    .getByRole("region", { name: /^Nextflow language · / })
+    .getByRole("region", { name: /^Nextflow language \d/ })
     .getByRole("heading", { level: 3 })
     .allInnerTexts();
   expect(headings.map((h) => h.trim())).toEqual(CATEGORIES);
@@ -99,8 +99,8 @@ test("F-204 step 1 UX-12 ADR-0028: the open categories persist after reload, and
   await category(page, "Processes").waitFor();
   const expected = new Set([
     "Workflows",
-    "Operators",
     "Channel factories",
+    "Params & outputs",
     "Plugins & config",
   ]);
   for (const label of CATEGORIES)
@@ -109,7 +109,9 @@ test("F-204 step 1 UX-12 ADR-0028: the open categories persist after reload, and
     localStorage.getItem("nf-builder:palette"),
   );
   expect(JSON.parse(stored ?? "null")).toEqual({
-    state: { open: ["workflows", "factories", "operators", "plugins-config"] },
+    state: {
+      open: ["workflows", "factories", "params-outputs", "plugins-config"],
+    },
     version: 1,
   });
 });
@@ -154,7 +156,6 @@ test('F-204 step 2 UX-11 UX-13: searching "group" finds groupBy under Operators,
   page,
 }) => {
   await open(page);
-  await category(page, "Operators").click();
   await expectState(page, "Operators", false);
   await search(page).fill("group");
   const operators = await panelOf(page, "Operators");
@@ -243,7 +244,7 @@ test("F-204 UX-13: only preview items carry the preview badge", async ({
   await expect(palette(page).locator(".badge-preview")).toHaveCount(previews);
   await expect(
     palette(page).locator(".palette-item", { hasText: "Agent" }),
-  ).toContainText("preview");
+  ).toContainText("Preview");
 });
 
 test("F-204 UX-10: the Components and Files control switches the left column by mouse and keyboard", async ({

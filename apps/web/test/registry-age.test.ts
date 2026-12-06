@@ -39,3 +39,10 @@ describe("registry age", () => {
     expect(sourceName(index("live", ago(0)))).toBe("Live");
   });
 });
+
+describe("F-713 formatDay", () => {
+  it("F-713 step 3 UX-14: formatDay gives the UTC day in en-GB", async () => {
+    const { formatDay } = await import("../src/registry/age");
+    expect(formatDay("2026-12-03T23:30:00.000Z")).toBe("3 Dec 2026");
+  });
+});

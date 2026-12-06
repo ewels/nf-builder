@@ -30,7 +30,7 @@ export function SelectionSummary({
             >
               {n.label}
             </button>{" "}
-            <span className="details-type">{n.kind}</span>
+            <span className="details-meta">{n.kind}</span>
           </li>
         ))}
       </ul>

@@ -76,6 +76,7 @@ const GLYPH_PATHS = {
   upload: "M8 11V3M5 6l3-3 3 3M3 13h10",
   folder: "M2 4h4l1.5 1.5H14V13H2z",
   file: "M4 2h5l3 3v9H4zM9 2v3h3",
+  workflow: "M3 4h5v3H3zM8 9h5v3H8zM5.5 7v2.5H8",
   error: "M8 2 14.5 13h-13zM8 6.5v3M8 11.2v.1",
 } as const;
 

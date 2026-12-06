@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { fileTabFor } from "../src/canvas/canvas-store";
 import { ReadOnlyCodeNote, readOnlyText } from "../src/code/code-pane";
-import { TabStripView } from "../src/shell/tab-strip";
+import { PanelBar } from "../src/views/panel-bar";
 import {
   PanelLayout,
   READ_ONLY_FILE_NOTE,
@@ -42,22 +42,13 @@ describe("F-208 tab panel", () => {
       split.indexOf("code-pane"),
     );
     expect(html("code")).not.toContain("canvas-area");
-    // the toggle: a Markdown tab has one, a YAML tab has none
-    const strip = (path: string) =>
-      renderToStaticMarkup(
-        <TabStripView
-          tabs={[fileTabFor(path)]}
-          activeTab={`file:${path}`}
-          controls={null}
-          onSelect={() => undefined}
-          onMode={() => undefined}
-          onClose={() => undefined}
-        />,
-      );
-    const md = strip("README.md");
+    // the toggle is in the panel bar: a Markdown tab has one, a YAML tab has none
+    const bar = (path: string) =>
+      renderToStaticMarkup(<PanelBar tab={fileTabFor(path)} mode="preview" />);
+    const md = bar("README.md");
     expect(md).toContain('id="view-mode-preview"');
     expect(md).toContain("Preview (G)");
-    expect(strip("conf/params.yml")).not.toContain("view-mode");
+    expect(bar("conf/params.yml")).toBe("");
   });
 
   it("F-605 F-703 UX-04: read-only, a Markdown tab shows the sanitised preview only (no Split or Code), and another file tab keeps the note", () => {
@@ -73,7 +64,7 @@ describe("F-208 tab panel", () => {
     expect(shownFileMode(fileTabFor("conf/params.yml"), false)).toBe("code");
   });
 
-  it("F-309 UX-20: a file tab shows only the code pane, and the tab strip shows no view-mode toggle for it", () => {
+  it("F-309 UX-20: a file tab shows only the code pane, and the panel bar shows no view-mode toggle for it", () => {
     const file = {
       id: "file:nextflow.config",
       kind: "file",
@@ -89,20 +80,12 @@ describe("F-208 tab panel", () => {
     expect(panel).toContain("code-pane");
     expect(panel).not.toContain("canvas-area");
     expect(panel).not.toContain("view-divider");
-    const strip = (tab: typeof file | { kind: "workflow"; mode: "graph" }) =>
+    const bar = (tab: typeof file | { kind: "workflow"; mode: "graph" }) =>
       renderToStaticMarkup(
-        <TabStripView
-          tabs={[{ ...file, ...tab }]}
-          activeTab={file.id}
-          controls={null}
-          onSelect={() => undefined}
-          onMode={() => undefined}
-          onClose={() => undefined}
-        />,
+        <PanelBar tab={{ ...file, ...tab }} mode={tab.mode} />,
       );
-    expect(strip(file)).not.toContain("view-mode");
-    expect(strip(file)).toContain('title="nextflow.config"');
-    expect(strip({ kind: "workflow", mode: "graph" })).toContain("view-mode");
+    expect(bar(file)).toBe("");
+    expect(bar({ kind: "workflow", mode: "graph" })).toContain("view-mode");
   });
 
   it("F-703 UX-04 UX-27: read-only, the panel lays out the shown mode: only the graph, and the code pane is not built", () => {

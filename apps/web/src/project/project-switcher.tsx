@@ -90,7 +90,7 @@ export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
       <button
         type="button"
         ref={button}
-        className="btn btn-secondary btn-sm project-switcher-button"
+        className="btn btn-ghost project-switcher-button"
         aria-expanded={open}
         aria-controls={panelId}
         disabled={p.disabled}

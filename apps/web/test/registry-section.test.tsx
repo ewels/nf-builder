@@ -85,32 +85,33 @@ const typedModule = (
 });
 
 describe("registry section", () => {
-  it("F-502 step 1 UX-14: a snapshot index shows the registry.nextflow.io heading, 'Snapshot · updated 5 hours ago' and a Refresh registry data button described by that line", () => {
+  it("F-713 step 3 UX-14: a snapshot index shows the Registry heading, 'Type to search modules and plugins. Snapshot from 22 Nov 2026.' and a Refresh registry data button described by that line", () => {
     const html = render(ready(indexOf()));
-    expect(html).toContain("registry.nextflow.io");
-    expect(html).toContain("<span> · updated 5 hours ago</span>");
-    expect(html).toMatch(/aria-label="Refresh registry data"/);
+    expect(html).toMatch(/<h2[^>]*>Registry<\/h2>/);
     const describedBy = /aria-describedby="([^"]+)"/.exec(html)?.[1];
     expect(describedBy).toBeTruthy();
     expect(html).toMatch(
       new RegExp(
-        `<p[^>]*id="${describedBy}"[^>]*><span aria-live="polite">Snapshot</span><span> · updated 5 hours ago</span></p>`,
+        `<p[^>]*id="${describedBy}"[^>]*><span aria-live="polite">Type to search modules and plugins\\. Snapshot from 22 Nov 2026\\.</span></p>`,
       ),
     );
+    expect(html).not.toContain("updated");
   });
 
-  it("F-502 step 2 UX-14: a live index says 'Live · updated just now'", () => {
+  it("F-713 step 3 UX-14: a live index says 'Live from registry.nextflow.io.'", () => {
     const html = render(
       ready(indexOf({ source: "live", asOf: "2026-11-22T05:00:00.000Z" })),
     );
-    expect(html).toContain('<span aria-live="polite">Live</span>');
-    expect(html).toContain("<span> · updated just now</span>");
+    expect(html).toContain(
+      "Type to search modules and plugins. Live from registry.nextflow.io.",
+    );
   });
 
   it("F-502 UX-14 ADR-0009: the ticking age is outside the live region, so only the source name and state messages are announced", () => {
     const html = render(ready(indexOf()));
     expect(html).not.toMatch(/<p[^>]*aria-live/);
     expect(html).not.toMatch(/aria-live="polite"[^>]*>[^<]*updated/);
+    expect(html).not.toContain(" ago");
     expect(render({ status: "loading" })).toContain(
       '<span aria-live="polite">Loading registry modules…</span>',
     );
@@ -151,7 +152,6 @@ describe("registry section", () => {
       ),
     );
     expect(html).toContain("The live registry couldn&#x27;t be reached.");
-    expect(html).toContain("<span> · updated 5 hours ago</span>");
   });
 
   it("F-502 IO-30 ADR-0035: unavailable, network and invalid failures each show their message and keep the refresh button", () => {
@@ -239,8 +239,7 @@ describe("registry section", () => {
     const html = render(ready(index), "fastqc");
     expect(html).toContain('data-name="nf-core/fastqc"');
     expect(html).not.toContain("other/hello");
-    expect(html).toContain("registry.nextflow.io");
-    expect(html).toContain("<span> · updated 5 hours ago</span>");
+    expect(html).toContain("Registry");
     const plugin = render(ready(index), "schema valid");
     expect(plugin).toContain('data-name="nf-schema"');
     const none = render(ready(index), "zzzz");

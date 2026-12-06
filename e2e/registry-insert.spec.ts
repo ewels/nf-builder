@@ -94,7 +94,7 @@ test("F-504 step 1 IO-32 LA-14 LA-23: drop nf-core/fastqc into Hello world, conn
   );
   const fastqc = node(page, FASTQC);
   await expect(fastqc).toBeVisible();
-  await expect(fastqc).toContainText("nf-core/fastqc");
+  await expect(fastqc).toContainText("nf-core"); // the strip shows the namespace only (ADR 0103)
   // the ports come from the inserted main.nf (LA-23)
   for (const port of ["html", "zip", "versions_fastqc"])
     await expect(fastqc).toContainText(port);

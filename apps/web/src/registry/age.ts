@@ -26,6 +26,18 @@ export function formatAge(iso: string, now: Date): string {
   return relative.format(-Math.floor(elapsed / DAY), "day");
 }
 
+const day = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+/** "3 Dec 2026" (en-GB, UTC) */
+export function formatDay(iso: string): string {
+  return day.format(new Date(iso));
+}
+
 /** "22 Nov 2026, 00:00 UTC" */
 export function formatBuildTime(iso: string): string {
   return `${buildTime.format(new Date(iso))} UTC`;

@@ -19,6 +19,8 @@ const flow = vi.hoisted(() => {
         pending.push(() => resolve(true));
       }),
     getNode: () => undefined,
+    getNodes: () => [],
+    setViewport: () => Promise.resolve(true),
     getZoom: () => 1,
     setCenter: () => Promise.resolve(true),
     screenToFlowPosition: (p: { x: number; y: number }) => p,
@@ -35,6 +37,9 @@ vi.mock("@xyflow/react", async (importOriginal) => {
     useNodesInitialized: () => true,
     useConnection: () => false,
     useReactFlow: () => flow.api,
+    useReactFlowStoreApi: () => ({
+      viewportStore: { getState: () => ({ width: 800, height: 600 }) },
+    }),
     ReactFlow: ({ fitView }: { fitView?: boolean }) => {
       // the store updater: a changed prop drops the queued fit
       // biome-ignore lint/correctness/useExhaustiveDependencies: the prop is the trigger

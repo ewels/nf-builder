@@ -22,6 +22,8 @@ interface StatusBarProps {
   readonly nodes: number | null;
   readonly channels: number | null;
   readonly languageVersion: string | undefined;
+  /** The open workflow is typed: it needs `nextflow.enable.types = true` (UX-03, ADR 0103). */
+  readonly typesHint: boolean;
 }
 
 export function formatCount(
@@ -110,6 +112,7 @@ export function StatusBar({
   nodes,
   channels,
   languageVersion,
+  typesHint,
 }: StatusBarProps): JSX.Element {
   return (
     <footer className="status-bar" data-diagnostics={diagnostics?.status}>
@@ -132,9 +135,16 @@ export function StatusBar({
           </span>
         )}
       </div>
-      {languageVersion === undefined ? null : (
-        <span className="status-item">Nextflow {languageVersion}</span>
-      )}
+      <div className="status-group">
+        {typesHint ? (
+          <code className="status-item status-types">
+            nextflow.enable.types = true
+          </code>
+        ) : null}
+        {languageVersion === undefined ? null : (
+          <span className="status-item">Nextflow {languageVersion}</span>
+        )}
+      </div>
     </footer>
   );
 }

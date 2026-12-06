@@ -12,6 +12,8 @@ import { DetailsHeaderView } from "../src/details/details-header";
 import { DetailsBody, diagnosticsAt } from "../src/details/details-pane";
 import { DiagnosticList } from "../src/details/diagnostic-list";
 import { NodeDetailsView } from "../src/details/node-details";
+import { readable } from "../src/details/port-list";
+import { ScriptPreview } from "../src/details/script-preview";
 import { WorkflowSummaryView } from "../src/details/workflow-summary";
 
 const range = {
@@ -63,6 +65,8 @@ function search(node: unknown): Tree | null {
 
 const view: NodeView = {
   id: "main.nf#/trimmed",
+  appearance: "process",
+  origin: "local module",
   kind: "call",
   name: "TRIM",
   kindLabel: "Typed process",
@@ -160,6 +164,11 @@ const ready: DetailsContent = {
 const html = (content: DetailsContent, v: NodeView = view) =>
   renderToStaticMarkup(<NodeDetailsView view={v} details={content} />);
 
+// the header's icon buttons, by their data-action
+const headerButton = (markup: string, action: string) =>
+  new RegExp(`<button[^>]*data-action="${action}"[^>]*>`).exec(markup)?.[0];
+const disabled = (tag: string | undefined) => tag?.includes('disabled=""');
+
 describe("F-206 details pane", () => {
   it("F-206 UX-30: node details show name, kind, file, description, inputs and outputs with types and connections, directives, topics, script preview and problems", () => {
     const out = html(ready);
@@ -184,17 +193,110 @@ describe("F-206 details pane", () => {
       "Use the typed form",
     ])
       expect(out).toContain(text);
-    for (const heading of [
-      "File",
-      "Inputs",
-      "Outputs",
-      "Directives",
-      "Topics",
-      "Script",
-      "Problems",
-    ])
+    for (const heading of ["Inputs", "Outputs", "Topics", "Script", "Problems"])
       expect(out).toMatch(new RegExp(`<h4[^>]*>${heading}</h4>`));
     expect(out).toContain("Showing the first lines only");
+  });
+
+  it("F-713 UX-30 ADR-0103: the head is a large kind badge, the mono name, and the kind with its origin; File and the directives are one dl in source order", () => {
+    const out = html(ready);
+    expect(out).toContain("kind-badge-lg");
+    expect(out).toContain("kind-process");
+    expect(out).toContain(
+      '<p class="details-subtitle">Typed process · local module</p>',
+    );
+    const dl = /<dl class="details-dl">(.*?)<\/dl>/.exec(out)?.[1] ?? "";
+    expect([...dl.matchAll(/<dt>(.*?)<\/dt>/g)].map((m) => m[1])).toEqual([
+      "File",
+      "tag",
+      "cpus",
+    ]);
+    expect(dl).toContain(
+      '<dd class="details-file">modules/local/trim/main.nf:12</dd>',
+    );
+    expect(out.indexOf("details-description")).toBeLessThan(
+      out.indexOf("details-dl"),
+    );
+    expect(html(ready, { ...view, origin: null })).toContain(
+      '<p class="details-subtitle">Typed process</p>',
+    );
+  });
+
+  it("F-713 UX-30 ADR-0103: a port card has its connections before its description, and the status line says Valid for Nextflow 26.10 or counts problems; the list shows only with problems", () => {
+    const out = html(ready);
+    const card =
+      /<li class="details-port">(.*?)<\/li><li class="details-port">/.exec(
+        out,
+      )?.[1] ?? "";
+    expect(card.indexOf("details-connections")).toBeLessThan(
+      card.indexOf("details-port-description"),
+    );
+    // a suggestion is not a problem
+    expect(out).toMatch(
+      /<p class="details-status" data-valid="true"><svg[^>]*>.*?<\/svg>Valid for Nextflow 26\.10<\/p>/,
+    );
+    const clean: DetailsContent = {
+      ...ready,
+      details: { ...details, diagnostics: [] },
+    };
+    expect(html(clean)).not.toContain(">Problems</h4>");
+    expect(html(clean)).toContain("Valid for Nextflow 26.10");
+    const broken: DetailsContent = {
+      ...ready,
+      details: {
+        ...details,
+        diagnostics: [diagnostic("error", "a"), diagnostic("warning", "b")],
+      },
+    };
+    expect(html(broken)).toContain(
+      '<p class="details-status" data-valid="false">2 problems</p>',
+    );
+    expect(html(broken)).toContain(">Problems</h4>");
+    expect(html({ status: "loading", node: view.id })).not.toContain(
+      "details-status",
+    );
+  });
+
+  it("F-713 UX-30 ADR-0106: a script's ${...} interpolations are marked in the type colour and the rest stays plain text", () => {
+    const out = renderToStaticMarkup(
+      <ScriptPreview
+        text={"fastqc --cores ${task.cpus} ${sample.name}\necho <hi>"}
+      />,
+    );
+    expect(out).toBe(
+      '<pre class="details-preview">fastqc --cores <span class="tk-t">${task.cpus}</span> <span class="tk-t">${sample.name}</span>\necho &lt;hi&gt;</pre>',
+    );
+  });
+
+  it("F-713 UX-46 ADR-0106: a full stop before the next tuple component's name reads as a space, not a semicolon", () => {
+    expect(
+      readable("`id`: The sample name.; `fastq_1`: The first reads file."),
+    ).toBe("`id`: The sample name. `fastq_1`: The first reads file.");
+    // nf-docs' own join is kept where the description doesn't end a sentence
+    expect(readable("`meta`: the sample id; `label`: the sample label")).toBe(
+      "`meta`: the sample id; `label`: the sample label",
+    );
+  });
+
+  it("F-713 UX-30 UX-46 ADR-0106: backtick spans in a port description render as <code>, with no other Markdown", () => {
+    const withCode: DetailsContent = {
+      ...ready,
+      details: {
+        ...details,
+        declaration: {
+          ...details.declaration,
+          ports: {
+            ...details.declaration.ports,
+            inputs: { names: "`id`: The *sample* name." },
+          },
+        },
+      },
+    } as DetailsContent;
+    const out = html(withCode);
+    expect(out).toContain(
+      '<p class="details-port-description"><code>id</code>: The *sample* name.</p>',
+    );
+    expect(out).not.toContain("`");
   });
 
   it("F-311 UX-46: a port's description is shown next to the port, in its own element, and ports without one have none", () => {
@@ -362,26 +464,34 @@ describe("F-206 details pane", () => {
     expect(empty).toContain('<h4>Emit</h4><p class="details-none">None</p>');
   });
 
-  it("F-206 UX-32: a selected node's header has disabled Edit and Code buttons; with no selection there are none", () => {
-    const selected = renderToStaticMarkup(<DetailsHeaderView selected />);
+  it("F-206 UX-32 ADR-0106: a selected node's header has disabled Edit and Code icon buttons and a More button; with no selection there are none", () => {
+    const selected = renderToStaticMarkup(
+      <DetailsHeaderView selected more={{ onCopy: () => undefined }} />,
+    );
     expect(selected).toMatch(/<h2[^>]*>Details<\/h2>/);
-    for (const name of ["Edit", "Code"])
-      expect(selected).toMatch(
-        new RegExp(`<button[^>]*disabled[^>]*>${name}</button>`),
-      );
+    for (const [action, name] of [
+      ["edit", "Edit"],
+      ["code", "Code"],
+    ] as const) {
+      const tag = headerButton(selected, action);
+      expect(tag).toContain(`aria-label="${name}"`);
+      expect(tag).toContain("icon-btn");
+      expect(disabled(tag)).toBe(true);
+    }
+    expect(headerButton(selected, "more")).toContain('aria-label="More"');
     const none = renderToStaticMarkup(<DetailsHeaderView selected={false} />);
     expect(none).toBe('<h2 class="column-title">Details</h2>');
   });
 
-  it("F-303 UX-32: Edit is enabled for a typed process and disabled with its reason otherwise; Code stays disabled", () => {
+  it("F-303 UX-32: Edit is enabled for a typed process and disabled otherwise; Code stays disabled", () => {
     const editable = renderToStaticMarkup(
       <DetailsHeaderView
         selected
         edit={{ reason: null, onOpen: () => undefined }}
       />,
     );
-    expect(editable).toMatch(/<button(?![^>]*disabled)[^>]*>Edit<\/button>/);
-    expect(editable).toMatch(/<button[^>]*disabled[^>]*>Code<\/button>/);
+    expect(disabled(headerButton(editable, "edit"))).toBeFalsy();
+    expect(disabled(headerButton(editable, "code"))).toBe(true);
     const refused = renderToStaticMarkup(
       <DetailsHeaderView
         selected
@@ -391,10 +501,15 @@ describe("F-206 details pane", () => {
         }}
       />,
     );
-    expect(refused).toMatch(/<button[^>]*disabled[^>]*>Edit<\/button>/);
-    expect(refused).toContain(
-      'title="Factory nodes have no Configure form yet."',
+    expect(disabled(headerButton(refused, "edit"))).toBe(true);
+    // the reason is exposed to assistive technology: the button is described by a visually hidden span (ADR 0106)
+    expect(headerButton(refused, "edit")).toContain(
+      'aria-describedby="details-edit-reason"',
     );
+    expect(refused).toContain(
+      '<span id="details-edit-reason" class="visually-hidden">Factory nodes have no Configure form yet.</span>',
+    );
+    expect(headerButton(editable, "edit")).not.toContain("aria-describedby");
     const readOnly = renderToStaticMarkup(
       <DetailsHeaderView
         selected
@@ -405,19 +520,18 @@ describe("F-206 details pane", () => {
     expect(readOnly).not.toContain("<button");
   });
 
-  it("F-304 UX-32: Code is enabled for a typed process and opens the popup on Code", () => {
-    const calls: string[] = [];
+  it("F-304 UX-32: Code is enabled for a typed process and disabled when the node can't be edited", () => {
     const editable = renderToStaticMarkup(
       <DetailsHeaderView
         selected
         edit={{
           reason: null,
-          onOpen: () => calls.push("edit"),
-          onCode: () => calls.push("code"),
+          onOpen: () => undefined,
+          onCode: () => undefined,
         }}
       />,
     );
-    expect(editable).toMatch(/<button(?![^>]*disabled)[^>]*>Code<\/button>/);
+    expect(disabled(headerButton(editable, "code"))).toBeFalsy();
     const refused = renderToStaticMarkup(
       <DetailsHeaderView
         selected
@@ -428,14 +542,22 @@ describe("F-206 details pane", () => {
         }}
       />,
     );
-    expect(refused).toMatch(/<button[^>]*disabled[^>]*>Code<\/button>/);
-    expect(refused).toContain('title="Open a workflow from its node."');
+    expect(disabled(headerButton(refused, "code"))).toBe(true);
+    expect(headerButton(refused, "code")).toContain(
+      'aria-describedby="details-code-reason"',
+    );
+    expect(refused).toContain(
+      '<span id="details-code-reason" class="visually-hidden">Open a workflow from its node.</span>',
+    );
   });
 
-  it("F-703 UX-04 UX-32: read-only, the details header has no Edit or Code buttons while a node is selected", () => {
+  it("F-703 UX-04 UX-32 ADR-0106: read-only, the details header has no buttons while a node is selected, and More appears only when Copy or Delete is offered", () => {
     const html = renderToStaticMarkup(<DetailsHeaderView selected readOnly />);
     expect(html).not.toContain("<button");
     expect(html).toMatch(/<h2[^>]*>Details<\/h2>/);
+    expect(renderToStaticMarkup(<DetailsHeaderView selected />)).not.toContain(
+      'data-action="more"',
+    );
   });
 
   it("F-206 F-201: with no project, or while one loads, the body is exactly Nothing selected", () => {
@@ -733,15 +855,14 @@ describe("F-316 UX-32 UX-51 ADR-0056: Edit and Edit workflow…", () => {
     expect(html({ typed: null }, edit)).not.toContain("Edit workflow");
   });
 
-  it("F-316 UX-32: the header's Edit is enabled on a named workflow call and says so in its tooltip", () => {
+  it("F-316 UX-32: the header's Edit is enabled on a named workflow call", () => {
     const out = renderToStaticMarkup(
       <DetailsHeaderView
         selected
         edit={{ reason: null, noun: "workflow", onOpen: () => undefined }}
       />,
     );
-    expect(out).toMatch(/<button(?![^>]*disabled)[^>]*>Edit<\/button>/);
-    expect(out).toContain('title="Edit this workflow"');
+    expect(disabled(headerButton(out, "edit"))).toBeFalsy();
   });
 });
 
@@ -805,7 +926,7 @@ describe("F-310 details for several nodes", () => {
     expect(body({ pasteNodes: 2 })).not.toContain("Paste");
   });
 
-  it("F-310 UX-26: a single node offers Copy and Delete; the summary offers Paste N nodes with nothing selected", () => {
+  it("F-310 UX-26 ADR-0106: a single node's body has no Copy or Delete buttons (they are in the header's More menu); the summary offers Paste N nodes with nothing selected", () => {
     const one = body({
       selected: "a",
       selection: ["a"],
@@ -813,8 +934,8 @@ describe("F-310 details for several nodes", () => {
       onCopy: () => undefined,
       onDelete: () => undefined,
     });
-    expect(one).toContain(">Copy<");
-    expect(one).toContain(">Delete<");
+    expect(one).not.toContain(">Copy<");
+    expect(one).not.toContain(">Delete<");
     const summary = body({ pasteNodes: 2, onPaste: () => undefined });
     expect(summary).toContain(">Paste 2 nodes<");
     expect(body({ pasteNodes: 1, onPaste: () => undefined })).toContain(

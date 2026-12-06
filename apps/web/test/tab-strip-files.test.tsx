@@ -11,21 +11,18 @@ const html = (tab = fileTabFor("modules/local/x/main.nf"), readOnly = false) =>
     <TabStripView
       tabs={[tab]}
       activeTab={tab.id}
-      controls={null}
       onSelect={noop}
-      onMode={noop}
       onClose={noop}
       readOnly={readOnly}
     />,
   );
 
 describe("F-210 file tabs", () => {
-  it('F-210 UX-20 QA-10: a file tab has its path as title and no view-mode toggle, and the tablist is "Open workflows and files"', () => {
+  it('F-210 UX-20 QA-10: a file tab has its path as title, and the tablist is "Open workflows and files"', () => {
     const markup = html();
     expect(markup).toContain('aria-label="Open workflows and files"');
     expect(markup).toContain('title="modules/local/x/main.nf"');
     expect(markup).toContain('aria-keyshortcuts="Delete"');
-    expect(markup).not.toContain("view-mode");
   });
 
   it("F-210 UX-20 QA-10: the tablist holds only tabs; the close control is pointer-only, hidden from assistive tech and out of the tab order", () => {
@@ -62,7 +59,6 @@ describe("F-210 file tabs", () => {
     });
     expect(markup).not.toContain("workflow-tab-close");
     expect(markup).not.toContain('aria-keyshortcuts="Delete"');
-    expect(markup).toContain("view-mode");
   });
 
   it("F-210 IO-02: a read-only code pane says why", () => {
@@ -79,14 +75,10 @@ describe("F-210 file tabs", () => {
 });
 
 describe("F-601 config tabs", () => {
-  it("F-601 UX-27 UX-20: a config tab has the Form, Split and Code toggle, closes like a file tab, and shows no toggle while read-only", () => {
-    const tab = configTabFor("conf/base.config");
-    const markup = html(tab);
-    expect(markup).toContain("view-mode");
-    expect(markup).toContain(">Form<");
+  it("F-601 UX-20: a config tab closes like a file tab", () => {
+    const markup = html(configTabFor("conf/base.config"));
     expect(markup).toContain("workflow-tab-close");
     expect(markup).toContain('aria-keyshortcuts="Delete"');
     expect(markup).toContain('title="conf/base.config"');
-    expect(html(tab, true)).not.toContain("view-mode");
   });
 });

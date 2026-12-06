@@ -2,9 +2,27 @@
   position: sticky;
   top: calc(-1 * var(--space-3));
   z-index: 1;
-  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) var(--space-2);
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) 10px;
   padding: var(--space-2) var(--space-3);
   background: var(--surface);
+}
+
+.palette-search-icon {
+  display: flex;
+  position: absolute;
+  top: 50%;
+  left: calc(var(--space-3) + 10px);
+  transform: translateY(-50%);
+  color: var(--text-subtle);
+  pointer-events: none;
+}
+
+.palette-search-key {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--space-3) + 8px);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 /* the design's text field: 32 px, a control edge, a focus border and ring */
@@ -12,7 +30,7 @@
   width: 100%;
   height: var(--control-md);
   font: inherit;
-  padding: 0 10px;
+  padding: 0 32px 0 34px;
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border-strong);
@@ -39,6 +57,10 @@
   color: var(--text-subtle);
 }
 
+.palette-category {
+  margin-bottom: 2px; /* the design's 2 px between sections, open or not */
+}
+
 .palette-category-heading {
   margin: 0;
   font-size: var(--text-md);
@@ -47,9 +69,9 @@
 .palette-category-button {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 6px;
   width: 100%;
-  height: 32px;
+  height: 28px;
   font: inherit;
   font-weight: var(--weight-semibold);
   padding: 0 var(--space-1);
@@ -62,6 +84,8 @@
 }
 
 .palette-category-button svg {
+  width: 12px;
+  height: 12px;
   color: var(--text-subtle);
 }
 
@@ -92,9 +116,9 @@
 .registry-items {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin: 0 0 var(--space-2);
-  padding: 0 0 0 var(--space-4);
+  gap: 0;
+  margin: 0;
+  padding: 0 0 0 14px;
   list-style: none;
 }
 
@@ -133,7 +157,7 @@
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   min-height: 28px;
   padding: 0 6px;
@@ -182,13 +206,24 @@
 .badge-preview {
   flex: none;
   margin-left: auto;
-  padding: 0 6px;
-  font-size: var(--text-xs);
-  line-height: var(--leading-xs);
-  font-weight: var(--weight-semibold);
-  border-radius: var(--radius-1);
-  color: var(--warning-text);
-  background: var(--warning-subtle);
+}
+
+/* a kind badge: the kind's letter on its tint (ADR 0103); `.badge` first so the size wins over its 18px */
+.badge.kind-badge {
+  flex: none;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: var(--kind-fg);
+  background: var(--kind-bg);
+}
+
+.badge.kind-badge-lg {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-2);
+  font-size: var(--text-md);
 }
 
 .palette-message {
@@ -201,8 +236,8 @@
 }
 
 .palette-registry {
-  margin-top: var(--space-4);
-  padding-top: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-3) 2px 0;
   border-top: 1px solid var(--border);
 }
 

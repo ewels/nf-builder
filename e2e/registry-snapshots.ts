@@ -1,7 +1,5 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 
-const REGISTRY_HOST = "registry.nextflow.io";
-
 /** Adds `extra` modules `nf-core/tool0000…` to a snapshot index body, re-sorted by name. */
 export function largeIndex(fixture: object, extra: number): object {
   const index = fixture as {
@@ -33,7 +31,7 @@ export async function routeIndex(
 }
 
 export const registryRegion = (scope: Page | FrameLocator): Locator =>
-  scope.getByRole("region", { name: REGISTRY_HOST });
+  scope.getByRole("region", { name: "Registry", exact: true });
 
 /** A registry row, by its full name (the visible label is the short one). */
 export const moduleRow = (scope: Page | FrameLocator, name: string): Locator =>

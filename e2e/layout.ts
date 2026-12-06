@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
-import { canvasReady, node } from "./canvas.ts";
+import { canvasReady, canvasStill, layoutSettled, node } from "./canvas.ts";
 import { selectedValue } from "./controls.ts";
 import { readProject } from "./engine.ts";
 import {
@@ -63,6 +63,9 @@ export async function openStoredProject(
   );
   await page.reload();
   await canvasReady(page);
+  // the graph is drawn, then fitted: a drag that starts while the viewport is still moving grabs the pane
+  await layoutSettled(page);
+  await canvasStill(page);
 }
 
 /** A node's top-left corner in flow coordinates, from its transform. */
@@ -141,9 +144,9 @@ export async function readSidecar(page: Page): Promise<Sidecar | null> {
   return text === null ? null : (JSON.parse(text) as Sidecar);
 }
 
-/** Waits for "Saved" in the header, then returns the sidecar's text as IndexedDB holds it. */
+/** Waits for "Saved in this browser" in the header, then returns the sidecar's text as IndexedDB holds it. */
 export async function waitSaved(page: Page): Promise<string | null> {
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   const db = await readStoredDatabase(page);
   const files = (db.stores.files?.records ?? []) as {
     path: string;

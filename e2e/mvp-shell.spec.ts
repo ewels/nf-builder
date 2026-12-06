@@ -307,13 +307,13 @@ test("F-319 step 3 UX-26: right-click on the empty canvas offers Fit view, and t
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await blankProject(page, "pane-menu");
-  // the floating breadcrumb covers the pane's top-left corner, so the click goes to the top-right
+  // the floating panel bar covers the pane's top, so the click goes to the right edge at mid-height
   const pane = page.locator(".react-flow__pane");
   const box = await pane.boundingBox();
   if (box === null) throw new Error("the pane has no box");
   await pane.click({
     button: "right",
-    position: { x: box.width - 20, y: 20 },
+    position: { x: box.width - 20, y: box.height / 2 },
   });
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem", { name: /^Paste/ })).toHaveAttribute(

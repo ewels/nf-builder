@@ -94,8 +94,15 @@ test("F-311 step 3 LA-51 UX-46: a legacy process documented with Inputs:/Outputs
     detailsSection(page, "Inputs").locator(".details-port-description"),
   ).toHaveText([
     "the numbers to count",
-    "`meta`: the sample id; `label`: the sample label",
+    "meta: the sample id; label: the sample label",
   ]);
+  // the backtick spans are code elements (ADR 0106)
+  await expect(
+    detailsSection(page, "Inputs")
+      .locator(".details-port-description")
+      .nth(1)
+      .locator("code"),
+  ).toHaveText(["meta", "label"]);
   await expect(
     detailsSection(page, "Outputs").locator(".details-port-description"),
   ).toHaveText(["the count file"]);

@@ -118,7 +118,7 @@ test("F-210 step 1 UX-16 IO-01 QA-30: a file and a folder created from the Files
   await expect(filesPanel(page).getByRole("status")).toContainText(
     "Added 2 files to the top of the project.",
   );
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   await page.reload();
   await expect(switcher(page)).toBeEnabled();
   await showFiles(page);
@@ -219,15 +219,13 @@ test("F-210 AR-23 ADR-0051: New file and New folder are one undo step each; addi
   await blankProject(page, "files-undo");
   const before = (await historyStatus(page)).undoCount;
   await createInFiles(page, "file", "a.txt");
-  await expect(undoButton(page)).toHaveAttribute(
-    "title",
-    /^Undo: Create a\.txt \(/,
-  );
+  await undoButton(page).focus();
+  // the New file button's tooltip can still be up under the pointer, so pick the undo button's own
+  const undoTip = page.getByRole("tooltip").filter({ hasText: /^Undo/ });
+  await expect(undoTip).toHaveText(/^Undo: Create a\.txt \(/);
   await createInFiles(page, "folder", "d");
-  await expect(undoButton(page)).toHaveAttribute(
-    "title",
-    /^Undo: Create folder d \(/,
-  );
+  await undoButton(page).focus();
+  await expect(undoTip).toHaveText(/^Undo: Create folder d \(/);
   expect((await historyStatus(page)).undoCount).toBe(before + 2);
   await expandPath(page, "d/.gitkeep");
   await undoButton(page).click();

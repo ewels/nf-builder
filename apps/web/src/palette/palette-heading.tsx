@@ -7,7 +7,7 @@ export function PaletteHeading({
 }): JSX.Element {
   return (
     <h2 id="palette-heading" className="palette-heading">
-      Nextflow language · {version}
+      Nextflow language {version}
     </h2>
   );
 }

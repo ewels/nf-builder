@@ -32,10 +32,10 @@ const view = (s: { left: unknown; right: unknown }) => ({
 });
 
 describe("layout store", () => {
-  it("UX-02: the left column defaults to 256 px and the right to 296 px, both expanded", () => {
+  it("UX-02: the left column defaults to 264 px and the right to 320 px, both expanded", () => {
     expect(DEFAULT_LAYOUT).toEqual({
-      left: { width: 256, collapsed: false },
-      right: { width: 296, collapsed: false },
+      left: { width: 264, collapsed: false },
+      right: { width: 320, collapsed: false },
     });
     expect(view(fresh().store.getState())).toEqual(DEFAULT_LAYOUT);
   });
@@ -57,7 +57,7 @@ describe("layout store", () => {
     const { store } = fresh();
     store.getState().setWidth("left", Number.NaN);
     store.getState().setWidth("left", Number.POSITIVE_INFINITY);
-    expect(store.getState().left.width).toBe(256);
+    expect(store.getState().left.width).toBe(264);
   });
 
   it("UX-02: collapsing keeps the width and expanding restores it", () => {
@@ -77,7 +77,7 @@ describe("layout store", () => {
     const { store } = fresh();
     store.getState().setCollapsed("right", true);
     store.getState().setWidth("right", 400);
-    expect(store.getState().right).toEqual({ width: 296, collapsed: true });
+    expect(store.getState().right).toEqual({ width: 320, collapsed: true });
   });
 
   it("F-201 step 1 UX-02 AR-30: the layout is stored under nf-builder:layout as version 1 with widths and collapsed flags", () => {
@@ -88,7 +88,7 @@ describe("layout store", () => {
     expect(JSON.parse(data.get(LAYOUT_STORAGE_KEY) ?? "null")).toEqual({
       state: {
         left: { width: 300, collapsed: false },
-        right: { width: 296, collapsed: true },
+        right: { width: 320, collapsed: true },
       },
       version: 1,
     });
@@ -117,7 +117,7 @@ describe("layout store", () => {
     }).store.getState();
     expect(s.left).toEqual({ width: COLUMN_LIMITS.left.max, collapsed: false });
     expect(s.right.collapsed).toBe(true);
-    expect(s.right.width).toBe(296);
+    expect(s.right.width).toBe(320);
   });
 
   it("UX-02: a stored layout from another version is replaced by the defaults", () => {
