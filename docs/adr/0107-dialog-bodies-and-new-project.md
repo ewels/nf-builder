@@ -29,6 +29,7 @@ F-712 builds every dialog and the New project dialog to the `NewProject` and `Di
 - The unified diff shows the whole file with no folding; long meta.yml diffs scroll inside the region.
 - Hidden radios are `opacity: 0` inputs that fill their label, not `visually-hidden` ones, so Playwright and touch hit them.
 - The Review step has no "Import summary" heading; its heading is "Review".
+- Recorded differences from the NewProject artboard: Import opens on Zip file, not GitHub (the header Import button, backup restore and existing tests open the zip picker first); the Import route keeps Name and Nextflow version below the source; Generate metro map starts on (F-607); the Regenerate diff shows the whole file.
 
 ## Alternatives
 
