@@ -44,7 +44,9 @@ function render(kind: DesignKind): HTMLElement {
   const host = document.createElement("div");
   const root = createRoot(host);
   act(() =>
-    root.render(<GlyphIcon glyph={{ kind, path: "M0 0" }} className="x" />),
+    root.render(
+      <GlyphIcon glyph={{ kind, path: "M0 0", letter: "x" }} className="x" />,
+    ),
   );
   return host;
 }
@@ -53,6 +55,39 @@ describe("F-708 UX-22 QA-12 glyph kinds", () => {
   it("F-708 UX-22: every palette icon maps to a design kind", () => {
     for (const [icon, kind] of Object.entries(PALETTE_KINDS))
       expect(PALETTE_GLYPHS[icon as PaletteIcon].kind, icon).toBe(kind);
+  });
+
+  it("F-713 ADR-0103 UX-22: every glyph has the kind letter the design uses", () => {
+    expect(
+      Object.fromEntries(
+        Object.entries(PALETTE_GLYPHS).map(([k, g]) => [k, g.letter]),
+      ),
+    ).toEqual({
+      process: "P",
+      agent: "A",
+      workflow: "W",
+      include: "I",
+      factory: "F",
+      operator: "f",
+      params: "p",
+      output: "o",
+      record: "R",
+      enum: "E",
+      function: "fn",
+      plugin: "+",
+      config: "C",
+    });
+    expect(
+      Object.fromEntries(
+        Object.entries(APPEARANCE_GLYPHS).map(([k, g]) => [k, g.letter]),
+      ),
+    ).toMatchObject({
+      module: "P",
+      take: "t",
+      emit: "e",
+      code: "{}",
+      unparsed: "!",
+    });
   });
 
   it("F-708 UX-22: every canvas appearance maps to a design kind", () => {

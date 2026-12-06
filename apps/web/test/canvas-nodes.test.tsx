@@ -282,9 +282,9 @@ describe("F-308 chain nodes", () => {
     expect(host.querySelector(".canvas-port-row")).toBeNull();
     const top = (selector: string) =>
       (host.querySelector(selector) as HTMLElement).style.top;
-    // header 44, rows 20: the first row's centre is 54, the second's 74
-    expect(top(".react-flow__handle.target")).toBe("54px");
-    expect(top(".react-flow__handle.source")).toBe("74px");
+    // header 38, rows 20: the first row's centre is 48, the second's 68
+    expect(top(".react-flow__handle.target")).toBe("48px");
+    expect(top(".react-flow__handle.source")).toBe("68px");
   });
 });
 
@@ -307,20 +307,25 @@ describe("F-708 node strip and handle shapes", () => {
     );
   }
 
-  it("F-708 UX-21 UX-22: the strip holds the glyph, the kind word and the note, and the name is its own element", () => {
-    renderView({ ...view, kindWord: "module", note: "nf-core/fastqc" });
+  it("F-713 ADR-0103 UX-21: kind word, name, note and badge in one strip", () => {
+    renderView({
+      ...view,
+      kindWord: "module",
+      note: "nf-core/fastqc",
+      badge: "typed",
+    });
     const strip = host.querySelector(".canvas-node-strip");
     expect(strip?.querySelector("[data-glyph] svg")).not.toBeNull();
     expect(strip?.querySelector(".canvas-node-kind")?.textContent).toBe(
       "module",
     );
     const note = strip?.querySelector(".canvas-node-subtitle");
-    expect(note?.textContent).toBe("nf-core/fastqc");
+    expect(note?.textContent).toBe("nf-core");
     expect(note?.getAttribute("title")).toBe("nf-core/fastqc");
-    expect(host.querySelector(".canvas-node-title")?.textContent).toBe("B");
-    expect(strip?.contains(host.querySelector(".canvas-node-title"))).toBe(
-      false,
-    );
+    expect(strip?.querySelector(".canvas-node-title")?.textContent).toBe("B");
+    const badge = strip?.querySelector(".canvas-badge");
+    expect(badge?.textContent).toBe("typed");
+    expect(badge?.classList.contains("badge-neutral")).toBe(true);
   });
 
   it("F-708 UX-21: a node without a note has no note element, and the card carries its kind class", () => {

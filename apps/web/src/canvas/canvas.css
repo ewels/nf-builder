@@ -59,19 +59,18 @@
 }
 
 .canvas-node-header {
-  display: flex;
-  flex-direction: column;
   overflow: hidden;
   border-radius: calc(var(--radius-2) - 1px) calc(var(--radius-2) - 1px) 0 0;
 }
 
+/* One line (ADR 0103, UX-21): glyph, kind word, name, then the note and the badge at the right. */
 .canvas-node-strip {
   display: flex;
-  flex: none;
   align-items: center;
-  gap: var(--space-1);
-  height: 24px;
-  padding: 0 var(--space-2);
+  gap: var(--space-2);
+  height: 100%;
+  padding: 0 var(--space-3);
+  box-sizing: border-box;
   background: var(--kind-bg);
   color: var(--kind-fg);
   border-bottom: 1px solid var(--border);
@@ -94,18 +93,15 @@
 }
 
 .canvas-node-subtitle {
+  flex: 0 1 auto;
   min-width: 0;
   font-size: var(--text-xs);
 }
 
-.canvas-node-subtitle::before {
-  content: "· ";
-}
-
 .canvas-node-title {
-  flex: 1;
-  padding: 0 var(--space-3);
-  font-family: var(--font-mono);
+  flex: 1 1 0;
+  min-width: 0;
+  font-family: var(--font-ui);
   font-weight: var(--weight-semibold);
   line-height: 20px;
 }
@@ -116,6 +112,7 @@
 }
 .canvas-node.is-pill .canvas-node-title {
   flex: none;
+  font-family: var(--font-mono);
   padding: 0;
   line-height: inherit;
 }
@@ -144,25 +141,14 @@
   text-transform: uppercase;
 }
 
-/* the typed badge sits on the card's top edge */
 .canvas-badge {
-  position: absolute;
-  top: 0;
-  right: var(--space-3);
-  transform: translateY(-50%);
-  z-index: 1;
-  padding: 0 6px;
-  font-size: var(--text-xs);
-  line-height: var(--leading-xs);
-  color: var(--info-text);
-  background: var(--info-subtle);
-  border: 1px solid var(--info);
-  border-radius: var(--radius-full);
+  flex: none;
 }
 
 .canvas-ports {
   display: flex;
   flex-direction: column;
+  padding: 6px 0; /* CANVAS_METRICS.portsPadding */
 }
 
 .canvas-port-row {
@@ -172,13 +158,13 @@
   gap: var(--space-2);
   height: var(--port-row);
   padding: 0 var(--space-3);
-  font-size: var(--text-xs);
+  font-size: var(--text-md);
   line-height: 1;
 }
 
 .canvas-port {
   min-width: 0;
-  color: var(--text-subtle);
+  color: var(--text-muted);
 }
 
 .canvas-port.is-output {
@@ -431,7 +417,7 @@
 }
 .canvas-steps {
   margin: 0;
-  padding: 0;
+  padding: 6px 0; /* CANVAS_METRICS.portsPadding */
   list-style: none;
 }
 .canvas-step {

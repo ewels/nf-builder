@@ -134,7 +134,7 @@ test("F-205 UX-21 UX-22: each node shows its icon, title and subtitle, inputs on
   await expect(greeted.locator(".canvas-node-title")).toHaveText("GREET");
   await expect(greeted.locator(".canvas-node-kind")).toHaveText(/^process$/i);
   await expect(node(page, NODE.wc).locator(".canvas-node-subtitle")).toHaveText(
-    "nf-core/wordcount",
+    "nf-core",
   );
   await expect(
     node(page, NODE.wc).locator("[data-glyph='module'] svg"),
@@ -245,7 +245,7 @@ test("F-205 step 2 UX-24 QA-12 LA-28: value edges are dashed, channel edges soli
   expect(await width("channel")).not.toBe("1px");
 });
 
-test("F-205 UX-21: node names are in monospace, take and emit pills are grey, and an unparsed node has a grey strip and an error outline", async ({
+test("F-205 UX-21: node names are in the interface face, take and emit pills are grey, and an unparsed node has a grey strip and an error outline", async ({
   page,
 }) => {
   await page.goto("./");
@@ -259,8 +259,13 @@ test("F-205 UX-21: node names are in monospace, take and emit pills are grey, an
       .trim(),
   );
   expect(mono).toContain("monospace");
+  const ui = await page.evaluate(() =>
+    getComputedStyle(document.documentElement)
+      .getPropertyValue("--font-ui")
+      .trim(),
+  );
   const title = node(page, NODE.greeted).locator(".canvas-node-title");
-  expect(await family(title)).toBe(mono);
+  expect(await family(title)).toBe(ui);
   await openWorkflow(page, "workflows.nf", "SHOUT");
   await canvasReady(page);
   const edge = await tokenColour(page, "--kind-code-edge");
