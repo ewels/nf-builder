@@ -5,7 +5,7 @@ import { GlyphIcon } from "../shell/icons";
 import "./controls.css";
 
 export interface NoticeProps {
-  readonly tone: "info" | "warning" | "danger";
+  readonly tone: "info" | "warning";
   readonly icon?: boolean;
   readonly children: ReactNode;
   readonly action?: ReactNode;

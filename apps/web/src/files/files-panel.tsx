@@ -173,17 +173,15 @@ export function FilesPanelView({
       ) : status === "loading" ? (
         <p className="muted">Loading files…</p>
       ) : (
-        <>
-          <FileTree
-            rows={rows}
-            selected={selected}
-            dropTarget={dropTarget === "" ? null : dropTarget}
-            onSelect={onSelect}
-            onActivate={onActivate}
-            onContextMenu={onContextMenu}
-            onKeyDown={onKeyDown}
-          />
-        </>
+        <FileTree
+          rows={rows}
+          selected={selected}
+          dropTarget={dropTarget === "" ? null : dropTarget}
+          onSelect={onSelect}
+          onActivate={onActivate}
+          onContextMenu={onContextMenu}
+          onKeyDown={onKeyDown}
+        />
       )}
       {dropTarget === null ? null : (
         <p className="files-hint muted">{DROP_HINT}</p>

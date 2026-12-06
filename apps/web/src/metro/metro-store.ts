@@ -14,7 +14,6 @@ import { canvasStore } from "../canvas/canvas-store";
 import { getEngine, onEngineChange } from "../engine/engine-client";
 import { isReadOnly } from "../read-only/read-only-store";
 import type { MetroRenderer } from "./metro-client";
-import { LOADING_TEXT } from "./runtime";
 
 export type MetroStatus = "idle" | "loading" | "rendering" | "error";
 
@@ -113,11 +112,10 @@ export function createMetroStore(
         const warm = renderer !== undefined;
         set({
           status: warm ? "rendering" : "loading",
-          message: warm ? null : LOADING_TEXT,
+          message: null,
         });
-        renderer ??= deps.renderer((detail) => {
-          if (mine === seq) set({ status: "loading", message: detail });
-        });
+        // the drawing state says what is happening; the step names aren't shown
+        renderer ??= deps.renderer(() => undefined);
         made = await renderer;
       } catch (error) {
         // the renderer could not be made: the next render makes it again

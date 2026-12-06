@@ -74,7 +74,7 @@ describe("F-607 metro map view", () => {
     expect(revoked).toEqual(["blob:test/0"]);
   });
 
-  it("F-716 step 4 FI-55: idle with no SVG shows the .mmd text; loading or rendering shows the spinner and 'Drawing the metro map…' and no <pre>; an error shows the alert", async () => {
+  it("F-607 F-716 step 4 FI-55: idle with no SVG shows the .mmd text; loading or rendering shows the spinner and 'Drawing the metro map…' and no <pre>; an error shows the alert", async () => {
     await show({ "assets/metro_map.mmd": MAP });
     expect(host.querySelector("img")).toBeNull();
     expect(host.querySelector("pre")?.textContent).toBe(MAP);

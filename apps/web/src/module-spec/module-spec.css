@@ -75,8 +75,8 @@
   box-sizing: border-box;
 }
 
-.form-row input:where(:not([type="checkbox"], [type="radio"])),
-.form-row textarea {
+.spec-editor .form-row input:where(:not([type="checkbox"], [type="radio"])),
+.spec-editor .form-row textarea {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;

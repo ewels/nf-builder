@@ -13,7 +13,7 @@ import { MetroDrawing } from "./metro-drawing";
 import { type MetroStatus, useMetro } from "./metro-store";
 import { useMetroOutOfDate } from "./out-of-date";
 import { useSvgUrl } from "./use-svg-url";
-import { METRO_ZOOMS, zoomStep } from "./zoom";
+import { zoomStep } from "./zoom";
 import "./metro.css";
 
 export interface MetroPaneViewProps {
@@ -108,7 +108,7 @@ export function MetroPaneView(p: MetroPaneViewProps): JSX.Element {
             variant="outline"
             label="Zoom out"
             icon={<ActionIcon name="minus" />}
-            disabled={zoom <= (METRO_ZOOMS[0] ?? 1)}
+            disabled={zoomStep(zoom, -1) === zoom}
             onClick={() => setZoom((z) => zoomStep(z, -1))}
           />
           <IconButton
@@ -116,7 +116,7 @@ export function MetroPaneView(p: MetroPaneViewProps): JSX.Element {
             variant="outline"
             label="Zoom in"
             icon={<ActionIcon name="plus" />}
-            disabled={zoom >= (METRO_ZOOMS[METRO_ZOOMS.length - 1] ?? 1)}
+            disabled={zoomStep(zoom, 1) === zoom}
             onClick={() => setZoom((z) => zoomStep(z, 1))}
           />
           <IconButton
@@ -138,11 +138,11 @@ export function MetroPane({ path }: { readonly path: string }): JSX.Element {
   const status = useMetro((s) => s.status);
   const message = useMetro((s) => s.message);
   const foreign = useMetro((s) => s.foreignSvg);
-  const svgUrl = useSvgUrl(files?.svg ?? null);
+  const svg = files?.svg ?? null;
+  const svgUrl = useSvgUrl(svg);
   const outOfDate = useMetroOutOfDate();
   const readOnly = useReadOnly();
   const showDialog = useProjects((s) => s.showDialog);
-  const svg = files?.svg ?? null;
   return (
     <div data-metro-path={path} className="metro-pane-host">
       <MetroPaneView
@@ -160,10 +160,8 @@ export function MetroPane({ path }: { readonly path: string }): JSX.Element {
           downloadBytes(
             new TextEncoder().encode(svg),
             METRO_SVG_PATH.slice(METRO_SVG_PATH.lastIndexOf("/") + 1),
-            document,
-            (fn, ms) => {
-              setTimeout(fn, ms);
-            },
+            undefined,
+            undefined,
             "image/svg+xml",
           );
         }}

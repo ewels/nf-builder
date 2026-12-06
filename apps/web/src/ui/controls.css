@@ -441,8 +441,3 @@
   background: var(--warning-subtle);
   color: var(--warning-text);
 }
-
-.notice-danger {
-  background: var(--danger-subtle);
-  color: var(--danger-text);
-}

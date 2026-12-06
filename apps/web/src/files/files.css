@@ -1,5 +1,5 @@
 /* the Files view fills the column body and carries its own padding (F-716, design: header 10 px, tree 6 px) */
-.column-body:has(.files-panel) {
+.column-body:has(#left-panel-files:not([hidden]) .files-panel) {
   display: flex;
   flex-direction: column;
   padding: 0;

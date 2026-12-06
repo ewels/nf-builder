@@ -523,6 +523,7 @@ test(
       await problemsReady(page).waitFor();
       await expect(page.locator(".details-problem-note")).toBeVisible();
       await baseline(page, `design-meta-yml-page-${scheme}.png`);
+      await page.context().close();
 
       // the metro map, out of date
       page = await freshPage(browser, testInfo, scheme, WIDE);
@@ -541,6 +542,7 @@ test(
       await expect(page.locator(".panel-bar .badge")).toBeVisible();
       await problemsReady(page).waitFor();
       await baseline(page, `design-files-metro-page-${scheme}.png`);
+      await page.context().close();
 
       // the metro map being drawn: the renderer's files never arrive
       page = await freshPage(browser, testInfo, scheme, WIDE);
@@ -558,6 +560,7 @@ test(
       await baseline(page, `design-metro-drawing-${scheme}.png`, {
         target: drawing,
       });
+      await page.context().close();
 
       // the Files panel during a file drag
       page = await freshPage(browser, testInfo, scheme, WIDE);
@@ -580,6 +583,7 @@ test(
       await baseline(page, `design-files-drop-${scheme}.png`, {
         target: filesPanel(page),
       });
+      await page.context().close();
     }
     expect(failures, failures.join("\n")).toEqual([]);
   },

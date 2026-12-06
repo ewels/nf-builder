@@ -48,7 +48,7 @@ export function MetroFileDetailsView({
 }
 
 /** The state of the map text: no marker line, a marker whose hash no longer matches what follows it, or the builder's own. */
-export function metroFileState(mmd: string | null): MetroFileState {
+function metroFileState(mmd: string | null): MetroFileState {
   const header = mmd === null ? null : readMetroHeader(mmd);
   if (header === null) return "unmarked";
   return header.hash === header.bodyHash ? "drawn" : "edited";

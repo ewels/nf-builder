@@ -11,6 +11,3 @@ export const WHEELS: readonly string[] = [
   "networkx-3.6.1-py3-none-any.whl",
   "pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
 ];
-
-/** The text shown while the renderer loads (about 17 MB on a cold cache: the whole runtime is 17,235,620 bytes, measured in F-716). */
-export const LOADING_TEXT = "Loading the metro map renderer (about 17 MB)…";

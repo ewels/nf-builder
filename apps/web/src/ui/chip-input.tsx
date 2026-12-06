@@ -6,7 +6,6 @@ import "./controls.css";
 
 export interface ChipInputProps {
   readonly id?: string;
-  readonly describedBy?: string;
   /** The field name, such as "Keywords"; it names the group. */
   readonly label: string;
   readonly placeholder: string;
@@ -47,7 +46,6 @@ function chipKeyOf(value: string, index: number): string {
 
 export function ChipInput({
   id,
-  describedBy,
   label,
   placeholder,
   values,
@@ -92,7 +90,6 @@ export function ChipInput({
         id={id ?? auto}
         type="text"
         aria-label={id === undefined ? `${label}: add` : undefined}
-        aria-describedby={describedBy}
         placeholder={placeholder}
         value={draft}
         disabled={disabled}
