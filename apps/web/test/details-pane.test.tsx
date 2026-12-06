@@ -13,6 +13,7 @@ import { DetailsBody, diagnosticsAt } from "../src/details/details-pane";
 import { DiagnosticList } from "../src/details/diagnostic-list";
 import { NodeDetailsView } from "../src/details/node-details";
 import { readable } from "../src/details/port-list";
+import { ScriptPreview } from "../src/details/script-preview";
 import { WorkflowSummaryView } from "../src/details/workflow-summary";
 
 const range = {
@@ -253,6 +254,17 @@ describe("F-206 details pane", () => {
     expect(html(broken)).toContain(">Problems</h4>");
     expect(html({ status: "loading", node: view.id })).not.toContain(
       "details-status",
+    );
+  });
+
+  it("F-713 UX-30 ADR-0106: a script's ${...} interpolations are marked in the type colour and the rest stays plain text", () => {
+    const out = renderToStaticMarkup(
+      <ScriptPreview
+        text={"fastqc --cores ${task.cpus} ${sample.name}\necho <hi>"}
+      />,
+    );
+    expect(out).toBe(
+      '<pre class="details-preview">fastqc --cores <span class="tk-t">${task.cpus}</span> <span class="tk-t">${sample.name}</span>\necho &lt;hi&gt;</pre>',
     );
   });
 

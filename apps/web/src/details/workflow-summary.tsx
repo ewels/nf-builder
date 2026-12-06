@@ -266,7 +266,7 @@ export function WorkflowSummaryView({
             {summary.calls.map((c) => (
               <li key={c.node}>
                 <span className="details-port-name">{c.name}</span>{" "}
-                <span className="details-type">{c.kindLabel}</span>
+                <span className="details-meta">{c.kindLabel}</span>
               </li>
             ))}
           </ul>
@@ -292,7 +292,7 @@ export function WorkflowSummaryView({
             {summary.modules.map((m) => (
               <li key={m.module}>
                 <span className="details-port-name">{m.module}</span>{" "}
-                <span className="details-type">{m.calls.join(", ")}</span>
+                <span className="details-meta">{m.calls.join(", ")}</span>
                 <ModuleStatus status={statusOf(moduleStatus, m.path)} />
               </li>
             ))}

@@ -21,7 +21,7 @@
   font-family: var(--font-mono);
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   overflow-wrap: anywhere;
 }
 
@@ -117,7 +117,7 @@
 
 .details-description {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-md);
   overflow-wrap: anywhere;
 }
 
@@ -135,6 +135,17 @@
 }
 
 /* the cards of the design's `.card`: a surface with a border, one row per port, the rows divided by a hairline */
+.details-list > li {
+  padding: var(--space-1) var(--space-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+}
+
+.details-list > li + li {
+  margin-top: var(--space-1);
+}
+
 .details-ports {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -192,25 +203,37 @@
   overflow-wrap: anywhere;
 }
 
-.details-type,
-.details-value {
+/* only a real type is in the type colour; kinds, names and values are muted */
+.details-type {
   font-family: var(--font-mono);
   color: var(--code-type);
   overflow-wrap: anywhere;
 }
 
+.details-meta,
+.details-value {
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
 .details-preview {
   margin: 0;
-  padding: var(--space-2);
+  padding: 8px 10px;
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  line-height: 1.4;
+  font-size: 11.5px;
+  line-height: 18px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--text);
-  background: var(--code-bg);
+  background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: var(--radius-2);
+  border-radius: 6px;
+}
+
+/* a `${...}` interpolation in a script (the design's `.tk-t`) */
+.details-preview .tk-t {
+  color: var(--code-type);
 }
 
 .details-problem-severity {

@@ -434,6 +434,17 @@ test(
   "F-703 UX-04: the read-only views at 390 and 1000 px match their approved baselines @visual",
   { tag: VISUAL_TAG },
   async ({ page }, testInfo) => {
+    // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
+    const failures: string[] = [];
+    const baseline = async (
+      ...args: Parameters<typeof expectBaseline>
+    ): Promise<void> => {
+      try {
+        await expectBaseline(...args);
+      } catch (error) {
+        failures.push(String(error));
+      }
+    };
     await openStoredCanvas(page, "Visual project");
     for (const [name, size] of [
       ["read-only-phone.png", PHONE],
@@ -443,9 +454,10 @@ test(
       await expect(readOnlyNote(page)).toHaveText(NOTE_TEXT);
       await canvasReady(page);
       await layoutSettled(page);
-      await expectBaseline(page, testInfo, name, {
+      await baseline(page, testInfo, name, {
         target: page.locator(".app-shell"),
       });
     }
+    expect(failures, failures.join("\n")).toEqual([]);
   },
 );

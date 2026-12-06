@@ -67,16 +67,28 @@ test(
   "F-203 step 1 ADR-0021: each template's canvas matches its approved baseline @visual",
   { tag: VISUAL_TAG },
   async ({ page }, testInfo) => {
+    // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
+    const failures: string[] = [];
+    const baseline = async (
+      ...args: Parameters<typeof expectBaseline>
+    ): Promise<void> => {
+      try {
+        await expectBaseline(...args);
+      } catch (error) {
+        failures.push(String(error));
+      }
+    };
     await page.goto("./");
     await expect(switcher(page)).toBeEnabled();
     for (const template of TEMPLATES) {
       await createFromTemplate(page, template.name, template.name);
       await canvasReady(page);
       await layoutSettled(page);
-      await expectBaseline(page, testInfo, `template-${template.id}.png`, {
+      await baseline(page, testInfo, `template-${template.id}.png`, {
         target: page.locator(".workflow-canvas"),
       });
     }
+    expect(failures, failures.join("\n")).toEqual([]);
   },
 );
 

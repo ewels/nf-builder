@@ -12,6 +12,7 @@ import { CheckIcon } from "../shell/icons";
 import { DiagnosticList } from "./diagnostic-list";
 import { PortList } from "./port-list";
 import { RegistryDetailsView } from "./registry-details";
+import { ScriptPreview } from "./script-preview";
 
 function Rows({
   title,
@@ -144,7 +145,7 @@ export function NodeDetailsView({
           {declaration.preview === null ? null : (
             <section className="details-section">
               <h4>{declaration.preview.title}</h4>
-              <pre className="details-preview">{declaration.preview.text}</pre>
+              <ScriptPreview text={declaration.preview.text} />
               {declaration.preview.truncated ? (
                 <p className="details-note">Showing the first lines only</p>
               ) : null}

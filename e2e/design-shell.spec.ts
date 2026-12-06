@@ -347,10 +347,22 @@ test(
   },
   async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
+    const failures: string[] = [];
+    const baseline = async (
+      ...args: Parameters<typeof expectBaseline>
+    ): Promise<void> => {
+      try {
+        await expectBaseline(...args);
+      } catch (error) {
+        failures.push(String(error));
+      }
+    };
     for (const scheme of SCHEMES) {
       await openThemed(page, scheme);
       await selectNode(page, NODE.greeted);
-      await expectBaseline(page, testInfo, `design-builder-${scheme}.png`);
+      await baseline(page, testInfo, `design-builder-${scheme}.png`);
     }
+    expect(failures, failures.join("\n")).toEqual([]);
   },
 );
