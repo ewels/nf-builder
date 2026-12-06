@@ -28,13 +28,16 @@ export const withoutAt = <T,>(rows: readonly T[], i: number): T[] =>
   rows.filter((_, j) => j !== i);
 export const replaceAt = <T,>(rows: readonly T[], i: number, row: T): T[] =>
   rows.map((r, j) => (j === i ? row : r));
-export const moved = <T,>(rows: readonly T[], i: number, by: -1 | 1): T[] => {
+/** `rows` with the row at `from` taken out and put at index `to`. */
+export const movedTo = <T,>(
+  rows: readonly T[],
+  from: number,
+  to: number,
+): T[] => {
   const next = [...rows];
-  const other = next[i + by];
-  const here = next[i];
-  if (other === undefined || here === undefined) return next;
-  next[i + by] = here;
-  next[i] = other;
+  const [row] = next.splice(from, 1);
+  if (row === undefined || to < 0 || to >= rows.length) return [...rows];
+  next.splice(to, 0, row);
   return next;
 };
 

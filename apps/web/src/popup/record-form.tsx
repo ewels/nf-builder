@@ -4,7 +4,7 @@
 import type { FieldProblem, FormChoices, RecordForm } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
 import { FormRow } from "../ui/form-row";
-import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { movedTo, replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
 export function RecordFormView({
@@ -49,6 +49,7 @@ export function RecordFormView({
         </section>
         <RowList
           legend="Fields"
+          section="fields"
           noun="field"
           head={
             <>
@@ -62,7 +63,7 @@ export function RecordFormView({
             set([...draft.fields, { origin: null, name: "", type: "String" }])
           }
           onRemove={(i) => set(withoutAt(draft.fields, i))}
-          onMove={(i, by) => set(moved(draft.fields, i, by))}
+          onMove={(from, to) => set(movedTo(draft.fields, from, to))}
           render={(row, i) => (
             <>
               {text(

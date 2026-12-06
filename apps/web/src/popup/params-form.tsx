@@ -3,7 +3,7 @@
 // (ADR 0084, F-602). Presentational: it edits the draft through `onChange` (AR-31).
 import type { FieldProblem, FormChoices, ParamsForm } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
-import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { movedTo, replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
 export function ParamsFormView({
@@ -33,6 +33,7 @@ export function ParamsFormView({
       <fieldset className="popup-form" disabled={disabled}>
         <RowList
           legend="Params"
+          section="params"
           noun="param"
           head={
             <>
@@ -55,7 +56,7 @@ export function ParamsFormView({
             ])
           }
           onRemove={(i) => set(withoutAt(draft.params, i))}
-          onMove={(i, by) => set(moved(draft.params, i, by))}
+          onMove={(from, to) => set(movedTo(draft.params, from, to))}
           render={(row, i) => (
             <>
               {text(

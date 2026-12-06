@@ -46,6 +46,7 @@ export function DirectivesSection({
   return (
     <RowList
       legend="Directives"
+      section="directives"
       noun="directive"
       layout="keyed"
       rows={rows}

@@ -58,6 +58,7 @@ export function IncludeFormView({
         <fieldset className="popup-bare" disabled={draft.entriesReadOnly}>
           <RowList
             legend="Entries"
+            section="entries"
             noun="entry"
             head={
               <>

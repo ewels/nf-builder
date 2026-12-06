@@ -39,6 +39,7 @@ export function OutputsFormView({
       <fieldset className="popup-form" disabled={disabled}>
         <RowList
           legend="Outputs"
+          section="outputs"
           noun="output"
           head={
             <>

@@ -12,7 +12,7 @@ import {
 } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { FormRow } from "../ui/form-row";
-import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { movedTo, replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { DirectivesSection, ScriptSections } from "./process-sections";
 import { FALLBACK_QUALIFIERS, QualifiedLine } from "./qualifier-row";
 import { RowList } from "./row-list";
@@ -109,6 +109,7 @@ export function LegacyProcessFormView({
 
         <RowList
           legend="Inputs"
+          section="inputs"
           noun="input"
           layout="qualified"
           rows={draft.inputs}
@@ -119,7 +120,7 @@ export function LegacyProcessFormView({
           code={(row) => (row.kind === "code" ? row.text : null)}
           onAdd={() => set("inputs", [...draft.inputs, newInput()])}
           onRemove={(i) => set("inputs", withoutAt(draft.inputs, i))}
-          onMove={(i, by) => set("inputs", moved(draft.inputs, i, by))}
+          onMove={(from, to) => set("inputs", movedTo(draft.inputs, from, to))}
           render={(row, i) =>
             row.kind !== "qualified" ? null : (
               <QualifiedLine
@@ -159,6 +160,7 @@ export function LegacyProcessFormView({
         />
         <RowList
           legend="Outputs"
+          section="outputs"
           noun="output"
           layout="qualified"
           rows={draft.outputs}
@@ -167,7 +169,9 @@ export function LegacyProcessFormView({
           code={(row) => (row.kind === "code" ? row.text : null)}
           onAdd={() => set("outputs", [...draft.outputs, newOutput()])}
           onRemove={(i) => set("outputs", withoutAt(draft.outputs, i))}
-          onMove={(i, by) => set("outputs", moved(draft.outputs, i, by))}
+          onMove={(from, to) =>
+            set("outputs", movedTo(draft.outputs, from, to))
+          }
           render={(row, i) =>
             row.kind !== "qualified" ? null : (
               <QualifiedLine

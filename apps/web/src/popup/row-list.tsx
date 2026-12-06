@@ -1,7 +1,15 @@
 // A list of rows in the edit popup's Configure form (F-303, F-711, UX-41, ADR 0103): a section with an h3 head and its Add
 // button, an optional column header row, a row per item with a grip (where order matters), the form's cells, and an × button
 // named "Remove <name>"; a description row can sit under a row's cells. A row the form can't model is shown as written.
-import { type JSX, type ReactNode, useId } from "react";
+import {
+  type JSX,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { GlyphIcon, GripIcon } from "../shell/icons";
 import { IconButton } from "../ui/icon-button";
 import { SectionHead } from "./section-head";
@@ -11,6 +19,8 @@ const KEPT_ROW_NOTE = "Kept as written. Edit it in the Code tab.";
 interface RowListProps<T> {
   /** The section's title, the text of its h3. */
   readonly legend: string;
+  /** The prefix of the `data-field` of the row's fields: `inputs` for `inputs.0.name`. */
+  readonly section: string;
   /** The section's name in the buttons: "input" gives "Add input" and, for an unnamed row, "Remove input 1". */
   readonly noun: string;
   readonly rows: readonly T[];
@@ -26,8 +36,8 @@ interface RowListProps<T> {
   /** The widths of the cells: two equal columns, a key in a 132 px column, a name in a 140 px column, a qualifier line, or one. */
   readonly layout?: "pair" | "keyed" | "output" | "qualified" | "single";
   readonly onRemove: (index: number) => void;
-  /** Moves a row up (-1) or down (1); left out where the order doesn't matter. */
-  readonly onMove?: (index: number, by: -1 | 1) => void;
+  /** Puts the row at `from` at index `to`, once per move; left out where the order doesn't matter. */
+  readonly onMove?: (from: number, to: number) => void;
   /** Appends a new row; left out where rows can't be added in the form (the output block, F-305). */
   readonly onAdd?: () => void;
   readonly addLabel?: string;
@@ -40,6 +50,7 @@ interface RowListProps<T> {
 
 export function RowList<T>({
   legend,
+  section,
   noun,
   rows,
   label,
@@ -57,8 +68,59 @@ export function RowList<T>({
   children,
 }: RowListProps<T>): JSX.Element {
   const headId = useId();
+  const host = useRef<HTMLElement>(null);
+  const [announcement, setAnnouncement] = useState("");
+  // the field that had the focus before a move, as a name for the new index; focused once the rows have changed
+  const refocus = useRef<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the rows have been replaced after a move
+  useEffect(() => {
+    const name = refocus.current;
+    refocus.current = null;
+    if (name !== null)
+      host.current
+        ?.querySelector<HTMLElement>(`[data-field="${CSS.escape(name)}"]`)
+        ?.focus();
+  }, [rows]);
+  const dragType = `application/x-nfb-row-${section}`;
+  const move = (
+    from: number,
+    to: number,
+    name: string,
+    focused: string | null,
+  ) => {
+    if (onMove === undefined || from === to || to < 0 || to >= rows.length)
+      return;
+    const prefix = `${section}.${from}`;
+    refocus.current =
+      focused?.startsWith(`${prefix}.`) === true
+        ? `${section}.${to}${focused.slice(prefix.length)}`
+        : null;
+    onMove(from, to);
+    setAnnouncement(
+      `Moved ${noun} ${name} to position ${to + 1} of ${rows.length}`,
+    );
+  };
+  const onRowKey = (
+    event: KeyboardEvent<HTMLElement>,
+    i: number,
+    name: string,
+  ) => {
+    if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown"))
+      return;
+    const target = event.target as HTMLElement;
+    // a text area and a combobox keep Alt+Arrow for themselves
+    if (target.matches('textarea, [role="combobox"]')) return;
+    event.preventDefault();
+    move(
+      i,
+      i + (event.key === "ArrowUp" ? -1 : 1),
+      name,
+      target.getAttribute("data-field"),
+    );
+  };
   return (
     <section
+      ref={host}
       className="popup-section"
       aria-labelledby={headId}
       data-field={field}
@@ -95,34 +157,60 @@ export function RowList<T>({
               role="group"
               aria-label={name}
               data-kept={kept !== null}
+              onKeyDown={
+                kept === null && onMove
+                  ? (event) => onRowKey(event, i, own || String(i + 1))
+                  : undefined
+              }
+              onDragOver={
+                kept === null && onMove
+                  ? (event) => {
+                      if (!event.dataTransfer.types.includes(dragType)) return;
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = "move";
+                    }
+                  : undefined
+              }
+              onDrop={
+                kept === null && onMove
+                  ? (event) => {
+                      const raw = event.dataTransfer.getData(dragType);
+                      if (raw === "") return;
+                      event.preventDefault();
+                      move(
+                        Number(raw),
+                        i,
+                        label(rows[Number(raw)] as T, Number(raw)) ||
+                          String(Number(raw) + 1),
+                        null,
+                      );
+                    }
+                  : undefined
+              }
             >
               {kept === null ? (
                 <>
-                  <span className="grip" aria-hidden="true">
-                    {onMove ? <GripIcon /> : null}
-                  </span>
+                  {onMove ? (
+                    // the grip drags; the keyboard way is Alt+Up and Alt+Down on the row
+                    // biome-ignore lint/a11y/noStaticElementInteractions: a drag source has no keyboard equivalent of its own
+                    <span
+                      className="grip"
+                      aria-hidden="true"
+                      draggable
+                      onDragStart={(event) => {
+                        event.dataTransfer.setData(dragType, String(i));
+                        event.dataTransfer.effectAllowed = "move";
+                        const li = event.currentTarget.closest("li");
+                        if (li) event.dataTransfer.setDragImage?.(li, 0, 0);
+                      }}
+                    >
+                      <GripIcon />
+                    </span>
+                  ) : (
+                    <span className="grip" aria-hidden="true" />
+                  )}
                   <div className="decl-cells">{render(row, i)}</div>
                   <span className="popup-row-actions">
-                    {onMove ? (
-                      <>
-                        <button
-                          className="btn btn-ghost btn-sm"
-                          type="button"
-                          disabled={i === 0}
-                          onClick={() => onMove(i, -1)}
-                        >
-                          {`Move ${noun} ${own || i + 1} up`}
-                        </button>
-                        <button
-                          className="btn btn-ghost btn-sm"
-                          type="button"
-                          disabled={i === rows.length - 1}
-                          onClick={() => onMove(i, 1)}
-                        >
-                          {`Move ${noun} ${own || i + 1} down`}
-                        </button>
-                      </>
-                    ) : null}
                     <IconButton
                       label={`Remove ${name}`}
                       tooltip={`Remove ${noun} ${name}`}
@@ -147,6 +235,9 @@ export function RowList<T>({
         })}
       </ul>
       {children}
+      <div className="visually-hidden" aria-live="polite">
+        {announcement}
+      </div>
     </section>
   );
 }

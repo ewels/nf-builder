@@ -8,7 +8,7 @@ import type {
 } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
 import { FormRow } from "../ui/form-row";
-import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { movedTo, replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
 export function FunctionFormView({
@@ -53,6 +53,7 @@ export function FunctionFormView({
         </section>
         <RowList
           legend="Parameters"
+          section="parameters"
           noun="parameter"
           head={
             <>
@@ -70,7 +71,7 @@ export function FunctionFormView({
             ])
           }
           onRemove={(i) => set(withoutAt(draft.params, i))}
-          onMove={(i, by) => set(moved(draft.params, i, by))}
+          onMove={(from, to) => set(movedTo(draft.params, from, to))}
           render={(row, i) =>
             row.kind !== "named" ? null : (
               <>

@@ -7,7 +7,7 @@ import type {
 } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
 import { FormRow } from "../ui/form-row";
-import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { movedTo, replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
 export function FactoryFormView({
@@ -56,6 +56,7 @@ export function FactoryFormView({
         </section>
         <RowList
           legend="Arguments"
+          section="arguments"
           noun="argument"
           layout="keyed"
           rows={draft.args}
@@ -67,7 +68,7 @@ export function FactoryFormView({
             ])
           }
           onRemove={(i) => set(withoutAt(draft.args, i))}
-          onMove={(i, by) => set(moved(draft.args, i, by))}
+          onMove={(from, to) => set(movedTo(draft.args, from, to))}
           render={(row, i) => (
             <>
               {text(

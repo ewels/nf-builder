@@ -242,7 +242,16 @@ describe("F-303 configure form", () => {
     await act(async () => button("Remove name").click());
     const removed = onChange.mock.calls.at(-1)?.[0](form) as TypedProcessForm;
     expect(removed.inputs).toHaveLength(1);
-    await act(async () => button("Move input name down").click());
+    await act(async () =>
+      host.querySelector('[data-field="inputs.0.name"]')?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          altKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      ),
+    );
     const moved = onChange.mock.calls.at(-1)?.[0](form) as TypedProcessForm;
     expect(moved.inputs.map((r) => r.origin)).toEqual([1, 0]);
   });
@@ -524,5 +533,110 @@ describe("F-303 draft problems", () => {
     // a row the form keeps as code has no grip, no × and no fields
     const kept = inputs.querySelectorAll("li")[1] as HTMLElement;
     expect(kept.querySelector("button, input")).toBeNull();
+  });
+
+  it("F-711 step 6 QA-11: Alt+Up/Down move a row once, keep focus and announce it", async () => {
+    const onChange = vi.fn();
+    const two: TypedProcessForm = {
+      ...form,
+      inputs: [
+        ...form.inputs.slice(0, 1),
+        {
+          origin: 1,
+          kind: "named",
+          name: "sample",
+          type: "Path",
+          nullable: false,
+          description: "",
+        },
+      ],
+    };
+    await render({ draft: two, onChange });
+    const press = (el: Element | null, key: string) =>
+      act(async () => {
+        el?.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key,
+            altKey: true,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+    const nameAt = (i: number) =>
+      host.querySelector<HTMLInputElement>(`[data-field="inputs.${i}.name"]`);
+    nameAt(0)?.focus();
+    // Alt+Up on the first row does nothing
+    await press(nameAt(0), "ArrowUp");
+    expect(onChange).not.toHaveBeenCalled();
+    await press(nameAt(0), "ArrowDown");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const moved = onChange.mock.calls[0]?.[0](two) as TypedProcessForm;
+    expect(moved.inputs.map((r) => r.origin)).toEqual([1, 0]);
+    // the parent applies the change: the draft comes back reordered, and focus follows the row
+    await render({ draft: moved, onChange });
+    expect(document.activeElement).toBe(nameAt(1));
+    expect(nameAt(1)?.value).toBe("name");
+    expect(host.querySelector('[aria-live="polite"]')?.textContent).toBe(
+      "Moved input name to position 2 of 2",
+    );
+    // a text area keeps Alt+Arrow for itself
+    const area = host.querySelector("textarea") as HTMLTextAreaElement;
+    onChange.mockClear();
+    await press(area, "ArrowDown");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("F-711 step 6: a drop moves a row with one onChange", async () => {
+    const onChange = vi.fn();
+    const two: TypedProcessForm = {
+      ...form,
+      inputs: [
+        ...form.inputs.slice(0, 1),
+        {
+          origin: 1,
+          kind: "named",
+          name: "sample",
+          type: "Path",
+          nullable: false,
+          description: "",
+        },
+      ],
+    };
+    await render({ draft: two, onChange });
+    const inputs = [...host.querySelectorAll("section")].find(
+      (x) => x.querySelector("h3")?.textContent === "Inputs",
+    );
+    const rows = [...(inputs?.querySelectorAll("li") ?? [])];
+    expect(rows.length).toBe(2);
+    const store = new Map<string, string>();
+    const dataTransfer = {
+      get types() {
+        return [...store.keys()];
+      },
+      setData: (type: string, value: string) => store.set(type, value),
+      getData: (type: string) => store.get(type) ?? "",
+      setDragImage: () => undefined,
+      effectAllowed: "",
+      dropEffect: "",
+    };
+    const fire = (el: Element | null | undefined, type: string) =>
+      act(async () => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.assign(event, { dataTransfer });
+        el?.dispatchEvent(event);
+      });
+    await fire(rows[0]?.querySelector(".grip"), "dragstart");
+    await fire(rows[1], "dragover");
+    await fire(rows[1], "drop");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const moved = onChange.mock.calls[0]?.[0](two) as TypedProcessForm;
+    expect(moved.inputs.map((r) => r.origin)).toEqual([1, 0]);
+    // no text Move buttons any more
+    expect(
+      [...host.querySelectorAll("button")].some((b) =>
+        /^Move /.test(b.textContent ?? ""),
+      ),
+    ).toBe(false);
   });
 });

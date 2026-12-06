@@ -11,7 +11,7 @@ import {
 } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { FormRow } from "../ui/form-row";
-import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { movedTo, replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { DirectivesSection, ScriptSections } from "./process-sections";
 import { RowList } from "./row-list";
 
@@ -114,6 +114,7 @@ export function ProcessForm({
 
         <RowList
           legend="Inputs"
+          section="inputs"
           noun="input"
           rows={draft.inputs}
           head={
@@ -135,7 +136,7 @@ export function ProcessForm({
             })
           }
           onRemove={(i) => set("inputs", withoutAt(draft.inputs, i))}
-          onMove={(i, by) => set("inputs", moved(draft.inputs, i, by))}
+          onMove={(from, to) => set("inputs", movedTo(draft.inputs, from, to))}
           render={(row, i) =>
             row.kind !== "named" ? null : (
               <>
@@ -191,6 +192,7 @@ export function ProcessForm({
         />
         <RowList
           legend="Stage"
+          section="stage"
           noun="stage entry"
           layout="keyed"
           rows={draft.stage}
@@ -229,6 +231,7 @@ export function ProcessForm({
         />
         <RowList
           legend="Outputs"
+          section="outputs"
           noun="output"
           layout="output"
           rows={draft.outputs}
@@ -245,7 +248,9 @@ export function ProcessForm({
             })
           }
           onRemove={(i) => set("outputs", withoutAt(draft.outputs, i))}
-          onMove={(i, by) => set("outputs", moved(draft.outputs, i, by))}
+          onMove={(from, to) =>
+            set("outputs", movedTo(draft.outputs, from, to))
+          }
           render={(row, i) => (
             <>
               {text(
@@ -299,6 +304,7 @@ export function ProcessForm({
         />
         <RowList
           legend="Topics"
+          section="topics"
           noun="topic"
           layout="keyed"
           rows={draft.topics}

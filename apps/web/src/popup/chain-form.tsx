@@ -7,7 +7,7 @@ import { FormRow } from "../ui/form-row";
 import { ClosureField } from "./closure-field";
 import {
   fieldName,
-  moved,
+  movedTo,
   replaceAt,
   useFormFields,
   withoutAt,
@@ -50,6 +50,7 @@ export function ChainFormView({
         </section>
         <RowList
           legend="Operators"
+          section="steps"
           noun="operator"
           field="steps"
           problem={
@@ -75,7 +76,7 @@ export function ChainFormView({
             ])
           }
           onRemove={(i) => set(withoutAt(draft.steps, i))}
-          onMove={(i, by) => set(moved(draft.steps, i, by))}
+          onMove={(from, to) => set(movedTo(draft.steps, from, to))}
           render={(row, i) =>
             row.kind !== "step" ? null : (
               <>

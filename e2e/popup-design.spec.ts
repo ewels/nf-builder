@@ -1,8 +1,15 @@
 // F-711 end-to-end checks of the edit popup against the Popup artboard (ADR 0103).
 import { expect, test } from "@playwright/test";
+import { clickEmptyCanvas, layoutSettled } from "./canvas.ts";
 import { SCHEMES } from "./design.ts";
-import { openStoredFixture } from "./history.ts";
 import {
+  currentFiles,
+  historyStatus,
+  openStoredFixture,
+  pressUndo,
+} from "./history.ts";
+import {
+  addInput,
   CONFIGURE_START,
   GREET_NODE,
   openPopupByDoubleClick,
@@ -64,3 +71,51 @@ for (const scheme of SCHEMES) {
     await expect(inputs.locator("li")).toHaveCount(0);
   });
 }
+
+test("F-711 step 6 UX-44 QA-11: dragging the grip and Alt+ArrowUp reorder rows; Apply writes the order as one undo step and Undo restores it; the move is announced", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await openStoredFixture(page, "popup-reorder", CONFIGURE_START);
+  const file = "modules/local/greet/main.nf";
+  const before = await historyStatus(page);
+  const original = (await currentFiles(page))[file] as string;
+  await openPopupByDoubleClick(page, GREET_NODE);
+  const dialog = popup(page);
+  await addInput(page, { name: "sample", type: "Path", nullable: false });
+  await addInput(page, { name: "third", type: "Path", nullable: false });
+  const names = dialog.locator('[data-field^="inputs."][data-field$=".name"]');
+  const values = () =>
+    names.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+  expect(await values()).toEqual(["name", "sample", "third"]);
+  const rows = dialog.locator(
+    'li:has([data-field^="inputs."][data-field$=".name"])',
+  );
+  await rows.nth(2).locator(".grip").dragTo(rows.nth(0));
+  expect(await values()).toEqual(["third", "name", "sample"]);
+  // Alt+ArrowUp on `sample` moves it up once, and the focus stays on its name field
+  await dialog.locator('[data-field="inputs.2.name"]').focus();
+  await page.keyboard.press("Alt+ArrowUp");
+  expect(await values()).toEqual(["third", "sample", "name"]);
+  await expect(dialog.locator('[data-field="inputs.1.name"]')).toBeFocused();
+  await expect(dialog.locator('[aria-live="polite"]').first()).toHaveText(
+    "Moved input sample to position 2 of 3",
+  );
+  await expect(dialog.getByRole("button", { name: /^Move / })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect(dialog).toHaveCount(0);
+  await layoutSettled(page);
+  const text = (await currentFiles(page))[file] as string;
+  expect(text.indexOf("third: Path")).toBeLessThan(
+    text.indexOf("sample: Path"),
+  );
+  expect(text.indexOf("sample: Path")).toBeLessThan(
+    text.indexOf("name: String"),
+  );
+  expect((await historyStatus(page)).undoCount).toBe(before.undoCount + 1);
+  await clickEmptyCanvas(page);
+  await pressUndo(page);
+  await expect
+    .poll(async () => (await currentFiles(page))[file])
+    .toBe(original);
+});

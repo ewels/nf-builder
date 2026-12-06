@@ -9,7 +9,7 @@ import type {
 } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { FormRow } from "../ui/form-row";
-import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { movedTo, replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
 export function WorkflowFormView({
@@ -77,6 +77,7 @@ export function WorkflowFormView({
 
         <RowList
           legend="Takes"
+          section="takes"
           noun="take"
           layout={layout}
           head={head}
@@ -91,7 +92,7 @@ export function WorkflowFormView({
             ])
           }
           onRemove={(i) => set("takes", withoutAt(draft.takes, i))}
-          onMove={(i, by) => set("takes", moved(draft.takes, i, by))}
+          onMove={(from, to) => set("takes", movedTo(draft.takes, from, to))}
           render={(row, i) => (
             <>
               {text(
@@ -139,6 +140,7 @@ export function WorkflowFormView({
         />
         <RowList
           legend="Emits"
+          section="emits"
           noun="emit"
           layout={layout}
           head={head}

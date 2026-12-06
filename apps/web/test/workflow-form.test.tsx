@@ -128,7 +128,16 @@ describe("F-316 workflow form", () => {
       kind: "named",
       value: null,
     });
-    await act(async () => button("Move take reads down").click());
+    await act(async () =>
+      field("takes.0.name")?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          altKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      ),
+    );
     expect(
       (last(onChange)(form) as WorkflowForm).takes.map((t) => t.name),
     ).toEqual(["index", "reads"]);
