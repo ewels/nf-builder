@@ -42,6 +42,33 @@ async function openConnect(page: Page, id: string) {
   return dialog;
 }
 
+/**
+ * Waits until the viewport and every node have stopped moving: two samples a quarter of a second apart agree. A project
+ * made in the test shows the blank project's one node first, then the fixture's graph, which ELK places and the canvas
+ * fits a moment later, so the boxes being still for a few frames (`layoutSettled`) doesn't yet mean the layout is final.
+ */
+async function canvasStill(page: Page): Promise<void> {
+  let last = "";
+  await expect
+    .poll(
+      async () => {
+        const now = await page.evaluate(() =>
+          [
+            document.querySelector(".react-flow__viewport"),
+            ...document.querySelectorAll(".react-flow__node"),
+          ]
+            .map((el) => (el as HTMLElement).style.transform)
+            .join(";"),
+        );
+        const still = now === last;
+        last = now;
+        return still;
+      },
+      { intervals: [250], timeout: 15_000 },
+    )
+    .toBe(true);
+}
+
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await resize(page, WIDE);
@@ -133,6 +160,11 @@ test("F-701 UX-70: / focuses the palette search; F fits; L lays out; none fire i
   await openStoredFixture(page, "kb-page-keys", DROP_START);
   await expect(node(page, SOURCE)).toBeVisible();
   await layoutSettled(page);
+  // the graph's first placement may still be under way (the blank project's node can have kept its place), so lay it
+  // out and fit it once here: that is the state L and F restore below
+  await page.keyboard.press("l");
+  await layoutSettled(page);
+  await canvasStill(page);
   const fitted = await viewportZoom(page);
   const home = await node(page, SOURCE).boundingBox();
   // / moves the focus to the palette search, and typing there fits and lays out nothing
@@ -165,8 +197,9 @@ test("F-701 UX-70: / focuses the palette search; F fits; L lays out; none fire i
   await node(page, SOURCE).focus();
   await page.keyboard.press("f");
   await expect.poll(() => viewportZoom(page)).toBeCloseTo(fitted, 2);
-  // L lays the nodes out again: a node moved with the arrow keys goes back
-  await page.keyboard.press("Enter");
+  // L lays the nodes out again: a node moved with the arrow keys goes back. Connect… selected it, and a second Enter
+  // would open its edit popup, which swallows the keys that follow.
+  await expect(node(page, SOURCE)).toHaveClass(/selected/);
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
   await layoutSettled(page);
   const moved = await node(page, SOURCE).boundingBox();
@@ -180,12 +213,39 @@ test("F-701 UX-70: / focuses the palette search; F fits; L lays out; none fire i
   // Monaco keeps its letters
   await page.keyboard.press("s");
   await expect(editor(page)).toBeVisible();
-  await page.getByRole("button", { name: "Zoom out" }).click();
-  const again = await viewportZoom(page);
   await page.locator(".monaco-editor .view-lines").click();
+  // a click before Monaco has taken its focus would leave the letters with the page
+  await expect(editor(page)).toHaveClass(/\bfocused\b/);
+  // The page's key handler calls preventDefault when it fits or lays out, and a window listener runs after it. The zoom
+  // can't be the check: the letters edit the file, and the canvas fits to the edited graph a moment later.
+  await page.evaluate(() => {
+    const seen: { key: string; prevented: boolean }[] = [];
+    (window as unknown as { keysSeen: typeof seen }).keysSeen = seen;
+    window.addEventListener("keydown", (e) =>
+      seen.push({ key: e.key, prevented: e.defaultPrevented }),
+    );
+  });
+  const lines = page.locator(".monaco-editor .view-lines");
+  const before = (await lines.textContent()) ?? "";
   await page.keyboard.press("l");
   await page.keyboard.press("f");
-  expect(await viewportZoom(page)).toBe(again);
+  // both letters went into the file
+  await expect
+    .poll(async () => ((await lines.textContent()) ?? "").length)
+    .toBe(before.length + 2);
+  expect(
+    await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            keysSeen: { key: string; prevented: boolean }[];
+          }
+        ).keysSeen,
+    ),
+  ).toEqual([
+    { key: "l", prevented: false },
+    { key: "f", prevented: false },
+  ]);
 });
 
 test("F-701 UX-70: / with the Files view showing switches to Components and focuses the search", async ({

@@ -286,6 +286,11 @@ for (const files of [false, true])
       await layoutSettled(page);
       if (files) await showFiles(page);
       await layoutSettled(page);
+      // the first layout is saved a moment later, and the canvas fits the graph again when that lands (the floor, ADR
+      // 0103): a switch to Split before then is fitted to the full graph and then cropped again
+      await expect(page.locator(".save-state")).toHaveText(
+        "Saved in this browser",
+      );
       const before = await fitState(page);
       // the fit floor (ADR 0103) may crop the first view, so it is the zoom that is checked here
       expect(before.zoom).toBeGreaterThanOrEqual(0.85);
