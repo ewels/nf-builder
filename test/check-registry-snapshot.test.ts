@@ -404,4 +404,23 @@ describe("F-501 registry snapshot check", () => {
       within: true,
     });
   });
+
+  it("F-501 IO-31: the CLI checks a directory given alone or before --measurement, as the Pages workflow does", async () => {
+    const out = mkdtempSync(join(tmpdir(), "nf-registry-args-"));
+    dirs.push(out);
+    const run = (...args: string[]): Promise<number | null> =>
+      new Promise((resolve) => {
+        spawn(
+          process.execPath,
+          [
+            join(import.meta.dirname, "../scripts/check-registry-snapshot.ts"),
+            ...args,
+          ],
+          { stdio: "ignore", env: { ...process.env, GITHUB_STEP_SUMMARY: "" } },
+        ).on("exit", resolve);
+      });
+    expect(await run(golden)).toBe(0);
+    expect(await run(golden, "--measurement", join(out, "m.json"))).toBe(0);
+    expect(await run()).toBe(2);
+  });
 });
