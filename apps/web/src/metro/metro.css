@@ -62,3 +62,25 @@
 .metro-drawing-hint {
   display: block;
 }
+
+/* the metro map's lines in the details pane (F-716) */
+.metro-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.metro-details .details-note {
+  margin: 0;
+}
+
+.metro-details-regenerate {
+  align-self: stretch;
+}
+
+/* the drawing state stacks the spinner, the line and the first-run hint (design States, "Metro map rendering") */
+.metro-drawing .state-loading {
+  flex-direction: column;
+  gap: var(--space-2);
+}

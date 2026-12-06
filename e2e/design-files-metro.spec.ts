@@ -4,12 +4,20 @@ import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { expectNoAxeViolations } from "./a11y.ts";
-import { canvasReady, openProject } from "./canvas.ts";
-import { SCHEMES, type Scheme } from "./design.ts";
+import { VISUAL_TAG } from "./browsers.ts";
+import {
+  canvasReady,
+  expectBaseline,
+  layoutSettled,
+  openProject,
+} from "./canvas.ts";
+import { freshPage, SCHEMES, type Scheme } from "./design.ts";
 import { readProject } from "./engine.ts";
 import { expandPath, filesPanel, showFiles, treeRow } from "./files.ts";
+import { openStoredFixture } from "./history.ts";
 import { openPathInUi } from "./markdown.ts";
 import { MMD, openMetroFixture, SVG } from "./metro.ts";
+import { problemsReady } from "./problems.ts";
 import { readFile } from "./projects.ts";
 import { WIDE } from "./read-only.ts";
 import { tokenColour } from "./tokens.ts";
@@ -179,6 +187,17 @@ for (const scheme of SCHEMES)
       include: ".spec-pane",
     });
   });
+
+/** Grants persistence, so the storage notice (which headless Chromium otherwise always raises) isn't in a screenshot. */
+async function grantPersistence(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    for (const key of ["persisted", "persist"])
+      Object.defineProperty(navigator.storage, key, {
+        value: () => Promise.resolve(true),
+        configurable: true,
+      });
+  });
+}
 
 const withConfig = (files: ReturnType<typeof readProject>) => [
   ...files,
@@ -458,3 +477,110 @@ test("F-716 step 4 FI-55: the map in the entry workflow's details pane is not cu
   expect(m.height).toBeLessThanOrEqual(m.clientHeight);
   expect(m.inside).toBe(true);
 });
+
+test(
+  "F-716 step 5 @visual: meta.yml form, Files view and metro map in light and dark",
+  { tag: VISUAL_TAG },
+  async ({ browser }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    test.setTimeout(180_000);
+    // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
+    const failures: string[] = [];
+    const baseline = async (
+      page: Page,
+      name: string,
+      options: Parameters<typeof expectBaseline>[3] = {},
+    ): Promise<void> => {
+      try {
+        // no focused control may show a tooltip in the shot
+        await page.evaluate(() =>
+          (document.activeElement as HTMLElement | null)?.blur(),
+        );
+        await page.mouse.move(0, 0);
+        await expect(page.getByRole("tooltip")).toHaveCount(0);
+        await layoutSettled(page);
+        await expectBaseline(page, testInfo, name, {
+          // the registry line carries the snapshot date, which changes with each snapshot
+          mask: [page.locator(".registry-source")],
+          ...options,
+        });
+      } catch (error) {
+        failures.push(String(error));
+      }
+    };
+    for (const scheme of SCHEMES) {
+      // the meta.yml form, with the update banner and the problem note
+      let page = await freshPage(browser, testInfo, scheme, WIDE);
+      await grantPersistence(page);
+      await openStoredFixture(page, "visual-meta", INPUTS);
+      await showFiles(page);
+      await expandPath(page, META);
+      await treeRow(page, META).click();
+      const form = page.locator('[data-spec-state="ready"]');
+      await expect(form).toBeVisible();
+      await expect(form.getByText("Loading the form…")).toHaveCount(0);
+      await expect(form.locator(".notice")).toBeVisible();
+      await problemsReady(page).waitFor();
+      await expect(page.locator(".details-problem-note")).toBeVisible();
+      await baseline(page, `design-meta-yml-page-${scheme}.png`);
+
+      // the metro map, out of date
+      page = await freshPage(browser, testInfo, scheme, WIDE);
+      await grantPersistence(page);
+      await openMetroFixture(page, { outOfDate: true });
+      await showFiles(page);
+      await expandPath(page, MMD);
+      await treeRow(page, MMD).click();
+      const pane = page.locator(".metro-pane");
+      await expect(pane).toHaveAttribute("data-metro-status", "idle");
+      const image = pane.locator("img.metro-map-image");
+      await expect(image).toBeVisible();
+      await expect
+        .poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth))
+        .toBeGreaterThan(0);
+      await expect(page.locator(".panel-bar .badge")).toBeVisible();
+      await problemsReady(page).waitFor();
+      await baseline(page, `design-files-metro-page-${scheme}.png`);
+
+      // the metro map being drawn: the renderer's files never arrive
+      page = await freshPage(browser, testInfo, scheme, WIDE);
+      await grantPersistence(page);
+      await page.route("**/metro/**", () => undefined);
+      await openMetroFixture(page, { svg: false });
+      await showFiles(page);
+      await expandPath(page, MMD);
+      await treeRow(page, MMD).click();
+      const drawing = page.locator(".metro-pane");
+      await expect(drawing).toHaveAttribute("data-metro-status", "loading", {
+        timeout: 20_000,
+      });
+      await expect(drawing.locator(".spinner")).toBeVisible();
+      await baseline(page, `design-metro-drawing-${scheme}.png`, {
+        target: drawing,
+      });
+
+      // the Files panel during a file drag
+      page = await freshPage(browser, testInfo, scheme, WIDE);
+      await grantPersistence(page);
+      await openStoredFixture(page, "visual-drop", INPUTS);
+      await showFiles(page);
+      const host = filesPanel(page).locator("[data-file-drop]");
+      await host.evaluate((el) => {
+        const transfer = new DataTransfer();
+        transfer.items.add(new File(["x"], "a.txt"));
+        el.dispatchEvent(
+          new DragEvent("dragenter", {
+            bubbles: true,
+            cancelable: true,
+            dataTransfer: transfer,
+          }),
+        );
+      });
+      await expect(filesPanel(page).locator(".files-hint")).toBeVisible();
+      await baseline(page, `design-files-drop-${scheme}.png`, {
+        target: filesPanel(page),
+      });
+    }
+    expect(failures, failures.join("\n")).toEqual([]);
+  },
+);
