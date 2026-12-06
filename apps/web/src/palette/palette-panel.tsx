@@ -125,7 +125,10 @@ export function PalettePanel({
         <LoadingState>Loading components…</LoadingState>
       ) : message === "no-match" ? (
         <PaletteMessage>No components match "{query.trim()}".</PaletteMessage>
-      ) : message === "no-language-match" ? (
+      ) : searching &&
+        project.length > 0 &&
+        paletteItemCount(shown) + pluginItems === 0 ? null : message ===
+        "no-language-match" ? (
         <section aria-labelledby="palette-heading" className="palette-tree">
           <PaletteHeading version={shown.version} />
           <p className="registry-note">No language components match.</p>
