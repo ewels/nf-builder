@@ -16,20 +16,10 @@ import { Combobox, highlightMatch } from "../ui/combobox";
 import type { SelectOption } from "../ui/listbox";
 import { useAnchoredPopup } from "../ui/popover";
 
-/** The directives most processes need, in the order they are shown. */
-const COMMON = [
-  "cpus",
-  "memory",
-  "time",
-  "container",
-  "conda",
-  "label",
-  "tag",
-  "publishDir",
-  "errorStrategy",
-  "maxRetries",
-  "ext",
-];
+/** The directives that sit in the process itself, by how many nf-core modules use them (December 2026: container, label
+ * and tag in 97 to 100%, conda in 96%, every other directive under 1%). Resources such as cpus, memory and time belong
+ * in the config, keyed by label. */
+const COMMON = ["container", "label", "tag", "conda"];
 
 /** A few words from the language server's summary: "The cpus directive allows you to define…" gives "Define…". */
 export function shortSummary(summary: string): string {

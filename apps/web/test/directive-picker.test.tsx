@@ -80,7 +80,7 @@ describe("F-303 directive picker", () => {
         />,
       ),
     );
-    expect(options()).toEqual(["cpus", "memory", "container"]);
+    expect(options()).toEqual(["container", "cpus", "memory"]);
     const list = host.querySelector('[role="listbox"]') as HTMLElement;
     expect(search().getAttribute("aria-controls")).toBe(list.id);
     await type("MEM");
@@ -90,7 +90,7 @@ describe("F-303 directive picker", () => {
     await type("");
     await press("ArrowDown");
     await press("Enter");
-    expect(onPick).toHaveBeenCalledWith(choices[1]);
+    expect(onPick).toHaveBeenCalledWith(choices[0]);
     await type("storeDir");
     expect(options()).toEqual([]);
     expect(host.textContent).toContain("No directives match.");
@@ -115,7 +115,7 @@ describe("F-303 directive picker", () => {
     ).toBe("true");
     await press("ArrowUp");
     await press("ArrowUp");
-    expect(options()[0]).toBe("cpus");
+    expect(options()[0]).toBe("container");
     const first = host.querySelector('[role="option"]');
     expect(first?.getAttribute("aria-selected")).toBe("true");
   });
@@ -134,7 +134,7 @@ describe("F-303 directive picker", () => {
     await act(async () => {
       (host.querySelectorAll('[role="option"]')[2] as HTMLElement).click();
     });
-    expect(onPick).toHaveBeenCalledWith(choices[2]);
+    expect(onPick).toHaveBeenCalledWith(choices[1]);
   });
 
   it("F-711 step 5: Escape on empty closes the picker; with text it only clears the text; it has the focus and no visible label", async () => {
