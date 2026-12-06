@@ -26,7 +26,7 @@ const registry = (scope: Page | FrameLocator): Locator =>
 const sourceLine = (scope: Page | FrameLocator): Locator =>
   registry(scope).locator(".registry-source");
 const SNAPSHOT_LINE =
-  "Type to search modules and plugins. Snapshot from 22 Nov 2026.";
+  "Type to search 3 modules and 2 plugins. Snapshot from 22 Nov 2026.";
 /** The age and source the Refresh button's tooltip carries (UX-14, ADR 0103). */
 const refreshTooltip = async (scope: Page | FrameLocator): Promise<void> => {
   await refreshButton(scope).focus();
@@ -129,7 +129,7 @@ test("F-502 step 1 IO-30 UX-14: with registry.nextflow.io blocked, the palette l
     "Snapshot · updated 5 hours ago",
   );
   await expect(registry(page)).toContainText(
-    "Type to search modules and plugins",
+    "Type to search 3 modules and 2 plugins",
   );
   await listAll(page);
   await expect
@@ -184,7 +184,7 @@ test("F-502 step 2 UX-14: with live forced on and the registry routed with Acces
   await listAll(page);
   await page.evaluate(() => window.nfBuilderRegistry?.reload({ live: true }));
   await expect(sourceLine(page)).toHaveText(
-    "Type to search modules and plugins. Live from registry.nextflow.io.",
+    "Type to search 3 modules and 1 plugin. Live from registry.nextflow.io.",
   );
   await refreshTooltip(page);
   await expect(page.getByRole("tooltip")).toContainText(

@@ -112,7 +112,9 @@ test("F-318 step 3 UX-14 IO-30: an empty search shows the prompt and the registr
   await page.goto("./");
   await openBlankProject(page, "Palette");
   const registry = registryRegion(page);
-  await expect(registry).toContainText("Type to search modules and plugins");
+  await expect(registry).toContainText(
+    "Type to search 3 modules and 2 plugins",
+  );
   await expect(
     registry.getByRole("link", { name: "Browse registry.nextflow.io" }),
   ).toHaveAttribute("href", "https://registry.nextflow.io");

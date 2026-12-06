@@ -27,7 +27,7 @@ test("F-503 step 1 UX-11 UX-14: searching fastqc shows nf-core/fastqc under Modu
   await page.goto("./");
   await openBlankProject(page, "Palette");
   await expect(registryRegion(page)).toContainText(
-    "Type to search modules and plugins",
+    "Type to search 3 modules and 2 plugins",
   );
   await search(page).fill("fastqc");
   const row = moduleRow(page, "nf-core/fastqc");
@@ -88,7 +88,7 @@ test("F-503 UX-14: with no query the registry shows no rows, only a prompt and a
   await page.goto("./");
   await openBlankProject(page, "Palette");
   await expect(registryRegion(page)).toContainText(
-    "Type to search modules and plugins",
+    "Type to search 3 modules and 2 plugins",
   );
   await expect(
     registryRegion(page).getByRole("link", {
@@ -118,13 +118,17 @@ test("F-503 UX-11 F-204: searching zzzz still shows one status 'No components ma
   await page.goto("./");
   await openBlankProject(page, "Palette");
   await expect(registryRegion(page)).toContainText(
-    "Type to search modules and plugins",
+    "Type to search 3 modules and 2 plugins",
   );
   await search(page).fill("zzzz");
-  const status = page.locator(".palette").getByRole("status");
+  // F-714: the registry's own no-results state is a status too, so the palette's line is the one named by its text
+  const status = page
+    .locator(".palette")
+    .getByRole("status")
+    .filter({ hasText: "No components match" });
   await expect(status).toHaveCount(1);
   await expect(status).toHaveText('No components match "zzzz".');
   await expect(registryRegion(page)).toContainText(
-    "No registry modules or plugins match.",
+    "No modules or plugins match “zzzz”",
   );
 });

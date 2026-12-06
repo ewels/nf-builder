@@ -261,3 +261,29 @@ for (const scheme of SCHEMES) {
     await expect(page.locator(".canvas-empty")).toHaveCount(0);
   });
 }
+
+test("F-714 step 4 UX-14: the registry line shows the fixture's counts, and a query with no match shows the search empty state with its title and hint", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await page.goto("./");
+  await appStarted(page);
+  await createProjectInUi(page, "registry-states");
+  const registry = page.getByRole("region", { name: "Registry", exact: true });
+  // the registry fixture snapshot: three modules and two plugins
+  await expect(registry.locator(".registry-source")).toHaveText(
+    /^Type to search 3 modules and 2 plugins\. Snapshot from \d{1,2} \w{3} \d{4}\.$/,
+  );
+  await page
+    .getByRole("searchbox", { name: "Search components" })
+    .fill("fastqx");
+  const empty = registry.getByRole("status");
+  await expect(empty).toBeVisible();
+  await expect(empty.locator(".state-tile svg")).toHaveAttribute("width", "20");
+  await expect(empty.locator(".state-title")).toHaveText(
+    "No modules or plugins match “fastqx”",
+  );
+  await expect(empty.locator(".state-text")).toHaveText(
+    "Check the spelling, or search by tool name.",
+  );
+});

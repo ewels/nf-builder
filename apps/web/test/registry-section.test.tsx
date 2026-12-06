@@ -9,7 +9,10 @@ import {
   RegistryModuleRowView,
   RegistryPluginRow,
 } from "../src/registry/registry-lists";
-import { RegistrySectionView } from "../src/registry/registry-section";
+import {
+  RegistrySectionView,
+  registryPrompt,
+} from "../src/registry/registry-section";
 import type { RegistryState } from "../src/registry/registry-store";
 
 const NOW = new Date("2026-11-22T05:00:00Z");
@@ -92,7 +95,7 @@ describe("registry section", () => {
     expect(describedBy).toBeTruthy();
     expect(html).toMatch(
       new RegExp(
-        `<p[^>]*id="${describedBy}"[^>]*><span aria-live="polite">Type to search modules and plugins\\. Snapshot from 22 Nov 2026\\.</span></p>`,
+        `<p[^>]*id="${describedBy}"[^>]*><span aria-live="polite">Type to search 3 modules and 1 plugin\\. Snapshot from 22 Nov 2026\\.</span></p>`,
       ),
     );
     expect(html).not.toContain("updated");
@@ -103,7 +106,7 @@ describe("registry section", () => {
       ready(indexOf({ source: "live", asOf: "2026-11-22T05:00:00.000Z" })),
     );
     expect(html).toContain(
-      "Type to search modules and plugins. Live from registry.nextflow.io.",
+      "Type to search 3 modules and 1 plugin. Live from registry.nextflow.io.",
     );
   });
 
@@ -243,8 +246,7 @@ describe("registry section", () => {
     const plugin = render(ready(index), "schema valid");
     expect(plugin).toContain('data-name="nf-schema"');
     const none = render(ready(index), "zzzz");
-    expect(none).toContain("No registry modules or plugins match.");
-    expect(none).not.toContain('role="status"');
+    expect(none).toContain("No modules or plugins match “zzzz”");
     expect(none).not.toContain("registry-item");
   });
 
@@ -256,9 +258,9 @@ describe("registry section", () => {
     expect(html).not.toContain('role="status"');
   });
 
-  it("F-318 UX-14: with no query the section says 'Type to search modules and plugins', links registry.nextflow.io and lists no rows", () => {
+  it("F-318 UX-14: with no query the section says 'Type to search 300 modules and 1 plugin', links registry.nextflow.io and lists no rows", () => {
     const html = render(ready(indexOf({}, 300)));
-    expect(html).toContain("Type to search modules and plugins");
+    expect(html).toContain("Type to search 300 modules and 1 plugin");
     expect(html).toMatch(
       /<a[^>]*href="https:\/\/registry\.nextflow\.io"[^>]*rel="noopener noreferrer"[^>]*>Browse registry\.nextflow\.io<\/a>/,
     );
@@ -284,6 +286,47 @@ describe("registry section", () => {
     expect(html).toMatch(/role="status"[^>]*>.*Loading components…/);
     expect(html).toContain("registry.nextflow.io");
     expect(html).toContain("Loading registry modules…");
+  });
+});
+
+describe("F-714 registry copy", () => {
+  it('F-714 step 4 UX-14: with no query the line reads "Type to search 2,330 modules and 96 plugins. Snapshot from 3 Dec 2026." (and "1 module and 1 plugin")', () => {
+    const plugins = Array.from({ length: 96 }, (_, i) => ({
+      id: `plugin-${i}`,
+      version: "1.0.0",
+      requires: null,
+      summary: "",
+      provider: null,
+      projectUrl: null,
+    })) as unknown as RegistryIndex["plugins"];
+    const big = indexOf({ asOf: "2026-12-03T00:00:00.000Z", plugins }, 2330);
+    expect(registryPrompt(big)).toBe(
+      "Type to search 2,330 modules and 96 plugins. Snapshot from 3 Dec 2026.",
+    );
+    expect(render(ready(big))).toContain(
+      "Type to search 2,330 modules and 96 plugins. Snapshot from 3 Dec 2026.",
+    );
+    expect(registryPrompt(indexOf({}, 1))).toBe(
+      "Type to search 1 module and 1 plugin. Snapshot from 22 Nov 2026.",
+    );
+    expect(registryPrompt(indexOf({ source: "live" }, 2))).toBe(
+      "Type to search 2 modules and 1 plugin. Live from registry.nextflow.io.",
+    );
+  });
+
+  it("F-714 step 4 UX-14 QA-10: with no match the section shows a status holding the search tile, No modules or plugins match “fastqx” and the hint", () => {
+    const html = render(ready(indexOf()), "fastqx");
+    const status =
+      /<div role="status">(<div class="state state-empty">.*?)<\/div><\/div>/.exec(
+        html,
+      )?.[1] ?? "";
+    expect(status).toContain('class="state-tile"');
+    expect(status).toContain('width="20"');
+    expect(status).toContain(
+      '<h3 class="state-title">No modules or plugins match “fastqx”</h3>',
+    );
+    expect(status).toContain("Check the spelling, or search by tool name.");
+    expect(html).not.toContain("registry-item");
   });
 });
 
