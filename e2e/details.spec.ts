@@ -44,7 +44,9 @@ async function expectDetails(
   const pane = detailsPane(page);
   await expect(pane.locator(".details-name"), id).toHaveText(expected.name);
   await detailsReady(page);
-  await expect(pane.locator(".details-kind"), id).toHaveText(expected.kind);
+  await expect(pane.locator(".details-subtitle"), id).toHaveText(
+    new RegExp(`^${escapeRegExp(expected.kind)}( · .*)?$`),
+  );
   await expect(pane.locator(".details-file"), id).toHaveText(
     new RegExp(`^${escapeRegExp(expected.file)}(:\\d+)?$`),
   );
