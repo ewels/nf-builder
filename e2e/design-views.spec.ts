@@ -12,7 +12,6 @@ import {
   node,
   openProject,
   selectNode,
-  viewportZoom,
 } from "./canvas.ts";
 import {
   appendToLine,
@@ -502,8 +501,27 @@ test("F-717 step 3 UX-04: the note reads the new text and the canvas toolbar kee
     await expect(page.locator(".react-flow__minimap")).toHaveCount(0);
     await page.getByRole("button", { name: "Fit view" }).click();
     await canvasReady(page);
-    // the fit keeps the zoom at or above the floor (ADR 0106)
-    await expect.poll(() => viewportZoom(page)).toBeGreaterThanOrEqual(0.85);
+    // read-only shows the whole graph, so no node is cut off by the pane
+    await expect
+      .poll(async () => {
+        const pane = await page.locator(".workflow-canvas").boundingBox();
+        const boxes = await page
+          .locator(".react-flow__node")
+          .evaluateAll((els) =>
+            els.map((el) => el.getBoundingClientRect().toJSON()),
+          );
+        return (
+          pane !== null &&
+          boxes.every(
+            (b) =>
+              b.left >= pane.x - 1 &&
+              b.right <= pane.x + pane.width + 1 &&
+              b.top >= pane.y - 1 &&
+              b.bottom <= pane.y + pane.height + 1,
+          )
+        );
+      })
+      .toBe(true);
     expect(await horizontalOverflow(page)).toBe(0);
   }
 });
