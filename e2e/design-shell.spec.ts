@@ -154,11 +154,11 @@ for (const scheme of SCHEMES) {
 
     await selectNode(page, NODE.greeted);
     expect(await heightOf(details.locator(".column-header"))).toBe(34);
-    for (const action of await details.locator(".details-actions button").all())
-      await expect(action).toHaveCSS(
-        "background-color",
-        await colour("--surface"),
-      );
+    // a single node's Copy and Delete moved into the header's More menu (ADR 0106)
+    await expect(details.locator(".details-actions")).toHaveCount(0);
+    await expect(details.locator(".details-header-actions button")).toHaveCount(
+      3,
+    );
 
     await page.evaluate(() =>
       (

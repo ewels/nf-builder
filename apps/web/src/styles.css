@@ -301,11 +301,6 @@ html.is-resizing body * {
   border-bottom: 1px solid var(--border);
 }
 
-.column-right .column-header {
-  flex-direction: row-reverse;
-  padding: 0 var(--space-3) 0 var(--space-2);
-}
-
 /* the Components and Files switch takes the rest of the width; the collapse button stays at the right end (ADR 0103) */
 .column-header .left-tabs {
   display: flex;

@@ -438,6 +438,66 @@ test("F-713 step 5 UX-30 UX-03 ADR-0103: FASTQC in Samplesheet to MultiQC is a t
 });
 
 for (const scheme of SCHEMES)
+  test(`F-713 UX-20 UX-26 ADR-0106: the canvas has a 2 px dot grid in the canvas-dot token, and each tab starts with an icon in ${scheme}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await openThemed(page, scheme);
+    const dot = page.locator("circle.react-flow__background-pattern").first();
+    // a 2 px dot at 100%, scaled by the zoom (0.85 at the floor); the default was 1 px
+    expect(Number(await dot.getAttribute("r"))).toBeGreaterThanOrEqual(0.8);
+    await expect(dot).toHaveCSS(
+      "fill",
+      await tokenColour(page, "--canvas-dot"),
+    );
+    await expect(
+      page.getByRole("tab", { name: "main.nf" }).first().locator("svg").first(),
+    ).toBeVisible();
+  });
+
+for (const scheme of SCHEMES)
+  test(`F-713 UX-26 UX-32 QA-11 QA-12 ADR-0106: the details header has Edit, Code and More icon buttons, and More holds Copy and a danger Delete in ${scheme}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await openThemed(page, scheme);
+    await selectNode(page, NODE.wc);
+    await detailsReady(page);
+    const bar = page.locator(".details-header-actions");
+    await expect(bar.getByRole("button")).toHaveCount(3);
+    for (const name of ["Edit", "Code", "More"]) {
+      const button = bar.getByRole("button", { name, exact: true });
+      await expect(button).toHaveClass(/icon-btn/);
+      await expect(button.locator("svg")).toBeVisible();
+    }
+    // no text buttons under the head
+    await expect(page.locator(".details-actions")).toHaveCount(0);
+    const more = bar.getByRole("button", { name: "More", exact: true });
+    await more.focus();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("menu", { name: "More actions" });
+    await expect(menu).toBeVisible();
+    const items = menu.getByRole("menuitem");
+    await expect(items).toHaveText([/^Copy/, /^Delete/]);
+    await expect(menu.locator("hr")).toHaveCount(1);
+    await expect(items.nth(1)).toHaveClass(/is-danger/);
+    await expectNoAxeViolations(
+      page,
+      `the details header with the More menu open, ${scheme}`,
+    );
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Space");
+    await expect(menu).toBeVisible();
+    await items.filter({ hasText: "Delete" }).click();
+    await expect(node(page, NODE.wc)).toHaveCount(0);
+  });
+
+for (const scheme of SCHEMES)
   test(`F-713 QA-10 QA-12: axe clean, process selected, theme menu open, node menu open in ${scheme}`, async ({
     page,
   }, testInfo) => {

@@ -9,7 +9,6 @@ import { Fragment, type JSX } from "react";
 import type { DetailsContent } from "../canvas/canvas-store";
 import { APPEARANCE_GLYPHS, KindBadge } from "../glyphs";
 import { CheckIcon } from "../shell/icons";
-import { DetailsActions } from "./details-actions";
 import { DiagnosticList } from "./diagnostic-list";
 import { PortList } from "./port-list";
 import { RegistryDetailsView } from "./registry-details";
@@ -60,16 +59,11 @@ export function NodeDetailsView({
   view,
   details,
   onShowProblems,
-  onCopy,
-  onDelete,
   registry,
 }: {
   readonly view: NodeView;
   /** The call's registry module, when its callee is one: status and Make local copy (F-506, UX-32). */
   readonly registry?: Parameters<typeof RegistryDetailsView>[0];
-  /** Copy and Delete for the node, each left out where it isn't offered (F-310, ADR 0056). */
-  readonly onCopy?: () => void;
-  readonly onDelete?: () => void;
   readonly details: DetailsContent;
   /** Opens the problems panel on a problem of this node (F-309). */
   readonly onShowProblems?: (first: Diagnostic) => void;
@@ -92,7 +86,6 @@ export function NodeDetailsView({
           </p>
         </div>
       </div>
-      <DetailsActions onCopy={onCopy} onDelete={onDelete} />
       {registry === undefined ? null : <RegistryDetailsView {...registry} />}
       {declaration?.description == null ? null : (
         <p className="details-description">{declaration.description}</p>

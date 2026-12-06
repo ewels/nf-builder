@@ -158,4 +158,26 @@ describe("F-307 workflow tab strip", () => {
     press("main.nf#ALIGN");
     expect(closed).toEqual(["main.nf#ALIGN"]);
   });
+
+  it("F-713 UX-20 ADR-0106: each tab starts with an icon: the workflow glyph for a workflow, a file glyph for a file", () => {
+    const html = renderToStaticMarkup(
+      strip([
+        {
+          kind: "workflow",
+          id: "main.nf#",
+          path: "main.nf",
+          workflow: null,
+          label: "main.nf",
+          mode: "graph",
+          readOnly: null,
+        },
+        fileTabFor("nextflow.config"),
+      ]),
+    );
+    const tabs = html.split('role="tab"').slice(1);
+    expect(tabs[0]).toMatch(/<svg[^>]*>.*?M3 4h5v3H3z.*?<\/svg>main\.nf/);
+    expect(tabs[1]).toMatch(
+      /<svg[^>]*>.*?M4 2h5l3 3v9H4z.*?<\/svg>nextflow\.config/,
+    );
+  });
 });

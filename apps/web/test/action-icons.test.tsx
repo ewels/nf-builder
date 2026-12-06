@@ -16,6 +16,7 @@ describe("F-713 action icons", () => {
         "undo",
         "redo",
         "moon",
+        "more",
         "search",
         "plus",
         "edit",

@@ -1,5 +1,6 @@
 import type { PortDetail } from "@nf-builder/engine";
 import type { JSX } from "react";
+import { QuotedText } from "../problems/quoted-text";
 
 const NOTHING = {
   "not-connected": "Not connected",
@@ -49,7 +50,9 @@ export function PortList({
               )}
               <Note port={p} />
               {descriptions[p.id] === undefined ? null : (
-                <p className="details-port-description">{descriptions[p.id]}</p>
+                <p className="details-port-description">
+                  <QuotedText text={descriptions[p.id] ?? ""} />
+                </p>
               )}
             </li>
           ))}

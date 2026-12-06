@@ -217,6 +217,10 @@ test("F-308 ADR-0056: read-only has no palette to drop from, and expanding a cha
   await canvasReady(page);
   await expect(panel(page)).toHaveCount(0);
   await expect(toggle(page)).toBeVisible();
+  // the fit keeps the zoom at 0.85 or more (ADR 0106), so on a narrow pane the graph is cropped: zoom out until the
+  // chain's edge is on screen
+  for (let i = 0; i < 3; i++)
+    await page.getByRole("button", { name: "Zoom out" }).click();
   // Delete on a clicked edge changes nothing read-only (F-302), with a chain on screen
   const at = await edgeMidpoint(edgeInto(page, CHAIN, "in"));
   await page.mouse.click(at.x, at.y);

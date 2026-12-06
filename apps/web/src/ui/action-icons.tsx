@@ -14,6 +14,13 @@ const SHAPES = {
       <path d="M10.5 10.5L14 14" />
     </>
   ),
+  more: (
+    <>
+      <circle cx="3.5" cy="8" r="0.9" />
+      <circle cx="8" cy="8" r="0.9" />
+      <circle cx="12.5" cy="8" r="0.9" />
+    </>
+  ),
   plus: <path d="M8 3v10M3 8h10" />,
   edit: <path d="M10.5 2.5l3 3L6 13H3v-3z" />,
   code: <path d="M5.5 4L2 8l3.5 4M10.5 4L14 8l-3.5 4" />,

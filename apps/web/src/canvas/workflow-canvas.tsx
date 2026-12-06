@@ -1031,7 +1031,7 @@ function CanvasInner({
             onEdgeMouseMove={showTooltip}
             onEdgeMouseLeave={() => setTooltip(null)}
           >
-            <Background gap={16} />
+            <Background gap={16} size={2} />
             <Controls
               showZoom={false}
               showFitView={false}
