@@ -186,17 +186,68 @@ describe("F-206 details pane", () => {
       "Use the typed form",
     ])
       expect(out).toContain(text);
-    for (const heading of [
-      "File",
-      "Inputs",
-      "Outputs",
-      "Directives",
-      "Topics",
-      "Script",
-      "Problems",
-    ])
+    for (const heading of ["Inputs", "Outputs", "Topics", "Script", "Problems"])
       expect(out).toMatch(new RegExp(`<h4[^>]*>${heading}</h4>`));
     expect(out).toContain("Showing the first lines only");
+  });
+
+  it("F-713 UX-30 ADR-0103: the head is a large kind badge, the mono name, and the kind with its origin; File and the directives are one dl in source order", () => {
+    const out = html(ready);
+    expect(out).toContain("kind-badge-lg");
+    expect(out).toContain("k-process");
+    expect(out).toContain(
+      '<p class="details-subtitle"><span class="details-kind">Typed process</span> · local module</p>',
+    );
+    const dl = /<dl class="details-dl">(.*?)<\/dl>/.exec(out)?.[1] ?? "";
+    expect([...dl.matchAll(/<dt>(.*?)<\/dt>/g)].map((m) => m[1])).toEqual([
+      "File",
+      "tag",
+      "cpus",
+    ]);
+    expect(dl).toContain(
+      '<dd class="details-file">modules/local/trim/main.nf:12</dd>',
+    );
+    expect(out.indexOf("details-description")).toBeLessThan(
+      out.indexOf("details-dl"),
+    );
+    expect(html(ready, { ...view, origin: null })).toContain(
+      '<span class="details-kind">Typed process</span></p>',
+    );
+  });
+
+  it("F-713 UX-30 ADR-0103: a port card has its connections before its description, and the status line says Valid for Nextflow 26.10 or counts problems; the list shows only with problems", () => {
+    const out = html(ready);
+    const card =
+      /<li class="details-port">(.*?)<\/li><li class="details-port">/.exec(
+        out,
+      )?.[1] ?? "";
+    expect(card.indexOf("details-connections")).toBeLessThan(
+      card.indexOf("details-port-description"),
+    );
+    // a suggestion is not a problem
+    expect(out).toContain(
+      '<p class="details-status" data-valid="true">Valid for Nextflow 26.10</p>',
+    );
+    const clean: DetailsContent = {
+      ...ready,
+      details: { ...details, diagnostics: [] },
+    };
+    expect(html(clean)).not.toContain(">Problems</h4>");
+    expect(html(clean)).toContain("Valid for Nextflow 26.10");
+    const broken: DetailsContent = {
+      ...ready,
+      details: {
+        ...details,
+        diagnostics: [diagnostic("error", "a"), diagnostic("warning", "b")],
+      },
+    };
+    expect(html(broken)).toContain(
+      '<p class="details-status" data-valid="false">2 problems</p>',
+    );
+    expect(html(broken)).toContain(">Problems</h4>");
+    expect(html({ status: "loading", node: view.id })).not.toContain(
+      "details-status",
+    );
   });
 
   it("F-311 UX-46: a port's description is shown next to the port, in its own element, and ports without one have none", () => {

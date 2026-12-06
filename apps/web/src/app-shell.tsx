@@ -92,6 +92,14 @@ export function AppShell(): JSX.Element {
     );
   });
   const counts = onFile ? null : canvasCounts(content);
+  const typesHint = useWorkspace((s) => {
+    const tab = s.tabs.find((t) => t.id === s.activeTab);
+    return (
+      tab?.kind === "workflow" &&
+      s.content.status === "ready" &&
+      s.content.projection.workflow.typed === true
+    );
+  });
   const hasProject = useWorkspace((s) => s.summary !== null);
   const diagnostics = useProblemsStatus(hasProject);
   const projects = useProjects((s) => s.status);
@@ -175,6 +183,7 @@ export function AppShell(): JSX.Element {
         nodes={counts?.nodes ?? null}
         channels={counts?.channels ?? null}
         languageVersion={languageVersions[0]}
+        typesHint={typesHint}
       />
     </div>
   );

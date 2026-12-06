@@ -1,6 +1,13 @@
-import type { DetailRow, Diagnostic, NodeView } from "@nf-builder/engine";
-import type { JSX } from "react";
+import {
+  type DetailRow,
+  type Diagnostic,
+  detailsStatus,
+  type NodeView,
+} from "@nf-builder/engine";
+import { Fragment, type JSX } from "react";
+import { APPEARANCE_GLYPHS } from "../canvas/canvas-nodes";
 import type { DetailsContent } from "../canvas/canvas-store";
+import { KindBadge } from "../palette/palette-glyph";
 import { DetailsActions } from "./details-actions";
 import { DiagnosticList } from "./diagnostic-list";
 import { PortList } from "./port-list";
@@ -30,6 +37,20 @@ function Rows({
   );
 }
 
+/** The closing note: valid for the Nextflow version, or how many problems there are (UX-30, ADR 0103). */
+function DetailsStatus({
+  diagnostics,
+}: {
+  readonly diagnostics: readonly Diagnostic[];
+}): JSX.Element {
+  const status = detailsStatus(diagnostics, "26.10");
+  return (
+    <p className="details-status" data-valid={status.valid ? "true" : "false"}>
+      {status.text}
+    </p>
+  );
+}
+
 /** What a selected node shows (UX-30): the projection's parts at once, the worker's once they arrive. */
 export function NodeDetailsView({
   view,
@@ -52,23 +73,39 @@ export function NodeDetailsView({
   const ready = details.status === "ready" ? details.details : null;
   const declaration = ready?.declaration ?? null;
   const line = view.line ?? declaration?.line ?? null;
+  const glyph = APPEARANCE_GLYPHS[view.appearance];
   return (
     <div className="details-node">
-      <h3 className="details-name">{view.name}</h3>
-      <p className="details-kind">{view.kindLabel}</p>
+      <div className="details-head">
+        <KindBadge letter={glyph.letter} kind={glyph.kind} size="lg" />
+        <div className="details-head-text">
+          <h3 className="details-name">{view.name}</h3>
+          <p className="details-subtitle">
+            <span className="details-kind">{view.kindLabel}</span>
+            {view.origin === null ? null : ` · ${view.origin}`}
+          </p>
+        </div>
+      </div>
       <DetailsActions onCopy={onCopy} onDelete={onDelete} />
-      <section className="details-section">
-        <h4>File</h4>
-        <p className="details-file">
-          {view.path === null
-            ? "Not found"
-            : `${view.path}${line === null ? "" : `:${line}`}`}
-        </p>
-      </section>
       {registry === undefined ? null : <RegistryDetailsView {...registry} />}
       {declaration?.description == null ? null : (
         <p className="details-description">{declaration.description}</p>
       )}
+      <dl className="details-dl">
+        <dt>File</dt>
+        <dd className="details-file">
+          {view.path === null
+            ? "Not found"
+            : `${view.path}${line === null ? "" : `:${line}`}`}
+        </dd>
+        {(declaration?.directives ?? []).map((d, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a directive can repeat, and rows never reorder
+          <Fragment key={i}>
+            <dt>{d.name}</dt>
+            <dd>{d.value}</dd>
+          </Fragment>
+        ))}
+      </dl>
       <PortList
         title="Inputs"
         ports={view.inputs}
@@ -87,7 +124,6 @@ export function NodeDetailsView({
         </p>
       ) : (
         <>
-          <Rows title="Directives" rows={declaration.directives} />
           <Rows title="Topics" rows={declaration.topics} />
           {declaration.operators.length === 0 ? null : (
             <section className="details-section">
@@ -115,13 +151,16 @@ export function NodeDetailsView({
               ) : null}
             </section>
           )}
-          <section className="details-section">
-            <h4>Problems</h4>
-            <DiagnosticList
-              diagnostics={ready?.diagnostics ?? []}
-              onShowProblems={onShowProblems}
-            />
-          </section>
+          {(ready?.diagnostics.length ?? 0) === 0 ? null : (
+            <section className="details-section">
+              <h4>Problems</h4>
+              <DiagnosticList
+                diagnostics={ready?.diagnostics ?? []}
+                onShowProblems={onShowProblems}
+              />
+            </section>
+          )}
+          <DetailsStatus diagnostics={ready?.diagnostics ?? []} />
         </>
       )}
     </div>

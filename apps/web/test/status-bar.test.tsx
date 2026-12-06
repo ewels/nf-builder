@@ -34,6 +34,7 @@ describe("status bar", () => {
         nodes={0}
         channels={0}
         languageVersion={version}
+        typesHint={false}
       />,
     );
     const order = [
@@ -62,6 +63,7 @@ describe("status bar", () => {
         nodes={nodes}
         channels={nodes === null ? null : 10}
         languageVersion="26.10.7"
+        typesHint={false}
       />,
     );
 
@@ -134,5 +136,28 @@ describe("status bar", () => {
     expect(file).not.toContain("node");
     expect(file).not.toContain("channel");
     expect(file).toContain("Nextflow 26.10.7");
+  });
+});
+
+describe("F-713 status bar types hint", () => {
+  const render = (typesHint: boolean) =>
+    renderToStaticMarkup(
+      <StatusBar
+        diagnostics={null}
+        nodes={1}
+        channels={1}
+        languageVersion="26.10"
+        typesHint={typesHint}
+      />,
+    );
+
+  it("F-713 UX-03 ADR-0103: a typed workflow shows nextflow.enable.types = true in mono, before the version", () => {
+    const html = render(true);
+    expect(html).toContain("nextflow.enable.types = true");
+    expect(html).toMatch(/<code class="status-item status-types">/);
+    expect(html.indexOf("nextflow.enable.types")).toBeLessThan(
+      html.indexOf("Nextflow 26.10"),
+    );
+    expect(render(false)).not.toContain("nextflow.enable.types");
   });
 });

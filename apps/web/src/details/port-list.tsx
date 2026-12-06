@@ -37,12 +37,9 @@ export function PortList({
       ) : (
         <ul className="details-list">
           {ports.map((p) => (
-            <li key={p.id}>
+            <li key={p.id} className="details-port">
               <span className="details-port-name">{p.label}</span>{" "}
               <span className="details-type">{p.type ?? "Unknown type"}</span>
-              {descriptions[p.id] === undefined ? null : (
-                <p className="details-port-description">{descriptions[p.id]}</p>
-              )}
               {p.connections.length === 0 ? null : (
                 <ul className="details-connections">
                   {p.connections.map((c) => (
@@ -51,6 +48,9 @@ export function PortList({
                 </ul>
               )}
               <Note port={p} />
+              {descriptions[p.id] === undefined ? null : (
+                <p className="details-port-description">{descriptions[p.id]}</p>
+              )}
             </li>
           ))}
         </ul>

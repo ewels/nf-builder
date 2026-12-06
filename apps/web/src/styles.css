@@ -493,6 +493,10 @@ html.is-resizing body * {
   color: var(--success);
 }
 
+.status-types {
+  font-family: var(--font-mono);
+}
+
 .canvas-area .muted {
   padding: var(--space-2) var(--space-4);
   background: var(--surface);
