@@ -1259,3 +1259,9 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - State: `pnpm check` green. Targeted e2e green. Visual baselines come from CI; `passes` stays false until they exist.
 - Blockers: none.
 - Update (same day): the baselines came from CI run 47618811304 and were compared side by side with the NewProject, Dialogs and Popup artboards in light and dark; the differences are fixed or recorded in ADR 0107, which also brings back the diff `+N −M` summary (superseding that line of ADR 0103). `passes` is now true.
+
+## 2026-12-06 · Maintainer direction: artboard parity first · Claude (autonomous)
+- Did: merged F-712 (#113).
+- Decisions: the maintainer asked to finish artboard parity (F-713 to F-717) with no keyboard shortcut or accessibility extras beyond what those features' steps and existing tests require, then stop for a testing and feedback session before F-704 and F-705.
+- State: F-713 (#112) in review fixes; F-715 tasks 1 to 6 done; F-714 planned; F-716 and F-717 being planned.
+- Blockers: none.
