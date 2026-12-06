@@ -4,6 +4,7 @@
 import type { PasteAlias } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
 import { useModal } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 
 const sentence = (a: PasteAlias): string =>
   a.reason === "called"
@@ -24,11 +25,15 @@ export function PasteAliasDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog"
+      className="dialog dialog-sm"
       aria-labelledby={titleId}
       onClose={onCancel}
     >
-      <h2 id={titleId}>Paste with new names?</h2>
+      <DialogHead
+        titleId={titleId}
+        title="Paste with new names?"
+        onClose={() => modal.ref.current?.close()}
+      />
       <div className="dialog-body">
         <ul>
           {aliases.map((a) => (
@@ -36,7 +41,7 @@ export function PasteAliasDialog({
           ))}
         </ul>
       </div>
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           className="btn btn-secondary"
           type="button"
@@ -55,7 +60,7 @@ export function PasteAliasDialog({
         >
           Paste
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

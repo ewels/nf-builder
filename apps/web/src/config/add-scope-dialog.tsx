@@ -3,6 +3,7 @@
 import type { ConfigSchema, ConfigSchemaNode } from "@nf-builder/engine";
 import { type JSX, useId, useState } from "react";
 import { useModal } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import { inline } from "./catalogue-text";
 
 export interface PickItem {
@@ -152,22 +153,28 @@ function PickDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog config-pick-dialog"
+      className="dialog dialog-lg config-pick-dialog"
       aria-labelledby={titleId}
       onClose={onClose}
     >
-      <h2 id={titleId}>{title}</h2>
-      <input
-        type="search"
-        className="config-pick-filter"
-        aria-label={filterLabel}
-        placeholder="Filter"
-        value={filter}
-        autoComplete="off"
-        spellCheck={false}
-        autoFocus
-        onChange={(event) => setFilter(event.target.value)}
+      <DialogHead
+        titleId={titleId}
+        title={title}
+        onClose={() => modal.ref.current?.close()}
       />
+      <div className="config-pick-filter-row">
+        <input
+          type="search"
+          className="config-pick-filter"
+          aria-label={filterLabel}
+          placeholder="Filter"
+          value={filter}
+          autoComplete="off"
+          spellCheck={false}
+          data-autofocus
+          onChange={(event) => setFilter(event.target.value)}
+        />
+      </div>
       <div className="config-pick-body dialog-body">
         {groups.map((g) => (
           <PickList
@@ -179,7 +186,7 @@ function PickDialog({
           />
         ))}
       </div>
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           className="btn btn-secondary"
           type="button"
@@ -187,7 +194,7 @@ function PickDialog({
         >
           Cancel
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

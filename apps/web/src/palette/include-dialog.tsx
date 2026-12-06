@@ -5,6 +5,7 @@ import type { IncludeCandidate } from "@nf-builder/engine";
 import { type JSX, useId, useState } from "react";
 import { useStore } from "zustand";
 import { useModal } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import { Listbox } from "../ui/listbox";
 import { includePickerStore } from "./include-picker-store";
 import { paletteAdd } from "./use-palette-add";
@@ -51,11 +52,15 @@ export function IncludeDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog include-dialog"
+      className="dialog dialog-md include-dialog"
       aria-labelledby={titleId}
       onClose={close}
     >
-      <h2 id={titleId}>{title}</h2>
+      <DialogHead
+        titleId={titleId}
+        title={title}
+        onClose={() => modal.ref.current?.close()}
+      />
       <div className="dialog-body">
         <p id={listId}>
           {pick.kind === "pipeline"
@@ -76,7 +81,7 @@ export function IncludeDialog({
           onActivate={add}
         />
       </div>
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           className="btn btn-secondary"
           type="button"
@@ -87,7 +92,7 @@ export function IncludeDialog({
         <button type="button" className="btn btn-primary" onClick={add}>
           {title}
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

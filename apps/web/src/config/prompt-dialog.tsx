@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { useModal } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import { Select } from "../ui/select";
 
 export interface PromptField {
@@ -112,12 +113,16 @@ export function PromptDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog"
+      className="dialog dialog-sm"
       aria-labelledby={titleId}
       onClose={onClose}
     >
       <form onSubmit={send}>
-        <h2 id={titleId}>{title}</h2>
+        <DialogHead
+          titleId={titleId}
+          title={title}
+          onClose={() => modal.ref.current?.close()}
+        />
         <div className="dialog-body">
           {fields.map((f, i) => (
             <FieldInput
@@ -132,13 +137,13 @@ export function PromptDialog({
               }}
             />
           ))}
+          {problem === null ? null : (
+            <p className="dialog-error" role="alert">
+              {problem}
+            </p>
+          )}
         </div>
-        {problem === null ? null : (
-          <p className="dialog-error" role="alert">
-            {problem}
-          </p>
-        )}
-        <div className="dialog-buttons">
+        <DialogFooter>
           <button
             className="btn btn-secondary"
             type="button"
@@ -153,7 +158,7 @@ export function PromptDialog({
           >
             Add
           </button>
-        </div>
+        </DialogFooter>
       </form>
     </dialog>
   );

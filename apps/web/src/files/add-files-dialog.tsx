@@ -6,6 +6,7 @@ import type { JSX } from "react";
 import { useId } from "react";
 import { plural, SkippedList } from "../import/import-summary";
 import { useModal } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import type { AddFilesState, AddFilesView } from "./add-files";
 
 const conflictText = (c: AddConflict): string =>
@@ -42,13 +43,15 @@ export function AddFilesDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog add-files-dialog"
+      className="dialog dialog-md add-files-dialog"
       aria-labelledby={`${ids}-title`}
       onClose={onClose}
     >
-      <h2 id={`${ids}-title`}>
-        {zip ? `Add files from ${state.name}` : "Add files"}
-      </h2>
+      <DialogHead
+        titleId={`${ids}-title`}
+        title={zip ? `Add files from ${state.name}` : "Add files"}
+        onClose={() => modal.ref.current?.close()}
+      />
       <div className="dialog-body">
         <p>{target}</p>
         <section className="import-summary" aria-label="What would be added">
@@ -141,12 +144,12 @@ export function AddFilesDialog({
         <p className="muted">
           Adding files can't be undone, and it clears the undo history.
         </p>
+        {/* one live region that stays in the page, so its changes are announced */}
+        <p className="muted" role="status">
+          {state.updating ? "Updating…" : state.adding ? "Adding…" : null}
+        </p>
       </div>
-      {/* one live region that stays in the page, so its changes are announced */}
-      <p className="muted" role="status">
-        {state.updating ? "Updating…" : state.adding ? "Adding…" : null}
-      </p>
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           className="btn btn-secondary"
           type="button"
@@ -164,7 +167,7 @@ export function AddFilesDialog({
             ? "Add and replace"
             : `Add ${plural(preview.adds, "file", "files")}`}
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }
