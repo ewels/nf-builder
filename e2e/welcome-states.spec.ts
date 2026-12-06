@@ -19,6 +19,7 @@ import {
   createProjectInUi,
   expectNoProject,
   readFile,
+  reopenAfterReload,
   saveState,
   stubStorage,
   switcher,
@@ -44,6 +45,66 @@ test("F-714 step 4 UX-30: a project with only README.md shows the Nothing select
   );
   await expect(empty.locator(".state-tile svg")).toHaveAttribute("width", "20");
 });
+
+/**
+ * Holds the reply to the palette request on the next loads, so the palette keeps its "Loading components…" state after a
+ * project opens (the start itself, which opens nothing, no longer shows it, ADR 0112). The engine worker speaks Comlink:
+ * a call is `{id, path: ["palette"]}` and its reply carries the same id. Returns a function that releases the reply.
+ */
+async function holdPalette(page: Page): Promise<() => Promise<void>> {
+  await page.addInitScript(() => {
+    const ids = new Set<string>();
+    const pending: (() => void)[] = [];
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (
+      this: Worker,
+      message: unknown,
+      ...rest: never[]
+    ) {
+      const call = message as { id?: string; path?: string[] } | null;
+      if (call?.path?.[0] === "palette" && call.id !== undefined)
+        ids.add(call.id);
+      return (post as (...a: unknown[]) => void).call(this, message, ...rest);
+    } as typeof Worker.prototype.postMessage;
+    const add = Worker.prototype.addEventListener;
+    Worker.prototype.addEventListener = function (
+      this: Worker,
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+      ...rest: never[]
+    ) {
+      if (type !== "message" || typeof listener !== "function")
+        return (add as (...a: unknown[]) => void).call(
+          this,
+          type,
+          listener,
+          ...rest,
+        );
+      const wrapped = (event: MessageEvent) => {
+        const id = (event.data as { id?: string } | null)?.id;
+        if (id !== undefined && ids.has(id))
+          pending.push(() => listener.call(this, event));
+        else listener.call(this, event);
+      };
+      return (add as (...a: unknown[]) => void).call(
+        this,
+        type,
+        wrapped,
+        ...rest,
+      );
+    } as typeof Worker.prototype.addEventListener;
+    (window as unknown as { __releasePalette: () => void }).__releasePalette =
+      () => {
+        for (const run of pending.splice(0)) run();
+      };
+  });
+  return () =>
+    page.evaluate(() =>
+      (
+        window as unknown as { __releasePalette: () => void }
+      ).__releasePalette(),
+    );
+}
 
 for (const scheme of SCHEMES) {
   test(`F-714 step 4 booting in ${scheme}: the welcome chrome shows with the centre saying Starting…, and no builder shell`, async ({
@@ -75,6 +136,21 @@ for (const scheme of SCHEMES) {
     release();
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await createProjectInUi(page, "booted");
+    await expect(page.locator(".palette .state-loading")).toHaveCount(0);
+    // with the palette request held after a project opens, the palette says Loading components…
+    const releasePalette = await holdPalette(page);
+    await page.reload();
+    await reopenAfterReload(page, "booted");
+    const palette = page.locator(".palette .state-loading");
+    await expect(palette).toBeVisible();
+    await expect(palette).toHaveAttribute("role", "status");
+    await expect(palette).toContainText("Loading components…");
+    await expect(palette.locator(".spinner")).toHaveCSS(
+      "animation-name",
+      "none",
+    );
+    expect(await style(palette, "flex-direction")).toBe("column");
+    await releasePalette();
     await expect(page.locator(".palette .state-loading")).toHaveCount(0);
   });
 }
@@ -580,21 +656,18 @@ test(
       });
 
       page = await fresh(scheme);
-      let release: () => void = () => undefined;
-      const held = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      await page.route("**/engine.worker*", async (route) => {
-        await held;
-        await route.continue();
-      });
       await page.goto("./");
+      await createProjectInUi(page, "booting");
+      await appStarted(page);
+      const releasePalette = await holdPalette(page);
+      await page.reload();
+      await reopenAfterReload(page, "booting");
       await expect(page.locator(".palette .state-loading")).toBeVisible();
       await settle(page);
       await baseline(page, testInfo, `state-booting-${scheme}.png`, {
         target: page.locator(".palette"),
       });
-      release();
+      await releasePalette();
 
       page = await fresh(scheme);
       await importError(page);
