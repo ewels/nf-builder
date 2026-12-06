@@ -674,15 +674,15 @@ test("F-709 UX-26 QA-10: after Fit view the floating overlays cover no node; not
   ]);
   await canvasReady(page);
   await layoutSettled(page);
-  await expect(page.locator(".canvas-overlay:visible").first()).toBeVisible();
+  await expect(page.locator(".panel-bar:visible").first()).toBeVisible();
   await page
     .locator(".react-flow__controls")
     .getByRole("button", { name: "Fit view", exact: true })
     .click();
   await layoutSettled(page);
-  expect(
-    await overlapping(page, ".react-flow__node", ".canvas-overlay"),
-  ).toEqual([]);
+  expect(await overlapping(page, ".react-flow__node", ".panel-bar")).toEqual(
+    [],
+  );
   expect(
     await overlapping(page, ".react-flow__node", ".react-flow__controls"),
   ).toEqual([]);
@@ -690,9 +690,9 @@ test("F-709 UX-26 QA-10: after Fit view the floating overlays cover no node; not
   // narrow: 1024 px wide
   await page.setViewportSize({ width: 1024, height: 720 });
   await layoutSettled(page);
-  expect(
-    await overlapping(page, ".canvas-notices p", ".canvas-overlay"),
-  ).toEqual([]);
+  expect(await overlapping(page, ".canvas-notices p", ".panel-bar")).toEqual(
+    [],
+  );
   expect(
     await overlapping(
       page,

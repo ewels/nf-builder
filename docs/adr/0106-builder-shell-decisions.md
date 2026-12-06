@@ -1,0 +1,49 @@
+# 0106. Build the builder shell, canvas and details to the Builder artboards, and record the points the artboards leave open
+
+- Status: Accepted (agent)
+- Date: 2026-12-06
+
+## Context
+
+F-713 redraws the builder shell, the canvas and the details pane to the Builder and BuilderDark artboards under ADR 0103. The artboards leave fourteen points open or in conflict with the spec and with F-701, F-707 and F-710. The plan (`docs/plan/handoff/plan-F-713.md`) listed them and the main session settled them before the build. This ADR records the answers and the places where the build differs from the plan.
+
+## Decision
+
+Settled points, as built:
+
+1. **Storage banner.** `StorageNotice` shows the banner in `.app-notices` outside the `banner` landmark when persistence is refused or usage is high. Its Hide button dismisses it for the life of the page, in memory only: no new stored key (IO-03 amended). The @visual test grants persistence, so the banner is not in a baseline.
+2. **Panel bar.** One bar under the tabs holds the path, the plugin strip (default workflow) and the view-mode toggle at the right. It floats over the canvas in workflow Graph mode and is a solid 40 px bar in every other mode (UX-20, amended). The tab strip loses its `controls` slot and the toggle; the history live region now sits in the header.
+3. **Kind glyph kept in the node strip** (UX-21, QA-12), a recorded difference from the artboard: kind word plus glyph keep the kind readable without colour.
+4. **Node names in the interface face**, as the artboard; UX-21 amended.
+5. **Strip note** is the registry namespace only ("nf-core").
+6. **Letters** with no artboard source: record R, enum E, function fn, include I, plugin +, config C, take t, emit e, code {} and unparsed !.
+7. **Registry copy.** Heading "Registry"; "Type to search modules and plugins." then "Snapshot from <d Mon yyyy>." (`formatDay`, en-GB, UTC) or "Live from registry.nextflow.io."; the age moves to the refresh button's tooltip (UX-14 amended).
+8. **Breadcrumb.** "<file> / entry workflow" for the entry workflow, the file label carrying its folder for a nested `main.nf`; named workflows keep the trail of buttons.
+9. **The + button** after the tabs shows the Files view, expands the column and focuses the tree's tab stop. The tree draws its rows after the panel is shown, so the focus is tried on the next frames, up to a second.
+10. **Column switch.** The collapse chevron stays at the right end of the switch row, and the Components and Files switch takes the rest of the width.
+11. **Theme button** is always the moon icon; its menu has Light, Dark and System as radio items.
+12. **Details list.** One `dl`: File (with `:line`) then every directive in source order, the term shown with a capital first letter, the value in mono. The head is a large kind badge, the mono name and the kind with its origin ("Typed process · local module"). A port card keeps name, type and connections on one line, the description under it. A status note closes the pane: "Valid for Nextflow 26.10", or the problem count (`detailsStatus`; suggestions are not problems), with the problem list only when the node has diagnostics. The status bar shows `nextflow.enable.types = true` for a typed workflow.
+13. **Fit floor.** Every fit (first fit, Fit view, F, the fit after auto-layout) keeps the zoom at 0.85 or more, left-anchored with a 24 px gutter, top-anchored when taller than the band (`flooredViewport`; the band's top is 52 px, `OVERLAY_TOP_PX`). The refit after a resize, as Split halves the pane, stays plain so every node stays inside the pane (F-710 step 4).
+14. **Column widths** follow the artboard tokens: 264 px left, 320 px right (UX-02 amended). The details Edit and Code text buttons stay (ADR 0102 is not superseded).
+
+Where the build differs from the plan:
+
+- The plugin strip moved into the panel bar's row instead of a card under the breadcrumb (UX-31 amended); `.canvas-overlay` is gone and the e2e geometry checks name `.panel-bar`.
+- Port-card layout is CSS only (flex on the existing list items), so `e2e/details.ts` `readPorts` is unchanged.
+- The details "Problems" section keeps suggestions, so a node with only a suggestion still lists it under a "Valid" status.
+- `e2e/files.spec.ts` picks the undo tooltip by its text: the New file button's tooltip can still be showing under the pointer.
+- The flaky `e2e/keyboard.spec.ts` "/ focuses the palette search; F fits; L lays out" had four test-side causes, none in the app: the fixture opener shows the blank project's node first and the first placement may keep it, so `home` and the fitted zoom were read from a layout that L then replaced; a second Enter on the already selected node opened the edit popup, which swallowed the keys; the click into Monaco could come before it took focus; and the letters typed into Monaco edit the file, which fits the canvas a moment later. The test now lays out and fits once before it measures, waits for the canvas to be still, does not press Enter, waits for Monaco's focus, and checks that the page's key handler left the letters alone (`defaultPrevented` false) instead of reading the zoom. It passed 96 of 96 runs at eight workers.
+- `e2e/design-fixes.spec.ts` F-710 step 4 waits for "Saved in this browser" before it measures: the canvas fits the graph again (to the floor) when the first layout's save lands, and a switch to Split before then was cropped by that late fit (3 of 150 runs at ten workers; none of 300 with the wait).
+
+## Consequences
+
+- The builder matches the artboards except where the points above say otherwise; baselines come from CI (ADR 0021) and are compared side by side with the PNGs before merge.
+- Dismissing the storage banner resizes the canvas, and the plain refit then ignores the floor; a graph the floor had cropped zooms out. That follows point 13 and F-710.
+- The details pane's status text names Nextflow 26.10 as a literal, the only language pack today.
+
+## Alternatives
+
+- Remember the banner's dismissal in `localStorage`: a new stored key for a message that returns with the next refusal.
+- Keep the breadcrumb and plugin strip as floating cards in every mode: they would sit over the code or form panes.
+- Floor the refit after a resize too: a Split pane could not show every node, which F-710 requires.
+- Skip or lengthen the timeouts of the flaky keyboard test: the failures had causes the test could remove.

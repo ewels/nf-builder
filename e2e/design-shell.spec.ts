@@ -134,10 +134,7 @@ for (const scheme of SCHEMES) {
     expect(bar.y - pane.y).toBeGreaterThan(pane.height / 2);
 
     await expect(page.locator(".plugin-strip")).toBeVisible();
-    await expect(page.locator(".canvas-overlay")).toHaveCSS(
-      "position",
-      "absolute",
-    );
+    await expect(page.locator(".panel-bar")).toHaveCSS("position", "absolute");
     for (const floating of [
       page.locator(".breadcrumb"),
       page.locator(".plugin-strip"),

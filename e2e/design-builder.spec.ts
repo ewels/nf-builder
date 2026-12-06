@@ -1,17 +1,53 @@
 // F-713 end-to-end checks of the builder shell, canvas and details pane redesign (ADR 0103). Values come from tokens.
+import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { REPO_ROOT } from "../scripts/check-common.ts";
+import { expectNoAxeViolations } from "./a11y.ts";
+import { VISUAL_TAG } from "./browsers.ts";
 import {
   canvasReady,
+  expectBaseline,
   layoutSettled,
   NODE,
   node,
   openFixture,
+  openProject,
   selectNode,
+  viewportZoom,
 } from "./canvas.ts";
-import { SCHEMES, type Scheme } from "./design.ts";
-import { createProjectInUi } from "./projects.ts";
+import { radio } from "./code-view.ts";
+import { freshPage, SCHEMES, type Scheme } from "./design.ts";
+import { detailsPane, detailsReady } from "./details.ts";
+import { readProject } from "./engine.ts";
+import { createProjectInUi, switcher } from "./projects.ts";
+import { createFromTemplate, TEMPLATES } from "./templates.ts";
 import { chooseTheme, dataTheme } from "./theme.ts";
 import { tokenColour } from "./tokens.ts";
+
+const F205_FIXTURE = join(REPO_ROOT, "tools/oracle/cases/f205-canvas");
+const PLUGIN_CONFIG = "plugins {\n    id 'nf-schema@3.1.0'\n}\n";
+
+/** Headless Chromium may grant persistence: refuse it, as a browser with no storage grant does, so the banner shows. */
+async function refusePersistence(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    for (const key of ["persisted", "persist"])
+      Object.defineProperty(navigator.storage, key, {
+        value: () => Promise.resolve(false),
+        configurable: true,
+      });
+  });
+}
+
+/** Grants persistence, so the storage notice (which headless Chromium otherwise always raises) isn't in a screenshot. */
+async function grantPersistence(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    for (const key of ["persisted", "persist"])
+      Object.defineProperty(navigator.storage, key, {
+        value: () => Promise.resolve(true),
+        configurable: true,
+      });
+  });
+}
 
 async function openThemed(page: Page, scheme: Scheme): Promise<void> {
   await page.emulateMedia({ colorScheme: scheme });
@@ -94,14 +130,7 @@ for (const scheme of SCHEMES)
   }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     await page.emulateMedia({ colorScheme: scheme });
-    // headless Chromium may grant persistence: refuse it, as a browser with no storage grant does
-    await page.addInitScript(() => {
-      for (const key of ["persisted", "persist"])
-        Object.defineProperty(navigator.storage, key, {
-          value: () => Promise.resolve(false),
-          configurable: true,
-        });
-    });
+    await refusePersistence(page);
     await page.goto("./");
     await createProjectInUi(page, "Header");
     await canvasReady(page);
@@ -223,3 +252,207 @@ for (const scheme of SCHEMES)
       (tabs?.x ?? 0) + (tabs?.width ?? 0),
     );
   });
+
+for (const scheme of SCHEMES)
+  test(`F-713 step 4 UX-20 UX-21 UX-22 ADR-0103: the + button opens the Files view, the panel bar holds the path, plugins and view modes, and nodes follow the anatomy in ${scheme}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("./");
+    await openProject(page, [
+      ...readProject(F205_FIXTURE),
+      { path: "nextflow.config", text: PLUGIN_CONFIG },
+    ]);
+    await canvasReady(page);
+    await layoutSettled(page);
+
+    // the panel bar: the path and the plugins on one row at the left, the view modes at the top right
+    const bar = page.locator(".panel-bar");
+    await expect(bar).toHaveCSS("position", "absolute");
+    await expect(
+      page.getByRole("navigation", { name: "Workflow path" }),
+    ).toHaveText("main.nf / entry workflow");
+    const pane = await page.locator(".workflow-canvas").boundingBox();
+    const crumb = await page.locator(".breadcrumb").boundingBox();
+    const plugins = await page.locator(".plugin-strip").boundingBox();
+    const modes = await page
+      .getByRole("radiogroup", { name: "View mode" })
+      .boundingBox();
+    if (pane === null || crumb === null || plugins === null || modes === null)
+      throw new Error("no boxes");
+    const middle = (b: { y: number; height: number }) => b.y + b.height / 2;
+    expect(Math.abs(middle(crumb) - middle(plugins))).toBeLessThan(2);
+    expect(plugins.x).toBeGreaterThan(crumb.x + crumb.width - 1);
+    expect(modes.x + modes.width).toBeGreaterThan(pane.x + pane.width - 20);
+    expect(modes.y - pane.y).toBeLessThan(16);
+    expect(Math.abs(middle(modes) - middle(crumb))).toBeLessThan(2);
+    // outside Graph it is a solid 40 px bar
+    await radio(page, "Split").click();
+    await expect(bar).not.toHaveCSS("position", "absolute");
+    expect(Math.round((await bar.boundingBox())?.height ?? 0)).toBe(40);
+    await radio(page, "Graph").click();
+    await expect(bar).toHaveCSS("position", "absolute");
+
+    // the node: 220 px wide, the badge in the strip, kind word and name on one centre line, 22 px rows, 13 px labels
+    const card = node(page, NODE.greeted).locator(".canvas-node");
+    expect(await card.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(
+      220,
+    );
+    const strip = card.locator(".canvas-node-strip");
+    await expect(strip.locator(".canvas-glyph")).toBeVisible();
+    const kind = await strip.locator(".canvas-node-kind").boundingBox();
+    const title = await strip.locator(".canvas-node-title").boundingBox();
+    if (kind === null || title === null) throw new Error("no strip boxes");
+    expect(Math.abs(middle(kind) - middle(title))).toBeLessThan(1.5);
+    const row = card.locator(".canvas-port-row").first();
+    expect(await row.evaluate((el) => (el as HTMLElement).offsetHeight)).toBe(
+      22,
+    );
+    await expect(card.locator(".canvas-port").first()).toHaveCSS(
+      "font-size",
+      "13px",
+    );
+
+    // the + button after the tabs shows the Files view and puts focus in its tree
+    const open = page.getByRole("button", { name: "Open file", exact: true });
+    await open.click();
+    await expect(page.locator("#left-panel-files")).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.activeElement?.getAttribute("role") ?? ""),
+      )
+      .toBe("treeitem");
+  });
+
+for (const template of TEMPLATES)
+  test(`F-713 step 4 ADR-0103: ${template.name} opens and Fit views at zoom of at least 0.85 with its leftmost node inside the pane`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.goto("./");
+    await expect(switcher(page)).toBeEnabled();
+    await createFromTemplate(page, template.name, "fit");
+    await canvasReady(page);
+    await layoutSettled(page);
+    const leftmostInside = () =>
+      page.evaluate(() => {
+        const pane = document
+          .querySelector(".workflow-canvas")
+          ?.getBoundingClientRect();
+        if (pane === undefined) throw new Error("no canvas pane");
+        const left = Math.min(
+          ...[...document.querySelectorAll(".react-flow__node")].map(
+            (el) => el.getBoundingClientRect().left,
+          ),
+        );
+        return left >= pane.left - 1;
+      });
+    expect(await viewportZoom(page)).toBeGreaterThanOrEqual(0.85 - 0.001);
+    expect(await leftmostInside()).toBe(true);
+    await page
+      .locator(".react-flow__controls")
+      .getByRole("button", { name: "Fit view", exact: true })
+      .click();
+    await layoutSettled(page);
+    expect(await viewportZoom(page)).toBeGreaterThanOrEqual(0.85 - 0.001);
+    expect(await leftmostInside()).toBe(true);
+  });
+
+test("F-713 step 5 UX-30 UX-03 ADR-0103: FASTQC in Samplesheet to MultiQC is a typed local-module process with Tag and Conda, a valid status and the types hint", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await page.goto("./");
+  await expect(switcher(page)).toBeEnabled();
+  await createFromTemplate(page, "Samplesheet to MultiQC", "details");
+  await canvasReady(page);
+  await layoutSettled(page);
+  await expect(
+    page.getByRole("contentinfo").getByText("nextflow.enable.types = true"),
+  ).toBeVisible();
+  await selectNode(page, "main.nf#/fastqc");
+  await detailsReady(page);
+  const pane = detailsPane(page);
+  await expect(pane.locator(".details-name")).toHaveText("FASTQC");
+  await expect(pane.locator(".details-subtitle")).toHaveText(
+    "Typed process · local module",
+  );
+  await expect(pane.locator(".kind-badge-lg")).toHaveText("P");
+  const terms = await pane.locator(".details-dl dt").allTextContents();
+  expect(terms).toEqual(expect.arrayContaining(["File", "tag", "conda"]));
+  await expect(pane.locator(".details-status")).toHaveText(
+    "Valid for Nextflow 26.10",
+  );
+});
+
+for (const scheme of SCHEMES)
+  test(`F-713 QA-10 QA-12: axe clean, process selected, theme menu open in ${scheme}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await openThemed(page, scheme);
+    await selectNode(page, NODE.greeted);
+    await detailsReady(page);
+    await page.getByRole("button", { name: "Theme", exact: true }).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expectNoAxeViolations(
+      page,
+      `the builder with a process selected, ${scheme}`,
+    );
+  });
+
+test(
+  "F-713 step 6 @visual: the builder with two templates and a selected process, in light and dark",
+  { tag: VISUAL_TAG },
+  async ({ browser }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
+    const failures: string[] = [];
+    const baseline = async (
+      ...args: Parameters<typeof expectBaseline>
+    ): Promise<void> => {
+      try {
+        await expectBaseline(...args);
+      } catch (error) {
+        failures.push(String(error));
+      }
+    };
+    for (const scheme of SCHEMES) {
+      const shoot = async (page: Page, name: string) => {
+        await layoutSettled(page);
+        // the registry line carries the snapshot date, which changes with each snapshot
+        await baseline(page, testInfo, `${name}-${scheme}.png`, {
+          mask: [page.locator(".registry-source")],
+        });
+      };
+      const start = async (template: string) => {
+        const page = await freshPage(browser, testInfo, scheme);
+        // with persistence granted there is no storage notice: hiding it once the graph is fitted would resize the canvas
+        // and fit the graph again
+        await grantPersistence(page);
+        await page.goto("./");
+        await expect(switcher(page)).toBeEnabled();
+        await createFromTemplate(page, template, "visual");
+        await canvasReady(page);
+        await expect(page.locator(".storage-banner")).toHaveCount(0);
+        // "Saving…" shows for a moment after the project is made
+        await expect(page.locator(".save-state")).toHaveText(
+          "Saved in this browser",
+        );
+        return page;
+      };
+
+      let page = await start("Samplesheet to MultiQC");
+      await shoot(page, "design-template-samplesheet-multiqc");
+      await selectNode(page, "main.nf#/fastqc");
+      await detailsReady(page);
+      await page.mouse.move(0, 0);
+      await shoot(page, "design-builder-selected");
+
+      page = await start("Hello world");
+      await shoot(page, "design-template-hello-world");
+    }
+    expect(failures, failures.join("\n")).toEqual([]);
+  },
+);
