@@ -39,7 +39,9 @@ export const switcher = (root: Page | FrameLocator): Locator =>
  */
 export async function appStarted(root: Page | FrameLocator): Promise<void> {
   await root
-    .locator(".welcome, .project-switcher-button:not(:disabled)")
+    .locator(
+      ".welcome:not(.is-starting), .project-switcher-button:not(:disabled)",
+    )
     .first()
     .waitFor();
 }
@@ -230,4 +232,24 @@ export async function confirmDelete(
 ): Promise<void> {
   await dialog.getByLabel("Type the project name to confirm").fill(name);
   await dialog.getByRole("button", { name: "Delete project" }).click();
+}
+
+/**
+ * After a reload or a fresh load the app shows the welcome and opens nothing (ADR 0112, UX-60): waits for the welcome
+ * and opens the project named `name`, or the first row (the most recently opened) without one.
+ */
+export async function reopenAfterReload(
+  root: Page | FrameLocator,
+  name?: string,
+): Promise<void> {
+  const welcome = root.locator("main.welcome");
+  await expect(welcome).toBeVisible();
+  const open =
+    name === undefined
+      ? welcome
+          .locator(".welcome-projects li")
+          .first()
+          .getByRole("button", { name: /^Open / })
+      : welcome.getByRole("button", { name: `Open ${name}`, exact: true });
+  await open.click();
 }

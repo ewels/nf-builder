@@ -7,6 +7,7 @@ import { watchForCspViolations } from "./csp.ts";
 import {
   appStarted,
   createProjectInUi,
+  reopenAfterReload,
   saveState,
   stubStorage,
 } from "./projects.ts";
@@ -57,6 +58,7 @@ test("F-201 step 1 UX-02 QA-30: dragging the separators resizes both side column
   await drag(page, leftSep(page), 600);
   expect(await width(left(page))).toBe(max);
   await page.reload();
+  await reopenAfterReload(page);
   expect(await width(left(page))).toBe(max);
   expect(await width(right(page))).toBe(380);
   await page.waitForLoadState("load");
@@ -86,6 +88,7 @@ test("F-201 step 1 UX-02 UX-70: the separators resize with the arrow keys, Home 
   expect(await width(right(page))).toBe(336);
   const leftWidth = await width(left(page));
   await page.reload();
+  await reopenAfterReload(page);
   expect(await width(left(page))).toBe(leftWidth);
   expect(await width(right(page))).toBe(336);
 });
@@ -109,6 +112,7 @@ test("F-201 step 1 UX-02: both side columns collapse and expand with their butto
   expect(await width(right(page))).toBe(32);
   await expect(page.getByRole("separator")).toHaveCount(0);
   await page.reload();
+  await reopenAfterReload(page);
   expect(await width(left(page))).toBe(32);
   expect(await width(right(page))).toBe(32);
   await page

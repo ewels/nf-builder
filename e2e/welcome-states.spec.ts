@@ -18,6 +18,8 @@ import {
   appStarted,
   createProjectInUi,
   expectNoProject,
+  readFile,
+  reopenAfterReload,
   saveState,
   stubStorage,
   switcher,
@@ -44,8 +46,68 @@ test("F-714 step 4 UX-30: a project with only README.md shows the Nothing select
   await expect(empty.locator(".state-tile svg")).toHaveAttribute("width", "20");
 });
 
+/**
+ * Holds the reply to the palette request on the next loads, so the palette keeps its "Loading components…" state after a
+ * project opens (the start itself, which opens nothing, no longer shows it, ADR 0112). The engine worker speaks Comlink:
+ * a call is `{id, path: ["palette"]}` and its reply carries the same id. Returns a function that releases the reply.
+ */
+async function holdPalette(page: Page): Promise<() => Promise<void>> {
+  await page.addInitScript(() => {
+    const ids = new Set<string>();
+    const pending: (() => void)[] = [];
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (
+      this: Worker,
+      message: unknown,
+      ...rest: never[]
+    ) {
+      const call = message as { id?: string; path?: string[] } | null;
+      if (call?.path?.[0] === "palette" && call.id !== undefined)
+        ids.add(call.id);
+      return (post as (...a: unknown[]) => void).call(this, message, ...rest);
+    } as typeof Worker.prototype.postMessage;
+    const add = Worker.prototype.addEventListener;
+    Worker.prototype.addEventListener = function (
+      this: Worker,
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+      ...rest: never[]
+    ) {
+      if (type !== "message" || typeof listener !== "function")
+        return (add as (...a: unknown[]) => void).call(
+          this,
+          type,
+          listener,
+          ...rest,
+        );
+      const wrapped = (event: MessageEvent) => {
+        const id = (event.data as { id?: string } | null)?.id;
+        if (id !== undefined && ids.has(id))
+          pending.push(() => listener.call(this, event));
+        else listener.call(this, event);
+      };
+      return (add as (...a: unknown[]) => void).call(
+        this,
+        type,
+        wrapped,
+        ...rest,
+      );
+    } as typeof Worker.prototype.addEventListener;
+    (window as unknown as { __releasePalette: () => void }).__releasePalette =
+      () => {
+        for (const run of pending.splice(0)) run();
+      };
+  });
+  return () =>
+    page.evaluate(() =>
+      (
+        window as unknown as { __releasePalette: () => void }
+      ).__releasePalette(),
+    );
+}
+
 for (const scheme of SCHEMES) {
-  test(`F-714 step 4 booting in ${scheme}: the palette shows the spinner and Loading components…, and the centre says Starting…`, async ({
+  test(`F-714 step 4 booting in ${scheme}: the welcome chrome shows with the centre saying Starting…, and no builder shell`, async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -60,6 +122,25 @@ for (const scheme of SCHEMES) {
       await route.continue();
     });
     await page.goto("./");
+    // before start settles the page is the welcome chrome with a Starting… centre, not the builder shell (ADR 0112)
+    const starting = page.locator("main.welcome .state-loading");
+    await expect(starting).toBeVisible();
+    await expect(starting).toHaveAttribute("role", "status");
+    await expect(starting).toContainText("Starting…");
+    await expect(starting.locator(".spinner")).toHaveCSS(
+      "animation-name",
+      "none",
+    );
+    expect(await style(starting, "flex-direction")).toBe("column");
+    await expect(page.locator(".palette")).toHaveCount(0);
+    release();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await createProjectInUi(page, "booted");
+    await expect(page.locator(".palette .state-loading")).toHaveCount(0);
+    // with the palette request held after a project opens, the palette says Loading components…
+    const releasePalette = await holdPalette(page);
+    await page.reload();
+    await reopenAfterReload(page, "booted");
     const palette = page.locator(".palette .state-loading");
     await expect(palette).toBeVisible();
     await expect(palette).toHaveAttribute("role", "status");
@@ -69,12 +150,7 @@ for (const scheme of SCHEMES) {
       "none",
     );
     expect(await style(palette, "flex-direction")).toBe("column");
-    await expect(page.locator(".canvas-area .state-loading")).toContainText(
-      "Starting…",
-    );
-    release();
-    await page.unrouteAll({ behavior: "ignoreErrors" });
-    await createProjectInUi(page, "booted");
+    await releasePalette();
     await expect(page.locator(".palette .state-loading")).toHaveCount(0);
   });
 }
@@ -166,6 +242,50 @@ test("F-714 step 3 UX-03 IO-03: the status bar reads Nextflow 26.10 and the stor
     "Nextflow 26.10",
     "Storage: 2.1 MB of 10 GB used",
   ]);
+});
+
+test("F-714 UX-60 IO-01 ADR-0112: a reload shows the welcome with nothing open, the most recently opened project first; its Open brings the project back with its edits", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await createProjectInUi(page, "Older");
+  await canvasReady(page);
+  await createProjectInUi(page, "Newer");
+  await canvasReady(page);
+  // open the older one: it is now the most recently opened, and it gets an edit
+  await switcher(page).click();
+  await page
+    .locator(".project-panel")
+    .getByRole("button", { name: "Older" })
+    .click();
+  await expect(switcher(page)).toHaveText(/Older/);
+  await canvasReady(page);
+  await page.evaluate(async () => {
+    const engine = (
+      window as unknown as {
+        nfBuilderEngine: {
+          writeFiles(files: { path: string; text: string }[]): Promise<unknown>;
+        };
+      }
+    ).nfBuilderEngine;
+    await engine.writeFiles([{ path: "README.md", text: "kept\n" }]);
+  });
+  await expect(saveState(page)).toHaveText("Saved in this browser");
+  await page.reload();
+  await appStarted(page);
+  const welcome = page.locator("main.welcome");
+  await expect(welcome).toBeVisible();
+  await expectNoProject(page);
+  await expect(
+    welcome.locator(".welcome-projects li .welcome-project-name"),
+  ).toHaveText(["Older", "Newer"]);
+  await welcome
+    .locator(".welcome-projects li")
+    .first()
+    .getByRole("button", { name: "Open Older" })
+    .click();
+  await expect(switcher(page)).toHaveText(/Older/);
+  await expect.poll(() => readFile(page, "README.md")).toBe("kept\n");
 });
 
 test("F-714 step 2 UX-60 IO-01 IO-04 UX-20: Close project and closing the only tab show the welcome with the project list, Back up all projects and Restore backup", async ({
@@ -400,13 +520,7 @@ const welcomeProjects: Screen = async (page) => {
   await seedThree(page);
   await page.goto("./");
   await appStarted(page);
-  // the app reopens the last project: close it to reach the welcome
-  await expect(switcher(page)).toHaveText(/samplesheet-qc/);
-  await switcher(page).click();
-  await page
-    .locator(".project-panel")
-    .getByRole("button", { name: "Close project" })
-    .click();
+  // a fresh load shows the welcome with the stored projects (ADR 0112)
   await expect(page.locator(".welcome-projects li")).toHaveCount(3);
 };
 
@@ -542,21 +656,18 @@ test(
       });
 
       page = await fresh(scheme);
-      let release: () => void = () => undefined;
-      const held = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      await page.route("**/engine.worker*", async (route) => {
-        await held;
-        await route.continue();
-      });
       await page.goto("./");
+      await createProjectInUi(page, "booting");
+      await appStarted(page);
+      const releasePalette = await holdPalette(page);
+      await page.reload();
+      await reopenAfterReload(page, "booting");
       await expect(page.locator(".palette .state-loading")).toBeVisible();
       await settle(page);
       await baseline(page, testInfo, `state-booting-${scheme}.png`, {
         target: page.locator(".palette"),
       });
-      release();
+      await releasePalette();
 
       page = await fresh(scheme);
       await importError(page);

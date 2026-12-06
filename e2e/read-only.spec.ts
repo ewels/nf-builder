@@ -35,6 +35,7 @@ import {
   appStarted,
   createProjectInUi,
   readFile,
+  reopenAfterReload,
   switcher,
 } from "./projects.ts";
 import {
@@ -46,6 +47,7 @@ import {
   PHONE,
   READ_ONLY_ALLOWED,
   readOnlyNote,
+  reloadReadOnly,
   resize,
   storeCanvasProject,
   visibleControls,
@@ -196,8 +198,7 @@ test("F-703 step 1 UX-04: at 390 px wide a stored project shows its canvas and d
 }) => {
   const watch = await watchForCspViolations(page);
   await openStoredCanvas(page, "Phone project");
-  await resize(page, PHONE);
-  await page.reload();
+  await reloadReadOnly(page, "Phone project", PHONE);
   await canvasReady(page);
   await expect(readOnlyNote(page)).toHaveText(NOTE_TEXT);
   const canvas = page.locator('.workflow-canvas[data-canvas-state="ready"]');
@@ -308,6 +309,33 @@ test("F-703 UX-04 F-207: viewing a project without a sidecar at 390 px lays it o
   await expect(page.locator(".react-flow__node")).toHaveCount(12);
   expect(await readSidecar(page)).toBeNull();
   expect(await waitSaved(page)).toBeNull();
+});
+
+test("UX-04 UX-60: at 390 px after a reload the welcome lists the stored projects and Open opens one read-only", async ({
+  page,
+}) => {
+  await openStoredCanvas(page, "Phone listed");
+  await page.setViewportSize(PHONE);
+  await page.reload();
+  const welcome = page.locator("main.welcome");
+  await expect(welcome).toBeVisible();
+  await expect(readOnlyNote(page)).toHaveText(NOTE_TEXT);
+  await expect(
+    welcome.locator(".welcome-projects li .welcome-project-name"),
+  ).toHaveText(["Phone listed"]);
+  // creating and importing are editing: no start cards, no header buttons
+  await expect(welcome.locator(".welcome-cards")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "New project…" })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("button", { name: "Import" })).toHaveCount(0);
+  await expect(page.getByRole("banner").locator(".read-only-badge")).toHaveText(
+    "Read-only",
+  );
+  await reopenAfterReload(page, "Phone listed");
+  await canvasReady(page);
+  await expect(readOnlyNote(page)).toHaveText(NOTE_TEXT);
+  await expect(page.locator(".react-flow__node")).toHaveCount(12);
 });
 
 test("F-703 UX-04 ADR-0004 ADR-0048: narrowing during a code edit sends it first, and widening brings back the Split view and the editing controls", async ({
@@ -447,8 +475,7 @@ test(
       ["read-only-phone.png", PHONE],
       ["read-only-narrow.png", NARROW],
     ] as const) {
-      await resize(page, size);
-      await page.reload();
+      await reloadReadOnly(page, "Visual project", size);
       await appStarted(page);
       await expect(readOnlyNote(page)).toHaveText(NOTE_TEXT);
       await canvasReady(page);

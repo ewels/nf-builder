@@ -51,6 +51,7 @@ import {
   appStarted,
   createProjectInUi,
   readFile,
+  reopenAfterReload,
   saveState,
 } from "./projects.ts";
 import {
@@ -703,6 +704,7 @@ test(
       ] as const) {
         await page.setViewportSize(size);
         await page.reload();
+        await reopenAfterReload(page);
         await appStarted(page);
         await expect(readOnlyNote(page)).toHaveText(NOTE_TEXT);
         await canvasReady(page);

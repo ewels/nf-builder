@@ -14,7 +14,7 @@ import {
   storedFiles,
   typeComment,
 } from "./history.ts";
-import { readFile } from "./projects.ts";
+import { readFile, reopenAfterReload } from "./projects.ts";
 
 const entry = { path: "main.nf", workflow: null };
 const button = (page: Page, name: "Undo" | "Redo") =>
@@ -223,6 +223,7 @@ test("F-209 IO-01: an undo survives a reload; the history doesn't", async ({
   await undoCountIs(page, 0);
   expect(await storedFiles(page)).toEqual(startStored);
   await page.reload();
+  await reopenAfterReload(page);
   await canvasReady(page);
   await expect
     .poll(() => readFile(page, "main.nf"), { timeout: 15_000 })

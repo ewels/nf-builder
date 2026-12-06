@@ -21,6 +21,7 @@ import {
   SIDECAR,
   waitSaved,
 } from "./layout.ts";
+import { reopenAfterReload } from "./projects.ts";
 import { E2E_BASE_PATH } from "./urls.ts";
 
 const ALL_KEYS = [KEY.reads, KEY.more, KEY.fromPath, KEY.view, KEY.count];
@@ -80,6 +81,7 @@ test("F-207 step 2 IO-02 IO-01: a moved node is at the same position after reloa
     .poll(async () => (await readSidecar(page))?.nodes[KEY.reads])
     .toEqual(moved);
   await page.reload();
+  await reopenAfterReload(page);
   await canvasReady(page);
   expect(await nodePosition(page, KEY.reads)).toEqual(moved);
 });
@@ -151,6 +153,7 @@ test("F-207 step 3 ADR-0008 AR-11: renaming a process through the app keeps its 
     before[KEY.count],
   );
   await page.reload();
+  await reopenAfterReload(page);
   await canvasReady(page);
   await check();
 });

@@ -42,7 +42,7 @@ export type ProjectDialog =
 
 interface ProjectUiState {
   readonly dialog: ProjectDialog | null;
-  /** True once `start` has loaded the stored projects and tried to reopen the last one; before it the shell shows no welcome (F-319). */
+  /** True once `start` has loaded the stored projects (it opens none); before it the shell shows no welcome (F-319). */
   readonly started: boolean;
   /** The route the New project dialog was last on, for the header and the switcher to open it on again (F-319, UX-01). */
   readonly newRoute: NewProjectRoute;
@@ -258,9 +258,6 @@ export function createProjectStore(
             set({ status: initial });
           }
           void checkUsage();
-          const first = initial.projects[0];
-          if (first && !initial.current && !initial.opening)
-            await openAndShow(first.id).catch(() => undefined); // the status carries `openError`
         } catch (error) {
           set({
             status: {

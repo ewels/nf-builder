@@ -5,7 +5,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady } from "./canvas.ts";
 import { readProject } from "./engine.ts";
-import { appStarted, saveState } from "./projects.ts";
+import { appStarted, reopenAfterReload, saveState } from "./projects.ts";
 
 export const PHONE = { width: 390, height: 844 };
 export const NARROW = { width: 1000, height: 768 };
@@ -24,7 +24,7 @@ export const resize = (
   size: { width: number; height: number },
 ): Promise<void> => page.setViewportSize(size);
 
-/** Stores a project from the f205-canvas fixture through the engine hook and reloads, so the app reopens it. */
+/** Stores a project from the f205-canvas fixture through the engine hook and reloads, so the welcome lists it, and opens it from there. */
 export async function storeCanvasProject(
   page: Page,
   name: string,
@@ -52,6 +52,18 @@ export async function storeCanvasProject(
     { files, version, name },
   );
   await page.reload();
+  await reopenAfterReload(page, name);
+}
+
+/** A fresh load at `size`, where the welcome lists the stored projects with Open only, and the project `name` opened from it (ADR 0112). */
+export async function reloadReadOnly(
+  page: Page,
+  name: string,
+  size: { width: number; height: number },
+): Promise<void> {
+  await page.setViewportSize(size);
+  await page.reload();
+  await reopenAfterReload(page, name);
 }
 
 /** At 1440 px: creates a stored project from the f205-canvas fixture, waits until it is saved with its canvas drawn. */

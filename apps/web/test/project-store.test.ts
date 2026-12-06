@@ -133,7 +133,7 @@ function fixture(
 }
 
 describe("F-202 F-205 project store and canvas", () => {
-  it("F-202 F-205 UX-20: every successful openProject (auto-reopen, create, open) shows the summary on the canvas", async () => {
+  it("F-202 F-205 UX-20: every successful openProject (create, open) shows the summary on the canvas", async () => {
     const f = fixture(ready({ projects: [meta("recent")] }));
     await f.store.getState().start();
     await f.store.getState().create({
@@ -145,11 +145,7 @@ describe("F-202 F-205 project store and canvas", () => {
     });
     await f.store.getState().open("recent");
     await settle();
-    expect(f.shown).toEqual([
-      { revision: 7 },
-      { revision: 7 },
-      { revision: 7 },
-    ]);
+    expect(f.shown).toEqual([{ revision: 7 }, { revision: 7 }]);
   });
 
   it("F-403 UX-60: create sends the import choice without a template, then opens the new project", async () => {
@@ -258,15 +254,10 @@ describe("F-203 status ordering", () => {
 });
 
 describe("F-202 project store", () => {
-  it("F-202 QA-03 ADR-0029: start requests the palette before reopening the most recently opened project", async () => {
+  it("F-202 QA-03 ADR-0029: start requests the palette before watching the workspace, and opens no project (ADR 0112)", async () => {
     const f = fixture(ready({ projects: [meta("recent"), meta("older")] }));
     await f.store.getState().start();
-    expect(f.calls).toEqual([
-      "palette:26.10",
-      "templates:26.10",
-      "watch",
-      "openProject:recent",
-    ]);
+    expect(f.calls).toEqual(["palette:26.10", "templates:26.10", "watch"]);
   });
 
   it("F-202 QA-03 ADR-0029: start does not wait for the palette before watching", async () => {
@@ -301,7 +292,8 @@ describe("F-202 project store", () => {
       canvas: { show: async () => undefined, projectGone: () => undefined },
     });
     await failing.getState().start();
-    expect(f.workspace.openProject).toHaveBeenCalledWith("a");
+    expect(f.workspace.watch).toHaveBeenCalledTimes(1);
+    expect(failing.getState().started).toBe(true);
     expect(failing.getState().status.storage).toBe("ready");
   });
 
@@ -354,14 +346,16 @@ describe("F-202 project store", () => {
     expect(f.store.getState().dialog).toBeNull();
   });
 
-  it("F-319 UX-60: started turns true only after the first open was tried, so the welcome screen doesn't flash on reload", async () => {
+  it("F-319 UX-60: started turns true once start has loaded the stored projects, and no project is opened (ADR 0112)", async () => {
     const f = fixture(ready({ projects: [meta("p")] }));
     expect(f.store.getState().started).toBe(false);
     const starting = f.store.getState().start();
     expect(f.store.getState().started).toBe(false);
     await starting;
-    expect(f.calls).toContain("openProject:p");
+    expect(f.calls).not.toContain("openProject:p");
     expect(f.store.getState().started).toBe(true);
+    expect(f.store.getState().status.current).toBeNull();
+    expect(f.shown).toEqual([]);
     const none = fixture(ready());
     await none.store.getState().start();
     expect(none.store.getState().started).toBe(true);
