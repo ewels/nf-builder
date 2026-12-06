@@ -21,6 +21,8 @@ UX-04, UX-60 and IO-01 are amended. There is no stored-format change, no new dep
 
 - End-to-end tests that relied on a reload reopening the latest project now open it from the welcome page after the reload. Their assertions are unchanged.
 - Read-only tests open their project from the welcome page at the narrow size, so opening read-only still writes no sidecar (F-207).
+- The `welcome-projects` baselines changed: no project is reopened and closed before the shot, so its row keeps the seeded "3 hours ago" rather than ADR 0108's "Opened just now".
+- While start-up settles, the welcome layout shows instead of the builder shell, which ADR 0108 point 8 kept only so a reopened project would not flash the welcome.
 - `openedAt` still orders the welcome page's list and the switcher.
 
 ## Alternatives
