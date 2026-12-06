@@ -22,6 +22,7 @@ import {
   MiniMap,
   type OnConnectStart,
   type OnNodesChange,
+  Panel,
   ReactFlow,
   ReactFlowProvider,
   SelectionMode,
@@ -1096,6 +1097,11 @@ function CanvasInner({
                 </ControlButton>
               </Tooltip>
             </Controls>
+            {mode === "split" ? (
+              <Panel position="bottom-left" className="canvas-split-hint">
+                Selecting a node highlights its lines
+              </Panel>
+            ) : null}
             {readOnly ? null : (
               <MiniMap
                 pannable

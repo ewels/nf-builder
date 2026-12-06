@@ -1,7 +1,7 @@
 // The Problems, CodeViews and ReadOnly artboards (F-717, ADR 0103, ADR 0111): the problems panel's rows, filters and
 // groups, the code view's status line and Split hint, and the read-only header, note and layout.
 import { expect, type Page, test } from "@playwright/test";
-import { canvasReady, node, openProject } from "./canvas.ts";
+import { canvasReady, node, openProject, selectNode } from "./canvas.ts";
 import {
   appendToLine,
   codeStatus,
@@ -295,4 +295,83 @@ test("F-717 step 2 UX-27: the code view has a status line and no file-name strip
   await expect(codeStatus(page).locator(".code-status-language")).toHaveText(
     "Markdown",
   );
+});
+
+test("F-717 step 2 UX-27: the Split canvas shows the hint, and selecting a node highlights its lines", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await openCodeFixture(page);
+  await canvasReady(page);
+  const hint = page.getByText("Selecting a node highlights its lines");
+  await expect(hint).toHaveCount(0);
+  await radio(page, "Split").click();
+  await expect(editor(page)).toBeVisible();
+  await expect(hint).toBeVisible();
+  // it clears the toolbar and the attribution
+  const box = async (selector: string) =>
+    page.locator(selector).first().boundingBox();
+  const hintBox = await hint.boundingBox();
+  const controls = await box(".react-flow__controls");
+  const minimap = await box(".react-flow__minimap");
+  const attribution = await box(".react-flow__attribution");
+  const overlaps = (
+    a: { x: number; y: number; width: number; height: number } | null,
+    b: { x: number; y: number; width: number; height: number } | null,
+  ) =>
+    a !== null &&
+    b !== null &&
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height;
+  expect(overlaps(hintBox, controls)).toBe(false);
+  expect(overlaps(hintBox, minimap)).toBe(false);
+  expect(overlaps(hintBox, attribution)).toBe(false);
+
+  const host = page.locator(".code-editor-host");
+  const rangeOf = (id: string) =>
+    page.evaluate(async (id) => {
+      const hook = (
+        window as unknown as {
+          nfBuilderEngine: {
+            project(
+              path: string,
+              workflow: string | null,
+            ): Promise<{
+              projection: {
+                nodes: {
+                  id: string;
+                  range: { line: number; endLine: number };
+                }[];
+              };
+            }>;
+          };
+        }
+      ).nfBuilderEngine;
+      const { projection } = await hook.project("main.nf", null);
+      const found = projection.nodes.find((n) => n.id === id);
+      return found === undefined
+        ? null
+        : `${found.range.line}-${found.range.endLine}`;
+    }, id);
+  await expect(host).toHaveAttribute("data-node-lines", "");
+  await selectNode(page, "main.nf#/greeted");
+  const greeted = await rangeOf("main.nf#/greeted");
+  expect(greeted).not.toBeNull();
+  await expect(host).toHaveAttribute("data-node-lines", greeted ?? "");
+  await expect(page.locator(".code-node-lines").first()).toBeVisible();
+  await selectNode(page, "main.nf#/names");
+  const names = await rangeOf("main.nf#/names");
+  expect(names).not.toBe(greeted);
+  await expect(host).toHaveAttribute("data-node-lines", names ?? "");
+  // the focus stays on the canvas
+  await expect(page.locator(".monaco-editor textarea")).not.toBeFocused();
+  await page.locator(".react-flow__pane").click({ position: { x: 5, y: 5 } });
+  await expect(host).toHaveAttribute("data-node-lines", "");
+  await expect(page.locator(".code-node-lines")).toHaveCount(0);
+
+  // the hint is for Split only
+  await radio(page, "Graph").click();
+  await expect(hint).toHaveCount(0);
 });

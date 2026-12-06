@@ -1,3 +1,4 @@
+import { nodeSourceRanges } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { useEffect, useRef, useState } from "react";
 import { canvasStore } from "../canvas/canvas-store";
@@ -169,6 +170,41 @@ export default function CodeEditor({
         editor.setSelection(range);
         editor.revealRangeInCenterIfOutsideViewport(range);
       };
+      // F-717 (UX-27): the selected nodes' lines, marked whole; the first is brought into view when it is off screen, and
+      // the focus never moves
+      const marks = editor.createDecorationsCollection();
+      const markNodes = (reveal: boolean) => {
+        const { content, selection } = canvasStore.getState();
+        const ranges =
+          content.status === "ready"
+            ? nodeSourceRanges(content.projection, path, selection)
+            : [];
+        const lines = ranges.map((r) =>
+          monaco.Range.fromPositions(
+            model.getPositionAt(r.start),
+            model.getPositionAt(r.end),
+          ),
+        );
+        // the marked lines as `first-last` pairs, for the end-to-end tests
+        if (host.current !== null)
+          host.current.dataset.nodeLines = lines
+            .map((r) => `${r.startLineNumber}-${r.endLineNumber}`)
+            .join(";");
+        marks.set(
+          lines.map((range) => ({
+            range,
+            options: {
+              isWholeLine: true,
+              className: "code-node-lines",
+              linesDecorationsClassName: "code-node-gutter",
+            },
+          })),
+        );
+        const first = lines[0];
+        if (reveal && first !== undefined)
+          editor.revealRangeInCenterIfOutsideViewport(first);
+      };
+      markNodes(false);
       const onSelection = editor.onDidChangeCursorSelection(publishSelection);
       showReveal();
       cleanup.push(
@@ -176,7 +212,13 @@ export default function CodeEditor({
         () => onCursorMove.dispose(),
         canvasStore.subscribe((state, before) => {
           if (state.reveal !== before.reveal) showReveal();
+          if (
+            state.selection !== before.selection ||
+            state.content !== before.content
+          )
+            markNodes(state.selection !== before.selection);
         }),
+        () => marks.clear(),
       );
       cleanup.push(() => editor.dispose());
       if (!readOnly) {

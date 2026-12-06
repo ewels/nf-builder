@@ -61,3 +61,12 @@
   border-radius: var(--radius-2);
   overflow: hidden;
 }
+
+/* the selected nodes' lines in the editor (F-717, UX-27) */
+.monaco-editor .code-node-lines {
+  background: var(--selection-subtle);
+}
+
+.monaco-editor .code-node-gutter {
+  background: var(--selection-subtle);
+}
