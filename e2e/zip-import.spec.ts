@@ -78,10 +78,10 @@ test("F-403 step 1 IO-11 IO-12 QA-30: a GitHub archive zip of rnaseq-nf imports 
   await expect(switcher(page)).toBeEnabled();
   const dialog = await chooseZip(page, zip);
   const summary = dialog.locator(".import-summary");
-  await expect(summary).toContainText("23 files, 71 kB");
+  await expect(summary).toContainText("23 files");
+  await expect(summary).toContainText("71 kB");
   await expect(summary).toContainText(`Removed the top-level folder ${top}/.`);
   await expect(dialog.getByLabel("Name")).toHaveValue(top);
-  await summary.getByText("Skipped files (12)").click();
   await expect(summary).toContainText("Matched the ignore list: 12 files");
   // the PNG is imported with the rest (F-407, ADR 0089)
   await expect(summary).not.toContainText("Binary files");
@@ -121,9 +121,8 @@ test("F-403 IO-12: removing /data/ from the ignore list before confirming update
   const lines = (await list.inputValue()).split("\n");
   expect(lines).toContain("/data/");
   await list.fill(lines.filter((line) => line !== "/data/").join("\n"));
-  await expect(dialog.locator(".import-summary")).toContainText(
-    "35 files, 6.2 MB",
-  );
+  await expect(dialog.locator(".import-badges")).toContainText("35 files");
+  await expect(dialog.locator(".import-badges")).toContainText("6.2 MB");
   await dialog.getByRole("button", { name: "Create" }).click();
   await dialog.waitFor({ state: "hidden" });
   await closeImportReport(page);
@@ -210,7 +209,7 @@ test(
     await expect(switcher(page)).toBeEnabled();
     const dialog = await chooseZip(page, zip);
     await expect(
-      dialog.getByRole("heading", { name: "Import summary" }),
+      dialog.getByRole("heading", { name: "Review", exact: true }),
     ).toBeVisible();
     await expect(dialog.locator(".import-summary")).toContainText(
       "Removed the top-level folder hello-world-main/.",

@@ -3,7 +3,9 @@ import { SMOKE_TAG } from "./browsers.ts";
 import { canvasReady } from "./canvas.ts";
 import { watchForCspViolations } from "./csp.ts";
 import {
+  confirmDelete,
   createProjectInUi,
+  deleteDialog,
   editReadme,
   readFile,
   readStoredDatabase,
@@ -167,15 +169,21 @@ test("F-202 UX-01: Cancel keeps a project; Delete removes it and it stays gone a
   await createProjectInUi(page, "Doomed");
   await switcher(page).click();
   await page.getByRole("button", { name: "Delete project…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Delete project" });
-  await expect(dialog).toContainText("Delete “Doomed”?");
-  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  const dialog = deleteDialog(page);
+  await expect(dialog).toContainText("Delete Doomed?");
+  // the name field has the focus; Delete project stays disabled until the exact name is typed (F-712)
+  await expect(
+    dialog.getByLabel("Type the project name to confirm"),
+  ).toBeFocused();
+  await expect(
+    dialog.getByRole("button", { name: "Delete project" }),
+  ).toBeDisabled();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
   await expect(switcher(page)).toHaveText(/Doomed/);
   await switcher(page).click();
   await page.getByRole("button", { name: "Delete project…" }).click();
-  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  await confirmDelete(dialog, "Doomed");
   await expect(dialog).toBeHidden();
   await expect(switcher(page)).toHaveText(/No project/);
   await page.reload();

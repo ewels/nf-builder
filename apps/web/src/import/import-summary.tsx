@@ -8,6 +8,7 @@ import {
   type SkipReason,
 } from "@nf-builder/sources";
 import { type JSX, useId } from "react";
+import { FormRow } from "../ui/form-row";
 
 /** Plain words for why files are left out (F-319, UX-61). */
 export const SKIP_LABELS: Record<SkipReason, string> = {
@@ -41,6 +42,32 @@ const breachText = (b: LimitBreach): string =>
   b.limit === "files"
     ? `${formatCount(b.actual)} files is over the limit of ${formatCount(b.max)}. Add patterns to the ignore list, such as docs/ or tests/.`
     : `${formatBytes(b.actual)} is over the limit of ${formatBytes(b.max)}. Add patterns to the ignore list, such as data/.`;
+
+/** The skipped files, grouped by reason; every group is open (F-712, UX-61). Paths are mono and comma separated. */
+export function SkippedGroups(props: {
+  readonly groups: ImportSummary["skipped"];
+}): JSX.Element | null {
+  if (props.groups.length === 0) return null;
+  return (
+    <div className="import-skipped">
+      {props.groups.map((group) => (
+        <div key={group.reason} className="import-skipped-group">
+          <div className="import-skipped-label">
+            {SKIP_LABELS[group.reason]}: {plural(group.count, "file", "files")},{" "}
+            {formatBytes(group.bytes)}
+          </div>
+          <p className="hint">{SKIP_HELP[group.reason]}</p>
+          <p className="mono import-skipped-paths">
+            {group.paths.join(", ")}
+            {group.count > group.paths.length
+              ? `${group.paths.length > 0 ? " " : ""}and ${formatCount(group.count - group.paths.length)} more`
+              : null}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /** The skipped files, grouped by reason, as a closed `<details>`. */
 export function SkippedList(props: {
@@ -88,14 +115,21 @@ export function ImportSummaryView(props: {
 }): JSX.Element {
   const ids = useId();
   const { summary } = props;
-  const helpId = `${ids}-help`;
   const problemsId = `${ids}-problems`;
+  const skipped = summary.skipped.reduce((n, g) => n + g.count, 0);
   return (
-    <section className="import-summary" aria-labelledby={`${ids}-summary`}>
-      <h3 id={`${ids}-summary`}>Import summary</h3>
-      <p>
-        {plural(summary.files, "file", "files")}, {formatBytes(summary.bytes)}
-      </p>
+    <section className="import-summary" aria-label="What would be imported">
+      <div className="import-badges">
+        <span className="badge badge-success">
+          {plural(summary.files, "file", "files")}
+        </span>
+        {skipped > 0 ? (
+          <span className="badge badge-warning">
+            {formatCount(skipped)} skipped
+          </span>
+        ) : null}
+        <span className="muted">{formatBytes(summary.bytes)}</span>
+      </div>
       {summary.stripped !== null ? (
         <p className="muted">
           Removed the top-level folder {summary.stripped}/.
@@ -109,27 +143,29 @@ export function ImportSummaryView(props: {
           {breachText(b)}
         </p>
       ))}
-      <SkippedList groups={summary.skipped} />
-      <label className="dialog-field" htmlFor={`${ids}-ignore`}>
-        Ignore list
-      </label>
-      <textarea
-        id={`${ids}-ignore`}
-        className="import-ignore"
-        rows={6}
-        spellCheck={false}
-        value={props.ignore}
-        aria-describedby={
-          summary.ignoreProblems.length > 0 ? `${problemsId} ${helpId}` : helpId
-        }
-        aria-invalid={summary.ignoreProblems.length > 0}
-        onChange={(event) => props.onIgnoreChange(event.target.value)}
-      />
-      <p className="muted" id={helpId}>
-        One pattern per line, as in .gitignore. A trailing / matches a folder
-        and a leading / anchors to the top. Text files over 1 MB and binary
-        files over 10 MB are always skipped.
-      </p>
+      <SkippedGroups groups={summary.skipped} />
+      <FormRow
+        stacked
+        label="Ignore list"
+        help="One pattern per line, as in .gitignore. A trailing / matches a folder and a leading / anchors to the top. Text files over 1 MB and binary files over 10 MB are always skipped."
+      >
+        {(c) => (
+          <textarea
+            id={c.id}
+            className="import-ignore"
+            rows={6}
+            spellCheck={false}
+            value={props.ignore}
+            aria-describedby={
+              summary.ignoreProblems.length > 0
+                ? `${problemsId} ${c.describedBy ?? ""}`.trim()
+                : c.describedBy
+            }
+            aria-invalid={summary.ignoreProblems.length > 0}
+            onChange={(event) => props.onIgnoreChange(event.target.value)}
+          />
+        )}
+      </FormRow>
       {summary.ignoreProblems.length > 0 ? (
         <ul className="dialog-error" id={problemsId}>
           {summary.ignoreProblems.map((problem) => (

@@ -104,7 +104,7 @@ export async function chooseZip(
   if (await ready.isVisible()) {
     await dialog.getByRole("button", { name: "Review" }).click();
     await dialog
-      .getByRole("heading", { name: "Import summary" })
+      .getByRole("heading", { name: "Review", exact: true })
       .or(dialog.getByRole("alert"))
       .waitFor({ timeout: 30_000 });
   }

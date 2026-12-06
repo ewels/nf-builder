@@ -92,13 +92,10 @@ export function ProjectControls(): JSX.Element {
           useZipImport={useZipImport}
           useGithubImport={useGithubImport}
           onImportGithub={importGithub}
-          projects={status.projects}
-          currentId={current?.id ?? null}
           initialRoute={dialog.route}
           onRouteChange={setNewRoute}
           onCreate={create}
           onRestore={restoreBackup}
-          onOpen={open}
           onClose={closeDialog}
         />
       ) : null}
@@ -141,6 +138,7 @@ export function ProjectControls(): JSX.Element {
       ) : null}
       {!readOnly && dialog?.kind === "add-metro" && current ? (
         <AddMetroDialog
+          projectName={current.name}
           preview={previewMetro}
           onAdd={addMetroMap}
           onClose={closeDialog}

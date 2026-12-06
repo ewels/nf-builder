@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { DialogFooter, DialogHead, focusInitial } from "../ui/dialog-frame";
+import { FormRow } from "../ui/form-row";
 import {
   normaliseProjectName,
   PROJECT_NAME_MAX,
@@ -128,8 +129,9 @@ export function DeleteProjectDialog({
 }): JSX.Element {
   const modal = useModal(onClose);
   const titleId = useId();
-  const cancel = useRef<HTMLButtonElement>(null);
-  useEffect(() => cancel.current?.focus(), []);
+  const [typed, setTyped] = useState("");
+  // the typed name, trimmed, must be the project's name exactly, case included (F-712, UX-01)
+  const matches = typed.trim() === project.name;
 
   return (
     <dialog
@@ -138,40 +140,58 @@ export function DeleteProjectDialog({
       aria-labelledby={titleId}
       onClose={onClose}
     >
-      <DialogHead
-        titleId={titleId}
-        title="Delete project"
-        onClose={() => modal.ref.current?.close()}
-      />
-      <div className="dialog-body">
-        <p>
-          Delete “{project.name}”? Its files are removed from this browser and
-          can't be recovered.
-        </p>
-        {modal.error ? (
-          <p className="dialog-error" role="alert">
-            {modal.error}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (matches) void modal.run(onConfirm);
+        }}
+      >
+        <DialogHead
+          titleId={titleId}
+          title={`Delete ${project.name}?`}
+          onClose={() => modal.ref.current?.close()}
+        />
+        <div className="dialog-body">
+          <p>
+            This removes the project and its files from this browser. Export it
+            first if you want to keep a copy.
           </p>
-        ) : null}
-      </div>
-      <DialogFooter>
-        <button
-          className="btn btn-secondary"
-          type="button"
-          ref={cancel}
-          onClick={() => modal.ref.current?.close()}
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          className="btn btn-danger"
-          disabled={modal.busy}
-          onClick={() => modal.run(onConfirm)}
-        >
-          Delete
-        </button>
-      </DialogFooter>
+          <FormRow stacked label="Type the project name to confirm">
+            {(c) => (
+              <input
+                id={c.id}
+                type="text"
+                value={typed}
+                autoComplete="off"
+                spellCheck={false}
+                data-autofocus
+                onChange={(event) => setTyped(event.target.value)}
+              />
+            )}
+          </FormRow>
+          {modal.error ? (
+            <p className="dialog-error" role="alert">
+              {modal.error}
+            </p>
+          ) : null}
+        </div>
+        <DialogFooter>
+          <button
+            className="btn btn-secondary"
+            type="button"
+            onClick={() => modal.ref.current?.close()}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="btn btn-danger"
+            disabled={modal.busy || !matches}
+          >
+            Delete project
+          </button>
+        </DialogFooter>
+      </form>
     </dialog>
   );
 }

@@ -82,8 +82,9 @@ test.describe("F-401", () => {
     await expect(dialog.getByLabel("Name")).toHaveValue("fetchngs");
     const summary = dialog.locator(".import-summary");
     // the 4 PNGs are planned and downloaded like the rest (F-407, ADR 0089)
-    await expect(summary).toContainText("159 files, 2.6 MB");
-    await expect(summary.getByText(/^Skipped files/)).toHaveCount(0);
+    await expect(summary).toContainText("159 files");
+    await expect(summary).toContainText("2.6 MB");
+    await expect(summary.locator(".badge-warning")).toHaveCount(0);
     await startImport(dialog);
     await dialog.waitFor({ state: "hidden" });
     await expect(reportDialog(page)).toBeVisible();

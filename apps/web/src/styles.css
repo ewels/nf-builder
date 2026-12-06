@@ -592,19 +592,6 @@ html.is-resizing body * {
   color: var(--text-muted);
 }
 
-.new-project-dialog {
-  max-height: 90vh;
-}
-
-.dialog-projects {
-  margin-top: var(--space-3);
-}
-
-.dialog-projects h3 {
-  margin: 0 0 var(--space-1);
-  font-size: 13px;
-}
-
 .dialog-warning-list {
   margin: 0;
   padding: 0;

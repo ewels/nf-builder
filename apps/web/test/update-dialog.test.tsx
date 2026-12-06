@@ -20,9 +20,6 @@ vi.mock("../src/engine/engine-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/engine/engine-client")>()),
   getEngine: () => ({ moduleSpecUpdatePreview }),
 }));
-vi.mock("../src/code/text-diff", () => ({
-  default: () => <div data-testid="fake-diff" />,
-}));
 
 import { canvasStore } from "../src/canvas/canvas-store";
 import UpdateDialog, { UP_TO_DATE } from "../src/module-spec/update-dialog";
@@ -78,10 +75,10 @@ describe("F-604 update dialog", () => {
     expect(document.body.textContent).toContain(UP_TO_DATE);
     expect(UP_TO_DATE).toBe("meta.yml already matches main.nf.");
     expect(confirm()?.disabled).toBe(true);
-    expect(document.querySelector("[data-testid=fake-diff]")).toBeNull();
+    expect(document.querySelector(".unified-diff")).toBeNull();
   });
 
-  it("F-604 FI-21: a changed preview shows the diff and enables Confirm", async () => {
+  it("F-712 step 4 F-604 FI-21: a changed preview shows a unified diff with the meta.yml path above it and enables Confirm", async () => {
     canvasStore.setState({ summary: { revision: 1 } as never });
     previews.push(async () => ({
       ...unchanged,
@@ -89,7 +86,13 @@ describe("F-604 update dialog", () => {
       after: "a: 2\n",
     }));
     await show();
-    expect(document.querySelector("[data-testid=fake-diff]")).not.toBeNull();
+    expect(document.querySelector(".unified-diff")).not.toBeNull();
+    // the meta.yml path sits above the unified diff (F-712)
+    expect(
+      document.querySelector("[data-testid=spec-diff] .unified-diff-path")
+        ?.textContent,
+    ).toBe("m/meta.yml");
+    expect(document.querySelector(".diff-add .text")?.textContent).toBe("a: 2");
     expect(confirm()?.disabled).toBe(false);
   });
 
@@ -98,6 +101,6 @@ describe("F-604 update dialog", () => {
     previews.push(async () => ({ ...unchanged, revision: 1, changed: true }));
     await show();
     expect(confirm()?.disabled).toBe(true);
-    expect(document.querySelector("[data-testid=fake-diff]")).toBeNull();
+    expect(document.querySelector(".unified-diff")).toBeNull();
   });
 });

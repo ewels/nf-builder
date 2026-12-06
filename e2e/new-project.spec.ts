@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openFromPanel } from "./backup.ts";
 import { VISUAL_TAG } from "./browsers.ts";
 import { canvasReady, expectBaseline, layoutSettled, node } from "./canvas.ts";
 import { watchForCspViolations } from "./csp.ts";
@@ -142,31 +143,21 @@ test("F-203 UX-60 UX-70 QA-11: the dialog works by keyboard alone; Escape cancel
   await expect(switcher(page)).toHaveText(/By keyboard/);
 });
 
-test("F-203 UX-60 ADR-0002: the dialog lists stored projects and opens one", async ({
+test("F-203 F-712 step 2 UX-60 ADR-0002: the dialog has no project list; the switcher opens a stored project", async ({
   page,
 }) => {
   await page.goto("./");
   await expect(switcher(page)).toBeEnabled();
-  let dialog = await openNewProjectDialog(page);
-  await expect(
-    dialog.getByText("No projects in this browser yet."),
-  ).toBeVisible();
-  await dialog.getByRole("button", { name: "Cancel" }).click();
   await createProjectInUi(page, "Listed one");
   await createProjectInUi(page, "Listed two");
-  dialog = await openNewProjectDialog(page);
-  await expect(
-    dialog.getByText("Projects are stored in this browser only."),
-  ).toBeVisible();
-  const list = dialog.getByRole("region", {
-    name: "Projects in this browser",
-  });
-  await expect(list.getByRole("button", { name: "Listed one" })).toBeVisible();
-  await expect(
-    list.getByRole("button", { name: "Listed two" }),
-  ).toHaveAttribute("aria-current", "true");
-  await list.getByRole("button", { name: "Listed one" }).click();
-  await expect(dialog).toBeHidden();
+  const dialog = await openNewProjectDialog(page);
+  await expect(dialog.getByText("Stored in this browser only")).toBeVisible();
+  await expect(dialog.getByText("Projects in this browser")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Listed one" })).toHaveCount(
+    0,
+  );
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await openFromPanel(page, "Listed one");
   await expect(switcher(page)).toHaveText(/Listed one/);
 });
 

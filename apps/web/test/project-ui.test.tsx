@@ -92,7 +92,7 @@ describe("F-202 project UI", () => {
     expect(empty).not.toMatch(/disabled=""[^>]*>New project…/);
   });
 
-  it("F-202 ADR-0002: the Rename dialog is name-only; the Delete dialog names the project and says it can't be recovered", () => {
+  it("F-202 ADR-0002: the Rename dialog is name-only; the Delete dialog names the project and says what is removed", () => {
     const html = renderToStaticMarkup(
       <ProjectNameDialog
         initialName="Alpha"
@@ -109,8 +109,10 @@ describe("F-202 project UI", () => {
         onClose={noop}
       />,
     );
-    expect(del).toContain("Delete “Alpha”?");
-    expect(del).toContain("can&#x27;t be recovered");
+    expect(del).toContain("Delete Alpha?");
+    expect(del).toContain(
+      "This removes the project and its files from this browser. Export it first if you want to keep a copy.",
+    );
   });
 
   it('F-202 QA-03: the canvas area shows "Opening X: Parsing 3 of 17 files" with a progress bar', () => {

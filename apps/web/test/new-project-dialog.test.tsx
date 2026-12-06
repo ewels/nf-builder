@@ -143,12 +143,9 @@ const dialog = (
       onImportGithub={none}
       languageVersions={["26.10", "26.04"]}
       useTemplates={view({ status: "ready", list })}
-      projects={[]}
-      currentId={null}
       initialRoute="blank"
       onCreate={none}
       onRestore={none}
-      onOpen={none}
       onClose={() => undefined}
       {...over}
     />,
@@ -160,7 +157,9 @@ describe("F-607 Generate metro map", () => {
     expect(html).toMatch(
       /<input[^>]*type="checkbox"[^>]*checked=""[^>]*>[\s\S]*?Generate metro map/,
     );
-    expect(html).toContain("assets/metro_map.mmd");
+    expect(html).toContain(
+      "Adds assets/metro_map.mmd, drawn from the entry workflow, and keeps it in step.",
+    );
     expect(html).toContain('href="https://github.com/seqeralabs/nf-metro"');
     expect(dialog({ initialRoute: "import" })).not.toContain(
       "Generate metro map",
@@ -182,15 +181,15 @@ describe("F-607 Generate metro map", () => {
 });
 
 describe("F-319 Publish docs", () => {
-  it("F-319 UX-60: Publish docs has its description, a link to nf-docs and says it takes effect later; the Import route hides it", () => {
+  it("F-319 UX-60: Publish docs has its description and a link to nf-docs, no longer says it takes effect later (F-606 passed); the Import route hides it", () => {
     const html = dialog();
     expect(html).toContain(
       "Adds docs/usage.md, docs/output.md and a GitHub Actions workflow that builds documentation with nf-docs and publishes it to GitHub Pages.",
     );
     expect(html).toMatch(/<a[^>]*href="https:\/\/github.com\/ewels\/nf-docs"/);
-    expect(html).toContain("Takes effect in a later version");
+    expect(html).not.toContain("Takes effect in a later version");
     expect(dialog({ initialRoute: "import" })).not.toContain(
-      "Takes effect in a later version",
+      "Publish docs to GitHub Pages",
     );
   });
 });
@@ -210,7 +209,92 @@ describe("F-203 new project dialog", () => {
     expect(html).toContain("From a template");
     expect(html).not.toContain("Hello world");
     expect(html).toContain("Cancel");
-    expect(html).toContain("Create");
+    expect(html).toContain("Create project");
+  });
+
+  it("F-712 step 2 UX-60: How to start is one radio group of Start blank, From a template, Import, Restore backup; the chosen route's content is in the body", () => {
+    const html = dialog({ initialRoute: "template" });
+    const routes = html.slice(
+      html.indexOf("How to start"),
+      html.indexOf('class="dialog-body"'),
+    );
+    const labels = [...routes.matchAll(/<span>([^<]+)<\/span>/g)].map(
+      (m) => m[1],
+    );
+    expect(labels).toEqual([
+      "Start blank",
+      "From a template",
+      "Import",
+      "Restore backup",
+    ]);
+    const radios = [...routes.matchAll(/<input[^>]*type="radio"[^>]*>/g)];
+    expect(radios).toHaveLength(4);
+    const names = new Set(radios.map((m) => /name="([^"]+)"/.exec(m[0])?.[1]));
+    expect(names.size).toBe(1);
+    expect(radios[1]?.[0]).toContain('checked=""');
+    const body = html.slice(html.indexOf('class="dialog-body"'));
+    expect(body).toContain("Hello world");
+    expect(dialog({ initialRoute: "restore" })).toContain("Backup file");
+    expect(dialog({ initialRoute: "blank" })).not.toContain("Hello world");
+  });
+
+  it('F-712 step 2 UX-60: template cards are radios named by the title and described by the description and "1 process · 5 files"', () => {
+    const html = dialog({ initialRoute: "template" });
+    const card = [
+      ...html.matchAll(/<label class="card card-pick">[\s\S]*?<\/label>/g),
+    ];
+    expect(card).toHaveLength(2);
+    const first = card[0]?.[0] ?? "";
+    const labelledBy = /aria-labelledby="([^"]+)"/.exec(first)?.[1];
+    expect(first).toMatch(new RegExp(`id="${labelledBy}"[^>]*>Hello world<`));
+    const described = /aria-describedby="([^"]+) ([^"]+)"/.exec(first);
+    expect(first).toMatch(
+      new RegExp(`id="${described?.[1]}"[^>]*>Says hello\\.<`),
+    );
+    expect(first).toMatch(
+      new RegExp(`id="${described?.[2]}"[^>]*>1 process · 5 files<`),
+    );
+    expect(card[1]?.[0]).toContain("2 processes · 11 files");
+    expect(first).toContain('checked=""');
+  });
+
+  it('F-712 step 2 UX-60: Name, Nextflow version and Options are form rows; Name has the hint "Used for the folder and the exported zip"', () => {
+    const html = dialog();
+    for (const label of ["Name", "Nextflow version", "Options"])
+      expect(html).toMatch(
+        new RegExp(`<div class="form-row">\\s*<label[^>]*>${label}<`),
+      );
+    expect(html).toContain("Used for the folder and the exported zip");
+    expect(html).toMatch(/<input[^>]*data-autofocus="true"/);
+  });
+
+  it('F-712 step 2 UX-60 ADR-0103: the primary reads Create project, the footer hint is "Stored in this browser only", and there is no project list', () => {
+    const html = dialog();
+    expect(html).toMatch(
+      /<button[^>]*type="submit"[^>]*>Create project<\/button>/,
+    );
+    expect(html).toMatch(
+      /<span class="dialog-hint">Stored in this browser only<\/span>/,
+    );
+    expect(html).not.toContain("Projects in this browser");
+    expect(html).not.toContain("project-list");
+  });
+
+  it("F-712 step 2 UX-60 IO-04: Restore backup restores a backup zip and refuses a project zip", () => {
+    const refused = dialog({ initialRoute: "restore" }, readyZip());
+    expect(refused).toContain(
+      "This zip isn&#x27;t an nf-builder backup. Use Import for a project zip.",
+    );
+    const none = dialog({ initialRoute: "restore" });
+    expect(none).toContain("Backup file");
+    expect(none).not.toContain("isn&#x27;t an nf-builder backup");
+    expect(none).toMatch(/<button[^>]*type="submit"[^>]*>Restore<\/button>/);
+    // a backup chosen on the Import route moves the dialog to Restore backup
+    const moved = dialog({ initialRoute: "import" }, backupZip());
+    expect(moved).toMatch(
+      /<input[^>]*type="radio"[^>]*checked=""[^>]*>\s*<span>Restore backup/,
+    );
+    expect(moved).toContain("Restore 2 projects");
   });
 
   it("F-203 LA-01: the version the dialog has selected is what reaches the templates hook", () => {
@@ -227,7 +311,7 @@ describe("F-203 new project dialog", () => {
 
   it("F-203 UX-60: From a template lists each template as a radio with its description, the first selected", () => {
     const html = dialog({ initialRoute: "template" });
-    const group = html.slice(html.indexOf("Template</legend>"));
+    const group = html.slice(html.indexOf("card-pick-grid"));
     const radios = [...group.matchAll(/<input[^>]*type="radio"[^>]*>/g)].map(
       (m) => m[0],
     );
@@ -251,18 +335,11 @@ describe("F-203 new project dialog", () => {
     );
   });
 
-  it("F-203 UX-60 ADR-0002: the dialog says projects are stored in this browser only and lists them, the open one current; with none it says so", () => {
-    const html = dialog({
-      projects: [meta("a", "Alpha"), meta("b", "Beta")],
-      currentId: "b",
-    });
-    expect(html).toContain(
-      "Projects are stored in this browser only. Clearing site data deletes them.",
-    );
-    expect(html).toMatch(/<button[^>]*>Alpha<\/button>/);
-    expect(html).toMatch(/aria-current="true"[^>]*>Beta</);
-    expect(html).not.toMatch(/aria-current="true"[^>]*>Alpha</);
-    expect(dialog()).toContain("No projects in this browser yet.");
+  it("F-203 F-712 step 2 UX-60 ADR-0002: the dialog has no project list and says projects are stored in this browser only in its footer hint", () => {
+    const html = dialog();
+    expect(html).toContain("Stored in this browser only");
+    expect(html).not.toContain("Projects in this browser");
+    expect(html).not.toContain("No projects in this browser yet.");
   });
 
   it("F-203 QA-10: every control is labelled; descriptions are linked with aria-describedby; the dialog is labelled by its heading", () => {
@@ -273,7 +350,7 @@ describe("F-203 new project dialog", () => {
       new RegExp(`<h2[^>]*id="${labelledBy}"[^>]*>New project</h2>`),
     );
     expect(html).toMatch(/<form/);
-    expect(html).toMatch(/<legend>How to start<\/legend>/);
+    expect(html).toMatch(/<legend class="caps">How to start<\/legend>/);
     for (const field of [
       "Name",
       "Nextflow version",
@@ -283,9 +360,11 @@ describe("F-203 new project dialog", () => {
     const described = [...html.matchAll(/aria-describedby="([^"]+)"/g)].map(
       (m) => m[1],
     );
-    // the two templates and the Publish docs and Generate metro map checkboxes (F-319, F-607)
-    expect(described).toHaveLength(4);
-    for (const id of described) expect(html).toMatch(new RegExp(`id="${id}"`));
+    // the Name hint, the two template cards and the Publish docs and Generate metro map checkboxes (F-319, F-607)
+    expect(described).toHaveLength(5);
+    for (const ids of described)
+      for (const id of (ids ?? "").split(" "))
+        expect(html).toMatch(new RegExp(`id="${id}"`));
     expect(html).not.toContain("tabindex");
   });
 
@@ -304,7 +383,7 @@ describe("F-203 new project dialog", () => {
     expect(failed).not.toContain("Loading templates");
     for (const html of [loading, failed]) {
       expect(html).toMatch(
-        /<button[^>]*type="submit"(?![^>]*disabled)[^>]*>Create<\/button>/,
+        /<button[^>]*type="submit"(?![^>]*disabled)[^>]*>Create project<\/button>/,
       );
     }
   });
@@ -346,17 +425,6 @@ describe("F-203 new project dialog", () => {
     expect(submitOutcome({ ...fromTemplate, name: " " }, failed)).toMatchObject(
       { error: expect.stringContaining("1 to 100") },
     );
-  });
-
-  it("F-203 QA-10: the Projects in this browser section is labelled by its heading", () => {
-    const html = dialog();
-    const labelledBy = /<section[^>]*aria-labelledby="([^"]+)"/.exec(html)?.[1];
-    expect(html).toMatch(
-      new RegExp(
-        `<h3[^>]*id="${labelledBy}"[^>]*>Projects in this browser</h3>`,
-      ),
-    );
-    expect(html).not.toContain('aria-label="Projects');
   });
 
   it("F-203 UX-60: newProjectRequest rejects a bad name and returns the route's template id and the Publish docs value", () => {
@@ -408,17 +476,36 @@ describe("F-203 new project dialog", () => {
     expect(blank).toContain("Import");
     expect(blank).not.toContain("Import from");
     const html = dialog({ initialRoute: "import" });
-    expect(html).toMatch(/<legend>Import from<\/legend>/);
     expect(html).toMatch(
-      /<input[^>]*type="radio"[^>]*checked=""[^>]*>[\s\S]*?Zip file<\/span>/,
+      /role="radiogroup" class="seg" aria-label="Import from"/,
+    );
+    expect(html).toMatch(
+      /<button[^>]*role="radio"[^>]*aria-checked="true"[^>]*>Zip file<\/button>/,
     );
     expect(html).toMatch(
       /<input[^>]*type="file"[^>]*accept="\.zip,application\/zip,application\/x-zip-compressed"/,
     );
     expect(html).toContain("Zip file to import");
-    // F-401 adds GitHub repository as the second source, not selected by default
-    expect(html).toContain("GitHub repository");
-    expect(html).not.toContain("<span>Repository</span>");
+    // F-401 adds GitHub as the other source, not selected by default
+    expect(html).toMatch(
+      /<button[^>]*role="radio"[^>]*aria-checked="false"[^>]*>GitHub<\/button>/,
+    );
+    expect(html).not.toContain("Repository");
+  });
+
+  it('F-712 step 3 UX-60 IO-10 IO-11: Import has a GitHub / Zip file segmented control and the placeholders "owner/name or URL" and "Default branch"', () => {
+    const html = dialog({ initialRoute: "import", initialSource: "github" });
+    expect(html).toMatch(
+      /<button[^>]*aria-checked="true"[^>]*>GitHub<\/button>/,
+    );
+    expect(html).toContain('placeholder="owner/name or URL"');
+    expect(html).toContain('placeholder="Default branch"');
+    expect(html).toContain('data-field="ref"');
+    expect(html).not.toContain("Leave empty");
+    // the name and version rows follow the source fields
+    expect(html.indexOf("Default branch")).toBeLessThan(
+      html.indexOf("Nextflow version"),
+    );
   });
 
   it("F-403 IO-12 UX-61 QA-10: a staged zip shows files and size, the removed folder, skipped groups and the labelled ignore list; a refusal is an alert", () => {
@@ -426,12 +513,19 @@ describe("F-203 new project dialog", () => {
       { initialRoute: "import", initialStep: "review" },
       readyZip(),
     );
-    expect(html).toContain("Import summary");
-    expect(html).toContain("22 files, 31 kB");
+    expect(html).not.toContain("Import summary");
+    expect(html).toMatch(/<span class="badge badge-success">22 files<\/span>/);
+    expect(html).toMatch(
+      /<span class="badge badge-warning">13 skipped<\/span>/,
+    );
+    expect(html).toContain("31 kB");
     expect(html).toContain("Removed the top-level folder rnaseq-nf-main/.");
-    expect(html).toContain("Skipped files (13)");
+    expect(html).not.toContain("<details");
     expect(html).toContain("Binary files over 10 MB");
-    expect(html).toContain("multiqc/nextflow_logo.png");
+    expect(html).toContain("Binary files up to 10 MB are kept");
+    expect(html).toMatch(
+      /<p class="mono import-skipped-paths">multiqc\/nextflow_logo.png<\/p>/,
+    );
     expect(html).toMatch(/<textarea[^>]*>data\/\n?<\/textarea>/);
     const labelled = /<label[^>]*for="([^"]+)"[^>]*>Ignore list<\/label>/.exec(
       html,
@@ -444,7 +538,7 @@ describe("F-203 new project dialog", () => {
         { initialRoute: "import", initialStep: "review" },
         readyZip({ files: 1 }),
       ),
-    ).toContain("1 file, 31 kB");
+    ).toContain(">1 file</span>");
     const problem = dialog(
       { initialRoute: "import", initialStep: "review" },
       readyZip({
@@ -567,7 +661,7 @@ describe("F-203 new project dialog", () => {
           ],
         }),
       );
-      expect(html.match(/<li>a\.nf<\/li>/g)).toHaveLength(2);
+      expect(html).toContain("a.nf, a.nf");
       expect(error).not.toHaveBeenCalled();
     } finally {
       error.mockRestore();
@@ -576,10 +670,12 @@ describe("F-203 new project dialog", () => {
 });
 
 describe("F-406 restore backup", () => {
-  it("F-406 UX-60: a backup stage shows 'Restore backup', the project list and 'Restore N projects', with no name field or ignore list", () => {
+  it("F-406 UX-60 IO-04: a backup stage moves to the Restore backup route and shows its projects and 'Restore N projects', with no name field or ignore list", () => {
     const html = dialog({ initialRoute: "import" }, backupZip());
-    expect(html).toContain("Restore backup");
-    expect(html).not.toContain("New project</h2>");
+    expect(html).toMatch(
+      /<input[^>]*type="radio"[^>]*checked=""[^>]*>\s*<span>Restore backup<\/span>/,
+    );
+    expect(html).toContain("New project</h2>");
     expect(html).toContain("One");
     expect(html).toContain("Two");
     expect(html).toContain("needs Nextflow 1.0");
@@ -589,8 +685,8 @@ describe("F-406 restore backup", () => {
     expect(html).not.toContain("Nextflow version");
     expect(html).not.toContain("Publish docs");
     expect(html).not.toContain(">Review<");
-    expect(dialog({ initialRoute: "import" }, readyZip())).toContain(
-      "New project</h2>",
+    expect(dialog({ initialRoute: "import" }, readyZip())).not.toContain(
+      "Restore 2 projects",
     );
   });
 });
@@ -608,10 +704,8 @@ describe("F-319 import steps", () => {
 describe("F-401 new project dialog, GitHub source", () => {
   it("F-401 UX-60 QA-10: the GitHub source has a labelled Repository and Branch, tag or commit field, no token field and no Publish docs checkbox", () => {
     const html = dialog({ initialRoute: "import", initialSource: "github" });
-    expect(html).toContain("GitHub repository");
-    expect(html).toMatch(/<span>Repository<\/span>/);
-    expect(html).toMatch(/<span>Branch, tag or commit<\/span>/);
-    expect(html).toContain("Leave empty for the default branch");
+    expect(html).toMatch(/<label[^>]*>Repository<\/label>/);
+    expect(html).toMatch(/<label[^>]*>Branch, tag or commit<\/label>/);
     expect(html).not.toMatch(/token/i);
     expect(html).not.toContain("Publish docs to GitHub Pages");
     expect(html).toContain(">Review</button>");
@@ -660,7 +754,8 @@ describe("F-401 new project dialog, GitHub source", () => {
           },
         }),
     });
-    expect(html).toContain("155 files, 2.3 MB");
+    expect(html).toContain(">155 files</span>");
+    expect(html).toContain("2.3 MB");
     expect(html).toContain(">Create</button>");
     expect(html).toContain(">Back</button>");
   });

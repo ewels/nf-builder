@@ -1,12 +1,18 @@
-// The Import route of the New project dialog (F-403, F-401; IO-10, IO-12, UX-61): a source (Zip file or GitHub repository) and its
-// inputs; the summary is the Review step (`import-review.tsx`, F-319). Presentational; the state is in `zip-import.ts` and
-// `use-github-import.ts` (AR-31).
-import { type JSX, useId, useRef } from "react";
+// The Import and Restore backup routes of the New project dialog (F-403, F-401, F-406; IO-04, IO-10, IO-12, UX-61): a
+// source (Zip file or GitHub) and its inputs; the summary is the Review step (`import-review.tsx`, F-319). Presentational;
+// the state is in `zip-import.ts` and `use-github-import.ts` (AR-31).
+import { type JSX, useRef } from "react";
 import { ImportErrorActions } from "../import/import-error-actions";
 import type { GithubImportView } from "../import/use-github-import";
+import { FormRow } from "../ui/form-row";
+import { Segmented } from "../ui/segmented";
 import type { ZipImportView } from "./zip-import";
 
 export type ImportSource = "zip" | "github";
+
+/** What the Restore backup route says about a zip that isn't a backup. */
+export const NOT_A_BACKUP =
+  "This zip isn't an nf-builder backup. Use Import for a project zip.";
 
 /** Passes the chosen file on and empties the input, so choosing the same file again still fires `change`. */
 export function takeChosenFile(
@@ -18,35 +24,37 @@ export function takeChosenFile(
   view.choose(file);
 }
 
-export function ImportSection(props: {
+/** The zip picker with its status line and refusal, for Import ("Zip file to import") and Restore backup ("Backup file"). */
+function ZipPicker(props: {
   readonly view: ZipImportView;
-  readonly github: GithubImportView;
-  readonly source: ImportSource;
   readonly busy: boolean;
-  onSource(source: ImportSource): void;
+  readonly label: string;
+  /** The status line once the zip is read, ahead of its name; null says nothing. */
+  readonly ready: string | null;
 }): JSX.Element {
-  const ids = useId();
   const { state } = props.view;
-  const gh = props.github;
-  const refInput = useRef<HTMLInputElement>(null);
-  const input = (
+  return (
     <>
-      <label className="dialog-field">
-        <span>Zip file to import</span>
-        <input
-          type="file"
-          accept=".zip,application/zip,application/x-zip-compressed"
-          disabled={props.busy}
-          onChange={(event) => takeChosenFile(props.view, event.target)}
-        />
-      </label>
+      <FormRow stacked label={props.label}>
+        {(c) => (
+          <input
+            id={c.id}
+            type="file"
+            accept=".zip,application/zip,application/x-zip-compressed"
+            disabled={props.busy}
+            onChange={(event) => takeChosenFile(props.view, event.target)}
+          />
+        )}
+      </FormRow>
       {/* one live region that stays in the page, so its changes are announced */}
       <p className="muted" role="status">
         {state.status === "reading" ? `Reading ${state.name}…` : null}
         {state.status === "ready"
           ? state.updating
             ? "Updating…"
-            : `Ready to review ${state.name}.`
+            : props.ready === null
+              ? null
+              : `${props.ready} ${state.name}.`
           : null}
       </p>
       {state.status === "refused" ? (
@@ -56,37 +64,49 @@ export function ImportSection(props: {
       ) : null}
     </>
   );
+}
+
+export function ImportSection(props: {
+  readonly view: ZipImportView;
+  readonly github: GithubImportView;
+  readonly source: ImportSource;
+  readonly busy: boolean;
+  onSource(source: ImportSource): void;
+}): JSX.Element {
+  const gh = props.github;
+  const refInput = useRef<HTMLInputElement>(null);
   const repository = (
     <>
-      <label className="dialog-field">
-        <span>Repository</span>
-        <input
-          type="text"
-          value={gh.repo}
-          placeholder="nf-core/fetchngs or github.com/nf-core/fetchngs"
-          disabled={props.busy}
-          spellCheck={false}
-          autoComplete="off"
-          onChange={(event) => gh.setRepo(event.target.value)}
-        />
-      </label>
-      <label className="dialog-field">
-        <span>Branch, tag or commit</span>
-        <input
-          ref={refInput}
-          data-field="ref"
-          type="text"
-          value={gh.ref}
-          disabled={props.busy}
-          spellCheck={false}
-          autoComplete="off"
-          aria-describedby={`${ids}-ref-help`}
-          onChange={(event) => gh.setRef(event.target.value)}
-        />
-      </label>
-      <p className="muted" id={`${ids}-ref-help`}>
-        Leave empty for the default branch
-      </p>
+      <FormRow stacked label="Repository">
+        {(c) => (
+          <input
+            id={c.id}
+            type="text"
+            value={gh.repo}
+            placeholder="owner/name or URL"
+            disabled={props.busy}
+            spellCheck={false}
+            autoComplete="off"
+            onChange={(event) => gh.setRepo(event.target.value)}
+          />
+        )}
+      </FormRow>
+      <FormRow stacked label="Branch, tag or commit">
+        {(c) => (
+          <input
+            id={c.id}
+            ref={refInput}
+            data-field="ref"
+            type="text"
+            value={gh.ref}
+            placeholder="Default branch"
+            disabled={props.busy}
+            spellCheck={false}
+            autoComplete="off"
+            onChange={(event) => gh.setRef(event.target.value)}
+          />
+        )}
+      </FormRow>
       <p className="muted" role="status">
         {gh.state.status === "checking" ? `Checking ${gh.state.slug}…` : null}
       </p>
@@ -106,27 +126,55 @@ export function ImportSection(props: {
     </>
   );
   return (
-    <fieldset className="dialog-group">
-      <legend>Import from</legend>
-      <label className="dialog-choice">
-        <input
-          type="radio"
-          name={`${ids}-source`}
-          checked={props.source === "zip"}
-          onChange={() => props.onSource("zip")}
+    <>
+      <div className="form-section">
+        <Segmented<ImportSource>
+          aria-label="Import from"
+          options={[
+            { value: "github", label: "GitHub" },
+            { value: "zip", label: "Zip file" },
+          ]}
+          value={props.source}
+          onChange={props.onSource}
         />
-        <span>Zip file</span>
-      </label>
-      <label className="dialog-choice">
-        <input
-          type="radio"
-          name={`${ids}-source`}
-          checked={props.source === "github"}
-          onChange={() => props.onSource("github")}
+      </div>
+      {props.source === "zip" ? (
+        <ZipPicker
+          view={props.view}
+          busy={props.busy}
+          label="Zip file to import"
+          ready="Ready to review"
         />
-        <span>GitHub repository</span>
-      </label>
-      {props.source === "zip" ? input : repository}
-    </fieldset>
+      ) : (
+        repository
+      )}
+    </>
+  );
+}
+
+/** The Restore backup route: a backup zip picker, and a refusal for a zip that isn't a backup. */
+export function RestoreSection(props: {
+  readonly view: ZipImportView;
+  readonly busy: boolean;
+}): JSX.Element {
+  const { state } = props.view;
+  return (
+    <>
+      <ZipPicker
+        view={props.view}
+        busy={props.busy}
+        label="Backup file"
+        ready={
+          state.status === "ready" && state.backup === null
+            ? null
+            : "Ready to restore"
+        }
+      />
+      {state.status === "ready" && state.backup === null ? (
+        <p className="dialog-error" role="alert">
+          {NOT_A_BACKUP}
+        </p>
+      ) : null}
+    </>
   );
 }

@@ -13,7 +13,12 @@ import { reviewGithub } from "./github-import.ts";
 import { mockGithub, reportRepo } from "./github-mock.ts";
 import { historyStatus, openStoredFixture, pressUndo } from "./history.ts";
 import { dragNode } from "./layout.ts";
-import { createProjectInUi, switcher } from "./projects.ts";
+import {
+  confirmDelete,
+  createProjectInUi,
+  deleteDialog,
+  switcher,
+} from "./projects.ts";
 import { openNewProjectDialog } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
 import {
@@ -327,8 +332,8 @@ test("F-319 step 4 UX-60: deleting the last project shows the welcome screen, an
   await blankProject(page, "last-project");
   await switcher(page).click();
   await page.getByRole("button", { name: "Delete project…" }).click();
-  const confirm = page.getByRole("dialog", { name: "Delete project" });
-  await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+  const confirm = deleteDialog(page);
+  await confirmDelete(confirm, "last-project");
   await expect(confirm).toBeHidden();
   const welcome = page.getByRole("heading", { name: "Welcome to NF Builder" });
   await expect(welcome).toBeVisible();
@@ -368,13 +373,12 @@ test("F-319 step 5 UX-61: a zip import goes Source, Review with Back, and Create
   await dialog.getByLabel("Zip file to import").setInputFiles(zip);
   await expect(dialog.getByText(/^Ready to review /)).toBeVisible();
   await expect(
-    dialog.getByRole("heading", { name: "Import summary" }),
+    dialog.getByRole("heading", { name: "Review", exact: true }),
   ).toHaveCount(0);
   await dialog.getByRole("button", { name: "Review" }).click();
   await expect(
-    dialog.getByRole("heading", { name: "Import summary" }),
+    dialog.getByRole("heading", { name: "Review", exact: true }),
   ).toBeVisible();
-  await dialog.getByText(/^Skipped files/).click();
   await expect(dialog).toContainText(
     "Larger than the size limits, too big to keep",
   );
