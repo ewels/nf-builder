@@ -57,3 +57,9 @@
 .unified-diff .diff-del {
   background: var(--danger-subtle);
 }
+
+/* on the tinted rows the line number needs more contrast than the plain code gutter has */
+.unified-diff .diff-add .ln,
+.unified-diff .diff-del .ln {
+  color: var(--text-muted);
+}

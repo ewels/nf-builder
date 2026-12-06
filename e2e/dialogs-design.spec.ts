@@ -11,10 +11,14 @@ import {
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { expectNoAxeViolations } from "./a11y.ts";
 import { VISUAL_TAG } from "./browsers.ts";
-import { canvasReady, expectBaseline, layoutSettled } from "./canvas.ts";
+import { canvasReady, expectBaseline, layoutSettled, node } from "./canvas.ts";
 import { freshPage, SCHEMES, type Scheme } from "./design.ts";
 import { openStoredFixture } from "./history.ts";
 import { openPathInUi } from "./markdown.ts";
+import { MMD } from "./metro.ts";
+import { addStatus, paletteItem } from "./palette-add.ts";
+import { openPopupByDoubleClick } from "./popup.ts";
+import { problemRow, statusCount } from "./problems.ts";
 import {
   confirmDelete,
   createProjectInUi,
@@ -188,7 +192,7 @@ test("F-712 step 1 ADR-0102 QA-10: at 1024x700 each dialog keeps its head and fo
   await page.context().close();
 });
 
-test("F-712 step 1: the × of a dialog returns focus to the control that opened it", async ({
+test("F-712 step 1 QA-10 WCAG-2.4.3: the × of a dialog returns focus to the control that opened it", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -321,6 +325,9 @@ test("F-712 step 3 UX-61 IO-10 IO-11: Import has a GitHub / Zip file control wit
     zip,
   );
   const dialog = await chooseZip(page, zip);
+  await expectNoAxeViolations(page, "New project, review", {
+    include: "dialog[open]",
+  });
   const summary = dialog.locator(".import-summary");
   await expect(summary.locator(".badge-success")).toHaveText("2 files");
   await expect(summary.locator(".badge-warning")).toHaveText("2 skipped");
@@ -335,6 +342,104 @@ test("F-712 step 3 UX-61 IO-10 IO-11: Import has a GitHub / Zip file control wit
   await closeImportReport(page);
   await expect(switcher(page)).toContainText("skips");
 });
+
+/** A project with a hand-edited metro map and a new process, then the Regenerate metro map dialog from the problems panel. */
+async function openRegenerate(page: Page): Promise<Locator> {
+  await page.goto("./");
+  await expect(switcher(page)).toBeEnabled();
+  await createFromTemplate(page, "Samplesheet to MultiQC", "rnaseq-lite", {
+    metroMap: true,
+  });
+  await canvasReady(page);
+  await layoutSettled(page);
+  const generated = (await readFile(page, MMD)) ?? "";
+  await page.evaluate(
+    (text) =>
+      (
+        window as unknown as {
+          nfBuilderEngine: {
+            writeFiles(f: { path: string; text: string }[]): Promise<unknown>;
+          };
+        }
+      ).nfBuilderEngine.writeFiles([{ path: "assets/metro_map.mmd", text }]),
+    `${generated}%% my own note\n`,
+  );
+  await paletteItem(page, "Process").focus();
+  await page.keyboard.press("Enter");
+  await expect(node(page, "main.nf#/NEW_PROCESS@1")).toBeVisible();
+  await expect(addStatus(page)).toBeVisible();
+  await layoutSettled(page);
+  await statusCount(page, "problems").click();
+  await problemRow(page, "metro-out-of-date")
+    .getByRole("button", { name: "Regenerate…" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Regenerate metro map" });
+  await expect(dialog.locator(".unified-diff")).toBeVisible();
+  return dialog;
+}
+
+/** f604-start with LEGACY_COUNT's inputs changed, so meta.yml is out of date, then the Update meta.yml from process dialog. */
+async function openUpdateMeta(page: Page): Promise<Locator> {
+  await openStoredFixture(page, "dialog-meta", MODULE_START);
+  await canvasReady(page);
+  await layoutSettled(page);
+  await openPopupByDoubleClick(page, "main.nf#/legacy_out");
+  const popup = page.getByRole("dialog", { name: "Edit process LEGACY_COUNT" });
+  await popup.locator('[data-field="inputs.0.components.1.arg"]').fill("fastq");
+  await popup.getByRole("button", { name: "Add input", exact: true }).click();
+  await popup.locator('[data-field="inputs.1.arg"]').fill("args");
+  await popup.getByRole("button", { name: "Apply" }).click();
+  await expect(popup).toHaveCount(0);
+  await layoutSettled(page);
+  await expect
+    .poll(() => openPathInUi(page, "modules/local/legacy_count/meta.yml"))
+    .toBe("file");
+  await page.getByRole("button", { name: "Update from process" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Update meta.yml from process",
+  });
+  await expect(dialog.locator(".unified-diff")).toBeVisible();
+  return dialog;
+}
+
+for (const scheme of SCHEMES) {
+  test(`F-712 step 4 FI-21 FI-52 QA-10 in ${scheme}: Regenerate metro map and Update meta.yml show a numbered unified diff, added rows on --success-subtle and removed rows on --danger-subtle, and have no axe violations`, async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    test.setTimeout(120_000);
+    for (const open of [openRegenerate, openUpdateMeta]) {
+      const page = await freshPage(browser, testInfo, scheme, WIDE);
+      const dialog = await open(page);
+      const diff = dialog.locator(".unified-diff");
+      expect(await diff.locator(".ln").count()).toBeGreaterThan(2);
+      await expect(diff.locator(".ln").first()).toHaveText(/^\d+$/);
+      await expect(dialog.locator(".unified-diff-path")).toHaveText(
+        /\.(mmd|yml)$/,
+      );
+      const add = diff.locator(".diff-add").first();
+      const del = diff.locator(".diff-del").first();
+      await expect(add).toBeVisible();
+      await expect(add).toHaveCSS(
+        "background-color",
+        await tokenColour(page, "--success-subtle"),
+      );
+      if ((await del.count()) > 0)
+        await expect(del).toHaveCSS(
+          "background-color",
+          await tokenColour(page, "--danger-subtle"),
+        );
+      await expectNoAxeViolations(
+        page,
+        `${await dialog.getByRole("heading", { level: 2 }).textContent()} (${scheme})`,
+        {
+          include: "dialog[open]",
+        },
+      );
+      await page.context().close();
+    }
+  });
+}
 
 test("F-712 step 5 FI-50 FI-54: Add metro map has a description, a Title from the project, the README option and the Add metro map primary; with the README off README.md is unchanged", async ({
   page,
@@ -400,6 +505,7 @@ test(
   { tag: VISUAL_TAG },
   async ({ browser }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    test.setTimeout(300_000);
     // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
     const failures: string[] = [];
     const baseline = async (
@@ -481,18 +587,13 @@ test(
       await page.context().close();
 
       page = await freshPage(browser, testInfo, scheme, WIDE);
-      await openStoredFixture(page, "dialog-meta", MODULE_START);
-      await canvasReady(page);
-      await layoutSettled(page);
-      await expect
-        .poll(() => openPathInUi(page, "modules/local/legacy_count/meta.yml"))
-        .toBe("file");
-      await page.getByRole("button", { name: "Update from process" }).click();
-      const update = page.getByRole("dialog", {
-        name: "Update meta.yml from process",
-      });
-      await expect(update.locator(".unified-diff")).toBeVisible();
+      const update = await openUpdateMeta(page);
       await baseline(page, `dialog-update-meta-yml-${scheme}.png`, update);
+      await page.context().close();
+
+      page = await freshPage(browser, testInfo, scheme, WIDE);
+      const regenerate = await openRegenerate(page);
+      await baseline(page, `dialog-regenerate-metro-${scheme}.png`, regenerate);
       await page.context().close();
     }
     expect(failures, failures.join("\n")).toEqual([]);

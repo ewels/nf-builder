@@ -146,7 +146,7 @@ describe("F-712 dialog frame", () => {
     expect(problems).toEqual([]);
   });
 
-  it("F-712 step 1: no dialog source uses React autoFocus", () => {
+  it("F-712 step 1 QA-10 WCAG-2.4.3: no dialog source uses React autoFocus", () => {
     const problems: string[] = [];
     for (const file of dialogSources)
       if (/\bautoFocus\b/.test(readFileSync(file, "utf8")))
