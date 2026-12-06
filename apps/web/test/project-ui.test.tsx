@@ -220,7 +220,12 @@ describe("F-202 project UI", () => {
   });
 
   it("F-202 QA-10: a dialog that opens twice (StrictMode) is shown once and never closed by its own cleanup", () => {
-    const dialog = { open: false, showModal: vi.fn(), close: vi.fn() };
+    const dialog = {
+      open: false,
+      showModal: vi.fn(),
+      close: vi.fn(),
+      querySelector: () => null,
+    };
     dialog.showModal.mockImplementation(() => {
       dialog.open = true;
     });

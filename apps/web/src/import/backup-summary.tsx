@@ -3,6 +3,7 @@
 import { formatBytes } from "@nf-builder/sources";
 import { type JSX, useEffect, useId, useRef } from "react";
 import { showModalOnce } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import type { BackupSummary, RestoredBackup } from "../workspace/types";
 import { plural, SkippedList } from "./import-summary";
 
@@ -59,11 +60,15 @@ export function BackupReportDialog(props: {
   return (
     <dialog
       ref={ref}
-      className="dialog project-dialog"
+      className="dialog dialog-md"
       aria-labelledby={titleId}
       onClose={props.onClose}
     >
-      <h2 id={titleId}>Backup restored</h2>
+      <DialogHead
+        titleId={titleId}
+        title="Backup restored"
+        onClose={() => ref.current?.close()}
+      />
       <div className="dialog-body">
         <p>
           {`Restored ${plural(report.projects.length, "project", "projects")}, added to the projects already in this browser.`}
@@ -109,15 +114,15 @@ export function BackupReportDialog(props: {
           </>
         ) : null}
       </div>
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           type="button"
           className="btn btn-primary"
           onClick={() => ref.current?.close()}
         >
-          Close
+          Done
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

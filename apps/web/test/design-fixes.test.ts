@@ -66,7 +66,11 @@ describe("F-710 dialog frame", () => {
       if (dialogs === 0) continue;
       if (count(source, "dialog-body") < dialogs)
         problems.push(`${rel(file)}: fewer dialog-body than <dialog`);
-      if (count(source, "dialog-buttons") < dialogs)
+      // the footer is the shared DialogFooter (F-712), which renders `dialog-buttons`
+      if (
+        count(source, "dialog-buttons") + count(source, "<DialogFooter") <
+        dialogs
+      )
         problems.push(`${rel(file)}: fewer dialog-buttons than <dialog`);
     }
     expect(problems).toEqual([]);

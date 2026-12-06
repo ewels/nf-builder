@@ -13,6 +13,7 @@ import {
 } from "react";
 import { LoadBoundary } from "../code/load-boundary";
 import { useModal } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import "./metro.css";
 
 const TextDiff = lazy(() => import("../code/text-diff"));
@@ -52,11 +53,15 @@ export function RegenerateDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog metro-dialog"
+      className="dialog dialog-lg metro-dialog"
       aria-labelledby={titleId}
       onClose={onClose}
     >
-      <h2 id={titleId}>Regenerate metro map</h2>
+      <DialogHead
+        titleId={titleId}
+        title="Regenerate metro map"
+        onClose={() => modal.ref.current?.close()}
+      />
       <div className="dialog-body">
         <p>
           assets/metro_map.mmd was edited by hand, so it no longer follows the
@@ -83,15 +88,15 @@ export function RegenerateDialog({
             </LoadBoundary>
           ) : null}
         </div>
+        {(modal.error ?? loadError) ? (
+          <p className="dialog-error" role="alert">
+            {modal.error ?? loadError}
+          </p>
+        ) : same ? (
+          <p role="status">The metro map is already up to date.</p>
+        ) : null}
       </div>
-      {(modal.error ?? loadError) ? (
-        <p className="dialog-error" role="alert">
-          {modal.error ?? loadError}
-        </p>
-      ) : same ? (
-        <p role="status">The metro map is already up to date.</p>
-      ) : null}
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           className="btn btn-secondary"
           type="button"
@@ -107,7 +112,7 @@ export function RegenerateDialog({
         >
           {modal.busy ? "Regenerating…" : "Regenerate"}
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

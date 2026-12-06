@@ -4,6 +4,7 @@ import { formatBytes, formatCount, IMPORT_LIMITS } from "@nf-builder/sources";
 import { backupFileName } from "@nf-builder/sources/export";
 import { type JSX, useEffect, useId, useRef, useState } from "react";
 import { plural } from "../import/import-summary";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import type { BackupStats } from "../workspace/types";
 import { useModal } from "./project-dialogs";
 
@@ -52,11 +53,15 @@ export function ExportAllDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog"
+      className="dialog dialog-md"
       aria-labelledby={titleId}
       onClose={onClose}
     >
-      <h2 id={titleId}>Export all projects</h2>
+      <DialogHead
+        titleId={titleId}
+        title="Export all projects"
+        onClose={() => modal.ref.current?.close()}
+      />
       <div className="dialog-body">
         <p>
           {backupFileName(new Date())}
@@ -80,13 +85,13 @@ export function ExportAllDialog({
             for example) aren't in the backup.
           </p>
         ) : null}
+        {(modal.error ?? loadError) ? (
+          <p className="dialog-error" role="alert">
+            {modal.error ?? loadError}
+          </p>
+        ) : null}
       </div>
-      {(modal.error ?? loadError) ? (
-        <p className="dialog-error" role="alert">
-          {modal.error ?? loadError}
-        </p>
-      ) : null}
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           className="btn btn-secondary"
           type="button"
@@ -102,7 +107,7 @@ export function ExportAllDialog({
         >
           {modal.busy ? "Preparing the zip…" : "Export"}
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

@@ -164,7 +164,7 @@ test.describe("F-401", () => {
     await expect(report).toContainText(
       `${live.diagnostics?.suggestions} suggestion`,
     );
-    await report.getByRole("button", { name: "Close" }).click();
+    await report.getByRole("button", { name: "Done" }).click();
     await report.waitFor({ state: "hidden" });
     // the report repository: one parse failure, a typed process, a file that isn't text
     await switcher(page).click();

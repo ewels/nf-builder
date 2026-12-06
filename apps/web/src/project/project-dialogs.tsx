@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { DialogFooter, DialogHead, focusInitial } from "../ui/dialog-frame";
 import {
   normaliseProjectName,
   PROJECT_NAME_MAX,
@@ -15,7 +16,10 @@ import type { ProjectMeta } from "../workspace/types";
 
 /** Opens a dialog modally unless it already is: StrictMode mounts twice, and a cleanup `close()` would queue a `close` event after the second mount. */
 export function showModalOnce(dialog: HTMLDialogElement | null): void {
-  if (dialog && !dialog.open) dialog.showModal();
+  if (dialog && !dialog.open) {
+    dialog.showModal();
+    focusInitial(dialog);
+  }
 }
 
 /** Opens the dialog modally on mount. `run` closes it when the action succeeds, and otherwise shows the failure inline. */
@@ -65,12 +69,16 @@ export function ProjectNameDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog"
+      className="dialog dialog-sm"
       aria-labelledby={titleId}
       onClose={onClose}
     >
       <form onSubmit={submit}>
-        <h2 id={titleId}>Rename project</h2>
+        <DialogHead
+          titleId={titleId}
+          title="Rename project"
+          onClose={() => modal.ref.current?.close()}
+        />
         <div className="dialog-body">
           <label className="dialog-field">
             <span>Name</span>
@@ -88,7 +96,7 @@ export function ProjectNameDialog({
             </p>
           ) : null}
         </div>
-        <div className="dialog-buttons">
+        <DialogFooter>
           <button
             className="btn btn-secondary"
             type="button"
@@ -103,7 +111,7 @@ export function ProjectNameDialog({
           >
             Rename
           </button>
-        </div>
+        </DialogFooter>
       </form>
     </dialog>
   );
@@ -126,23 +134,27 @@ export function DeleteProjectDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog"
+      className="dialog dialog-sm"
       aria-labelledby={titleId}
       onClose={onClose}
     >
-      <h2 id={titleId}>Delete project</h2>
+      <DialogHead
+        titleId={titleId}
+        title="Delete project"
+        onClose={() => modal.ref.current?.close()}
+      />
       <div className="dialog-body">
         <p>
           Delete “{project.name}”? Its files are removed from this browser and
           can't be recovered.
         </p>
+        {modal.error ? (
+          <p className="dialog-error" role="alert">
+            {modal.error}
+          </p>
+        ) : null}
       </div>
-      {modal.error ? (
-        <p className="dialog-error" role="alert">
-          {modal.error}
-        </p>
-      ) : null}
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           className="btn btn-secondary"
           type="button"
@@ -159,7 +171,7 @@ export function DeleteProjectDialog({
         >
           Delete
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

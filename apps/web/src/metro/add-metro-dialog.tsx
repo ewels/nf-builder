@@ -3,6 +3,7 @@
 import type { MetroPreview } from "@nf-builder/engine";
 import { type JSX, useEffect, useId, useRef, useState } from "react";
 import { useModal } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 
 export interface AddMetroDialogProps {
   readonly preview: () => Promise<MetroPreview>;
@@ -38,11 +39,15 @@ export function AddMetroDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog"
+      className="dialog dialog-md"
       aria-labelledby={titleId}
       onClose={onClose}
     >
-      <h2 id={titleId}>Add metro map</h2>
+      <DialogHead
+        titleId={titleId}
+        title="Add metro map"
+        onClose={() => modal.ref.current?.close()}
+      />
       <div className="dialog-body">
         <p>
           This adds assets/metro_map.mmd, drawn from the entry workflow with
@@ -65,13 +70,13 @@ export function AddMetroDialog({
         ) : null}
         {exists ? <p>assets/metro_map.mmd already exists.</p> : null}
         {noEntry ? <p>The project has no entry workflow to draw.</p> : null}
+        {(modal.error ?? loadError) ? (
+          <p className="dialog-error" role="alert">
+            {modal.error ?? loadError}
+          </p>
+        ) : null}
       </div>
-      {(modal.error ?? loadError) ? (
-        <p className="dialog-error" role="alert">
-          {modal.error ?? loadError}
-        </p>
-      ) : null}
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           className="btn btn-secondary"
           type="button"
@@ -87,7 +92,7 @@ export function AddMetroDialog({
         >
           {modal.busy ? "Adding…" : "Add"}
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

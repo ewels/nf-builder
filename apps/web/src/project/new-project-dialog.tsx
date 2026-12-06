@@ -21,6 +21,7 @@ import { ImportErrorActions } from "../import/import-error-actions";
 import { plural } from "../import/import-summary";
 import { type ImportErrorAction, importErrorView } from "../import/messages";
 import type { GithubImportView } from "../import/use-github-import";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import { Select } from "../ui/select";
 import { ErrorState, LoadingState } from "../ui/state";
 import {
@@ -354,14 +355,16 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog new-project-dialog"
+      className="dialog dialog-md new-project-dialog"
       aria-labelledby={titleId}
       onClose={props.onClose}
     >
       <form onSubmit={submit}>
-        <h2 id={titleId}>
-          {backup === null ? "New project" : "Restore backup"}
-        </h2>
+        <DialogHead
+          titleId={titleId}
+          title={backup === null ? "New project" : "Restore backup"}
+          onClose={() => modal.ref.current?.close()}
+        />
         <div className="dialog-body">
           {backup === null ? (
             <>
@@ -372,7 +375,7 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   onFocus={(event) => event.target.select()}
-                  autoFocus
+                  data-autofocus
                   maxLength={PROJECT_NAME_MAX * 2}
                   required
                 />
@@ -556,31 +559,31 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
               </section>
             </>
           )}
-        </div>
-        {/* one live region that stays in the page, so the progress is announced */}
-        <p className="muted" role="status">
-          {modal.busy && githubSelected && progress !== null
-            ? progress.done < progress.total
-              ? `Downloading ${progress.done} of ${progress.total} files…`
-              : "Importing…"
-            : null}
-        </p>
-        {modal.error ? (
-          <p className="dialog-error" role="alert">
-            {modal.error}
+          {/* one live region that stays in the page, so the progress is announced */}
+          <p className="muted" role="status">
+            {modal.busy && githubSelected && progress !== null
+              ? progress.done < progress.total
+                ? `Downloading ${progress.done} of ${progress.total} files…`
+                : "Importing…"
+              : null}
           </p>
-        ) : null}
-        {modal.error && failure !== null && githubSelected ? (
-          <ImportErrorActions
-            actions={failure}
-            // a download or limit failure has no Open on GitHub action
-            repo=""
-            onRetry={() => void submitGithub()}
-            onChangeRef={() => goTo("source", '[data-field="ref"]')}
-            onAddIgnore={() => goTo("review", ".import-ignore")}
-          />
-        ) : null}
-        <div className="dialog-buttons">
+          {modal.error ? (
+            <p className="dialog-error" role="alert">
+              {modal.error}
+            </p>
+          ) : null}
+          {modal.error && failure !== null && githubSelected ? (
+            <ImportErrorActions
+              actions={failure}
+              // a download or limit failure has no Open on GitHub action
+              repo=""
+              onRetry={() => void submitGithub()}
+              onChangeRef={() => goTo("source", '[data-field="ref"]')}
+              onAddIgnore={() => goTo("review", ".import-ignore")}
+            />
+          ) : null}
+        </div>
+        <DialogFooter>
           {reviewing ? (
             <button
               className="btn btn-secondary"
@@ -625,7 +628,7 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
                     : "Creating…"
                   : "Create"}
           </button>
-        </div>
+        </DialogFooter>
       </form>
     </dialog>
   );

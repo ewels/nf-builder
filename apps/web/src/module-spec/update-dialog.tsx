@@ -15,6 +15,7 @@ import { useWorkspace } from "../canvas/canvas-store";
 import { LoadBoundary } from "../code/load-boundary";
 import { getEngine } from "../engine/engine-client";
 import { showModalOnce } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import { moduleSpecStore } from "./module-spec-store";
 
 const TextDiff = lazy(() => import("../code/text-diff"));
@@ -75,7 +76,14 @@ export default function UpdateDialog({
         if (!applying) onClose();
       }}
     >
-      <h2 id={titleId}>Update meta.yml from process</h2>
+      <DialogHead
+        titleId={titleId}
+        title="Update meta.yml from process"
+        closeDisabled={applying}
+        onClose={() => {
+          if (!applying) onClose();
+        }}
+      />
       <div className="dialog-body">
         <p>
           The inputs, outputs and topics are regenerated from the process and
@@ -100,11 +108,11 @@ export default function UpdateDialog({
             </LoadBoundary>
           ) : null}
         </div>
+        <p role="status" className="popup-message">
+          {problem ?? (preview !== null && !preview.changed ? UP_TO_DATE : "")}
+        </p>
       </div>
-      <p role="status" className="popup-message">
-        {problem ?? (preview !== null && !preview.changed ? UP_TO_DATE : "")}
-      </p>
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           className="btn btn-secondary"
           type="button"
@@ -121,7 +129,7 @@ export default function UpdateDialog({
         >
           {applying ? "Applying…" : "Confirm"}
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

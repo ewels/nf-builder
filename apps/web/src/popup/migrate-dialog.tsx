@@ -7,6 +7,7 @@ import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { LoadBoundary } from "../code/load-boundary";
 import { getEngine } from "../engine/engine-client";
 import { showModalOnce } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import { popupStore, usePopup } from "./popup-store";
 
 const TextDiff = lazy(() => import("../code/text-diff"));
@@ -78,7 +79,14 @@ export function MigrateDialog({
         if (!applying) onClose();
       }}
     >
-      <h2 id={titleId}>{`Migrate ${name} to typed`}</h2>
+      <DialogHead
+        titleId={titleId}
+        title={`Migrate ${name} to typed`}
+        closeDisabled={applying}
+        onClose={() => {
+          if (!applying) onClose();
+        }}
+      />
       <div className="dialog-body">
         <p>
           The process is rewritten as typed code and nothing changes until you
@@ -138,11 +146,11 @@ export function MigrateDialog({
             .
           </p>
         ) : null}
+        <p role="status" className="popup-message">
+          {message ?? problem}
+        </p>
       </div>
-      <p role="status" className="popup-message">
-        {message ?? problem}
-      </p>
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           className="btn btn-secondary"
           type="button"
@@ -166,7 +174,7 @@ export function MigrateDialog({
         >
           {applying ? "Applying…" : "Confirm"}
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

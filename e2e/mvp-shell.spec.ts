@@ -389,7 +389,7 @@ test("F-319 step 5 UX-61: a zip import goes Source, Review with Back, and Create
   await expect(report).toBeVisible();
   await expect(report).toContainText("Imported review.zip as review");
   await expect(report).toContainText("1 imported, 1 skipped");
-  await report.getByRole("button", { name: "Close" }).click();
+  await report.getByRole("button", { name: "Done" }).click();
   await expect(report).toBeHidden();
 });
 

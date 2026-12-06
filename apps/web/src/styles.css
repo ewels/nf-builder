@@ -592,11 +592,6 @@ html.is-resizing body * {
   color: var(--text-muted);
 }
 
-.project-dialog {
-  min-width: 340px;
-  max-width: 440px;
-}
-
 .new-project-dialog {
   max-height: 90vh;
 }

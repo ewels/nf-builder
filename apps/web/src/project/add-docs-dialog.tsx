@@ -2,6 +2,7 @@
 // Presentational: the preview and the change come from outside (AR-31).
 import type { DocsPublishingPreview } from "@nf-builder/engine";
 import { type JSX, useEffect, useId, useRef, useState } from "react";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import { useModal } from "./project-dialogs";
 
 export interface AddDocsDialogProps {
@@ -41,11 +42,15 @@ export function AddDocsDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog"
+      className="dialog dialog-md"
       aria-labelledby={titleId}
       onClose={onClose}
     >
-      <h2 id={titleId}>Add docs publishing</h2>
+      <DialogHead
+        titleId={titleId}
+        title="Add docs publishing"
+        onClose={() => modal.ref.current?.close()}
+      />
       <div className="dialog-body">
         <p>
           This adds a GitHub Actions workflow that builds a documentation site
@@ -84,13 +89,13 @@ export function AddDocsDialog({
             {nothing ? <p>Docs publishing is already set up.</p> : null}
           </>
         )}
+        {(modal.error ?? loadError) ? (
+          <p className="dialog-error" role="alert">
+            {modal.error ?? loadError}
+          </p>
+        ) : null}
       </div>
-      {(modal.error ?? loadError) ? (
-        <p className="dialog-error" role="alert">
-          {modal.error ?? loadError}
-        </p>
-      ) : null}
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           className="btn btn-secondary"
           type="button"
@@ -106,7 +111,7 @@ export function AddDocsDialog({
         >
           {modal.busy ? "Adding…" : "Add"}
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

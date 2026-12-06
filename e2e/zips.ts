@@ -117,6 +117,6 @@ export async function closeImportReport(
 ): Promise<void> {
   const report = page.getByRole("dialog", { name: "Import report" });
   await expect(report).toBeVisible();
-  await report.getByRole("button", { name: "Close" }).click();
+  await report.getByRole("button", { name: "Done" }).click();
   await expect(report).toBeHidden();
 }
