@@ -238,7 +238,9 @@
 }
 
 .card-pick-meta {
-  margin-top: var(--space-1);
+  /* the counts line sits at the foot of every card in a row, however long the description */
+  margin-top: auto;
+  padding-top: var(--space-1);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);

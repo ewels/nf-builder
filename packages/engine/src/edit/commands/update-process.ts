@@ -245,6 +245,19 @@ export function updateProcess(
     if (before?.kind === "named" && before.name !== row.name)
       renames.set(before.name, row.name);
   });
+  // so is a record field renamed in place: its uses in the script follow, as an input's do
+  wanted.inputs.forEach((row, i) => {
+    if (row.kind !== "record" || row.origin === null || !changes.rows.inputs[i])
+      return;
+    const before = original.inputs.find((r) => r.origin === row.origin);
+    if (before?.kind !== "record") return;
+    for (const f of row.fields) {
+      if (f.origin == null) continue;
+      const was = before.fields.find((b) => b.origin === f.origin);
+      if (was && was.name !== f.name && f.name !== "")
+        renames.set(was.name, f.name);
+    }
+  });
   const untouched = <T extends AstNode>(
     node: T | null,
     kept: boolean,

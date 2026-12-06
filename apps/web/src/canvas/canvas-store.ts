@@ -347,7 +347,7 @@ export interface WorkspaceActions {
    */
   includeCandidates(
     tab: string,
-    kind: "include" | "pipeline",
+    kind: "include" | "pipeline" | "project",
     session?: number,
   ): Promise<IncludeCandidatesOutcome>;
   /**

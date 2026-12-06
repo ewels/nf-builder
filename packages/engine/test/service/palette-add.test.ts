@@ -339,6 +339,39 @@ describe("F-314 palette add plans", () => {
     });
   });
 
+  it("F-314 UX-15: the project list keeps bound callables; adding one again calls it, then includes it under an alias", async () => {
+    const p = await open();
+    const say = { path: "modules/local/say/main.nf", name: "SAY" };
+    await p.applyPlan(
+      await p.plan({ item: "include", target: entry, choice: say }),
+    );
+    const listed = (await p.service.includeCandidates({
+      caller: "main.nf",
+      kind: "project",
+    })) as unknown as { candidates: { name: string; kind: string }[] };
+    expect(listed.candidates.map((c) => c.name)).toContain("SAY");
+    expect(
+      listed.candidates.every((c) =>
+        ["process", "workflow", "agent"].includes(c.kind),
+      ),
+    ).toBe(true);
+    // SAY is called already: a second add includes it as SAY_2 and calls that
+    const again = await p.plan({ item: "include", target: entry, choice: say });
+    expect(again.commands).toEqual([
+      {
+        kind: "addInclude",
+        caller: "main.nf",
+        name: "SAY",
+        alias: "SAY_2",
+        source: "./modules/local/say/main.nf",
+      },
+      { kind: "addCall", target: entry, callee: "SAY_2" },
+    ]);
+    await p.applyPlan(again, "b");
+    expect(p.snapshot()["main.nf"]).toContain("include { SAY as SAY_2 }");
+    expect(p.snapshot()["main.nf"]).toContain("SAY_2()");
+  });
+
   it("F-314 UX-15: Include lists nothing from a script that already includes the caller, directly or through another", async () => {
     const p = await open();
     const list = async (caller: string) => {

@@ -72,7 +72,8 @@ export interface IncludeCandidate {
 
 export interface IncludeCandidatesRequest {
   readonly caller: string;
-  readonly kind: "include" | "pipeline";
+  /** `project`: the processes, workflows and agents of the other scripts, bound here or not (the palette's project section). */
+  readonly kind: "include" | "pipeline" | "project";
 }
 
 const CONFIG_PATH = "nextflow.config";
@@ -153,11 +154,16 @@ export function includeCandidates(
     }
     for (const [name, { declaration, pipeline }] of declarations ?? []) {
       const found = CANDIDATE_KINDS[declaration.kind];
-      if (pipeline || !found || state.model.lookup(caller, name)) continue;
+      if (pipeline || !found) continue;
+      if (kind === "project") {
+        if (CALLABLE_KINDS.has(found)) out.push({ path, name, kind: found });
+        continue;
+      }
+      if (state.model.lookup(caller, name)) continue;
       out.push({ path, name, kind: found });
     }
   }
-  if (out.length === 0)
+  if (out.length === 0 && kind !== "project")
     throw refuse(
       kind === "pipeline"
         ? "There is no pipeline to include: no other typed script has an entry workflow."
@@ -477,6 +483,53 @@ export function paletteAddPlan(
       if (!found || !kind || found.pipeline)
         throw refuse(`${choice.name} isn't in ${choice.path}.`, path);
       const callable = CALLABLE_KINDS.has(kind);
+      const args = nullArguments(found.declaration);
+      // already included from that file (the palette's project section offers it again): call it, or, when this
+      // workflow calls it already, include it once more under a fresh alias, as a process is called once per scope
+      const bound = state.model.lookup(path, choice.name);
+      const sameSource =
+        bound?.kind === "include" &&
+        bound.include.target.kind === "file" &&
+        bound.include.target.path === choice.path;
+      if (bound && callable) {
+        const called = locateWorkflow(state, target).projection.nodes.some(
+          (n) =>
+            n.kind === "call" &&
+            (n.callee.declared ?? n.callee.name) === choice.name &&
+            n.callee.path === choice.path,
+        );
+        if (sameSource && !called)
+          return {
+            label: `Call ${choice.name}`,
+            name: choice.name,
+            path,
+            commands: [addCall(choice.name, args)],
+            node: call(choice.name),
+            open: null,
+            summary: `Added a call to ${choice.name} to ${where}.`,
+          };
+        let n = 2;
+        while (state.model.lookup(path, `${choice.name}_${n}`)) n += 1;
+        const alias = `${choice.name}_${n}`;
+        return {
+          label: `Include ${choice.name} as ${alias}`,
+          name: alias,
+          path,
+          commands: [
+            {
+              kind: "addInclude",
+              caller: path,
+              name: choice.name,
+              alias,
+              source: relativeSource(path, choice.path),
+            },
+            addCall(alias, args),
+          ],
+          node: call(alias),
+          open: null,
+          summary: `Included ${choice.name} as ${alias} and added a call to ${where}.`,
+        };
+      }
       const commands: EditCommand[] = [
         {
           kind: "addInclude",
@@ -487,8 +540,7 @@ export function paletteAddPlan(
         },
       ];
       // one null per input or take, as a new input is written at a call site (ADRs 0066 and 0068); lint wants them all
-      if (callable)
-        commands.push(addCall(choice.name, nullArguments(found.declaration)));
+      if (callable) commands.push(addCall(choice.name, args));
       return {
         label: `Include ${choice.name}`,
         name: choice.name,

@@ -78,7 +78,16 @@ export function RecordInputEditor({
       columns={{ labels: ["Field", "Type"], grid: "record-field-in" }}
       addLabel="Add field"
       onAdd={() =>
-        onChange([...value, { name: "", type: "", nullable: false }])
+        onChange([
+          ...value,
+          {
+            origin: null,
+            name: "",
+            type: "",
+            nullable: false,
+            description: "",
+          },
+        ])
       }
       message={ff.field("inputs", row, "fields", "Fields").message}
     >
@@ -125,6 +134,17 @@ export function RecordInputEditor({
             icon={<GlyphIcon name="close" />}
             onClick={() => onChange(withoutAt(value, j))}
           />
+          <div className="record-field-description">
+            {ff.text(
+              "inputs",
+              row,
+              `fields.${j}.description`,
+              `Field ${f.name || j + 1} description`,
+              f.description ?? "",
+              (v) => onChange(replaceAt(value, j, { ...f, description: v })),
+              { placeholder: "Description (optional)" },
+            )}
+          </div>
         </div>
       ))}
     </RecordFrame>

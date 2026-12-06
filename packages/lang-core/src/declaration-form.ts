@@ -70,9 +70,13 @@ export interface CodeRow {
 
 /** One field of a record input, `name: Type` (`Type?` when nullable). */
 export interface RecordInputField {
+  /** The field's index in the record as read; null (or absent) for a field added in the form. */
+  readonly origin?: number | null;
   readonly name: string;
   readonly type: string;
   readonly nullable: boolean;
+  /** The field's `@param` tag text (F-311); absent is empty. */
+  readonly description?: string;
 }
 
 /** One field of a record output, `name: value`. */

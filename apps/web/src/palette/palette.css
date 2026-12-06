@@ -380,3 +380,22 @@
 .include-list {
   width: 100%;
 }
+
+/* a project declaration shows the file it lives in, faded, after its name */
+.palette-item-path {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--text-subtle);
+}
+
+.palette-project {
+  margin-bottom: var(--space-4);
+}
+
+.palette-project .palette-item-label {
+  flex: none;
+}

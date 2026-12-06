@@ -612,3 +612,84 @@ describe("F-303 input renames", () => {
     });
   });
 });
+
+describe("F-303 record input fields", () => {
+  const source = `nextflow.enable.types = true
+
+/**
+ * Counts reads.
+ *
+ * @param id The sample.
+ * @param reads The reads.
+ */
+process COUNT {
+    tag id
+
+    input:
+    record(
+        id: String,
+        reads: Path
+    )
+
+    output:
+    n: String = 'x'
+
+    script:
+    """
+    wc -l \${reads} > \${id}.txt
+    """
+}
+`;
+
+  it("F-303 F-311 UX-41: renaming a record field renames its @param tag and its uses in the script and directives", async () => {
+    const state = await stateFor({ "p.nf": source });
+    const form = formOf(state, "p.nf", "COUNT");
+    const next: TypedProcessForm = {
+      ...form,
+      inputs: form.inputs.map((row) =>
+        row.kind === "record"
+          ? {
+              ...row,
+              fields: row.fields.map((f) =>
+                f.name === "id" ? { ...f, name: "sample" } : f,
+              ),
+            }
+          : row,
+      ),
+    };
+    const text = accepted(state, update("p.nf", "COUNT", next)).files[0]
+      ?.text as string;
+    expect(text).toContain("@param sample The sample.");
+    expect(text).toContain("tag sample");
+    expect(text).toContain("sample: String");
+    expect(text).toContain("${sample}.txt");
+    expect(text).not.toMatch(/\bid\b/);
+  });
+
+  it("F-311 UX-46: a record field's description is read from and written to its @param tag", async () => {
+    const state = await stateFor({ "p.nf": source });
+    const form = formOf(state, "p.nf", "COUNT");
+    const record = form.inputs[0];
+    expect(record?.kind === "record" && record.fields[1]?.description).toBe(
+      "The reads.",
+    );
+    expect(form.docKept).toEqual([]);
+    const next: TypedProcessForm = {
+      ...form,
+      inputs: form.inputs.map((row) =>
+        row.kind === "record"
+          ? {
+              ...row,
+              fields: row.fields.map((f) =>
+                f.name === "reads" ? { ...f, description: "One FASTQ." } : f,
+              ),
+            }
+          : row,
+      ),
+    };
+    const text = accepted(state, update("p.nf", "COUNT", next)).files[0]
+      ?.text as string;
+    expect(text).toContain("@param reads One FASTQ.");
+    expect(text).toContain("@param id The sample.");
+  });
+});

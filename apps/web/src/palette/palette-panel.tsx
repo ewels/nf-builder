@@ -23,6 +23,11 @@ import { PaletteSearch } from "./palette-search";
 import { usePaletteStore } from "./palette-store";
 import { PaletteTree } from "./palette-tree";
 import { PluginGroups } from "./plugin-groups";
+import {
+  ProjectSection,
+  searchProject,
+  useProjectCallables,
+} from "./project-section";
 import { paletteAdd } from "./use-palette-add";
 import { usePaletteView } from "./use-palette-view";
 
@@ -69,6 +74,11 @@ export function PalettePanel({
       ),
     [loaded, query],
   );
+  const projectAll = useProjectCallables();
+  const project = useMemo(
+    () => searchProject(projectAll, query),
+    [projectAll, query],
+  );
   const pluginItems = pluginGroups.reduce((n, g) => n + g.items.length, 0);
   // a search drops categories with no match, but the plugin items still need theirs
   const tree = useMemo(
@@ -89,13 +99,23 @@ export function PalettePanel({
   );
   const message = shown
     ? paletteMessage(
-        paletteItemCount(shown) + pluginItems,
+        paletteItemCount(shown) + pluginItems + project.length,
         matches ? matches.modules.length + matches.plugins.length : null,
       )
     : "none";
   return (
     <div className="palette">
       <PaletteSearch value={query} onChange={setQuery} />
+      <ProjectSection
+        shown={project}
+        onAdd={(key, label) =>
+          void paletteAdd(
+            { key, label },
+            activeViewport(canvasStore.getState().activeTab ?? "")?.centre() ??
+              null,
+          )
+        }
+      />
       {state.status === "error" ? (
         <PaletteMessage tone="error">
           Couldn't load the components for Nextflow {languageVersion}. Reload

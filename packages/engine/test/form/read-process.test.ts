@@ -130,8 +130,20 @@ describe("F-303 read process", () => {
       origin: 2,
       kind: "record",
       fields: [
-        { name: "a", type: "String", nullable: false },
-        { name: "b", type: "Path", nullable: false },
+        {
+          origin: 0,
+          name: "a",
+          type: "String",
+          nullable: false,
+          description: "",
+        },
+        {
+          origin: 1,
+          name: "b",
+          type: "Path",
+          nullable: false,
+          description: "",
+        },
       ],
       description: "",
     });

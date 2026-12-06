@@ -88,10 +88,12 @@ const inputRow = (
     return {
       origin,
       kind: "record",
-      fields: item.fields.map((f) => ({
+      fields: item.fields.map((f, i) => ({
+        origin: i,
         name: f.name.name,
         type: f.type ? noQuestion(slice(file, f.type)) : "",
         nullable: f.type?.nullable ?? false,
+        description: doc.params.find((e) => e.name === f.name.name)?.text ?? "",
       })),
       description: "",
     };
@@ -179,6 +181,8 @@ function keptTags(
   const owned = new Set<string>();
   for (const item of inputs)
     if (item.kind === "TypedName") owned.add(item.name.name);
+    else if (item.kind === "RecordInput")
+      for (const f of item.fields) owned.add(f.name.name);
   return keptDocTags(
     doc,
     owned,

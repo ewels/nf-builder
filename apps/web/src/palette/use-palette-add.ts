@@ -17,6 +17,7 @@ import { REGISTRY_PLUGIN_KEY } from "../registry/registry-lists";
 import { registryStore } from "../registry/registry-store";
 import { toast } from "../ui/toast-store";
 import { includePickerStore } from "./include-picker-store";
+import { parseProjectKey } from "./project-section";
 
 interface AddedItem {
   readonly key: string;
@@ -131,6 +132,12 @@ export async function paletteAdd(
 ): Promise<void> {
   if (item.key.startsWith(REGISTRY_PLUGIN_KEY)) {
     await addRegistryPlugin(item.key.slice(REGISTRY_PLUGIN_KEY.length));
+    return;
+  }
+  // a declaration of the project's own scripts: include it (or call it) with the source already chosen
+  const local = parseProjectKey(item.key);
+  if (local !== null) {
+    await paletteAdd({ key: "include", label: local.name }, at, local);
     return;
   }
   const module = registryNameOf(item.key);

@@ -69,7 +69,21 @@ function docRows(form: DeclarationForm): DocRows {
   return {
     description: form.description,
     docKept: form.docKept,
-    params: form.inputs.flatMap((row) => (row.kind === "named" ? [row] : [])),
+    // a record's fields are tagged like inputs; a field's origin is its row's and its own, kept apart from input origins
+    params: form.inputs.flatMap((row): DocRow[] =>
+      row.kind === "named"
+        ? [row]
+        : row.kind === "record"
+          ? row.fields.map((f) => ({
+              origin:
+                row.origin === null || f.origin == null
+                  ? null
+                  : -1 - (row.origin * 1000 + f.origin),
+              name: f.name,
+              description: f.description ?? "",
+            }))
+          : [],
+    ),
     returns: form.outputs,
   };
 }
