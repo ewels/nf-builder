@@ -275,5 +275,7 @@ export interface WorkspaceApi extends EngineApi {
   openProject(id: string): Promise<OpenedProject>;
   renameProject(id: string, name: string): Promise<ProjectMeta>;
   deleteProject(id: string): Promise<void>;
+  /** The number of files in each stored project, counted from the keys; `.nf-builder/` is left out and an empty project has no entry (F-714, UX-60). */
+  projectFileCounts(): Promise<Readonly<Record<string, number>>>;
   flush(): Promise<SaveState>;
 }

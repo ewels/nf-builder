@@ -121,6 +121,36 @@ describe("F-202 workspace", () => {
     expect(await b.workspace.readFile("README.md")).toBe("two\n");
   });
 
+  it("F-714 step 2 IO-01: projectFileCounts follows a save, a create and a delete", async () => {
+    const s = setup();
+    await s.watching;
+    expect(await s.workspace.projectFileCounts()).toEqual({});
+    const a = await s.workspace.createProject({
+      name: "A",
+      languageVersion: version,
+      files: [
+        { path: "a.nf", text: "x" },
+        { path: "b.nf", text: "x" },
+      ],
+    });
+    expect(await s.workspace.projectFileCounts()).toEqual({ [a.id]: 2 });
+    await s.workspace.openProject(a.id);
+    ok(await s.workspace.writeFiles([{ path: "c.nf", text: "x" }]));
+    await s.workspace.flush();
+    expect(await s.workspace.projectFileCounts()).toEqual({ [a.id]: 3 });
+    const b = await s.workspace.createProject({
+      name: "B",
+      languageVersion: version,
+      files: [{ path: "x.nf", text: "x" }],
+    });
+    expect(await s.workspace.projectFileCounts()).toEqual({
+      [a.id]: 3,
+      [b.id]: 1,
+    });
+    await s.workspace.deleteProject(a.id);
+    expect(await s.workspace.projectFileCounts()).toEqual({ [b.id]: 1 });
+  });
+
   it("F-605 FI-31: the workspace passes outline straight through and saves nothing", async () => {
     const s = setup();
     await s.watching;
