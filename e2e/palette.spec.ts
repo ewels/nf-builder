@@ -63,7 +63,7 @@ async function version(page: Page): Promise<string> {
   const text = await page
     .getByRole("heading", { name: /^Nextflow language \d/ })
     .textContent();
-  return (text ?? "").replace(/^.*·\s*/, "").trim();
+  return (text ?? "").replace(/^Nextflow language\s*/, "").trim();
 }
 
 test("F-204 step 1 UX-12: every category expands and collapses with its button", async ({
