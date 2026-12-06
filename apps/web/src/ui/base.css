@@ -111,3 +111,24 @@ kbd {
   border: 1px solid var(--border);
   border-radius: var(--radius-1);
 }
+
+/* shared parts (F-712, F-716): moved from dialog.css, now used outside dialogs */
+.mono {
+  font-family: var(--font-mono);
+}
+
+.caps {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+}
