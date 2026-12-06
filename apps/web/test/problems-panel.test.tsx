@@ -63,8 +63,8 @@ describe("problems panel", () => {
     const html = render([warning, error, hint]);
     expect(html).toContain('id="problems-panel"');
     expect(html).toContain('aria-label="Problems and suggestions"');
-    expect(html).toContain("✕");
-    expect(html).toContain("▲");
+    expect(html).toContain('data-severity-icon="error"');
+    expect(html).toContain('data-severity-icon="warning"');
     expect(html).toContain("Error");
     expect(html).toContain("Warning");
     expect(html).toContain(warning.message);

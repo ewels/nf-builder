@@ -145,7 +145,19 @@
 
 .problem-severity {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   font-weight: var(--weight-semibold);
+}
+
+.severity-icon {
+  flex: 0 0 auto;
+}
+
+/* in the status bar the icon takes the count's colour, not the check mark's green */
+.status-item svg.severity-icon {
+  color: inherit;
 }
 
 .problem-row.is-error .problem-severity {

@@ -1,7 +1,8 @@
 import type { Diagnostic, DocumentationTarget } from "@nf-builder/engine";
 import type { JSX, ReactNode } from "react";
 import { QuotedText } from "./quoted-text";
-import { SEVERITY_GLYPHS, SEVERITY_WORDS } from "./severity";
+import { SEVERITY_WORDS } from "./severity";
+import { SeverityIcon } from "./severity-icon";
 
 /**
  * One problem: a button that goes to it (severity, message, line and column, code) and, when the problem is fixable, a
@@ -67,7 +68,7 @@ export function ProblemRow({
         onFocus={() => onFocusPart("go")}
       >
         <span className="problem-severity">
-          <span aria-hidden="true">{SEVERITY_GLYPHS[d.severity]} </span>
+          <SeverityIcon severity={d.severity} />
           {SEVERITY_WORDS[d.severity]}
         </span>
         <span className="problem-message" id={messageId}>

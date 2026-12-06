@@ -182,7 +182,9 @@ for (const scheme of SCHEMES) {
     );
     expect(await heightOf(status)).toBe(26);
     await expect(problems).toHaveCSS("color", await colour("--danger-text"));
-    await expect(problems).toContainText("✕");
+    await expect(
+      problems.locator('[data-severity-icon="error"]'),
+    ).toBeVisible();
     await expect(problems).toContainText(/\d+ problems?/);
 
     await problems.click();

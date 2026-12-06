@@ -1,7 +1,7 @@
 import type { ProblemCounts, ProblemsView } from "@nf-builder/engine";
 import type { JSX } from "react";
 import type { DiagnosticsStatus } from "../problems/problems-store";
-import { SEVERITY_GLYPHS } from "../problems/severity";
+import { SeverityIcon } from "../problems/severity-icon";
 import "../problems/problems.css";
 import { CheckIcon } from "./icons";
 
@@ -43,7 +43,7 @@ export const statusLinkId = (view: ProblemsView): string => `status-${view}`;
 function ProblemsGlyph({ counts }: { counts: ProblemCounts }): JSX.Element {
   if (counts.problems === 0) return <CheckIcon />;
   const severity = counts.errors > 0 ? "error" : "warning";
-  return <span aria-hidden="true">{SEVERITY_GLYPHS[severity]}</span>;
+  return <SeverityIcon severity={severity} />;
 }
 
 function ProblemCounters({

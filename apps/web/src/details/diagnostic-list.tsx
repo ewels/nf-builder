@@ -1,6 +1,7 @@
 import { type Diagnostic, problemKey } from "@nf-builder/engine";
 import type { JSX } from "react";
-import { SEVERITY_GLYPHS, SEVERITY_WORDS } from "../problems/severity";
+import { SEVERITY_WORDS } from "../problems/severity";
+import { SeverityIcon } from "../problems/severity-icon";
 
 /** A node's problems: a severity word and a glyph, so colour isn't the only cue (QA-12). */
 export function DiagnosticList({
@@ -23,7 +24,7 @@ export function DiagnosticList({
             className={`details-problem is-${d.severity}`}
           >
             <span className="details-problem-severity">
-              <span aria-hidden="true">{SEVERITY_GLYPHS[d.severity]} </span>
+              <SeverityIcon severity={d.severity} />
               {SEVERITY_WORDS[d.severity]}
             </span>{" "}
             {d.message}
