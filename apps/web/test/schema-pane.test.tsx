@@ -678,6 +678,22 @@ describe("F-715 schema builder rows and groups", () => {
   });
 });
 
+describe("F-715 step 1 More menu styling", () => {
+  it("F-715 step 1 UX-70 ADR-0103: the param menu groups moves, move to and remove with separators, and Remove is a danger item with an icon, last", () => {
+    show(viewOf());
+    click(q('[aria-label="More for greeting"]'));
+    const menu = document.querySelector('[role="menu"]') as HTMLElement;
+    expect(menu.querySelectorAll("hr.context-menu-separator")).toHaveLength(2);
+    const items = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    const last = items.at(-1) as HTMLElement;
+    expect(last.classList.contains("is-danger")).toBe(true);
+    expect(last.querySelector("svg")).not.toBeNull();
+    expect(items.filter((i) => i.classList.contains("is-danger"))).toHaveLength(
+      1,
+    );
+  });
+});
+
 describe("F-603 samplesheet schema rows mode", () => {
   const column = (name: string, over: Partial<SamplesheetColumn> = {}) =>
     ({

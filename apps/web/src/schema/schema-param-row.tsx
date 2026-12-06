@@ -50,6 +50,7 @@ export function rowMenu(
     {
       id: "move-up",
       label: "Move up",
+      group: "move",
       disabled: index === 0 ? "Already first" : null,
       run: () =>
         move({ group: home, index: index - 1 }, `Moved ${row.name} up`),
@@ -57,6 +58,7 @@ export function rowMenu(
     {
       id: "move-down",
       label: "Move down",
+      group: "move",
       disabled: index === count - 1 ? "Already last" : null,
       run: () =>
         move({ group: home, index: index + 1 }, `Moved ${row.name} down`),
@@ -66,6 +68,7 @@ export function rowMenu(
       .map((h) => ({
         id: `move-to:${h.key ?? ""}`,
         label: `Move to ${h.title}`,
+        group: "to",
         run: () => {
           const target =
             h.key === null
@@ -80,6 +83,9 @@ export function rowMenu(
     {
       id: "remove",
       label: "Remove",
+      group: "remove",
+      icon: "trash" as const,
+      danger: true,
       removes: true,
       run: () =>
         ctx.onApply(removeRow(ctx.form, row.name), `Removed ${row.name}`),

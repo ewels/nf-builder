@@ -176,6 +176,7 @@ export function SchemaGroupCard({
     {
       id: "move-up",
       label: "Move up",
+      group: "move",
       disabled: index === 0 ? "Already first" : null,
       run: () =>
         ctx.onApply(
@@ -186,6 +187,7 @@ export function SchemaGroupCard({
     {
       id: "move-down",
       label: "Move down",
+      group: "move",
       disabled: index === last ? "Already last" : null,
       run: () =>
         ctx.onApply(
@@ -196,6 +198,9 @@ export function SchemaGroupCard({
     {
       id: "remove-group",
       label: "Remove group",
+      group: "remove",
+      icon: "trash",
+      danger: true,
       removes: true,
       disabled:
         group.params.length > 0 ? "Move or remove its parameters first." : null,
