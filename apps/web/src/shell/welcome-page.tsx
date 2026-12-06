@@ -6,7 +6,11 @@ import { WelcomeScreen } from "./welcome-screen";
 
 const TICK_MS = 60_000;
 
-export function WelcomePage(): JSX.Element {
+export function WelcomePage({
+  readOnly = false,
+}: {
+  readonly readOnly?: boolean;
+}): JSX.Element {
   const projects = useProjects((s) => s.status.projects);
   const fileCounts = useProjects((s) => s.fileCounts);
   const loadFileCounts = useProjects((s) => s.loadFileCounts);
@@ -41,6 +45,7 @@ export function WelcomePage(): JSX.Element {
       onBackUpAll={() => showDialog({ kind: "export-all" })}
       onRestore={() => showDialog({ kind: "new", route: "restore" })}
       focusHeading={welcomeFocus}
+      readOnly={readOnly}
     />
   );
 }

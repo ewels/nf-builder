@@ -17,7 +17,7 @@ import {
 import { historyStatus } from "./history.ts";
 import { projectFiles } from "./palette-add.ts";
 import { engineDiagnostics } from "./problems.ts";
-import { appStarted } from "./projects.ts";
+import { appStarted, reopenAfterReload } from "./projects.ts";
 import { applyOutcome, PHONE } from "./read-only.ts";
 import { createFromTemplate, templateFilesOnDisk } from "./templates.ts";
 
@@ -126,6 +126,7 @@ test("F-313 step 2 UX-16 AR-23: delete a file and a folder: rows and tabs go, un
   const gone = await projectFiles(page);
   expect(Object.keys(gone)).not.toContain("README.md");
   await page.reload();
+  await reopenAfterReload(page);
   await appStarted(page);
   await showFiles(page);
   await expect(filesPanel(page)).toBeVisible();

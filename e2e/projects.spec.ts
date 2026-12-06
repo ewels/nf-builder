@@ -13,6 +13,7 @@ import {
   readFile,
   readStoredDatabase,
   recordSaveStates,
+  reopenAfterReload,
   saveState,
   stubStorage,
   switcher,
@@ -48,6 +49,7 @@ test("F-202 step 1 IO-01 LA-01 QA-30: create a project, rename it, edit a file, 
   await editReadme(page, "one\n", "two\n");
   await expect(saveState(page)).toHaveText("Saved in this browser");
   await page.reload();
+  await reopenAfterReload(page);
   await expect(switcher(page)).toHaveText(/Renamed draft/);
   await expect
     .poll(() => readFile(page, "README.md"), { timeout: 15_000 })
@@ -189,6 +191,7 @@ test("F-202 UX-01: Cancel keeps a project; Delete removes it and it stays gone a
   await expect(dialog).toBeHidden();
   await expectNoProject(page);
   await page.reload();
+  await reopenAfterReload(page, "Keeper");
   await expect(switcher(page)).toHaveText(/Keeper/);
   await switcher(page).click();
   await expect(

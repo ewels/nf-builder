@@ -33,8 +33,10 @@ import {
 } from "./shell/status-bar";
 import { TabStrip } from "./shell/tab-strip";
 import { usePageKeys } from "./shell/use-page-keys";
+import { useUnsavedGuard } from "./shell/use-unsaved-guard";
 import { WelcomePage } from "./shell/welcome-page";
 import { showWelcome } from "./shell/welcome-screen";
+import { LoadingState } from "./ui/state";
 import { ToastRegion } from "./ui/toast";
 import { toast } from "./ui/toast-store";
 import { TabPanel } from "./views/tab-panel";
@@ -88,6 +90,7 @@ export function AppShell(): JSX.Element {
   useHistoryKeys();
   useClipboardKeys();
   usePageKeys();
+  useUnsavedGuard();
   const readOnly = useReadOnly();
   const left = useLayout((s) => s.left);
   const right = useLayout((s) => s.right);
@@ -129,14 +132,27 @@ export function AppShell(): JSX.Element {
   const rightWidth = right.collapsed ? COLLAPSED_WIDTH : right.width;
   const onNewProject = () => showDialog({ kind: "new", route: newRoute });
   const onImport = () => showDialog({ kind: "new", route: "import" });
-  if (welcome)
+  // before `start` settles nothing is open yet: the welcome chrome with a Starting… centre, not the builder shell (ADR 0112)
+  const starting = !started && !hasProject;
+  if (welcome || starting)
     return (
       <div className="app-shell">
-        <WelcomeHeader onNewProject={onNewProject} onImport={onImport} />
+        <WelcomeHeader
+          onNewProject={onNewProject}
+          onImport={onImport}
+          readOnly={readOnly}
+        />
         <div className="app-notices">
           <StorageNotice readOnly={readOnly} />
+          <ReadOnlyNote />
         </div>
-        <WelcomePage />
+        {welcome ? (
+          <WelcomePage readOnly={readOnly} />
+        ) : (
+          <main className="welcome is-alone is-starting">
+            <LoadingState>Starting…</LoadingState>
+          </main>
+        )}
         <ProjectDialogs />
         <ToastRegion />
         <WelcomeStatusBar

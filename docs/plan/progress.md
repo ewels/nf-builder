@@ -1305,3 +1305,9 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Review: double-read tooltip on the go button, a collapsed-groups Tab check, closed test contexts and a wait for the details summary; simplifier proposals applied.
 - State: `pnpm check` green; F-717, F-309, F-703, F-208 and F-308 e2e green. Baselines from CI run 47658108358 compared side by side with the Problems, CodeViews and ReadOnly artboards; other baselines changed only by the severity icon and the panel height. `passes` true.
 - Blockers: none. Artboard parity (F-713 to F-717) is complete; stopping for the maintainer's testing and feedback session before F-704 and F-705.
+
+## 2026-12-06 · Maintainer feedback: welcome on every load, unload warning; Pages fix · Claude (autonomous)
+- Did: fixed the Pages deploy, broken since #109 (F-702): `check:registry` skipped a lone directory argument (#118); the site serves `main` again. Every load now shows the welcome page with the stored projects, most recently opened first, also in read-only (list and Open only); a `beforeunload` warning only while a save is pending, in flight or failed or a draft does not parse.
+- Decisions: [ADR 0112](../adr/0112-welcome-on-every-load-and-unload-warning.md) supersedes ADR 0108 point 2's reload line; UX-04, UX-60 and IO-01 amended.
+- State: e2e tests that relied on a reload reopening the project open it from the welcome page; outcomes unchanged.
+- Blockers: none. Next: F-704 and F-705 after the maintainer's testing session.

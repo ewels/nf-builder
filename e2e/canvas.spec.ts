@@ -26,6 +26,7 @@ import {
   confirmDelete,
   createProjectInUi,
   deleteDialog,
+  reopenAfterReload,
   switcher,
 } from "./projects.ts";
 import { tokenColour } from "./tokens.ts";
@@ -548,6 +549,7 @@ test("F-205 F-202 UX-20 IO-01: after a reload the reopened project's canvas show
     "Saved in this browser",
   );
   await page.reload();
+  await reopenAfterReload(page);
   await canvasReady(page);
   await expect(page.getByRole("tab", { name: "main.nf" })).toBeVisible();
   await expect(page.locator(".react-flow__node")).toHaveCount(nodes);
