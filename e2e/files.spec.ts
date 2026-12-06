@@ -395,6 +395,7 @@ test("F-210 UX-20 UX-52 IO-02: a script with a workflow opens its canvas tab, RE
   );
   const sidecar = await readFile(page, ".nf-builder/layout.json");
   const lines = page.locator(".monaco-editor .view-lines");
+  await expect(lines).not.toHaveText("");
   const shown = await lines.textContent();
   await lines.click();
   await page.keyboard.type("x");
