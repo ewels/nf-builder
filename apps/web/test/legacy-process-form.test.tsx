@@ -320,4 +320,53 @@ describe("F-306 legacy process form", () => {
       [...host.querySelectorAll("h3")].map((h) => h.textContent),
     ).toContain("Stage");
   });
+
+  it("F-711 step 7 UX-41: the legacy form uses the same rows, icon buttons and section heads", async () => {
+    await render();
+    const heads = [...host.querySelectorAll(".popup-section-head")];
+    expect(
+      heads.map((h) => [
+        h.querySelector("h3")?.textContent,
+        h.querySelector("button")?.textContent ?? null,
+      ]),
+    ).toEqual([
+      ["Inputs", "Add input"],
+      ["Outputs", "Add output"],
+      ["Directives", "Add directive"],
+      ["Script", null],
+      ["Stub", "Add stub"],
+    ]);
+    const inputs = [...host.querySelectorAll("section")].find(
+      (x) => x.querySelector("h3")?.textContent === "Inputs",
+    ) as HTMLElement;
+    expect(
+      [...inputs.querySelectorAll(".decl-head span")]
+        .map((x) => x.textContent)
+        .filter(Boolean),
+    ).toEqual(["Qualifier", "Value", "Options"]);
+    expect(host.querySelector(".popup-field-label")).toBeNull();
+    const row = inputs.querySelector("li") as HTMLElement;
+    expect(row.querySelector(".grip")).not.toBeNull();
+    const remove = row.querySelector(
+      'button[aria-label^="Remove "]',
+    ) as HTMLButtonElement;
+    expect(remove.textContent).toBe("");
+    // the component × is an icon button with the same name as before
+    const component = button("Remove component 1 of input 1");
+    expect(component.textContent).toBe("");
+    expect(button("Add component to input 1").className).toContain("popup-add");
+    // an output's emit, optional and topic sit on the second row under small mono labels
+    const outputs = [...host.querySelectorAll("section")].find(
+      (x) => x.querySelector("h3")?.textContent === "Outputs",
+    ) as HTMLElement;
+    const second = outputs.querySelector(".decl-description") as HTMLElement;
+    expect(
+      [...second.querySelectorAll(".popup-inline-label")].map(
+        (x) => x.textContent,
+      ),
+    ).toEqual(["emit:", "topic:"]);
+    expect(
+      second.querySelector('[data-field="outputs.0.optional"]'),
+    ).not.toBeNull();
+  });
 });

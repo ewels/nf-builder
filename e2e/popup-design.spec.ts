@@ -1,6 +1,9 @@
 // F-711 end-to-end checks of the edit popup against the Popup artboard (ADR 0103).
+
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { clickEmptyCanvas, layoutSettled } from "./canvas.ts";
+import { REPO_ROOT } from "../scripts/check-common.ts";
+import { clickEmptyCanvas, layoutSettled, node } from "./canvas.ts";
 import { SCHEMES } from "./design.ts";
 import {
   currentFiles,
@@ -180,3 +183,108 @@ for (const size of [
       dialog.locator('[data-field="directives.0.args"]'),
     ).toHaveCount(0);
   });
+
+for (const scheme of SCHEMES)
+  test(`F-711 step 1 UX-40 ADR-0103 in ${scheme}: the head has the kind tile, the mono name, the path and kind, and a × that closes and returns the focus; three tabs; the footer hint; head, tabs and footer stay in view`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.emulateMedia({ colorScheme: scheme });
+    await openStoredFixture(page, `popup-head-${scheme}`, CONFIGURE_START);
+    await openPopupByDoubleClick(page, GREET_NODE);
+    const dialog = popup(page);
+    await expect(dialog).toBeVisible();
+    const tile = dialog.locator(".popup-kind");
+    await expect(tile).toHaveText("P");
+    expect((await tile.boundingBox())?.width).toBe(32);
+    const title = dialog.getByRole("heading", { level: 2 });
+    await expect(title).toHaveText("Edit process GREET");
+    expect(
+      await title.evaluate((el) => getComputedStyle(el).fontFamily),
+    ).toMatch(/mono/i);
+    await expect(dialog.locator(".dialog-head .hint")).toHaveText(
+      "modules/local/greet/main.nf · typed process",
+    );
+    await expect(dialog.getByRole("tab")).toHaveText([
+      "Configure",
+      "Code",
+      "Docs",
+    ]);
+    await expect(dialog.locator(".dialog-hint")).toHaveText(
+      "Changes apply as one undo step",
+    );
+    // the body scrolls; the head, the tabs and the footer stay in view
+    await dialog.locator(".dialog-body").evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    for (const target of [
+      dialog.getByRole("button", { name: "Close" }),
+      dialog.getByRole("tab", { name: "Configure" }),
+      dialog.getByRole("button", { name: "Apply" }),
+    ])
+      await expect(target).toBeInViewport();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(node(page, GREET_NODE)).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.activeElement?.closest(".react-flow__node") !== null,
+        ),
+      )
+      .toBe(true);
+  });
+
+test("F-711 step 7 UX-46 LA-50: the Docs tab edits the descriptions, which are written as @param and @return; the legacy popup has the same rows", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await openStoredFixture(page, "popup-docs", CONFIGURE_START);
+  const file = "modules/local/greet/main.nf";
+  await openPopupByDoubleClick(page, GREET_NODE);
+  const dialog = popup(page);
+  await dialog.getByRole("tab", { name: "Docs" }).click();
+  await expect(dialog.getByRole("tab", { name: "Docs" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  // arrow keys cycle through the tabs
+  await dialog.getByRole("tab", { name: "Docs" }).press("ArrowRight");
+  await expect(dialog.getByRole("tab", { name: "Configure" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await dialog.getByRole("tab", { name: "Docs" }).click();
+  await dialog
+    .locator('[data-field="inputs.0.description"]')
+    .fill("Who to greet");
+  await dialog
+    .locator('[data-field="outputs.0.description"]')
+    .fill("The greeting file");
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect(dialog).toHaveCount(0);
+  await layoutSettled(page);
+  const text = (await currentFiles(page))[file] as string;
+  expect(text).toContain("@param name Who to greet");
+  expect(text).toContain("@return text The greeting file");
+});
+
+test("F-711 step 7 UX-46: the legacy popup's Docs tab has the same rows", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await openStoredFixture(
+    page,
+    "popup-docs-legacy",
+    join(REPO_ROOT, "tools/oracle/cases/f306-start"),
+  );
+  await openPopupByDoubleClick(page, "main.nf#/legacy_out");
+  const legacy = page.getByRole("dialog", {
+    name: "Edit process LEGACY_COUNT",
+  });
+  await legacy.getByRole("tab", { name: "Docs" }).click();
+  await expect(
+    legacy.getByRole("heading", { name: "Inputs", level: 3 }),
+  ).toBeVisible();
+  await expect(legacy.locator(".form-row > label code").first()).toBeVisible();
+});

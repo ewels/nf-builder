@@ -82,7 +82,7 @@ describe("F-711 form headings", () => {
     expect(
       formHeading({ kind: "outputs", path: "main.nf" }, "outputs"),
     ).toMatchObject({
-      name: "output",
+      name: "outputs",
       kindWord: "output block",
       tone: "output",
     });

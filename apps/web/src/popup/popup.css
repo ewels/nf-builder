@@ -4,21 +4,29 @@
   max-height: 90vh;
 }
 
-.edit-popup h2 {
-  margin: 0 0 var(--space-2);
+.popup-kind {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--kind-fg);
+  background: var(--kind-bg);
+  border-radius: var(--radius-1);
+  font-size: 13px;
+  font-weight: var(--weight-semibold);
 }
 
 .popup-tabs {
   display: flex;
-  gap: var(--space-1);
+  gap: var(--space-4);
   margin-bottom: var(--space-3);
   border-bottom: 1px solid var(--border);
 }
 
-.popup-tabs [role="tab"] {
+.popup-tabs .subtab {
+  padding: var(--space-2) 0;
   font: inherit;
-  font-weight: var(--weight-medium);
-  padding: var(--space-1) var(--space-3);
   color: var(--text-muted);
   background: none;
   border: 0;
@@ -27,22 +35,20 @@
   cursor: pointer;
 }
 
-.popup-tabs [role="tab"][aria-selected="true"] {
+.popup-tabs .subtab[aria-selected="true"] {
   color: var(--text);
+  font-weight: var(--weight-medium);
   border-bottom-color: var(--accent);
 }
 
-.popup-tabs [role="tab"][aria-disabled="true"] {
+.popup-tabs .subtab[aria-disabled="true"] {
   color: var(--text-disabled);
   cursor: default;
 }
 
-/* A fieldset that only groups controls, so that disabling it disables them all (F-323) */
-.popup-bare {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+.popup-tabs .subtab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 
 /* the form's sections are plain: an h3 head, then rows (ADR 0103); the one fieldset only groups the controls so that disabling it disables them all */
@@ -256,10 +262,6 @@
   color: var(--text-disabled);
 }
 
-.popup-migrate {
-  margin-right: auto;
-}
-
 .popup-check {
   display: flex;
   flex: none;
@@ -320,11 +322,6 @@
 
 .popup-message:empty {
   display: none;
-}
-
-.popup-tabs [role="tab"]:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
 }
 
 .code-tab-toolbar {

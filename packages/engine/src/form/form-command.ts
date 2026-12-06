@@ -96,7 +96,7 @@ export function formHeading(
     at.kind === "declaration"
       ? at.name
       : at.kind === "outputs"
-        ? "output"
+        ? "outputs"
         : at.kind === "statement"
           ? kind === "factory"
             ? "channel factory"
