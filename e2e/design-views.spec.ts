@@ -6,6 +6,7 @@ import { heightOf, style } from "./design.ts";
 import { readProject } from "./engine.ts";
 import {
   F309_FIXTURE,
+  problemGroupToggle,
   problemRow,
   problemsFilter,
   problemsPanel,
@@ -183,4 +184,54 @@ test("F-717 step 1 UX-03: the x closes the panel and returns focus to the opener
   await close.click();
   await expect(problemsPanel(page)).toHaveCount(0);
   await expect(opener).toBeFocused();
+});
+
+test("F-717 step 1 UX-03 QA-11: file groups collapse and expand by click and by keyboard", async ({
+  page,
+}) => {
+  await openWithError(page);
+  await statusCount(page, "problems").click();
+  const panel = problemsPanel(page);
+  const rows = problemRow(page);
+  await expect(rows).toHaveCount(2);
+  const broken = problemGroupToggle(page, "broken.nf");
+  await expect(broken).toHaveAttribute("aria-expanded", "true");
+  await broken.click();
+  await expect(broken).toHaveAttribute("aria-expanded", "false");
+  await expect(rows).toHaveCount(1);
+  await expect(problemRow(page, "syntax")).toHaveCount(0);
+  // the count of the collapsed group stays
+  await expect(broken.locator(".problems-file-count")).toHaveText("1");
+  await broken.click();
+  await expect(rows).toHaveCount(2);
+
+  // ArrowUp from the first row reaches its head, Enter toggles it, ArrowDown comes back to the row
+  const first = rows.first().locator(".problem-go");
+  await first.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(broken).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(broken).toHaveAttribute("aria-expanded", "false");
+  await expect(rows).toHaveCount(1);
+  await expect(broken).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(problemGroupToggle(page, "main.nf")).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(problemGroupToggle(page, "main.nf")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await expect(rows).toHaveCount(0);
+  // every group collapsed: the list is still one tab stop, on a head
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(1);
+  await broken.click();
+  await expect(rows).toHaveCount(2);
+
+  // one Tab stop in the list (the last head or row used): Tab from the close button enters it, Tab again leaves the panel
+  await panel.getByRole("button", { name: "Close problems panel" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(panel.locator(".problems-list :focus")).toHaveCount(1);
+  await page.keyboard.press("Tab");
+  await expect(panel.locator(":focus")).toHaveCount(0);
 });

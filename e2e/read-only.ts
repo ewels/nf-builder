@@ -117,6 +117,10 @@ export const visibleControls = (page: Page): Promise<string[]> =>
         found.add("theme");
         continue;
       }
+      if (el.classList.contains("problems-group-toggle")) {
+        found.add("problem-group");
+        continue;
+      }
       if (el.classList.contains("problem-go")) {
         found.add("problem");
         continue;
@@ -150,6 +154,7 @@ export const READ_ONLY_ALLOWED: readonly RegExp[] = [
   // the status bar's problem and suggestion counts open the panel, which only reads
   /^button: .*\b(problems?|suggestions?)$/,
   /^problem$/, // a row of the panel, which goes to its place
+  /^problem-group$/, // a file group's head, which collapses or expands its rows (F-717)
   /^button: Close problems panel$/,
   // the panel's severity filter and filter field narrow what is listed (F-717)
   /^radio: (All|Errors|Warnings)$/,

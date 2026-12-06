@@ -3,6 +3,7 @@ import { NO_FILTER, problemKey, problemSections } from "@nf-builder/engine";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ProblemsPanelView } from "../src/problems/problems-panel";
+import { groupKey } from "../src/problems/problems-store";
 
 const at = (line: number, column: number, start: number) => ({
   start,
@@ -51,6 +52,8 @@ const render = (
       notice={null}
       filter={NO_FILTER}
       onFilter={() => undefined}
+      collapsed={new Set()}
+      onToggleGroup={() => undefined}
       onView={() => undefined}
       onClose={() => undefined}
       onGo={() => undefined}
@@ -115,6 +118,32 @@ describe("problems panel", () => {
     const suggestions = render([warning, hint], { view: "suggestions" });
     expect(suggestions).not.toContain('aria-label="Severity"');
     expect(suggestions).toContain('aria-label="Filter problems"');
+  });
+
+  it("F-717 step 1 UX-03: a group head is a button with aria-expanded and aria-controls; a collapsed group renders no rows; heads have tabindex -1", () => {
+    const open = render([warning, error]);
+    expect(open).toMatch(
+      /<button[^>]*aria-expanded="true"[^>]*class="problems-group-toggle"|<button[^>]*class="problems-group-toggle"[^>]*aria-expanded="true"/,
+    );
+    expect(open).toMatch(/class="problems-group-toggle"[^>]*aria-controls="/);
+    expect(open).toMatch(/class="problems-group-toggle"[^>]*tabindex="-1"/);
+    expect(open.match(/class="problem-row /g)).toHaveLength(2);
+    const closed = render([warning, error], {
+      collapsed: new Set([groupKey("problems", "lib.nf")]),
+    });
+    expect(closed).toMatch(
+      /aria-expanded="false"[^>]*class="problems-group-toggle"|class="problems-group-toggle"[^>]*aria-expanded="false"/,
+    );
+    expect(closed.match(/class="problem-row /g)).toHaveLength(1);
+    expect(closed).not.toContain("Unexpected token");
+    // the count stays
+    expect(closed).toMatch(/lib\.nf[\s\S]*problems-file-count[^>]*>1</);
+    // the other tab's collapsed state is separate
+    expect(
+      render([warning, error], {
+        collapsed: new Set([groupKey("suggestions", "lib.nf")]),
+      }).match(/class="problem-row /g),
+    ).toHaveLength(2);
   });
 
   it("F-717 step 1 UX-03 ADR-0103: a filter that matches nothing shows the empty state with the text; tab counts stay the totals", () => {

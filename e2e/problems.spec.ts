@@ -152,6 +152,9 @@ test("F-309 UX-70 QA-11: the status bar, the panel's tabs, rows and fix buttons 
   await page.keyboard.press("Tab");
   const goButtons = panel.locator(".problem-go");
   await expect(goButtons.nth(0)).toBeFocused();
+  // the second row is the first of the next file, so ArrowDown meets that group's head first (F-717), then the row
+  await page.keyboard.press("ArrowDown");
+  await expect(panel.locator(".problems-group-toggle").nth(1)).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(goButtons.nth(1)).toBeFocused();
   await page.keyboard.press("Home");
