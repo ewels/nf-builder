@@ -31,6 +31,13 @@ export function shortSummary(summary: string): string {
         ? `${verb[0]?.toUpperCase()}${verb.slice(1).toLowerCase()} `
         : "",
   );
+  // "allows for the definition of the dependencies" and "allows the usage of any option" read as Define and Use
+  s = s
+    .replace(
+      /^the\s+\S+\s+directive\s+allows\s+for\s+the\s+definition\s+of\s+/i,
+      "Define ",
+    )
+    .replace(/^the\s+\S+\s+directive\s+allows\s+the\s+usage\s+of\s+/i, "Use ");
   const sentence = s.split(/(?<=[.;:])\s/)[0] ?? s;
   const words = sentence.replace(/[.;:]$/, "");
   return words.length > 0

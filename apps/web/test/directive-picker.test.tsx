@@ -159,3 +159,24 @@ describe("F-303 directive picker", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("F-303 directive summaries", () => {
+  it("F-303 UX-41: summaries drop the 'The X directive allows…' preamble", async () => {
+    const { shortSummary } = await import("../src/popup/directive-picker");
+    expect(
+      shortSummary(
+        "The `conda` directive allows for the definition of the process dependencies using Conda.",
+      ),
+    ).toBe("Define the process dependencies using Conda");
+    expect(
+      shortSummary(
+        "The `clusterOptions` directive allows the usage of any native option.",
+      ),
+    ).toBe("Use any native option");
+    expect(
+      shortSummary(
+        "The `cpus` directive allows you to define the number of CPUs.",
+      ),
+    ).toBe("Define the number of CPUs");
+  });
+});
