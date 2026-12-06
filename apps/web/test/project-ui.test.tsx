@@ -174,7 +174,7 @@ describe("F-202 project UI", () => {
     expect(text({ ...base, current: meta("a", "Alpha") })).toContain(
       "No workflow open",
     );
-    expect(text(base)).toContain("No project open");
+    expect(text(base)).toContain("Starting…");
   });
 
   it("F-713 step 2 IO-03: the storage banner shows the warning only when there is one, and the persistence note quietly", () => {

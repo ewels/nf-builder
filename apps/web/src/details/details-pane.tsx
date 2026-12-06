@@ -34,6 +34,7 @@ import {
 } from "../registry/registry-status";
 import "./details.css";
 import { updateRegistryFolder } from "../registry/registry-update";
+import { EmptyState } from "../ui/state";
 import { FileDetails } from "./file-details";
 import { NodeDetailsView } from "./node-details";
 import type { RegistryDetailsView } from "./registry-details";
@@ -96,7 +97,12 @@ export function DetailsBody({
   ) => Promise<string | null>;
 }): JSX.Element {
   if (content.status !== "ready")
-    return <p className="muted">Nothing selected</p>;
+    return (
+      <EmptyState icon="info" title="Nothing selected">
+        Select a node or an edge to see its details. Press Tab to move through
+        nodes.
+      </EmptyState>
+    );
   const { projection } = content;
   if (selection.length >= 2) {
     const nodes = selection.flatMap((id) => {

@@ -15,6 +15,7 @@ import { usePlugins } from "../registry/plugin-store";
 import { RegistrySection } from "../registry/registry-section";
 import { useRegistry } from "../registry/registry-store";
 import "./palette.css";
+import { LoadingState } from "../ui/state";
 import { PaletteHeading } from "./palette-heading";
 import { PaletteMessage } from "./palette-message";
 import { paletteMessage } from "./palette-message-rule";
@@ -101,7 +102,7 @@ export function PalettePanel({
           the page to try again.
         </PaletteMessage>
       ) : shown === undefined ? (
-        <PaletteMessage>Loading components…</PaletteMessage>
+        <LoadingState>Loading components…</LoadingState>
       ) : message === "no-match" ? (
         <PaletteMessage>No components match "{query.trim()}".</PaletteMessage>
       ) : message === "no-language-match" ? (

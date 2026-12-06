@@ -15,15 +15,15 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-2);
+  background: var(--surface-sunken);
+  color: var(--text-subtle);
+  border-radius: var(--radius-3);
 }
 
 .state-title {
   margin: 0;
-  font-size: var(--text-lg);
-  line-height: var(--leading-lg);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
   font-weight: var(--weight-semibold);
   color: var(--text);
 }
@@ -32,9 +32,21 @@
   margin: 0;
 }
 
+/* The design's .hint: a small line in the subtle text colour (docs/design/components.css). */
+.state-text.hint {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--text-subtle);
+}
+
+/* The spinner sits above its text (States artboard); `inline` keeps the row. */
 .state-loading {
-  flex-direction: row;
+  gap: 10px;
   justify-content: center;
+}
+
+.state-loading.is-inline {
+  flex-direction: row;
 }
 
 .state-error {
@@ -64,4 +76,9 @@
   .spinner {
     animation: none;
   }
+}
+
+.state-loading progress {
+  display: block;
+  margin: var(--space-2) auto 0;
 }

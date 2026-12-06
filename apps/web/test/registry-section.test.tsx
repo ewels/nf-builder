@@ -281,7 +281,7 @@ describe("registry section", () => {
 
   it("F-204 F-502: before the store loads, PalettePanel still renders statically", () => {
     const html = renderToStaticMarkup(<PalettePanel languageVersion="26.10" />);
-    expect(html).toMatch(/role="status"[^>]*>Loading components…/);
+    expect(html).toMatch(/role="status"[^>]*>.*Loading components…/);
     expect(html).toContain("registry.nextflow.io");
     expect(html).toContain("Loading registry modules…");
   });

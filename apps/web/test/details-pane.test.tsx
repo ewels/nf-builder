@@ -560,7 +560,7 @@ describe("F-206 details pane", () => {
     );
   });
 
-  it("F-206 F-201: with no project, or while one loads, the body is exactly Nothing selected", () => {
+  it("F-714 step 4 UX-30: with no project or while one loads the body is the Nothing selected empty state with its info tile and hint", () => {
     const body = (content: Parameters<typeof DetailsBody>[0]["content"]) =>
       renderToStaticMarkup(
         <DetailsBody
@@ -569,12 +569,17 @@ describe("F-206 details pane", () => {
           details={{ status: "idle" }}
         />,
       );
-    expect(body({ status: "empty" })).toBe(
-      '<p class="muted">Nothing selected</p>',
-    );
-    expect(body({ status: "loading" })).toBe(
-      '<p class="muted">Nothing selected</p>',
-    );
+    for (const html of [
+      body({ status: "empty" }),
+      body({ status: "loading" }),
+    ]) {
+      expect(html).toContain('class="state state-empty"');
+      expect(html).toContain('class="state-tile"');
+      expect(html).toMatch(/<h3 class="state-title">Nothing selected<\/h3>/);
+      expect(html).toContain(
+        "Select a node or an edge to see its details. Press Tab to move through nodes.",
+      );
+    }
   });
 
   it("F-601 UX-31: the entry summary links nextflow.config when the project has one, and other workflows don't", () => {

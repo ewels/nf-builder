@@ -129,9 +129,11 @@ describe("palette tree", () => {
     ).toMatch(/role="alert"/);
   });
 
-  it('F-204: before the palette loads, PalettePanel shows "Loading components…" in a status region', () => {
+  it('F-204 F-714 step 4: before the palette loads, PalettePanel shows a status region holding the spinner and "Loading components…"', () => {
     const html = renderToStaticMarkup(<PalettePanel languageVersion="26.10" />);
-    expect(html).toMatch(/role="status"[^>]*>Loading components…/);
+    expect(html).toMatch(
+      /role="status"[^>]*><span class="spinner"[^>]*><\/span><span>Loading components…<\/span>/,
+    );
   });
 });
 
