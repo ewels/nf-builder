@@ -203,9 +203,13 @@ export interface AddDocsPublishing {
   readonly kind: "addDocsPublishing";
 }
 
-/** Writes assets/metro_map.mmd from the entry workflow, sets `manifest.diagram` and embeds the SVG in README.md; refused when the map exists (F-607, FI-50, FI-53). */
+/** Writes assets/metro_map.mmd from the entry workflow, sets `manifest.diagram` (and `manifest.name` for a new `title`) and embeds the SVG in README.md unless `readme` is false; refused when the map exists (F-607, FI-50, FI-53). */
 export interface AddMetroMap {
   readonly kind: "addMetroMap";
+  /** The map's title; when it differs from `manifest.name` (or there is none), `manifest.name` is set to it too, in the same step (F-712, FI-50). */
+  readonly title?: string;
+  /** False leaves README.md alone; true or not given embeds the SVG as before (F-712, FI-54). */
+  readonly readme?: boolean;
 }
 
 /** Replaces assets/metro_map.mmd with the map generated from the entry workflow, discarding a hand edit (F-607, FI-52). */

@@ -455,10 +455,6 @@
   max-height: 92vh;
 }
 
-.migrate-dialog h2 {
-  margin: 0 0 var(--space-2);
-}
-
 .migrate-type {
   display: flex;
   align-items: center;

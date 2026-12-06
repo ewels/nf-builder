@@ -144,6 +144,7 @@ export { edgeMismatches } from "./canvas/mismatch";
 export { copyReason } from "./clipboard/fragment";
 export * from "./config";
 export { nodeView } from "./details/node-view";
+export { detailsStatus } from "./details/status";
 export { workflowSuggestions } from "./details/suggestions";
 export { workflowSummary } from "./details/summary";
 export type {
@@ -173,6 +174,7 @@ export {
 export type { DraftCallProblem, DraftLints } from "./diagnostics/draft";
 export { loadLints } from "./diagnostics/lints";
 export { applyTextEdits } from "./diagnostics/text-edits";
+export { lineDiff } from "./diff/line-diff";
 export {
   applyCommand,
   commit,
@@ -428,6 +430,7 @@ export { createSourceFile } from "./source/source-file";
 export { verifyModel } from "./source/verify";
 export {
   BLANK_TEMPLATE,
+  type TemplateCard,
   type TemplateList,
   templateFiles,
   templateList,

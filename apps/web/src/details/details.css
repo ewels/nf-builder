@@ -1,7 +1,15 @@
 .details-header {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: var(--space-2);
+}
+
+.details-header-actions {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
 }
 
 .details-action:disabled {
@@ -13,22 +21,77 @@
   font-family: var(--font-mono);
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   overflow-wrap: anywhere;
 }
 
-/* the kind as a badge under the name */
-.details-kind {
-  display: inline-flex;
+.details-head {
+  display: flex;
   align-items: center;
-  height: 18px;
-  margin: var(--space-1) 0 0;
-  padding: 0 6px;
-  border-radius: var(--radius-1);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
+  gap: var(--space-2);
+}
+
+.details-head-text {
+  min-width: 0;
+}
+
+.details-subtitle {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
   color: var(--text-muted);
+}
+
+.details-kind {
+  font-weight: var(--weight-semibold);
+}
+
+.details-dl {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 6px 10px;
+  margin: var(--space-3) 0 0;
+  font-size: 12px;
+}
+
+.details-dl dt {
+  color: var(--text-subtle);
+}
+
+.details-dl dt::first-letter {
+  text-transform: uppercase;
+}
+
+.details-dl dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.details-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-2);
+  font-size: var(--text-sm);
+  color: var(--text);
   background: var(--surface-sunken);
+}
+
+.details-status[data-valid="true"] {
+  color: var(--success-text);
+  background: var(--success-subtle);
+}
+
+.details-status[data-valid="false"] {
+  color: var(--danger-text);
+  background: var(--danger-subtle);
+}
+
+.details-status svg {
+  flex: none;
 }
 
 .details-note,
@@ -52,10 +115,9 @@
   color: var(--text-subtle);
 }
 
-.details-file,
 .details-description {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-md);
   overflow-wrap: anywhere;
 }
 
@@ -72,6 +134,7 @@
   font-size: 12px;
 }
 
+/* the cards of the design's `.card`: a surface with a border, one row per port, the rows divided by a hairline */
 .details-list > li {
   padding: var(--space-1) var(--space-2);
   background: var(--surface-2);
@@ -83,25 +146,71 @@
   margin-top: var(--space-1);
 }
 
+.details-ports {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+}
+
+.details-ports > li,
+.details-ports > li + li {
+  margin: 0;
+  padding: 7px 10px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.details-ports > li + li {
+  border-top: 1px solid var(--border);
+}
+
+/* a port: the name and type on the left, where it comes from or goes to on the right; the name wraps before the
+   source moves to a second line (ADR 0106) */
+.details-port-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.details-port-head {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.details-port-line > .details-connections {
+  flex: 0 1 auto;
+  max-width: 60%;
+  padding-left: 0;
+  text-align: right;
+}
+
 .details-connections {
-  padding-left: var(--space-3);
-  color: var(--text-muted);
+  color: var(--text-subtle);
   overflow-wrap: anywhere;
 }
 
 .details-port-name {
   font-family: var(--font-mono);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .details-port-description {
-  margin: 0;
+  margin: 2px 0 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 
-.details-type,
+/* only a real type is in the type colour; kinds, names and values are muted */
+.details-type {
+  font-family: var(--font-mono);
+  color: var(--code-type);
+  overflow-wrap: anywhere;
+}
+
+.details-meta,
 .details-value {
   font-family: var(--font-mono);
   color: var(--text-muted);
@@ -110,16 +219,21 @@
 
 .details-preview {
   margin: 0;
-  padding: var(--space-2);
+  padding: 8px 10px;
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  line-height: 1.4;
+  font-size: 11.5px;
+  line-height: 18px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--text);
-  background: var(--code-bg);
+  background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: var(--radius-2);
+  border-radius: 6px;
+}
+
+/* a `${...}` interpolation in a script (the design's `.tk-t`) */
+.details-preview .tk-t {
+  color: var(--code-type);
 }
 
 .details-problem-severity {

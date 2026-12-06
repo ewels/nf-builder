@@ -75,7 +75,7 @@ export async function restoreBackup(
     .click();
   const report = root.getByRole("dialog", { name: "Backup restored" });
   await expect(report).toBeVisible({ timeout: 30_000 });
-  await report.getByRole("button", { name: "Close" }).click();
+  await report.getByRole("button", { name: "Done" }).click();
   await expect(report).toBeHidden();
 }
 

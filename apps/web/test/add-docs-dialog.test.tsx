@@ -55,14 +55,27 @@ async function show(over: Partial<Parameters<typeof AddDocsDialog>[0]> = {}) {
 }
 
 describe("F-606 add docs dialog", () => {
-  it("F-606 FI-43: lists the files to add and kept; Add calls onAdd; Cancel adds nothing", async () => {
+  it('F-712 step 5 F-606 FI-43: files with + New or ✓ Kept as it is, the README row, the Pages info note, the primary "Add 2 files"; Cancel adds nothing', async () => {
     const props = await show();
     const text = host.textContent ?? "";
     expect(text).toContain(".github/workflows/docs.yml");
     expect(text).toContain("docs/output.md");
-    expect(text).toContain("README.md gets a Documentation section");
-    expect(text).toContain("kept as they are");
+    expect(text).toContain("Section added");
+    expect(text).toContain("Kept as it is");
     expect(text).toContain("docs/usage.md");
+    expect(text).toContain(
+      "After pushing, turn on GitHub Pages with the source set to GitHub Actions.",
+    );
+    expect(host.querySelector(".dialog-note.is-info")).not.toBeNull();
+    expect(
+      [...host.querySelectorAll(".dialog-file-list .status")].map(
+        (e) => e.textContent,
+      ),
+    ).toEqual(["New", "New", "Section added", "Kept as it is"]);
+    expect(button("Add")?.textContent).toBe("Add 2 files");
+    expect(
+      host.querySelector('a[href="https://github.com/ewels/nf-docs"]'),
+    ).not.toBeNull();
     await act(async () => button("Cancel")?.click());
     expect(props.onAdd).not.toHaveBeenCalled();
     expect(props.onClose).toHaveBeenCalled();

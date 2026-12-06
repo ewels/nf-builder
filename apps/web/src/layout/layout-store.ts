@@ -31,8 +31,8 @@ export const COLUMN_LIMITS: Readonly<
     { readonly min: number; readonly initial: number; readonly max: number }
   >
 > = {
-  left: { min: 200, initial: 256, max: 480 },
-  right: { min: 240, initial: 296, max: 480 },
+  left: { min: 200, initial: 264, max: 480 },
+  right: { min: 240, initial: 320, max: 480 },
 };
 /** Rail that keeps the expand button. */
 export const COLLAPSED_WIDTH = 32;
@@ -109,6 +109,11 @@ export function createLayoutStore(
 }
 
 const layoutStore = createLayoutStore();
+
+/** Expands a column (UX-20: the Open file button reveals the Files view). */
+export function expandColumn(side: Side): void {
+  layoutStore.getState().setCollapsed(side, false);
+}
 
 export function useLayout<T>(selector: (state: LayoutStore) => T): T {
   return useStore(layoutStore, selector);

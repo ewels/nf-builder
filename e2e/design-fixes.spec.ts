@@ -15,7 +15,7 @@ import { expandPath, showFiles } from "./files.ts";
 import { currentFiles, openStoredFixture } from "./history.ts";
 import { openPathInUi } from "./markdown.ts";
 import { addDirective, openPopupByDoubleClick, popup } from "./popup.ts";
-import { createProjectInUi, switcher } from "./projects.ts";
+import { createProjectInUi, deleteDialog, switcher } from "./projects.ts";
 import { createFromTemplate, openNewProjectDialog } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
 import { ALIGNED, openAlignFixture, tabNamed } from "./workflow-tabs.ts";
@@ -82,7 +82,7 @@ for (const size of SIZES) {
     );
     const review = await chooseZip(page, zip);
     await expect(
-      review.getByRole("heading", { name: "Import summary" }),
+      review.getByRole("heading", { name: "Review", exact: true }),
     ).toBeVisible();
     await expectFramed(review);
   });
@@ -101,7 +101,7 @@ test("F-710 step 2 ADR-0102: Update meta.yml and Delete project keep their title
   await layoutSettled(page);
   await switcher(page).click();
   await page.getByRole("button", { name: "Delete project…" }).click();
-  const del = page.getByRole("dialog", { name: "Delete project" });
+  const del = deleteDialog(page);
   await expect(del).toBeVisible();
   await expectFramed(del);
   await page.keyboard.press("Escape");
@@ -289,8 +289,14 @@ for (const files of [false, true])
       await layoutSettled(page);
       if (files) await showFiles(page);
       await layoutSettled(page);
+      // the first layout is saved a moment later, and the canvas fits the graph again when that lands (the floor, ADR
+      // 0103): a switch to Split before then is fitted to the full graph and then cropped again
+      await expect(page.locator(".save-state")).toHaveText(
+        /^(Saved in this browser|Nothing to save)$/,
+      );
       const before = await fitState(page);
-      expect(before.allInside).toBe(true);
+      // the fit floor (ADR 0103) may crop the first view, so it is the zoom that is checked here
+      expect(before.zoom).toBeGreaterThanOrEqual(0.85);
 
       await radio(page, "Split").click();
       await expect(editor(page)).toBeVisible();
@@ -312,7 +318,7 @@ for (const files of [false, true])
         .toBe(true);
       await expect
         .poll(async () => (await fitState(page)).zoom, { timeout: 5000 })
-        .toBeCloseTo(before.zoom, 1);
+        .toBeGreaterThanOrEqual(split.zoom);
     });
 
 /** A button looks like the shared `btn`: its class, and 24 px high for `btn-sm`. */

@@ -1,6 +1,8 @@
 import type { HistoryStatus } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
+import { ActionIcon } from "../ui/action-icons";
+import { IconButton } from "../ui/icon-button";
 import {
   ariaKeyShortcuts,
   type HistoryAction,
@@ -29,16 +31,15 @@ export function HistoryControlsView({
     count: number,
     onClick: () => void,
   ) => (
-    <button
-      type="button"
+    <IconButton
       className="history-button"
-      disabled={count === 0}
+      label={label}
+      icon={<ActionIcon name={action} />}
+      tooltip={`${label}${step === null ? "" : `: ${step}`} (${shortcutText(action, apple)})`}
       aria-keyshortcuts={ariaKeyShortcuts(action, apple)}
-      title={`${label}${step === null ? "" : `: ${step}`} (${shortcutText(action, apple)})`}
+      disabled={count === 0}
       onClick={onClick}
-    >
-      {label}
-    </button>
+    />
   );
   return (
     <div className="history-controls">

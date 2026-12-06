@@ -53,6 +53,8 @@ describe("F-607 engine service metro map", () => {
     // the marker follows the new body
     const preview = must(await service.metroPreview());
     expect(preview.handEdited).toBe(false);
+    // no manifest.name in this project (F-712: Add metro map starts its Title from it)
+    expect(preview.title).toBeNull();
     expect(preview.current).toBe(preview.generated);
     must(await service.undo(await rev(service)));
     expect(await service.readFile("main.nf")).toBe(before.main);

@@ -36,17 +36,22 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-const radios = (host: HTMLElement) => [
-  ...host.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
+const button = (host: HTMLElement) =>
+  host.querySelector('button[aria-label="Theme"]') as HTMLButtonElement;
+const choices = () => [
+  ...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
 ];
 
-describe("F-706 theme control (ADR 0098)", () => {
-  it("F-706 UX-01 QA-11: a radio group Theme offers Light, Dark and System, with System checked by default", () => {
+describe("F-706 theme control (ADR 0098, ADR 0103)", () => {
+  it("F-706 UX-01 QA-11 F-713: an icon button Theme opens a menu of Light, Dark and System, with System checked by default", () => {
     const host = mount(<ThemeControl />);
-    const group = host.querySelector('[role="radiogroup"]');
-    expect(group?.getAttribute("aria-label")).toBe("Theme");
+    const trigger = button(host);
+    expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
+    expect(trigger.querySelector("svg")).not.toBeNull();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    act(() => trigger.click());
     expect(
-      radios(host).map((r) => [
+      choices().map((r) => [
         r.textContent,
         r.getAttribute("aria-checked") === "true",
       ]),
@@ -57,13 +62,18 @@ describe("F-706 theme control (ADR 0098)", () => {
     ]);
   });
 
-  it("F-706 UX-01: choosing Light updates the store", () => {
+  it("F-706 UX-01: choosing Dark updates the store and closes the menu", () => {
     const host = mount(<ThemeControl />);
-    const light = radios(host)[0] as HTMLButtonElement;
-    act(() => light.click());
-    expect(themeStore.getState().choice).toBe("light");
-    expect(radios(host)[0]?.getAttribute("aria-checked")).toBe("true");
-    expect(radios(host)[2]?.getAttribute("aria-checked")).toBe("false");
+    act(() => button(host).click());
+    act(() => (choices()[1] as HTMLElement).click());
+    expect(themeStore.getState().choice).toBe("dark");
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    act(() => button(host).click());
+    expect(choices().map((r) => r.getAttribute("aria-checked"))).toEqual([
+      "false",
+      "true",
+      "false",
+    ]);
   });
 
   it("F-706 UX-04: the control is in the read-only header as well", () => {
@@ -71,10 +81,10 @@ describe("F-706 theme control (ADR 0098)", () => {
       <AppHeader
         languageVersions={["26.10"]}
         projectControls={null}
-        saveLabel="Saved"
+        history={null}
+        saveLabel="Saved in this browser"
+        saved
         saveFailed={null}
-        storageWarning={null}
-        storageNote={false}
         onNewProject={() => undefined}
         onImport={() => undefined}
         onExport={() => undefined}

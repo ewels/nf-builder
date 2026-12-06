@@ -51,7 +51,7 @@ categories:
         name: includeDeclaration
         label: Include pipeline
         description: Include a whole pipeline (its params block, entry workflow and output block) as a named workflow.
-        icon: include
+        icon: workflow
         docs: https://docs.seqera.io/nextflow/workflow-typed#pipeline-composition
   - id: params-outputs
     label: Params & outputs

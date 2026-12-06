@@ -13,7 +13,12 @@ import { reviewGithub } from "./github-import.ts";
 import { mockGithub, reportRepo } from "./github-mock.ts";
 import { historyStatus, openStoredFixture, pressUndo } from "./history.ts";
 import { dragNode } from "./layout.ts";
-import { createProjectInUi, switcher } from "./projects.ts";
+import {
+  confirmDelete,
+  createProjectInUi,
+  deleteDialog,
+  switcher,
+} from "./projects.ts";
 import { openNewProjectDialog } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
 import {
@@ -302,13 +307,13 @@ test("F-319 step 3 UX-26: right-click on the empty canvas offers Fit view, and t
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await blankProject(page, "pane-menu");
-  // the floating breadcrumb covers the pane's top-left corner, so the click goes to the top-right
+  // the floating panel bar covers the pane's top, so the click goes to the right edge at mid-height
   const pane = page.locator(".react-flow__pane");
   const box = await pane.boundingBox();
   if (box === null) throw new Error("the pane has no box");
   await pane.click({
     button: "right",
-    position: { x: box.width - 20, y: 20 },
+    position: { x: box.width - 20, y: box.height / 2 },
   });
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem", { name: /^Paste/ })).toHaveAttribute(
@@ -327,8 +332,8 @@ test("F-319 step 4 UX-60: deleting the last project shows the welcome screen, an
   await blankProject(page, "last-project");
   await switcher(page).click();
   await page.getByRole("button", { name: "Delete project…" }).click();
-  const confirm = page.getByRole("dialog", { name: "Delete project" });
-  await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+  const confirm = deleteDialog(page);
+  await confirmDelete(confirm, "last-project");
   await expect(confirm).toBeHidden();
   const welcome = page.getByRole("heading", { name: "Welcome to NF Builder" });
   await expect(welcome).toBeVisible();
@@ -368,13 +373,12 @@ test("F-319 step 5 UX-61: a zip import goes Source, Review with Back, and Create
   await dialog.getByLabel("Zip file to import").setInputFiles(zip);
   await expect(dialog.getByText(/^Ready to review /)).toBeVisible();
   await expect(
-    dialog.getByRole("heading", { name: "Import summary" }),
+    dialog.getByRole("heading", { name: "Review", exact: true }),
   ).toHaveCount(0);
   await dialog.getByRole("button", { name: "Review" }).click();
   await expect(
-    dialog.getByRole("heading", { name: "Import summary" }),
+    dialog.getByRole("heading", { name: "Review", exact: true }),
   ).toBeVisible();
-  await dialog.getByText(/^Skipped files/).click();
   await expect(dialog).toContainText(
     "Larger than the size limits, too big to keep",
   );
@@ -389,7 +393,7 @@ test("F-319 step 5 UX-61: a zip import goes Source, Review with Back, and Create
   await expect(report).toBeVisible();
   await expect(report).toContainText("Imported review.zip as review");
   await expect(report).toContainText("1 imported, 1 skipped");
-  await report.getByRole("button", { name: "Close" }).click();
+  await report.getByRole("button", { name: "Done" }).click();
   await expect(report).toBeHidden();
 });
 

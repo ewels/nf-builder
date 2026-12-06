@@ -290,4 +290,25 @@ describe("F-206 node view", () => {
     expect(structuredClone(v)).toEqual(v);
     expect(workflowRef("W").name).toBe("W");
   });
+
+  it("F-713 UX-30: origin is local module for a call into another file, null for registry or same-file", () => {
+    const origin = (n: GraphNode) => view(n).origin;
+    expect(origin(call("a", { path: "modules/p.nf" }))).toBe("local module");
+    expect(
+      origin(call("a", { path: "modules/p.nf", module: "nf-core/fastqc" })),
+    ).toBeNull();
+    expect(origin(call("a", { path: "main.nf" }))).toBeNull();
+    expect(origin(call("a", { path: null, status: "unresolved" }))).toBeNull();
+    expect(
+      origin({ ...base("t", "t", [], [port("out")]), kind: "take", name: "t" }),
+    ).toBeNull();
+  });
+
+  it("F-713 UX-30: appearance matches the canvas", () => {
+    expect(view(call("a", { module: "nf-core/fastqc" })).appearance).toBe(
+      "module",
+    );
+    expect(view(call("a", { kind: "workflow" })).appearance).toBe("workflow");
+    expect(view(call("a", {})).appearance).toBe("process");
+  });
 });

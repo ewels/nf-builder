@@ -1,0 +1,65 @@
+/* The unified diff of the Regenerate and Update dialogs (F-712). Colours are the design's diff rows. */
+.unified-diff-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-1);
+}
+
+.unified-diff-path {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.unified-diff {
+  max-height: min(50vh, 24rem);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 20px;
+  background: var(--code-bg);
+  color: var(--text);
+  white-space: pre;
+}
+
+.unified-diff-row {
+  display: flex;
+  min-width: max-content;
+}
+
+.unified-diff-row .ln {
+  flex: none;
+  width: 36px;
+  padding-right: 12px;
+  text-align: right;
+  color: var(--code-line-number);
+}
+
+.unified-diff-row .sign {
+  flex: none;
+  width: 20px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.unified-diff-row .text {
+  flex: 1;
+  padding-right: var(--space-3);
+}
+
+.unified-diff .diff-add {
+  background: var(--success-subtle);
+}
+
+.unified-diff .diff-del {
+  background: var(--danger-subtle);
+}
+
+/* on the tinted rows the line number needs more contrast than the plain code gutter has */
+.unified-diff .diff-add .ln,
+.unified-diff .diff-del .ln {
+  color: var(--text-muted);
+}

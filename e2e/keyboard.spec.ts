@@ -2,7 +2,13 @@
 import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
-import { layoutSettled, node, selectNode, viewportZoom } from "./canvas.ts";
+import {
+  canvasStill,
+  layoutSettled,
+  node,
+  selectNode,
+  viewportZoom,
+} from "./canvas.ts";
 import { editor, radio } from "./code-view.ts";
 import {
   DESCRIBE,
@@ -133,6 +139,11 @@ test("F-701 UX-70: / focuses the palette search; F fits; L lays out; none fire i
   await openStoredFixture(page, "kb-page-keys", DROP_START);
   await expect(node(page, SOURCE)).toBeVisible();
   await layoutSettled(page);
+  // the graph's first placement may still be under way (the blank project's node can have kept its place), so lay it
+  // out and fit it once here: that is the state L and F restore below
+  await page.keyboard.press("l");
+  await layoutSettled(page);
+  await canvasStill(page);
   const fitted = await viewportZoom(page);
   const home = await node(page, SOURCE).boundingBox();
   // / moves the focus to the palette search, and typing there fits and lays out nothing
@@ -165,8 +176,9 @@ test("F-701 UX-70: / focuses the palette search; F fits; L lays out; none fire i
   await node(page, SOURCE).focus();
   await page.keyboard.press("f");
   await expect.poll(() => viewportZoom(page)).toBeCloseTo(fitted, 2);
-  // L lays the nodes out again: a node moved with the arrow keys goes back
-  await page.keyboard.press("Enter");
+  // L lays the nodes out again: a node moved with the arrow keys goes back. Connect… selected it, and a second Enter
+  // would open its edit popup, which swallows the keys that follow.
+  await expect(node(page, SOURCE)).toHaveClass(/selected/);
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
   await layoutSettled(page);
   const moved = await node(page, SOURCE).boundingBox();
@@ -180,12 +192,39 @@ test("F-701 UX-70: / focuses the palette search; F fits; L lays out; none fire i
   // Monaco keeps its letters
   await page.keyboard.press("s");
   await expect(editor(page)).toBeVisible();
-  await page.getByRole("button", { name: "Zoom out" }).click();
-  const again = await viewportZoom(page);
   await page.locator(".monaco-editor .view-lines").click();
+  // a click before Monaco has taken its focus would leave the letters with the page
+  await expect(editor(page)).toHaveClass(/\bfocused\b/);
+  // The page's key handler calls preventDefault when it fits or lays out, and a window listener runs after it. The zoom
+  // can't be the check: the letters edit the file, and the canvas fits to the edited graph a moment later.
+  await page.evaluate(() => {
+    const seen: { key: string; prevented: boolean }[] = [];
+    (window as unknown as { keysSeen: typeof seen }).keysSeen = seen;
+    window.addEventListener("keydown", (e) =>
+      seen.push({ key: e.key, prevented: e.defaultPrevented }),
+    );
+  });
+  const lines = page.locator(".monaco-editor .view-lines");
+  const before = (await lines.textContent()) ?? "";
   await page.keyboard.press("l");
   await page.keyboard.press("f");
-  expect(await viewportZoom(page)).toBe(again);
+  // both letters went into the file
+  await expect
+    .poll(async () => ((await lines.textContent()) ?? "").length)
+    .toBe(before.length + 2);
+  expect(
+    await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            keysSeen: { key: string; prevented: boolean }[];
+          }
+        ).keysSeen,
+    ),
+  ).toEqual([
+    { key: "l", prevented: false },
+    { key: "f", prevented: false },
+  ]);
 });
 
 test("F-701 UX-70: / with the Files view showing switches to Components and focuses the search", async ({
@@ -433,12 +472,14 @@ test("F-701 step 1 UX-70 QA-11: build Hello world from blank with only the keybo
   };
   await connect(/^channel\.of/);
   // the output
-  await tabTo(
-    page,
-    palette.getByRole("button", { name: "Params & outputs", exact: true }),
-    "Shift+Tab",
-  );
-  await page.keyboard.press("Enter");
+  const paramsCategory = palette.getByRole("button", {
+    name: "Params & outputs",
+    exact: true,
+  });
+  await tabTo(page, paramsCategory, "Shift+Tab");
+  // it starts open (ADR 0103): Enter opens it only if something closed it
+  if ((await paramsCategory.getAttribute("aria-expanded")) === "false")
+    await page.keyboard.press("Enter");
   await tabTo(
     page,
     palette.getByRole("button", { name: "Output", exact: true }),

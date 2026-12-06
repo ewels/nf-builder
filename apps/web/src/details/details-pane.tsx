@@ -147,8 +147,6 @@ export function DetailsBody({
         view={view}
         details={details}
         onShowProblems={onShowProblems}
-        onCopy={onCopy}
-        onDelete={onDelete}
         registry={registryDetails}
       />
     </div>

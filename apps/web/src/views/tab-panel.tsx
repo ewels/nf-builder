@@ -1,9 +1,7 @@
 import { outermostRegistryFolder, readOnlyReason } from "@nf-builder/engine";
 import type { JSX, ReactNode } from "react";
-import { Breadcrumb } from "../canvas/breadcrumb";
 import { CanvasHost } from "../canvas/canvas-host";
 import { useWorkspace, type WorkflowTab } from "../canvas/canvas-store";
-import { PluginStripHost } from "../canvas/plugin-strip";
 import { CodePane } from "../code/code-pane";
 import { ConfigPane } from "../config/config-pane";
 import { fileEditorOf } from "../files/file-kinds";
@@ -14,6 +12,7 @@ import { useProblems } from "../problems/problems-store";
 import { useReadOnly } from "../read-only/read-only-store";
 import { SchemaPane } from "../schema/schema-pane";
 import { workflowTabId } from "../shell/tab-strip";
+import { PanelBar } from "./panel-bar";
 import { shownMode, type ViewMode } from "./view-mode";
 import "./views.css";
 
@@ -68,7 +67,6 @@ export function TabPanel(): JSX.Element {
   const summary = useWorkspace((s) => s.summary);
   const session = useWorkspace((s) => s.session);
   const tab = useWorkspace((s) => s.tabs.find((t) => t.id === s.activeTab));
-  const openWorkflow = useWorkspace((s) => s.openWorkflow);
   const readOnly = useReadOnly();
   const registry = useProblems((s) => s.registry);
   if (summary === null || tab === undefined) return <CanvasHost />;
@@ -105,46 +103,48 @@ export function TabPanel(): JSX.Element {
       aria-labelledby={workflowTabId(tab.id)}
       data-view-mode={mode}
     >
-      {(tab.kind === "file" && fileMode === null) ||
-      ((tab.kind === "config" ||
-        tab.kind === "schema" ||
-        tab.kind === "moduleSpec") &&
-        readOnly) ? (
-        <ReadOnlyFileNote />
-      ) : (
-        <PanelLayout
-          mode={mode}
-          visual={
-            tab.kind === "config" ? (
-              <ConfigPane key={`form:${session}:${tab.path}`} path={tab.path} />
-            ) : tab.kind === "schema" ? (
-              <SchemaPane key={`form:${session}:${tab.path}`} path={tab.path} />
-            ) : tab.kind === "moduleSpec" ? (
-              <ModuleSpecPane
-                key={`spec:${session}:${tab.path}`}
-                path={tab.path}
-              />
-            ) : tab.kind === "file" ? (
-              <MarkdownPane
-                key={`preview:${session}:${tab.path}`}
-                path={tab.path}
-              />
-            ) : (
-              <div className="canvas-with-path" key="canvas">
-                <div className="canvas-overlay">
-                  <Breadcrumb
-                    tab={tab}
-                    onOpen={(c) => void openWorkflow(c.path, c.workflow)}
-                  />
-                  {tab.workflow === null ? <PluginStripHost /> : null}
+      <PanelBar tab={tab} mode={mode} />
+      <div className="panel-body">
+        {(tab.kind === "file" && fileMode === null) ||
+        ((tab.kind === "config" ||
+          tab.kind === "schema" ||
+          tab.kind === "moduleSpec") &&
+          readOnly) ? (
+          <ReadOnlyFileNote />
+        ) : (
+          <PanelLayout
+            mode={mode}
+            visual={
+              tab.kind === "config" ? (
+                <ConfigPane
+                  key={`form:${session}:${tab.path}`}
+                  path={tab.path}
+                />
+              ) : tab.kind === "schema" ? (
+                <SchemaPane
+                  key={`form:${session}:${tab.path}`}
+                  path={tab.path}
+                />
+              ) : tab.kind === "moduleSpec" ? (
+                <ModuleSpecPane
+                  key={`spec:${session}:${tab.path}`}
+                  path={tab.path}
+                />
+              ) : tab.kind === "file" ? (
+                <MarkdownPane
+                  key={`preview:${session}:${tab.path}`}
+                  path={tab.path}
+                />
+              ) : (
+                <div className="canvas-with-path" key="canvas">
+                  <CanvasHost />
                 </div>
-                <CanvasHost />
-              </div>
-            )
-          }
-          code={code}
-        />
-      )}
+              )
+            }
+            code={code}
+          />
+        )}
+      </div>
     </div>
   );
 }

@@ -107,6 +107,7 @@ import { isHandEdited, readMetroHeader } from "../metro/format";
 import { metroMap, metroMapText } from "../metro/generate";
 import { METRO_MMD_PATH, METRO_SVG_PATH } from "../metro/paths";
 import { svgSourceHash, withSourceMarker } from "../metro/svg";
+import { manifestName } from "../metro/title";
 import type { ConfigIncludeModel } from "../model/file-model";
 import type { ModelEvent, ProjectModel } from "../model/project";
 import type {
@@ -1195,6 +1196,7 @@ export function createEngineService(
           current: current ?? null,
           generated: generated?.text ?? null,
           stations: generated?.stations ?? 0,
+          title: manifestName(open.state),
           handEdited: current !== undefined && isHandEdited(current),
         };
       }),

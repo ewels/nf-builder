@@ -1,10 +1,5 @@
 import { type JSX, type ReactNode, useState } from "react";
-import {
-  isFramed,
-  PersistenceNote,
-  StorageWarning,
-} from "../project/project-status";
-import type { StorageUsage } from "../project/storage-health";
+import { ActionIcon } from "../ui/action-icons";
 import { Select } from "../ui/select";
 import { NextflowMark } from "./nextflow-mark";
 import { ThemeControl } from "./theme-control";
@@ -15,10 +10,11 @@ interface AppHeaderProps {
   readonly languageVersions: readonly string[];
   readonly projectControls: ReactNode;
   readonly saveLabel: string;
+  /** Whether the project is saved: the label gets a tick. */
+  readonly saved: boolean;
   readonly saveFailed: string | null;
-  readonly storageWarning: StorageUsage | null;
-  /** True when the browser refused persistent storage. */
-  readonly storageNote: boolean;
+  /** Undo and Redo, beside the save state (F-209, ADR 0103); null where there are none. */
+  readonly history: ReactNode;
   /** Opens the New project dialog on its last route (UX-01, UX-60). */
   readonly onNewProject: () => void;
   /** Opens the New project dialog on its Import route: the one Import (UX-01, ADR 0071). */
@@ -51,13 +47,17 @@ function VersionPicker({
   );
 }
 
+const Divider = (): JSX.Element => (
+  <span className="header-divider" aria-hidden="true" />
+);
+
 export function AppHeader({
   languageVersions,
   projectControls,
   saveLabel,
+  saved,
   saveFailed,
-  storageWarning,
-  storageNote,
+  history,
   onNewProject,
   onImport,
   onExport,
@@ -72,46 +72,63 @@ export function AppHeader({
       </div>
       {readOnly ? (
         <span className="badge badge-info read-only-badge">Read-only</span>
-      ) : null}
+      ) : (
+        <Divider />
+      )}
       {projectControls}
       <p
         className={saveFailed === null ? "save-state" : "save-state is-failed"}
         role="status"
         title={saveFailed ?? undefined}
       >
+        {saved ? (
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M3 8.5l3 3 7-7" />
+          </svg>
+        ) : null}
         {saveLabel}
         {saveFailed ? (
           <span className="visually-hidden">: {saveFailed}</span>
         ) : null}
       </p>
-      {storageWarning ? <StorageWarning usage={storageWarning} /> : null}
-      {storageNote ? <PersistenceNote framed={isFramed()} /> : null}
+      {history}
       {readOnly ? null : (
-        <div className="header-actions">
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={onNewProject}
-          >
-            New project…
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={onImport}
-          >
-            Import
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={!canExport}
-            onClick={onExport}
-          >
-            Export
-          </button>
+        <>
+          <div className="header-actions">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={onNewProject}
+            >
+              New project…
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={onImport}>
+              Import
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!canExport}
+              onClick={onExport}
+            >
+              <ActionIcon name="download" />
+              Export .zip
+            </button>
+          </div>
+          <Divider />
           <VersionPicker languageVersions={languageVersions} />
-        </div>
+        </>
       )}
       <ThemeControl />
     </header>

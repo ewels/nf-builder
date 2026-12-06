@@ -21,9 +21,15 @@ declare global {
 }
 
 const registry = (scope: Page | FrameLocator): Locator =>
-  scope.getByRole("region", { name: REGISTRY_HOST });
+  scope.getByRole("region", { name: "Registry", exact: true });
 const sourceLine = (scope: Page | FrameLocator): Locator =>
   registry(scope).locator(".registry-source");
+const SNAPSHOT_LINE =
+  "Type to search modules and plugins. Snapshot from 22 Nov 2026.";
+/** The age and source the Refresh button's tooltip carries (UX-14, ADR 0103). */
+const refreshTooltip = async (scope: Page | FrameLocator): Promise<void> => {
+  await refreshButton(scope).focus();
+};
 const refreshButton = (scope: Page | FrameLocator): Locator =>
   registry(scope).getByRole("button", { name: "Refresh registry data" });
 /** Module rows carry the full name in data-name; the visible label is the short name (F-503). */
@@ -107,7 +113,7 @@ async function routeLiveRegistry(page: Page): Promise<void> {
   });
 }
 
-test("F-502 step 1 IO-30 UX-14: with registry.nextflow.io blocked, the palette lists the snapshot's modules and says Snapshot · updated 5 hours ago, with no request to the registry and no console error or CSP violation", async ({
+test("F-502 step 1 IO-30 UX-14: with registry.nextflow.io blocked, the palette lists the snapshot's modules and says Snapshot from 22 Nov 2026 with the age in the Refresh tooltip, with no request to the registry and no console error or CSP violation", async ({
   page,
 }) => {
   await page.clock.setFixedTime(FIXED_NOW);
@@ -115,7 +121,11 @@ test("F-502 step 1 IO-30 UX-14: with registry.nextflow.io blocked, the palette l
   const requests = trackRegistryRequests(page);
   await page.route(REGISTRY_ROUTE, (route) => route.abort());
   await page.goto("./");
-  await expect(sourceLine(page)).toHaveText("Snapshot · updated 5 hours ago");
+  await expect(sourceLine(page)).toHaveText(SNAPSHOT_LINE);
+  await refreshTooltip(page);
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Snapshot · updated 5 hours ago",
+  );
   await expect(registry(page)).toContainText(
     "Type to search modules and plugins",
   );
@@ -136,13 +146,21 @@ test("F-502 step 1 IO-30 ADR-0009: with live forced on and the registry blocked,
   const errors = watchConsole(page);
   await page.route(REGISTRY_ROUTE, (route) => route.abort());
   await page.goto("./");
-  await expect(sourceLine(page)).toHaveText("Snapshot · updated 5 hours ago");
+  await expect(sourceLine(page)).toHaveText(SNAPSHOT_LINE);
+  await refreshTooltip(page);
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Snapshot · updated 5 hours ago",
+  );
   await listAll(page);
   await page.evaluate(() => window.nfBuilderRegistry?.reload({ live: true }));
   await expect(registry(page)).toContainText(
     "The live registry couldn't be reached.",
   );
-  await expect(sourceLine(page)).toHaveText("Snapshot · updated 5 hours ago");
+  await expect(sourceLine(page)).toHaveText(SNAPSHOT_LINE);
+  await refreshTooltip(page);
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Snapshot · updated 5 hours ago",
+  );
   await expect(moduleRows(page)).toHaveCount(3);
   expect(errors.filter((e) => !fromRegistry(e))).toEqual([]);
 });
@@ -154,10 +172,20 @@ test("F-502 step 2 UX-14: with live forced on and the registry routed with Acces
   const watch = await watchForCspViolations(page);
   await routeLiveRegistry(page);
   await page.goto("./");
-  await expect(sourceLine(page)).toHaveText("Snapshot · updated 5 hours ago");
+  await expect(sourceLine(page)).toHaveText(SNAPSHOT_LINE);
+  await refreshTooltip(page);
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Snapshot · updated 5 hours ago",
+  );
   await listAll(page);
   await page.evaluate(() => window.nfBuilderRegistry?.reload({ live: true }));
-  await expect(sourceLine(page)).toHaveText("Live · updated just now");
+  await expect(sourceLine(page)).toHaveText(
+    "Type to search modules and plugins. Live from registry.nextflow.io.",
+  );
+  await refreshTooltip(page);
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Live · updated just now",
+  );
   await expect
     .poll(() => moduleNames(page))
     .toEqual(["nf-core/bam_applybqsr", "nf-core/newtool", "nextflow-io/hello"]);
@@ -175,7 +203,11 @@ test("F-502 UX-14: refresh re-reads the snapshot and shows its new age; offline,
   await page.clock.setFixedTime(FIXED_NOW);
   const errors = watchConsole(page);
   await page.goto("./");
-  await expect(sourceLine(page)).toHaveText("Snapshot · updated 5 hours ago");
+  await expect(sourceLine(page)).toHaveText(SNAPSHOT_LINE);
+  await refreshTooltip(page);
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Snapshot · updated 5 hours ago",
+  );
   await listAll(page);
 
   await page.route("**/registry/index.json", async (route) => {
@@ -187,7 +219,11 @@ test("F-502 UX-14: refresh re-reads the snapshot and shows its new age; offline,
     });
   });
   await refreshButton(page).click();
-  await expect(sourceLine(page)).toHaveText("Snapshot · updated 1 hour ago");
+  await expect(sourceLine(page)).toHaveText(SNAPSHOT_LINE);
+  await refreshTooltip(page);
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Snapshot · updated 1 hour ago",
+  );
 
   await page.unroute("**/registry/index.json");
   await context.setOffline(true);
@@ -196,7 +232,11 @@ test("F-502 UX-14: refresh re-reads the snapshot and shows its new age; offline,
     "Couldn't refresh the registry data.",
   );
   await expect(moduleRows(page)).toHaveCount(3);
-  await expect(sourceLine(page)).toHaveText("Snapshot · updated 1 hour ago");
+  await expect(sourceLine(page)).toHaveText(SNAPSHOT_LINE);
+  await refreshTooltip(page);
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Snapshot · updated 1 hour ago",
+  );
   expect(
     errors.filter((e) => !e.text.includes("net::ERR_INTERNET_DISCONNECTED")),
   ).toEqual([]);
@@ -234,7 +274,7 @@ test("F-502 ADR-0044 QA-30: inside a cross-origin iframe the palette shows the r
     `<iframe id="app" src="${PREVIEW_URL}" width="1200" height="800"></iframe>`,
   );
   const frame = page.frameLocator("#app");
-  await expect(sourceLine(frame)).toHaveText(/^Snapshot · /);
+  await expect(sourceLine(frame)).toHaveText(/ Snapshot from /);
   await listAll(frame);
   await expect(moduleRows(frame)).toHaveCount(3);
   expect(watch.consoleErrors).toEqual([]);

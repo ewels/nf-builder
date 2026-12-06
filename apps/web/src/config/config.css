@@ -173,8 +173,9 @@
   font-size: 12px;
 }
 
-.config-pick-dialog {
-  width: min(560px, 92vw);
+.config-pick-filter-row {
+  flex: none;
+  padding: var(--space-3) var(--space-5) 0;
 }
 
 .config-pick-body {

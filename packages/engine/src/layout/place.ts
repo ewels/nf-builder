@@ -115,12 +115,15 @@ export function elkGraph(
   };
 }
 
-/** The top-left corner ELK gave each child; children without a position are left out. */
+/**
+ * The top-left corner ELK gave each child, in whole pixels (the sidecar stores whole pixels, so a half pixel would
+ * move a node on the next open); children without a position are left out.
+ */
 export function elkPositions(out: ElkGraphOut): Positions {
   const positions: Record<string, Point> = {};
   for (const c of out.children ?? [])
     if (c.x !== undefined && c.y !== undefined)
-      positions[c.id] = { x: c.x, y: c.y };
+      positions[c.id] = { x: Math.round(c.x), y: Math.round(c.y) };
   return positions;
 }
 

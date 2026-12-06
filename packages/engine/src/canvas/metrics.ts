@@ -2,11 +2,22 @@
 
 import type { CanvasNodeView } from "./types";
 
+/** The strip's 32 px of content and its bottom border, as the design's `.node-head`. */
+const STRIP_HEIGHT = 33;
+const PORTS_PADDING = 6;
+
 export const CANVAS_METRICS = {
-  cardWidth: 208,
-  headerHeight: 44,
+  cardWidth: 220,
+  /** The card's own 1 px border, top and bottom: the ports sit inside it, so the height adds both. */
+  cardBorder: 2,
+  /** The strip with the glyph, kind word, name, note and badge. */
+  stripHeight: STRIP_HEIGHT,
+  /** Space above the first port row and below the last, when a card has ports. */
+  portsPadding: PORTS_PADDING,
+  /** The strip plus the padding above the first port row. */
+  headerHeight: STRIP_HEIGHT + PORTS_PADDING,
   /** One port row with its label. */
-  rowHeight: 20,
+  rowHeight: 22,
   /** One port row without labels (a bare handle). */
   compactRowHeight: 10,
   pillHeight: 32,

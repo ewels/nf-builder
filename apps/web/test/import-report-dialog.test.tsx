@@ -49,7 +49,7 @@ describe("F-401 import report dialog", () => {
     expect(html).toContain("bad.nf: process SECOND kept as text");
     expect(html).toContain("3 of 4 processes and workflows (75%)");
     expect(html).toContain("7 suggestions");
-    expect(html).toContain("Close");
+    expect(html).toContain("Done");
   });
 
   it("F-319 UX-61: a zip import's report names the zip", () => {

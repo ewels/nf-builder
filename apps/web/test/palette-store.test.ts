@@ -26,8 +26,8 @@ const seeded = (value: unknown) =>
   });
 
 describe("palette store", () => {
-  it("F-204 step 1 ADR-0028: Processes, Workflows and Operators start open", () => {
-    expect(DEFAULT_OPEN).toEqual(["processes", "workflows", "operators"]);
+  it("F-713 step 3 UX-12: Processes, Workflows and Params & outputs start open", () => {
+    expect(DEFAULT_OPEN).toEqual(["processes", "workflows", "params-outputs"]);
     expect(fresh().store.getState().open).toEqual(DEFAULT_OPEN);
   });
 
@@ -38,13 +38,13 @@ describe("palette store", () => {
       "processes",
       "workflows",
       "factories",
-      "operators",
+      "params-outputs",
     ]);
     store.getState().toggleCategory("processes");
     expect(store.getState().open).toEqual([
       "workflows",
       "factories",
-      "operators",
+      "params-outputs",
     ]);
   });
 
@@ -53,7 +53,9 @@ describe("palette store", () => {
     store.getState().toggleCategory("factories");
     expect(PALETTE_STORAGE_KEY).toBe("nf-builder:palette");
     expect(JSON.parse(data.get(PALETTE_STORAGE_KEY) ?? "null")).toEqual({
-      state: { open: ["processes", "workflows", "factories", "operators"] },
+      state: {
+        open: ["processes", "workflows", "factories", "params-outputs"],
+      },
       version: 1,
     });
   });

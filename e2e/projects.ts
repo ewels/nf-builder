@@ -50,7 +50,7 @@ export async function createProjectInUi(
     .getByRole("checkbox", { name: "Publish docs to GitHub Pages" })
     .uncheck();
   await dialog.getByRole("checkbox", { name: "Generate metro map" }).uncheck();
-  await dialog.getByRole("button", { name: "Create" }).click();
+  await dialog.getByRole("button", { name: "Create project" }).click();
   await dialog.waitFor({ state: "hidden" });
   await page
     .getByRole("banner")
@@ -168,4 +168,17 @@ export function readStoredDatabase(page: Page): Promise<StoredDatabase> {
         };
       }),
   );
+}
+
+/** The Delete project dialog, whatever project it names (its title is "Delete <name>?", F-712). */
+export const deleteDialog = (root: Page | FrameLocator): Locator =>
+  root.getByRole("dialog", { name: /^Delete .+\?$/ });
+
+/** Types the project's name into the Delete dialog and presses Delete project (F-712, UX-01). */
+export async function confirmDelete(
+  dialog: Locator,
+  name: string,
+): Promise<void> {
+  await dialog.getByLabel("Type the project name to confirm").fill(name);
+  await dialog.getByRole("button", { name: "Delete project" }).click();
 }

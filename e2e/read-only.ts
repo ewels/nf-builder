@@ -66,7 +66,7 @@ export async function openStoredCanvas(
   const version = await selectedValue(page.getByLabel("Nextflow version"));
   await storeCanvasProject(page, name, version);
   await canvasReady(page);
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
 }
 
 /** How far the page's content reaches past the viewport sideways, in CSS px (0: nothing scrolls sideways). */
@@ -146,6 +146,7 @@ export const READ_ONLY_ALLOWED: readonly RegExp[] = [
   /^breadcrumb$/, // an ancestor in a workflow tab's path: opens a tab (F-307)
   /^tab: /, // the workflow tabs
   /^button: (Zoom in|Zoom out|Fit view|Port labels)$/,
+  /^button: Hide storage notice$/, // hides the banner for the page's life and stores nothing (ADR 0103)
   /^a: React Flow attribution$/,
   // the status bar's problem and suggestion counts open the panel, which only reads
   /^button: .*\b(problems?|suggestions?)$/,

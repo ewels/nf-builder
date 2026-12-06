@@ -5,6 +5,7 @@
 import type { ConnectChoice, PortRef } from "@nf-builder/engine";
 import { type JSX, useId, useState } from "react";
 import { useModal } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import { Listbox, type SelectOption } from "../ui/listbox";
 import { Select } from "../ui/select";
 
@@ -59,12 +60,15 @@ export function ConnectDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog"
+      className="dialog dialog-md"
       aria-labelledby={titleId}
       onClose={onClose}
       onKeyDown={(event) => event.stopPropagation()}
     >
-      <h2 id={titleId}>Connect {output?.label ?? from.port}</h2>
+      <DialogHead
+        titleId={titleId}
+        title={<>Connect {output?.label ?? from.port}</>}
+      />
       <div className="dialog-body">
         {outputs.length > 1 ? (
           <Select
@@ -91,7 +95,7 @@ export function ConnectDialog({
           onActivate={choose}
         />
       </div>
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           className="btn btn-secondary"
           type="button"
@@ -107,7 +111,7 @@ export function ConnectDialog({
         >
           Connect
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

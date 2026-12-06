@@ -65,7 +65,7 @@ test("F-606 step 3 FI-43: a zip import of the hello-world tree has no docs files
     .click();
   const add = page.getByRole("dialog", { name: "Add docs publishing" });
   await expect(add).toContainText(".github/workflows/docs.yml");
-  await add.getByRole("button", { name: "Add", exact: true }).click();
+  await add.getByRole("button", { name: /^Add \d+ files?$/ }).click();
   await add.waitFor({ state: "hidden" });
   for (const path of DOCS) expect(await readFile(page, path)).not.toBeNull();
   expect(await readFile(page, "README.md")).toContain(SETUP);

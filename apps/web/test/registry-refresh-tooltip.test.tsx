@@ -57,8 +57,10 @@ function tooltipFor(over: Partial<RegistryIndex>): string | null | undefined {
 }
 
 describe("F-502 registry refresh tooltip (UX-14, ADR-0009)", () => {
-  it("F-502 UX-14: a snapshot index's refresh tooltip gives the build time", () => {
-    expect(tooltipFor({})).toBe("Snapshot built 22 Nov 2026, 00:00 UTC");
+  it("F-502 UX-14: a snapshot index's refresh tooltip gives the age and the build time", () => {
+    expect(tooltipFor({})).toBe(
+      "Snapshot · updated 5 hours ago; built 22 Nov 2026, 00:00 UTC",
+    );
   });
 
   it("F-502 UX-14 ADR-0009: a live index's refresh tooltip gives both the live read time and the snapshot build time", () => {
@@ -69,7 +71,7 @@ describe("F-502 registry refresh tooltip (UX-14, ADR-0009)", () => {
         snapshotAt: "2026-11-21T00:00:00.000Z",
       }),
     ).toBe(
-      "Live data read 22 Nov 2026, 05:00 UTC; snapshot built 21 Nov 2026, 00:00 UTC",
+      "Live · updated just now; read 22 Nov 2026, 05:00 UTC; snapshot built 21 Nov 2026, 00:00 UTC",
     );
   });
 

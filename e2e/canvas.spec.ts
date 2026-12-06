@@ -21,7 +21,12 @@ import {
 } from "./canvas.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { type EngineHook, readProject } from "./engine.ts";
-import { createProjectInUi, switcher } from "./projects.ts";
+import {
+  confirmDelete,
+  createProjectInUi,
+  deleteDialog,
+  switcher,
+} from "./projects.ts";
 import { tokenColour } from "./tokens.ts";
 import { E2E_BASE_PATH } from "./urls.ts";
 
@@ -93,7 +98,7 @@ test("F-205 UX-20 QA-11: opening a named workflow adds a selected tab; the arrow
   await expect(page.locator(".react-flow__node")).toHaveCount(4);
 });
 
-test("F-205 UX-26: zoom in and out change the zoom, fit view brings every node into view, and the minimap shows every node", async ({
+test("F-205 UX-26: zoom in and out change the zoom, fit view brings the graph into view at no less than the fit floor, and the minimap shows every node", async ({
   page,
 }) => {
   await page.goto("./");
@@ -111,13 +116,23 @@ test("F-205 UX-26: zoom in and out change the zoom, fit view brings every node i
   const pane = await page.locator(".react-flow").boundingBox();
   if (pane === null) throw new Error("no canvas");
   const nodes = page.locator(".react-flow__node");
+  // the fit floor (ADR 0103) may crop a wide graph: then the zoom is the floor and the graph starts inside the pane
+  const inside: boolean[] = [];
+  let leftmost = Number.POSITIVE_INFINITY;
   for (let i = 0; i < total; i++) {
     const box = await nodes.nth(i).boundingBox();
     if (box === null) throw new Error("no node box");
-    expect(box.x).toBeGreaterThanOrEqual(pane.x - 1);
-    expect(box.y).toBeGreaterThanOrEqual(pane.y - 1);
-    expect(box.x + box.width).toBeLessThanOrEqual(pane.x + pane.width + 1);
-    expect(box.y + box.height).toBeLessThanOrEqual(pane.y + pane.height + 1);
+    leftmost = Math.min(leftmost, box.x);
+    inside.push(
+      box.x >= pane.x - 1 &&
+        box.y >= pane.y - 1 &&
+        box.x + box.width <= pane.x + pane.width + 1 &&
+        box.y + box.height <= pane.y + pane.height + 1,
+    );
+  }
+  if (!inside.every(Boolean)) {
+    expect(await viewportZoom(page)).toBeGreaterThanOrEqual(0.85 - 0.01);
+    expect(leftmost).toBeGreaterThanOrEqual(pane.x - 1);
   }
   await expect(page.getByRole("img", { name: "Minimap" })).toBeVisible();
   await expect(page.locator(".react-flow__minimap-node")).toHaveCount(total);
@@ -134,7 +149,7 @@ test("F-205 UX-21 UX-22: each node shows its icon, title and subtitle, inputs on
   await expect(greeted.locator(".canvas-node-title")).toHaveText("GREET");
   await expect(greeted.locator(".canvas-node-kind")).toHaveText(/^process$/i);
   await expect(node(page, NODE.wc).locator(".canvas-node-subtitle")).toHaveText(
-    "nf-core/wordcount",
+    "nf-core",
   );
   await expect(
     node(page, NODE.wc).locator("[data-glyph='module'] svg"),
@@ -245,7 +260,7 @@ test("F-205 step 2 UX-24 QA-12 LA-28: value edges are dashed, channel edges soli
   expect(await width("channel")).not.toBe("1px");
 });
 
-test("F-205 UX-21: node names are in monospace, take and emit pills are grey, and an unparsed node has a grey strip and an error outline", async ({
+test("F-205 UX-21: node names are in the interface face, take and emit pills are grey, and an unparsed node has a grey strip and an error outline", async ({
   page,
 }) => {
   await page.goto("./");
@@ -253,14 +268,9 @@ test("F-205 UX-21: node names are in monospace, take and emit pills are grey, an
   await canvasReady(page);
   const family = (loc: Locator) =>
     loc.evaluate((el) => getComputedStyle(el).fontFamily);
-  const mono = await page.evaluate(() =>
-    getComputedStyle(document.documentElement)
-      .getPropertyValue("--font-mono")
-      .trim(),
-  );
-  expect(mono).toContain("monospace");
   const title = node(page, NODE.greeted).locator(".canvas-node-title");
-  expect(await family(title)).toBe(mono);
+  expect(await family(title)).toContain("Inter");
+  expect(await family(title)).not.toContain("monospace");
   await openWorkflow(page, "workflows.nf", "SHOUT");
   await canvasReady(page);
   const edge = await tokenColour(page, "--kind-code-edge");
@@ -356,6 +366,13 @@ test("F-205 step 3 UX-24: hovering an edge shows its type and source", async ({
   await expect(tooltip).toHaveText(/^Value<.+> · .+/);
   await hover("channel");
   await expect(tooltip).toHaveText(/^Channel<.+> · .+/);
+  // the fit floor (ADR 0103) crops a wide graph: pan the rest into view from an empty corner
+  const pane = await page.locator(".react-flow__pane").boundingBox();
+  if (pane === null) throw new Error("no canvas");
+  await page.mouse.move(pane.x + pane.width - 8, pane.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(pane.x + pane.width - 408, pane.y + 8, { steps: 5 });
+  await page.mouse.up();
   await hover("unknown");
   await expect(tooltip).toHaveText("Unknown type · tail");
   await page.mouse.move(2, 2);
@@ -529,7 +546,7 @@ test("F-205 F-202 UX-20 IO-01: after a reload the reopened project's canvas show
   ).toBeVisible();
   const nodes = await page.locator(".react-flow__node").count();
   await expect(page.getByRole("banner").locator(".save-state")).toHaveText(
-    "Saved",
+    "Saved in this browser",
   );
   await page.reload();
   await canvasReady(page);
@@ -547,8 +564,8 @@ test("F-205 F-202 UX-20: deleting the open project resets the canvas, and a hook
   await canvasReady(page);
   await switcher(page).click();
   await page.getByRole("button", { name: "Delete project…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Delete project" });
-  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  const dialog = deleteDialog(page);
+  await confirmDelete(dialog, "Doomed canvas");
   await expect(dialog).toBeHidden();
   await expect(page.locator(".workflow-canvas")).toHaveCount(0);
   await expect(

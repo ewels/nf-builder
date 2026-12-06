@@ -1,15 +1,9 @@
 // The Move to dialog of the Files view (F-313, UX-16): a list of the project's folders, checked against the engine's
 // path rules, with a refusal from the engine shown inline. A native modal <dialog> with native controls only (QA-10, QA-11).
 import { baseName, folderOf, isManagedPath } from "@nf-builder/engine";
-import {
-  type FormEvent,
-  type JSX,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, type JSX, useId, useState } from "react";
 import { useModal } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import { Select } from "../ui/select";
 
 export function MoveDialog({
@@ -33,8 +27,6 @@ export function MoveDialog({
   const titleId = useId();
   const problemId = useId();
   const labelId = useId();
-  const select = useRef<HTMLButtonElement>(null);
-  useEffect(() => select.current?.focus(), []);
   const current = folderOf(path);
   // a folder can't move into itself or below
   const options = ["", ...folders].filter(
@@ -58,17 +50,16 @@ export function MoveDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog"
+      className="dialog dialog-sm"
       aria-labelledby={titleId}
       onClose={onClose}
     >
       <form onSubmit={submit}>
-        <h2 id={titleId}>Move {baseName(path)}</h2>
+        <DialogHead titleId={titleId} title={`Move ${baseName(path)}`} />
         <div className="dialog-body">
           <div className="dialog-field">
             <span id={labelId}>Move to</span>
             <Select
-              ref={select}
               aria-labelledby={labelId}
               value={folder}
               aria-describedby={problem === null ? undefined : problemId}
@@ -84,13 +75,13 @@ export function MoveDialog({
               }}
             />
           </div>
+          {problem === null ? null : (
+            <p className="dialog-error" id={problemId} role="alert">
+              {problem}
+            </p>
+          )}
         </div>
-        {problem === null ? null : (
-          <p className="dialog-error" id={problemId} role="alert">
-            {problem}
-          </p>
-        )}
-        <div className="dialog-buttons">
+        <DialogFooter>
           <button
             className="btn btn-secondary"
             type="button"
@@ -105,7 +96,7 @@ export function MoveDialog({
           >
             Move
           </button>
-        </div>
+        </DialogFooter>
       </form>
     </dialog>
   );

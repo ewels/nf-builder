@@ -117,7 +117,7 @@ test("F-209 step 1 step 2 AR-23 IO-01: five different edits each add one step; f
   await expect(editor(page)).toContainText("typed in split mode");
 });
 
-test("F-209 AR-23 UX-26: disconnect, delete node and connect are undone and redone with the buttons, whose titles name each step", async ({
+test("F-209 AR-23 UX-26: disconnect, delete node and connect are undone and redone with the buttons, whose tooltips name each step", async ({
   page,
 }) => {
   await openStoredFixture(page, "Buttons");
@@ -157,8 +157,8 @@ test("F-209 AR-23 UX-26: disconnect, delete node and connect are undone and redo
   const titles: string[] = [];
   for (let left = 4; left >= 0; left--) {
     const top = (await historyStatus(page)).undo;
-    await expect(button(page, "Undo")).toHaveAttribute(
-      "title",
+    await button(page, "Undo").focus();
+    await expect(page.getByRole("tooltip")).toHaveText(
       new RegExp(`^Undo: ${top} \\(`),
     );
     titles.push(top ?? "");

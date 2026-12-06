@@ -44,7 +44,9 @@ async function expectDetails(
   const pane = detailsPane(page);
   await expect(pane.locator(".details-name"), id).toHaveText(expected.name);
   await detailsReady(page);
-  await expect(pane.locator(".details-kind"), id).toHaveText(expected.kind);
+  await expect(pane.locator(".details-subtitle"), id).toHaveText(
+    new RegExp(`^${escapeRegExp(expected.kind)}( · .*)?$`),
+  );
   await expect(pane.locator(".details-file"), id).toHaveText(
     new RegExp(`^${escapeRegExp(expected.file)}(:\\d+)?$`),
   );
@@ -275,9 +277,14 @@ test("F-206 UX-30 LA-20: a typed process shows its description, directives, topi
     "@param",
   );
   const section = (title: string) => detailsSection(page, title);
-  await expect(section("Directives").locator("li")).toHaveCount(4);
-  for (const name of ["tag", "label", "cpus", "container"])
-    await expect(section("Directives")).toContainText(name);
+  // the directives are the dl's terms after File, in source order (ADR 0103)
+  await expect(pane.locator(".details-dl dt")).toHaveText([
+    "File",
+    "tag",
+    "label",
+    "cpus",
+    "container",
+  ]);
   await expect(section("Topics")).toContainText("versions");
   await expect(section("Script").locator("pre")).toContainText("set -eu");
   const lines = (
@@ -294,19 +301,22 @@ test("F-206 UX-30 AR-05: a node's problems show in its details", async ({
   await openDetailsFixture(page);
   await canvasReady(page);
   const problems = detailsSection(page, "Problems");
+  const status = detailsPane(page).locator(".details-status");
   await selectNode(page, await calleeNodeId(page, "LEGACY_VERSIONS"));
   await detailsReady(page);
   await expect(problems).toContainText("Suggestion");
   await selectNode(page, TRIM_ID);
   await expect(detailsPane(page).locator(".details-name")).toHaveText("TRIM");
   await detailsReady(page);
-  await expect(problems).toContainText("No problems found");
+  await expect(problems).toHaveCount(0);
+  await expect(status).toHaveText("Valid for Nextflow 26.10");
   await openBadDeclaration(page);
   await canvasReady(page);
   await selectNode(page, SECOND_ID);
   await expect(detailsPane(page).locator(".details-name")).toHaveText("SECOND");
   await detailsReady(page);
   await expect(problems).toContainText("Error");
+  await expect(status).toHaveText(/^\d+ problems?$/);
 });
 
 test("F-206 step 2 UX-31: clicking empty canvas shows the workflow summary with take, emit, calls and registry modules", async ({

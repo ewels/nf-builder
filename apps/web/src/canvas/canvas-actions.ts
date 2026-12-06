@@ -48,6 +48,8 @@ interface CanvasActionHandlers {
 export interface CanvasActionState {
   /** Below 1024 px (F-703): only what writes nothing. */
   readonly readOnly: boolean;
+  /** An Apple platform: Copy and Paste show ⌘ where the others show Ctrl. */
+  readonly apple: boolean;
   readonly selection: readonly string[];
   node(id: string): NodeFacts | undefined;
   /** Nodes on the engine's clipboard. */
@@ -100,6 +102,7 @@ export function actionsFor(
   state: CanvasActionState,
 ): readonly MenuAction[] {
   const { run, readOnly } = state;
+  const modifier = state.apple ? "⌘" : "Ctrl";
   if (target.kind === "edge")
     return readOnly
       ? []
@@ -108,22 +111,40 @@ export function actionsFor(
             id: "disconnect",
             label: "Disconnect",
             shortcut: "Delete",
+            icon: "disconnect",
             removes: true,
             run: () => run.disconnect(target.id),
           },
         ];
   if (target.kind === "pane") {
-    const fit: MenuAction = { id: "fit", label: "Fit view", run: run.fit };
+    const fit: MenuAction = {
+      id: "fit",
+      label: "Fit view",
+      shortcut: "F",
+      icon: "fit",
+      group: "view",
+      run: run.fit,
+    };
     if (readOnly) return [fit];
     const n = state.clipboardNodes;
     return [
       {
         id: "paste",
         label: n === 0 ? "Paste" : `Paste ${n} ${n === 1 ? "node" : "nodes"}`,
+        shortcut: `${modifier} V`,
+        icon: "paste",
+        group: "paste",
         disabled: n === 0 ? "Nothing has been copied yet." : null,
         run: run.paste,
       },
-      { id: "layout-all", label: "Auto-layout all", run: run.layoutAll },
+      {
+        id: "layout-all",
+        label: "Auto-layout all",
+        shortcut: "L",
+        icon: "layout",
+        group: "view",
+        run: run.layoutAll,
+      },
       fit,
     ];
   }
@@ -134,6 +155,8 @@ export function actionsFor(
           {
             id: "open-workflow",
             label: "Open workflow",
+            icon: "open",
+            group: "edit",
             run: () => run.openCallee(target.id),
           },
         ]
@@ -147,12 +170,17 @@ export function actionsFor(
             id: "toggle-chain",
             label:
               facts.chain === "expanded" ? "Collapse chain" : "Expand chain",
+            icon: "chain",
+            group: "edit",
             run: () => run.toggleChain(target.id),
           },
         ];
   const copy: MenuAction = {
     id: "copy",
     label: "Copy",
+    shortcut: `${modifier} C`,
+    icon: "copy",
+    group: "clipboard",
     disabled: facts?.copyReason ?? null,
     run: run.copy,
   };
@@ -163,18 +191,24 @@ export function actionsFor(
       id: "edit",
       label: "Edit",
       shortcut: "Enter",
+      icon: "edit",
+      group: "edit",
       disabled: reason,
       run: () => run.edit(target.id),
     },
     {
       id: "code",
       label: "Code",
+      icon: "code",
+      group: "edit",
       disabled: reason,
       run: () => run.code(target.id),
     },
     {
       id: "connect",
       label: "Connect…",
+      icon: "connect",
+      group: "edit",
       disabled: facts !== undefined && facts.outputs === 0 ? NO_OUTPUTS : null,
       run: () => run.connect(target.id),
     },
@@ -182,18 +216,24 @@ export function actionsFor(
     ...toggle,
     copy,
     {
-      id: "delete",
-      label: "Delete",
-      shortcut: "Delete",
-      removes: true,
-      run: run.remove,
-    },
-    {
       id: "layout-selected",
       label: "Auto-layout selected",
+      shortcut: "L",
+      icon: "layout",
+      group: "clipboard",
       disabled:
         state.selection.length >= 2 ? null : "Select two or more nodes.",
       run: run.layoutSelected,
+    },
+    {
+      id: "delete",
+      label: "Delete",
+      shortcut: "Delete",
+      icon: "trash",
+      group: "delete",
+      danger: true,
+      removes: true,
+      run: run.remove,
     },
   ];
 }

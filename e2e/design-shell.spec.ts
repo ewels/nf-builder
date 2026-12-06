@@ -134,10 +134,7 @@ for (const scheme of SCHEMES) {
     expect(bar.y - pane.y).toBeGreaterThan(pane.height / 2);
 
     await expect(page.locator(".plugin-strip")).toBeVisible();
-    await expect(page.locator(".canvas-overlay")).toHaveCSS(
-      "position",
-      "absolute",
-    );
+    await expect(page.locator(".panel-bar")).toHaveCSS("position", "absolute");
     for (const floating of [
       page.locator(".breadcrumb"),
       page.locator(".plugin-strip"),
@@ -157,11 +154,11 @@ for (const scheme of SCHEMES) {
 
     await selectNode(page, NODE.greeted);
     expect(await heightOf(details.locator(".column-header"))).toBe(34);
-    for (const action of await details.locator(".details-actions button").all())
-      await expect(action).toHaveCSS(
-        "background-color",
-        await colour("--surface"),
-      );
+    // a single node's Copy and Delete moved into the header's More menu (ADR 0106)
+    await expect(details.locator(".details-actions")).toHaveCount(0);
+    await expect(details.locator(".details-header-actions button")).toHaveCount(
+      3,
+    );
 
     await page.evaluate(() =>
       (
@@ -350,10 +347,22 @@ test(
   },
   async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
+    const failures: string[] = [];
+    const baseline = async (
+      ...args: Parameters<typeof expectBaseline>
+    ): Promise<void> => {
+      try {
+        await expectBaseline(...args);
+      } catch (error) {
+        failures.push(String(error));
+      }
+    };
     for (const scheme of SCHEMES) {
       await openThemed(page, scheme);
       await selectNode(page, NODE.greeted);
-      await expectBaseline(page, testInfo, `design-builder-${scheme}.png`);
+      await baseline(page, testInfo, `design-builder-${scheme}.png`);
     }
+    expect(failures, failures.join("\n")).toEqual([]);
   },
 );

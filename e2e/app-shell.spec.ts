@@ -45,7 +45,7 @@ test("F-002: the app shell shows the header with the app name and three columns,
   expect(watch.consoleErrors).toEqual([]);
 });
 
-test("F-002 UX-02: the left column is 256 px and the right 296 px by default; the centre fills the rest", async ({
+test("F-002 UX-02: the left column is 264 px and the right 320 px by default; the centre fills the rest", async ({
   page,
 }) => {
   await page.goto("./");
@@ -59,9 +59,9 @@ test("F-002 UX-02: the left column is 256 px and the right 296 px by default; th
     .getByRole("complementary", { name: "Details" })
     .boundingBox();
   expect(left?.x).toBe(0);
-  expect(left?.width).toBe(256);
-  expect(centre?.width).toBe(888);
-  expect(right?.width).toBe(296);
+  expect(left?.width).toBe(264);
+  expect(centre?.width).toBe(856);
+  expect(right?.width).toBe(320);
 });
 
 test("F-002 step 1: pnpm dev serves the app and the header shows the app name", async ({
