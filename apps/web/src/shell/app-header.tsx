@@ -103,9 +103,11 @@ const Divider = (): JSX.Element => (
 export function WelcomeHeader({
   onNewProject,
   onImport,
+  readOnly = false,
 }: {
   readonly onNewProject: () => void;
   readonly onImport: () => void;
+  readonly readOnly?: boolean;
 }): JSX.Element {
   return (
     <header className="app-header">
@@ -114,14 +116,20 @@ export function WelcomeHeader({
         <h1 className="app-name">{APP_NAME}</h1>
       </div>
       <span className="hint header-status">No project open</span>
-      <div className="header-actions">
-        <button type="button" className="btn btn-ghost" onClick={onNewProject}>
-          New project…
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={onImport}>
-          Import
-        </button>
-      </div>
+      {readOnly ? null : (
+        <div className="header-actions">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={onNewProject}
+          >
+            New project…
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={onImport}>
+            Import
+          </button>
+        </div>
+      )}
       <ThemeControl />
     </header>
   );

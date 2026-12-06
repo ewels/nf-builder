@@ -31,6 +31,7 @@ import {
   createProjectInUi,
   readFile,
   readStoredDatabase,
+  reopenAfterReload,
   saveState,
 } from "./projects.ts";
 import { PHONE } from "./read-only.ts";
@@ -119,6 +120,7 @@ test("F-210 step 1 UX-16 IO-01 QA-30: a file and a folder created from the Files
   );
   await expect(saveState(page)).toHaveText("Saved in this browser");
   await page.reload();
+  await reopenAfterReload(page);
   await appStarted(page);
   await showFiles(page);
   for (const path of [

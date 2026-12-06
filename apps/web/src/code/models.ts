@@ -1,6 +1,7 @@
 // One Monaco model per path for the session (F-208), shared by the Split and Code views.
 import { canvasStore } from "../canvas/canvas-store";
 import { editorLanguageOf } from "../files/file-kinds";
+import { clearDrafts } from "./draft-registry";
 import { monaco } from "./monaco";
 
 interface FileModel {
@@ -37,6 +38,7 @@ export function modelFor(path: string, text: string): FileModel {
 export function disposeModels(): void {
   for (const { model } of models.values()) model.dispose();
   models.clear();
+  clearDrafts();
 }
 
 // this module loads with the editor, after the eager store, so it watches the store itself

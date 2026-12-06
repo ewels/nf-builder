@@ -8,7 +8,7 @@ import {
 import { packFor, WEB_DIST } from "../scripts/check-common.ts";
 import { SMOKE_TAG } from "./browsers.ts";
 import { watchForCspViolations } from "./csp.ts";
-import { createProjectInUi } from "./projects.ts";
+import { createProjectInUi, reopenAfterReload } from "./projects.ts";
 import { E2E_BASE_PATH } from "./urls.ts";
 
 const CATEGORIES = [
@@ -99,6 +99,7 @@ test("F-204 step 1 UX-12 ADR-0028: the open categories persist after reload, and
   await search(page).fill("group");
   await search(page).press("Escape");
   await page.reload();
+  await reopenAfterReload(page);
   await category(page, "Processes").waitFor();
   const expected = new Set([
     "Workflows",

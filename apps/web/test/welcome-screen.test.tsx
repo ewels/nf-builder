@@ -108,6 +108,28 @@ describe("F-319 F-714 welcome screen", () => {
     expect(onNew).toHaveBeenLastCalledWith("template");
   });
 
+  it("UX-04 UX-60: read-only lists the projects, newest first, with Open, and no start cards, Back up all projects or Restore backup (ADR 0112)", () => {
+    const onOpen = vi.fn();
+    const host = mount(
+      <WelcomeScreen
+        {...none}
+        readOnly
+        projects={[meta("a", "Old", 1), meta("b", "New", 2)]}
+        onNew={() => undefined}
+        onOpen={onOpen}
+      />,
+    );
+    expect(host.querySelector(".welcome-cards")).toBeNull();
+    expect(host.textContent).not.toContain("Back up all projects");
+    expect(host.textContent).not.toContain("Restore backup");
+    const rows = [...host.querySelectorAll(".welcome-projects li")];
+    expect(
+      rows.map((r) => r.querySelector(".welcome-project-name")?.textContent),
+    ).toEqual(["New", "Old"]);
+    act(() => rows[0]?.querySelector("button")?.click());
+    expect(onOpen).toHaveBeenCalledWith("b");
+  });
+
   it('F-714 step 1 UX-60: the hero has the mark, the heading, the lead and "Your projects never leave this browser unless you export them. Clearing site data deletes them."', () => {
     const host = mount(
       <WelcomeScreen
@@ -278,7 +300,14 @@ describe("F-319 when the welcome screen shows", () => {
     ).toBe(false);
   });
 
-  it("F-319 UX-60 UX-04: it doesn't show read-only, where New project, Import and opening dialogs are unavailable", () => {
+  it("F-319 UX-60 UX-04: read-only shows it only when projects are stored, where New project, Import and the dialogs are unavailable (ADR 0112)", () => {
     expect(showWelcome({ ...base, readOnly: true })).toBe(false);
+    expect(
+      showWelcome({
+        ...base,
+        readOnly: true,
+        status: { ...ready, projects: [project] },
+      }),
+    ).toBe(true);
   });
 });

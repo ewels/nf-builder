@@ -18,6 +18,7 @@ import {
   appStarted,
   createProjectInUi,
   expectNoProject,
+  readFile,
   saveState,
   stubStorage,
   switcher,
@@ -166,6 +167,50 @@ test("F-714 step 3 UX-03 IO-03: the status bar reads Nextflow 26.10 and the stor
     "Nextflow 26.10",
     "Storage: 2.1 MB of 10 GB used",
   ]);
+});
+
+test("F-714 UX-60 IO-01 ADR-0112: a reload shows the welcome with nothing open, the most recently opened project first; its Open brings the project back with its edits", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await createProjectInUi(page, "Older");
+  await canvasReady(page);
+  await createProjectInUi(page, "Newer");
+  await canvasReady(page);
+  // open the older one: it is now the most recently opened, and it gets an edit
+  await switcher(page).click();
+  await page
+    .locator(".project-panel")
+    .getByRole("button", { name: "Older" })
+    .click();
+  await expect(switcher(page)).toHaveText(/Older/);
+  await canvasReady(page);
+  await page.evaluate(async () => {
+    const engine = (
+      window as unknown as {
+        nfBuilderEngine: {
+          writeFiles(files: { path: string; text: string }[]): Promise<unknown>;
+        };
+      }
+    ).nfBuilderEngine;
+    await engine.writeFiles([{ path: "README.md", text: "kept\n" }]);
+  });
+  await expect(saveState(page)).toHaveText("Saved in this browser");
+  await page.reload();
+  await appStarted(page);
+  const welcome = page.locator("main.welcome");
+  await expect(welcome).toBeVisible();
+  await expectNoProject(page);
+  await expect(
+    welcome.locator(".welcome-projects li .welcome-project-name"),
+  ).toHaveText(["Older", "Newer"]);
+  await welcome
+    .locator(".welcome-projects li")
+    .first()
+    .getByRole("button", { name: "Open Older" })
+    .click();
+  await expect(switcher(page)).toHaveText(/Older/);
+  await expect.poll(() => readFile(page, "README.md")).toBe("kept\n");
 });
 
 test("F-714 step 2 UX-60 IO-01 IO-04 UX-20: Close project and closing the only tab show the welcome with the project list, Back up all projects and Restore backup", async ({
@@ -400,13 +445,7 @@ const welcomeProjects: Screen = async (page) => {
   await seedThree(page);
   await page.goto("./");
   await appStarted(page);
-  // the app reopens the last project: close it to reach the welcome
-  await expect(switcher(page)).toHaveText(/samplesheet-qc/);
-  await switcher(page).click();
-  await page
-    .locator(".project-panel")
-    .getByRole("button", { name: "Close project" })
-    .click();
+  // a fresh load shows the welcome with the stored projects (ADR 0112)
   await expect(page.locator(".welcome-projects li")).toHaveCount(3);
 };
 
