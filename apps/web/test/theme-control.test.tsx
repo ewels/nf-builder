@@ -83,6 +83,7 @@ describe("F-706 theme control (ADR 0098, ADR 0103)", () => {
         projectControls={null}
         history={null}
         saveLabel="Saved in this browser"
+        saved
         saveFailed={null}
         onNewProject={() => undefined}
         onImport={() => undefined}

@@ -10,6 +10,8 @@ interface AppHeaderProps {
   readonly languageVersions: readonly string[];
   readonly projectControls: ReactNode;
   readonly saveLabel: string;
+  /** Whether the project is saved: the label gets a tick. */
+  readonly saved: boolean;
   readonly saveFailed: string | null;
   /** Undo and Redo, beside the save state (F-209, ADR 0103); null where there are none. */
   readonly history: ReactNode;
@@ -53,6 +55,7 @@ export function AppHeader({
   languageVersions,
   projectControls,
   saveLabel,
+  saved,
   saveFailed,
   history,
   onNewProject,
@@ -61,7 +64,6 @@ export function AppHeader({
   canExport,
   readOnly = false,
 }: AppHeaderProps): JSX.Element {
-  const saved = saveFailed === null && saveLabel.startsWith("Saved");
   return (
     <header className="app-header">
       <div className="brand">

@@ -10,21 +10,9 @@ export function Breadcrumb({
   readonly onOpen: (crumb: Crumb) => void;
 }): JSX.Element | null {
   if (tab.kind !== "workflow") return null;
-  // the entry workflow has no name: "<file> / entry workflow" (UX-21, ADR 0103)
-  if (tab.workflow === null)
-    return (
-      <nav className="breadcrumb" aria-label="Workflow path">
-        <ol>
-          <li>
-            {fileLabel(tab.path)}
-            <span aria-hidden="true" className="breadcrumb-sep">
-              {" / "}
-            </span>
-          </li>
-          <li aria-current="page">entry workflow</li>
-        </ol>
-      </nav>
-    );
+  // the entry workflow has no name: "<file> / entry workflow", after the trail when it was reached through a call
+  // (UX-50, ADR 0106)
+  const entry = tab.workflow === null;
   return (
     <nav className="breadcrumb" aria-label="Workflow path">
       <ol>
@@ -40,7 +28,15 @@ export function Breadcrumb({
             <span aria-hidden="true"> › </span>
           </li>
         ))}
-        <li aria-current="page">{tab.label}</li>
+        {entry ? (
+          <li>
+            <span className="breadcrumb-file">{fileLabel(tab.path)}</span>
+            <span aria-hidden="true" className="breadcrumb-sep">
+              {" / "}
+            </span>
+          </li>
+        ) : null}
+        <li aria-current="page">{entry ? "entry workflow" : tab.label}</li>
       </ol>
     </nav>
   );

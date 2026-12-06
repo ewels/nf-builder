@@ -1,12 +1,11 @@
 // The storage banner (F-202, IO-03, ADR 0044, ADR 0103): shown under the header when the browser refused persistent
 // storage or the quota is nearly used. It never blocks anything; it offers a backup and can be dismissed for the life of
 // the page.
-import type { JSX } from "react";
+import { type JSX, useState } from "react";
 import { IconButton } from "../ui/icon-button";
+import { isFramed } from "./project-status";
+import { useProjects } from "./project-store";
 import { type StorageUsage, storageWarningText } from "./storage-health";
-
-const PERSISTENCE_TEXT =
-  "This browser may clear these projects when it needs space.";
 
 interface StorageBannerProps {
   readonly usage: StorageUsage | null;
@@ -51,7 +50,7 @@ export function StorageBanner({
         )}
         {persistenceRefused ? (
           <p className="storage-note">
-            {PERSISTENCE_TEXT}
+            This browser may clear these projects when it needs space.
             {framed
               ? " Projects here are kept separate from nf-builder opened in its own tab."
               : ""}{" "}
@@ -89,5 +88,33 @@ export function StorageBanner({
         onClick={onDismiss}
       />
     </section>
+  );
+}
+
+/**
+ * The storage banner, connected: dismissed for the life of the page, with no stored key (ADR 0106). Focus moves to the
+ * centre column when it goes, so it doesn't fall back to the page.
+ */
+export function StorageNotice({
+  readOnly,
+}: {
+  readonly readOnly: boolean;
+}): JSX.Element | null {
+  const usage = useProjects((s) => s.storageWarning);
+  const persisted = useProjects((s) => s.persisted);
+  const showDialog = useProjects((s) => s.showDialog);
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed) return null;
+  return (
+    <StorageBanner
+      usage={usage}
+      persistenceRefused={persisted === false}
+      framed={isFramed()}
+      onBackUp={readOnly ? null : () => showDialog({ kind: "export-all" })}
+      onDismiss={() => {
+        setDismissed(true);
+        document.querySelector<HTMLElement>("main")?.focus();
+      }}
+    />
   );
 }

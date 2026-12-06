@@ -8,6 +8,7 @@ const props = {
   languageVersions: ["26.10"],
   projectControls: null,
   saveLabel: "Saved in this browser",
+  saved: true,
   saveFailed: null,
   history: null,
   onNewProject: () => undefined,

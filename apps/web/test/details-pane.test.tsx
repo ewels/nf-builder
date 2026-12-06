@@ -194,9 +194,9 @@ describe("F-206 details pane", () => {
   it("F-713 UX-30 ADR-0103: the head is a large kind badge, the mono name, and the kind with its origin; File and the directives are one dl in source order", () => {
     const out = html(ready);
     expect(out).toContain("kind-badge-lg");
-    expect(out).toContain("k-process");
+    expect(out).toContain("kind-process");
     expect(out).toContain(
-      '<p class="details-subtitle"><span class="details-kind">Typed process</span> · local module</p>',
+      '<p class="details-subtitle">Typed process · local module</p>',
     );
     const dl = /<dl class="details-dl">(.*?)<\/dl>/.exec(out)?.[1] ?? "";
     expect([...dl.matchAll(/<dt>(.*?)<\/dt>/g)].map((m) => m[1])).toEqual([
@@ -211,7 +211,7 @@ describe("F-206 details pane", () => {
       out.indexOf("details-dl"),
     );
     expect(html(ready, { ...view, origin: null })).toContain(
-      '<span class="details-kind">Typed process</span></p>',
+      '<p class="details-subtitle">Typed process</p>',
     );
   });
 

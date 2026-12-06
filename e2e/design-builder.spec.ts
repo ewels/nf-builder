@@ -19,6 +19,7 @@ import { radio } from "./code-view.ts";
 import { freshPage, SCHEMES, type Scheme } from "./design.ts";
 import { detailsPane, detailsReady } from "./details.ts";
 import { readProject } from "./engine.ts";
+import { statusCount } from "./problems.ts";
 import { createProjectInUi, switcher } from "./projects.ts";
 import { createFromTemplate, TEMPLATES } from "./templates.ts";
 import { chooseTheme, dataTheme } from "./theme.ts";
@@ -191,6 +192,8 @@ for (const scheme of SCHEMES)
     await page.keyboard.press("Escape");
     await banner.getByRole("button", { name: "Hide storage notice" }).click();
     await expect(banner).toHaveCount(0);
+    // focus goes to the centre column, not the page (ADR 0106)
+    await expect(page.getByRole("main")).toBeFocused();
   });
 
 for (const scheme of SCHEMES)
@@ -225,7 +228,7 @@ for (const scheme of SCHEMES)
 
     // the letter of a process, on its tint
     const badge = palette
-      .locator(".palette-item .kind-badge.k-process")
+      .locator(".palette-item .kind-badge.kind-process")
       .first();
     await expect(badge).toHaveText("P");
     await expect(badge).toHaveCSS(
@@ -237,7 +240,13 @@ for (const scheme of SCHEMES)
       await tokenColour(page, "--kind-process-fg"),
     );
     await expect(
-      palette.locator(".palette-item .kind-badge.k-workflow").first(),
+      palette.locator(".palette-item .kind-badge.kind-workflow").first(),
+    ).toHaveText("W");
+    // Include pipeline is a workflow too: W, and I stays with the include of a declaration
+    await expect(
+      palette
+        .locator(".palette-item", { hasText: "Include pipeline" })
+        .locator(".kind-badge"),
     ).toHaveText("W");
 
     // the Components and Files switch takes the column's width, and the collapse button stays at the right end
@@ -350,6 +359,13 @@ for (const template of TEMPLATES)
       });
     expect(await viewportZoom(page)).toBeGreaterThanOrEqual(0.85 - 0.001);
     expect(await leftmostInside()).toBe(true);
+    // no strip title is ellipsised at the first fit (ADR 0103, the design's strip metrics)
+    const clipped = await page.evaluate(() =>
+      [...document.querySelectorAll(".canvas-node-strip .canvas-node-title")]
+        .filter((el) => el.scrollWidth > el.clientWidth)
+        .map((el) => el.textContent),
+    );
+    expect(clipped).toEqual([]);
     await page
       .locator(".react-flow__controls")
       .getByRole("button", { name: "Fit view", exact: true })
@@ -358,6 +374,39 @@ for (const template of TEMPLATES)
     expect(await viewportZoom(page)).toBeGreaterThanOrEqual(0.85 - 0.001);
     expect(await leftmostInside()).toBe(true);
   });
+
+test("F-713 step 4 ADR-0106: dismissing the storage notice and opening and closing the problems panel keep the zoom at the floor", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await refusePersistence(page);
+  await page.goto("./");
+  await expect(switcher(page)).toBeEnabled();
+  await createFromTemplate(page, "Samplesheet to MultiQC", "floor");
+  await canvasReady(page);
+  await layoutSettled(page);
+  await expect(page.locator(".storage-banner")).toBeVisible();
+  await expect(page.locator(".save-state")).toHaveText("Saved in this browser");
+  expect(await viewportZoom(page)).toBeGreaterThanOrEqual(0.85 - 0.001);
+  await page
+    .locator(".storage-banner")
+    .getByRole("button", { name: "Hide storage notice" })
+    .click();
+  await expect(page.locator(".storage-banner")).toHaveCount(0);
+  await expect
+    .poll(() => viewportZoom(page))
+    .toBeGreaterThanOrEqual(0.85 - 0.001);
+  await statusCount(page, "problems").click();
+  await layoutSettled(page);
+  await expect
+    .poll(() => viewportZoom(page))
+    .toBeGreaterThanOrEqual(0.85 - 0.001);
+  await statusCount(page, "problems").click();
+  await layoutSettled(page);
+  await expect
+    .poll(() => viewportZoom(page))
+    .toBeGreaterThanOrEqual(0.85 - 0.001);
+});
 
 test("F-713 step 5 UX-30 UX-03 ADR-0103: FASTQC in Samplesheet to MultiQC is a typed local-module process with Tag and Conda, a valid status and the types hint", async ({
   page,
@@ -379,6 +428,8 @@ test("F-713 step 5 UX-30 UX-03 ADR-0103: FASTQC in Samplesheet to MultiQC is a t
     "Typed process · local module",
   );
   await expect(pane.locator(".kind-badge-lg")).toHaveText("P");
+  const tile = await pane.locator(".kind-badge-lg").boundingBox();
+  expect([tile?.width, tile?.height]).toEqual([32, 32]);
   const terms = await pane.locator(".details-dl dt").allTextContents();
   expect(terms).toEqual(expect.arrayContaining(["File", "tag", "conda"]));
   await expect(pane.locator(".details-status")).toHaveText(
@@ -387,7 +438,7 @@ test("F-713 step 5 UX-30 UX-03 ADR-0103: FASTQC in Samplesheet to MultiQC is a t
 });
 
 for (const scheme of SCHEMES)
-  test(`F-713 QA-10 QA-12: axe clean, process selected, theme menu open in ${scheme}`, async ({
+  test(`F-713 QA-10 QA-12: axe clean, process selected, theme menu open, node menu open in ${scheme}`, async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -399,6 +450,15 @@ for (const scheme of SCHEMES)
     await expectNoAxeViolations(
       page,
       `the builder with a process selected, ${scheme}`,
+    );
+    // and with the node's context menu open
+    await page.keyboard.press("Escape");
+    await node(page, NODE.greeted).focus();
+    await page.keyboard.press("Shift+F10");
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expectNoAxeViolations(
+      page,
+      `the builder with the node menu open, ${scheme}`,
     );
   });
 

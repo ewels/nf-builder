@@ -31,7 +31,7 @@ export function openFilesView(): void {
     const target =
       panel?.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]') ??
       panel?.querySelector<HTMLElement>('[role="treeitem"]');
-    if (target !== null && target !== undefined) target.focus();
+    if (target != null) target.focus();
     else if (++frames < 60) requestAnimationFrame(focusTree);
   };
   requestAnimationFrame(focusTree);

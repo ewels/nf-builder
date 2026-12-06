@@ -52,7 +52,7 @@ describe("F-307 UX-50 QA-11 breadcrumb", () => {
     expect(mount(fileTabFor("README.md"), () => undefined).innerHTML).toBe("");
   });
 
-  it('F-713 UX-21 ADR-0103: the entry workflow reads "<file> / entry workflow", the file label carrying its folder for a nested main.nf', () => {
+  it('F-713 UX-50 ADR-0106: the entry workflow reads "<file> / entry workflow", the file label carrying its folder for a nested main.nf', () => {
     const entry = (path: string): WorkflowTab => ({
       ...tab,
       id: `${path}#`,
@@ -69,5 +69,27 @@ describe("F-307 UX-50 QA-11 breadcrumb", () => {
       "entry workflow",
     );
     expect(host.querySelectorAll("button")).toHaveLength(0);
+  });
+
+  it('F-713 UX-50 ADR-0106: an entry workflow reached through a call keeps its ancestor buttons before "<file> / entry workflow"', () => {
+    const opened: unknown[] = [];
+    const host = mount(
+      {
+        ...tab,
+        id: "pipe.nf#",
+        path: "pipe.nf",
+        workflow: null,
+        label: "pipe.nf",
+        trail: [crumb("main.nf", null, "main.nf")],
+      },
+      (c) => opened.push(c),
+    );
+    expect(host.querySelector("nav")?.textContent).toBe(
+      "main.nf › pipe.nf / entry workflow",
+    );
+    const buttons = [...host.querySelectorAll("button")];
+    expect(buttons.map((b) => b.textContent)).toEqual(["main.nf"]);
+    act(() => buttons[0]?.click());
+    expect(opened).toEqual([crumb("main.nf", null, "main.nf")]);
   });
 });

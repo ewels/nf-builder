@@ -64,7 +64,7 @@ import {
   nodeFacts,
 } from "./canvas-actions";
 import { ChainToggleContext, NODE_TYPES } from "./canvas-nodes";
-import type { Placement, TabViewport } from "./canvas-store";
+import { type Placement, type TabViewport, useWorkspace } from "./canvas-store";
 import { ConnectDialog } from "./connect-dialog";
 import {
   ConnectTargetsContext,
@@ -98,6 +98,9 @@ import {
 
 const NODE_DESCRIPTION =
   "Press Enter or Space to select, Shift+Enter to add to the selection, then the arrow keys to move it.";
+/** The first fit React Flow makes at mount: the plain options with the floor as the least zoom. */
+const MOUNT_FIT_OPTIONS = { ...FIT_OPTIONS, minZoom: FIT_FLOOR };
+
 /** Read-only (F-703): nodes don't move, so the description doesn't offer it. */
 const NODE_DESCRIPTION_READ_ONLY =
   "Press Enter or Space to select, Shift+Enter to add to the selection.";
@@ -651,14 +654,13 @@ function CanvasInner({
   // true while the viewport is the user's own: a resize doesn't refit it, and any fit clears it
   const userSet = useRef(viewport?.user === true);
   const { viewportStore } = useReactFlowStoreApi();
-  // every fit keeps the zoom at or above the floor (ADR 0103); the refit on resize below stays plain
+  // every fit keeps the zoom at or above the floor (ADR 0103); the refit on resize below does too, except after a view-mode switch
   const fit = () => {
     userSet.current = false;
-    const { width, height } = viewportStore.getState();
-    const floored = flooredViewport(getNodesBounds(getNodes()), {
-      width,
-      height,
-    });
+    const floored = flooredViewport(
+      getNodesBounds(getNodes()),
+      viewportStore.getState(),
+    );
     if (floored === null) return fitView(FIT_OPTIONS);
     return setViewport(floored);
   };
@@ -704,7 +706,8 @@ function CanvasInner({
     });
   }, [ready, focus, getNode, getZoom, setCenter]);
   const host = useRef<HTMLDivElement>(null);
-  useRefitOnResize(host, FIT_OPTIONS, userSet);
+  const mode = useWorkspace((s) => s.tabs.find((t) => t.id === tab)?.mode);
+  useRefitOnResize(host, FIT_OPTIONS, userSet, mode ?? "graph", fit);
   // where the pointer is over the canvas, so a paste key lands the nodes there (F-310)
   const pointer = useRef<{ x: number; y: number } | null>(null);
   // the palette reaches the viewport through this bridge (F-301)
@@ -962,7 +965,7 @@ function CanvasInner({
             edgeTypes={EDGE_TYPES}
             forceColorMode={colorMode}
             fitView={fitOnMount}
-            fitViewOptions={{ ...FIT_OPTIONS, minZoom: FIT_FLOOR }}
+            fitViewOptions={MOUNT_FIT_OPTIONS}
             minZoom={MIN_ZOOM}
             defaultViewport={viewport}
             onMoveStart={(event) => {

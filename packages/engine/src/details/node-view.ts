@@ -100,18 +100,6 @@ function portDetails(
   });
 }
 
-/** A call into another file of the project that isn't a registry module (F-713, UX-30). */
-export function nodeOrigin(
-  node: GraphNode,
-  workflowPath: string,
-): "local module" | null {
-  if (node.kind !== "call") return null;
-  const { path, module } = node.callee;
-  return module === null && path !== null && path !== workflowPath
-    ? "local module"
-    : null;
-}
-
 export function nodeView(projection: Projection, id: string): NodeView | null {
   const node = projection.nodes.find((n) => n.id === id);
   if (node === undefined) return null;
@@ -121,7 +109,14 @@ export function nodeView(projection: Projection, id: string): NodeView | null {
     id: node.id,
     kind: node.kind,
     appearance: nodeAppearance(node),
-    origin: nodeOrigin(node, projection.workflow.path),
+    // a call into another file of the project that isn't a registry module (UX-30)
+    origin:
+      call !== null &&
+      call.module === null &&
+      call.path !== null &&
+      call.path !== projection.workflow.path
+        ? "local module"
+        : null,
     name: nodeTitle(node),
     kindLabel: kindLabel(node),
     module: call?.module ?? null,

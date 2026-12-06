@@ -3,9 +3,8 @@ import { type Point, paletteAction } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { canvasStore } from "../canvas/canvas-store";
 import { activeViewport } from "../canvas/viewport";
-import { PALETTE_GLYPHS } from "../glyphs";
+import { KindBadge, PALETTE_GLYPHS } from "../glyphs";
 import { writePaletteDrag } from "./palette-drag";
-import { KindBadge } from "./palette-glyph";
 
 /**
  * A focusable button: Enter (or Space, or a click) adds the item at the viewport centre, a drag onto the canvas at the

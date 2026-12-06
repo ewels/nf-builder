@@ -73,11 +73,16 @@ describe("F-319 UX-27 viewport refit guard", () => {
 });
 
 const hostEl = document.createElement("div");
+// stable, as the canvas's refs are: a new object each render would make the hook watch the host again
+const hostRef = { current: hostEl };
+const userSetRef = { current: false };
 function Probe(props: {
   useRefit: typeof import("../src/canvas/use-refit-on-resize").useRefitOnResize;
   options: import("@xyflow/react").FitViewOptions;
+  mode: string;
+  fit: () => void;
 }): null {
-  props.useRefit({ current: hostEl }, props.options, { current: false });
+  props.useRefit(hostRef, props.options, userSetRef, props.mode, props.fit);
   return null;
 }
 
@@ -120,17 +125,33 @@ describe("F-709 fit options", () => {
     (
       globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true;
-    act(() =>
-      createRoot(document.createElement("div")).render(
-        createElement(Probe, {
-          useRefit: useRefitOnResize,
-          options: FIT_OPTIONS,
-        }),
-      ),
-    );
+    const fit = vi.fn();
+    const root = createRoot(document.createElement("div"));
+    const show = (mode: string) =>
+      act(() =>
+        root.render(
+          createElement(Probe, {
+            useRefit: useRefitOnResize,
+            options: FIT_OPTIONS,
+            mode,
+            fit,
+          }),
+        ),
+      );
+    show("graph");
     notify(); // the first report is the initial layout
+    expect(fit).not.toHaveBeenCalled();
+    // F-713 ADR-0103: a resize that is not a view-mode switch (a banner, the problems panel) fits with the floor
+    notify();
+    expect(fit).toHaveBeenCalledTimes(1);
+    expect(fitView).not.toHaveBeenCalled();
+    // a resize after a switch to Split fits plainly, once
+    show("split");
     notify();
     expect(fitView).toHaveBeenCalledWith(FIT_OPTIONS);
+    expect(fit).toHaveBeenCalledTimes(1);
+    notify();
+    expect(fit).toHaveBeenCalledTimes(2);
     vi.unstubAllGlobals();
   });
 });

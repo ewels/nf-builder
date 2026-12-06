@@ -16,14 +16,14 @@ Settled points, as built:
 3. **Kind glyph kept in the node strip** (UX-21, QA-12), a recorded difference from the artboard: kind word plus glyph keep the kind readable without colour.
 4. **Node names in the interface face**, as the artboard; UX-21 amended.
 5. **Strip note** is the registry namespace only ("nf-core").
-6. **Letters** with no artboard source: record R, enum E, function fn, include I, plugin +, config C, take t, emit e, code {} and unparsed !.
+6. **Letters** with no artboard source: record R, enum E, function fn, include I (the Include pipeline item takes the workflow icon and W), plugin +, config C, take t, emit e, code {} and unparsed !.
 7. **Registry copy.** Heading "Registry"; "Type to search modules and plugins." then "Snapshot from <d Mon yyyy>." (`formatDay`, en-GB, UTC) or "Live from registry.nextflow.io."; the age moves to the refresh button's tooltip (UX-14 amended).
-8. **Breadcrumb.** "<file> / entry workflow" for the entry workflow, the file label carrying its folder for a nested `main.nf`; named workflows keep the trail of buttons.
+8. **Breadcrumb.** "<file> / entry workflow" for the entry workflow, the file label carrying its folder for a nested `main.nf`; a workflow reached through a call keeps its trail of buttons before it, entry or named (UX-50). The file label is mono and muted.
 9. **The + button** after the tabs shows the Files view, expands the column and focuses the tree's tab stop. The tree draws its rows after the panel is shown, so the focus is tried on the next frames, up to a second.
 10. **Column switch.** The collapse chevron stays at the right end of the switch row, and the Components and Files switch takes the rest of the width.
 11. **Theme button** is always the moon icon; its menu has Light, Dark and System as radio items.
 12. **Details list.** One `dl`: File (with `:line`) then every directive in source order, the term shown with a capital first letter, the value in mono. The head is a large kind badge, the mono name and the kind with its origin ("Typed process · local module"). A port card keeps name, type and connections on one line, the description under it. A status note closes the pane: "Valid for Nextflow 26.10", or the problem count (`detailsStatus`; suggestions are not problems), with the problem list only when the node has diagnostics. The status bar shows `nextflow.enable.types = true` for a typed workflow.
-13. **Fit floor.** Every fit (first fit, Fit view, F, the fit after auto-layout) keeps the zoom at 0.85 or more, left-anchored with a 24 px gutter, top-anchored when taller than the band (`flooredViewport`; the band's top is 52 px, `OVERLAY_TOP_PX`). The refit after a resize, as Split halves the pane, stays plain so every node stays inside the pane (F-710 step 4).
+13. **Fit floor.** Every fit (first fit, Fit view, F, the fit after auto-layout) keeps the zoom at 0.85 or more, left-anchored with a 24 px gutter, top-anchored when taller than the band (`flooredViewport`; the band's top is 52 px, `OVERLAY_TOP_PX`). The refit after a resize keeps the floor too, except the one that follows a view-mode change: as Split halves the pane it stays plain, so every node stays inside the pane (F-710 step 4).
 14. **Column widths** follow the artboard tokens: 264 px left, 320 px right (UX-02 amended). The details Edit and Code text buttons stay (ADR 0102 is not superseded).
 
 Where the build differs from the plan:
@@ -38,12 +38,12 @@ Where the build differs from the plan:
 ## Consequences
 
 - The builder matches the artboards except where the points above say otherwise; baselines come from CI (ADR 0021) and are compared side by side with the PNGs before merge.
-- Dismissing the storage banner resizes the canvas, and the plain refit then ignores the floor; a graph the floor had cropped zooms out. That follows point 13 and F-710.
-- The details pane's status text names Nextflow 26.10 as a literal, the only language pack today.
+- Dismissing the storage banner, or opening the problems panel, resizes the canvas and refits to the floor, so the zoom does not change. Only the refit after a view-mode change is plain.
+- The details pane's status text reads the installed pack version, as the status bar does.
 
 ## Alternatives
 
 - Remember the banner's dismissal in `localStorage`: a new stored key for a message that returns with the next refusal.
 - Keep the breadcrumb and plugin strip as floating cards in every mode: they would sit over the code or form panes.
-- Floor the refit after a resize too: a Split pane could not show every node, which F-710 requires.
+- Floor the refit after a view-mode change too: a Split pane could not show every node, which F-710 requires.
 - Skip or lengthen the timeouts of the flaky keyboard test: the failures had causes the test could remove.

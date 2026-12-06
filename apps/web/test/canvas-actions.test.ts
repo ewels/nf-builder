@@ -377,7 +377,7 @@ describe("F-713 canvas action groups, icons and keys", () => {
     items: readonly import("../src/ui/context-menu").MenuAction[],
   ) => items.map((a) => [a.id, a.group, a.icon, a.shortcut, a.danger === true]);
 
-  it("F-713: groups, icons and keys per item", () => {
+  it("F-713 UX-26: groups, icons and keys per item", () => {
     expect(summary(actionsFor({ kind: "node", id: "wf" }, state()))).toEqual([
       ["edit", "edit", "edit", "Enter", false],
       ["code", "edit", "code", undefined, false],
@@ -399,7 +399,7 @@ describe("F-713 canvas action groups, icons and keys", () => {
     ]);
   });
 
-  it("F-713: Copy shows ⌘ C on Apple platforms, and a chain's toggle has the chain icon in the first group", () => {
+  it("F-713 UX-26: Copy shows ⌘ C on Apple platforms, and a chain's toggle has the chain icon in the first group", () => {
     const copy = actionsFor(
       { kind: "node", id: "a" },
       state({ apple: true }),

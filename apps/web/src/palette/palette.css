@@ -8,6 +8,7 @@
 }
 
 .palette-search-icon {
+  display: flex;
   position: absolute;
   top: 50%;
   left: calc(var(--space-3) + 10px);
@@ -201,50 +202,22 @@
   margin-left: auto;
 }
 
-/* a kind badge: the kind's letter on its tint (ADR 0103) */
-.kind-badge {
+/* a kind badge: the kind's letter on its tint (ADR 0103); `.badge` first so the size wins over its 18px */
+.badge.kind-badge {
   flex: none;
   justify-content: center;
   width: 20px;
   height: 20px;
   padding: 0;
-  font-family: var(--font-mono);
+  color: var(--kind-fg);
+  background: var(--kind-bg);
 }
 
-.kind-badge-lg {
+.badge.kind-badge-lg {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-2);
   font-size: var(--text-md);
-}
-
-.k-process {
-  color: var(--kind-process-fg);
-  background: var(--kind-process-bg);
-}
-.k-workflow {
-  color: var(--kind-workflow-fg);
-  background: var(--kind-workflow-bg);
-}
-.k-param {
-  color: var(--kind-param-fg);
-  background: var(--kind-param-bg);
-}
-.k-factory {
-  color: var(--kind-factory-fg);
-  background: var(--kind-factory-bg);
-}
-.k-operator {
-  color: var(--kind-operator-fg);
-  background: var(--kind-operator-bg);
-}
-.k-output {
-  color: var(--kind-output-fg);
-  background: var(--kind-output-bg);
-}
-.k-code {
-  color: var(--kind-code-fg);
-  background: var(--kind-code-bg);
 }
 
 .palette-message {

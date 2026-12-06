@@ -26,7 +26,7 @@ const seeded = (value: unknown) =>
   });
 
 describe("palette store", () => {
-  it("F-713 step 3: Processes, Workflows and Params & outputs start open", () => {
+  it("F-713 step 3 UX-12: Processes, Workflows and Params & outputs start open", () => {
     expect(DEFAULT_OPEN).toEqual(["processes", "workflows", "params-outputs"]);
     expect(fresh().store.getState().open).toEqual(DEFAULT_OPEN);
   });

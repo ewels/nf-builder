@@ -2,12 +2,12 @@ import {
   type DetailRow,
   type Diagnostic,
   detailsStatus,
+  installedPackVersions,
   type NodeView,
 } from "@nf-builder/engine";
 import { Fragment, type JSX } from "react";
 import type { DetailsContent } from "../canvas/canvas-store";
-import { APPEARANCE_GLYPHS } from "../glyphs";
-import { KindBadge } from "../palette/palette-glyph";
+import { APPEARANCE_GLYPHS, KindBadge } from "../glyphs";
 import { CheckIcon } from "../shell/icons";
 import { DetailsActions } from "./details-actions";
 import { DiagnosticList } from "./diagnostic-list";
@@ -39,12 +39,14 @@ function Rows({
 }
 
 /** The closing note: valid for the Nextflow version, or how many problems there are (UX-30, ADR 0103). */
+const packVersion = installedPackVersions()[0] ?? "";
+
 function DetailsStatus({
   diagnostics,
 }: {
   readonly diagnostics: readonly Diagnostic[];
 }): JSX.Element {
-  const status = detailsStatus(diagnostics, "26.10");
+  const status = detailsStatus(diagnostics, packVersion);
   return (
     <p className="details-status" data-valid={status.valid ? "true" : "false"}>
       {status.valid ? <CheckIcon /> : null}
@@ -76,6 +78,7 @@ export function NodeDetailsView({
   const declaration = ready?.declaration ?? null;
   const line = view.line ?? declaration?.line ?? null;
   const glyph = APPEARANCE_GLYPHS[view.appearance];
+  const diagnostics = ready?.diagnostics ?? [];
   return (
     <div className="details-node">
       <div className="details-head">
@@ -83,8 +86,9 @@ export function NodeDetailsView({
         <div className="details-head-text">
           <h3 className="details-name">{view.name}</h3>
           <p className="details-subtitle">
-            <span className="details-kind">{view.kindLabel}</span>
-            {view.origin === null ? null : ` · ${view.origin}`}
+            {view.origin === null
+              ? view.kindLabel
+              : `${view.kindLabel} · ${view.origin}`}
           </p>
         </div>
       </div>
@@ -153,16 +157,16 @@ export function NodeDetailsView({
               ) : null}
             </section>
           )}
-          {(ready?.diagnostics.length ?? 0) === 0 ? null : (
+          {diagnostics.length === 0 ? null : (
             <section className="details-section">
               <h4>Problems</h4>
               <DiagnosticList
-                diagnostics={ready?.diagnostics ?? []}
+                diagnostics={diagnostics}
                 onShowProblems={onShowProblems}
               />
             </section>
           )}
-          <DetailsStatus diagnostics={ready?.diagnostics ?? []} />
+          <DetailsStatus diagnostics={diagnostics} />
         </>
       )}
     </div>

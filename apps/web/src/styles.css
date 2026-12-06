@@ -244,24 +244,11 @@ html.is-resizing body * {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin-left: var(--space-2);
 }
 
 .version-label {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
-}
-
-.version-picker {
-  margin-left: 0;
-}
-
-.version-label {
-  text-transform: none;
-  letter-spacing: normal;
   font-size: var(--text-sm);
+  color: var(--text-muted);
 }
 
 .version-picker .select-trigger {
@@ -292,6 +279,11 @@ html.is-resizing body * {
 
 .column-centre {
   grid-column: 2;
+}
+
+/* the banner's Hide button hands focus here (ADR 0106); the column isn't a control, so no ring */
+.column-centre:focus {
+  outline: none;
 }
 
 .column-right {

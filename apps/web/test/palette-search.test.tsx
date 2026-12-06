@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { KindBadge } from "../src/palette/palette-glyph";
+import { KindBadge } from "../src/glyphs";
 import { PaletteSearch } from "../src/palette/palette-search";
 
 describe("F-713 step 3 palette search and kind badge", () => {
@@ -16,12 +16,12 @@ describe("F-713 step 3 palette search and kind badge", () => {
 
   it("F-713 step 3 UX-22 QA-12: a kind badge shows its letter on the kind's tint, in two sizes", () => {
     const sm = renderToStaticMarkup(<KindBadge letter="P" kind="process" />);
-    expect(sm).toContain('class="badge k-process kind-badge"');
+    expect(sm).toContain('class="badge kind-process kind-badge"');
     expect(sm).toContain(">P<");
     const lg = renderToStaticMarkup(
       <KindBadge letter="fn" kind="code" size="lg" />,
     );
-    expect(lg).toContain("k-code");
+    expect(lg).toContain("kind-code");
     expect(lg).toContain("kind-badge-lg");
     expect(lg).toContain(">fn<");
   });

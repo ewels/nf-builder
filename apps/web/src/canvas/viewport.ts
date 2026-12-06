@@ -71,23 +71,21 @@ export function flooredViewport(
   bounds: Rect,
   pane: { width: number; height: number },
 ): Viewport | null {
-  const bandTop = OVERLAY_TOP_PX;
   const bandHeight = pane.height - OVERLAY_TOP_PX - TOOLBAR_BOTTOM_PX;
   const fitWidth = (pane.width * 0.8) / Math.max(bounds.width, 1);
   const fitHeight = bandHeight / Math.max(bounds.height, 1);
   if (Math.min(1, fitWidth, fitHeight) >= FIT_FLOOR) return null;
-  const zoom = FIT_FLOOR;
-  const width = bounds.width * zoom;
-  const height = bounds.height * zoom;
+  const width = bounds.width * FIT_FLOOR;
+  const height = bounds.height * FIT_FLOOR;
   const x =
     width > pane.width - 2 * FIT_LEFT_PX
-      ? FIT_LEFT_PX - bounds.x * zoom
-      : (pane.width - width) / 2 - bounds.x * zoom;
+      ? FIT_LEFT_PX - bounds.x * FIT_FLOOR
+      : (pane.width - width) / 2 - bounds.x * FIT_FLOOR;
   const y =
     height > bandHeight
-      ? bandTop - bounds.y * zoom
-      : bandTop + (bandHeight - height) / 2 - bounds.y * zoom;
-  return { x, y, zoom };
+      ? OVERLAY_TOP_PX - bounds.y * FIT_FLOOR
+      : OVERLAY_TOP_PX + (bandHeight - height) / 2 - bounds.y * FIT_FLOOR;
+  return { x, y, zoom: FIT_FLOOR };
 }
 
 /** What the page keys ask of a mounted canvas (F-701, UX-70): the Fit view and Auto-layout buttons, by key. */

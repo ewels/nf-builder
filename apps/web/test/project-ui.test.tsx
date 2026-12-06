@@ -226,6 +226,7 @@ describe("F-202 project UI", () => {
         languageVersions={["26.10"]}
         projectControls={null}
         saveLabel="Save failed"
+        saved={false}
         saveFailed="disk full"
         history={null}
         onNewProject={noop}

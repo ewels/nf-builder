@@ -103,7 +103,6 @@ export function TabStripView({
       )}
       {readOnly ? null : (
         <IconButton
-          className="tab-strip-open"
           size="sm"
           label="Open file"
           tooltipSide="bottom"

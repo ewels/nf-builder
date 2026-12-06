@@ -14,7 +14,7 @@ import { useProblems } from "./problems/problems-store";
 import { ProjectControls } from "./project/project-controls";
 import { saveLabel } from "./project/project-status";
 import { useProjects } from "./project/project-store";
-import { StorageNotice } from "./project/storage-notice";
+import { StorageNotice } from "./project/storage-banner";
 import { ReadOnlyNote } from "./read-only/read-only-note";
 import { useReadOnly } from "./read-only/read-only-store";
 import { AppHeader } from "./shell/app-header";
@@ -122,6 +122,7 @@ export function AppShell(): JSX.Element {
         languageVersions={languageVersions}
         projectControls={<ProjectControls />}
         saveLabel={saveLabel(projects.current !== null, projects.save)}
+        saved={projects.current !== null && projects.save.status === "saved"}
         saveFailed={
           projects.save.status === "failed" ? (projects.save.error ?? "") : null
         }
@@ -149,7 +150,11 @@ export function AppShell(): JSX.Element {
         {readOnly || left.collapsed ? null : (
           <ColumnSeparator side="left" label="Resize components and files" />
         )}
-        <main className="column column-centre" aria-label="Canvas and editor">
+        <main
+          className="column column-centre"
+          aria-label="Canvas and editor"
+          tabIndex={-1}
+        >
           {welcome ? (
             <WelcomeScreen
               projects={projects.projects}
