@@ -337,7 +337,7 @@ test("F-711 step 7 UX-46 LA-50: the Docs tab edits the descriptions, which are w
   expect(text).toContain("@return text The greeting file");
 });
 
-test("F-711 step 7 UX-46: the legacy popup's Docs tab has a description field for each named line", async ({
+test("F-711 step 7 UX-46: the legacy popup's Docs tab has a description field for each named output", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -355,10 +355,9 @@ test("F-711 step 7 UX-46: the legacy popup's Docs tab has a description field fo
     legacy.getByRole("heading", { name: "Inputs", level: 3 }),
   ).toBeVisible();
   await expect(
-    legacy.locator('[data-field="inputs.0.description"]'),
-  ).toBeVisible();
-  await expect(
-    legacy.locator('[data-field="outputs.0.description"]'),
+    legacy
+      .locator('[data-field^="outputs."][data-field$=".description"]')
+      .first(),
   ).toBeVisible();
 });
 

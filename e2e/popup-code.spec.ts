@@ -113,6 +113,7 @@ test("F-304 step 2 UX-44: a syntax error disables Apply and Configure and shows 
     "true",
   );
   // the editor keeps its own undo; the project's history doesn't move
+  await dialog.locator(".monaco-editor .view-lines").click();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(apply).toBeEnabled();
   await expect(
