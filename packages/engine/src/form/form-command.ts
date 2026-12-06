@@ -55,3 +55,53 @@ export function formTitle(
   if (at.kind !== "declaration") return "Edit";
   return `Edit ${declarationNoun(kind)} ${at.name}`;
 }
+
+type HeadingTone =
+  | "process"
+  | "workflow"
+  | "param"
+  | "factory"
+  | "operator"
+  | "output"
+  | "code";
+
+const HEADINGS: Record<
+  DeclarationForm["kind"],
+  { kindWord: string; letter: string; tone: HeadingTone }
+> = {
+  typedProcess: { kindWord: "typed process", letter: "P", tone: "process" },
+  legacyProcess: { kindWord: "legacy process", letter: "P", tone: "process" },
+  workflow: { kindWord: "workflow", letter: "W", tone: "workflow" },
+  params: { kindWord: "params block", letter: "p", tone: "param" },
+  outputs: { kindWord: "output block", letter: "o", tone: "output" },
+  factory: { kindWord: "channel factory", letter: "F", tone: "factory" },
+  chain: { kindWord: "operator chain", letter: "O", tone: "operator" },
+  record: { kindWord: "record", letter: "R", tone: "code" },
+  function: { kindWord: "function", letter: "f", tone: "code" },
+  include: { kindWord: "include", letter: "I", tone: "workflow" },
+};
+
+/** What the popup's head shows (F-711, UX-40): the kind tile's letter and tone, the name, the file path and the kind in words. */
+export function formHeading(
+  at: FormAddress,
+  kind: DeclarationForm["kind"],
+): {
+  name: string;
+  path: string;
+  kindWord: string;
+  letter: string;
+  tone: HeadingTone;
+} {
+  const name =
+    at.kind === "declaration"
+      ? at.name
+      : at.kind === "outputs"
+        ? "output"
+        : at.kind === "statement"
+          ? kind === "factory"
+            ? "channel factory"
+            : "operator chain"
+          : at.kind;
+  const path = at.kind === "statement" ? at.target.path : at.path;
+  return { name, path, ...HEADINGS[kind] };
+}
