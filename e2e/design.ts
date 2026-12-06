@@ -8,6 +8,7 @@ import {
   type TestInfo,
 } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
+import { expectBaseline } from "./canvas.ts";
 import { showFiles, treeRow } from "./files.ts";
 import { openStoredFixture } from "./history.ts";
 import { tokenColour } from "./tokens.ts";
@@ -117,4 +118,38 @@ export async function openSchemaForm(
   // a collapsed form is group heads, rows and Add buttons: no input, so wait for the first row
   await expect(schema.locator("[data-param]").first()).toBeVisible();
   return schema;
+}
+
+/**
+ * Collects every baseline mismatch of a test, so one CI run yields every -actual.png (ADR 0021): `baseline` records a
+ * failure instead of throwing, and `assertNone` fails the test once with all of them.
+ */
+export function baselineCollector(): {
+  baseline: (...args: Parameters<typeof expectBaseline>) => Promise<void>;
+  assertNone(): void;
+} {
+  const failures: string[] = [];
+  return {
+    async baseline(...args) {
+      try {
+        await expectBaseline(...args);
+      } catch (error) {
+        failures.push(String(error));
+      }
+    },
+    assertNone() {
+      expect(failures, failures.join("\n")).toEqual([]);
+    },
+  };
+}
+
+/** Grants persistence, so the storage notice (which headless Chromium otherwise always raises) isn't in a screenshot. */
+export async function grantPersistence(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    for (const key of ["persisted", "persist"])
+      Object.defineProperty(navigator.storage, key, {
+        value: () => Promise.resolve(true),
+        configurable: true,
+      });
+  });
 }

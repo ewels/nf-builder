@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import { VISUAL_TAG } from "./browsers.ts";
 import {
   canvasReady,
-  expectBaseline,
   layoutSettled,
   node,
   openBadDeclaration,
@@ -10,6 +9,7 @@ import {
 } from "./canvas.ts";
 import { fileText } from "./code-view.ts";
 import { watchForCspViolations } from "./csp.ts";
+import { baselineCollector } from "./design.ts";
 import { historyStatus } from "./history.ts";
 import {
   editorSelection,
@@ -342,11 +342,13 @@ test(
     await statusCount(page, "problems").click();
     await expect(problemRow(page)).toHaveCount(1);
     await layoutSettled(page);
-    await expectBaseline(page, testInfo, "problems-panel.png", {
+    const { baseline, assertNone } = baselineCollector();
+    await baseline(page, testInfo, "problems-panel.png", {
       target: problemsPanel(page),
     });
-    await expectBaseline(page, testInfo, "problems-status-bar.png", {
+    await baseline(page, testInfo, "problems-status-bar.png", {
       target: page.locator("footer.status-bar"),
     });
+    assertNone();
   },
 );

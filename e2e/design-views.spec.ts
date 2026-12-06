@@ -4,8 +4,11 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
+import { expectNoAxeViolations } from "./a11y.ts";
+import { VISUAL_TAG } from "./browsers.ts";
 import {
   canvasReady,
+  layoutSettled,
   node,
   openProject,
   selectNode,
@@ -22,8 +25,17 @@ import {
   radio,
   syncStatus,
 } from "./code-view.ts";
-import { heightOf, style } from "./design.ts";
-import { readProject } from "./engine.ts";
+import {
+  baselineCollector,
+  freshPage,
+  grantPersistence,
+  heightOf,
+  SCHEMES,
+  style,
+} from "./design.ts";
+import { detailsReady } from "./details.ts";
+import { type EngineHook, readProject } from "./engine.ts";
+import { showFiles } from "./files.ts";
 import { SIDECAR } from "./layout.ts";
 import { openF605, openPathInUi } from "./markdown.ts";
 import {
@@ -36,7 +48,12 @@ import {
   severityFilter,
   statusCount,
 } from "./problems.ts";
-import { readFile } from "./projects.ts";
+import {
+  appStarted,
+  createProjectInUi,
+  readFile,
+  saveState,
+} from "./projects.ts";
 import {
   horizontalOverflow,
   NOTE_TEXT,
@@ -44,6 +61,7 @@ import {
   readOnlyNote,
   resize,
 } from "./read-only.ts";
+import { createFromTemplate } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
 
 const BROKEN = "process {\n";
@@ -501,3 +519,158 @@ test("F-717 step 3 UX-04: canvas and details are side by side with 280 px detail
     (above?.y ?? 0) + (above?.height ?? 0) - 1,
   );
 });
+
+test("F-717 QA-10: axe finds no violations on the problems panel, the Split view and read-only at 800 and 390, light and dark", async ({
+  browser,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  for (const scheme of SCHEMES) {
+    // a page of its own per scheme, so no project from the step before is open
+    const page = await freshPage(browser, testInfo, scheme);
+    await openWithError(page);
+    await canvasReady(page);
+    await statusCount(page, "problems").click();
+    await expect(problemRow(page)).toHaveCount(2);
+    await expectNoAxeViolations(page, `the problems panel in ${scheme}`);
+    await problemsFilter(page).fill("zzz-nothing");
+    await expectNoAxeViolations(
+      page,
+      `the filtered problems panel in ${scheme}`,
+    );
+
+    const split = await freshPage(browser, testInfo, scheme);
+    await split.goto("./");
+    await openCodeFixture(split);
+    await canvasReady(split);
+    await radio(split, "Split").click();
+    await expect(editor(split)).toBeVisible();
+    await selectNode(split, "main.nf#/greeted");
+    await layoutSettled(split);
+    await expectNoAxeViolations(split, `the Split view in ${scheme}`);
+
+    const only = await freshPage(browser, testInfo, scheme);
+    await openStoredCanvas(only, `Axe ${scheme}`);
+    for (const size of FRAMES) {
+      await resize(only, size);
+      await expect(readOnlyNote(only)).toHaveText(NOTE_TEXT);
+      await canvasReady(only);
+      await selectNode(only, "main.nf#/greeted");
+      await detailsReady(only);
+      await layoutSettled(only);
+      await expectNoAxeViolations(
+        only,
+        `read-only at ${size.width} px in ${scheme}`,
+      );
+    }
+  }
+});
+
+/** Waits until the code shots are still: Monaco's tokens drawn, fonts loaded, and its scrollbars faded. */
+async function codeReady(page: Page): Promise<void> {
+  await expect(page.getByText("Loading editor…")).toHaveCount(0);
+  await expect(
+    page.locator(".monaco-editor .view-line span span").first(),
+  ).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.mouse.move(0, 0);
+  await expect(page.locator(".monaco-editor .scrollbar.visible")).toHaveCount(
+    0,
+  );
+}
+
+test(
+  "F-717 step 4 @visual: problems panel, code and split views and read-only, light and dark",
+  { tag: VISUAL_TAG },
+  async ({ browser }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    const { baseline, assertNone } = baselineCollector();
+    const WIDE = { width: 1440, height: 900 };
+    for (const scheme of SCHEMES) {
+      const start = async () => {
+        const page = await freshPage(browser, testInfo, scheme, WIDE);
+        // with persistence granted there is no storage notice in a shot
+        await grantPersistence(page);
+        await page.goto("./");
+        await appStarted(page);
+        return page;
+      };
+      const shoot = async (page: Page, name: string) => {
+        await layoutSettled(page);
+        await page.mouse.move(0, 0);
+        // the registry line carries the snapshot date, which changes with each snapshot
+        await baseline(page, testInfo, `${name}-${scheme}.png`, {
+          mask: [page.locator(".registry-source")],
+        });
+      };
+      const template = async (page: Page) => {
+        await createFromTemplate(page, "Samplesheet to MultiQC", "visual");
+        await canvasReady(page);
+        await expect(page.locator(".storage-banner")).toHaveCount(0);
+        // "Saving…" shows for a moment after the project is made
+        await expect(saveState(page)).toHaveText("Saved in this browser");
+      };
+
+      // the problems panel: an error group and a warning group, Files on the left
+      let page = await start();
+      await createProjectInUi(page, "Broken");
+      await page.evaluate(
+        async (files) =>
+          (
+            window as unknown as { nfBuilderEngine: EngineHook }
+          ).nfBuilderEngine.writeFiles(files),
+        [...readProject(F309_FIXTURE), { path: "broken.nf", text: BROKEN }],
+      );
+      await canvasReady(page);
+      await expect(problemsReady(page)).toBeVisible();
+      await expect(saveState(page)).toHaveText("Saved in this browser");
+      await showFiles(page);
+      await statusCount(page, "problems").click();
+      await expect(problemRow(page)).toHaveCount(2);
+      await page.evaluate(() =>
+        (document.activeElement as HTMLElement)?.blur(),
+      );
+      await shoot(page, "design-problems");
+
+      // Split, a process selected, the cursor set and the editor left
+      page = await start();
+      await template(page);
+      await radio(page, "Split").click();
+      await expect(editor(page)).toBeVisible();
+      await page.locator(".monaco-editor .view-lines").click();
+      await page.keyboard.press("ControlOrMeta+Home");
+      for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowDown");
+      for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+      await selectNode(page, "main.nf#/fastqc");
+      await detailsReady(page);
+      await codeReady(page);
+      await shoot(page, "design-code-split");
+
+      // Code mode: the status line and no file-name strip
+      await radio(page, "Code").click();
+      await expect(editor(page)).toBeVisible();
+      await page.evaluate(() =>
+        (document.activeElement as HTMLElement)?.blur(),
+      );
+      await codeReady(page);
+      await shoot(page, "design-code-code");
+
+      // read-only, each size a fresh load so no crossing focuses the note
+      page = await start();
+      await template(page);
+      for (const [name, size] of [
+        ["design-read-only-narrow", { width: 800, height: 800 }],
+        ["design-read-only-phone", { width: 390, height: 800 }],
+      ] as const) {
+        await page.setViewportSize(size);
+        await page.reload();
+        await appStarted(page);
+        await expect(readOnlyNote(page)).toHaveText(NOTE_TEXT);
+        await canvasReady(page);
+        await selectNode(page, "main.nf#/fastqc");
+        await detailsReady(page);
+        await shoot(page, name);
+      }
+    }
+    assertNone();
+  },
+);
