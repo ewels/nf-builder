@@ -1962,8 +1962,8 @@
         "Read-only matches the ReadOnly artboard: the note reads \"Editing needs a window at least 1024 px wide. You can look around, select nodes and export.\", Export is offered as ADR 0103 decides, and the canvas toolbar keeps only Fit view",
         "@visual baselines for the problems panel, the code and split views and the read-only view, light and dark, are compared side by side with the Problems, CodeViews and ReadOnly PNGs before merge"
       ],
-      "passes": false,
-      "notes": "Audit: Problems panel, Code, Split and Preview, Read-only. ADR 0103 decides read-only Export (spec UX-04). Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes. Done (PR #114): baselines from CI run 47634898137 compared with Schema-light/dark.png; differences recorded in ADR 0109."
+      "passes": true,
+      "notes": "Audit: Problems panel, Code, Split and Preview, Read-only. ADR 0103 decides read-only Export (spec UX-04). Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes. Done (PR #114): baselines from CI run 47634898137 compared with Schema-light/dark.png; differences recorded in ADR 0109. Correction: the \"Done (PR #114)\" note above belongs to F-715. F-717 done (PR #117): baselines from CI run 47658108358 compared with Problems, CodeViews and ReadOnly light and dark; differences recorded in ADR 0111."
     },
     {
       "id": "F-701",
