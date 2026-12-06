@@ -176,6 +176,25 @@ test("F-715 step 1 FI-10 QA-11 UX-70: More menus move a parameter by keyboard in
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect.poll(order).toEqual(["greeting", "suffix"]);
 
+  // keyboard path to another group: open the menu, arrow down to Move to Ungrouped parameters, Enter
+  const ungrouped = async (): Promise<string[]> =>
+    Object.keys(
+      JSON.parse((await projectFile(page, SCHEMA)) ?? "{}").properties ?? {},
+    );
+  await schema.getByRole("button", { name: "More for suffix" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    page.getByRole("menuitem", { name: "Move to Ungrouped parameters" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(ungrouped).toEqual(["suffix"]);
+  await expect.poll(order).toEqual(["greeting"]);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(order).toEqual(["greeting", "suffix"]);
+  await expect.poll(ungrouped).toEqual([]);
+
   // a group that has parameters can't be removed, and says why
   await schema
     .getByRole("button", { name: "More for group Greeting options" })
@@ -325,6 +344,7 @@ for (const scheme of SCHEMES) {
     for (const button of [addScope, addOption]) {
       await expect(button).toHaveClass(/btn-ghost/);
       await expect(button).toHaveCSS("color", accent);
+      await expect(button).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await expect(button.locator("svg")).toBeVisible();
     }
 

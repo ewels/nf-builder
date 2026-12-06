@@ -162,4 +162,20 @@ describe("F-715 schema summary", () => {
       rows: "a.json",
     });
   });
+
+  it("F-715 step 1 FI-12: an unknown $schema reads as the Other draft warning, and a schema with no $schema reads Valid 2020-12", () => {
+    const other = PARAMS.replace(
+      "https://json-schema.org/draft/2020-12/schema",
+      "https://example.com/my-schema",
+    );
+    expect(schemaStatus(params(other))).toEqual({
+      tone: "warning",
+      text: "Other draft",
+    });
+    const none = JSON.stringify({ type: "object", properties: {} });
+    expect(schemaStatus(params(none))).toEqual({
+      tone: "success",
+      text: "Valid 2020-12",
+    });
+  });
 });
