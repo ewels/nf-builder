@@ -60,6 +60,17 @@ for (const scheme of SCHEMES) {
     let page = await freshPage(browser, testInfo, scheme);
     const schema = await openSchemaForm(page, `design-schema-1-${scheme}`);
 
+    // the panel bar: the path in mono and the status badge in the success tint
+    const bar = page.locator(".panel-bar");
+    await expect(bar.locator(".panel-bar-path")).toHaveText(SCHEMA);
+    await expect(bar.locator(".panel-bar-path")).toHaveClass(/mono/);
+    const badge = bar.locator(".badge", { hasText: "Valid 2020-12" });
+    await expect(badge).toHaveClass(/badge-success/);
+    await expect(badge).toHaveCSS(
+      "background-color",
+      await tokenColour(page, "--success-subtle"),
+    );
+
     // the Schema radiogroup and Add group share a row; there is no filter
     const toolbar = schema.locator(".schema-toolbar");
     const radios = toolbar.getByRole("radiogroup", { name: "Schema" });
