@@ -12,7 +12,12 @@ import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
 import { importZip } from "./export.ts";
 import { dragNode, nodePosition, SIDECAR, waitSaved } from "./layout.ts";
-import { appStarted, readStoredDatabase, switcher } from "./projects.ts";
+import {
+  appStarted,
+  expectNoProject,
+  readStoredDatabase,
+  switcher,
+} from "./projects.ts";
 import { PHONE } from "./read-only.ts";
 import { canvasNodeIds, createFromTemplate } from "./templates.ts";
 import { PREVIEW_URL } from "./urls.ts";
@@ -164,7 +169,7 @@ test("F-406 ADR-0045: the backup restores in a fresh browser context", async ({
     const fresh = await context.newPage();
     await fresh.goto("./");
     await appStarted(fresh);
-    await expect(switcher(fresh)).toHaveText(/No project/);
+    await expectNoProject(fresh);
     await restoreBackup(fresh, backup.path, 2);
     await canvasReady(fresh);
     const moved = await stored(fresh);

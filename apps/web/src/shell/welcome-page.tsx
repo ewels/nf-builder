@@ -1,0 +1,39 @@
+// The connected welcome page (F-714, UX-60): the stored projects, their file counts, the clock the "Opened …" lines read
+// from, and the dialogs the page opens.
+import { type JSX, useEffect, useState } from "react";
+import { useProjects } from "../project/project-store";
+import { WelcomeScreen } from "./welcome-screen";
+
+const TICK_MS = 60_000;
+
+export function WelcomePage(): JSX.Element {
+  const projects = useProjects((s) => s.status.projects);
+  const fileCounts = useProjects((s) => s.fileCounts);
+  const loadFileCounts = useProjects((s) => s.loadFileCounts);
+  const checkStorage = useProjects((s) => s.checkStorage);
+  const showDialog = useProjects((s) => s.showDialog);
+  const open = useProjects((s) => s.open);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), TICK_MS);
+    return () => clearInterval(timer);
+  }, []);
+  // the counts and the usage are read on arrival and when a project is added, removed or saved
+  const changes = projects.map((p) => `${p.id}:${p.updatedAt}`).join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `changes` is the trigger
+  useEffect(() => {
+    void loadFileCounts();
+    void checkStorage();
+  }, [changes, loadFileCounts, checkStorage]);
+  return (
+    <WelcomeScreen
+      projects={projects}
+      fileCounts={fileCounts}
+      now={now}
+      onNew={(route) => showDialog({ kind: "new", route })}
+      onOpen={(id) => void open(id).catch(() => undefined)}
+      onBackUpAll={() => showDialog({ kind: "export-all" })}
+      onRestore={() => showDialog({ kind: "new", route: "restore" })}
+    />
+  );
+}

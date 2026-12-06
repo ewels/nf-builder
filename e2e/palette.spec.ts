@@ -8,6 +8,7 @@ import {
 import { packFor, WEB_DIST } from "../scripts/check-common.ts";
 import { SMOKE_TAG } from "./browsers.ts";
 import { watchForCspViolations } from "./csp.ts";
+import { openBlankProject } from "./projects.ts";
 import { E2E_BASE_PATH } from "./urls.ts";
 
 const CATEGORIES = [
@@ -30,6 +31,8 @@ const search = (page: Page) =>
 
 async function open(page: Page) {
   await page.goto("./");
+  // F-714: the palette is the builder's, shown once a project is open
+  await openBlankProject(page, "Palette");
   await category(page, "Processes").waitFor();
 }
 async function panelOf(page: Page, label: string) {
@@ -257,7 +260,7 @@ test("F-204 UX-10: the Components and Files control switches the left column by 
   await files.click();
   await expect(files).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tabpanel", { name: "Files" })).toContainText(
-    "No project open",
+    "main.nf",
   );
   await expect(palette(page)).toBeHidden();
   await page.keyboard.press("ArrowLeft");

@@ -7,7 +7,12 @@ import { SMOKE_TAG } from "./browsers.ts";
 import { lazyJsFiles } from "./code-view.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
-import { appStarted, readStoredDatabase, switcher } from "./projects.ts";
+import {
+  appStarted,
+  headerNewProject,
+  readStoredDatabase,
+  switcher,
+} from "./projects.ts";
 import { templateFilesOnDisk } from "./templates.ts";
 import { PREVIEW_URL } from "./urls.ts";
 import {
@@ -194,7 +199,8 @@ test("F-403 IO-11 IO-12: a zip with no top-level folder keeps its paths, a file 
   );
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await dialog.waitFor({ state: "hidden" });
-  await expect(switcher(page)).toBeFocused();
+  // F-714: with no project the opener is the header's New project… button
+  await expect(headerNewProject(page)).toBeFocused();
   expect((await stored(page)).files).toHaveLength(0);
 });
 

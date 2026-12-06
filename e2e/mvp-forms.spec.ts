@@ -15,7 +15,7 @@ import {
   popup,
 } from "./popup.ts";
 import { engineDiagnostics } from "./problems.ts";
-import { appStarted } from "./projects.ts";
+import { appStarted, openBlankProject } from "./projects.ts";
 import { registryRegion } from "./registry-snapshots.ts";
 import { createFromTemplate } from "./templates.ts";
 
@@ -110,6 +110,7 @@ test("F-318 step 3 UX-14 IO-30: an empty search shows the prompt and the registr
 }) => {
   const watch = await watchForCspViolations(page);
   await page.goto("./");
+  await openBlankProject(page, "Palette");
   const registry = registryRegion(page);
   await expect(registry).toContainText("Type to search modules and plugins");
   await expect(
@@ -127,6 +128,7 @@ test("F-318 step 4 UX-12: the palette lists Params & outputs directly after Work
   page,
 }) => {
   await page.goto("./");
+  await openBlankProject(page, "Palette");
   await palette(page).getByRole("button", { name: "Processes" }).waitFor();
   const headings = await palette(page)
     .getByRole("region", { name: /^Nextflow language \d/ })

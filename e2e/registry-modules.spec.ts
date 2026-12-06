@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { watchForCspViolations } from "./csp.ts";
+import { openBlankProject } from "./projects.ts";
 import {
   largeIndex,
   moduleRow,
@@ -24,6 +25,7 @@ test("F-503 step 1 UX-11 UX-14: searching fastqc shows nf-core/fastqc under Modu
   const watch = await watchForCspViolations(page);
   await page.route(REGISTRY_ROUTE, (route) => route.abort());
   await page.goto("./");
+  await openBlankProject(page, "Palette");
   await expect(registryRegion(page)).toContainText(
     "Type to search modules and plugins",
   );
@@ -56,6 +58,7 @@ test("F-503 step 2 UX-14: searching a term that matches 2,500 modules first show
   });
   await routeIndex(page, (fixture) => largeIndex(fixture, 2500));
   await page.goto("./");
+  await openBlankProject(page, "Palette");
   await search(page).fill("tool");
   const rows = registryRegion(page).locator("#registry-ns-nf-core [data-name]");
   await expect(rows).toHaveCount(100);
@@ -83,6 +86,7 @@ test("F-503 UX-14: with no query the registry shows no rows, only a prompt and a
   page,
 }) => {
   await page.goto("./");
+  await openBlankProject(page, "Palette");
   await expect(registryRegion(page)).toContainText(
     "Type to search modules and plugins",
   );
@@ -112,6 +116,7 @@ test("F-503 UX-11 F-204: searching zzzz still shows one status 'No components ma
   page,
 }) => {
   await page.goto("./");
+  await openBlankProject(page, "Palette");
   await expect(registryRegion(page)).toContainText(
     "Type to search modules and plugins",
   );

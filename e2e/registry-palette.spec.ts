@@ -7,6 +7,7 @@ import {
   test,
 } from "@playwright/test";
 import { watchForCspViolations } from "./csp.ts";
+import { openBlankProject } from "./projects.ts";
 import { PREVIEW_URL } from "./urls.ts";
 
 const REGISTRY_HOST = "registry.nextflow.io";
@@ -121,6 +122,7 @@ test("F-502 step 1 IO-30 UX-14: with registry.nextflow.io blocked, the palette l
   const requests = trackRegistryRequests(page);
   await page.route(REGISTRY_ROUTE, (route) => route.abort());
   await page.goto("./");
+  await openBlankProject(page, "Palette");
   await expect(sourceLine(page)).toHaveText(SNAPSHOT_LINE);
   await refreshTooltip(page);
   await expect(page.getByRole("tooltip")).toContainText(
@@ -146,6 +148,7 @@ test("F-502 step 1 IO-30 ADR-0009: with live forced on and the registry blocked,
   const errors = watchConsole(page);
   await page.route(REGISTRY_ROUTE, (route) => route.abort());
   await page.goto("./");
+  await openBlankProject(page, "Palette");
   await expect(sourceLine(page)).toHaveText(SNAPSHOT_LINE);
   await refreshTooltip(page);
   await expect(page.getByRole("tooltip")).toContainText(
@@ -172,6 +175,7 @@ test("F-502 step 2 UX-14: with live forced on and the registry routed with Acces
   const watch = await watchForCspViolations(page);
   await routeLiveRegistry(page);
   await page.goto("./");
+  await openBlankProject(page, "Palette");
   await expect(sourceLine(page)).toHaveText(SNAPSHOT_LINE);
   await refreshTooltip(page);
   await expect(page.getByRole("tooltip")).toContainText(
@@ -203,6 +207,7 @@ test("F-502 UX-14: refresh re-reads the snapshot and shows its new age; offline,
   await page.clock.setFixedTime(FIXED_NOW);
   const errors = watchConsole(page);
   await page.goto("./");
+  await openBlankProject(page, "Palette");
   await expect(sourceLine(page)).toHaveText(SNAPSHOT_LINE);
   await refreshTooltip(page);
   await expect(page.getByRole("tooltip")).toContainText(
@@ -254,6 +259,7 @@ test("F-502 IO-30 ADR-0035: when the site serves no snapshot, the palette says n
     }),
   );
   await page.goto("./");
+  await openBlankProject(page, "Palette");
   await expect(registry(page)).toContainText(
     "No registry snapshot is available on this site.",
   );
@@ -274,6 +280,7 @@ test("F-502 ADR-0044 QA-30: inside a cross-origin iframe the palette shows the r
     `<iframe id="app" src="${PREVIEW_URL}" width="1200" height="800"></iframe>`,
   );
   const frame = page.frameLocator("#app");
+  await openBlankProject(frame, "Palette");
   await expect(sourceLine(frame)).toHaveText(/ Snapshot from /);
   await listAll(frame);
   await expect(moduleRows(frame)).toHaveCount(3);

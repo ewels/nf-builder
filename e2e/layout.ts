@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady, canvasStill, layoutSettled, node } from "./canvas.ts";
-import { selectedValue } from "./controls.ts";
 import { readProject } from "./engine.ts";
 import {
   appStarted,
+  LANGUAGE_VERSION,
   readFile,
   readStoredDatabase,
   saveState,
@@ -38,7 +38,7 @@ export async function openStoredProject(
 ): Promise<void> {
   await page.goto("./");
   await appStarted(page);
-  const version = await selectedValue(page.getByLabel("Nextflow version"));
+  const version = LANGUAGE_VERSION;
   const files = [...readProject(LAYOUT_FIXTURE), ...extra];
   await page.evaluate(
     async ({ files, version }) => {

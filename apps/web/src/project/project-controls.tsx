@@ -1,7 +1,8 @@
-// The connected project switcher and whichever dialog is open (F-202, F-203). The dialog state is in the store, so the
-// header's Templates button opens the New project dialog too.
+// The connected project switcher and whichever dialog is open (F-202, F-203, F-714). The dialog state is in the store, so
+// the header's New project… button and the welcome page open the dialogs too: `ProjectDialogs` is mounted once by the
+// shell, outside the header, in both layouts; `ProjectSwitcherHost` is the builder header's switcher.
 import { installedPackVersions, METRO_MMD_PATH } from "@nf-builder/engine";
-import { type JSX, useEffect, useRef } from "react";
+import { createRef, type JSX, useEffect, useRef } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
 import { BackupReportDialog } from "../import/backup-summary";
@@ -29,7 +30,40 @@ async function previewMetro() {
   return result;
 }
 
-export function ProjectControls(): JSX.Element {
+/** The switcher's button: a dialog gives focus back to it when the element that opened the dialog has left the page. */
+const switcherButton = createRef<HTMLButtonElement>();
+
+/** The builder header's project switcher. */
+export function ProjectSwitcherHost(): JSX.Element {
+  const readOnly = useReadOnly();
+  const status = useProjects((s) => s.status);
+  const open = useProjects((s) => s.open);
+  const showDialog = useProjects((s) => s.showDialog);
+  const newRoute = useProjects((s) => s.newRoute);
+  const hasMetroMap = useWorkspace(
+    (s) => s.summary?.files.some((f) => f.path === METRO_MMD_PATH) ?? false,
+  );
+  return (
+    <ProjectSwitcher
+      projects={status.projects}
+      current={status.current}
+      buttonRef={switcherButton}
+      readOnly={readOnly}
+      disabled={status.storage !== "ready"}
+      onOpen={(id) => void open(id).catch(() => undefined)} // the status carries `openError`
+      onNew={() => showDialog({ kind: "new", route: newRoute })}
+      onRename={() => showDialog({ kind: "rename" })}
+      onDelete={() => showDialog({ kind: "delete" })}
+      onExportAll={() => showDialog({ kind: "export-all" })}
+      onAddDocs={() => showDialog({ kind: "add-docs" })}
+      onAddMetro={() => showDialog({ kind: "add-metro" })}
+      hasMetroMap={hasMetroMap}
+    />
+  );
+}
+
+/** Whichever project dialog is open, and the focus that returns to the element that opened it. */
+export function ProjectDialogs(): JSX.Element {
   const readOnly = useReadOnly();
   const status = useProjects((s) => s.status);
   const opener = useProjects((s) => s.opener);
@@ -41,7 +75,6 @@ export function ProjectControls(): JSX.Element {
   const restoreBackup = useProjects((s) => s.restoreBackup);
   const backupReport = useProjects((s) => s.backupReport);
   const closeBackupReport = useProjects((s) => s.closeBackupReport);
-  const open = useProjects((s) => s.open);
   const rename = useProjects((s) => s.rename);
   const remove = useProjects((s) => s.remove);
   const exportProject = useProjects((s) => s.exportProject);
@@ -49,42 +82,21 @@ export function ProjectControls(): JSX.Element {
   const addDocsPublishing = useProjects((s) => s.addDocsPublishing);
   const addMetroMap = useProjects((s) => s.addMetroMap);
   const regenerateMetroMap = useProjects((s) => s.regenerateMetroMap);
-  const hasMetroMap = useWorkspace(
-    (s) => s.summary?.files.some((f) => f.path === METRO_MMD_PATH) ?? false,
-  );
-  const showDialog = useProjects((s) => s.showDialog);
-  const newRoute = useProjects((s) => s.newRoute);
   const setNewRoute = useProjects((s) => s.setNewRoute);
   const closeDialog = useProjects((s) => s.closeDialog);
   // a dialog's own unmount can't restore focus, so put it back on the element that opened it once the dialog has gone
   // (WCAG 2.4.3). The store recorded that element when the dialog was requested, before the dialog took focus; if it has
   // left the page, the switcher's button gets focus.
-  const button = useRef<HTMLButtonElement>(null);
   const shown = useRef(false);
   useEffect(() => {
     if (dialog === null && shown.current) {
-      focusTarget(opener, button.current)?.focus();
+      focusTarget(opener, switcherButton.current)?.focus();
     }
     shown.current = dialog !== null;
   }, [dialog, opener]);
   const { current } = status;
   return (
     <>
-      <ProjectSwitcher
-        projects={status.projects}
-        current={current}
-        buttonRef={button}
-        readOnly={readOnly}
-        disabled={status.storage !== "ready"}
-        onOpen={(id) => void open(id).catch(() => undefined)} // the status carries `openError`
-        onNew={() => showDialog({ kind: "new", route: newRoute })}
-        onRename={() => showDialog({ kind: "rename" })}
-        onDelete={() => showDialog({ kind: "delete" })}
-        onExportAll={() => showDialog({ kind: "export-all" })}
-        onAddDocs={() => showDialog({ kind: "add-docs" })}
-        onAddMetro={() => showDialog({ kind: "add-metro" })}
-        hasMetroMap={hasMetroMap}
-      />
       {!readOnly && dialog?.kind === "new" ? (
         <NewProjectDialog
           languageVersions={languageVersions}

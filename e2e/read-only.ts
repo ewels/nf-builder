@@ -4,9 +4,8 @@ import { join } from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady } from "./canvas.ts";
-import { selectedValue } from "./controls.ts";
 import { readProject } from "./engine.ts";
-import { appStarted, saveState } from "./projects.ts";
+import { appStarted, LANGUAGE_VERSION, saveState } from "./projects.ts";
 
 export const PHONE = { width: 390, height: 844 };
 export const NARROW = { width: 1000, height: 768 };
@@ -63,7 +62,7 @@ export async function openStoredCanvas(
   await page.setViewportSize(WIDE);
   await page.goto("./");
   await appStarted(page);
-  const version = await selectedValue(page.getByLabel("Nextflow version"));
+  const version = LANGUAGE_VERSION;
   await storeCanvasProject(page, name, version);
   await canvasReady(page);
   await expect(saveState(page)).toHaveText("Saved in this browser");

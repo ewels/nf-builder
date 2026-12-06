@@ -1,4 +1,9 @@
-import type { FrameLocator, Locator, Page } from "@playwright/test";
+import {
+  expect,
+  type FrameLocator,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import type { EngineHook } from "./engine.ts";
 
 /** The subset of the workspace API the tests call, on `window.nfBuilderEngine` (F-202). */
@@ -50,6 +55,7 @@ export const headerNewProject = (root: Page | FrameLocator): Locator =>
 export async function clickNewProject(
   root: Page | FrameLocator,
 ): Promise<void> {
+  await appStarted(root);
   if ((await switcher(root).count()) === 0) {
     await headerNewProject(root).click();
     return;
@@ -61,13 +67,24 @@ export async function clickNewProject(
     .click();
 }
 
+/** The language version of the only installed pack: the header's version picker is gone with no project (F-714). */
+export const LANGUAGE_VERSION = "26.10";
+
+/** No project is open: the slim header says so and has no project switcher (F-714). */
+export async function expectNoProject(
+  root: Page | FrameLocator,
+): Promise<void> {
+  await expect(root.getByRole("banner")).toContainText("No project open");
+  await expect(switcher(root)).toHaveCount(0);
+}
+
 /** The save-state text in the header. */
 export const saveState = (page: Page): Locator =>
   page.getByRole("banner").locator(".save-state");
 
 /** Creates and opens a project through New project… and the New project dialog, by Start blank (F-203). */
 export async function createProjectInUi(
-  page: Page,
+  page: Page | FrameLocator,
   name: string,
 ): Promise<void> {
   await clickNewProject(page);
@@ -89,7 +106,7 @@ export async function createProjectInUi(
 
 /** Creates and opens a blank project and waits for the builder (F-714). */
 export async function openBlankProject(
-  page: Page,
+  page: Page | FrameLocator,
   name: string,
 ): Promise<void> {
   await appStarted(page);
@@ -148,15 +165,21 @@ export async function recordSaveStates(page: Page): Promise<void> {
 /** Overrides the storage estimate and persistence calls before the page loads; `__persistCalls` counts `persist()`. */
 export async function stubStorage(
   page: Page,
-  options: { fraction: number; persisted: boolean },
+  options: {
+    fraction: number;
+    persisted: boolean;
+    /** Fixed usage and quota in bytes, for text that shows them (F-714); `fraction` still moves the default. */
+    usage?: number;
+    quota?: number;
+  },
 ): Promise<void> {
   await page.addInitScript((o) => {
     window.__persistCalls = 0;
     window.__usageFraction = o.fraction;
     const stub = {
       estimate: async () => ({
-        usage: (window.__usageFraction ?? 0) * 1_000_000_000,
-        quota: 1_000_000_000,
+        usage: o.usage ?? (window.__usageFraction ?? 0) * 1_000_000_000,
+        quota: o.quota ?? 1_000_000_000,
       }),
       persisted: async () => o.persisted,
       persist: async () => {

@@ -570,7 +570,7 @@ test("F-205 F-202 UX-20: deleting the open project resets the canvas, and a hook
   await expect(dialog).toBeHidden();
   await expect(page.locator(".workflow-canvas")).toHaveCount(0);
   await expect(
-    page.getByRole("heading", { name: "Welcome to NF Builder" }),
+    page.getByRole("heading", { name: "Welcome to nf-builder" }),
   ).toBeVisible();
   await expect(
     page.getByRole("tablist", { name: "Open workflows and files" }),

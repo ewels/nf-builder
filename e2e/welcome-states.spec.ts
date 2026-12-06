@@ -2,7 +2,8 @@
 import { expect, test } from "@playwright/test";
 import { openProject } from "./canvas.ts";
 import { SCHEMES, style } from "./design.ts";
-import { appStarted, createProjectInUi } from "./projects.ts";
+import { appStarted, createProjectInUi, stubStorage } from "./projects.ts";
+import { tokenColour } from "./tokens.ts";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -58,3 +59,92 @@ for (const scheme of SCHEMES) {
     await expect(page.locator(".palette .state-loading")).toHaveCount(0);
   });
 }
+
+for (const scheme of SCHEMES) {
+  test(`F-714 step 1 UX-01 UX-60 QA-10 in ${scheme}: with no project the page is the slim header, the welcome and the status bar`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.emulateMedia({ colorScheme: scheme });
+    await stubStorage(page, {
+      fraction: 0,
+      persisted: true,
+      usage: 2_100_000,
+      quota: 10e9,
+    });
+    await page.goto("./");
+    await appStarted(page);
+    const colour = (name: string) => tokenColour(page, name);
+    await expect(
+      page.getByRole("complementary", { name: "Components and files" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("complementary", { name: "Details" }),
+    ).toHaveCount(0);
+    const banner = page.getByRole("banner");
+    await expect(banner.getByRole("heading", { level: 1 })).toHaveText(
+      "nf-builder",
+    );
+    await expect(banner).toContainText("No project open");
+    for (const name of ["New project…", "Import"]) {
+      const button = banner.getByRole("button", { name, exact: true });
+      await expect(button).toHaveClass(/btn-ghost/);
+    }
+    await expect(banner.getByRole("button", { name: /Theme/ })).toBeVisible();
+    await expect(banner.locator(".project-switcher-button")).toHaveCount(0);
+    await expect(
+      banner.getByRole("button", { name: "Export .zip" }),
+    ).toHaveCount(0);
+    await expect(banner.getByLabel("Nextflow version")).toHaveCount(0);
+
+    await expect(page.locator("main.welcome")).toBeVisible();
+    const heading = page.locator("main.welcome").getByRole("heading", {
+      level: 2,
+      name: "Welcome to nf-builder",
+    });
+    await expect(heading).toHaveCSS("font-size", "28px");
+    await expect(
+      page.locator("main.welcome").locator('svg[role="img"]'),
+    ).toHaveAttribute("width", "44");
+    for (const name of ["New project", "From template", "Import"]) {
+      const card = page.locator("main.welcome .welcome-card").filter({
+        has: page.getByRole("button", { name, exact: true }),
+      });
+      await expect(card).toHaveCSS(
+        "border-top-color",
+        await colour("--border"),
+      );
+      const icon = card.locator("svg");
+      await expect(icon).toHaveAttribute("width", "20");
+      expect(await style(card.locator(".welcome-card-icon"), "color")).toBe(
+        await colour("--accent"),
+      );
+    }
+    await expect(page.locator("main.welcome")).toContainText(
+      "Your projects never leave this browser unless you export them. Clearing site data deletes them.",
+    );
+    const bar = page.getByRole("contentinfo");
+    await expect(bar).toContainText("Nextflow 26.10");
+    await expect(bar).toContainText("Storage: 2.1 MB of 10 GB used");
+    await expect(bar).not.toContainText("No problems");
+  });
+}
+
+test("F-714 step 3 UX-03 IO-03: the status bar reads Nextflow 26.10 and the storage used", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await stubStorage(page, {
+    fraction: 0,
+    persisted: true,
+    usage: 2_100_000,
+    quota: 10e9,
+  });
+  await page.goto("./");
+  await appStarted(page);
+  const items = page.getByRole("contentinfo").locator(".status-item");
+  await expect(items).toHaveText([
+    "Nextflow 26.10",
+    "Storage: 2.1 MB of 10 GB used",
+  ]);
+});

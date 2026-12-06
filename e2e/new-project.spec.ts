@@ -6,6 +6,8 @@ import { watchForCspViolations } from "./csp.ts";
 import {
   appStarted,
   createProjectInUi,
+  expectNoProject,
+  openBlankProject,
   readStoredDatabase,
   switcher,
   type WorkspaceHook,
@@ -122,7 +124,8 @@ test("F-203 UX-60 UX-70 QA-11: the dialog works by keyboard alone; Escape cancel
   page,
 }) => {
   await page.goto("./");
-  await appStarted(page);
+  // F-714: the switcher is in the builder header, so a project is open first
+  await openBlankProject(page, "Opener");
   await switcher(page).focus();
   await page.keyboard.press("Enter");
   await page
@@ -184,7 +187,7 @@ test("F-203 UX-60: an empty name shows an error and creates nothing", async ({
   await dialog.getByRole("button", { name: "Create" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Enter a name");
   await expect(dialog).toBeVisible();
-  await expect(switcher(page)).toHaveText(/No project/);
+  await expectNoProject(page);
   const db = await readStoredDatabase(page);
   expect(db.stores.projects?.records ?? []).toHaveLength(0);
 });

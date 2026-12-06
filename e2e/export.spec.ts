@@ -21,7 +21,7 @@ import {
   SIDECAR,
   waitSaved,
 } from "./layout.ts";
-import { appStarted, readFile, switcher } from "./projects.ts";
+import { appStarted, expectNoProject, readFile, switcher } from "./projects.ts";
 import {
   canvasNodeIds,
   createFromTemplate,
@@ -167,7 +167,7 @@ test("F-404 step 3 IO-02 ADR-0008: export with the layout, import the zip in a f
     const fresh = await context.newPage();
     await fresh.goto("./");
     await appStarted(fresh);
-    await expect(switcher(fresh)).toHaveText(/No project/);
+    await expectNoProject(fresh);
     await importZip(fresh, out.path, "Round trip");
     await canvasReady(fresh);
     expect(await canvasNodeIds(fresh)).toEqual(ids);

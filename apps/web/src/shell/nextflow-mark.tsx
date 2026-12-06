@@ -9,13 +9,17 @@ const PATHS = [
   "M250.001 204.849C210.551 202.229 178.941 170.542 176.461 131.054H130.391C132.951 196.01 185.071 248.226 250.001 250.926V204.849Z",
 ] as const;
 
-export function NextflowMark(): JSX.Element {
+export function NextflowMark({
+  size = 22,
+}: {
+  readonly size?: number;
+}): JSX.Element {
   return (
     <svg
       className="brand-mark"
       viewBox="0 0 251 251"
-      width="22"
-      height="22"
+      width={size}
+      height={size}
       role="img"
       aria-label="Nextflow"
       focusable="false"

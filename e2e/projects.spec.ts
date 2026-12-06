@@ -4,10 +4,13 @@ import { canvasReady } from "./canvas.ts";
 import { watchForCspViolations } from "./csp.ts";
 import {
   appStarted,
+  clickNewProject,
   confirmDelete,
   createProjectInUi,
   deleteDialog,
   editReadme,
+  expectNoProject,
+  openBlankProject,
   readFile,
   readStoredDatabase,
   recordSaveStates,
@@ -39,7 +42,7 @@ test("F-202 step 1 IO-01 LA-01 QA-30: create a project, rename it, edit a file, 
   const watch = await watchForCspViolations(page);
   await page.goto("./");
   await appStarted(page);
-  await expect(switcher(page)).toHaveText(/No project/);
+  await expectNoProject(page);
   await createProjectInUi(page, "First draft");
   await rename(page, "Renamed draft");
   await expect(switcher(page)).toHaveText(/Renamed draft/);
@@ -190,7 +193,7 @@ test("F-202 UX-01: Cancel keeps a project; Delete removes it and it stays gone a
   await page.getByRole("button", { name: "Delete project…" }).click();
   await confirmDelete(dialog, "Doomed");
   await expect(dialog).toBeHidden();
-  await expect(switcher(page)).toHaveText(/No project/);
+  await expectNoProject(page);
   await page.reload();
   await expect(switcher(page)).toHaveText(/Keeper/);
   await switcher(page).click();
@@ -259,7 +262,8 @@ test("F-202 QA-10: focus returns to the switcher after Escape, Cancel, Create an
   page,
 }) => {
   await page.goto("./");
-  await appStarted(page);
+  // F-714: the switcher is in the builder header, so a project is open first
+  await openBlankProject(page, "Focus 0");
   await switcher(page).click();
   await page.keyboard.press("Escape");
   await expect(switcher(page)).toBeFocused();
@@ -324,12 +328,9 @@ test("F-202 IO-01 ADR-0044: inside a cross-origin iframe a project can be create
   );
   const frame = page.frameLocator("#app");
   const button = frame.getByRole("banner").locator(".project-switcher-button");
-  await expect(button).toBeEnabled();
-  await button.click();
-  await frame
-    .locator(".project-panel")
-    .getByRole("button", { name: "New project…" })
-    .click();
+  // F-714: with no project the header has New project… and no switcher, which appears once the project is created
+  await appStarted(frame);
+  await clickNewProject(frame);
   const dialog = frame.getByRole("dialog", { name: "New project" });
   await dialog.getByLabel("Name").fill("Framed");
   await dialog.getByRole("button", { name: "Create" }).click();

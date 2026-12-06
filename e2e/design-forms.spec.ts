@@ -226,13 +226,20 @@ for (const scheme of SCHEMES) {
       "font-size",
       "28px",
     );
-    const start = welcome.getByRole("button", { name: "New project" });
-    await expect(start).toHaveCSS("background-color", await colour("--accent"));
-    await expect(start).toHaveCSS("color", await colour("--text-on-accent"));
-    for (const name of ["From template", "Import"])
-      await expect(
-        welcome.getByRole("button", { name, exact: true }),
-      ).toHaveCSS("border-top-color", await colour("--border-strong"));
+    // F-714: the three starts are cards (--surface, --border), not buttons
+    for (const name of ["New project", "From template", "Import"]) {
+      const card = welcome.locator(".welcome-card").filter({
+        has: page.getByRole("button", { name, exact: true }),
+      });
+      await expect(card).toHaveCSS(
+        "background-color",
+        await colour("--surface"),
+      );
+      await expect(card).toHaveCSS(
+        "border-top-color",
+        await colour("--border"),
+      );
+    }
     expect(await contrastViolations(page)).toEqual([]);
 
     await createProjectInUi(page, "welcome-row");

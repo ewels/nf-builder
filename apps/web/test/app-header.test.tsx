@@ -110,3 +110,46 @@ describe("F-708 header brand and read-only badge", () => {
     expect(host.querySelector("p")?.getAttribute("tabindex")).toBe("-1");
   });
 });
+
+describe("F-714 slim header", () => {
+  it('F-714 step 1 UX-01: the slim header has the mark, "No project open", New project…, Import and Theme, and no switcher, save state, Undo, Export or version', () => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <AppHeader
+        {...props}
+        slim
+        projectControls={
+          <button type="button" className="project-switcher-button">
+            No project
+          </button>
+        }
+        history={<button type="button" aria-label="Undo" />}
+      />,
+    );
+    expect(host.querySelector(".brand svg")?.getAttribute("aria-label")).toBe(
+      "Nextflow",
+    );
+    expect(host.querySelector(".brand h1")?.textContent).toBe("nf-builder");
+    expect(host.querySelector(".header-status")?.textContent).toBe(
+      "No project open",
+    );
+    const buttons = [...host.querySelectorAll("button")].map(
+      (b) => b.textContent,
+    );
+    expect(buttons).toEqual(["New project…", "Import", ""]);
+    expect(
+      [...host.querySelectorAll(".header-actions button")].every((b) =>
+        b.classList.contains("btn-ghost"),
+      ),
+    ).toBe(true);
+    expect(host.querySelector(".theme-control")).not.toBeNull();
+    for (const absent of [
+      ".project-switcher-button",
+      ".save-state",
+      '[aria-label="Undo"]',
+      ".version-picker",
+    ])
+      expect(host.querySelector(absent), absent).toBeNull();
+    expect(host.textContent).not.toContain("Export");
+  });
+});

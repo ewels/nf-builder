@@ -24,6 +24,7 @@ import {
   confirmDelete,
   createProjectInUi,
   deleteDialog,
+  expectNoProject,
   readFile,
   switcher,
 } from "./projects.ts";
@@ -498,7 +499,7 @@ test("F-712 step 6 UX-01: Delete project keeps the danger button disabled until 
   });
   await confirmDelete(dialog, "to-delete");
   await expect(dialog).toBeHidden();
-  await expect(switcher(page)).toHaveText(/No project/);
+  await expectNoProject(page);
 });
 
 test(

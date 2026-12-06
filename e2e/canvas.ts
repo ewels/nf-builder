@@ -8,8 +8,8 @@ import {
   type TestInfo,
 } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
-import { selectedValue } from "./controls.ts";
 import { readProject } from "./engine.ts";
+import { LANGUAGE_VERSION } from "./projects.ts";
 
 interface WorkspaceHook {
   open(request: {
@@ -44,7 +44,7 @@ export async function openProject(
   page: Page,
   files: { path: string; text: string }[],
 ): Promise<void> {
-  const version = await selectedValue(page.getByLabel("Nextflow version"));
+  const version = LANGUAGE_VERSION;
   await page.evaluate(
     async ({ files, version }) => {
       const hook = (window as unknown as { nfBuilderWorkspace: WorkspaceHook })

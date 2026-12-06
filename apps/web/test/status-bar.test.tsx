@@ -161,3 +161,39 @@ describe("F-713 status bar types hint", () => {
     expect(render(false)).not.toContain("nextflow.enable.types");
   });
 });
+
+describe("F-714 status bar with no project", () => {
+  const render = (storage: string | null) =>
+    renderToStaticMarkup(
+      <StatusBar
+        diagnostics={null}
+        nodes={null}
+        channels={null}
+        languageVersion="26.10"
+        typesHint={false}
+        storage={storage}
+      />,
+    );
+
+  it("F-714 step 3 UX-03 IO-03: with no project the bar reads Nextflow 26.10 at the left and the storage text at the right, with no counts; the storage text is left out when null", () => {
+    const html = render("Storage: 2.1 MB of 10 GB used");
+    const groups = [
+      ...html.matchAll(/<div class="status-group">(.*?)<\/div>/g),
+    ];
+    expect(groups.map((m) => m[1])).toEqual([
+      '<span class="status-item">Nextflow 26.10</span>',
+      '<span class="status-item">Storage: 2.1 MB of 10 GB used</span>',
+    ]);
+    for (const absent of [
+      "problem",
+      "suggestion",
+      "node",
+      "channel",
+      "<button",
+    ])
+      expect(html).not.toContain(absent);
+    const without = render(null);
+    expect(without).toContain("Nextflow 26.10");
+    expect(without).not.toContain("Storage");
+  });
+});
