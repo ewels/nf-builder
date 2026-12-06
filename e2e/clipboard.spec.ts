@@ -170,10 +170,8 @@ test("F-310 step 2 UX-26 AR-23: delete a multi-selection: one undo step restores
   await expect(node(page, STAMP)).toHaveCount(0);
   // `make = MAKE()` is a bare call once nothing reads `make`
   await expect(node(page, BARE_MAKE)).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Undo" })).toHaveAttribute(
-    "title",
-    /Undo: Delete 2 nodes/,
-  );
+  await page.getByRole("button", { name: "Undo", exact: true }).focus();
+  await expect(page.getByRole("tooltip")).toHaveText(/Undo: Delete 2 nodes/);
   await undoCountIs(page, 1);
   // the project also holds the blank template's files, which the fixture doesn't
   const expected = tree(F310_DELETE_MULTI);

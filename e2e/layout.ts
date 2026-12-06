@@ -141,9 +141,9 @@ export async function readSidecar(page: Page): Promise<Sidecar | null> {
   return text === null ? null : (JSON.parse(text) as Sidecar);
 }
 
-/** Waits for "Saved" in the header, then returns the sidecar's text as IndexedDB holds it. */
+/** Waits for "Saved in this browser" in the header, then returns the sidecar's text as IndexedDB holds it. */
 export async function waitSaved(page: Page): Promise<string | null> {
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   const db = await readStoredDatabase(page);
   const files = (db.stores.files?.records ?? []) as {
     path: string;

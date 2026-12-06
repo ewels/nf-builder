@@ -3,8 +3,9 @@ import { type Point, paletteAction } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { canvasStore } from "../canvas/canvas-store";
 import { activeViewport } from "../canvas/viewport";
+import { PALETTE_GLYPHS } from "../glyphs";
 import { writePaletteDrag } from "./palette-drag";
-import { PaletteGlyph } from "./palette-glyph";
+import { KindBadge } from "./palette-glyph";
 
 /**
  * A focusable button: Enter (or Space, or a click) adds the item at the viewport centre, a drag onto the canvas at the
@@ -40,7 +41,10 @@ export function PaletteItemRow({
           else event.preventDefault();
         }}
       >
-        <PaletteGlyph icon={item.icon} />
+        <KindBadge
+          letter={PALETTE_GLYPHS[item.icon].letter}
+          kind={PALETTE_GLYPHS[item.icon].kind}
+        />
         <span
           className={`palette-item-label${item.kind === "construct" ? "" : " is-code"}`}
         >
@@ -48,10 +52,10 @@ export function PaletteItemRow({
         </span>
         {item.preview ? (
           <span
-            className="badge-preview"
+            className="badge badge-warning badge-preview"
             title="Preview feature: it may change in a later Nextflow release"
           >
-            preview
+            Preview
           </span>
         ) : null}
       </button>

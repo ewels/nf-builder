@@ -262,7 +262,7 @@ test("F-208 IO-01: a Code view edit survives a reload", async ({ page }) => {
   const line = lineNumberOf(F208_BEFORE, GREETED_LINE);
   await insertAfterLine(page, line, "shouted = SHOUT(greeted)");
   await expect(syncStatus(page)).toHaveAttribute("data-sync", "idle");
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   await page.reload();
   await canvasReady(page);
   await expect.poll(() => readFile(page, "main.nf")).toBe(fileText(F208_AFTER));

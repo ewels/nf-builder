@@ -118,7 +118,7 @@ test("F-210 step 1 UX-16 IO-01 QA-30: a file and a folder created from the Files
   await expect(filesPanel(page).getByRole("status")).toContainText(
     "Added 2 files to the top of the project.",
   );
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   await page.reload();
   await expect(switcher(page)).toBeEnabled();
   await showFiles(page);

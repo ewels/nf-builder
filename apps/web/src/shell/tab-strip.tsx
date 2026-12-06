@@ -5,7 +5,6 @@ import {
   useWorkspace,
   type WorkflowTab,
 } from "../canvas/canvas-store";
-import { HistoryControls } from "../history/history-controls";
 import { useReadOnly } from "../read-only/read-only-store";
 import { modesFor, type ViewMode } from "../views/view-mode";
 import { ViewModeToggle } from "../views/view-mode-toggle";
@@ -136,7 +135,7 @@ export function TabStrip(): JSX.Element {
       tabs={tabs}
       closable={(t) => closesTab(t, workflows)}
       activeTab={activeTab}
-      controls={readOnly ? null : <HistoryControls />}
+      controls={null}
       readOnly={readOnly}
       onSelect={(id) => void selectTab(id)}
       onMode={setMode}

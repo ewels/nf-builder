@@ -7,10 +7,9 @@ import { AppHeader } from "../src/shell/app-header";
 const props = {
   languageVersions: ["26.10"],
   projectControls: null,
-  saveLabel: "Saved",
+  saveLabel: "Saved in this browser",
   saveFailed: null,
-  storageWarning: null,
-  storageNote: false,
+  history: null,
   onNewProject: () => undefined,
   onImport: () => undefined,
   onExport: () => undefined,
@@ -48,11 +47,55 @@ describe("F-708 header brand and read-only badge", () => {
     expect(badge?.closest("button, a, [tabindex]")).toBeNull();
   });
 
-  it("F-708 UX-01: the header buttons use the secondary small button classes", () => {
-    const buttons = header(false).querySelectorAll(".header-actions > button");
-    expect(buttons).toHaveLength(3);
-    for (const button of buttons)
-      expect(button.className).toBe("btn btn-secondary btn-sm");
+  it("F-713 step 2 UX-01: ghost, ghost, primary Export .zip with svg; Undo and Redo icon buttons beside the save state; two dividers", () => {
+    const history = (
+      <div className="history-controls">
+        <button type="button" aria-label="Undo" />
+        <button type="button" aria-label="Redo" />
+        <span role="status" aria-live="polite" />
+      </div>
+    );
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <AppHeader {...props} history={history} />,
+    );
+    const buttons = [...host.querySelectorAll(".header-actions > button")];
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      "New project…",
+      "Import",
+      "Export .zip",
+    ]);
+    expect(buttons.map((b) => b.className)).toEqual([
+      "btn btn-ghost",
+      "btn btn-ghost",
+      "btn btn-primary",
+    ]);
+    expect(buttons[2]?.querySelector("svg")).not.toBeNull();
+    expect(host.querySelectorAll(".header-divider")).toHaveLength(2);
+    const save = host.querySelector(".save-state");
+    expect(save?.textContent).toBe("Saved in this browser");
+    expect(save?.querySelector("svg")).not.toBeNull();
+    expect(save?.nextElementSibling?.className).toBe("history-controls");
+    expect(
+      host.querySelector(".history-controls")?.querySelectorAll("button"),
+    ).toHaveLength(2);
+    expect(host.querySelector(".version-picker")?.textContent).toContain(
+      "Nextflow",
+    );
+  });
+
+  it("F-209 QA-10 F-713: the history controls keep their place after the save state whether or not the save failed, so the live region is not remounted", () => {
+    const history = <span role="status" />;
+    const slot = (saveFailed: string | null) => {
+      const tree = AppHeader({
+        ...props,
+        history,
+        saveFailed,
+      }) as unknown as { props: { children: unknown[] } };
+      return tree.props.children.flat();
+    };
+    expect(slot(null).indexOf(history)).toBeGreaterThan(0);
+    expect(slot(null).indexOf(history)).toBe(slot("full").indexOf(history));
   });
 
   it("F-708 UX-04: the read-only note has a hidden info icon before its focusable text", () => {

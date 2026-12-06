@@ -5,6 +5,7 @@ import { useClipboardKeys } from "./canvas/use-clipboard-keys";
 import { DetailsHeader } from "./details/details-header";
 import { DetailsPane } from "./details/details-pane";
 import { useFileDropGuard } from "./files/drop";
+import { HistoryControls } from "./history/history-controls";
 import { useHistoryKeys } from "./history/use-history-keys";
 import { COLLAPSED_WIDTH, useLayout } from "./layout/layout-store";
 import { usePopup } from "./popup/popup-store";
@@ -13,6 +14,7 @@ import { useProblems } from "./problems/problems-store";
 import { ProjectControls } from "./project/project-controls";
 import { saveLabel } from "./project/project-status";
 import { useProjects } from "./project/project-store";
+import { StorageNotice } from "./project/storage-notice";
 import { ReadOnlyNote } from "./read-only/read-only-note";
 import { useReadOnly } from "./read-only/read-only-store";
 import { AppHeader } from "./shell/app-header";
@@ -93,8 +95,6 @@ export function AppShell(): JSX.Element {
   const hasProject = useWorkspace((s) => s.summary !== null);
   const diagnostics = useProblemsStatus(hasProject);
   const projects = useProjects((s) => s.status);
-  const storageWarning = useProjects((s) => s.storageWarning);
-  const persisted = useProjects((s) => s.persisted);
   const showDialog = useProjects((s) => s.showDialog);
   const newRoute = useProjects((s) => s.newRoute);
   const openProject = useProjects((s) => s.open);
@@ -117,14 +117,16 @@ export function AppShell(): JSX.Element {
         saveFailed={
           projects.save.status === "failed" ? (projects.save.error ?? "") : null
         }
-        storageWarning={storageWarning}
-        storageNote={persisted === false}
+        history={readOnly ? null : <HistoryControls />}
         onNewProject={() => showDialog({ kind: "new", route: newRoute })}
         onImport={() => showDialog({ kind: "new", route: "import" })}
         onExport={() => showDialog({ kind: "export" })}
         canExport={projects.current !== null && projects.opening === null}
       />
-      <ReadOnlyNote />
+      <div className="app-notices">
+        <StorageNotice readOnly={readOnly} />
+        <ReadOnlyNote />
+      </div>
       <div
         className={readOnly ? "app-columns is-read-only" : "app-columns"}
         style={

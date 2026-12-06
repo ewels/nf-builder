@@ -40,18 +40,18 @@ test("F-201 step 1 UX-02 QA-30: dragging the separators resizes both side column
   const watch = await watchForCspViolations(page);
   await page.goto("./");
   await drag(page, leftSep(page), 100);
-  expect(await width(left(page))).toBe(356);
+  expect(await width(left(page))).toBe(364);
   await expect(page.locator("html")).not.toHaveClass(/is-resizing/);
-  await expect(leftSep(page)).toHaveAttribute("aria-valuenow", "356");
+  await expect(leftSep(page)).toHaveAttribute("aria-valuenow", "364");
   await drag(page, rightSep(page), -60);
-  expect(await width(right(page))).toBe(356);
-  expect(await width(centre(page))).toBe(1440 - 356 - 356);
+  expect(await width(right(page))).toBe(380);
+  expect(await width(centre(page))).toBe(1440 - 364 - 380);
   const max = Number(await leftSep(page).getAttribute("aria-valuemax"));
   await drag(page, leftSep(page), 600);
   expect(await width(left(page))).toBe(max);
   await page.reload();
   expect(await width(left(page))).toBe(max);
-  expect(await width(right(page))).toBe(356);
+  expect(await width(right(page))).toBe(380);
   await page.waitForLoadState("load");
   expect(await watch.violations()).toEqual([]);
   expect(watch.consoleErrors).toEqual([]);
@@ -64,7 +64,7 @@ test("F-201 step 1 UX-02 UX-70: the separators resize with the arrow keys, Home 
   await leftSep(page).focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
-  expect(await width(left(page))).toBe(288);
+  expect(await width(left(page))).toBe(296);
   await page.keyboard.press("Home");
   expect(await width(left(page))).toBe(
     Number(await leftSep(page).getAttribute("aria-valuemin")),
@@ -75,11 +75,11 @@ test("F-201 step 1 UX-02 UX-70: the separators resize with the arrow keys, Home 
   );
   await rightSep(page).focus();
   await page.keyboard.press("ArrowLeft");
-  expect(await width(right(page))).toBe(312);
+  expect(await width(right(page))).toBe(336);
   const leftWidth = await width(left(page));
   await page.reload();
   expect(await width(left(page))).toBe(leftWidth);
-  expect(await width(right(page))).toBe(312);
+  expect(await width(right(page))).toBe(336);
 });
 
 test("F-201 step 1 UX-02: both side columns collapse and expand with their buttons, and stay collapsed after reload", async ({
@@ -106,8 +106,8 @@ test("F-201 step 1 UX-02: both side columns collapse and expand with their butto
     .getByRole("button", { name: "Expand components and files" })
     .click();
   await page.getByRole("button", { name: "Expand details" }).click();
-  expect(await width(left(page))).toBe(256);
-  expect(await width(right(page))).toBe(296);
+  expect(await width(left(page))).toBe(264);
+  expect(await width(right(page))).toBe(320);
 });
 
 test("F-201 step 1 UX-02 UX-70: Enter on a separator collapses its column and moves focus to its expand button", async ({

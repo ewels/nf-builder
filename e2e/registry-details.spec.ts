@@ -191,7 +191,7 @@ test("F-506 step 2 FI-22: Make local copy: module moves to modules/local/, inclu
   });
   expect(edit.ok).toBe(true);
   // one Undo for the edit, one more for the copy: the inserted module is back byte for byte
-  await page.locator(".history-button", { hasText: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect
     .poll(async () =>
       (await projectFiles(page))["modules/local/fastqc/main.nf"]?.endsWith(
@@ -199,7 +199,7 @@ test("F-506 step 2 FI-22: Make local copy: module moves to modules/local/, inclu
       ),
     )
     .toBe(false);
-  await page.locator(".history-button", { hasText: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect.poll(() => projectFiles(page)).toEqual(start);
 });
 

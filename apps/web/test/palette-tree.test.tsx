@@ -84,10 +84,11 @@ describe("palette tree", () => {
     for (const [, id] of lists) expect(html).toContain(`id="${id}"`);
   });
 
-  it("F-204 UX-13: an item marked preview shows a preview badge and others none", () => {
+  it("F-204 UX-13: an item marked preview shows a Preview badge (a warning badge) and others none", () => {
     const html = render(["processes"]);
     expect(html.match(/badge-preview/g)).toHaveLength(1);
-    expect(html).toMatch(/agent<\/span><span[^>]*badge-preview[^>]*>preview/);
+    expect(html).toMatch(/class="badge badge-warning badge-preview"/);
+    expect(html).toMatch(/agent<\/span><span[^>]*badge-preview[^>]*>Preview/);
   });
 
   it("F-708 UX-12: each category button ends in its item count, hidden from assistive technology", () => {

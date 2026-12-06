@@ -541,7 +541,7 @@ test("F-205 F-202 UX-20 IO-01: after a reload the reopened project's canvas show
   ).toBeVisible();
   const nodes = await page.locator(".react-flow__node").count();
   await expect(page.getByRole("banner").locator(".save-state")).toHaveText(
-    "Saved",
+    "Saved in this browser",
   );
   await page.reload();
   await canvasReady(page);

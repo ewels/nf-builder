@@ -436,12 +436,14 @@ test("F-701 step 1 UX-70 QA-11: build Hello world from blank with only the keybo
   };
   await connect(/^channel\.of/);
   // the output
-  await tabTo(
-    page,
-    palette.getByRole("button", { name: "Params & outputs", exact: true }),
-    "Shift+Tab",
-  );
-  await page.keyboard.press("Enter");
+  const paramsCategory = palette.getByRole("button", {
+    name: "Params & outputs",
+    exact: true,
+  });
+  await tabTo(page, paramsCategory, "Shift+Tab");
+  // it starts open (ADR 0103): Enter opens it only if something closed it
+  if ((await paramsCategory.getAttribute("aria-expanded")) === "false")
+    await page.keyboard.press("Enter");
   await tabTo(
     page,
     palette.getByRole("button", { name: "Output", exact: true }),

@@ -5,10 +5,11 @@ import { editor, openCodeFixture, radio } from "./code-view.ts";
 import { watchForCspViolations } from "./csp.ts";
 import {
   bodyBackground,
+  chooseTheme,
   computed,
   dataTheme,
+  expectThemeChoice,
   storedTheme,
-  themeRadio,
 } from "./theme.ts";
 import { tokenColour } from "./tokens.ts";
 import { E2E_BASE_PATH } from "./urls.ts";
@@ -18,7 +19,7 @@ test("F-706 step 1 UX-01: the theme follows the system, the control overrides it
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("./");
-  await expect(themeRadio(page, "System")).toBeChecked();
+  await expectThemeChoice(page, "System");
   expect(await dataTheme(page)).toBeNull();
   expect(await storedTheme(page)).toBeNull();
   const dark = await tokenColour(page, "--bg");
@@ -31,24 +32,24 @@ test("F-706 step 1 UX-01: the theme follows the system, the control overrides it
   await expect.poll(() => bodyBackground(page)).toBe(light);
 
   // Dark wins over a light system, and survives a reload
-  await themeRadio(page, "Dark").check();
+  await chooseTheme(page, "Dark");
   expect(await dataTheme(page)).toBe("dark");
   expect(await storedTheme(page)).toBe("dark");
   expect(await bodyBackground(page)).toBe(dark);
   await page.reload();
-  await expect(themeRadio(page, "Dark")).toBeChecked();
+  await expectThemeChoice(page, "Dark");
   expect(await dataTheme(page)).toBe("dark");
   expect(await bodyBackground(page)).toBe(dark);
 
   // Light wins over a dark system
   await page.emulateMedia({ colorScheme: "dark" });
-  await themeRadio(page, "Light").check();
+  await chooseTheme(page, "Light");
   expect(await dataTheme(page)).toBe("light");
   expect(await storedTheme(page)).toBe("light");
   expect(await bodyBackground(page)).toBe(light);
 
   // System forgets the choice again
-  await themeRadio(page, "System").check();
+  await chooseTheme(page, "System");
   expect(await dataTheme(page)).toBeNull();
   expect(await storedTheme(page)).toBeNull();
   expect(await bodyBackground(page)).toBe(dark);
@@ -141,14 +142,14 @@ test("F-706 step 4 UX-27 QA-30: the code editor and the canvas follow the theme 
   await expect.poll(look).toEqual(light);
 
   // Dark, chosen in the header, whatever the system says
-  await themeRadio(page, "Dark").check();
+  await chooseTheme(page, "Dark");
   const dark = await expected("dark");
   expect(dark.background).not.toBe(light.background);
   await isDarkEditor(true);
   await expect.poll(look).toEqual(dark);
 
   // System follows the emulated system again, both ways
-  await themeRadio(page, "System").check();
+  await chooseTheme(page, "System");
   await page.emulateMedia({ colorScheme: "light" });
   await isDarkEditor(false);
   await expect.poll(look).toEqual(light);

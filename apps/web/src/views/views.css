@@ -20,39 +20,12 @@
 
 .history-controls {
   display: flex;
-  gap: var(--space-1);
-  margin-left: auto;
+  gap: 2px;
+  margin-left: var(--space-2);
 }
 
 .history-controls + .view-mode-toggle {
   margin-left: var(--space-3);
-}
-
-.history-button {
-  font: inherit;
-  font-size: var(--text-sm);
-  height: var(--control-sm);
-  padding: 0 var(--space-2);
-  color: var(--text-muted);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-1);
-  cursor: pointer;
-}
-
-.history-button:hover:not(:disabled) {
-  color: var(--text);
-  background: var(--surface-sunken);
-}
-
-.history-button:disabled {
-  color: var(--text-disabled);
-  cursor: default;
-}
-
-.history-button:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
 }
 
 .read-only-file-note {

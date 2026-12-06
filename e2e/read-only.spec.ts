@@ -327,7 +327,8 @@ test("F-703 UX-04 ADR-0004 ADR-0048: narrowing during a code edit sends it first
   await expect(syncStatus(page)).toHaveAttribute("data-sync", "idle");
   const undo = page.getByRole("button", { name: "Undo", exact: true });
   await expect(undo).toBeEnabled();
-  await expect(undo).toHaveAttribute("title", /Edit main\.nf/);
+  await undo.focus();
+  await expect(page.getByRole("tooltip")).toHaveText(/Edit main\.nf/);
 });
 
 test("F-703 UX-04 UX-70: view-mode keys pressed while read-only do not change the mode that returns on widening", async ({

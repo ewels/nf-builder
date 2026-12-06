@@ -208,9 +208,21 @@ html.is-resizing body * {
 }
 
 .save-state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.header-divider {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--space-1);
+  background: var(--border);
 }
 
 .header-actions {
@@ -221,7 +233,7 @@ html.is-resizing body * {
 }
 
 .theme-control {
-  margin-left: var(--space-2);
+  margin-left: var(--space-1);
 }
 
 .is-read-only .theme-control {
@@ -242,9 +254,20 @@ html.is-resizing body * {
   color: var(--text-muted);
 }
 
+.version-picker {
+  margin-left: 0;
+}
+
+.version-label {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: var(--text-sm);
+}
+
 .version-picker .select-trigger {
-  width: auto;
-  min-width: 88px;
+  width: 76px;
+  min-width: 0;
+  height: 28px;
 }
 
 .app-columns {
@@ -280,6 +303,7 @@ html.is-resizing body * {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-2);
   height: var(--tabs-height);
   padding: 0 var(--space-2) 0 var(--space-3);
   border-bottom: 1px solid var(--border);
@@ -288,6 +312,17 @@ html.is-resizing body * {
 .column-right .column-header {
   flex-direction: row-reverse;
   padding: 0 var(--space-3) 0 var(--space-2);
+}
+
+/* the Components and Files switch takes the rest of the width; the collapse button stays at the right end (ADR 0103) */
+.column-header .left-tabs {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.left-tabs button {
+  flex: 1;
 }
 
 .column.is-collapsed .column-header {
@@ -573,23 +608,43 @@ html.is-resizing body * {
   font-weight: 600;
 }
 
-.storage-warning {
-  margin: 0;
-  padding: 2px var(--space-2);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  color: var(--warning-text);
-  background: var(--warning-subtle);
-  border-radius: var(--radius-full);
+.app-notices {
+  min-width: 0;
 }
 
+/* the storage banner (F-202, IO-03, ADR 0103): a warning tint under the header, with the backup button and a dismiss button */
+.storage-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-md);
+  color: var(--warning-text);
+  background: var(--warning-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.storage-banner > svg {
+  flex: none;
+}
+
+.storage-banner-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.storage-warning,
 .storage-note {
   margin: 0;
   min-width: 0;
-  max-width: 48ch;
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  color: var(--text-muted);
+}
+
+.storage-warning {
+  font-weight: var(--weight-semibold);
+}
+
+.storage-banner .icon-btn {
+  color: inherit;
 }
 
 .project-dialog {

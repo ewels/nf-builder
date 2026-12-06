@@ -17,7 +17,7 @@ import { PREVIEW_URL } from "./urls.ts";
 
 const warning = (page: Page) =>
   page
-    .getByRole("banner")
+    .locator(".storage-banner")
     .getByRole("alert")
     .filter({ hasText: /Storage \d+% full/ });
 
@@ -41,7 +41,7 @@ test("F-202 step 1 IO-01 LA-01 QA-30: create a project, rename it, edit a file, 
   await rename(page, "Renamed draft");
   await expect(switcher(page)).toHaveText(/Renamed draft/);
   await editReadme(page, "one\n", "two\n");
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   await page.reload();
   await expect(switcher(page)).toHaveText(/Renamed draft/);
   await expect
@@ -63,15 +63,19 @@ test("F-202 step 2 IO-01: after an edit the header shows Saving… and then Save
   await expect
     .poll(() => readFile(page, ".nf-builder/layout.json"))
     .not.toBeNull();
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   await recordSaveStates(page);
   const t0 = await editReadme(page, "a\n", "b\n");
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   await expect
     .poll(() => page.evaluate(() => window.__saveLog?.length ?? 0))
     .toBeGreaterThanOrEqual(3);
   const log = (await page.evaluate(() => window.__saveLog)) ?? [];
-  expect(log.map((e) => e.text)).toEqual(["Saved", "Saving…", "Saved"]);
+  expect(log.map((e) => e.text)).toEqual([
+    "Saved in this browser",
+    "Saving…",
+    "Saved in this browser",
+  ]);
   const savedAt = log.at(-1)?.at ?? 0;
   expect(savedAt - t0).toBeGreaterThanOrEqual(500);
 });
@@ -92,7 +96,7 @@ test("F-202 step 3 IO-03: at 79% no warning shows; after a save that takes usage
   await page.goto("./");
   await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, "Quota");
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   await expect(warning(page)).toHaveCount(0);
   await page.evaluate(() => {
     window.__usageFraction = 0.85;
@@ -111,9 +115,9 @@ test("F-202 IO-03: persistent storage is requested once, after the first save, a
   await createProjectInUi(page, "Persist");
   await expect.poll(() => page.evaluate(() => window.__persistCalls)).toBe(1);
   await editReadme(page, "a\n", "b\n");
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   await editReadme(page, "b\n", "c\n");
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   expect(await page.evaluate(() => window.__persistCalls)).toBe(1);
 });
 
@@ -125,7 +129,7 @@ test("F-202 IO-03: nothing is requested when storage is already persistent", asy
   await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, "Already persistent");
   await editReadme(page, "a\n", "b\n");
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   expect(await page.evaluate(() => window.__persistCalls)).toBe(0);
 });
 
@@ -136,10 +140,10 @@ test("F-202 UX-01 UX-70: switch between two projects with the keyboard; each kee
   await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, "Alpha");
   await editReadme(page, "alpha\n", "alpha edited\n");
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   await createProjectInUi(page, "Beta");
   await editReadme(page, "beta\n", "beta edited\n");
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   expect(await readFile(page, "README.md")).toBe("beta edited\n");
 
   await switcher(page).focus();
@@ -199,7 +203,7 @@ test("F-202 ADR-0002 IO-01: the stored records match the recorded IndexedDB form
     .poll(() => readFile(page, ".nf-builder/layout.json"))
     .not.toBeNull();
   await editReadme(page, "x\n", "y\n");
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   const db = await readStoredDatabase(page);
   // schema v2 stores binary files (F-407, ADR 0089)
   expect(db.version).toBe(2);
@@ -323,6 +327,6 @@ test("F-202 IO-01 ADR-0044: inside a cross-origin iframe a project can be create
   await expect(dialog).toBeHidden();
   await expect(button).toHaveText(/Framed/);
   await expect(frame.getByRole("banner").locator(".save-state")).toHaveText(
-    "Saved",
+    "Saved in this browser",
   );
 });
