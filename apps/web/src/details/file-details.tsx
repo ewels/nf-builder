@@ -1,11 +1,12 @@
 import type { OutlineItem } from "@nf-builder/engine";
-import { languageOf } from "@nf-builder/engine";
-import type { JSX } from "react";
+import { isModuleSpecPath, languageOf } from "@nf-builder/engine";
+import type { JSX, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { canvasStore, useWorkspace } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
 import { editorLanguageOf, LANGUAGE_NAMES } from "../files/file-kinds";
 import { openPopup } from "../popup/popup-store";
+import { useProblems } from "../problems/problems-store";
 import { useReadOnly } from "../read-only/read-only-store";
 
 type OutlineState =
@@ -50,6 +51,8 @@ export const isScriptPath = (path: string): boolean =>
 export function FileDetailsView({
   path,
   language,
+  kindLabel,
+  extra,
   outline,
   onReveal,
   onEdit,
@@ -57,6 +60,10 @@ export function FileDetailsView({
 }: {
   readonly path: string;
   readonly language: string;
+  /** What the file is, shown in place of the language name (F-716). */
+  readonly kindLabel?: string;
+  /** Shown under the head, such as a problem note or a file's own actions. */
+  readonly extra?: ReactNode;
   readonly outline: OutlineState | null;
   readonly onReveal?: (item: OutlineItem) => void;
   /** Opens the popup at the item's form address (F-323); rows with no address have no Edit button. */
@@ -66,11 +73,14 @@ export function FileDetailsView({
 }): JSX.Element {
   return (
     <div
-      className="details-pane"
+      className="details-pane details-file"
       data-details-state={outline?.status ?? "file"}
     >
-      <h3 className="details-name">{path}</h3>
-      <p className="details-kind">{language}</p>
+      <div className="details-head-block">
+        <h3 className="details-name">{path}</h3>
+        <p className="details-kind hint">{kindLabel ?? language}</p>
+      </div>
+      {extra}
       {outline === null ? null : (
         <section className="details-section">
           <h3>Declarations</h3>
@@ -119,6 +129,22 @@ export function FileDetailsView({
   );
 }
 
+/** The note under a meta.yml's head: the one problem, or how many there are; nothing when there are none (F-716). */
+export function ProblemNote({
+  messages,
+}: {
+  readonly messages: readonly string[];
+}): JSX.Element | null {
+  if (messages.length === 0) return null;
+  return (
+    <div className="details-problem-note">
+      {messages.length === 1
+        ? `1 problem: ${messages[0]}`
+        : `${messages.length} problems`}
+    </div>
+  );
+}
+
 /** The active file tab's details: the outline of a `.nf` file is read from the worker at each change to it. */
 export function FileDetails({ path }: { readonly path: string }): JSX.Element {
   const lastChange = useWorkspace((s) => s.lastChange);
@@ -127,6 +153,12 @@ export function FileDetails({ path }: { readonly path: string }): JSX.Element {
   const isScript = isScriptPath(path);
   const readOnly = useReadOnly();
   const [outline, setOutline] = useState<OutlineState | null>(null);
+  const isSpec = isModuleSpecPath(path);
+  const problemMessages = useProblems((s) =>
+    isSpec
+      ? (s.sections.problems.find((g) => g.path === path)?.diagnostics ?? [])
+      : [],
+  );
   // biome-ignore lint/correctness/useExhaustiveDependencies: `revision` and `session` read the outline again
   useEffect(() => {
     if (!isScript) {
@@ -162,6 +194,12 @@ export function FileDetails({ path }: { readonly path: string }): JSX.Element {
     <FileDetailsView
       path={path}
       language={LANGUAGE_NAMES[editorLanguageOf(path)]}
+      kindLabel={isSpec ? "Module spec (YAML)" : undefined}
+      extra={
+        isSpec ? (
+          <ProblemNote messages={problemMessages.map((d) => d.message)} />
+        ) : undefined
+      }
       outline={outline}
       readOnly={readOnly}
       onReveal={(item) => canvasStore.getState().revealCode(path, item.range)}

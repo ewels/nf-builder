@@ -1,7 +1,11 @@
 import type { OutlineItem } from "@nf-builder/engine";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { FileDetailsView, isScriptPath } from "../src/details/file-details";
+import {
+  FileDetailsView,
+  isScriptPath,
+  ProblemNote,
+} from "../src/details/file-details";
 
 const item = (kind: never, name: string, line: number) => ({
   kind,
@@ -111,5 +115,27 @@ describe("F-605 file details", () => {
     expect(html).toContain("conf/params.yml");
     expect(html).toContain("YAML");
     expect(html).not.toContain("Declarations");
+  });
+});
+
+describe("F-716 meta.yml file details", () => {
+  it("F-716 step 2 FI-20: a meta.yml shows 'Module spec (YAML)' and '1 problem: <message>'; with none, no note", () => {
+    const one = renderToStaticMarkup(
+      <FileDetailsView
+        path="modules/local/x/meta.yml"
+        language="YAML"
+        kindLabel="Module spec (YAML)"
+        outline={null}
+        extra={<ProblemNote messages={["output count has no description"]} />}
+      />,
+    );
+    expect(one).toContain("Module spec (YAML)");
+    expect(one).not.toContain(">YAML<");
+    expect(one).toContain("1 problem: output count has no description");
+    const many = renderToStaticMarkup(
+      <ProblemNote messages={["a", "b", "c"]} />,
+    );
+    expect(many).toContain("3 problems");
+    expect(renderToStaticMarkup(<ProblemNote messages={[]} />)).toBe("");
   });
 });
