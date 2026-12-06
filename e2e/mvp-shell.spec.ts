@@ -398,7 +398,7 @@ test("F-319 step 5 UX-61: a zip import goes Source, Review with Back, and Create
   await expect(report).toBeHidden();
 });
 
-test("F-319 step 5 UX-61 IO-14: a missing GitHub repository offers Open on GitHub and Change branch or tag, and no Report link", async ({
+test("F-319 step 5 UX-61 IO-14: a missing GitHub repository offers Open on GitHub and Change repository, and no Report link", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -416,8 +416,9 @@ test("F-319 step 5 UX-61 IO-14: a missing GitHub repository offers Open on GitHu
   await expect(
     dialog.getByRole("link", { name: "Open on GitHub" }),
   ).toHaveAttribute("href", "https://github.com/ewels/missing-demo");
-  await dialog.getByRole("button", { name: "Change branch or tag" }).click();
-  await expect(dialog.getByLabel("Branch, tag or commit")).toBeFocused();
+  // F-714: a missing repository is fixed by changing the repository; Change branch or tag is for a missing ref
+  await dialog.getByRole("button", { name: "Change repository" }).click();
+  await expect(dialog.getByLabel("Repository", { exact: true })).toBeFocused();
   await expect(
     dialog.getByRole("link", { name: "Report a problem" }),
   ).toHaveCount(0);

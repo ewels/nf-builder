@@ -24,6 +24,7 @@ export type GithubImportState =
     }
   | {
       readonly status: "failed";
+      readonly title: string;
       readonly message: string;
       /** What can be done about it (F-319, UX-61). */
       readonly actions: readonly ImportErrorAction[];

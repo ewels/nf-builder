@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 import { contrastViolations } from "./a11y.ts";
 import { canvasReady, layoutSettled, node, openProject } from "./canvas.ts";
 import { SCHEMES, style } from "./design.ts";
+import { reviewGithub } from "./github-import.ts";
+import { mockGithub, reportRepo } from "./github-mock.ts";
 import { paletteItem } from "./palette-add.ts";
 import {
   appStarted,
@@ -286,4 +288,56 @@ test("F-714 step 4 UX-14: the registry line shows the fixture's counts, and a qu
   await expect(empty.locator(".state-text")).toHaveText(
     "Check the spelling, or search by tool name.",
   );
+});
+
+test("F-714 step 4 UX-61 IO-14: a missing repository shows the danger note with Change repository and Open on GitHub; a missing ref keeps Change branch or tag", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  const repo = reportRepo();
+  await mockGithub(page, [repo], {
+    api: (path) =>
+      path.includes("/missing-demo/")
+        ? {
+            status: 404,
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ message: "Not Found" }),
+          }
+        : undefined,
+  });
+  await page.goto("./");
+  await appStarted(page);
+  const dialog = await reviewGithub(page, "ewels/missing-demo", "");
+  const note = dialog.locator(".dialog-note");
+  await expect(dialog.getByRole("alert")).toContainText("ewels/missing-demo");
+  await expect(note).toHaveClass(/is-danger/);
+  await expect(note.locator(".dialog-note-title")).toHaveText(
+    "Repository not found",
+  );
+  await expect(note.locator("svg")).toBeVisible();
+  await expect(
+    dialog.getByRole("link", { name: "Open on GitHub" }),
+  ).toHaveAttribute("href", "https://github.com/ewels/missing-demo");
+  await dialog.getByRole("button", { name: "Change repository" }).click();
+  const field = dialog.getByLabel("Repository", { exact: true });
+  await expect(field).toBeFocused();
+  expect(
+    await field.evaluate(
+      (el: HTMLInputElement) =>
+        el.selectionStart === 0 && el.selectionEnd === el.value.length,
+    ),
+  ).toBe(true);
+  await expect(
+    dialog.getByRole("button", { name: "Change branch or tag" }),
+  ).toHaveCount(0);
+
+  // a repository that exists with a ref it lacks
+  await field.fill(repo.repo);
+  await dialog.getByLabel("Branch, tag or commit").fill("no-such-branch");
+  await dialog.getByRole("button", { name: "Review" }).click();
+  await expect(note.locator(".dialog-note-title")).toHaveText(
+    "Branch, tag or commit not found",
+  );
+  await dialog.getByRole("button", { name: "Change branch or tag" }).click();
+  await expect(dialog.getByLabel("Branch, tag or commit")).toBeFocused();
 });

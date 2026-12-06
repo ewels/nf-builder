@@ -4,12 +4,15 @@ import { GithubError } from "@nf-builder/sources/github";
 /** What the user can do about a failed import, beside reading the message (F-319, UX-61). */
 export type ImportErrorAction =
   | "retry"
+  | "change-repo"
   | "open-on-github"
   | "change-ref"
   | "add-ignore"
   | "report";
 
 export interface ImportErrorView {
+  /** The note's heading: what failed, in a few words (F-714, UX-61). */
+  readonly title: string;
   readonly message: string;
   readonly actions: readonly ImportErrorAction[];
 }
@@ -36,24 +39,43 @@ export function importErrorView(
   ctx: { repo: string; ref: string | null },
 ): ImportErrorView {
   const message = messageOf(error, ctx);
-  if (!(error instanceof GithubError)) return { message, actions: ["report"] };
+  if (!(error instanceof GithubError))
+    return { title: "Import failed", message, actions: ["report"] };
   switch (error.kind) {
     case "network":
+      return { title: "Couldn't reach GitHub", message, actions: ["retry"] };
     case "rate-limited":
     case "refused":
+      return {
+        title: "GitHub is limiting requests",
+        message,
+        actions: ["retry"],
+      };
     case "download":
     case "incomplete":
-      return { message, actions: ["retry"] };
+      return { title: "Download failed", message, actions: ["retry"] };
     case "not-found":
+      return {
+        title: "Repository not found",
+        message,
+        actions: ["change-repo", "open-on-github"],
+      };
     case "no-such-ref":
-      return { message, actions: ["open-on-github", "change-ref"] };
+      return {
+        title: "Branch, tag or commit not found",
+        message,
+        actions: ["open-on-github", "change-ref"],
+      };
     case "invalid-input":
+      return { title: "Check the repository", message, actions: [] };
     case "empty":
+      return { title: "Empty repository", message, actions: [] };
     case "truncated":
+      return { title: "Repository too large", message, actions: [] };
     case "aborted":
-      return { message, actions: [] };
+      return { title: "Import cancelled", message, actions: [] };
     default:
-      return { message, actions: ["report"] };
+      return { title: "Import failed", message, actions: ["report"] };
   }
 }
 
