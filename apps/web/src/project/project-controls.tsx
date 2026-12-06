@@ -38,6 +38,7 @@ export function ProjectSwitcherHost(): JSX.Element {
   const readOnly = useReadOnly();
   const status = useProjects((s) => s.status);
   const open = useProjects((s) => s.open);
+  const closeProject = useProjects((s) => s.closeProject);
   const showDialog = useProjects((s) => s.showDialog);
   const newRoute = useProjects((s) => s.newRoute);
   const hasMetroMap = useWorkspace(
@@ -52,6 +53,7 @@ export function ProjectSwitcherHost(): JSX.Element {
       disabled={status.storage !== "ready"}
       onOpen={(id) => void open(id).catch(() => undefined)} // the status carries `openError`
       onNew={() => showDialog({ kind: "new", route: newRoute })}
+      onClose={() => void closeProject().catch(() => undefined)}
       onRename={() => showDialog({ kind: "rename" })}
       onDelete={() => showDialog({ kind: "delete" })}
       onExportAll={() => showDialog({ kind: "export-all" })}

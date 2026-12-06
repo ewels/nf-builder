@@ -13,6 +13,8 @@ export function WelcomePage(): JSX.Element {
   const checkStorage = useProjects((s) => s.checkStorage);
   const showDialog = useProjects((s) => s.showDialog);
   const open = useProjects((s) => s.open);
+  const welcomeFocus = useProjects((s) => s.welcomeFocus);
+  const clearWelcomeFocus = useProjects((s) => s.clearWelcomeFocus);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), TICK_MS);
@@ -25,6 +27,10 @@ export function WelcomePage(): JSX.Element {
     void loadFileCounts();
     void checkStorage();
   }, [changes, loadFileCounts, checkStorage]);
+  // the heading takes the focus once (the screen does it when the flag is set), then the flag goes
+  useEffect(() => {
+    if (welcomeFocus) clearWelcomeFocus();
+  }, [welcomeFocus, clearWelcomeFocus]);
   return (
     <WelcomeScreen
       projects={projects}
@@ -34,6 +40,7 @@ export function WelcomePage(): JSX.Element {
       onOpen={(id) => void open(id).catch(() => undefined)}
       onBackUpAll={() => showDialog({ kind: "export-all" })}
       onRestore={() => showDialog({ kind: "new", route: "restore" })}
+      focusHeading={welcomeFocus}
     />
   );
 }

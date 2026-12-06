@@ -199,11 +199,23 @@ describe("F-205 canvas store", () => {
   it("F-307 F-210 UX-50: closesTab lets file and config tabs close, and a workflow tab unless it is the default workflow's", () => {
     const workflows = [ref("main.nf", null), ref("a.nf", "A")];
     const tab = (path: string, name: string | null) => tabFor({ path, name });
-    expect(closesTab(tab("main.nf", null), workflows)).toBe(false);
-    expect(closesTab(tab("a.nf", "A"), workflows)).toBe(true);
-    expect(closesTab(tab("main.nf", null), [])).toBe(false);
-    expect(closesTab(fileTabFor("a.txt"), workflows)).toBe(true);
-    expect(closesTab(configTabFor("nextflow.config"), [])).toBe(true);
+    expect(closesTab(tab("main.nf", null), workflows, 2)).toBe(false);
+    expect(closesTab(tab("a.nf", "A"), workflows, 2)).toBe(true);
+    expect(closesTab(tab("main.nf", null), [], 2)).toBe(false);
+    expect(closesTab(fileTabFor("a.txt"), workflows, 2)).toBe(true);
+    expect(closesTab(configTabFor("nextflow.config"), [], 2)).toBe(true);
+  });
+
+  it("F-714 step 2 UX-20: closesTab lets the default workflow's tab close only when it is the only tab", () => {
+    const workflows = [ref("main.nf", null), ref("a.nf", "A")];
+    const main = tabFor({ path: "main.nf", name: null });
+    expect(closesTab(main, workflows, 1)).toBe(true);
+    expect(closesTab(main, workflows, 2)).toBe(false);
+    expect(closesTab(tabFor({ path: "a.nf", name: "A" }), workflows, 1)).toBe(
+      true,
+    );
+    // with no workflow there is no default one to keep
+    expect(closesTab(main, [], 1)).toBe(false);
   });
 
   it("F-205 UX-20: a project with no workflow has no tab and no canvas", async () => {
@@ -1691,7 +1703,7 @@ describe("F-209 history", () => {
     });
     // a schema tab is never projected
     expect(calls).toHaveLength(before);
-    expect(closesTab(schemaTabFor("nextflow_schema.json"), [])).toBe(true);
+    expect(closesTab(schemaTabFor("nextflow_schema.json"), [], 2)).toBe(true);
     await store.getState().closeTab("schema:nextflow_schema.json");
     expect(store.getState().tabs.map((t) => t.id)).not.toContain(
       "schema:nextflow_schema.json",

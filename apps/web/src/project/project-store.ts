@@ -53,6 +53,8 @@ interface ProjectUiState {
   readonly storageWarning: StorageUsage | null;
   /** The last usage and quota the browser reported, below the warning fraction too; null when it can't say (F-714, IO-03). */
   readonly storageUsage: StorageUsage | null;
+  /** Set by `closeProject`: the welcome page moves focus to its heading once, then clears it (F-714, UX-20). */
+  readonly welcomeFocus: boolean;
   /** The number of files in each stored project, from the last `loadFileCounts`; null until loaded (F-714, UX-60). */
   readonly fileCounts: Readonly<Record<string, number>> | null;
   /** Whether the browser granted persistent storage: null until asked or when unsupported, false when refused. */
@@ -81,6 +83,8 @@ interface ProjectActions {
   open(id: string): Promise<void>;
   /** Flushes pending edits and closes the open project, which shows the welcome page; reloads the file counts and the usage (F-714, UX-60). */
   closeProject(): Promise<void>;
+  /** The welcome page took the focus it was asked to take. */
+  clearWelcomeFocus(): void;
   /** Reads each stored project's file count from the worker; a failure keeps the counts already shown. */
   loadFileCounts(): Promise<void>;
   /** Reads the storage usage again (F-714, IO-03). */
@@ -234,6 +238,7 @@ export function createProjectStore(
       status: INITIAL_STATUS,
       storageWarning: null,
       storageUsage: null,
+      welcomeFocus: false,
       fileCounts: null,
       persisted: null,
       importReport: null,
@@ -339,7 +344,12 @@ export function createProjectStore(
           deps.flushEdits ?? (() => canvasStore.getState().flushEdits())
         )();
         await deps.workspace().close();
+        set({ welcomeFocus: true });
         await Promise.all([get().loadFileCounts(), checkUsage()]);
+      },
+
+      clearWelcomeFocus() {
+        set({ welcomeFocus: false });
       },
 
       async loadFileCounts() {
@@ -511,6 +521,11 @@ export function useProjects<T>(
 /** Starts the workspace once from `main.tsx`. */
 export function startProjects(): void {
   void projectStore().getState().start();
+}
+
+/** Closes the open project, which shows the welcome page (F-714, UX-20). */
+export function closeOpenProject(): Promise<void> {
+  return projectStore().getState().closeProject();
 }
 
 /** Closes whichever project dialog is open: read-only mode starts with none (F-703). */

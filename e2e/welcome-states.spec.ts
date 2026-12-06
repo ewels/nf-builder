@@ -1,8 +1,15 @@
 // F-714 end-to-end checks of the welcome page and the empty, loading and error states (ADR 0108). Chromium only.
 import { expect, test } from "@playwright/test";
-import { openProject } from "./canvas.ts";
+import { canvasReady, openProject } from "./canvas.ts";
 import { SCHEMES, style } from "./design.ts";
-import { appStarted, createProjectInUi, stubStorage } from "./projects.ts";
+import {
+  appStarted,
+  createProjectInUi,
+  expectNoProject,
+  stubStorage,
+  switcher,
+} from "./projects.ts";
+import { templateFilesOnDisk } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
 
 test.describe.configure({ mode: "parallel" });
@@ -147,4 +154,67 @@ test("F-714 step 3 UX-03 IO-03: the status bar reads Nextflow 26.10 and the stor
     "Nextflow 26.10",
     "Storage: 2.1 MB of 10 GB used",
   ]);
+});
+
+test("F-714 step 2 UX-60 IO-01 IO-04 UX-20: Close project and closing the only tab show the welcome with the project list, Back up all projects and Restore backup", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await page.goto("./");
+  await appStarted(page);
+  await createProjectInUi(page, "First");
+  await canvasReady(page);
+  await createProjectInUi(page, "Second");
+  await canvasReady(page);
+  await switcher(page).click();
+  await page
+    .locator(".project-panel")
+    .getByRole("button", { name: "Close project" })
+    .click();
+  const welcome = page.locator("main.welcome");
+  await expect(welcome).toBeVisible();
+  await expectNoProject(page);
+  const files = templateFilesOnDisk("blank").length;
+  const rows = welcome.locator(".welcome-projects li");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.locator(".welcome-project-name")).toHaveText([
+    "Second",
+    "First",
+  ]);
+  await expect(rows.locator(".hint")).toHaveText([
+    `Opened just now · ${files} files`,
+    `Opened just now · ${files} files`,
+  ]);
+  await expect(welcome.locator(".welcome-projects-head .hint")).toHaveText("2");
+  await expect(
+    welcome.getByRole("heading", { level: 2, name: "Welcome to nf-builder" }),
+  ).toBeFocused();
+
+  // Open goes back to the builder
+  await welcome.getByRole("button", { name: "Open First" }).click();
+  await expect(switcher(page)).toHaveText(/First/);
+  await canvasReady(page);
+
+  // closing the only tab closes the project and shows the welcome, focused on its heading
+  const tabs = page
+    .getByRole("tablist", { name: "Open workflows and files" })
+    .getByRole("tab");
+  await expect(tabs).toHaveCount(1);
+  await tabs.first().locator(".workflow-tab-close").click();
+  await expect(welcome).toBeVisible();
+  await expectNoProject(page);
+  await expect(
+    welcome.getByRole("heading", { level: 2, name: "Welcome to nf-builder" }),
+  ).toBeFocused();
+
+  await welcome.getByRole("button", { name: "Back up all projects" }).click();
+  const backup = page.getByRole("dialog", { name: "Export all projects" });
+  await expect(backup).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(backup).toBeHidden();
+  await welcome.getByRole("button", { name: "Restore backup" }).click();
+  const restore = page.getByRole("dialog", { name: "New project" });
+  await expect(
+    restore.getByRole("radio", { name: "Restore backup" }),
+  ).toBeChecked();
 });

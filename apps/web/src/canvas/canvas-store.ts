@@ -555,16 +555,19 @@ export type PluginAddOutcome =
 
 /**
  * Whether a tab can be closed: a file or config tab always; a workflow tab unless it is the project's default workflow,
- * the one the project opens with (the engine's `defaultWorkflowRef`).
+ * the one the project opens with (the engine's `defaultWorkflowRef`), which closes only as the one open tab: closing it
+ * then closes the project (F-714, UX-20).
  */
 export function closesTab(
   tab: WorkflowTab,
   workflows: readonly WorkflowRef[],
+  openTabs: number,
 ): boolean {
   if (isFileLike(tab)) return true;
   const home = defaultWorkflowRef(workflows);
   return (
-    home !== null && !(tab.path === home.path && tab.workflow === home.name)
+    home !== null &&
+    (openTabs === 1 || !(tab.path === home.path && tab.workflow === home.name))
   );
 }
 
@@ -2045,7 +2048,7 @@ export function createCanvasStore(
         const at = tabs.findIndex((t) => t.id === id);
         const tab = tabs[at];
         if (tab === undefined) return;
-        if (!closesTab(tab, summary?.workflows ?? [])) return;
+        if (!closesTab(tab, summary?.workflows ?? [], tabs.length)) return;
         const rest = tabs.filter((t) => t.id !== id);
         const viewports = new Map(get().viewports);
         viewports.delete(id);

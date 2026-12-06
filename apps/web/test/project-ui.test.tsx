@@ -36,6 +36,7 @@ const switcher = (over: Partial<Parameters<typeof ProjectSwitcher>[0]> = {}) =>
       current={null}
       onOpen={noop}
       onNew={noop}
+      onClose={noop}
       onRename={noop}
       onDelete={noop}
       onExportAll={noop}
