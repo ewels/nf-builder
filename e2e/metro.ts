@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady, layoutSettled } from "./canvas.ts";
-import { readFile, switcher } from "./projects.ts";
+import { appStarted, readFile } from "./projects.ts";
 import { createFromTemplate } from "./templates.ts";
 
 export const MMD = "assets/metro_map.mmd";
@@ -88,7 +88,7 @@ export async function openMetroFixture(
     ? staleMarkedMmd(golden.slice(golden.indexOf("\n") + 1))
     : golden;
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Samplesheet to MultiQC", "metro-fixture");
   await canvasReady(page);
   await layoutSettled(page);
