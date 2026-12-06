@@ -9,6 +9,7 @@ import {
   appStarted,
   readFile,
   readStoredDatabase,
+  reopenAfterReload,
   saveState,
 } from "./projects.ts";
 
@@ -61,6 +62,7 @@ export async function openStoredProject(
     { files, version },
   );
   await page.reload();
+  await reopenAfterReload(page);
   await canvasReady(page);
   // the graph is drawn, then fitted: a drag that starts while the viewport is still moving grabs the pane
   await layoutSettled(page);

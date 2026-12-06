@@ -46,6 +46,7 @@ import {
   PHONE,
   READ_ONLY_ALLOWED,
   readOnlyNote,
+  reloadReadOnly,
   resize,
   storeCanvasProject,
   visibleControls,
@@ -196,8 +197,7 @@ test("F-703 step 1 UX-04: at 390 px wide a stored project shows its canvas and d
 }) => {
   const watch = await watchForCspViolations(page);
   await openStoredCanvas(page, "Phone project");
-  await resize(page, PHONE);
-  await page.reload();
+  await reloadReadOnly(page, "Phone project", PHONE);
   await canvasReady(page);
   await expect(readOnlyNote(page)).toHaveText(NOTE_TEXT);
   const canvas = page.locator('.workflow-canvas[data-canvas-state="ready"]');
@@ -447,8 +447,7 @@ test(
       ["read-only-phone.png", PHONE],
       ["read-only-narrow.png", NARROW],
     ] as const) {
-      await resize(page, size);
-      await page.reload();
+      await reloadReadOnly(page, "Visual project", size);
       await appStarted(page);
       await expect(readOnlyNote(page)).toHaveText(NOTE_TEXT);
       await canvasReady(page);

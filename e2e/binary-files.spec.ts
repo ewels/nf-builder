@@ -6,7 +6,12 @@ import { expandPath, showFiles, treeRow } from "./files.ts";
 import { importFromGithub, reportDialog } from "./github-import.ts";
 import { mockGithub, repoFromFiles } from "./github-mock.ts";
 import { openPathInUi, preview } from "./markdown.ts";
-import { appStarted, readStoredDatabase, switcher } from "./projects.ts";
+import {
+  appStarted,
+  readStoredDatabase,
+  reopenAfterReload,
+  switcher,
+} from "./projects.ts";
 import { chooseZip, closeImportReport } from "./zips.ts";
 
 const NOTICE =
@@ -76,6 +81,7 @@ test("F-407 step 3: v1 database migrates to v2; a v1 open is refused", async ({
     { id: "p2", name: "Old two", files: { "README.md": "# two\n" } },
   ]);
   await openApp(page);
+  await reopenAfterReload(page, "Old one");
   await expect(switcher(page)).toContainText("Old");
   const db = await readStoredDatabase(page);
   expect(db.version).toBe(2);

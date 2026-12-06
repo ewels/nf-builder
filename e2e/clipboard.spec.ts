@@ -34,6 +34,7 @@ import {
   appStarted,
   createProjectInUi,
   readFile,
+  reopenAfterReload,
   switcher,
 } from "./projects.ts";
 import { PREVIEW_URL } from "./urls.ts";
@@ -271,7 +272,7 @@ test("F-310 ADR-0044 UX-26: copy and paste work in a cross-origin iframe without
       },
       { name, files },
     );
-  // the target first: the app reopens the newest project after the reload
+  // the target first: the newest project is listed first on the welcome after the reload, and the source is opened from it
   await make("Framed target", [
     {
       path: "main.nf",
@@ -280,6 +281,7 @@ test("F-310 ADR-0044 UX-26: copy and paste work in a cross-origin iframe without
   ]);
   await make("Framed source", readProject(F310_SOURCE));
   await appFrame.evaluate(() => window.location.reload());
+  await reopenAfterReload(frame, "Framed source");
   await expect(switcher(frame)).toHaveText(/Framed source/);
   const nodeIn = (id: string) =>
     frame.locator(`.react-flow__node[data-id="${id}"]`);

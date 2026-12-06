@@ -1,4 +1,10 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+  type Dialog,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from "@playwright/test";
 import { VISUAL_TAG } from "./browsers.ts";
 import {
   canvasReady,
@@ -26,6 +32,7 @@ import {
   appStarted,
   createProjectInUi,
   readFile,
+  reopenAfterReload,
   saveState,
   switcher,
   type WorkspaceHook,
@@ -197,6 +204,61 @@ test("F-208 step 2 UX-27: in Split mode a valid edit updates the graph", async (
   expect(await readFile(page, "main.nf")).toBe(fileText(F208_AFTER));
 });
 
+test("F-208 IO-01 ADR-0112: leaving with a Code view draft that doesn't parse asks first; with everything saved a reload doesn't", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await createProjectInUi(page, "Draft guard");
+  await page.evaluate(async (text) => {
+    const engine = (window as unknown as { nfBuilderEngine: WorkspaceHook })
+      .nfBuilderEngine;
+    await engine.writeFiles([{ path: "main.nf", text }]);
+  }, fileText(F208_BEFORE));
+  await canvasReady(page);
+  await radio(page, "Code").click();
+  await expect(editor(page)).toBeVisible();
+  await expect(saveState(page)).toHaveText("Saved in this browser");
+  await appendToLine(page, lineNumberOf(F208_BEFORE, GREETED_LINE), " )");
+  await expect(syncStatus(page)).toHaveAttribute("data-sync", "refused");
+  // the draft is only in the editor: a reload is held at a beforeunload dialog, and dismissing it stays on the page
+  const dialogs: string[] = [];
+  const onDialog = (d: Dialog) => {
+    dialogs.push(d.type());
+    void d.dismiss();
+  };
+  page.on("dialog", onDialog);
+  await page.evaluate(() => setTimeout(() => window.location.reload(), 0));
+  await expect.poll(() => dialogs).toEqual(["beforeunload"]);
+  await expect(syncStatus(page)).toHaveAttribute("data-sync", "refused");
+  page.off("dialog", onDialog);
+  // leaving anyway loses the draft: after the reload the project holds the text it had before
+  page.once("dialog", (d) => void d.accept());
+  await page.reload();
+  await appStarted(page);
+  await reopenAfterReload(page);
+  await canvasReady(page);
+  expect(await readFile(page, "main.nf")).toBe(fileText(F208_BEFORE));
+  // a valid edit is saved, and then a reload doesn't ask
+  await radio(page, "Code").click();
+  await expect(editor(page)).toBeVisible();
+  await appendToLine(
+    page,
+    lineNumberOf(F208_BEFORE, GREETED_LINE),
+    " // saved",
+  );
+  await expect(syncStatus(page)).toHaveAttribute("data-sync", "idle");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
+  let prompted = false;
+  page.on("dialog", (d) => {
+    prompted = d.type() === "beforeunload";
+    void d.dismiss();
+  });
+  await page.reload();
+  await appStarted(page);
+  expect(prompted).toBe(false);
+  await expect(page.locator("main.welcome")).toBeVisible();
+});
+
 test("F-208 step 2 AR-24 ADR-0039: an invalid edit shows a diagnostic and leaves the graph unchanged", async ({
   page,
 }) => {
@@ -264,6 +326,7 @@ test("F-208 IO-01: a Code view edit survives a reload", async ({ page }) => {
   await expect(syncStatus(page)).toHaveAttribute("data-sync", "idle");
   await expect(saveState(page)).toHaveText("Saved in this browser");
   await page.reload();
+  await reopenAfterReload(page);
   await canvasReady(page);
   await expect.poll(() => readFile(page, "main.nf")).toBe(fileText(F208_AFTER));
 });

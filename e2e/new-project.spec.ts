@@ -8,6 +8,7 @@ import {
   createProjectInUi,
   expectNoProject,
   readStoredDatabase,
+  reopenAfterReload,
   switcher,
   type WorkspaceHook,
 } from "./projects.ts";
@@ -114,6 +115,7 @@ test("F-203 IO-01 LA-02: a project created from a template holds exactly the tem
   };
   await check();
   await page.reload();
+  await reopenAfterReload(page);
   await expect(switcher(page)).toHaveText(/Files check/);
   await check();
 });
