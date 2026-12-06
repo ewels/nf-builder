@@ -21,7 +21,7 @@
   font-family: var(--font-mono);
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   overflow-wrap: anywhere;
 }
 
@@ -56,7 +56,17 @@
 }
 
 .details-kind {
+  font-weight: var(--weight-semibold);
+}
+
+/* a file tab's head (F-716): the path in semibold, the kind as a hint under it */
+.details-file .details-name {
+  font-weight: var(--weight-semibold);
+}
+
+.details-file .details-kind {
   margin: 2px 0 0;
+  font-weight: var(--weight-regular);
 }
 
 .details-dl {

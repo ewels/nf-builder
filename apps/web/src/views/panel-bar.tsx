@@ -51,9 +51,7 @@ export function PanelBar({
         <span className="panel-bar-path mono">{tab.path}</span>
       )}
       {badge === null ? null : (
-        <span className={`badge badge-${badge.tone} panel-bar-badge`}>
-          {badge.text}
-        </span>
+        <span className={`badge badge-${badge.tone}`}>{badge.text}</span>
       )}
       {tab.kind === "file" && tab.path === METRO_MMD_PATH && outOfDate ? (
         <span className="badge badge-warning panel-bar-badge">Out of date</span>
