@@ -2,8 +2,20 @@
 // groups, the code view's status line and Split hint, and the read-only header, note and layout.
 import { expect, type Page, test } from "@playwright/test";
 import { canvasReady, node, openProject } from "./canvas.ts";
+import {
+  appendToLine,
+  codeStatus,
+  editor,
+  F208_BEFORE,
+  GREETED_LINE,
+  lineNumberOf,
+  openCodeFixture,
+  radio,
+  syncStatus,
+} from "./code-view.ts";
 import { heightOf, style } from "./design.ts";
 import { readProject } from "./engine.ts";
+import { openF605, openPathInUi } from "./markdown.ts";
 import {
   F309_FIXTURE,
   problemGroupToggle,
@@ -234,4 +246,53 @@ test("F-717 step 1 UX-03 QA-11: file groups collapse and expand by click and by 
   await expect(panel.locator(".problems-list :focus")).toHaveCount(1);
   await page.keyboard.press("Tab");
   await expect(panel.locator(":focus")).toHaveCount(0);
+});
+
+test("F-717 step 2 UX-27: the code view has a status line and no file-name strip", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await openCodeFixture(page);
+  await canvasReady(page);
+  await radio(page, "Split").click();
+  await expect(editor(page)).toBeVisible();
+  await expect(page.locator(".code-pane-header")).toHaveCount(0);
+  const status = codeStatus(page);
+  expect(await heightOf(status)).toBe(26);
+  const pane = await page.locator(".code-pane").boundingBox();
+  const line = await status.boundingBox();
+  expect(Math.round((line?.y ?? 0) + (line?.height ?? 0))).toBe(
+    Math.round((pane?.y ?? 0) + (pane?.height ?? 0)),
+  );
+  await expect(status.locator(".code-status-language")).toHaveText("Nextflow");
+  await expect(status).toContainText("Applied as written");
+  await expect(status.locator(".code-status-position")).toHaveText(
+    "Ln 1, Col 1",
+  );
+
+  // the cursor's place, at line 9, column 5
+  await page.locator(".monaco-editor .view-lines").click();
+  await page.keyboard.press("ControlOrMeta+Home");
+  for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowDown");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  await expect(status.locator(".code-status-position")).toHaveText(
+    "Ln 9, Col 5",
+  );
+
+  // a refused edit is told in the same line, and the note gives way to it
+  await appendToLine(page, lineNumberOf(F208_BEFORE, GREETED_LINE), " )");
+  await expect(syncStatus(page)).toHaveAttribute("data-sync", "refused");
+  await expect(status).toContainText("Not applied");
+  await expect(status.locator(".code-status-note")).toHaveCount(0);
+
+  // a Markdown tab's Split view names its language
+  await page.goto("./");
+  await openF605(page);
+  await page.getByRole("tab").first().waitFor();
+  await openPathInUi(page, "README.md");
+  await page.getByRole("radio", { name: "Split" }).click();
+  await expect(editor(page)).toBeVisible();
+  await expect(codeStatus(page).locator(".code-status-language")).toHaveText(
+    "Markdown",
+  );
 });

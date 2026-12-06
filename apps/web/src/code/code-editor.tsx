@@ -59,16 +59,21 @@ export default function CodeEditor({
   path,
   readOnly = false,
   onSync,
+  onCursor,
 }: {
   readonly path: string;
   /** No edits and no sending: the buffer only follows the project (F-210, IO-02). */
   readonly readOnly?: boolean;
   readonly onSync: (state: PaneSyncState) => void;
+  /** The cursor's line and column, for the status line (F-717). */
+  readonly onCursor?: (at: { line: number; column: number }) => void;
 }): JSX.Element {
   const host = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const report = useRef(onSync);
   report.current = onSync;
+  const cursor = useRef(onCursor);
+  cursor.current = onCursor;
   useEffect(() => {
     let cancelled = false;
     const language = editorLanguageOf(path);
@@ -140,6 +145,13 @@ export default function CodeEditor({
           host.current.dataset.selection = `${r.startLineNumber}:${r.startColumn}-${r.endLineNumber}:${r.endColumn}`;
       };
       publishSelection();
+      const publishCursor = () => {
+        const at = editor.getPosition();
+        if (at !== null)
+          cursor.current?.({ line: at.lineNumber, column: at.column });
+      };
+      publishCursor();
+      const onCursorMove = editor.onDidChangeCursorPosition(publishCursor);
       // F-309: select and scroll to a range; the focus stays where it is (the problems panel)
       const showReveal = () => {
         const request = canvasStore.getState().reveal;
@@ -161,6 +173,7 @@ export default function CodeEditor({
       showReveal();
       cleanup.push(
         () => onSelection.dispose(),
+        () => onCursorMove.dispose(),
         canvasStore.subscribe((state, before) => {
           if (state.reveal !== before.reveal) showReveal();
         }),
