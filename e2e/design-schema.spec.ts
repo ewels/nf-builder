@@ -4,7 +4,12 @@ import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady, layoutSettled, openProject } from "./canvas.ts";
-import { projectFile } from "./config.ts";
+import {
+  configCard,
+  F601_FORMS_AFTER,
+  openConfigTab,
+  projectFile,
+} from "./config.ts";
 import { chooseOption } from "./controls.ts";
 import {
   freshPage,
@@ -15,6 +20,7 @@ import {
 } from "./design.ts";
 import { readProject } from "./engine.ts";
 import { expandPath, showFiles, treeRow } from "./files.ts";
+import { historyStatus } from "./history.ts";
 import { tokenColour } from "./tokens.ts";
 
 const TEMPLATE = join(
@@ -271,3 +277,58 @@ test("F-715 step 3 FI-13: rows mode is a table with Column, Type, Format, Meta a
   ).toBeVisible();
   await expect(sheet.getByRole("table")).toHaveCount(1);
 });
+
+for (const scheme of SCHEMES) {
+  test(`F-715 step 5 FI-01 FI-02 QA-10 in ${scheme}: the config form is form rows with ghost add buttons and × icon buttons`, async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    const page = await freshPage(browser, testInfo, scheme);
+    await page.goto("./");
+    await openConfigTab(page, F601_FORMS_AFTER);
+    const config = page.locator('[data-config-state="ready"]');
+    await expect(config).toBeVisible();
+    const accent = await tokenColour(page, "--accent");
+
+    // option rows are form rows with a 132 px label column
+    const manifest = configCard(page, "manifest");
+    const row = manifest.locator('[data-option="description"] .form-row');
+    await expect(row).toBeVisible();
+    const label = row.locator("> label");
+    expect(Math.round((await box(label)).width)).toBe(132);
+
+    // Add scope… sits in the toolbar and Add option… in the card head, both ghost buttons in the accent colour
+    const addScope = config
+      .locator(".config-toolbar")
+      .getByRole("button", { name: "Add scope…" });
+    const addOption = manifest
+      .locator(".config-card-head")
+      .getByRole("button", { name: "Add option…" });
+    for (const button of [addScope, addOption]) {
+      await expect(button).toHaveClass(/btn-ghost/);
+      await expect(button).toHaveCSS("color", accent);
+      await expect(button.locator("svg")).toBeVisible();
+    }
+
+    // Remove is an icon button with a tooltip, and removes the option in one undo step
+    const remove = manifest.getByRole("button", {
+      name: "Remove manifest.description",
+    });
+    await expect(remove).toHaveClass(/icon-btn/);
+    await expect(remove.locator("svg")).toBeVisible();
+    await remove.hover();
+    await expect(page.getByRole("tooltip")).toContainText(
+      "Remove manifest.description",
+    );
+    const before = (await historyStatus(page)).undoCount;
+    await remove.click();
+    await expect(manifest.locator('[data-option="description"]')).toHaveCount(
+      0,
+    );
+    await expect
+      .poll(async () => (await historyStatus(page)).undoCount)
+      .toBe(before + 1);
+
+    expect(await overflowingText(config)).toEqual([]);
+  });
+}
