@@ -30,9 +30,20 @@ export function useAnchoredPopup(
   popup: RefObject<HTMLElement | null>,
   open: boolean,
   onDismiss: () => void,
-  options: { matchWidth?: boolean; offset?: number } = {},
+  options: {
+    matchWidth?: boolean;
+    offset?: number;
+    /** Line the popup's right edge up with the anchor's (a menu under a button at the right). */
+    align?: "start" | "end";
+    maxHeight?: number;
+  } = {},
 ): AnchoredPlacement {
-  const { matchWidth = true, offset = 4 } = options;
+  const {
+    matchWidth = true,
+    offset = 4,
+    align = "start",
+    maxHeight = MAX_HEIGHT,
+  } = options;
   const [placed, setPlaced] = useState<AnchoredPlacement>(HIDDEN);
   const dismiss = useRef(onDismiss);
   dismiss.current = onDismiss;
@@ -44,16 +55,18 @@ export function useAnchoredPopup(
     const rect = a.getBoundingClientRect();
     const below = window.innerHeight - rect.bottom - offset - MARGIN;
     const above = rect.top - offset - MARGIN;
-    const wanted = Math.min(p.scrollHeight || MAX_HEIGHT, MAX_HEIGHT);
+    const wanted = Math.min(p.scrollHeight || maxHeight, maxHeight);
     const flip = below < Math.min(wanted, MIN_USEFUL) && above > below;
     const style: CSSProperties = {
       position: "fixed",
-      left: Math.max(MARGIN, rect.left),
+      ...(align === "end"
+        ? { right: Math.max(MARGIN, window.innerWidth - rect.right) }
+        : { left: Math.max(MARGIN, rect.left) }),
       ...(flip
         ? { bottom: window.innerHeight - rect.top + offset }
         : { top: rect.bottom + offset }),
       ...(matchWidth ? { minWidth: rect.width } : {}),
-      maxHeight: Math.max(80, Math.min(MAX_HEIGHT, flip ? above : below)),
+      maxHeight: Math.max(80, Math.min(maxHeight, flip ? above : below)),
     };
     setPlaced((prev) =>
       prev.placement === (flip ? "above" : "below") &&
@@ -61,7 +74,7 @@ export function useAnchoredPopup(
         ? prev
         : { style, placement: flip ? "above" : "below" },
     );
-  }, [anchor, popup, matchWidth, offset]);
+  }, [anchor, popup, matchWidth, offset, align, maxHeight]);
 
   useLayoutEffect(() => {
     const el = popup.current;
@@ -80,11 +93,23 @@ export function useAnchoredPopup(
         return;
       dismiss.current();
     };
-    window.addEventListener("scroll", place, true);
+    // a scroll of the page around the list closes it, as a native list does; its own scrolling doesn't
+    const openedAt = performance.now();
+    const onScroll = (event: Event) => {
+      const target = event.target as Node | null;
+      if (target && el.contains(target)) return;
+      // the scroll that brings a just-focused field into view isn't the user's
+      if (performance.now() - openedAt < 300) {
+        place();
+        return;
+      }
+      dismiss.current();
+    };
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", place);
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => {
-      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", place);
       document.removeEventListener("pointerdown", onPointerDown, true);
       if (typeof el.hidePopover === "function") {

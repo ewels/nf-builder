@@ -2,7 +2,7 @@
 // a default in Text or Expression mode. A rename follows the reads in the scripts, the schema entry and the config assignments when Apply is pressed
 // (ADR 0084, F-602). Presentational: it edits the draft through `onChange` (AR-31).
 import type { FieldProblem, FormChoices, ParamsForm } from "@nf-builder/engine";
-import { type JSX, useId } from "react";
+import type { JSX } from "react";
 import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
@@ -20,22 +20,18 @@ export function ParamsFormView({
   readonly disabled?: boolean;
 }): JSX.Element {
   const { root, text, valued } = useFormFields(fields);
-  const typesId = useId();
+  const typesId = choices.types.map((t) => ({ value: t }));
   const set = (params: ParamsForm["params"]) =>
     onChange((d) => ({ ...d, params }));
   return (
     <div ref={root} className="configure-form">
-      <datalist id={typesId}>
-        {choices.types.map((t) => (
-          <option key={t} value={t} />
-        ))}
-      </datalist>
       <fieldset className="popup-form" disabled={disabled}>
         <RowList
           legend="Params"
           section="params"
           noun="param"
-          head={["Name", "Type"]}
+          head={["Name", "Type", "Default"]}
+          layout="triple"
           rows={draft.params}
           label={(row) => row.name}
           onAdd={() =>
@@ -61,7 +57,7 @@ export function ParamsFormView({
                 "Param name",
                 row.name,
                 (v) => set(replaceAt(draft.params, i, { ...row, name: v })),
-                { mono: true },
+                { mono: true, placeholder: "e.g. outdir" },
               )}
               {text(
                 "params",
@@ -70,12 +66,12 @@ export function ParamsFormView({
                 `Type of param ${row.name || i + 1}`,
                 row.type,
                 (v) => set(replaceAt(draft.params, i, { ...row, type: v })),
-                { list: typesId, mono: true },
+                {
+                  suggestions: typesId,
+                  mono: true,
+                  placeholder: "e.g. String",
+                },
               )}
-            </>
-          )}
-          description={(row, i) => (
-            <>
               {valued(
                 "params",
                 i,
@@ -95,6 +91,8 @@ export function ParamsFormView({
                           : next.text,
                     }),
                   ),
+                undefined,
+                "no default",
               )}
             </>
           )}

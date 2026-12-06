@@ -135,7 +135,7 @@ function OtherRow({
         {handlers.edit === undefined ? null : (
           <button
             type="button"
-            className="btn btn-ghost btn-sm"
+            className="btn btn-secondary btn-sm"
             onClick={() => handlers.edit?.onEditInCode(row.range)}
           >
             Edit in code

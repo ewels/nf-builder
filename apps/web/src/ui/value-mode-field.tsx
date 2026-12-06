@@ -14,6 +14,13 @@ const MODE_LABEL: Record<ValueMode, string> = {
   expression: "Expr",
 };
 
+const MODE_PLACEHOLDER: Record<ValueMode, string> = {
+  file: "e.g. *.html",
+  files: "e.g. *.fq.gz",
+  string: "text",
+  expression: "e.g. task.cpus * 2",
+};
+
 export function ValueModeField({
   label,
   field,
@@ -24,7 +31,9 @@ export function ValueModeField({
   hint,
   control,
   onChange,
+  placeholder,
 }: {
+  readonly placeholder?: string;
   readonly label: string;
   /** The `data-field` of the text input: `section.row.part`. */
   readonly field: string;
@@ -74,6 +83,7 @@ export function ValueModeField({
           className={mode === "expression" ? "popup-mono" : undefined}
           spellCheck={false}
           value={value}
+          placeholder={placeholder ?? MODE_PLACEHOLDER[mode]}
           onChange={(event) => onChange({ mode, text: event.target.value })}
         />
       </span>

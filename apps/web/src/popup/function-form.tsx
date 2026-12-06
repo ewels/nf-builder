@@ -6,7 +6,7 @@ import type {
   FormChoices,
   FunctionForm,
 } from "@nf-builder/engine";
-import { type JSX, useId } from "react";
+import type { JSX } from "react";
 import { FormRow } from "../ui/form-row";
 import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
@@ -25,16 +25,11 @@ export function FunctionFormView({
   readonly disabled?: boolean;
 }): JSX.Element {
   const { root, text, area } = useFormFields(fields);
-  const typesId = useId();
+  const typesId = choices.types.map((t) => ({ value: t }));
   const set = (params: FunctionForm["params"]) =>
     onChange((d) => ({ ...d, params }));
   return (
     <div ref={root} className="configure-form">
-      <datalist id={typesId}>
-        {choices.types.map((t) => (
-          <option key={t} value={t} />
-        ))}
-      </datalist>
       <fieldset className="popup-form" disabled={disabled}>
         <section className="popup-section">
           <FormRow label="Name">
@@ -86,7 +81,7 @@ export function FunctionFormView({
                   `Type of parameter ${row.name || i + 1}`,
                   row.type,
                   (v) => set(replaceAt(draft.params, i, { ...row, type: v })),
-                  { list: typesId, mono: true },
+                  { suggestions: typesId, mono: true },
                 )}
               </>
             )
@@ -110,7 +105,7 @@ export function FunctionFormView({
                   "Return type",
                   draft.returnType,
                   (v) => onChange((d) => ({ ...d, returnType: v })),
-                  { list: typesId, mono: true, id: c.id },
+                  { suggestions: typesId, mono: true, id: c.id },
                 )
               )
             }

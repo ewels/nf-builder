@@ -289,11 +289,9 @@ describe("F-303 configure form", () => {
     };
     await typeInto("inputs.0.description", "Who to greet");
     expect(draftOf().inputs[0]).toMatchObject({ description: "Who to greet" });
-    await typeInto("outputs.0.description", "The file");
-    expect(draftOf().outputs[0]).toMatchObject({ description: "The file" });
-    // the record input is a code row: no field
+    // outputs are one line: name, value, type; no description row
     expect(
-      host.querySelector('[data-field="inputs.1.description"]'),
+      host.querySelector('[data-field="outputs.0.description"]'),
     ).toBeNull();
     expect(
       host
@@ -488,7 +486,7 @@ describe("F-303 draft problems", () => {
     const heads = [...host.querySelectorAll(".popup-section-head")];
     const adds = heads.map((h) => [
       h.querySelector("h3")?.textContent,
-      h.querySelector("button")?.textContent ?? null,
+      h.querySelector("button:last-of-type")?.textContent ?? null,
     ]);
     expect(adds).toEqual([
       ["Inputs", "Add input"],
@@ -532,12 +530,12 @@ describe("F-303 draft problems", () => {
     const remove = row.querySelector('button[aria-label="Remove name"]');
     expect(remove?.textContent).toBe("");
     expect(row.querySelector(".grip")).not.toBeNull();
-    // the description row sits under the name and type, with Nullable on it
+    // the description row sits under the name and type, with Optional on it
     const description = row.querySelector(".decl-description") as HTMLElement;
     expect(
       description.querySelector('[data-field="inputs.0.description"]'),
     ).not.toBeNull();
-    expect(description.textContent).toContain("Nullable");
+    expect(description.textContent).toContain("Optional");
     // a row the form keeps as code has no grip, no × and no fields
     const kept = inputs.querySelectorAll("li")[1] as HTMLElement;
     expect(kept.querySelector("button, input")).toBeNull();
@@ -585,7 +583,7 @@ describe("F-303 draft problems", () => {
     await render({ draft: moved, onChange });
     expect(document.activeElement).toBe(nameAt(1));
     expect(nameAt(1)?.value).toBe("name");
-    expect(host.querySelector('[aria-live="polite"]')?.textContent).toBe(
+    expect(host.querySelector('div[aria-live="polite"]')?.textContent).toBe(
       "Moved input name to position 2 of 2",
     );
     // a text area keeps Alt+Arrow for itself
@@ -734,9 +732,11 @@ describe("F-303 draft problems", () => {
         new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
       ),
     );
-    const options = [...host.querySelectorAll('[role="option"]')].map(
-      (o) => o.textContent,
-    );
+    const options = [
+      ...host.querySelectorAll(
+        `#${input.getAttribute("aria-controls")} [role="option"]`,
+      ),
+    ].map((o) => o.textContent);
     expect(options).toEqual(["process_high", "process_low", "process_"]);
   });
 });

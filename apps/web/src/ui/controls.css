@@ -5,11 +5,6 @@
 .listbox[popover] {
   margin: 0;
   inset: auto;
-  padding: 0;
-  border: 0;
-  color: inherit;
-  background: transparent;
-  overflow: visible;
 }
 
 .select-trigger {
@@ -440,4 +435,44 @@
 .notice-warning {
   background: var(--warning-subtle);
   color: var(--warning-text);
+}
+
+/* a text field with suggestions: the input fills the cell, a chevron at its right says there is a list */
+.suggest-field {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.suggest-field .combobox {
+  display: block;
+}
+
+.suggest-field input[role="combobox"] {
+  width: 100%;
+  box-sizing: border-box;
+  padding-right: 28px;
+}
+
+.suggest-field.is-mono input[role="combobox"] {
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+}
+
+.suggest-field > .select-chevron {
+  position: absolute;
+  top: 50%;
+  right: var(--space-2);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* a combobox's active row is only highlighted, not chosen */
+.combobox .option[aria-selected="true"] {
+  font-weight: inherit;
+}
+
+/* rows keep their height in a list that scrolls */
+.option {
+  flex: none;
 }

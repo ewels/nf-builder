@@ -1,4 +1,4 @@
-import type { JSX, KeyboardEvent } from "react";
+import { type JSX, type KeyboardEvent, useEffect } from "react";
 import {
   canvasStore,
   closesTab,
@@ -83,7 +83,7 @@ export function TabStripView({
                 onClick={() => onSelect(t.id)}
               >
                 <GlyphIcon name={t.kind === "workflow" ? "workflow" : "file"} />
-                {t.label}
+                <span className="workflow-tab-label">{t.label}</span>
                 {closable(t) ? (
                   // pointer-only: keyboard users close with Delete, so this stays out of the tab order and the a11y tree
                   <span
@@ -123,6 +123,14 @@ export function TabStrip(): JSX.Element {
   const summary = useWorkspace((s) => s.summary);
   const readOnly = useReadOnly();
   const workflows = summary?.workflows ?? [];
+  // the active tab stays in view when the strip scrolls
+  useEffect(() => {
+    if (activeTab === null) return;
+    document
+      .getElementById(workflowTabId(activeTab))
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [activeTab]);
+
   return (
     <TabStripView
       tabs={tabs}

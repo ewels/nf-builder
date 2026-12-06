@@ -123,13 +123,17 @@ describe("F-303 read process", () => {
     expect(form.stub).toBe('"""\ntouch out.bam\n"""');
   });
 
-  it("F-303 UX-41: record and tuple inputs, non-string topics and when: are kept as code rows or notes", async () => {
+  it("F-303 UX-41: a record input is a row of fields; non-string topics and when: are kept as code rows or notes", async () => {
     const { state, file, declaration } = await load();
     const form = processForm(file, declaration, state.catalogue);
     expect(form.inputs[2]).toEqual({
       origin: 2,
-      kind: "code",
-      text: "record(a: String, b: Path)",
+      kind: "record",
+      fields: [
+        { name: "a", type: "String", nullable: false },
+        { name: "b", type: "Path", nullable: false },
+      ],
+      description: "",
     });
     expect(form.topics).toEqual([
       {
@@ -317,13 +321,15 @@ ${output}
     return processForm(file, declaration, state.catalogue).outputs;
   };
 
-  it("F-710 step 3 UX-41: an unnamed record(...) or tuple(...) output is kept as written; named outputs and file(...) outputs are not", async () => {
+  it("F-710 step 3 UX-41: an unnamed record(...) output is edited field by field; tuple(...) is kept as written; named outputs and file(...) outputs are not", async () => {
     const [record] = await outputs(
       "    record(\n        id: id,\n        reports: files('*.html'),\n    )",
     );
-    const kept = keptOutput(record as OutputRow);
-    expect(kept?.startsWith("record(")).toBe(true);
-    expect(kept).toContain("\n");
+    expect(keptOutput(record as OutputRow)).toBeNull();
+    expect((record as OutputRow).fields).toEqual([
+      { name: "id", mode: "expression", value: "id" },
+      { name: "reports", mode: "files", value: "*.html" },
+    ]);
     const [tuple] = await outputs("    tuple('a', file('b.txt'))");
     expect(keptOutput(tuple as OutputRow)).toBe("tuple('a', file('b.txt'))");
     const [file] = await outputs("    file('x.txt')");

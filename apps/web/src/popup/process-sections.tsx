@@ -61,6 +61,8 @@ export function DirectivesSection({
       {picking ? (
         <DirectivePicker
           choices={choices}
+          anchor={addRef}
+          present={rows.flatMap((r) => (r.kind === "named" ? [r.name] : []))}
           onPick={(choice) => {
             focusNext.current = fieldName("directives", rows.length, "args");
             setPicking(false);
@@ -186,6 +188,7 @@ function LabelField({
         options={options}
         onPick={(o) => onChange(o.value)}
         emptyText={null}
+        clearOnEscape={false}
         countText={(n) => (n === 1 ? "1 label" : `${n} labels`)}
       />
       <span className="select-chevron" aria-hidden="true">

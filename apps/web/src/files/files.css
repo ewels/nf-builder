@@ -150,3 +150,9 @@
   outline: 1px dashed var(--accent);
   outline-offset: -2px;
 }
+
+/* a double-click opens the file; it must not select the row's text */
+.file-tree [role="treeitem"],
+.file-tree [role="treeitem"] * {
+  user-select: none;
+}

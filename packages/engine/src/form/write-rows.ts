@@ -87,9 +87,17 @@ const rowText = {
   inputs: (r: InputRow) =>
     r.kind === "named"
       ? `${r.name}: ${r.type}${r.nullable ? "?" : ""}`
-      : r.text,
+      : r.kind === "record"
+        ? `record(\n${r.fields.map((f) => `    ${f.name}: ${f.type}${f.nullable ? "?" : ""}`).join(",\n")}\n)`
+        : r.text,
   stage: (r: StageRow) => `${r.directive} ${r.args}`,
   outputs: (r: OutputRow) => {
+    if (r.fields) {
+      const record = `record(\n${r.fields.map((f) => `    ${f.name}: ${valueSource(f.mode, f.value)}`).join(",\n")}\n)`;
+      return r.name === ""
+        ? record
+        : `${r.name}${r.type === "" ? "" : `: ${r.type}`} = ${record}`;
+    }
     const value = valueSource(r.mode, r.value);
     // `files(...)` gives a set: a plain Path type follows the mode
     const type = retypeOutput(r.type, "file", r.mode);

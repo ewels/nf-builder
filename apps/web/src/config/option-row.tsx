@@ -223,7 +223,7 @@ export function OptionRowView({
             {edit === undefined ? null : (
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
+                className="btn btn-secondary btn-sm"
                 onClick={() => edit.onEditInCode(row.range)}
               >
                 Edit in code

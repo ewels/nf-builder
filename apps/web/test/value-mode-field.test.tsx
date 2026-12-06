@@ -122,9 +122,11 @@ describe("F-318 value mode field", () => {
     ).toBe(true);
   });
 
-  it("F-318 UX-51: no placeholder holds a value", async () => {
+  it("F-318: the placeholder is a hint for the mode, never the field's value", async () => {
     await render();
-    expect(host.querySelector("[placeholder]")).toBeNull();
+    const input = host.querySelector("input") as HTMLInputElement;
+    expect(input.placeholder).not.toBe("");
+    expect(input.value).not.toBe(input.placeholder);
   });
 
   it("F-711 step 4 UX-41: modes read String, File, Files, Expr for outputs and String, Expr for directives; the segmented control precedes the input", async () => {

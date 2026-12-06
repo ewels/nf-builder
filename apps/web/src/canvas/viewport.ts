@@ -53,12 +53,12 @@ export const FIT_OPTIONS: FitViewOptions = {
   padding: {
     top: `${OVERLAY_TOP_PX}px`,
     bottom: `${TOOLBAR_BOTTOM_PX}px`,
-    x: "10%",
+    x: "4%",
   },
 };
 
 /** The lowest zoom a fit uses (ADR 0103): a larger graph is cropped, and the user pans to the rest. */
-export const FIT_FLOOR = 0.85;
+export const FIT_FLOOR = 0.65;
 /** The gap at the left edge of a graph that is wider than the pane after the floor. */
 export const FIT_LEFT_PX = 24;
 
@@ -72,7 +72,7 @@ export function flooredViewport(
   pane: { width: number; height: number },
 ): Viewport | null {
   const bandHeight = pane.height - OVERLAY_TOP_PX - TOOLBAR_BOTTOM_PX;
-  const fitWidth = (pane.width * 0.8) / Math.max(bounds.width, 1);
+  const fitWidth = (pane.width * 0.92) / Math.max(bounds.width, 1);
   const fitHeight = bandHeight / Math.max(bounds.height, 1);
   if (Math.min(1, fitWidth, fitHeight) >= FIT_FLOOR) return null;
   const width = bounds.width * FIT_FLOOR;

@@ -83,6 +83,8 @@ export type {
   QuickFix,
   RecordFieldRow,
   RecordForm,
+  RecordInputField,
+  RecordOutputField,
   RefusalCode,
   RemoveConfigOption,
   RemoveConfigPlugin,

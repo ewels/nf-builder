@@ -698,3 +698,41 @@ html.is-resizing body * {
 .workflow-tab-close:hover {
   background: var(--surface-sunken);
 }
+
+/* many open tabs: the strip scrolls sideways and each tab shrinks to a readable minimum, never spilling into the panes */
+.tab-strip {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.workflow-tabs {
+  flex: 0 1 auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.workflow-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.workflow-tablist {
+  flex: none;
+}
+
+.workflow-tab {
+  flex: none;
+  max-width: 220px;
+  white-space: nowrap;
+}
+
+.tab-strip > .icon-button,
+.tab-strip > button {
+  flex: none;
+}
+
+.workflow-tab-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

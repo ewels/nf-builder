@@ -13,6 +13,7 @@ import type { JSX } from "react";
 import { FormRow } from "../ui/form-row";
 import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { DirectivesSection, ScriptSections } from "./process-sections";
+import { RecordInputEditor, RecordOutputEditor } from "./record-fields";
 import { RowList } from "./row-list";
 
 type Draft = TypedProcessForm;
@@ -42,9 +43,9 @@ export function ProcessForm({
   readonly disabled?: boolean;
 }): JSX.Element {
   const ff = useFormFields(fields);
-  const { root, id, text, valued, area } = ff;
-  const typesId = `${id}-types`;
-  const stageId = `${id}-stage`;
+  const { root, text, valued, area } = ff;
+  const typesId = choices.types.map((t) => ({ value: t }));
+  const stageId = choices.stage.map((s) => ({ value: s.name, hint: s.hint }));
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     onChange((d) => ({ ...d, [key]: value }));
@@ -66,18 +67,6 @@ export function ProcessForm({
     }));
   return (
     <div ref={root} className="configure-form">
-      <datalist id={typesId}>
-        {choices.types.map((t) => (
-          <option key={t} value={t} />
-        ))}
-      </datalist>
-      <datalist id={stageId}>
-        {choices.stage.map((s) => (
-          <option key={s.name} value={s.name}>
-            {s.hint}
-          </option>
-        ))}
-      </datalist>
       <fieldset className="popup-form" disabled={disabled}>
         {draft.kept.length > 0 ? (
           <p className="popup-note">Kept as written: {draft.kept.join(", ")}</p>
@@ -93,7 +82,7 @@ export function ProcessForm({
                 "Process name",
                 draft.name,
                 (v) => set("name", v),
-                { mono: true, id: c.id },
+                { mono: true, id: c.id, placeholder: "MY_PROCESS" },
               )
             }
           </FormRow>
@@ -107,6 +96,7 @@ export function ProcessForm({
                 false,
                 1,
                 c.id,
+                "What does this process do?",
               )
             }
           </FormRow>
@@ -117,8 +107,22 @@ export function ProcessForm({
           section="inputs"
           noun="input"
           rows={draft.inputs}
-          head={["Name", "Type"]}
+          head={
+            draft.inputs.some((r) => r.kind === "named")
+              ? ["Name", "Type"]
+              : undefined
+          }
           label={(row) => (row.kind === "named" ? row.name : "")}
+          extraAdd={{
+            label: "Add record",
+            onAdd: () =>
+              append("inputs", {
+                origin: null,
+                kind: "record",
+                fields: [{ name: "", type: "", nullable: false }],
+                description: "",
+              }),
+          }}
           code={(row) => (row.kind === "code" ? row.text : null)}
           onAdd={() =>
             append("inputs", {
@@ -133,7 +137,15 @@ export function ProcessForm({
           onRemove={(i) => set("inputs", withoutAt(draft.inputs, i))}
           onMove={(next) => set("inputs", next)}
           render={(row, i) =>
-            row.kind !== "named" ? null : (
+            row.kind === "record" ? (
+              <RecordInputEditor
+                fields={ff}
+                row={i}
+                value={row.fields}
+                types={typesId}
+                onChange={(fields) => setRow("inputs", i, { ...row, fields })}
+              />
+            ) : row.kind !== "named" ? null : (
               <>
                 {text(
                   "inputs",
@@ -142,7 +154,7 @@ export function ProcessForm({
                   "Input name",
                   row.name,
                   (v) => setRow("inputs", i, { ...row, name: v }),
-                  { mono: true },
+                  { mono: true, placeholder: "e.g. reads" },
                 )}
                 {text(
                   "inputs",
@@ -151,7 +163,11 @@ export function ProcessForm({
                   "Input type",
                   row.type,
                   (v) => setRow("inputs", i, { ...row, type: v }),
-                  { list: typesId, mono: true },
+                  {
+                    suggestions: typesId,
+                    mono: true,
+                    placeholder: "Type",
+                  },
                 )}
               </>
             )
@@ -166,6 +182,7 @@ export function ProcessForm({
                   "Input description",
                   row.description,
                   (v) => setRow("inputs", i, { ...row, description: v }),
+                  { placeholder: "Description (optional)" },
                 )}
                 <label className="popup-check">
                   <input
@@ -178,7 +195,7 @@ export function ProcessForm({
                       })
                     }
                   />
-                  Nullable
+                  Optional
                 </label>
               </>
             )
@@ -209,7 +226,7 @@ export function ProcessForm({
                 "Stage directive",
                 row.directive,
                 (v) => setRow("stage", i, { ...row, directive: v }),
-                { list: stageId, mono: true },
+                { suggestions: stageId, mono: true, placeholder: "stageAs" },
               )}
               {text(
                 "stage",
@@ -218,7 +235,7 @@ export function ProcessForm({
                 "Stage arguments",
                 row.args,
                 (v) => setRow("stage", i, { ...row, args: v }),
-                { mono: true },
+                { mono: true, placeholder: "arguments" },
               )}
             </>
           )}
@@ -228,9 +245,27 @@ export function ProcessForm({
           section="outputs"
           noun="output"
           layout="output"
+          head={
+            draft.outputs.some((r) => !r.fields && keptOutput(r) === null)
+              ? ["Name", "Value", "Type"]
+              : undefined
+          }
           rows={draft.outputs}
           label={(row) => row.name}
           code={keptOutput}
+          extraAdd={{
+            label: "Add record",
+            onAdd: () =>
+              append("outputs", {
+                origin: null,
+                name: "",
+                type: "",
+                mode: "expression",
+                value: "",
+                description: "",
+                fields: [{ name: "", mode: "file", value: "" }],
+              }),
+          }}
           onAdd={() =>
             append("outputs", {
               origin: null,
@@ -243,55 +278,61 @@ export function ProcessForm({
           }
           onRemove={(i) => set("outputs", withoutAt(draft.outputs, i))}
           onMove={(next) => set("outputs", next)}
-          render={(row, i) => (
-            <>
-              {text(
-                "outputs",
-                i,
-                "name",
-                "Output name",
-                row.name,
-                (v) => setRow("outputs", i, { ...row, name: v }),
-                { mono: true },
-              )}
-              {valued(
-                "outputs",
-                i,
-                "value",
-                "Output value",
-                { mode: row.mode, text: row.value },
-                OUTPUT_MODES,
-                (next) =>
-                  setRow("outputs", i, {
-                    ...row,
-                    mode: next.mode,
-                    value: next.text,
-                    type: retypeOutput(row.type, row.mode, next.mode),
-                  }),
-              )}
-            </>
-          )}
-          description={(row, i) => (
-            <>
-              {text(
-                "outputs",
-                i,
-                "type",
-                "Output type",
-                row.type,
-                (v) => setRow("outputs", i, { ...row, type: v }),
-                { list: typesId, mono: true },
-              )}
-              {text(
-                "outputs",
-                i,
-                "description",
-                "Output description",
-                row.description,
-                (v) => setRow("outputs", i, { ...row, description: v }),
-              )}
-            </>
-          )}
+          render={(row, i) =>
+            row.fields ? (
+              <RecordOutputEditor
+                fields={ff}
+                row={i}
+                value={row.fields}
+                name={text(
+                  "outputs",
+                  i,
+                  "name",
+                  "Output name",
+                  row.name,
+                  (v) => setRow("outputs", i, { ...row, name: v }),
+                  { mono: true, placeholder: "name (optional)" },
+                )}
+                onChange={(fields) => setRow("outputs", i, { ...row, fields })}
+              />
+            ) : (
+              <>
+                {text(
+                  "outputs",
+                  i,
+                  "name",
+                  "Output name",
+                  row.name,
+                  (v) => setRow("outputs", i, { ...row, name: v }),
+                  { mono: true, placeholder: "name" },
+                )}
+                {valued(
+                  "outputs",
+                  i,
+                  "value",
+                  "Output value",
+                  { mode: row.mode, text: row.value },
+                  OUTPUT_MODES,
+                  (next) =>
+                    setRow("outputs", i, {
+                      ...row,
+                      mode: next.mode,
+                      value: next.text,
+                      type: retypeOutput(row.type, row.mode, next.mode),
+                    }),
+                )}
+                {text(
+                  "outputs",
+                  i,
+                  "type",
+                  "Output type",
+                  row.type,
+                  (v) => setRow("outputs", i, { ...row, type: v }),
+                  { suggestions: typesId, mono: true, placeholder: "Type" },
+                )}
+              </>
+            )
+          }
         />
         <RowList
           legend="Topics"
@@ -321,7 +362,7 @@ export function ProcessForm({
                   "Topic name",
                   row.topic,
                   (v) => setRow("topics", i, { ...row, topic: v }),
-                  { mono: true },
+                  { mono: true, placeholder: "e.g. versions" },
                 )}
                 {valued(
                   "topics",

@@ -6,7 +6,7 @@ import type {
   FormChoices,
   OutputsForm,
 } from "@nf-builder/engine";
-import { type JSX, useId } from "react";
+import type { JSX } from "react";
 import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
@@ -24,18 +24,13 @@ export function OutputsFormView({
   readonly disabled?: boolean;
 }): JSX.Element {
   const { root, text } = useFormFields(fields);
-  const typesId = useId();
+  const typesId = [...choices.types, "Channel<Path>", "Channel<String>"].map(
+    (t) => ({ value: t }),
+  );
   const set = (outputs: OutputsForm["outputs"]) =>
     onChange((d) => ({ ...d, outputs }));
   return (
     <div ref={root} className="configure-form">
-      <datalist id={typesId}>
-        {choices.types.map((t) => (
-          <option key={t} value={t} />
-        ))}
-        <option value="Channel<Path>" />
-        <option value="Channel<String>" />
-      </datalist>
       <fieldset className="popup-form" disabled={disabled}>
         <RowList
           legend="Outputs"
@@ -63,7 +58,7 @@ export function OutputsFormView({
                 `Type of output ${row.name || i + 1}`,
                 row.type,
                 (v) => set(replaceAt(draft.outputs, i, { ...row, type: v })),
-                { list: typesId, mono: true },
+                { suggestions: typesId, mono: true },
               )}
             </>
           )}

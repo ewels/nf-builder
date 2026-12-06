@@ -178,7 +178,11 @@ export function portDropPlan(
       ...builtinNames(state.catalogue),
       ...namesIn(declaration),
       ...form.inputs.flatMap((r) =>
-        r.kind === "named" ? [r.name] : wordsOf(r.text),
+        r.kind === "named"
+          ? [r.name]
+          : r.kind === "record"
+            ? r.fields.map((f) => f.name)
+            : wordsOf(r.text),
       ),
       ...form.outputs.map((r) => r.name),
       ...form.stage.map((r) => r.directive),

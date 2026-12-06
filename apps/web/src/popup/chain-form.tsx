@@ -2,7 +2,7 @@
 // (it is connected on the canvas), and a row per operator step with its arguments and its closure in a small Monaco
 // field. A step the form can't model is shown as written. Presentational (AR-31).
 import type { ChainForm, FieldProblem, FormChoices } from "@nf-builder/engine";
-import { type JSX, useId } from "react";
+import type { JSX } from "react";
 import { FormRow } from "../ui/form-row";
 import { ClosureField } from "./closure-field";
 import { fieldName, replaceAt, useFormFields, withoutAt } from "./form-fields";
@@ -22,16 +22,11 @@ export function ChainFormView({
   readonly disabled?: boolean;
 }): JSX.Element {
   const { root, id, problems, text } = useFormFields(fields);
-  const operatorsId = useId();
+  const operatorsId = (choices.operators ?? []).map((o) => ({ value: o }));
   const set = (steps: ChainForm["steps"]) => onChange((d) => ({ ...d, steps }));
   const sectionProblem = problems.get("steps");
   return (
     <div ref={root} className="configure-form">
-      <datalist id={operatorsId}>
-        {(choices.operators ?? []).map((o) => (
-          <option key={o} value={o} />
-        ))}
-      </datalist>
       <fieldset className="popup-form" disabled={disabled}>
         <section className="popup-section">
           <FormRow label="Receiver">
@@ -82,7 +77,11 @@ export function ChainFormView({
                   row.operator,
                   (v) =>
                     set(replaceAt(draft.steps, i, { ...row, operator: v })),
-                  { list: operatorsId, mono: true },
+                  {
+                    suggestions: operatorsId,
+                    mono: true,
+                    placeholder: "e.g. map",
+                  },
                 )}
                 {text(
                   "steps",
@@ -91,7 +90,7 @@ export function ChainFormView({
                   `Arguments of ${row.operator || `step ${i + 1}`}`,
                   row.args,
                   (v) => set(replaceAt(draft.steps, i, { ...row, args: v })),
-                  { mono: true },
+                  { mono: true, placeholder: "arguments (optional)" },
                 )}
               </>
             )
@@ -102,7 +101,7 @@ export function ChainFormView({
                 {row.closure === null ? (
                   <button
                     type="button"
-                    className="btn btn-ghost popup-add"
+                    className="btn btn-ghost btn-sm popup-add"
                     onClick={() =>
                       set(replaceAt(draft.steps, i, { ...row, closure: "" }))
                     }
@@ -121,7 +120,7 @@ export function ChainFormView({
                       }
                     />
                     <button
-                      className="btn btn-ghost btn-sm"
+                      className="btn btn-secondary btn-sm"
                       type="button"
                       onClick={() =>
                         set(

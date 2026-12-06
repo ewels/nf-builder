@@ -46,12 +46,20 @@ interface RowListProps<T> {
   /** The column headers, one per cell; not shown while every row is kept as code. */
   readonly head?: readonly string[];
   /** The widths of the cells: two equal columns, a key in a 132 px column, a name in a 140 px column, a qualifier line, or one. */
-  readonly layout?: "pair" | "keyed" | "output" | "qualified" | "single";
+  readonly layout?:
+    | "pair"
+    | "keyed"
+    | "output"
+    | "qualified"
+    | "single"
+    | "triple";
   readonly onRemove: (index: number) => void;
   /** Delivers the rows in their new order, once per move; left out where the order doesn't matter. */
   readonly onMove?: (rows: T[]) => void;
   /** Appends a new row; left out where rows can't be added in the form (the output block, F-305). */
   readonly onAdd?: () => void;
+  /** A second Add button (Add record). */
+  readonly extraAdd?: { readonly label: string; readonly onAdd: () => void };
   /** The section's `data-field`, so a refusal about the section as a whole (a removed take still read) can mark and focus it (F-316). */
   readonly field?: string;
   /** The message of such a refusal. */
@@ -80,6 +88,7 @@ export function RowList<T>({
   onRemove,
   onMove,
   onAdd,
+  extraAdd,
   field,
   problem,
 }: RowListProps<T>): JSX.Element {
@@ -162,6 +171,7 @@ export function RowList<T>({
         title={legend}
         addLabel={`Add ${noun}`}
         onAdd={onAdd}
+        extra={extraAdd}
       />
       {problem}
       {head && !allKept ? (

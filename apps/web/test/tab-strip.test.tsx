@@ -66,7 +66,7 @@ describe("F-703 read-only tab strip", () => {
     expect(editable).not.toContain("view-mode");
     const narrow = html(true);
     expect(narrow).toContain('role="tab"');
-    expect(narrow).toContain(">main.nf</button>");
+    expect(narrow).toContain(">main.nf</span></button>");
     expect(narrow).not.toContain("Open file");
     expect(narrow).not.toContain("radio");
   });
@@ -175,9 +175,11 @@ describe("F-307 workflow tab strip", () => {
       ]),
     );
     const tabs = html.split('role="tab"').slice(1);
-    expect(tabs[0]).toMatch(/<svg[^>]*>.*?M3 4h5v3H3z.*?<\/svg>main\.nf/);
+    expect(tabs[0]).toMatch(
+      /<svg[^>]*>.*?M3 4h5v3H3z.*?<\/svg><span class="workflow-tab-label">main\.nf/,
+    );
     expect(tabs[1]).toMatch(
-      /<svg[^>]*>.*?M4 2h5l3 3v9H4z.*?<\/svg>nextflow\.config/,
+      /<svg[^>]*>.*?M4 2h5l3 3v9H4z.*?<\/svg><span class="workflow-tab-label">nextflow\.config/,
     );
   });
 });

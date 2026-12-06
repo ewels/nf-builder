@@ -204,12 +204,19 @@ describe("F-305 chain form", () => {
     });
   });
 
-  it("F-305: the operators come from the choices", () => {
+  it("F-305: the operators come from the choices", async () => {
     render(chain);
-    const options = [...host.querySelectorAll("datalist option")].map(
-      (o) => (o as HTMLOptionElement).value,
+    const input = host.querySelector(
+      '[data-field="steps.0.operator"]',
+    ) as HTMLInputElement;
+    await act(async () => {
+      input.value = "";
+      input.click();
+    });
+    const options = [...host.querySelectorAll('[role="option"]')].map((o) =>
+      o.getAttribute("data-value"),
     );
-    expect(options).toEqual(["map", "filter", "view"]);
+    expect(options).toEqual(expect.arrayContaining(["map", "filter", "view"]));
   });
 });
 

@@ -59,6 +59,38 @@ function checkForm(
     if (text) out.push(problem("outputs", i, "description", text));
   });
   form.inputs.forEach((row, i) => {
+    if (row.kind === "record") {
+      if (!changes.rows.inputs[i]) return;
+      if (row.fields.length === 0)
+        out.push(problem("inputs", i, "fields", "Add a field to the record."));
+      const own = new Set<string>();
+      row.fields.forEach((f, j) => {
+        if (!isIdentifier(f.name))
+          out.push(
+            problem("inputs", i, `fields.${j}.name`, invalidName(f.name)),
+          );
+        else if (own.has(f.name))
+          out.push(
+            problem(
+              "inputs",
+              i,
+              `fields.${j}.name`,
+              `Another field is already called ${f.name}.`,
+            ),
+          );
+        own.add(f.name);
+        if (f.type.trim() === "")
+          out.push(
+            problem(
+              "inputs",
+              i,
+              `fields.${j}.type`,
+              "Enter a type, for example Path",
+            ),
+          );
+      });
+      return;
+    }
     if (row.kind !== "named" || !changes.rows.inputs[i]) {
       if (row.kind === "named") seen.add(row.name);
       return;
@@ -84,6 +116,26 @@ function checkForm(
       out.push(problem("outputs", i, "name", "Name this output."));
     else if (row.name !== "" && !isIdentifier(row.name))
       out.push(problem("outputs", i, "name", invalidName(row.name)));
+    if (row.fields) {
+      if (row.fields.length === 0)
+        out.push(problem("outputs", i, "fields", "Add a field to the record."));
+      row.fields.forEach((f, j) => {
+        if (!isIdentifier(f.name))
+          out.push(
+            problem("outputs", i, `fields.${j}.name`, invalidName(f.name)),
+          );
+        if (f.value.trim() === "")
+          out.push(
+            problem(
+              "outputs",
+              i,
+              `fields.${j}.value`,
+              `Enter a value for ${f.name || "the field"}.`,
+            ),
+          );
+      });
+      return;
+    }
     if (row.value.trim() === "")
       out.push(
         problem(

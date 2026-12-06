@@ -68,7 +68,28 @@ export interface CodeRow {
   readonly text: string;
 }
 
+/** One field of a record input, `name: Type` (`Type?` when nullable). */
+export interface RecordInputField {
+  readonly name: string;
+  readonly type: string;
+  readonly nullable: boolean;
+}
+
+/** One field of a record output, `name: value`. */
+export interface RecordOutputField {
+  readonly name: string;
+  readonly mode: ValueMode;
+  readonly value: string;
+}
+
 export type InputRow =
+  | {
+      readonly origin: number | null;
+      /** A destructured record, `record(id: String, reads: Path)`. */
+      readonly kind: "record";
+      readonly fields: readonly RecordInputField[];
+      readonly description: string;
+    }
   | {
       readonly origin: number | null;
       readonly kind: "named";
@@ -103,6 +124,8 @@ export interface OutputRow {
   readonly value: string;
   /** The doc comment's `@return` text for this output (UX-46, LA-50); empty for none. */
   readonly description: string;
+  /** Set when the value is `record(name: value, ...)`, which the form edits field by field; `mode` and `value` are then unused. */
+  readonly fields?: readonly RecordOutputField[];
 }
 
 export type TopicRow =

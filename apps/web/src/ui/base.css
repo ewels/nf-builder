@@ -132,3 +132,15 @@ kbd {
   border: 1px solid var(--border);
   border-radius: var(--radius-2);
 }
+
+/* code never shows ligatures: `>=` must read as written, not as a ≥ sign */
+code,
+pre,
+kbd,
+samp,
+input,
+textarea,
+.mono,
+[class*="mono"] {
+  font-variant-ligatures: none;
+}

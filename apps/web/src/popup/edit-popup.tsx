@@ -92,6 +92,16 @@ function PopupDialog(): JSX.Element | null {
   const edited = state.code.touched || formChanged(state.original, state.draft);
   const heading = formHeading(state.at, state.original.kind);
   const title = formTitle(state.at, state.original.kind);
+  // a statement has no name of its own: the chain's operators or the factory read better than its kind
+  const o = state.original;
+  const shownName =
+    o.kind === "chain"
+      ? o.steps
+          .flatMap((s) => (s.kind === "step" && s.operator ? [s.operator] : []))
+          .join(" → ") || heading.name
+      : o.kind === "factory"
+        ? `${o.namespace}.${o.factory}`
+        : heading.name;
   const isProcess =
     state.original.kind === "typedProcess" ||
     state.original.kind === "legacyProcess";
@@ -136,7 +146,7 @@ function PopupDialog(): JSX.Element | null {
               <span className="visually-hidden">
                 {title.slice(0, title.length - heading.name.length)}
               </span>
-              {heading.name}
+              {shownName}
             </h2>
             <div className="hint">
               {heading.path} · {heading.kindWord}

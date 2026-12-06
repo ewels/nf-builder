@@ -15,6 +15,7 @@ import {
   useRef,
 } from "react";
 import type { FormRowControl } from "../ui/form-row";
+import { SuggestField, type Suggestion } from "../ui/suggest-field";
 import { ValueModeField } from "../ui/value-mode-field";
 
 /** The `data-field` of a field: `inputs.0.name`, `description`. */
@@ -64,7 +65,8 @@ export interface FormFields {
     update: (value: string) => void,
     /** The field has no visible label: a column header or a form row names it, and `label` names it for assistive technology. */
     extra?: {
-      list?: string;
+      /** Values to suggest in a list under the field. */
+      suggestions?: readonly Suggestion[];
       mono?: boolean;
       id?: string;
       placeholder?: string;
@@ -81,6 +83,7 @@ export interface FormFields {
     update: (next: { mode: ValueMode; text: string }) => void,
     /** Inside a `FormRow`: the row gives the field its id and shows the message. */
     control?: FormRowControl,
+    placeholder?: string,
   ): JSX.Element;
   area(
     section: string,
@@ -90,6 +93,7 @@ export interface FormFields {
     mono: boolean,
     rows: number,
     id?: string,
+    placeholder?: string,
   ): JSX.Element;
 }
 
@@ -140,6 +144,24 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
     field,
     text(section, row, part, label, value, update, extra = {}) {
       const f = field(section, row, part, label);
+      if (extra.suggestions)
+        return (
+          <span className="popup-field">
+            <SuggestField
+              id={extra.id}
+              field={f.props["data-field"]}
+              label={label}
+              value={value}
+              suggestions={extra.suggestions}
+              onChange={update}
+              placeholder={extra.placeholder}
+              mono={extra.mono}
+              invalid={f.props["aria-invalid"] === true}
+              describedBy={f.props["aria-describedby"]}
+            />
+            {f.message}
+          </span>
+        );
       return (
         <span className="popup-field">
           <input
@@ -147,7 +169,6 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
             id={extra.id}
             type="text"
             value={value}
-            list={extra.list}
             placeholder={extra.placeholder}
             className={extra.mono ? "popup-mono" : undefined}
             spellCheck={false}
@@ -157,7 +178,17 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
         </span>
       );
     },
-    valued(section, row, part, label, value, modes, update, control) {
+    valued(
+      section,
+      row,
+      part,
+      label,
+      value,
+      modes,
+      update,
+      control,
+      placeholder,
+    ) {
       const name = fieldName(section, row, part);
       return (
         <ValueModeField
@@ -168,12 +199,13 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
           modes={modes}
           problem={problems.get(name)}
           control={control}
+          placeholder={placeholder}
           hint={value.mode === "expression" ? null : stringHint(value.text)}
           onChange={update}
         />
       );
     },
-    area(section, label, value, update, mono, rows, id) {
+    area(section, label, value, update, mono, rows, id, placeholder) {
       const f = field(section, null, null, label);
       return (
         <>
@@ -182,6 +214,7 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
             id={id}
             rows={rows}
             value={value}
+            placeholder={placeholder}
             className={mono ? "popup-mono" : undefined}
             spellCheck={mono ? false : undefined}
             onChange={(event) => update(event.target.value)}

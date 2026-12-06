@@ -94,6 +94,8 @@ export type {
   QualifiedItem,
   RecordFieldRow,
   RecordForm,
+  RecordInputField,
+  RecordOutputField,
   StageChoice,
   StageRow,
   TakeRow,

@@ -5,7 +5,7 @@ import type {
   FieldProblem,
   FormChoices,
 } from "@nf-builder/engine";
-import { type JSX, useId } from "react";
+import type { JSX } from "react";
 import { FormRow } from "../ui/form-row";
 import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
@@ -24,15 +24,10 @@ export function FactoryFormView({
   readonly disabled?: boolean;
 }): JSX.Element {
   const { root, text, valued } = useFormFields(fields);
-  const factoriesId = useId();
+  const factoriesId = (choices.factories ?? []).map((f) => ({ value: f }));
   const set = (args: FactoryForm["args"]) => onChange((d) => ({ ...d, args }));
   return (
     <div ref={root} className="configure-form">
-      <datalist id={factoriesId}>
-        {(choices.factories ?? []).map((f) => (
-          <option key={f} value={f} />
-        ))}
-      </datalist>
       <fieldset className="popup-form" disabled={disabled}>
         <section className="popup-section">
           <FormRow
@@ -49,7 +44,7 @@ export function FactoryFormView({
                 "Channel factory",
                 draft.factory,
                 (v) => onChange((d) => ({ ...d, factory: v })),
-                { list: factoriesId, mono: true, id: c.id },
+                { suggestions: factoriesId, mono: true, id: c.id },
               )
             }
           </FormRow>
@@ -59,6 +54,7 @@ export function FactoryFormView({
           section="arguments"
           noun="argument"
           layout="keyed"
+          head={["Name", "Value"]}
           rows={draft.args}
           label={(row) => row.name}
           onAdd={() =>
@@ -78,7 +74,7 @@ export function FactoryFormView({
                 `Name of argument ${i + 1} (empty for a positional one)`,
                 row.name,
                 (v) => set(replaceAt(draft.args, i, { ...row, name: v })),
-                { mono: true },
+                { mono: true, placeholder: "name" },
               )}
               {valued(
                 "arguments",

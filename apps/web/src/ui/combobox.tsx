@@ -47,6 +47,12 @@ export type ComboboxProps<V extends string = string> = SelectName & {
   readonly autoFocus?: boolean;
   /** The `data-field` of the input, for a form that marks and focuses fields by name. */
   readonly field?: string;
+  /** Open the list when the input is clicked (a field with suggestions); typing and Alt+Down open it too. */
+  readonly openOnFocus?: boolean;
+  readonly describedBy?: string;
+  readonly invalid?: boolean;
+  /** Escape clears the text (a search box); a value field leaves it and lets Escape close the dialog. Default true. */
+  readonly clearOnEscape?: boolean;
 };
 
 const defaultCount = (n: number): string =>
@@ -95,6 +101,10 @@ export function Combobox<V extends string>(
     disabled,
     autoFocus,
     field,
+    openOnFocus = false,
+    describedBy,
+    invalid,
+    clearOnEscape = true,
   } = props;
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -147,7 +157,7 @@ export function Combobox<V extends string>(
         if (open && !alwaysOpen) {
           take();
           setOpen(false);
-        } else if (inputValue !== "") {
+        } else if (clearOnEscape && inputValue !== "") {
           take();
           onInputChange("");
         }
@@ -175,6 +185,8 @@ export function Combobox<V extends string>(
         }
         aria-label={props["aria-label"]}
         aria-labelledby={props["aria-labelledby"]}
+        aria-describedby={describedBy}
+        aria-invalid={invalid ? true : undefined}
         placeholder={placeholder}
         disabled={disabled}
         // biome-ignore lint/a11y/noAutofocus: the caller asks for it when a button has just opened the list
@@ -186,6 +198,17 @@ export function Combobox<V extends string>(
           onInputChange(event.target.value);
         }}
         onKeyDown={onKeyDown}
+        onClick={
+          openOnFocus
+            ? () => {
+                if (!open) {
+                  const at = options.findIndex((o) => o.value === inputValue);
+                  setActive(at < 0 ? 0 : at);
+                }
+                setOpen(true);
+              }
+            : undefined
+        }
         onBlur={(event) => {
           if (!listRef.current?.contains(event.relatedTarget as Node))
             setOpen(false);

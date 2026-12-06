@@ -14,6 +14,7 @@ import type {
   OutputRow,
   ParsedDoc,
   ProcessInput,
+  RecordOutputField,
   ScriptCatalogue,
   ScriptSourceFile,
   Section,
@@ -83,6 +84,17 @@ const inputRow = (
   origin: number,
   doc: ParsedDoc,
 ): InputRow => {
+  if (item.kind === "RecordInput")
+    return {
+      origin,
+      kind: "record",
+      fields: item.fields.map((f) => ({
+        name: f.name.name,
+        type: f.type ? noQuestion(slice(file, f.type)) : "",
+        nullable: f.type?.nullable ?? false,
+      })),
+      description: "",
+    };
   if (item.kind !== "TypedName")
     return { origin, kind: "code", text: slice(file, item) };
   const typed = item as TypedName;
@@ -95,6 +107,31 @@ const inputRow = (
     description: doc.params.find((e) => e.name === typed.name.name)?.text ?? "",
   };
 };
+
+/** The fields of `record(a: x, b: y)` written as a plain call of named arguments; null for anything else. */
+export function recordFields(
+  expr: Expression,
+  file: ScriptSourceFile,
+): RecordOutputField[] | null {
+  if (
+    expr.kind !== "MethodCall" ||
+    expr.receiver !== null ||
+    expr.method.kind !== "Identifier" ||
+    expr.method.name !== "record" ||
+    !expr.parens ||
+    expr.closures.length > 0 ||
+    expr.args.length === 0
+  )
+    return null;
+  const fields: RecordOutputField[] = [];
+  for (const arg of expr.args) {
+    if (arg.kind !== "NamedArgument" || arg.name.kind !== "Identifier")
+      return null;
+    const read = readValueMode(arg.value, file, true);
+    fields.push({ name: arg.name.name, mode: read.mode, value: read.text });
+  }
+  return fields;
+}
 
 /** The component names of a record or tuple input: their `@param` tags are kept as written. */
 const componentNames = (item: ProcessInput): string[] =>
@@ -222,6 +259,7 @@ export function processForm(
         const read = item.value
           ? readValueMode(item.value, file, true)
           : { mode: "expression" as const, text: "" };
+        const fields = item.value ? recordFields(item.value, file) : null;
         return {
           origin,
           name: item.name.name,
@@ -229,9 +267,11 @@ export function processForm(
           mode: read.mode,
           value: read.text,
           description: returnFor(doc, item.name.name, outputNames),
+          ...(fields ? { fields } : {}),
         };
       }
       const read = readValueMode(item.expression, file, true);
+      const fields = recordFields(item.expression, file);
       return {
         origin,
         name: "",
@@ -239,6 +279,7 @@ export function processForm(
         mode: read.mode,
         value: read.text,
         description: returnFor(doc, "", outputNames),
+        ...(fields ? { fields } : {}),
       };
     },
   );

@@ -97,7 +97,7 @@ describe("F-709 fit options", () => {
     const px = (v: unknown): number => Number.parseFloat(String(v));
     expect(FIT_OPTIONS.maxZoom).toBe(1);
     const padding = FIT_OPTIONS.padding as { top: string; bottom: string };
-    expect((FIT_OPTIONS.padding as { x: string }).x).toBe("10%");
+    expect((FIT_OPTIONS.padding as { x: string }).x).toBe("4%");
     expect(px(padding.top)).toBeGreaterThanOrEqual(OVERLAY_TOP_PX);
     expect(px(padding.bottom)).toBeGreaterThanOrEqual(TOOLBAR_BOTTOM_PX);
 
@@ -160,7 +160,7 @@ describe("F-709 fit options", () => {
 });
 
 describe("F-713 fit floor", () => {
-  it("F-713 ADR-0103: flooredViewport returns null at ≥0.85; left-anchors 1328×136 in 888×700 at 0.85; centres a narrow graph; top-anchors a tall one", async () => {
+  it("F-713 ADR-0103: flooredViewport returns null at ≥ the floor; left-anchors 1328×136 in 888×700 at the floor; centres a narrow graph; top-anchors a tall one", async () => {
     const {
       flooredViewport,
       FIT_FLOOR,
@@ -168,10 +168,10 @@ describe("F-713 fit floor", () => {
       OVERLAY_TOP_PX,
       TOOLBAR_BOTTOM_PX,
     } = await import("../src/canvas/viewport");
-    expect(FIT_FLOOR).toBe(0.85);
+    expect(FIT_FLOOR).toBe(0.65);
     const pane = { width: 888, height: 700 };
     const band = pane.height - OVERLAY_TOP_PX - TOOLBAR_BOTTOM_PX;
-    // fits at 1 and at 0.85 or more: React Flow's own fit is right
+    // fits at 1 and at the floor or more: React Flow's own fit is right
     expect(
       flooredViewport({ x: 0, y: 0, width: 400, height: 200 }, pane),
     ).toBeNull();
@@ -183,18 +183,18 @@ describe("F-713 fit floor", () => {
       { x: 10, y: 20, width: 1328, height: 136 },
       pane,
     );
-    expect(wide?.zoom).toBe(0.85);
-    expect(wide?.x).toBeCloseTo(FIT_LEFT_PX - 10 * 0.85);
+    expect(wide?.zoom).toBe(FIT_FLOOR);
+    expect(wide?.x).toBeCloseTo(FIT_LEFT_PX - 10 * FIT_FLOOR);
     expect(wide?.y).toBeCloseTo(
-      OVERLAY_TOP_PX + (band - 136 * 0.85) / 2 - 20 * 0.85,
+      OVERLAY_TOP_PX + (band - 136 * FIT_FLOOR) / 2 - 20 * FIT_FLOOR,
     );
     // narrow but tall enough to need the floor: centred across
     const narrow = flooredViewport(
-      { x: 0, y: 0, width: 200, height: 760 },
+      { x: 0, y: 0, width: 200, height: 1000 },
       pane,
     );
-    expect(narrow?.zoom).toBe(0.85);
-    expect(narrow?.x).toBeCloseTo((888 - 200 * 0.85) / 2);
+    expect(narrow?.zoom).toBe(FIT_FLOOR);
+    expect(narrow?.x).toBeCloseTo((888 - 200 * FIT_FLOOR) / 2);
     // taller than the band after the floor: top-anchored under the overlay
     expect(narrow?.y).toBeCloseTo(OVERLAY_TOP_PX);
   });

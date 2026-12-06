@@ -2,7 +2,7 @@
 // A field renamed here doesn't change the code that reads it; lint reports the reads of values typed as the record.
 // Presentational: it edits the draft through `onChange` and knows nothing of the engine (AR-31).
 import type { FieldProblem, FormChoices, RecordForm } from "@nf-builder/engine";
-import { type JSX, useId } from "react";
+import type { JSX } from "react";
 import { FormRow } from "../ui/form-row";
 import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
@@ -21,16 +21,11 @@ export function RecordFormView({
   readonly disabled?: boolean;
 }): JSX.Element {
   const { root, text } = useFormFields(fields);
-  const typesId = useId();
+  const typesId = choices.types.map((t) => ({ value: t }));
   const set = (next: RecordForm["fields"]) =>
     onChange((d) => ({ ...d, fields: next }));
   return (
     <div ref={root} className="configure-form">
-      <datalist id={typesId}>
-        {choices.types.map((t) => (
-          <option key={t} value={t} />
-        ))}
-      </datalist>
       <fieldset className="popup-form" disabled={disabled}>
         <section className="popup-section">
           <FormRow label="Name">
@@ -77,7 +72,7 @@ export function RecordFormView({
                 `Type of field ${row.name || i + 1}`,
                 row.type,
                 (v) => set(replaceAt(draft.fields, i, { ...row, type: v })),
-                { list: typesId, mono: true },
+                { suggestions: typesId, mono: true },
               )}
             </>
           )}

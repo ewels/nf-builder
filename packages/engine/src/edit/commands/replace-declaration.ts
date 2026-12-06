@@ -103,7 +103,11 @@ function inputOrigins(
     const at = before.inputs.findIndex((b) =>
       row.kind === "named"
         ? b.kind === "named" && b.name === row.name
-        : b.kind === "code" && b.text === row.text,
+        : row.kind === "record"
+          ? b.kind === "record" &&
+            b.fields.map((f) => f.name).join() ===
+              row.fields.map((f) => f.name).join()
+          : b.kind === "code" && b.text === row.text,
     );
     return at < 0 ? null : at;
   });
