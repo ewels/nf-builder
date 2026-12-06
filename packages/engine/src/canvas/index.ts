@@ -1,4 +1,5 @@
 export { CANVAS_METRICS, portY } from "./metrics";
+export { nodeSourceRanges } from "./node-ranges";
 export type {
   CanvasAppearance,
   CanvasEdgeView,

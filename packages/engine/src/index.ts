@@ -139,7 +139,12 @@ export type {
   CanvasViewOptions,
   EdgeDataflow,
 } from "./canvas";
-export { CANVAS_METRICS, canvasView, portY } from "./canvas";
+export {
+  CANVAS_METRICS,
+  canvasView,
+  nodeSourceRanges,
+  portY,
+} from "./canvas";
 export { isEmptyWorkflow } from "./canvas/empty";
 export { edgeMismatches } from "./canvas/mismatch";
 export { copyReason } from "./clipboard/fragment";
@@ -308,9 +313,12 @@ export {
   type DocumentationTarget,
   documentationTarget,
   documentationTargets,
+  filterProblemGroups,
+  NO_FILTER,
   nodeAtRange,
   outermostRegistryFolder,
   type ProblemCounts,
+  type ProblemFilter,
   type ProblemGroup,
   type ProblemSections,
   type ProblemsView,
@@ -320,6 +328,7 @@ export {
   problemsView,
   problemTarget,
   registryFolderOf,
+  type SeverityFilter,
 } from "./problems";
 export { projectionCoverage } from "./projection/coverage";
 export type {
