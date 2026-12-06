@@ -18,6 +18,7 @@ import {
   appStarted,
   createProjectInUi,
   expectNoProject,
+  saveState,
   stubStorage,
   switcher,
 } from "./projects.ts";
@@ -414,6 +415,8 @@ const blankCanvas: Screen = async (page) => {
   await createProjectInUi(page, "empty-states");
   await canvasReady(page);
   await expect(page.locator(".canvas-empty")).toBeVisible();
+  // the header shows Saving… until the project is stored: wait so a full-page shot is the same every time
+  await expect(saveState(page)).toHaveText("Saved in this browser");
 };
 
 const registryNoResults: Screen = async (page) => {
