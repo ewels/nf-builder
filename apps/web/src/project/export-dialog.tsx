@@ -3,6 +3,7 @@
 import { exportClashes } from "@nf-builder/engine";
 import { exportFileName } from "@nf-builder/sources/export";
 import { type JSX, useEffect, useId, useRef, useState } from "react";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import { useModal } from "./project-dialogs";
 
 const SIDECAR = ".nf-builder/layout.json";
@@ -67,11 +68,11 @@ export function ExportDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog"
+      className="dialog dialog-md"
       aria-labelledby={titleId}
       onClose={onClose}
     >
-      <h2 id={titleId}>Export project</h2>
+      <DialogHead titleId={titleId} title="Export project" />
       <div className="dialog-body">
         <p>
           {exportFileName(projectName)}
@@ -119,13 +120,13 @@ export function ExportDialog({
             limits, for example) aren't in the export.
           </p>
         ) : null}
+        {(modal.error ?? loadError) ? (
+          <p className="dialog-error" role="alert">
+            {modal.error ?? loadError}
+          </p>
+        ) : null}
       </div>
-      {(modal.error ?? loadError) ? (
-        <p className="dialog-error" role="alert">
-          {modal.error ?? loadError}
-        </p>
-      ) : null}
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           className="btn btn-secondary"
           type="button"
@@ -141,7 +142,7 @@ export function ExportDialog({
         >
           {modal.busy ? "Preparing the zip…" : "Export"}
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

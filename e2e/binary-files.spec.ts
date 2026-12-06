@@ -119,7 +119,7 @@ test("F-407 step 4 FI-32 IO-12: a png imported from GitHub is listed, and Files 
   await openApp(page);
   await importFromGithub(page, "ewels/png-demo", "");
   await expect(reportDialog(page)).toBeVisible();
-  await reportDialog(page).getByRole("button", { name: "Close" }).click();
+  await reportDialog(page).getByRole("button", { name: "Done" }).click();
   await showFiles(page);
   await expandPath(page, "assets/logo.png");
   await expect(

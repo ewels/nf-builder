@@ -36,11 +36,17 @@ const render = (p: ImportPlan) =>
   );
 
 describe("F-401 import summary", () => {
-  it("F-401 UX-61 IO-12: the summary shows files, size and skipped counts by reason, lists skipped paths, has a labelled ignore list, and shows breaches and the .nf warning", () => {
+  it("F-712 step 3 F-401 UX-61 IO-12: the summary shows badges for files and skipped, the size, skipped files grouped by reason with help and mono paths, lists skipped paths, has a labelled ignore list, and shows breaches and the .nf warning", () => {
     const html = render(plan());
-    expect(html).toContain("155 files, 2.3 MB");
-    expect(html).toContain("Skipped files (4)");
-    expect(html).toContain("a.png");
+    expect(html).toMatch(/<span class="badge badge-success">155 files<\/span>/);
+    expect(html).toMatch(/<span class="badge badge-warning">4 skipped<\/span>/);
+    expect(html).toContain("2.3 MB");
+    expect(html).not.toContain("Import summary");
+    expect(html.replaceAll("&#x27;", "'")).toContain(SKIP_LABELS.binary);
+    expect(html).toContain(SKIP_HELP.binary);
+    expect(html).toMatch(
+      /class="mono import-skipped-paths">a\.png, b\.png and 2 more</,
+    );
     expect(html).toMatch(/<label[^>]*>Ignore list<\/label>/);
     expect(html).not.toContain("No Nextflow scripts");
     const bad = render(

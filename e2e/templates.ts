@@ -105,7 +105,7 @@ export async function createFromTemplate(
   await setMetroMap(dialog, options.metroMap ?? false);
   await dialog.getByRole("radio", { name: "From a template" }).check();
   await dialog.getByRole("radio", { name: template, exact: true }).check();
-  await dialog.getByRole("button", { name: "Create" }).click();
+  await dialog.getByRole("button", { name: "Create project" }).click();
   await dialog.waitFor({ state: "hidden" });
   await page
     .getByRole("banner")

@@ -17,7 +17,7 @@ export function ImportReview(props: {
   const { zip, github } = props;
   return (
     <section aria-labelledby="import-review-title">
-      <h3 id="import-review-title" ref={heading} tabIndex={-1}>
+      <h3 id="import-review-title" className="caps" ref={heading} tabIndex={-1}>
         Review
       </h3>
       {props.source === "zip" && zip.state.status === "ready" ? (

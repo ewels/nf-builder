@@ -76,7 +76,8 @@ export async function importZip(
   await expect(switcher(page)).toBeEnabled();
   const dialog = await chooseZip(page, zip);
   await dialog.getByLabel("Name").fill(name);
-  await dialog.getByRole("button", { name: "Create" }).click();
+  // the Review step's primary
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   await closeImportReport(page);
   await page

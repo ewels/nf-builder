@@ -15,7 +15,7 @@ import { expandPath, showFiles } from "./files.ts";
 import { currentFiles, openStoredFixture } from "./history.ts";
 import { openPathInUi } from "./markdown.ts";
 import { addDirective, openPopupByDoubleClick, popup } from "./popup.ts";
-import { createProjectInUi, switcher } from "./projects.ts";
+import { createProjectInUi, deleteDialog, switcher } from "./projects.ts";
 import { createFromTemplate, openNewProjectDialog } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
 import { ALIGNED, openAlignFixture, tabNamed } from "./workflow-tabs.ts";
@@ -82,7 +82,7 @@ for (const size of SIZES) {
     );
     const review = await chooseZip(page, zip);
     await expect(
-      review.getByRole("heading", { name: "Import summary" }),
+      review.getByRole("heading", { name: "Review", exact: true }),
     ).toBeVisible();
     await expectFramed(review);
   });
@@ -101,7 +101,7 @@ test("F-710 step 2 ADR-0102: Update meta.yml and Delete project keep their title
   await layoutSettled(page);
   await switcher(page).click();
   await page.getByRole("button", { name: "Delete project…" }).click();
-  const del = page.getByRole("dialog", { name: "Delete project" });
+  const del = deleteDialog(page);
   await expect(del).toBeVisible();
   await expectFramed(del);
   await page.keyboard.press("Escape");

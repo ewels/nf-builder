@@ -254,7 +254,7 @@ for (const scheme of SCHEMES) {
     expect(await style(name, "box-shadow")).toContain(await colour("--focus"));
     for (const route of ["Start blank", "From a template", "Import"]) {
       await dialog.getByRole("radio", { name: route }).check();
-      for (const radio of await dialog.getByRole("radio").all())
+      for (const radio of await dialog.locator(".choice-input").all())
         await expect(radio).toHaveCSS("accent-color", await colour("--accent"));
       expect(await overflowingText(dialog)).toEqual([]);
       expect(await contrastViolations(page, "dialog[open]")).toEqual([]);
@@ -503,13 +503,18 @@ for (const scheme of SCHEMES) {
 
     const cases: [string, string, string][] = [
       ["Rename project…", "Rename project", "btn-primary"],
-      ["Delete project…", "Delete project", "btn-danger"],
+      ["Delete project…", "Delete dialog-look?", "btn-danger"],
       ["Add docs publishing…", "Add docs publishing", "btn-primary"],
     ];
     for (const [item, title, variant] of cases) {
       await openFromSwitcher(page, item);
       const dialog = projectDialog(page, title);
       await expect(dialog).toBeVisible();
+      // Delete project stays disabled, and so greyed, until the name is typed (F-712)
+      if (variant === "btn-danger")
+        await dialog
+          .getByLabel("Type the project name to confirm")
+          .fill("dialog-look");
       await expectDialogLook(dialog, page);
       const last = dialog.locator(".dialog-buttons").getByRole("button").last();
       await expect(last).toHaveClass(new RegExp(`\\b${variant}\\b`));
@@ -767,7 +772,7 @@ test(
       await createProjectInUi(page, "visual-delete");
       await canvasReady(page);
       await openFromSwitcher(page, "Delete project…");
-      const del = projectDialog(page, "Delete project");
+      const del = projectDialog(page, "Delete visual-delete?");
       await expect(del).toBeVisible();
       await baseline(page, testInfo, `design-dialog-delete-${scheme}.png`, {
         target: del,

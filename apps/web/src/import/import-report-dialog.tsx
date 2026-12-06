@@ -4,6 +4,7 @@ import { legacyShare, type ProjectReport } from "@nf-builder/engine";
 import { formatCount, type SkipGroup } from "@nf-builder/sources";
 import { type JSX, useEffect, useId, useRef } from "react";
 import { showModalOnce } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import type { ProjectSource } from "../workspace/types";
 import { plural, SkippedList } from "./import-summary";
 
@@ -69,11 +70,11 @@ export function ImportReportDialog(props: {
   return (
     <dialog
       ref={ref}
-      className="dialog project-dialog"
+      className="dialog dialog-md"
       aria-labelledby={titleId}
       onClose={props.onClose}
     >
-      <h2 id={titleId}>Import report</h2>
+      <DialogHead titleId={titleId} title="Import report" />
       <div className="dialog-body">
         <p>
           {source.kind === "github"
@@ -91,15 +92,15 @@ export function ImportReportDialog(props: {
           <ProjectSection report={report.project} />
         )}
       </div>
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           type="button"
           className="btn btn-primary"
           onClick={() => ref.current?.close()}
         >
-          Close
+          Done
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

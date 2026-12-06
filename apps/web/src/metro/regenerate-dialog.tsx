@@ -1,21 +1,12 @@
 // The Regenerate metro map dialog (F-607, FI-52): a diff of the hand-edited map against the one the builder would
-// generate now, Regenerate and Cancel. Nothing changes until Regenerate, which is one undo step. The diff is a lazy chunk
-// (QA-01). Presentational: the preview and the change come from outside (AR-31).
+// generate now, Regenerate and Cancel. Nothing changes until Regenerate, which is one undo step. The diff is a unified
+// HTML diff (F-712). Presentational: the preview and the change come from outside (AR-31).
 import type { MetroPreview } from "@nf-builder/engine";
-import {
-  type JSX,
-  lazy,
-  Suspense,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
-import { LoadBoundary } from "../code/load-boundary";
+import { type JSX, useEffect, useId, useRef, useState } from "react";
+import { UnifiedDiff } from "../code/unified-diff";
 import { useModal } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import "./metro.css";
-
-const TextDiff = lazy(() => import("../code/text-diff"));
 
 export interface RegenerateDialogProps {
   readonly preview: () => Promise<MetroPreview>;
@@ -52,11 +43,11 @@ export function RegenerateDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog metro-dialog"
+      className="dialog dialog-lg metro-dialog"
       aria-labelledby={titleId}
       onClose={onClose}
     >
-      <h2 id={titleId}>Regenerate metro map</h2>
+      <DialogHead titleId={titleId} title="Regenerate metro map" />
       <div className="dialog-body">
         <p>
           assets/metro_map.mmd was edited by hand, so it no longer follows the
@@ -64,34 +55,29 @@ export function RegenerateDialog({
           workflow, and your edits are lost (undo brings them back). Nothing
           changes until you confirm.
         </p>
-        <div className="metro-diff" data-testid="metro-diff">
+        <div data-testid="metro-diff">
           {plan === null ? (
             <p className="muted">
               {loadError === null ? "Preparing the diff…" : ""}
             </p>
           ) : plan.generated !== null && plan.current !== null ? (
-            <LoadBoundary message="The diff couldn't load.">
-              <Suspense fallback={<p className="muted">Loading the diff…</p>}>
-                <TextDiff
-                  name="metro_map.mmd"
-                  language="plaintext"
-                  original={plan.current}
-                  modified={plan.generated}
-                  label="assets/metro_map.mmd before and after regenerating"
-                />
-              </Suspense>
-            </LoadBoundary>
+            <UnifiedDiff
+              path="assets/metro_map.mmd"
+              before={plan.current}
+              after={plan.generated}
+              label="assets/metro_map.mmd before and after regenerating"
+            />
           ) : null}
         </div>
+        {(modal.error ?? loadError) ? (
+          <p className="dialog-error" role="alert">
+            {modal.error ?? loadError}
+          </p>
+        ) : same ? (
+          <p role="status">The metro map is already up to date.</p>
+        ) : null}
       </div>
-      {(modal.error ?? loadError) ? (
-        <p className="dialog-error" role="alert">
-          {modal.error ?? loadError}
-        </p>
-      ) : same ? (
-        <p role="status">The metro map is already up to date.</p>
-      ) : null}
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           className="btn btn-secondary"
           type="button"
@@ -107,7 +93,7 @@ export function RegenerateDialog({
         >
           {modal.busy ? "Regenerating…" : "Regenerate"}
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

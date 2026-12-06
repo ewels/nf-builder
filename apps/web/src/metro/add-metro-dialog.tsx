@@ -3,10 +3,17 @@
 import type { MetroPreview } from "@nf-builder/engine";
 import { type JSX, useEffect, useId, useRef, useState } from "react";
 import { useModal } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
+import { FormRow } from "../ui/form-row";
 
 export interface AddMetroDialogProps {
+  /** The entry in the project's name field, the Title when the config names none. */
+  readonly projectName: string;
   readonly preview: () => Promise<MetroPreview>;
-  readonly onAdd: () => Promise<void>;
+  readonly onAdd: (options: {
+    readonly title: string;
+    readonly readme: boolean;
+  }) => Promise<void>;
   readonly onClose: () => void;
 }
 
@@ -14,14 +21,18 @@ const failed = (failure: unknown) =>
   failure instanceof Error ? failure.message : String(failure);
 
 export function AddMetroDialog({
+  projectName,
   preview,
   onAdd,
   onClose,
 }: AddMetroDialogProps): JSX.Element {
   const modal = useModal(onClose);
   const titleId = useId();
+  const noteId = useId();
   const [plan, setPlan] = useState<MetroPreview | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [readme, setReadme] = useState(true);
   const previewRef = useRef(preview);
   useEffect(() => {
     let live = true;
@@ -33,24 +44,22 @@ export function AddMetroDialog({
       live = false;
     };
   }, []);
+  // the Title starts from manifest.name, else the project's name, until it is typed in
+  const title = typed ?? plan?.title ?? projectName;
   const exists = plan?.current != null;
   const noEntry = plan !== null && plan.generated === null;
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog"
+      className="dialog dialog-md"
       aria-labelledby={titleId}
       onClose={onClose}
     >
-      <h2 id={titleId}>Add metro map</h2>
+      <DialogHead titleId={titleId} title="Add metro map" />
       <div className="dialog-body">
-        <p>
-          This adds assets/metro_map.mmd, drawn from the entry workflow with
-          nf-metro, sets manifest.diagram to docs/images/metro_map.svg
-          (replacing any value it has now) and adds a Metro map section to
-          README.md. The map is rendered to docs/images/metro_map.svg in your
-          browser and kept up to date as you edit, unless you edit the .mmd by
-          hand.{" "}
+        <p className="muted">
+          Draws the entry workflow as a metro map with nf-metro and saves it as{" "}
+          <span className="mono">assets/metro_map.mmd</span>.{" "}
           <a
             href="https://github.com/seqeralabs/nf-metro"
             target="_blank"
@@ -58,20 +67,44 @@ export function AddMetroDialog({
           >
             About nf-metro
           </a>
-          .
         </p>
-        {plan !== null && !noEntry && !exists ? (
-          <p>{`The map has ${plan.stations} ${plan.stations === 1 ? "station" : "stations"}.`}</p>
+        <FormRow label="Title">
+          {(c) => (
+            <input
+              id={c.id}
+              aria-describedby={c.describedBy}
+              type="text"
+              value={title}
+              onChange={(event) => setTyped(event.target.value)}
+              data-autofocus
+            />
+          )}
+        </FormRow>
+        <FormRow label="Options">
+          {() => (
+            <label className="dialog-option-label">
+              <input
+                type="checkbox"
+                checked={readme}
+                onChange={(event) => setReadme(event.target.checked)}
+              />
+              Show it in the README
+            </label>
+          )}
+        </FormRow>
+        {exists ? (
+          <p className="dialog-note is-danger" id={noteId}>
+            assets/metro_map.mmd already exists. Use Regenerate instead.
+          </p>
         ) : null}
-        {exists ? <p>assets/metro_map.mmd already exists.</p> : null}
         {noEntry ? <p>The project has no entry workflow to draw.</p> : null}
+        {(modal.error ?? loadError) ? (
+          <p className="dialog-error" role="alert">
+            {modal.error ?? loadError}
+          </p>
+        ) : null}
       </div>
-      {(modal.error ?? loadError) ? (
-        <p className="dialog-error" role="alert">
-          {modal.error ?? loadError}
-        </p>
-      ) : null}
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           className="btn btn-secondary"
           type="button"
@@ -83,11 +116,12 @@ export function AddMetroDialog({
           type="button"
           className="btn btn-primary"
           disabled={modal.busy || plan === null || exists || noEntry}
-          onClick={() => void modal.run(onAdd)}
+          aria-describedby={exists ? noteId : undefined}
+          onClick={() => void modal.run(() => onAdd({ title, readme }))}
         >
-          {modal.busy ? "Adding…" : "Add"}
+          {modal.busy ? "Adding…" : "Add metro map"}
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

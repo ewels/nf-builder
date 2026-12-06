@@ -74,11 +74,13 @@ const github: GithubImportView = {
 };
 
 describe("F-319 import review", () => {
-  it("F-319 UX-61 IO-12: the Review page holds the summary, the skipped files and the ignore list", () => {
+  it("F-712 step 3 F-319 UX-61 IO-12: the Review page holds the badges, the skipped groups and the ignore list", () => {
     const host = mount(
       <ImportReview source="zip" zip={zipView(ready)} github={github} />,
     );
-    expect(host.textContent).toContain("22 files, 31 kB");
+    expect(host.textContent).toContain("22 files");
+    expect(host.textContent).toContain("12 skipped");
+    expect(host.textContent).toContain("31 kB");
     expect(host.textContent).toContain("Matched the ignore list");
     expect(host.querySelector("textarea")?.value).toBe("data/\n");
   });
@@ -94,31 +96,30 @@ describe("F-319 import review", () => {
         useZipImport={() => zipView(ready)}
         useGithubImport={() => github}
         onImportGithub={async () => undefined}
-        projects={[]}
-        currentId={null}
         initialRoute="import"
         onCreate={vi.fn(async () => undefined)}
         onRestore={async () => undefined}
-        onOpen={async () => undefined}
         onClose={() => undefined}
       />,
     );
     const buttons = () =>
       [...host.querySelectorAll("button")].map((b) => b.textContent);
     expect(buttons()).toContain("Review");
-    expect(host.textContent).not.toContain("Import summary");
+    expect(host.querySelector("#import-review-title")).toBeNull();
     const review = [...host.querySelectorAll("button")].find(
       (b) => b.textContent === "Review",
     ) as HTMLButtonElement;
     act(() => review.click());
-    expect(host.textContent).toContain("Import summary");
+    expect(host.querySelector("#import-review-title")?.textContent).toBe(
+      "Review",
+    );
     expect(buttons()).toContain("Back");
     expect(buttons()).toContain("Create");
     const back = [...host.querySelectorAll("button")].find(
       (b) => b.textContent === "Back",
     ) as HTMLButtonElement;
     act(() => back.click());
-    expect(host.textContent).not.toContain("Import summary");
+    expect(host.querySelector("#import-review-title")).toBeNull();
     expect(buttons()).toContain("Review");
   });
 
@@ -148,14 +149,11 @@ describe("F-319 import review", () => {
         useZipImport={() => zipView({ status: "empty" })}
         useGithubImport={() => ghReady}
         onImportGithub={async () => undefined}
-        projects={[]}
-        currentId={null}
         initialRoute="import"
         initialSource="github"
         initialStep="review"
         onCreate={async () => undefined}
         onRestore={async () => undefined}
-        onOpen={async () => undefined}
         onClose={() => undefined}
       />,
     );
