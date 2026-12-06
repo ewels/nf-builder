@@ -3,7 +3,14 @@
 import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
-import { canvasReady, layoutSettled, openProject } from "./canvas.ts";
+import { expectNoAxeViolations } from "./a11y.ts";
+import { VISUAL_TAG } from "./browsers.ts";
+import {
+  canvasReady,
+  expectBaseline,
+  layoutSettled,
+  openProject,
+} from "./canvas.ts";
 import {
   configCard,
   F601_FORMS_AFTER,
@@ -370,3 +377,96 @@ test("F-715 step 4 FI-10 FI-13: the details pane describes both schema files", a
   await expect(details.locator("dd").first()).toHaveText("3, 2 required");
   await expect(details.locator("dd").nth(1)).toHaveText(SCHEMA);
 });
+
+for (const scheme of SCHEMES) {
+  test(`F-715 QA-10 QA-14: axe on the schema builder, an expanded row, an open More menu, samplesheet rows and the config form in ${scheme}`, async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    let page = await freshPage(browser, testInfo, scheme);
+    const schema = await openTemplateSchema(page, SCHEMA);
+    await expectNoAxeViolations(page, "the schema builder");
+    await schema.getByRole("button", { name: "Details of input" }).click();
+    await expect(
+      schema.getByRole("group", { name: "Edit input" }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page, "an expanded schema row");
+    await schema.getByRole("button", { name: "More for input" }).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expectNoAxeViolations(page, "an open More menu");
+    await page.keyboard.press("Escape");
+    await schema.getByRole("radio", { name: "Samplesheet rows" }).click();
+    await expect(
+      page
+        .getByRole("region", { name: `Schema form of ${SHEET}` })
+        .locator("table"),
+    ).toBeVisible();
+    await expectNoAxeViolations(page, "samplesheet rows");
+
+    page = await freshPage(browser, testInfo, scheme);
+    await page.goto("./");
+    await openConfigTab(page, F601_FORMS_AFTER);
+    await expect(page.locator('[data-config-state="ready"]')).toBeVisible();
+    await expectNoAxeViolations(page, "the config form");
+  });
+}
+
+test(
+  "F-715 step 6 @visual: schema builder and config form in light and dark",
+  { tag: VISUAL_TAG },
+  async ({ browser }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
+    const failures: string[] = [];
+    const baseline = async (
+      ...args: Parameters<typeof expectBaseline>
+    ): Promise<void> => {
+      try {
+        await expectBaseline(...args);
+      } catch (error) {
+        failures.push(String(error));
+      }
+    };
+    /** No focused control may show a tooltip in the shot. */
+    const settle = async (page: Page): Promise<void> => {
+      await page.mouse.move(0, 0);
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+      await expect(page.getByRole("tooltip")).toHaveCount(0);
+    };
+    for (const scheme of SCHEMES) {
+      let page = await freshPage(browser, testInfo, scheme);
+      let schema = await openTemplateSchema(page, SCHEMA);
+      await settle(page);
+      await baseline(page, testInfo, `schema-params-${scheme}.png`, {
+        target: page.locator(".tab-panel"),
+      });
+      await schema.getByRole("button", { name: "Details of input" }).click();
+      await expect(
+        schema.getByRole("group", { name: "Edit input" }),
+      ).toBeVisible();
+      await settle(page);
+      await baseline(page, testInfo, `schema-expanded-${scheme}.png`, {
+        target: page.locator(".tab-panel"),
+      });
+
+      page = await freshPage(browser, testInfo, scheme);
+      schema = await openTemplateSchema(page, SHEET);
+      await expect(schema.locator("table.schema-columns")).toBeVisible();
+      await settle(page);
+      await baseline(page, testInfo, `schema-rows-${scheme}.png`, {
+        target: page.locator(".tab-panel"),
+      });
+
+      page = await freshPage(browser, testInfo, scheme);
+      await page.goto("./");
+      await openConfigTab(page, F601_FORMS_AFTER);
+      await expect(page.locator('[data-config-state="ready"]')).toBeVisible();
+      await expect(page.getByText("Loading the form…")).toHaveCount(0);
+      await settle(page);
+      await baseline(page, testInfo, `config-design-${scheme}.png`, {
+        target: page.locator(".tab-panel"),
+      });
+    }
+    expect(failures, failures.join("\n")).toEqual([]);
+  },
+);
