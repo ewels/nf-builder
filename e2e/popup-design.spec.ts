@@ -429,7 +429,7 @@ test(
       await openPopupByDoubleClick(page, "main.nf#/trimmed");
       let dialog = popup(page);
       await expect(dialog.locator('[data-field="name"]')).toBeVisible();
-      // the × has the focus on open and its tooltip would show
+      // the Name field has the focus on open; blur it so no focus ring is in the shot
       await page.evaluate(() => (document.activeElement as HTMLElement).blur());
       await baseline(page, testInfo, `popup-typed-${scheme}.png`, {
         target: dialog,
