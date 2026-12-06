@@ -120,3 +120,23 @@ export function GripIcon(): JSX.Element {
     </svg>
   );
 }
+
+/** The three dots of a More menu button (F-715). */
+export function MoreIcon(): JSX.Element {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M3 8h.01M8 8h.01M13 8h.01" />
+    </svg>
+  );
+}

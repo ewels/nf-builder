@@ -109,4 +109,19 @@ describe("F-707 FormRow (QA-10)", () => {
         ?.textContent,
     ).toBe("Version");
   });
+
+  it("F-715: announce puts role=alert on the error", () => {
+    const host = mount(
+      <>
+        <FormRow label="A" error="Plain">
+          {(c) => <input id={c.id} />}
+        </FormRow>
+        <FormRow label="B" error="Loud" announce>
+          {(c) => <input id={c.id} />}
+        </FormRow>
+      </>,
+    );
+    const errors = [...host.querySelectorAll(".error")];
+    expect(errors.map((e) => e.getAttribute("role"))).toEqual([null, "alert"]);
+  });
 });
