@@ -1,8 +1,16 @@
 // F-714 end-to-end checks of the welcome page and the empty, loading and error states (ADR 0108). Chromium only.
-import { expect, test } from "@playwright/test";
-import { contrastViolations } from "./a11y.ts";
-import { canvasReady, layoutSettled, node, openProject } from "./canvas.ts";
-import { SCHEMES, style } from "./design.ts";
+import { expect, type Page, test } from "@playwright/test";
+import { contrastViolations, expectNoAxeViolations } from "./a11y.ts";
+import { seedV1Database } from "./binary.ts";
+import { VISUAL_TAG } from "./browsers.ts";
+import {
+  canvasReady,
+  expectBaseline,
+  layoutSettled,
+  node,
+  openProject,
+} from "./canvas.ts";
+import { freshPage, SCHEMES, type Scheme, style } from "./design.ts";
 import { reviewGithub } from "./github-import.ts";
 import { mockGithub, reportRepo } from "./github-mock.ts";
 import { paletteItem } from "./palette-add.ts";
@@ -10,6 +18,7 @@ import {
   appStarted,
   createProjectInUi,
   expectNoProject,
+  openBlankProject,
   stubStorage,
   switcher,
 } from "./projects.ts";
@@ -341,3 +350,223 @@ test("F-714 step 4 UX-61 IO-14: a missing repository shows the danger note with 
   await dialog.getByRole("button", { name: "Change branch or tag" }).click();
   await expect(dialog.getByLabel("Branch, tag or commit")).toBeFocused();
 });
+
+const FIXED_NOW = new Date("2026-11-22T05:00:00Z");
+const DAY = 86_400_000;
+
+/** Three stored projects, last opened 3 hours, 1 day and 4 days before FIXED_NOW. */
+async function seedThree(page: Page): Promise<void> {
+  const at = FIXED_NOW.getTime();
+  const files = (n: number) =>
+    Object.fromEntries(
+      Array.from({ length: n }, (_, i) => [`f${i}.txt`, `${i}\n`]),
+    );
+  await seedV1Database(page, [
+    {
+      id: "p1",
+      name: "rnaseq-lite",
+      files: { "main.nf": "workflow {\n}\n", ...files(11) },
+      openedAt: at - DAY,
+    },
+    {
+      id: "p2",
+      name: "hello-world",
+      files: { "main.nf": "workflow {\n}\n", ...files(2) },
+      openedAt: at - 4 * DAY,
+    },
+    {
+      id: "p3",
+      name: "samplesheet-qc",
+      files: { "main.nf": "workflow {\n}\n", ...files(5) },
+      openedAt: at - 3 * 3_600_000,
+    },
+  ]);
+}
+
+async function fixedStorage(page: Page): Promise<void> {
+  await page.clock.setFixedTime(FIXED_NOW);
+  await stubStorage(page, {
+    fraction: 0,
+    persisted: true,
+    usage: 2_100_000,
+    quota: 10e9,
+  });
+}
+
+type Screen = (page: Page) => Promise<void>;
+
+const welcomeEmpty: Screen = async (page) => {
+  await page.goto("./");
+  await appStarted(page);
+  await expect(page.locator("main.welcome")).toBeVisible();
+};
+
+const welcomeProjects: Screen = async (page) => {
+  await seedThree(page);
+  await page.goto("./");
+  await appStarted(page);
+  // the app reopens the last project: close it to reach the welcome
+  await expect(switcher(page)).toHaveText(/samplesheet-qc/);
+  await switcher(page).click();
+  await page
+    .locator(".project-panel")
+    .getByRole("button", { name: "Close project" })
+    .click();
+  await expect(page.locator(".welcome-projects li")).toHaveCount(3);
+};
+
+const blankCanvas: Screen = async (page) => {
+  await page.goto("./");
+  await openBlankProject(page, "empty-states");
+  await canvasReady(page);
+  await expect(page.locator(".canvas-empty")).toBeVisible();
+};
+
+const registryNoResults: Screen = async (page) => {
+  await page.goto("./");
+  await openBlankProject(page, "no-results");
+  await page
+    .getByRole("searchbox", { name: "Search components" })
+    .fill("fastqx");
+  await expect(
+    page
+      .getByRole("region", { name: "Registry", exact: true })
+      .getByRole("status"),
+  ).toBeVisible();
+};
+
+const importError: Screen = async (page) => {
+  await mockGithub(page, [reportRepo()], {
+    api: (path) =>
+      path.includes("/missing-demo/")
+        ? {
+            status: 404,
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ message: "Not Found" }),
+          }
+        : undefined,
+  });
+  await page.goto("./");
+  await appStarted(page);
+  const dialog = await reviewGithub(page, "ewels/missing-demo", "");
+  await expect(dialog.locator(".dialog-note")).toBeVisible();
+};
+
+const AXE_SCREENS: readonly [string, Screen][] = [
+  ["the empty welcome", welcomeEmpty],
+  ["the welcome with projects", welcomeProjects],
+  ["the blank canvas with the empty state", blankCanvas],
+  ["the registry no-results state", registryNoResults],
+  ["the import error", importError],
+];
+
+for (const scheme of SCHEMES) {
+  for (const [name, open] of AXE_SCREENS) {
+    test(`F-714 step 5 QA-10 QA-14: no axe violations on ${name} in ${scheme}`, async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+      await page.emulateMedia({ colorScheme: scheme });
+      await fixedStorage(page);
+      await open(page);
+      await expect(page.getByText("Loading the form…")).toHaveCount(0);
+      await expectNoAxeViolations(page, `${name} in ${scheme}`);
+    });
+  }
+}
+
+test(
+  "F-714 step 5 @visual: the welcome and the states in light and dark",
+  { tag: VISUAL_TAG },
+  async ({ browser }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
+    const failures: string[] = [];
+    const baseline = async (
+      ...args: Parameters<typeof expectBaseline>
+    ): Promise<void> => {
+      try {
+        await expectBaseline(...args);
+      } catch (error) {
+        failures.push(String(error));
+      }
+    };
+    const settle = async (page: Page): Promise<void> => {
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+      await expect(page.getByRole("tooltip")).toHaveCount(0);
+      await expect(page.getByText("Loading the form…")).toHaveCount(0);
+    };
+    const fresh = async (scheme: Scheme): Promise<Page> => {
+      const page = await freshPage(browser, testInfo, scheme);
+      await fixedStorage(page);
+      return page;
+    };
+    for (const scheme of SCHEMES) {
+      let page = await fresh(scheme);
+      await welcomeEmpty(page);
+      await settle(page);
+      await baseline(page, testInfo, `welcome-${scheme}.png`);
+
+      page = await fresh(scheme);
+      await welcomeProjects(page);
+      await settle(page);
+      await baseline(page, testInfo, `welcome-projects-${scheme}.png`);
+
+      page = await fresh(scheme);
+      await blankCanvas(page);
+      await settle(page);
+      await baseline(page, testInfo, `state-empty-workflow-${scheme}.png`);
+
+      page = await fresh(scheme);
+      await page.goto("./");
+      await appStarted(page);
+      await openProject(page, [{ path: "README.md", text: "# Docs\n" }]);
+      const details = page.getByRole("complementary", { name: "Details" });
+      await expect(details.locator(".state-empty")).toBeVisible();
+      await settle(page);
+      await baseline(page, testInfo, `state-nothing-selected-${scheme}.png`, {
+        target: details,
+      });
+
+      page = await fresh(scheme);
+      await page.goto("./");
+      await openBlankProject(page, "registry-prompt");
+      const registry = page.locator(".palette-registry");
+      await expect(registry.locator(".registry-source")).toBeVisible();
+      await settle(page);
+      await baseline(page, testInfo, `state-registry-prompt-${scheme}.png`, {
+        target: registry,
+      });
+
+      page = await fresh(scheme);
+      await registryNoResults(page);
+      await settle(page);
+      await baseline(page, testInfo, `state-no-results-${scheme}.png`, {
+        target: page.locator(".palette-registry"),
+      });
+
+      page = await fresh(scheme);
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route("**/engine.worker*", async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.goto("./");
+      await expect(page.locator(".palette .state-loading")).toBeVisible();
+      await settle(page);
+      await baseline(page, testInfo, `state-booting-${scheme}.png`);
+      release();
+
+      page = await fresh(scheme);
+      await importError(page);
+      await settle(page);
+      await baseline(page, testInfo, `state-import-error-${scheme}.png`, {
+        target: page.getByRole("dialog", { name: "New project" }),
+      });
+    }
+    expect(failures, failures.join("\n")).toEqual([]);
+  },
+);
