@@ -2,8 +2,11 @@
 // for the dialogs that confirm a regenerated file. No Monaco, so it needs no lazy chunk (QA-01). Each changed row also
 // carries a hidden "added" or "removed", so colour isn't the only signal (QA-10). Presentational (AR-31).
 import { lineDiff } from "@nf-builder/engine";
-import { type JSX, useMemo } from "react";
+import { type JSX, useLayoutEffect, useMemo, useRef } from "react";
 import "./unified-diff.css";
+
+/** Three rows (20 px each) stay above the first change. */
+const CONTEXT_PX = 60;
 
 export function UnifiedDiff({
   path,
@@ -19,6 +22,15 @@ export function UnifiedDiff({
   readonly label: string;
 }): JSX.Element {
   const rows = useMemo(() => lineDiff(before, after), [before, after]);
+  const region = useRef<HTMLElement>(null);
+  // open scrolled to the first change, three rows of context above it; the region scrolls, never the page or dialog
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `rows` is what the region shows, so it is when to scroll
+  useLayoutEffect(() => {
+    const box = region.current;
+    const first = box?.querySelector<HTMLElement>(".diff-add, .diff-del");
+    if (box === null || first == null) return;
+    box.scrollTop = Math.max(0, first.offsetTop - CONTEXT_PX);
+  }, [rows]);
   const added = rows.filter((row) => row.kind === "add").length;
   const removed = rows.filter((row) => row.kind === "del").length;
   return (
@@ -29,6 +41,7 @@ export function UnifiedDiff({
         <span className="unified-diff-path mono">{path}</span>
       </div>
       <section
+        ref={region}
         className="unified-diff code"
         aria-label={label}
         // a scrolling region must be reachable by keyboard (axe scrollable-region-focusable, QA-10)
