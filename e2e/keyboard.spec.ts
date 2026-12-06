@@ -2,7 +2,13 @@
 import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
-import { layoutSettled, node, selectNode, viewportZoom } from "./canvas.ts";
+import {
+  canvasStill,
+  layoutSettled,
+  node,
+  selectNode,
+  viewportZoom,
+} from "./canvas.ts";
 import { editor, radio } from "./code-view.ts";
 import {
   DESCRIBE,
@@ -40,33 +46,6 @@ async function openConnect(page: Page, id: string) {
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   return dialog;
-}
-
-/**
- * Waits until the viewport and every node have stopped moving: two samples a quarter of a second apart agree. A project
- * made in the test shows the blank project's one node first, then the fixture's graph, which ELK places and the canvas
- * fits a moment later, so the boxes being still for a few frames (`layoutSettled`) doesn't yet mean the layout is final.
- */
-async function canvasStill(page: Page): Promise<void> {
-  let last = "";
-  await expect
-    .poll(
-      async () => {
-        const now = await page.evaluate(() =>
-          [
-            document.querySelector(".react-flow__viewport"),
-            ...document.querySelectorAll(".react-flow__node"),
-          ]
-            .map((el) => (el as HTMLElement).style.transform)
-            .join(";"),
-        );
-        const still = now === last;
-        last = now;
-        return still;
-      },
-      { intervals: [250], timeout: 15_000 },
-    )
-    .toBe(true);
 }
 
 test.beforeEach(async ({ page }, testInfo) => {

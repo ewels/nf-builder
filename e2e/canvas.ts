@@ -175,6 +175,33 @@ export async function expectBaseline(
 type Clip = { x: number; y: number; width: number; height: number };
 
 /**
+ * Waits until the viewport and every node have stopped moving: two samples a quarter of a second apart agree. A project
+ * made in the test shows the blank project's one node first, then the fixture's graph, which ELK places and the canvas
+ * fits a moment later, so the boxes being still for a few frames (`layoutSettled`) doesn't yet mean the layout is final.
+ */
+export async function canvasStill(page: Page): Promise<void> {
+  let last = "";
+  await expect
+    .poll(
+      async () => {
+        const now = await page.evaluate(() =>
+          [
+            document.querySelector(".react-flow__viewport"),
+            ...document.querySelectorAll(".react-flow__node"),
+          ]
+            .map((el) => (el as HTMLElement).style.transform)
+            .join(";"),
+        );
+        const still = now === last;
+        last = now;
+        return still;
+      },
+      { intervals: [250], timeout: 15_000 },
+    )
+    .toBe(true);
+}
+
+/**
  * Waits until every node on the canvas has the same box over several consecutive animation frames: a toggle changes node
  * heights and the layout re-places the nodes, so a clip measured too early is off.
  */

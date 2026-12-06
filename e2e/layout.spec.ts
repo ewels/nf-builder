@@ -206,8 +206,10 @@ test("F-310 F-207 UX-26: Auto-layout selected nodes moves only the selection and
   const reads = await nodePosition(page, KEY.reads);
   const more = await nodePosition(page, KEY.more);
   const view = await nodePosition(page, KEY.view);
-  await dragNode(page, KEY.reads, 40, 120);
-  await dragNode(page, KEY.more, 320, 160);
+  // up into the empty space above the graph: a drag down lands on a neighbour (the cards are 64 px high with 20 px
+  // between them), which covers the title that the next click needs
+  await dragNode(page, KEY.reads, 40, -120);
+  await dragNode(page, KEY.more, 320, -120);
   const movedReads = await nodePosition(page, KEY.reads);
   const movedMore = await nodePosition(page, KEY.more);
   expect(movedReads).not.toEqual(reads);

@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
-import { canvasReady, node } from "./canvas.ts";
+import { canvasReady, canvasStill, layoutSettled, node } from "./canvas.ts";
 import { selectedValue } from "./controls.ts";
 import { readProject } from "./engine.ts";
 import {
@@ -63,6 +63,9 @@ export async function openStoredProject(
   );
   await page.reload();
   await canvasReady(page);
+  // the graph is drawn, then fitted: a drag that starts while the viewport is still moving grabs the pane
+  await layoutSettled(page);
+  await canvasStill(page);
 }
 
 /** A node's top-left corner in flow coordinates, from its transform. */
