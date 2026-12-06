@@ -36,17 +36,29 @@ export function OutputsFormView({
         <option value="Channel<Path>" />
         <option value="Channel<String>" />
       </datalist>
-      <div className="popup-lists" aria-disabled={disabled || undefined}>
+      <fieldset className="popup-form" disabled={disabled}>
         <RowList
           legend="Outputs"
           noun="output"
+          head={
+            <>
+              <span>Name</span>
+              <span>Type</span>
+            </>
+          }
           rows={draft.outputs}
-          label={(row, i) => row.name || `${i + 1}`}
+          label={(row) => row.name}
           onRemove={(i) => set(withoutAt(draft.outputs, i))}
           render={(row, i) => (
             <>
-              {text("outputs", i, "name", "Output name", row.name, (v) =>
-                set(replaceAt(draft.outputs, i, { ...row, name: v })),
+              {text(
+                "outputs",
+                i,
+                "name",
+                "Output name",
+                row.name,
+                (v) => set(replaceAt(draft.outputs, i, { ...row, name: v })),
+                { mono: true, inline: true },
               )}
               {text(
                 "outputs",
@@ -55,8 +67,12 @@ export function OutputsFormView({
                 `Type of output ${row.name || i + 1}`,
                 row.type,
                 (v) => set(replaceAt(draft.outputs, i, { ...row, type: v })),
-                { list: typesId, mono: true },
+                { list: typesId, mono: true, inline: true },
               )}
+            </>
+          )}
+          description={(row, i) => (
+            <>
               {row.custom ? (
                 <p className="popup-note">
                   The body of {row.name} is kept as written. Edit it in the Code
@@ -70,6 +86,7 @@ export function OutputsFormView({
                   `Published path of output ${row.name || i + 1}`,
                   row.path,
                   (v) => set(replaceAt(draft.outputs, i, { ...row, path: v })),
+                  { inline: true },
                 )
               )}
               <p className="popup-note">
@@ -80,7 +97,7 @@ export function OutputsFormView({
             </>
           )}
         />
-      </div>
+      </fieldset>
     </div>
   );
 }

@@ -65,7 +65,8 @@ export interface FormFields {
     label: string,
     value: string,
     update: (value: string) => void,
-    extra?: { list?: string; mono?: boolean },
+    /** `inline` drops the visible label (a column header or a form row names it); the name stays for assistive technology. */
+    extra?: { list?: string; mono?: boolean; inline?: true; id?: string },
   ): JSX.Element;
   /** A value that can be plain text, a file or an expression (F-318). */
   valued(
@@ -84,6 +85,7 @@ export interface FormFields {
     update: (value: string) => void,
     mono: boolean,
     rows: number,
+    id?: string,
   ): JSX.Element;
 }
 
@@ -131,11 +133,14 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
     label: string,
     f: ReturnType<typeof field>,
     input: ReactNode,
+    inline = false,
   ): JSX.Element => (
     <span className="popup-field">
-      <span className="popup-field-label" aria-hidden="true">
-        {label}
-      </span>
+      {inline ? null : (
+        <span className="popup-field-label" aria-hidden="true">
+          {label}
+        </span>
+      )}
       {input}
       {f.message}
     </span>
@@ -152,6 +157,7 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
         f,
         <input
           {...f.props}
+          id={extra.id}
           type="text"
           value={value}
           list={extra.list}
@@ -159,6 +165,7 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
           spellCheck={false}
           onChange={(event) => update(event.target.value)}
         />,
+        extra.inline === true,
       );
     },
     valued(section, row, part, label, value, modes, update) {
@@ -176,12 +183,13 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
         />
       );
     },
-    area(section, label, value, update, mono, rows) {
+    area(section, label, value, update, mono, rows, id) {
       const f = field(section, null, null, label);
       return (
         <>
           <textarea
             {...f.props}
+            id={id}
             rows={rows}
             value={value}
             className={mono ? "popup-mono" : undefined}

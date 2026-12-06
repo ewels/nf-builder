@@ -114,13 +114,12 @@ const render = (props: Partial<Parameters<typeof ConfigureForm>[0]> = {}) =>
   );
 
 describe("F-303 configure form", () => {
-  it("F-303 step 4 UX-42: the form has no kind control, and the legends are exactly UX-41's sections", async () => {
+  it("F-303 step 4 UX-42: the form has no kind control, and the section heads are exactly UX-41's sections", async () => {
     await render();
     expect(
-      [...host.querySelectorAll("legend")].map((l) => l.textContent),
-    ).toEqual([
-      "Name",
-      "Description",
+      [...host.querySelectorAll(".form-row > label")].map((l) => l.textContent),
+    ).toEqual(["Name", "Description"]);
+    expect([...host.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
       "Inputs",
       "Stage",
       "Outputs",
@@ -139,7 +138,7 @@ describe("F-303 configure form", () => {
     expect(
       host.querySelector('[role="radiogroup"]:not([data-field$=".mode"])'),
     ).toBeNull();
-    const labels = [...host.querySelectorAll("label, legend")].map(
+    const labels = [...host.querySelectorAll("label, legend, h3")].map(
       (l) => l.textContent?.toLowerCase() ?? "",
     );
     expect(labels.some((t) => /\bkind\b/.test(t))).toBe(false);
@@ -172,8 +171,8 @@ describe("F-303 configure form", () => {
         ],
       },
     });
-    const outputs = [...host.querySelectorAll("fieldset")].find(
-      (f) => f.querySelector("legend")?.textContent === "Outputs",
+    const outputs = [...host.querySelectorAll("section")].find(
+      (f) => f.querySelector("h3")?.textContent === "Outputs",
     ) as HTMLElement;
     expect(outputs.querySelector("code")?.textContent).toBe(record);
     expect(outputs.textContent).toContain(
@@ -228,7 +227,8 @@ describe("F-303 configure form", () => {
     });
     const button = (label: string) =>
       [...host.querySelectorAll("button")].find(
-        (b) => b.textContent === label,
+        (b) =>
+          b.textContent === label || b.getAttribute("aria-label") === label,
       ) as HTMLButtonElement;
     await act(async () => button("Add input").click());
     const added = onChange.mock.calls.at(-1)?.[0](form) as TypedProcessForm;
@@ -239,7 +239,7 @@ describe("F-303 configure form", () => {
       nullable: false,
       description: "",
     });
-    await act(async () => button("Remove input name").click());
+    await act(async () => button("Remove name").click());
     const removed = onChange.mock.calls.at(-1)?.[0](form) as TypedProcessForm;
     expect(removed.inputs).toHaveLength(1);
     await act(async () => button("Move input name down").click());
@@ -302,14 +302,16 @@ describe("F-303 configure form", () => {
 
   it("F-303 UX-44: a disabled form (while applying) disables its fields and buttons", async () => {
     await render({ disabled: true });
-    expect(host.querySelector("fieldset")?.hasAttribute("disabled")).toBe(true);
+    expect(
+      host.querySelector("fieldset.popup-form")?.hasAttribute("disabled"),
+    ).toBe(true);
   });
 });
 
 describe("F-318 configure form value modes", () => {
   const button = (label: string) =>
     [...host.querySelectorAll("button")].find(
-      (b) => b.textContent === label,
+      (b) => b.textContent === label || b.getAttribute("aria-label") === label,
     ) as HTMLButtonElement;
   const last = (onChange: ReturnType<typeof vi.fn>): TypedProcessForm =>
     onChange.mock.calls.at(-1)?.[0](form) as TypedProcessForm;
@@ -463,5 +465,64 @@ describe("F-303 draft problems", () => {
       ["directives", 0, "Enter a value for container."],
     ]);
     expect(draftProblems(form)).toEqual([]);
+  });
+
+  it("F-711 step 2 UX-41: Add buttons sit in section heads", async () => {
+    await render();
+    const heads = [...host.querySelectorAll(".popup-section-head")];
+    const adds = heads.map((h) => [
+      h.querySelector("h3")?.textContent,
+      h.querySelector("button")?.textContent ?? null,
+    ]);
+    expect(adds).toEqual([
+      ["Inputs", "Add input"],
+      ["Stage", "Add stage entry"],
+      ["Outputs", "Add output"],
+      ["Topics", "Add topic"],
+      ["Directives", "Choose a directive"],
+      ["Script", null],
+      ["Stub", null],
+    ]);
+    for (const h of heads) {
+      const section = h.closest("section");
+      expect(section?.getAttribute("aria-labelledby")).toBe(
+        h.querySelector("h3")?.id,
+      );
+    }
+    expect(host.querySelector("legend")).toBeNull();
+  });
+
+  it("F-711 step 3 UX-41: one Name/Type header, no visible per-row labels, × named Remove <name>", async () => {
+    await render();
+    const inputs = [...host.querySelectorAll("section")].find(
+      (s) => s.querySelector("h3")?.textContent === "Inputs",
+    ) as HTMLElement;
+    expect(
+      [...inputs.querySelectorAll(".decl-head span")]
+        .map((s) => s.textContent)
+        .filter(Boolean),
+    ).toEqual(["Name", "Type"]);
+    // the fields are named for assistive technology, not by a visible label in every row
+    expect(host.querySelector(".popup-field-label")).toBeNull();
+    expect(
+      inputs
+        .querySelector('[data-field="inputs.0.name"]')
+        ?.getAttribute("aria-label"),
+    ).toBe("Input name");
+    const row = inputs.querySelector("li") as HTMLElement;
+    expect(row.getAttribute("role")).toBe("group");
+    expect(row.getAttribute("aria-label")).toBe("name");
+    const remove = row.querySelector('button[aria-label="Remove name"]');
+    expect(remove?.textContent).toBe("");
+    expect(row.querySelector(".grip")).not.toBeNull();
+    // the description row sits under the name and type, with Nullable on it
+    const description = row.querySelector(".decl-description") as HTMLElement;
+    expect(
+      description.querySelector('[data-field="inputs.0.description"]'),
+    ).not.toBeNull();
+    expect(description.textContent).toContain("Nullable");
+    // a row the form keeps as code has no grip, no × and no fields
+    const kept = inputs.querySelectorAll("li")[1] as HTMLElement;
+    expect(kept.querySelector("button, input")).toBeNull();
   });
 });

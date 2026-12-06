@@ -71,10 +71,12 @@ describe("F-316 workflow form", () => {
   it("F-316 UX-46: a row per take and emit with name, type (typed only) and description; the emit value is read-only", async () => {
     await render();
     expect(
-      [...host.querySelectorAll("legend")]
-        .filter((l) => l.closest(".popup-row") === null)
-        .map((l) => l.textContent),
-    ).toEqual(["Name", "Description", "Takes", "Emits"]);
+      [...host.querySelectorAll(".form-row > label")].map((l) => l.textContent),
+    ).toEqual(["Name", "Description"]);
+    expect([...host.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
+      "Takes",
+      "Emits",
+    ]);
     for (const name of [
       "takes.0.name",
       "takes.0.type",
@@ -111,9 +113,10 @@ describe("F-316 workflow form", () => {
     await render({ onChange });
     const button = (label: string) =>
       [...host.querySelectorAll("button")].find(
-        (b) => b.textContent === label,
+        (b) =>
+          b.textContent === label || b.getAttribute("aria-label") === label,
       ) as HTMLButtonElement;
-    await act(async () => button("Remove take index").click());
+    await act(async () => button("Remove index").click());
     expect(
       (last(onChange)(form) as WorkflowForm).takes.map((t) => t.name),
     ).toEqual(["reads"]);
@@ -154,7 +157,7 @@ describe("F-316 workflow form", () => {
     ]);
   });
 
-  it("F-316 UX-44 UX-51: a refusal about a whole section marks and focuses its fieldset and shows the message", async () => {
+  it("F-316 UX-44 UX-51: a refusal about a whole section marks and focuses its section and shows the message", async () => {
     await render({
       fields: [
         {
@@ -163,7 +166,7 @@ describe("F-316 workflow form", () => {
         },
       ],
     });
-    const section = host.querySelector('fieldset[data-field="takes"]');
+    const section = host.querySelector('section[data-field="takes"]');
     expect(section).not.toBeNull();
     expect(section?.getAttribute("tabindex")).toBe("-1");
     expect(section?.getAttribute("data-invalid")).toBe("true");

@@ -3,6 +3,7 @@
 // Presentational: it edits the draft through `onChange` and knows nothing of the engine (AR-31).
 import type { FieldProblem, FormChoices, RecordForm } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
+import { FormRow } from "../ui/form-row";
 import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
@@ -30,18 +31,33 @@ export function RecordFormView({
           <option key={t} value={t} />
         ))}
       </datalist>
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Name</legend>
-        {text("name", null, "", "Record name", draft.name, (v) =>
-          onChange((d) => ({ ...d, name: v })),
-        )}
-      </fieldset>
-      <div className="popup-lists" aria-disabled={disabled || undefined}>
+      <fieldset className="popup-form" disabled={disabled}>
+        <section className="popup-section">
+          <FormRow label="Name">
+            {(c) =>
+              text(
+                "name",
+                null,
+                "",
+                "Record name",
+                draft.name,
+                (v) => onChange((d) => ({ ...d, name: v })),
+                { mono: true, inline: true, id: c.id },
+              )
+            }
+          </FormRow>
+        </section>
         <RowList
           legend="Fields"
           noun="field"
+          head={
+            <>
+              <span>Name</span>
+              <span>Type</span>
+            </>
+          }
           rows={draft.fields}
-          label={(row, i) => row.name || `${i + 1}`}
+          label={(row) => row.name}
           onAdd={() =>
             set([...draft.fields, { origin: null, name: "", type: "String" }])
           }
@@ -49,8 +65,14 @@ export function RecordFormView({
           onMove={(i, by) => set(moved(draft.fields, i, by))}
           render={(row, i) => (
             <>
-              {text("fields", i, "name", "Field name", row.name, (v) =>
-                set(replaceAt(draft.fields, i, { ...row, name: v })),
+              {text(
+                "fields",
+                i,
+                "name",
+                "Field name",
+                row.name,
+                (v) => set(replaceAt(draft.fields, i, { ...row, name: v })),
+                { mono: true, inline: true },
               )}
               {text(
                 "fields",
@@ -59,7 +81,7 @@ export function RecordFormView({
                 `Type of field ${row.name || i + 1}`,
                 row.type,
                 (v) => set(replaceAt(draft.fields, i, { ...row, type: v })),
-                { list: typesId, mono: true },
+                { list: typesId, mono: true, inline: true },
               )}
             </>
           )}
@@ -69,7 +91,7 @@ export function RecordFormView({
             reads of values typed as this record.
           </span>
         </RowList>
-      </div>
+      </fieldset>
     </div>
   );
 }

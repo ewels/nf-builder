@@ -5,7 +5,9 @@ import type {
   DirectiveRow,
   ValueMode,
 } from "@nf-builder/engine";
-import { type JSX, useEffect, useRef } from "react";
+import { type JSX, useEffect, useId, useRef } from "react";
+import { GlyphIcon } from "../shell/icons";
+import { IconButton } from "../ui/icon-button";
 import { DirectivePicker } from "./directive-picker";
 import {
   type FormFields,
@@ -14,6 +16,7 @@ import {
   withoutAt,
 } from "./form-fields";
 import { RowList } from "./row-list";
+import { SectionHead } from "./section-head";
 
 const STRING_MODES: readonly ValueMode[] = ["string", "expression"];
 
@@ -44,8 +47,9 @@ export function DirectivesSection({
     <RowList
       legend="Directives"
       noun="directive"
+      layout="keyed"
       rows={rows}
-      label={(row, i) => (row.kind === "named" ? row.name : `${i + 1}`)}
+      label={(row, i) => (row.kind === "named" ? row.name : "")}
       code={(row) => (row.kind === "code" ? row.text : null)}
       onAdd={() => {
         const first = document.getElementById(`${id}-picker`);
@@ -110,7 +114,6 @@ export function ScriptSections({
   fields,
   script,
   stub,
-  disabled,
   onScript,
   onStub,
 }: {
@@ -120,7 +123,6 @@ export function ScriptSections({
     readonly text: string;
   };
   readonly stub: string | null;
-  readonly disabled: boolean;
   readonly onScript: (script: {
     readonly label: "script" | "exec" | "shell";
     readonly text: string;
@@ -128,10 +130,12 @@ export function ScriptSections({
   readonly onStub: (stub: string | null) => void;
 }): JSX.Element {
   const { area } = fields;
+  const scriptId = useId();
+  const stubId = useId();
   return (
     <>
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Script</legend>
+      <section className="popup-section" aria-labelledby={scriptId}>
+        <SectionHead id={scriptId} title="Script" />
         <p className="popup-note">{`The ${script.label}: section`}</p>
         {area(
           "script",
@@ -141,30 +145,25 @@ export function ScriptSections({
           true,
           8,
         )}
-      </fieldset>
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Stub</legend>
-        {stub === null ? (
-          <button
-            type="button"
-            className="btn btn-ghost popup-add"
-            onClick={() => onStub("")}
-          >
-            Add stub
-          </button>
-        ) : (
-          <>
+      </section>
+      <section className="popup-section" aria-labelledby={stubId}>
+        <SectionHead
+          id={stubId}
+          title="Stub"
+          addLabel="Add stub"
+          onAdd={stub === null ? () => onStub("") : undefined}
+        />
+        {stub === null ? null : (
+          <div className="popup-stub">
             {area("stub", "Stub", stub, (v) => onStub(v), true, 4)}
-            <button
-              type="button"
-              className="btn btn-ghost popup-add"
+            <IconButton
+              label="Remove stub"
+              icon={<GlyphIcon name="close" />}
               onClick={() => onStub(null)}
-            >
-              Remove stub
-            </button>
-          </>
+            />
+          </div>
         )}
-      </fieldset>
+      </section>
     </>
   );
 }

@@ -6,6 +6,7 @@ import type {
   FormChoices,
 } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
+import { FormRow } from "../ui/form-row";
 import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
@@ -32,25 +33,33 @@ export function FactoryFormView({
           <option key={f} value={f} />
         ))}
       </datalist>
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Factory</legend>
-        <p className="popup-note">Called on {draft.namespace}.</p>
-        {text(
-          "factory",
-          null,
-          "",
-          "Channel factory",
-          draft.factory,
-          (v) => onChange((d) => ({ ...d, factory: v })),
-          { list: factoriesId, mono: true },
-        )}
-      </fieldset>
-      <div className="popup-lists" aria-disabled={disabled || undefined}>
+      <fieldset className="popup-form" disabled={disabled}>
+        <section className="popup-section">
+          <FormRow
+            label="Factory"
+            help={
+              <span className="popup-note">Called on {draft.namespace}.</span>
+            }
+          >
+            {(c) =>
+              text(
+                "factory",
+                null,
+                "",
+                "Channel factory",
+                draft.factory,
+                (v) => onChange((d) => ({ ...d, factory: v })),
+                { list: factoriesId, mono: true, inline: true, id: c.id },
+              )
+            }
+          </FormRow>
+        </section>
         <RowList
           legend="Arguments"
           noun="argument"
+          layout="keyed"
           rows={draft.args}
-          label={(row, i) => row.name || `${i + 1}`}
+          label={(row) => row.name}
           onAdd={() =>
             set([
               ...draft.args,
@@ -68,7 +77,7 @@ export function FactoryFormView({
                 `Name of argument ${i + 1} (empty for a positional one)`,
                 row.name,
                 (v) => set(replaceAt(draft.args, i, { ...row, name: v })),
-                { mono: true },
+                { mono: true, inline: true },
               )}
               {valued(
                 "arguments",
@@ -89,7 +98,7 @@ export function FactoryFormView({
             </>
           )}
         />
-      </div>
+      </fieldset>
     </div>
   );
 }

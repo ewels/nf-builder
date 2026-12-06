@@ -61,7 +61,9 @@ test("F-306 step 1 LA-10 UX-41: editing LEGACY_COUNT's inputs in the popup keeps
     form.locator('[data-field="inputs.0.qualifier"]'),
     "tuple",
   );
-  await expect(form.locator("legend", { hasText: /^Stage$/ })).toHaveCount(0);
+  await expect(
+    form.getByRole("heading", { name: "Stage", exact: true }),
+  ).toHaveCount(0);
   await form.locator('[data-field="inputs.0.components.1.arg"]').fill("fastq");
   await form.getByRole("button", { name: "Add input", exact: true }).click();
   await form.locator('[data-field="inputs.1.arg"]').fill("args");

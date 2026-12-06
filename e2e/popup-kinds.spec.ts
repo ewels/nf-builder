@@ -229,7 +229,7 @@ test("F-305 UX-32: a refused edit keeps the popup open and says why, and the par
   const form = dialog(page, "Edit params");
   await expect(form).toContainText("nextflow_schema.json");
   // greeting is read by the factory, so removing it is refused naming the file
-  await form.getByRole("button", { name: "Remove param greeting" }).click();
+  await form.getByRole("button", { name: "Remove greeting" }).click();
   await form.getByRole("button", { name: "Apply" }).click();
   await expect(form.locator(".popup-message")).toContainText(
     "greeting is still read in main.nf",

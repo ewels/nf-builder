@@ -129,7 +129,7 @@ const typeInto = async (name: string, value: string) => {
 };
 const button = (label: string) =>
   [...host.querySelectorAll("button")].find(
-    (b) => b.textContent === label,
+    (b) => b.textContent === label || b.getAttribute("aria-label") === label,
   ) as HTMLButtonElement;
 const last = (onChange: ReturnType<typeof vi.fn>): LegacyProcessForm =>
   onChange.mock.calls.at(-1)?.[0](form) as LegacyProcessForm;
@@ -138,10 +138,9 @@ describe("F-306 legacy process form", () => {
   it("F-306 UX-41 UX-42: the sections are name, description, inputs, outputs, directives, script and stub, and there is no kind control and no migration", async () => {
     await render();
     expect(
-      [...host.querySelectorAll("legend")].map((l) => l.textContent),
-    ).toEqual([
-      "Name",
-      "Description",
+      [...host.querySelectorAll(".form-row > label")].map((l) => l.textContent),
+    ).toEqual(["Name", "Description"]);
+    expect([...host.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
       "Inputs",
       "Outputs",
       "Directives",
@@ -261,7 +260,9 @@ describe("F-306 legacy process form", () => {
     ).toBe("true");
     expect(document.activeElement).toBe(field("inputs.0.components.1.arg"));
     await render({ disabled: true });
-    expect(host.querySelector("fieldset")?.hasAttribute("disabled")).toBe(true);
+    expect(
+      host.querySelector("fieldset.popup-form")?.hasAttribute("disabled"),
+    ).toBe(true);
   });
 
   it("F-306 UX-44: the page flags an emit that isn't an identifier, a repeated emit and a repeated input name", () => {
@@ -312,7 +313,7 @@ describe("F-306 legacy process form", () => {
     } as TypedProcessForm;
     await render({ draft: typed });
     expect(
-      [...host.querySelectorAll("legend")].map((l) => l.textContent),
+      [...host.querySelectorAll("h3")].map((h) => h.textContent),
     ).toContain("Stage");
   });
 });

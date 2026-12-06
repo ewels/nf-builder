@@ -288,10 +288,11 @@ for (const scheme of SCHEMES) {
       "border-bottom-color",
       await colour("--accent"),
     );
-    await expect(dialog.locator(".popup-section").first()).toHaveCSS(
-      "border-radius",
-      "6px",
-    );
+    // ADR 0103: sections are plain, with an h3 head and no border
+    const inputsSection = dialog.locator(".popup-section", {
+      has: page.getByRole("heading", { name: "Inputs", level: 3 }),
+    });
+    await expect(inputsSection).toHaveCSS("border-top-width", "0px");
     const add = dialog.getByRole("button", { name: "Add input", exact: true });
     await expect(add).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(add).toHaveCSS("color", await colour("--accent"));

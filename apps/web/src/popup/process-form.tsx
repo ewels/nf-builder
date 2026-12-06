@@ -10,6 +10,7 @@ import {
   type ValueMode,
 } from "@nf-builder/engine";
 import type { JSX } from "react";
+import { FormRow } from "../ui/form-row";
 import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { DirectivesSection, ScriptSections } from "./process-sections";
 import { RowList } from "./row-list";
@@ -77,36 +78,51 @@ export function ProcessForm({
           </option>
         ))}
       </datalist>
-      {draft.kept.length > 0 ? (
-        <p className="popup-note">Kept as written: {draft.kept.join(", ")}</p>
-      ) : null}
+      <fieldset className="popup-form" disabled={disabled}>
+        {draft.kept.length > 0 ? (
+          <p className="popup-note">Kept as written: {draft.kept.join(", ")}</p>
+        ) : null}
 
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Name</legend>
-        {text("name", null, "", "Process name", draft.name, (v) =>
-          set("name", v),
-        )}
-      </fieldset>
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Description</legend>
-        {area(
-          "description",
-          "Description",
-          draft.description,
-          (v) => set("description", v),
-          false,
-          2,
-        )}
-      </fieldset>
+        <section className="popup-section">
+          <FormRow label="Name">
+            {(c) =>
+              text(
+                "name",
+                null,
+                "",
+                "Process name",
+                draft.name,
+                (v) => set("name", v),
+                { mono: true, inline: true, id: c.id },
+              )
+            }
+          </FormRow>
+          <FormRow label="Description">
+            {(c) =>
+              area(
+                "description",
+                "Description",
+                draft.description,
+                (v) => set("description", v),
+                false,
+                2,
+                c.id,
+              )
+            }
+          </FormRow>
+        </section>
 
-      <div className="popup-lists" aria-disabled={disabled || undefined}>
         <RowList
           legend="Inputs"
           noun="input"
           rows={draft.inputs}
-          label={(row, i) =>
-            row.kind === "named" ? row.name || `${i + 1}` : `${i + 1}`
+          head={
+            <>
+              <span>Name</span>
+              <span>Type</span>
+            </>
           }
+          label={(row) => (row.kind === "named" ? row.name : "")}
           code={(row) => (row.kind === "code" ? row.text : null)}
           onAdd={() =>
             append("inputs", {
@@ -123,8 +139,14 @@ export function ProcessForm({
           render={(row, i) =>
             row.kind !== "named" ? null : (
               <>
-                {text("inputs", i, "name", "Input name", row.name, (v) =>
-                  setRow("inputs", i, { ...row, name: v }),
+                {text(
+                  "inputs",
+                  i,
+                  "name",
+                  "Input name",
+                  row.name,
+                  (v) => setRow("inputs", i, { ...row, name: v }),
+                  { mono: true, inline: true },
                 )}
                 {text(
                   "inputs",
@@ -133,7 +155,22 @@ export function ProcessForm({
                   "Input type",
                   row.type,
                   (v) => setRow("inputs", i, { ...row, type: v }),
-                  { list: typesId },
+                  { list: typesId, mono: true, inline: true },
+                )}
+              </>
+            )
+          }
+          description={(row, i) =>
+            row.kind !== "named" ? null : (
+              <>
+                {text(
+                  "inputs",
+                  i,
+                  "description",
+                  "Input description",
+                  row.description,
+                  (v) => setRow("inputs", i, { ...row, description: v }),
+                  { inline: true },
                 )}
                 <label className="popup-check">
                   <input
@@ -148,14 +185,6 @@ export function ProcessForm({
                   />
                   Nullable
                 </label>
-                {text(
-                  "inputs",
-                  i,
-                  "description",
-                  "Input description",
-                  row.description,
-                  (v) => setRow("inputs", i, { ...row, description: v }),
-                )}
               </>
             )
           }
@@ -163,6 +192,7 @@ export function ProcessForm({
         <RowList
           legend="Stage"
           noun="stage entry"
+          layout="keyed"
           rows={draft.stage}
           label={(row) => row.directive}
           code={() => null}
@@ -183,7 +213,7 @@ export function ProcessForm({
                 "Stage directive",
                 row.directive,
                 (v) => setRow("stage", i, { ...row, directive: v }),
-                { list: stageId },
+                { list: stageId, mono: true, inline: true },
               )}
               {text(
                 "stage",
@@ -192,7 +222,7 @@ export function ProcessForm({
                 "Stage arguments",
                 row.args,
                 (v) => setRow("stage", i, { ...row, args: v }),
-                { mono: true },
+                { mono: true, inline: true },
               )}
             </>
           )}
@@ -200,8 +230,9 @@ export function ProcessForm({
         <RowList
           legend="Outputs"
           noun="output"
+          layout="output"
           rows={draft.outputs}
-          label={(row, i) => row.name || `${i + 1}`}
+          label={(row) => row.name}
           code={keptOutput}
           onAdd={() =>
             append("outputs", {
@@ -217,17 +248,14 @@ export function ProcessForm({
           onMove={(i, by) => set("outputs", moved(draft.outputs, i, by))}
           render={(row, i) => (
             <>
-              {text("outputs", i, "name", "Output name", row.name, (v) =>
-                setRow("outputs", i, { ...row, name: v }),
-              )}
               {text(
                 "outputs",
                 i,
-                "type",
-                "Output type",
-                row.type,
-                (v) => setRow("outputs", i, { ...row, type: v }),
-                { list: typesId },
+                "name",
+                "Output name",
+                row.name,
+                (v) => setRow("outputs", i, { ...row, name: v }),
+                { mono: true, inline: true },
               )}
               {valued(
                 "outputs",
@@ -244,6 +272,19 @@ export function ProcessForm({
                     type: retypeOutput(row.type, row.mode, next.mode),
                   }),
               )}
+            </>
+          )}
+          description={(row, i) => (
+            <>
+              {text(
+                "outputs",
+                i,
+                "type",
+                "Output type",
+                row.type,
+                (v) => setRow("outputs", i, { ...row, type: v }),
+                { list: typesId, mono: true, inline: true },
+              )}
               {text(
                 "outputs",
                 i,
@@ -251,6 +292,7 @@ export function ProcessForm({
                 "Output description",
                 row.description,
                 (v) => setRow("outputs", i, { ...row, description: v }),
+                { inline: true },
               )}
             </>
           )}
@@ -258,10 +300,9 @@ export function ProcessForm({
         <RowList
           legend="Topics"
           noun="topic"
+          layout="keyed"
           rows={draft.topics}
-          label={(row, i) =>
-            row.kind === "emit" ? row.topic || `${i + 1}` : `${i + 1}`
-          }
+          label={(row) => (row.kind === "emit" ? row.topic : "")}
           code={(row) => (row.kind === "code" ? row.text : null)}
           onAdd={() =>
             append("topics", {
@@ -276,6 +317,15 @@ export function ProcessForm({
           render={(row, i) =>
             row.kind !== "emit" ? null : (
               <>
+                {text(
+                  "topics",
+                  i,
+                  "topic",
+                  "Topic name",
+                  row.topic,
+                  (v) => setRow("topics", i, { ...row, topic: v }),
+                  { mono: true, inline: true },
+                )}
                 {valued(
                   "topics",
                   i,
@@ -290,9 +340,6 @@ export function ProcessForm({
                       value: next.text,
                     }),
                 )}
-                {text("topics", i, "topic", "Topic name", row.topic, (v) =>
-                  setRow("topics", i, { ...row, topic: v }),
-                )}
               </>
             )
           }
@@ -303,16 +350,15 @@ export function ProcessForm({
           choices={choices.directives}
           onChange={(rows) => set("directives", rows)}
         />
-      </div>
 
-      <ScriptSections
-        fields={ff}
-        script={draft.script}
-        stub={draft.stub}
-        disabled={disabled}
-        onScript={(script) => set("script", script)}
-        onStub={(stub) => set("stub", stub)}
-      />
+        <ScriptSections
+          fields={ff}
+          script={draft.script}
+          stub={draft.stub}
+          onScript={(script) => set("script", script)}
+          onStub={(stub) => set("stub", stub)}
+        />
+      </fieldset>
     </div>
   );
 }

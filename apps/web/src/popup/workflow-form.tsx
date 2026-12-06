@@ -8,6 +8,7 @@ import type {
   WorkflowForm,
 } from "@nf-builder/engine";
 import type { JSX } from "react";
+import { FormRow } from "../ui/form-row";
 import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
@@ -35,34 +36,54 @@ export function WorkflowFormView({
   };
   const set = <K extends keyof WorkflowForm>(key: K, value: WorkflowForm[K]) =>
     onChange((d) => ({ ...d, [key]: value }));
+  const head = (
+    <>
+      <span>Name</span>
+      {draft.typed ? <span>Type</span> : null}
+    </>
+  );
+  const layout = draft.typed ? "pair" : "single";
   return (
     <div ref={root} className="configure-form">
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Name</legend>
-        {text("name", null, "", "Workflow name", draft.name, (v) =>
-          set("name", v),
-        )}
-      </fieldset>
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Description</legend>
-        {area(
-          "description",
-          "Description",
-          draft.description,
-          (v) => set("description", v),
-          false,
-          2,
-        )}
-      </fieldset>
+      <fieldset className="popup-form" disabled={disabled}>
+        <section className="popup-section">
+          <FormRow label="Name">
+            {(c) =>
+              text(
+                "name",
+                null,
+                "",
+                "Workflow name",
+                draft.name,
+                (v) => set("name", v),
+                { mono: true, inline: true, id: c.id },
+              )
+            }
+          </FormRow>
+          <FormRow label="Description">
+            {(c) =>
+              area(
+                "description",
+                "Description",
+                draft.description,
+                (v) => set("description", v),
+                false,
+                2,
+                c.id,
+              )
+            }
+          </FormRow>
+        </section>
 
-      <div className="popup-lists" aria-disabled={disabled || undefined}>
         <RowList
           legend="Takes"
           noun="take"
+          layout={layout}
+          head={head}
           field="takes"
           problem={sectionProblem("takes")}
           rows={draft.takes}
-          label={(row, i) => row.name || `${i + 1}`}
+          label={(row) => row.name}
           onAdd={() =>
             set("takes", [
               ...draft.takes,
@@ -73,8 +94,15 @@ export function WorkflowFormView({
           onMove={(i, by) => set("takes", moved(draft.takes, i, by))}
           render={(row, i) => (
             <>
-              {text("takes", i, "name", "Take name", row.name, (v) =>
-                set("takes", replaceAt(draft.takes, i, { ...row, name: v })),
+              {text(
+                "takes",
+                i,
+                "name",
+                "Take name",
+                row.name,
+                (v) =>
+                  set("takes", replaceAt(draft.takes, i, { ...row, name: v })),
+                { mono: true, inline: true },
               )}
               {draft.typed
                 ? text(
@@ -88,33 +116,36 @@ export function WorkflowFormView({
                         "takes",
                         replaceAt(draft.takes, i, { ...row, type: v }),
                       ),
-                    { mono: true },
+                    { mono: true, inline: true },
                   )
                 : null}
-              {text(
-                "takes",
-                i,
-                "description",
-                `Description of take ${row.name || i + 1}`,
-                row.description,
-                (v) =>
-                  set(
-                    "takes",
-                    replaceAt(draft.takes, i, { ...row, description: v }),
-                  ),
-              )}
             </>
           )}
+          description={(row, i) =>
+            text(
+              "takes",
+              i,
+              "description",
+              `Description of take ${row.name || i + 1}`,
+              row.description,
+              (v) =>
+                set(
+                  "takes",
+                  replaceAt(draft.takes, i, { ...row, description: v }),
+                ),
+              { inline: true },
+            )
+          }
         />
         <RowList
           legend="Emits"
           noun="emit"
+          layout={layout}
+          head={head}
           field="emits"
           problem={sectionProblem("emits")}
           rows={draft.emits}
-          label={(row, i) =>
-            row.kind === "named" ? row.name || `${i + 1}` : `${i + 1}`
-          }
+          label={(row) => (row.kind === "named" ? row.name : "")}
           code={(row) => (row.kind === "code" ? row.text : null)}
           onAdd={() =>
             set("emits", [
@@ -133,8 +164,18 @@ export function WorkflowFormView({
           render={(row, i) =>
             row.kind !== "named" ? null : (
               <>
-                {text("emits", i, "name", "Emit name", row.name, (v) =>
-                  set("emits", replaceAt(draft.emits, i, { ...row, name: v })),
+                {text(
+                  "emits",
+                  i,
+                  "name",
+                  "Emit name",
+                  row.name,
+                  (v) =>
+                    set(
+                      "emits",
+                      replaceAt(draft.emits, i, { ...row, name: v }),
+                    ),
+                  { mono: true, inline: true },
                 )}
                 {draft.typed
                   ? text(
@@ -148,11 +189,17 @@ export function WorkflowFormView({
                           "emits",
                           replaceAt(draft.emits, i, { ...row, type: v }),
                         ),
-                      { mono: true },
+                      { mono: true, inline: true },
                     )
                   : null}
+              </>
+            )
+          }
+          description={(row, i) =>
+            row.kind !== "named" ? null : (
+              <>
                 <fieldset
-                  className="popup-field"
+                  className="popup-field popup-emit-value"
                   aria-describedby={`${id}-connect-${i}`}
                 >
                   <legend id={`${id}-value-${i}`} className="popup-field-label">
@@ -176,12 +223,13 @@ export function WorkflowFormView({
                       "emits",
                       replaceAt(draft.emits, i, { ...row, description: v }),
                     ),
+                  { inline: true },
                 )}
               </>
             )
           }
         />
-      </div>
+      </fieldset>
     </div>
   );
 }

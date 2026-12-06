@@ -3,6 +3,8 @@
 // no engine knowledge (AR-31).
 import type { QualifiedItem } from "@nf-builder/engine";
 import type { JSX } from "react";
+import { GlyphIcon } from "../shell/icons";
+import { IconButton } from "../ui/icon-button";
 import { Select } from "../ui/select";
 import { type FormFields, replaceAt, withoutAt } from "./form-fields";
 
@@ -50,9 +52,6 @@ function QualifierSelect({
   const list = choices.includes(value) ? choices : [value, ...choices];
   return (
     <span className="popup-field">
-      <span className="popup-field-label" aria-hidden="true">
-        {label}
-      </span>
       <Select
         {...f.props}
         value={value}
@@ -155,7 +154,7 @@ export function QualifiedLine({
                       `Component ${j + 1} value`,
                       c.arg,
                       (v) => setComponent({ arg: v }),
-                      { mono: true },
+                      { mono: true, inline: true },
                     )}
                 {text(
                   section,
@@ -164,23 +163,21 @@ export function QualifiedLine({
                   `Component ${j + 1} options`,
                   c.options,
                   (v) => setComponent({ options: v }),
-                  { mono: true },
+                  { mono: true, inline: true },
                 )}
-                <button
-                  className="btn btn-ghost btn-sm"
-                  type="button"
+                <IconButton
+                  label={`Remove component ${j + 1} of ${noun} ${name}`}
+                  icon={<GlyphIcon name="close" />}
                   onClick={() =>
                     onChange({ components: withoutAt(line.components, j) })
                   }
-                >
-                  {`Remove component ${j + 1} of ${noun} ${name}`}
-                </button>
+                />
               </div>
             );
           })}
           <button
             type="button"
-            className="btn btn-ghost popup-add"
+            className="btn btn-ghost btn-sm popup-add"
             onClick={() =>
               onChange({
                 components: [
@@ -190,6 +187,7 @@ export function QualifiedLine({
               })
             }
           >
+            <GlyphIcon name="plus" />
             {`Add component to ${noun} ${name}`}
           </button>
           {fields.field(section, index, "components", "Components").message}
@@ -202,7 +200,7 @@ export function QualifiedLine({
           `${noun[0]?.toUpperCase()}${noun.slice(1)} value`,
           line.arg,
           (v) => onChange({ arg: v }),
-          { mono: true },
+          { mono: true, inline: true },
         )
       )}
       {text(
@@ -212,7 +210,7 @@ export function QualifiedLine({
         `${noun[0]?.toUpperCase()}${noun.slice(1)} options`,
         line.options,
         (v) => onChange({ options: v }),
-        { mono: true },
+        { mono: true, inline: true },
       )}
     </div>
   );

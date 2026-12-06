@@ -3,6 +3,7 @@
 // field. A step the form can't model is shown as written. Presentational (AR-31).
 import type { ChainForm, FieldProblem, FormChoices } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
+import { FormRow } from "../ui/form-row";
 import { ClosureField } from "./closure-field";
 import {
   fieldName,
@@ -37,13 +38,16 @@ export function ChainFormView({
           <option key={o} value={o} />
         ))}
       </datalist>
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Receiver</legend>
-        <p className="popup-note">
-          <code>{draft.receiver}</code> is connected on the canvas.
-        </p>
-      </fieldset>
-      <div className="popup-lists" aria-disabled={disabled || undefined}>
+      <fieldset className="popup-form" disabled={disabled}>
+        <section className="popup-section">
+          <FormRow label="Receiver">
+            {() => (
+              <span className="popup-note">
+                <code>{draft.receiver}</code> is connected on the canvas.
+              </span>
+            )}
+          </FormRow>
+        </section>
         <RowList
           legend="Operators"
           noun="operator"
@@ -56,9 +60,7 @@ export function ChainFormView({
             )
           }
           rows={draft.steps}
-          label={(row, i) =>
-            row.kind === "step" ? row.operator || `${i + 1}` : `${i + 1}`
-          }
+          label={(row, i) => (row.kind === "step" ? row.operator : "")}
           code={(row) => (row.kind === "code" ? row.text : null)}
           onAdd={() =>
             set([
@@ -85,7 +87,7 @@ export function ChainFormView({
                   row.operator,
                   (v) =>
                     set(replaceAt(draft.steps, i, { ...row, operator: v })),
-                  { list: operatorsId, mono: true },
+                  { list: operatorsId, mono: true, inline: true },
                 )}
                 {text(
                   "steps",
@@ -94,8 +96,14 @@ export function ChainFormView({
                   `Arguments of ${row.operator || `step ${i + 1}`}`,
                   row.args,
                   (v) => set(replaceAt(draft.steps, i, { ...row, args: v })),
-                  { mono: true },
+                  { mono: true, inline: true },
                 )}
+              </>
+            )
+          }
+          description={(row, i) =>
+            row.kind !== "step" ? null : (
+              <>
                 {row.closure === null ? (
                   <button
                     type="button"
@@ -134,7 +142,7 @@ export function ChainFormView({
             )
           }
         />
-      </div>
+      </fieldset>
     </div>
   );
 }
