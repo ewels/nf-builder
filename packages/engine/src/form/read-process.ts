@@ -317,6 +317,7 @@ export function formChoices(
   rules: ConfigRules,
   local: readonly string[] = [],
   standard: readonly string[] = [],
+  labels: readonly string[] = [],
 ): FormChoices {
   const directives = catalogue.directives
     .filter((d) => !d.deprecated)
@@ -342,6 +343,7 @@ export function formChoices(
     operators: names(catalogue.operators),
     factories: names(catalogue.factories),
     directives,
+    labels,
     stage,
     types: [...types].sort(),
     qualifiers: {

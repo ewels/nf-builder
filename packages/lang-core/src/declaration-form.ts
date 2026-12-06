@@ -431,6 +431,8 @@ export interface FormChoices {
   /** The channel factories: the catalogue's, minus the deprecated ones (F-305). */
   readonly factories?: readonly string[];
   readonly directives: readonly DirectiveChoice[];
+  /** The labels the project's processes and `withLabel:` selectors use, for a `label` directive (F-711). */
+  readonly labels?: readonly string[];
   readonly stage: readonly StageChoice[];
   /** Type names to suggest for an input. */
   readonly types: readonly string[];

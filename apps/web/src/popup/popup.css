@@ -4,21 +4,29 @@
   max-height: 90vh;
 }
 
-.edit-popup h2 {
-  margin: 0 0 var(--space-2);
+.popup-kind {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--kind-fg);
+  background: var(--kind-bg);
+  border-radius: var(--radius-1);
+  font-size: 13px;
+  font-weight: var(--weight-semibold);
 }
 
 .popup-tabs {
   display: flex;
-  gap: var(--space-1);
+  gap: var(--space-4);
   margin-bottom: var(--space-3);
   border-bottom: 1px solid var(--border);
 }
 
-.popup-tabs [role="tab"] {
+.popup-tabs .subtab {
+  padding: var(--space-2) 0;
   font: inherit;
-  font-weight: var(--weight-medium);
-  padding: var(--space-1) var(--space-3);
   color: var(--text-muted);
   background: none;
   border: 0;
@@ -27,18 +35,27 @@
   cursor: pointer;
 }
 
-.popup-tabs [role="tab"][aria-selected="true"] {
+.popup-tabs .subtab[aria-selected="true"] {
   color: var(--text);
+  font-weight: var(--weight-medium);
   border-bottom-color: var(--accent);
 }
 
-.popup-tabs [role="tab"][aria-disabled="true"] {
+.popup-tabs .subtab[aria-disabled="true"] {
   color: var(--text-disabled);
   cursor: default;
 }
 
-/* A fieldset that only groups controls, so that disabling it disables them all (F-323) */
-.popup-bare {
+.popup-tabs .subtab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/* the form's sections are plain: an h3 head, then rows (ADR 0103); the one fieldset only groups the controls so that disabling it disables them all */
+.popup-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -47,14 +64,27 @@
 
 .popup-section {
   min-width: 0;
-  margin: 0 0 var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-2);
+  margin: 0;
 }
 
-.popup-section legend {
-  padding: 0 var(--space-1);
+/* a fieldset or section with no frame of its own */
+.popup-bare {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.popup-section-head {
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--space-1);
+}
+
+.popup-section-head h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
   font-weight: var(--weight-semibold);
 }
 
@@ -64,23 +94,188 @@
   list-style: none;
 }
 
-.popup-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+/* a declaration row: grip, the form's cells, the actions; a description row sits under the cells (artboard Popup) */
+.decl-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+  align-items: center;
+  padding: var(--space-1) 0;
+}
+
+/* no grip (the order is fixed): the cells start at the row's edge, as a form row's control does */
+.decl-nogrip {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.decl-nogrip > .decl-description {
+  grid-column: 1;
+}
+
+.decl-cells {
+  display: grid;
+  grid-template-columns: var(--cells);
   gap: var(--space-2);
-  margin-bottom: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.decl-pair {
+  --cells: repeat(2, minmax(0, 1fr));
+}
+
+.decl-keyed {
+  --cells: 132px minmax(0, 1fr);
+}
+
+/* the same gap as a form row's label column */
+.decl-keyed > .decl-cells {
+  column-gap: var(--space-3);
+}
+
+.decl-output {
+  --cells: 140px minmax(0, 1fr);
+}
+
+.decl-qualified {
+  --cells: 112px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.decl-qualified > .grip,
+.decl-qualified > .popup-row-actions {
+  margin-top: 4px;
+}
+
+.decl-single {
+  --cells: minmax(0, 1fr);
+}
+
+.decl-head {
+  padding-bottom: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.decl-head .decl-end {
+  width: var(--control-md);
+}
+
+.decl-description {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.decl-description > .popup-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.decl-description input[type="text"] {
+  height: 28px;
+  font-size: 12px;
+}
+
+/* a description is one line, as in the artboard */
+.popup-form textarea[rows="1"] {
+  field-sizing: content;
+  min-height: 0;
+  resize: none;
+}
+
+.decl-output .decl-description > .popup-field:first-child {
+  flex: 0 0 140px;
+}
+
+/* a kept row lines up with the cells of the rows around it: the grip's width and gap */
+.decl-kept {
+  padding: var(--space-1) 0 var(--space-1) 28px;
+}
+
+.popup-inline-label {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 .popup-field {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+}
+
+.popup-field input,
+.popup-field select,
+.popup-field [role="combobox"] {
+  width: 100%;
+}
+
+/* the label directive's combobox fills the control column and shows a chevron, as the artboard's select does */
+.popup-label-field {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.popup-label-field .combobox {
+  display: block;
+}
+
+.popup-label-field input[role="combobox"] {
+  width: 100%;
+  box-sizing: border-box;
+  padding-right: 32px;
+}
+
+.popup-label-field > .select-chevron {
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .popup-field-label {
   font-size: 12px;
   color: var(--text-muted);
+}
+
+/* a legacy qualifier line spreads over its row's cells, a tuple's components under them */
+.popup-qualified {
+  display: contents;
+}
+
+.popup-components {
+  grid-column: 1 / -1;
+  order: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* the × hangs into the row's actions column, so the component's cells match the tuple row's */
+.popup-component {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1fr) var(--control-md);
+  margin-right: calc(-1 * (var(--control-md) + var(--space-2)));
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.popup-stub {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.popup-stub textarea {
+  flex: 1;
 }
 
 .edit-popup textarea {
@@ -121,8 +316,8 @@
 
 .popup-row-actions {
   display: flex;
+  align-items: center;
   gap: var(--space-1);
-  margin-left: auto;
 }
 
 .edit-popup .popup-add {
@@ -133,23 +328,11 @@
   color: var(--text-disabled);
 }
 
-.popup-migrate {
-  margin-right: auto;
-}
-
 .popup-check {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-1);
-  align-self: flex-end;
-  padding-bottom: var(--space-1);
-}
-
-.popup-directive-name {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  align-self: center;
 }
 
 .popup-badge {
@@ -162,13 +345,6 @@
 
 .directive-picker {
   margin: var(--space-2) 0;
-}
-
-.directive-picker-label {
-  display: block;
-  margin-bottom: 2px;
-  font-size: 12px;
-  color: var(--text-muted);
 }
 
 .directive-picker .option-label {
@@ -205,11 +381,6 @@
 
 .popup-message:empty {
   display: none;
-}
-
-.popup-tabs [role="tab"]:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
 }
 
 .code-tab-toolbar {

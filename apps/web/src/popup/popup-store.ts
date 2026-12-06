@@ -42,7 +42,7 @@ export interface PopupRequest {
   readonly focus?: FormField;
 }
 
-export type Section = "configure" | "code";
+export type Section = "configure" | "code" | "docs";
 
 /** The Code tab's draft (F-304, UX-43, UX-44). Untouched, the form is the truth; once edited, the text is. */
 export interface CodeDraft {
@@ -555,7 +555,7 @@ export function createPopupStore(deps: {
     const applyCode = async (): Promise<void> => {
       let s = opened();
       if (s === null) return;
-      if (s.section === "configure") {
+      if (s.section !== "code") {
         const problems = draftProblems(s.draft);
         if (problems.length > 0) {
           set({ message: problems[0]?.message ?? null, fields: problems });

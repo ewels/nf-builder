@@ -137,7 +137,7 @@ async function openFastqcPopup(page: Page, name: string): Promise<Locator> {
   const dialog = popup(page);
   await expect(dialog).toBeVisible();
   await expect(
-    dialog.getByRole("combobox", { name: "Add a directive" }),
+    dialog.getByRole("button", { name: "Add directive", exact: true }),
   ).toBeVisible();
   return dialog;
 }
@@ -154,6 +154,9 @@ for (const size of [
       await page.setViewportSize(size);
       await page.emulateMedia({ colorScheme: scheme });
       const dialog = await openFastqcPopup(page, `overflow-${scheme}`);
+      await dialog
+        .getByRole("button", { name: "Add directive", exact: true })
+        .click();
       await dialog.getByRole("combobox", { name: "Add a directive" }).fill("c");
       await expect(dialog.getByRole("option").first()).toBeVisible();
       const body = dialog.locator(".dialog-body");

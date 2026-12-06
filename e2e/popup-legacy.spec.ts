@@ -61,7 +61,9 @@ test("F-306 step 1 LA-10 UX-41: editing LEGACY_COUNT's inputs in the popup keeps
     form.locator('[data-field="inputs.0.qualifier"]'),
     "tuple",
   );
-  await expect(form.locator("legend", { hasText: /^Stage$/ })).toHaveCount(0);
+  await expect(
+    form.getByRole("heading", { name: "Stage", exact: true }),
+  ).toHaveCount(0);
   await form.locator('[data-field="inputs.0.components.1.arg"]').fill("fastq");
   await form.getByRole("button", { name: "Add input", exact: true }).click();
   await form.locator('[data-field="inputs.1.arg"]').fill("args");
@@ -107,6 +109,9 @@ test("F-306 step 2 UX-45 ADR-0007: after editing every section and Apply, no fil
   await form
     .locator('[data-field="outputs.2.description"]')
     .fill("The log, when there is one.");
+  await form
+    .getByRole("button", { name: "Add directive", exact: true })
+    .click();
   await form.getByRole("combobox", { name: "Add a directive" }).fill("cpus");
   await form
     .getByRole("option")

@@ -43,6 +43,10 @@ export type ComboboxProps<V extends string = string> = SelectName & {
   readonly renderOption?: (option: SelectOption<V>, query: string) => ReactNode;
   readonly className?: string;
   readonly disabled?: boolean;
+  /** Focus the input when it mounts (a picker opened by a button). */
+  readonly autoFocus?: boolean;
+  /** The `data-field` of the input, for a form that marks and focuses fields by name. */
+  readonly field?: string;
 };
 
 const defaultCount = (n: number): string =>
@@ -89,6 +93,8 @@ export function Combobox<V extends string>(
     renderOption,
     className,
     disabled,
+    autoFocus,
+    field,
   } = props;
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -158,6 +164,7 @@ export function Combobox<V extends string>(
         type="text"
         role="combobox"
         id={props.id}
+        data-field={field}
         autoComplete="off"
         spellCheck={false}
         aria-expanded={isOpen}
@@ -170,6 +177,8 @@ export function Combobox<V extends string>(
         aria-labelledby={props["aria-labelledby"]}
         placeholder={placeholder}
         disabled={disabled}
+        // biome-ignore lint/a11y/noAutofocus: the caller asks for it when a button has just opened the list
+        autoFocus={autoFocus}
         value={inputValue}
         onChange={(event) => {
           setOpen(true);

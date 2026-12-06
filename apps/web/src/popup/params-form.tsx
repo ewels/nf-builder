@@ -3,7 +3,7 @@
 // (ADR 0084, F-602). Presentational: it edits the draft through `onChange` (AR-31).
 import type { FieldProblem, FormChoices, ParamsForm } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
-import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
 export function ParamsFormView({
@@ -30,12 +30,14 @@ export function ParamsFormView({
           <option key={t} value={t} />
         ))}
       </datalist>
-      <div className="popup-lists" aria-disabled={disabled || undefined}>
+      <fieldset className="popup-form" disabled={disabled}>
         <RowList
           legend="Params"
+          section="params"
           noun="param"
+          head={["Name", "Type"]}
           rows={draft.params}
-          label={(row, i) => row.name || `${i + 1}`}
+          label={(row) => row.name}
           onAdd={() =>
             set([
               ...draft.params,
@@ -49,11 +51,17 @@ export function ParamsFormView({
             ])
           }
           onRemove={(i) => set(withoutAt(draft.params, i))}
-          onMove={(i, by) => set(moved(draft.params, i, by))}
+          onMove={(next) => set(next)}
           render={(row, i) => (
             <>
-              {text("params", i, "name", "Param name", row.name, (v) =>
-                set(replaceAt(draft.params, i, { ...row, name: v })),
+              {text(
+                "params",
+                i,
+                "name",
+                "Param name",
+                row.name,
+                (v) => set(replaceAt(draft.params, i, { ...row, name: v })),
+                { mono: true },
               )}
               {text(
                 "params",
@@ -64,6 +72,10 @@ export function ParamsFormView({
                 (v) => set(replaceAt(draft.params, i, { ...row, type: v })),
                 { list: typesId, mono: true },
               )}
+            </>
+          )}
+          description={(row, i) => (
+            <>
               {valued(
                 "params",
                 i,
@@ -87,11 +99,12 @@ export function ParamsFormView({
             </>
           )}
         />
-      </div>
-      <p className="popup-note">
-        Renaming a param renames its reads in the scripts, its entry in
-        nextflow_schema.json, and its reads and assignments in the config files.
-      </p>
+        <p className="popup-note">
+          Renaming a param renames its reads in the scripts, its entry in
+          nextflow_schema.json, and its reads and assignments in the config
+          files.
+        </p>
+      </fieldset>
     </div>
   );
 }

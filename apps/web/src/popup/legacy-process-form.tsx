@@ -11,7 +11,8 @@ import {
   legacyInputName,
 } from "@nf-builder/engine";
 import type { JSX } from "react";
-import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { FormRow } from "../ui/form-row";
+import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { DirectivesSection, ScriptSections } from "./process-sections";
 import { FALLBACK_QUALIFIERS, QualifiedLine } from "./qualifier-row";
 import { RowList } from "./row-list";
@@ -19,6 +20,8 @@ import { RowList } from "./row-list";
 type Draft = LegacyProcessForm;
 export type DraftChange = (draft: Draft) => Draft;
 type Qualified<R> = Extract<R, { kind: "qualified" }>;
+
+const QUALIFIED_HEAD = ["Qualifier", "Value", "Options"];
 
 const newInput = (): Qualified<LegacyInputRow> => ({
   origin: null,
@@ -64,110 +67,138 @@ export function LegacyProcessFormView({
     onChange((d) => ({ ...d, [key]: value }));
   return (
     <div ref={root} className="configure-form">
-      {draft.kept.length > 0 ? (
-        <p className="popup-note">Kept as written: {draft.kept.join(", ")}</p>
-      ) : null}
+      <fieldset className="popup-form" disabled={disabled}>
+        {draft.kept.length > 0 ? (
+          <p className="popup-note">Kept as written: {draft.kept.join(", ")}</p>
+        ) : null}
 
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Name</legend>
-        {text("name", null, "", "Process name", draft.name, (v) =>
-          set("name", v),
-        )}
-      </fieldset>
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Description</legend>
-        {area(
-          "description",
-          "Description",
-          draft.description,
-          (v) => set("description", v),
-          false,
-          2,
-        )}
-      </fieldset>
+        <section className="popup-section">
+          <FormRow label="Name">
+            {(c) =>
+              text(
+                "name",
+                null,
+                "",
+                "Process name",
+                draft.name,
+                (v) => set("name", v),
+                { mono: true, id: c.id },
+              )
+            }
+          </FormRow>
+          <FormRow label="Description">
+            {(c) =>
+              area(
+                "description",
+                "Description",
+                draft.description,
+                (v) => set("description", v),
+                false,
+                1,
+                c.id,
+              )
+            }
+          </FormRow>
+        </section>
 
-      <div className="popup-lists" aria-disabled={disabled || undefined}>
         <RowList
           legend="Inputs"
+          section="inputs"
           noun="input"
+          layout="qualified"
           rows={draft.inputs}
-          label={(row, i) =>
-            (row.kind === "qualified" ? legacyInputName(row) : "") || `${i + 1}`
+          head={QUALIFIED_HEAD}
+          label={(row) =>
+            row.kind === "qualified" ? legacyInputName(row) : ""
           }
           code={(row) => (row.kind === "code" ? row.text : null)}
           onAdd={() => set("inputs", [...draft.inputs, newInput()])}
           onRemove={(i) => set("inputs", withoutAt(draft.inputs, i))}
-          onMove={(i, by) => set("inputs", moved(draft.inputs, i, by))}
-          render={(row, i) => {
-            if (row.kind !== "qualified") return null;
-            const name = legacyInputName(row);
-            return (
-              <>
-                <QualifiedLine
-                  fields={ff}
-                  section="inputs"
-                  noun="input"
-                  index={i}
-                  name={name || `${i + 1}`}
-                  line={row}
-                  qualifiers={qualifiers.inputs}
-                  onChange={(patch) =>
+          onMove={(next) => set("inputs", next)}
+          render={(row, i) =>
+            row.kind !== "qualified" ? null : (
+              <QualifiedLine
+                fields={ff}
+                section="inputs"
+                noun="input"
+                index={i}
+                name={legacyInputName(row) || `${i + 1}`}
+                line={row}
+                qualifiers={qualifiers.inputs}
+                onChange={(patch) =>
+                  set(
+                    "inputs",
+                    replaceAt(draft.inputs, i, { ...row, ...patch }),
+                  )
+                }
+              />
+            )
+          }
+          description={(row, i) =>
+            row.kind !== "qualified" || legacyInputName(row) === ""
+              ? null
+              : text(
+                  "inputs",
+                  i,
+                  "description",
+                  "Input description",
+                  row.description,
+                  (v) =>
                     set(
                       "inputs",
-                      replaceAt(draft.inputs, i, { ...row, ...patch }),
-                    )
-                  }
-                />
-                {name === ""
-                  ? null
-                  : text(
-                      "inputs",
-                      i,
-                      "description",
-                      "Input description",
-                      row.description,
-                      (v) =>
-                        set(
-                          "inputs",
-                          replaceAt(draft.inputs, i, {
-                            ...row,
-                            description: v,
-                          }),
-                        ),
-                    )}
-              </>
-            );
-          }}
+                      replaceAt(draft.inputs, i, { ...row, description: v }),
+                    ),
+                )
+          }
         />
         <RowList
           legend="Outputs"
+          section="outputs"
           noun="output"
+          layout="qualified"
           rows={draft.outputs}
-          label={(row, i) =>
-            (row.kind === "qualified" ? row.emit : "") || `${i + 1}`
-          }
+          head={QUALIFIED_HEAD}
+          label={(row) => (row.kind === "qualified" ? row.emit : "")}
           code={(row) => (row.kind === "code" ? row.text : null)}
           onAdd={() => set("outputs", [...draft.outputs, newOutput()])}
           onRemove={(i) => set("outputs", withoutAt(draft.outputs, i))}
-          onMove={(i, by) => set("outputs", moved(draft.outputs, i, by))}
-          render={(row, i) => {
+          onMove={(next) => set("outputs", next)}
+          render={(row, i) =>
+            row.kind !== "qualified" ? null : (
+              <QualifiedLine
+                fields={ff}
+                section="outputs"
+                noun="output"
+                index={i}
+                name={row.emit || `${i + 1}`}
+                line={row}
+                qualifiers={qualifiers.outputs}
+                onChange={(patch) =>
+                  set(
+                    "outputs",
+                    replaceAt(draft.outputs, i, { ...row, ...patch }),
+                  )
+                }
+              />
+            )
+          }
+          description={(row, i) => {
             if (row.kind !== "qualified") return null;
             const setRow = (patch: Partial<typeof row>) =>
               set("outputs", replaceAt(draft.outputs, i, { ...row, ...patch }));
             return (
               <>
-                <QualifiedLine
-                  fields={ff}
-                  section="outputs"
-                  noun="output"
-                  index={i}
-                  name={row.emit || `${i + 1}`}
-                  line={row}
-                  qualifiers={qualifiers.outputs}
-                  onChange={(patch) => setRow(patch)}
-                />
-                {text("outputs", i, "emit", "Output emit name", row.emit, (v) =>
-                  setRow({ emit: v }),
+                <span className="popup-inline-label" aria-hidden="true">
+                  emit:
+                </span>
+                {text(
+                  "outputs",
+                  i,
+                  "emit",
+                  "Output emit name",
+                  row.emit,
+                  (v) => setRow({ emit: v }),
+                  { mono: true },
                 )}
                 <label className="popup-check">
                   <input
@@ -181,8 +212,17 @@ export function LegacyProcessFormView({
                   />
                   Optional
                 </label>
-                {text("outputs", i, "topic", "Output topic", row.topic, (v) =>
-                  setRow({ topic: v }),
+                <span className="popup-inline-label" aria-hidden="true">
+                  topic:
+                </span>
+                {text(
+                  "outputs",
+                  i,
+                  "topic",
+                  "Output topic",
+                  row.topic,
+                  (v) => setRow({ topic: v }),
+                  { mono: true, placeholder: "Topic name" },
                 )}
                 {text(
                   "outputs",
@@ -191,6 +231,7 @@ export function LegacyProcessFormView({
                   "Output description",
                   row.description,
                   (v) => setRow({ description: v }),
+                  { placeholder: "Description" },
                 )}
               </>
             );
@@ -200,18 +241,18 @@ export function LegacyProcessFormView({
           fields={ff}
           rows={draft.directives}
           choices={choices.directives}
+          labels={choices.labels ?? []}
           onChange={(rows) => set("directives", rows)}
         />
-      </div>
 
-      <ScriptSections
-        fields={ff}
-        script={draft.script}
-        stub={draft.stub}
-        disabled={disabled}
-        onScript={(script) => set("script", script)}
-        onStub={(stub) => set("stub", stub)}
-      />
+        <ScriptSections
+          fields={ff}
+          script={draft.script}
+          stub={draft.stub}
+          onScript={(script) => set("script", script)}
+          onStub={(stub) => set("stub", stub)}
+        />
+      </fieldset>
     </div>
   );
 }

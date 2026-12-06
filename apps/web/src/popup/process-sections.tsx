@@ -5,15 +5,21 @@ import type {
   DirectiveRow,
   ValueMode,
 } from "@nf-builder/engine";
-import { type JSX, useEffect, useRef } from "react";
+import { type JSX, useEffect, useId, useRef, useState } from "react";
+import { ChevronIcon, GlyphIcon } from "../shell/icons";
+import { Combobox } from "../ui/combobox";
+import { FormRow } from "../ui/form-row";
+import { IconButton } from "../ui/icon-button";
 import { DirectivePicker } from "./directive-picker";
 import {
   type FormFields,
   fieldName,
+  focusField,
   replaceAt,
   withoutAt,
 } from "./form-fields";
-import { RowList } from "./row-list";
+import { KeptRow } from "./row-list";
+import { SectionHead } from "./section-head";
 
 const STRING_MODES: readonly ValueMode[] = ["string", "expression"];
 
@@ -21,72 +27,43 @@ export function DirectivesSection({
   fields,
   rows,
   choices,
+  labels,
   onChange,
 }: {
   readonly fields: FormFields;
   readonly rows: readonly DirectiveRow[];
   readonly choices: readonly DirectiveChoice[];
+  /** The labels the project already uses, offered for a `label` directive. */
+  readonly labels: readonly string[];
   readonly onChange: (rows: readonly DirectiveRow[]) => void;
 }): JSX.Element {
-  const { root, id, valued } = fields;
-  // a directive just added from the list gets the focus on its value
+  const { root, problems } = fields;
+  const headId = useId();
+  const [picking, setPicking] = useState(false);
+  const addRef = useRef<HTMLButtonElement>(null);
+  // a directive just added from the picker gets the focus on its value
   const focusNext = useRef<string | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when a row has been added
   useEffect(() => {
     const name = focusNext.current;
     focusNext.current = null;
-    if (name !== null)
-      root.current
-        ?.querySelector<HTMLElement>(`[data-field="${name}"]`)
-        ?.focus();
+    if (name !== null) focusField(root.current, name);
   }, [rows.length]);
   return (
-    <RowList
-      legend="Directives"
-      noun="directive"
-      rows={rows}
-      label={(row, i) => (row.kind === "named" ? row.name : `${i + 1}`)}
-      code={(row) => (row.kind === "code" ? row.text : null)}
-      onAdd={() => {
-        const first = document.getElementById(`${id}-picker`);
-        first?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
-      }}
-      addLabel="Choose a directive"
-      onRemove={(i) => onChange(withoutAt(rows, i))}
-      render={(row, i) =>
-        row.kind !== "named" ? null : (
-          <>
-            <span className="popup-directive-name">
-              <code>{row.name}</code>
-              {row.deprecated ? (
-                <span className="popup-badge">Deprecated</span>
-              ) : null}
-            </span>
-            {valued(
-              "directives",
-              i,
-              "args",
-              `Value of ${row.name}`,
-              { mode: row.mode, text: row.args },
-              STRING_MODES,
-              (next) =>
-                onChange(
-                  replaceAt(rows, i, {
-                    ...row,
-                    mode: next.mode as "string" | "expression",
-                    args: next.text,
-                  }),
-                ),
-            )}
-          </>
-        )
-      }
-    >
-      <div id={`${id}-picker`}>
+    <section className="popup-section" aria-labelledby={headId}>
+      <SectionHead
+        id={headId}
+        title="Directives"
+        addLabel="Add directive"
+        addRef={addRef}
+        onAdd={() => setPicking((on) => !on)}
+      />
+      {picking ? (
         <DirectivePicker
           choices={choices}
           onPick={(choice) => {
             focusNext.current = fieldName("directives", rows.length, "args");
+            setPicking(false);
             onChange([
               ...rows,
               {
@@ -100,9 +77,121 @@ export function DirectivesSection({
               },
             ]);
           }}
+          onClose={() => {
+            setPicking(false);
+            addRef.current?.focus();
+          }}
         />
-      </div>
-    </RowList>
+      ) : null}
+      <ul className="popup-rows">
+        {rows.map((row, i) => {
+          if (row.kind !== "named")
+            return (
+              // rows have no stable identity of their own; the draft is replaced as a whole on every change
+              // biome-ignore lint/suspicious/noArrayIndexKey: see above
+              <li key={i}>
+                <KeptRow text={row.text} />
+              </li>
+            );
+          const field = fieldName("directives", i, "args");
+          const set = (next: { mode: ValueMode; text: string }) =>
+            onChange(
+              replaceAt(rows, i, {
+                ...row,
+                mode: next.mode as "string" | "expression",
+                args: next.text,
+              }),
+            );
+          return (
+            // see above
+            // biome-ignore lint/suspicious/noArrayIndexKey: see above
+            <li key={i}>
+              <FormRow
+                label={
+                  <>
+                    <code>{row.name}</code>
+                    {row.deprecated ? (
+                      <span className="popup-badge">Deprecated</span>
+                    ) : null}
+                  </>
+                }
+                error={problems.get(field) ?? null}
+                action={
+                  <IconButton
+                    label={`Remove ${row.name}`}
+                    tooltip={`Remove directive ${row.name}`}
+                    icon={<GlyphIcon name="close" />}
+                    onClick={() => onChange(withoutAt(rows, i))}
+                  />
+                }
+              >
+                {(c) =>
+                  row.name === "label" ? (
+                    <LabelField
+                      id={c.id}
+                      field={field}
+                      value={row.args}
+                      labels={labels}
+                      onChange={(text) => set({ mode: "string", text })}
+                    />
+                  ) : (
+                    fields.valued(
+                      "directives",
+                      i,
+                      "args",
+                      `Value of ${row.name}`,
+                      { mode: row.mode, text: row.args },
+                      STRING_MODES,
+                      set,
+                      c,
+                    )
+                  )
+                }
+              </FormRow>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** The value of a `label` directive: free text with the project's labels suggested (the artboard's select). */
+function LabelField({
+  id,
+  field,
+  value,
+  labels,
+  onChange,
+}: {
+  readonly id: string;
+  readonly field: string;
+  readonly value: string;
+  readonly labels: readonly string[];
+  readonly onChange: (text: string) => void;
+}): JSX.Element {
+  const words = value.toLowerCase();
+  const options = [...new Set([...labels, ...(value === "" ? [] : [value])])]
+    .filter((l) => l.toLowerCase().includes(words))
+    .map((l) => ({ value: l, label: l }));
+  return (
+    <span className="popup-label-field">
+      <Combobox
+        id={id}
+        field={field}
+        aria-label="Value of label"
+        listLabel="Labels"
+        inputValue={value}
+        onInputChange={onChange}
+        options={options}
+        onPick={(o) => onChange(o.value)}
+        emptyText={null}
+        countText={(n) => (n === 1 ? "1 label" : `${n} labels`)}
+      />
+      <span className="select-chevron" aria-hidden="true">
+        <ChevronIcon direction="down" />
+      </span>
+    </span>
   );
 }
 
@@ -110,7 +199,6 @@ export function ScriptSections({
   fields,
   script,
   stub,
-  disabled,
   onScript,
   onStub,
 }: {
@@ -120,7 +208,6 @@ export function ScriptSections({
     readonly text: string;
   };
   readonly stub: string | null;
-  readonly disabled: boolean;
   readonly onScript: (script: {
     readonly label: "script" | "exec" | "shell";
     readonly text: string;
@@ -128,43 +215,42 @@ export function ScriptSections({
   readonly onStub: (stub: string | null) => void;
 }): JSX.Element {
   const { area } = fields;
+  const stubId = useId();
   return (
     <>
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Script</legend>
-        <p className="popup-note">{`The ${script.label}: section`}</p>
-        {area(
-          "script",
-          "Script",
-          script.text,
-          (v) => onScript({ ...script, text: v }),
-          true,
-          8,
-        )}
-      </fieldset>
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Stub</legend>
-        {stub === null ? (
-          <button
-            type="button"
-            className="btn btn-ghost popup-add"
-            onClick={() => onStub("")}
-          >
-            Add stub
-          </button>
-        ) : (
-          <>
+      <section className="popup-section">
+        <FormRow label="Script" help={`The ${script.label}: section`}>
+          {(c) =>
+            area(
+              "script",
+              "Script",
+              script.text,
+              (v) => onScript({ ...script, text: v }),
+              true,
+              8,
+              c.id,
+            )
+          }
+        </FormRow>
+      </section>
+      <section className="popup-section" aria-labelledby={stubId}>
+        <SectionHead
+          id={stubId}
+          title="Stub"
+          addLabel="Add stub"
+          onAdd={stub === null ? () => onStub("") : undefined}
+        />
+        {stub === null ? null : (
+          <div className="popup-stub">
             {area("stub", "Stub", stub, (v) => onStub(v), true, 4)}
-            <button
-              type="button"
-              className="btn btn-ghost popup-add"
+            <IconButton
+              label="Remove stub"
+              icon={<GlyphIcon name="close" />}
               onClick={() => onStub(null)}
-            >
-              Remove stub
-            </button>
-          </>
+            />
+          </div>
         )}
-      </fieldset>
+      </section>
     </>
   );
 }

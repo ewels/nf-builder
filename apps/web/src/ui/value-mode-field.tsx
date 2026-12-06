@@ -3,14 +3,15 @@
 // unquoted content in every mode but Expression; the engine writes the quotes (AR-31).
 import { switchMode, type ValueMode } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
+import type { FormRowControl } from "./form-row";
 import { Segmented } from "./segmented";
 import "./field.css";
 
 const MODE_LABEL: Record<ValueMode, string> = {
   file: "File",
   files: "Files",
-  string: "Text",
-  expression: "Expression",
+  string: "String",
+  expression: "Expr",
 };
 
 export function ValueModeField({
@@ -21,6 +22,7 @@ export function ValueModeField({
   modes,
   problem,
   hint,
+  control,
   onChange,
 }: {
   readonly label: string;
@@ -31,13 +33,17 @@ export function ValueModeField({
   readonly modes: readonly ValueMode[];
   readonly problem?: string;
   readonly hint?: string | null;
+  /** Inside a `FormRow`: the input takes the row's id, description and invalid mark, and the row shows the message. */
+  readonly control?: FormRowControl;
   readonly onChange: (next: { mode: ValueMode; text: string }) => void;
 }): JSX.Element {
   const id = useId();
   const problemId = `${id}-problem`;
   const hintId = `${id}-hint`;
+  const shownProblem = control === undefined ? problem : undefined;
   const described = [
-    problem === undefined ? null : problemId,
+    control?.describedBy ?? null,
+    shownProblem === undefined ? null : problemId,
     hint ? hintId : null,
   ].filter((v) => v !== null);
   const pick = (to: ValueMode) =>
@@ -45,11 +51,23 @@ export function ValueModeField({
   return (
     <span className="value-mode-field">
       <span className="value-mode-row">
+        <Segmented
+          data-field={`${field}.mode`}
+          aria-label={`Value mode for ${label}`}
+          options={modes.map((m) => ({ value: m, label: MODE_LABEL[m] }))}
+          value={mode}
+          onChange={pick}
+        />
         <input
           type="text"
+          id={control?.id}
           data-field={field}
           aria-label={label}
-          aria-invalid={problem === undefined ? undefined : true}
+          aria-invalid={
+            shownProblem === undefined && control?.invalid !== true
+              ? undefined
+              : true
+          }
           aria-describedby={
             described.length > 0 ? described.join(" ") : undefined
           }
@@ -58,22 +76,15 @@ export function ValueModeField({
           value={value}
           onChange={(event) => onChange({ mode, text: event.target.value })}
         />
-        <Segmented
-          data-field={`${field}.mode`}
-          aria-label={`Value mode for ${label}`}
-          options={modes.map((m) => ({ value: m, label: MODE_LABEL[m] }))}
-          value={mode}
-          onChange={pick}
-        />
       </span>
       {hint ? (
         <span id={hintId} className="value-mode-hint">
           {hint}
         </span>
       ) : null}
-      {problem === undefined ? null : (
+      {shownProblem === undefined ? null : (
         <span id={problemId} className="popup-problem">
-          {problem}
+          {shownProblem}
         </span>
       )}
     </span>

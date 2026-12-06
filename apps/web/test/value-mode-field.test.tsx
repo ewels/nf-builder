@@ -42,7 +42,7 @@ describe("F-318 value mode field", () => {
       r.getAttribute("aria-checked"),
     ]);
 
-  it("F-318 QA-11: two modes are a Text and Expression radio group named with the field", async () => {
+  it("F-318 QA-11: two modes are a String and Expr radio group named with the field", async () => {
     const onChange = vi.fn();
     await render({ onChange });
     const group = host.querySelector('[role="radiogroup"]') as HTMLElement;
@@ -51,8 +51,8 @@ describe("F-318 value mode field", () => {
     );
     expect(group.getAttribute("data-field")).toBe("directives.0.args.mode");
     expect(segments()).toEqual([
-      ["Text", "true"],
-      ["Expression", "false"],
+      ["String", "true"],
+      ["Expr", "false"],
     ]);
     const expression = host.querySelectorAll<HTMLElement>('[role="radio"]')[1];
     await act(async () => expression?.click());
@@ -62,27 +62,27 @@ describe("F-318 value mode field", () => {
     });
     await render({ mode: "expression", value: "'quay.io/x'" });
     expect(segments()).toEqual([
-      ["Text", "false"],
-      ["Expression", "true"],
+      ["String", "false"],
+      ["Expr", "true"],
     ]);
     expect(host.querySelector("input")?.className).toContain("mono");
   });
 
-  it("F-318 QA-11: outputs offer File, Files, Text and Expression as one radio group", async () => {
+  it("F-318 QA-11: outputs offer String, File, Files and Expr as one radio group", async () => {
     const onChange = vi.fn();
     await render({
       label: "Output value",
       field: "outputs.0.value",
       mode: "file",
       value: "*.html",
-      modes: ["file", "files", "string", "expression"],
+      modes: ["string", "file", "files", "expression"],
       onChange,
     });
     expect(segments().map((s) => s[0])).toEqual([
+      "String",
       "File",
       "Files",
-      "Text",
-      "Expression",
+      "Expr",
     ]);
     const group = host.querySelector('[role="radiogroup"]') as HTMLElement;
     expect(group.getAttribute("aria-label")).toBe(
@@ -125,5 +125,39 @@ describe("F-318 value mode field", () => {
   it("F-318 UX-51: no placeholder holds a value", async () => {
     await render();
     expect(host.querySelector("[placeholder]")).toBeNull();
+  });
+
+  it("F-711 step 4 UX-41: modes read String, File, Files, Expr for outputs and String, Expr for directives; the segmented control precedes the input", async () => {
+    await render({ modes: ["string", "file", "files", "expression"] });
+    const labels = () =>
+      [...host.querySelectorAll('[role="radio"]')].map((r) => r.textContent);
+    expect(labels()).toEqual(["String", "File", "Files", "Expr"]);
+    await render();
+    expect(labels()).toEqual(["String", "Expr"]);
+    const group = host.querySelector('[role="radiogroup"]') as HTMLElement;
+    const input = host.querySelector("input") as HTMLInputElement;
+    expect(
+      group.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("F-711 step 4 UX-41: a form row's control gives the input its id, description and invalid mark", async () => {
+    await render({
+      hint: "Written as plain text",
+      control: {
+        id: "row-1",
+        labelId: "row-1-label",
+        describedBy: "row-1-error",
+        invalid: true,
+      },
+    });
+    const input = host.querySelector("input") as HTMLInputElement;
+    expect(input.id).toBe("row-1");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(input.getAttribute("aria-describedby")?.split(" ")[0]).toBe(
+      "row-1-error",
+    );
+    expect(input.getAttribute("aria-describedby")).toContain("-hint");
+    expect(host.querySelector(".popup-problem")).toBeNull();
   });
 });

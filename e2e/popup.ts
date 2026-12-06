@@ -56,6 +56,9 @@ export async function addDirective(
   name: string,
 ): Promise<void> {
   const dialog = popup(page);
+  await dialog
+    .getByRole("button", { name: "Add directive", exact: true })
+    .click();
   await dialog.getByRole("combobox", { name: "Add a directive" }).fill(query);
   await dialog
     .getByRole("option")
