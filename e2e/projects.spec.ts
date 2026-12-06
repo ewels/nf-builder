@@ -3,10 +3,13 @@ import { SMOKE_TAG } from "./browsers.ts";
 import { canvasReady } from "./canvas.ts";
 import { watchForCspViolations } from "./csp.ts";
 import {
+  appStarted,
+  clickNewProject,
   confirmDelete,
   createProjectInUi,
   deleteDialog,
   editReadme,
+  expectNoProject,
   readFile,
   readStoredDatabase,
   recordSaveStates,
@@ -37,8 +40,8 @@ test("F-202 step 1 IO-01 LA-01 QA-30: create a project, rename it, edit a file, 
 }, async ({ page }) => {
   const watch = await watchForCspViolations(page);
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
-  await expect(switcher(page)).toHaveText(/No project/);
+  await appStarted(page);
+  await expectNoProject(page);
   await createProjectInUi(page, "First draft");
   await rename(page, "Renamed draft");
   await expect(switcher(page)).toHaveText(/Renamed draft/);
@@ -58,7 +61,6 @@ test("F-202 step 2 IO-01: after an edit the header shows Saving… and then Save
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, "Timing");
   // F-207: the new project's canvas lays out its nodes and saves the sidecar; let that finish before timing an edit
   await canvasReady(page);
@@ -87,7 +89,7 @@ test("F-202 step 3 IO-03: a simulated quota at 85% shows the storage warning", a
 }) => {
   await stubStorage(page, { fraction: 0.85, persisted: true });
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await expect(warning(page)).toHaveText("Storage 85% full");
 });
 
@@ -96,7 +98,6 @@ test("F-202 step 3 IO-03: at 79% no warning shows; after a save that takes usage
 }) => {
   await stubStorage(page, { fraction: 0.79, persisted: true });
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, "Quota");
   await expect(saveState(page)).toHaveText("Saved in this browser");
   await expect(warning(page)).toHaveCount(0);
@@ -112,7 +113,7 @@ test("F-202 IO-03: persistent storage is requested once, after the first save, a
 }) => {
   await stubStorage(page, { fraction: 0.1, persisted: false });
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   expect(await page.evaluate(() => window.__persistCalls)).toBe(0);
   await createProjectInUi(page, "Persist");
   await expect.poll(() => page.evaluate(() => window.__persistCalls)).toBe(1);
@@ -128,7 +129,6 @@ test("F-202 IO-03: nothing is requested when storage is already persistent", asy
 }) => {
   await stubStorage(page, { fraction: 0.1, persisted: true });
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, "Already persistent");
   await editReadme(page, "a\n", "b\n");
   await expect(saveState(page)).toHaveText("Saved in this browser");
@@ -139,7 +139,6 @@ test("F-202 UX-01 UX-70: switch between two projects with the keyboard; each kee
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, "Alpha");
   await editReadme(page, "alpha\n", "alpha edited\n");
   await expect(saveState(page)).toHaveText("Saved in this browser");
@@ -168,7 +167,6 @@ test("F-202 UX-01: Cancel keeps a project; Delete removes it and it stays gone a
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, "Keeper");
   await createProjectInUi(page, "Doomed");
   await switcher(page).click();
@@ -189,7 +187,7 @@ test("F-202 UX-01: Cancel keeps a project; Delete removes it and it stays gone a
   await page.getByRole("button", { name: "Delete project…" }).click();
   await confirmDelete(dialog, "Doomed");
   await expect(dialog).toBeHidden();
-  await expect(switcher(page)).toHaveText(/No project/);
+  await expectNoProject(page);
   await page.reload();
   await expect(switcher(page)).toHaveText(/Keeper/);
   await switcher(page).click();
@@ -203,7 +201,6 @@ test("F-202 ADR-0002 IO-01: the stored records match the recorded IndexedDB form
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, "Format");
   // F-207: let the canvas place its nodes and save the sidecar before the edit, so the stored files are settled
   await canvasReady(page);
@@ -258,7 +255,8 @@ test("F-202 QA-10: focus returns to the switcher after Escape, Cancel, Create an
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  // F-714: the switcher is in the builder header, so a project is open first
+  await createProjectInUi(page, "Focus 0");
   await switcher(page).click();
   await page.keyboard.press("Escape");
   await expect(switcher(page)).toBeFocused();
@@ -307,7 +305,7 @@ test("F-202 IO-03 ADR-0044: when persistent storage is refused a quiet note says
       });
   });
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await expect(page.locator(".storage-note")).toHaveCount(0);
   await createProjectInUi(page, "Refused");
   await expect(page.locator(".storage-note")).toContainText(
@@ -323,12 +321,8 @@ test("F-202 IO-01 ADR-0044: inside a cross-origin iframe a project can be create
   );
   const frame = page.frameLocator("#app");
   const button = frame.getByRole("banner").locator(".project-switcher-button");
-  await expect(button).toBeEnabled();
-  await button.click();
-  await frame
-    .locator(".project-panel")
-    .getByRole("button", { name: "New project…" })
-    .click();
+  // F-714: with no project the header has New project… and no switcher, which appears once the project is created
+  await clickNewProject(frame);
   const dialog = frame.getByRole("dialog", { name: "New project" });
   await dialog.getByLabel("Name").fill("Framed");
   await dialog.getByRole("button", { name: "Create" }).click();

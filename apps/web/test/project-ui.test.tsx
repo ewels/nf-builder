@@ -36,6 +36,7 @@ const switcher = (over: Partial<Parameters<typeof ProjectSwitcher>[0]> = {}) =>
       current={null}
       onOpen={noop}
       onNew={noop}
+      onClose={noop}
       onRename={noop}
       onDelete={noop}
       onExportAll={noop}
@@ -126,7 +127,9 @@ describe("F-202 project UI", () => {
     expect(formatOpening("Sarek", status.opening?.progress ?? null)).toBe(
       "Opening Sarek: Parsing 3 of 17 files",
     );
-    const html = renderToStaticMarkup(<CanvasPlaceholder status={status} />);
+    const html = renderToStaticMarkup(
+      <CanvasPlaceholder status={status} started />,
+    );
     expect(html).toContain("Opening Sarek: Parsing 3 of 17 files");
     expect(html).toMatch(/<progress[^>]*max="17"[^>]*value="3"/);
     expect(html).toContain('role="status"');
@@ -154,7 +157,7 @@ describe("F-202 project UI", () => {
   it("F-202 UX-01 IO-14: the canvas area explains unavailable storage, open errors, an open project and none", () => {
     const base: WorkspaceStatus = { ...INITIAL_STATUS, storage: "ready" };
     const text = (s: WorkspaceStatus) =>
-      renderToStaticMarkup(<CanvasPlaceholder status={s} />);
+      renderToStaticMarkup(<CanvasPlaceholder status={s} started />);
     expect(
       text({ ...base, storage: "unavailable", storageError: "blocked" }),
     ).toContain("Projects can&#x27;t be stored in this browser: blocked");
@@ -175,6 +178,14 @@ describe("F-202 project UI", () => {
       "No workflow open",
     );
     expect(text(base)).toContain("No project open");
+  });
+
+  it("F-714 step 4 UX-01: before the app has started the canvas area says Starting…, not No project open", () => {
+    const html = renderToStaticMarkup(
+      <CanvasPlaceholder status={INITIAL_STATUS} started={false} />,
+    );
+    expect(html).toContain("Starting…");
+    expect(html).not.toContain("No project open");
   });
 
   it("F-713 step 2 IO-03: the storage banner shows the warning only when there is one, and the persistence note quietly", () => {

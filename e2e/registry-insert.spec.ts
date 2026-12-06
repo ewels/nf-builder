@@ -13,7 +13,7 @@ import {
   projectFiles,
 } from "./palette-add.ts";
 import { engineDiagnostics } from "./problems.ts";
-import { switcher } from "./projects.ts";
+import { appStarted } from "./projects.ts";
 import { moduleButton } from "./registry-snapshots.ts";
 import {
   createFromTemplate,
@@ -39,7 +39,7 @@ const search = (scope: Page): Locator =>
 /** A Hello world project with its canvas drawn and the fastqc module listed in the palette. */
 async function helloWithSearch(page: Page, name: string): Promise<void> {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Hello world", name);
   await canvasReady(page);
   await layoutSettled(page);
@@ -212,7 +212,6 @@ test("F-504 QA-30: insert logs no CSP violation at top level and in a cross-orig
     `<iframe id="app" src="${PREVIEW_URL}" width="1400" height="900"></iframe>`,
   );
   const frame = framed.frameLocator("#app");
-  await expect(switcher(frame)).toBeEnabled();
   const dialog = await openNewProjectDialog(frame);
   await dialog.getByLabel("Name").fill("Framed");
   await dialog.getByRole("radio", { name: "From a template" }).check();

@@ -6,7 +6,7 @@ import { expandPath, showFiles, treeRow } from "./files.ts";
 import { importFromGithub, reportDialog } from "./github-import.ts";
 import { mockGithub, repoFromFiles } from "./github-mock.ts";
 import { openPathInUi, preview } from "./markdown.ts";
-import { readStoredDatabase, switcher } from "./projects.ts";
+import { appStarted, readStoredDatabase, switcher } from "./projects.ts";
 import { chooseZip, closeImportReport } from "./zips.ts";
 
 const NOTICE =
@@ -14,7 +14,7 @@ const NOTICE =
 
 const openApp = async (page: Page) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
 };
 
 /** Imports a zip through the New project dialog and waits for the project and its report. */

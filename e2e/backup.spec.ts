@@ -12,7 +12,12 @@ import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
 import { importZip } from "./export.ts";
 import { dragNode, nodePosition, SIDECAR, waitSaved } from "./layout.ts";
-import { readStoredDatabase, switcher } from "./projects.ts";
+import {
+  appStarted,
+  expectNoProject,
+  readStoredDatabase,
+  switcher,
+} from "./projects.ts";
 import { PHONE } from "./read-only.ts";
 import { canvasNodeIds, createFromTemplate } from "./templates.ts";
 import { PREVIEW_URL } from "./urls.ts";
@@ -81,7 +86,7 @@ test("F-406 step 1 IO-04 IO-02 ADR-0008: export all, clear storage, import the b
   page,
 }, testInfo) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await templateWithDrag(page, "Hello world", "Hello one");
   await templateWithDrag(page, "Samplesheet to MultiQC", "Samplesheet two");
   const zip = testInfo.outputPath("small.zip");
@@ -153,7 +158,7 @@ test("F-406 ADR-0045: the backup restores in a fresh browser context", async ({
   browser,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await templateWithDrag(page, "Hello world", "Origin one");
   await templateWithDrag(page, "Samplesheet to MultiQC", "Origin two");
   const origin = await stored(page);
@@ -163,8 +168,8 @@ test("F-406 ADR-0045: the backup restores in a fresh browser context", async ({
   try {
     const fresh = await context.newPage();
     await fresh.goto("./");
-    await expect(switcher(fresh)).toBeEnabled();
-    await expect(switcher(fresh)).toHaveText(/No project/);
+    await appStarted(fresh);
+    await expectNoProject(fresh);
     await restoreBackup(fresh, backup.path, 2);
     await canvasReady(fresh);
     const moved = await stored(fresh);
@@ -181,7 +186,7 @@ test("F-406 ADR-0056: read-only shows neither Import nor Export all projects", a
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Hello world", "Read only");
   await canvasReady(page);
   const header = page.getByRole("banner");
@@ -200,7 +205,7 @@ test("F-406 QA-30: export all and restore log no CSP violation, at top level and
 }) => {
   const watch = await watchForCspViolations(page);
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Hello world", "Csp one");
   await canvasReady(page);
   const top = await exportAll(page);
@@ -215,7 +220,7 @@ test("F-406 QA-30: export all and restore log no CSP violation, at top level and
     `<iframe id="app" src="${PREVIEW_URL}" width="1200" height="800"></iframe>`,
   );
   const frame = framed.frameLocator("#app");
-  await expect(switcher(frame)).toBeEnabled();
+  await appStarted(frame);
   await restoreBackup(frame, top.path, 1);
   const again = await exportAll(framed, frame);
   expect(Object.keys(again.files)).toContain("nf-builder-backup.json");

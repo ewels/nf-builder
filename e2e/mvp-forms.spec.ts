@@ -15,7 +15,7 @@ import {
   popup,
 } from "./popup.ts";
 import { engineDiagnostics } from "./problems.ts";
-import { switcher } from "./projects.ts";
+import { appStarted, createProjectInUi } from "./projects.ts";
 import { registryRegion } from "./registry-snapshots.ts";
 import { createFromTemplate } from "./templates.ts";
 
@@ -73,7 +73,7 @@ test("F-318 step 2 FI-02: a Hello world manifest card shows only the set options
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Hello world", "Forms config");
   await canvasReady(page);
   // The Files view's Configuration button opens the config tab.
@@ -110,8 +110,11 @@ test("F-318 step 3 UX-14 IO-30: an empty search shows the prompt and the registr
 }) => {
   const watch = await watchForCspViolations(page);
   await page.goto("./");
+  await createProjectInUi(page, "Palette");
   const registry = registryRegion(page);
-  await expect(registry).toContainText("Type to search modules and plugins");
+  await expect(registry).toContainText(
+    "Type to search 3 modules and 2 plugins",
+  );
   await expect(
     registry.getByRole("link", { name: "Browse registry.nextflow.io" }),
   ).toHaveAttribute("href", "https://registry.nextflow.io");
@@ -127,6 +130,7 @@ test("F-318 step 4 UX-12: the palette lists Params & outputs directly after Work
   page,
 }) => {
   await page.goto("./");
+  await createProjectInUi(page, "Palette");
   await palette(page).getByRole("button", { name: "Processes" }).waitFor();
   const headings = await palette(page)
     .getByRole("region", { name: /^Nextflow language \d/ })

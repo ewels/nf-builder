@@ -1883,8 +1883,8 @@
         "States match the States artboard in light and dark: the empty workflow (\"This workflow is empty\", the hint and \"Search components\"), nothing selected (icon tile and hint), registry with no query (counts of modules and plugins), no results (search tile, title and hint), booting (spinner), and the GitHub import error as a danger alert with \"Change repository\" and \"Open on GitHub\"",
         "@visual baselines for the welcome and each state, light and dark, are compared side by side with the Welcome and States PNGs before merge"
       ],
-      "passes": false,
-      "notes": "Audit: Welcome, Empty, loading and error states. Skeleton bars and new Retry and Reload actions stay out (ADR 0102). Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes. Done (PR #114): baselines from CI run 47634898137 compared with Schema-light/dark.png; differences recorded in ADR 0109."
+      "passes": true,
+      "notes": "Audit: Welcome, Empty, loading and error states. Skeleton bars and new Retry and Reload actions stay out (ADR 0102). Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes. Done (PR #114): baselines from CI run 47634898137 compared with Schema-light/dark.png; differences recorded in ADR 0109. Correction: the \"Done (PR #114)\" note above belongs to F-715. F-714 done (PR #115): baselines from CI run 47645174227 compared with Welcome-light/dark.png and States-light/dark.png; differences recorded in ADR 0108."
     },
     {
       "id": "F-715",

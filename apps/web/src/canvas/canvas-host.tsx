@@ -22,6 +22,7 @@ const WorkflowCanvas = lazy(() => import("./workflow-canvas"));
 export function CanvasHost(): JSX.Element {
   const summary = useWorkspace((s) => s.summary);
   const projects = useProjects((s) => s.status);
+  const started = useProjects((s) => s.started);
   const activeTab = useWorkspace((s) => s.activeTab);
   const content = useWorkspace((s) => s.content);
   const portLabels = useWorkspace((s) => s.portLabels);
@@ -67,7 +68,7 @@ export function CanvasHost(): JSX.Element {
   if (summary === null)
     return (
       <div className="canvas-area">
-        <CanvasPlaceholder status={projects} />
+        <CanvasPlaceholder status={projects} started={started} />
       </div>
     );
   let body: JSX.Element;

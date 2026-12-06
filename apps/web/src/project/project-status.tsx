@@ -1,6 +1,7 @@
 // Presentational pieces of the project UI (F-202): save-state text, the storage warning and the canvas area's messages.
 import type { LoadProgress } from "@nf-builder/engine";
 import type { JSX } from "react";
+import { LoadingState } from "../ui/state";
 import type { SaveState, WorkspaceStatus } from "../workspace/types";
 
 export function saveLabel(hasProject: boolean, save: SaveState): string {
@@ -30,8 +31,11 @@ export function isFramed(): boolean {
 
 export function CanvasPlaceholder({
   status,
+  started,
 }: {
   readonly status: WorkspaceStatus;
+  /** Whether the app has finished starting; before that there is nothing to report yet. */
+  readonly started: boolean;
 }): JSX.Element {
   if (status.storage === "unavailable")
     return (
@@ -51,8 +55,8 @@ export function CanvasPlaceholder({
     const { project, progress } = status.opening;
     const text = formatOpening(project.name, progress);
     return (
-      <div className="opening" role="status">
-        <p className="muted">{text}</p>
+      <LoadingState>
+        {text}
         {progress && progress.total > 0 ? (
           <progress
             max={progress.total}
@@ -60,7 +64,7 @@ export function CanvasPlaceholder({
             aria-label={text}
           />
         ) : null}
-      </div>
+      </LoadingState>
     );
   }
   if (status.openError)
@@ -71,5 +75,6 @@ export function CanvasPlaceholder({
       </p>
     );
   if (status.current) return <p className="muted">No workflow open</p>;
+  if (!started) return <LoadingState>Starting…</LoadingState>;
   return <p className="muted">No project open</p>;
 }

@@ -28,6 +28,8 @@ export interface SeedProject {
   readonly id: string;
   readonly name: string;
   readonly files: Record<string, string>;
+  /** Epoch milliseconds the project was last opened; default 1000 plus its index. */
+  readonly openedAt?: number;
 }
 
 /**
@@ -60,7 +62,7 @@ export async function seedV1Database(
               languageVersion: "26.10",
               createdAt: 1000 + i,
               updatedAt: 1000 + i,
-              openedAt: 1000 + i,
+              openedAt: p.openedAt ?? 1000 + i,
             });
             for (const [path, text] of Object.entries(p.files))
               tx.objectStore("files").put({ projectId: p.id, path, text });

@@ -14,24 +14,28 @@ export function EmptyState(props: {
     <div className="state state-empty">
       {props.icon === undefined ? null : (
         <span className="state-tile">
-          <GlyphIcon name={props.icon} />
+          <GlyphIcon name={props.icon} size={20} />
         </span>
       )}
       <h3 className="state-title">{props.title}</h3>
       {props.children === undefined ? null : (
-        <p className="state-text">{props.children}</p>
+        <p className="state-text hint">{props.children}</p>
       )}
       {props.action}
     </div>
   );
 }
 
-/** Something is loading: a live status with a spinner that assistive technology skips. */
+/** Something is loading: a live status with a spinner that assistive technology skips, stacked above the text unless `inline`. */
 export function LoadingState(props: {
   readonly children: ReactNode;
+  readonly inline?: true;
 }): JSX.Element {
   return (
-    <div className="state state-loading" role="status">
+    <div
+      className={`state state-loading${props.inline ? " is-inline" : ""}`}
+      role="status"
+    >
       <span className="spinner" aria-hidden="true" />
       <span>{props.children}</span>
     </div>

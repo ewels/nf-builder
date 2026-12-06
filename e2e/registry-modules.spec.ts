@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { watchForCspViolations } from "./csp.ts";
+import { createProjectInUi } from "./projects.ts";
 import {
   largeIndex,
   moduleRow,
@@ -24,8 +25,9 @@ test("F-503 step 1 UX-11 UX-14: searching fastqc shows nf-core/fastqc under Modu
   const watch = await watchForCspViolations(page);
   await page.route(REGISTRY_ROUTE, (route) => route.abort());
   await page.goto("./");
+  await createProjectInUi(page, "Palette");
   await expect(registryRegion(page)).toContainText(
-    "Type to search modules and plugins",
+    "Type to search 3 modules and 2 plugins",
   );
   await search(page).fill("fastqc");
   const row = moduleRow(page, "nf-core/fastqc");
@@ -56,6 +58,7 @@ test("F-503 step 2 UX-14: searching a term that matches 2,500 modules first show
   });
   await routeIndex(page, (fixture) => largeIndex(fixture, 2500));
   await page.goto("./");
+  await createProjectInUi(page, "Palette");
   await search(page).fill("tool");
   const rows = registryRegion(page).locator("#registry-ns-nf-core [data-name]");
   await expect(rows).toHaveCount(100);
@@ -83,8 +86,9 @@ test("F-503 UX-14: with no query the registry shows no rows, only a prompt and a
   page,
 }) => {
   await page.goto("./");
+  await createProjectInUi(page, "Palette");
   await expect(registryRegion(page)).toContainText(
-    "Type to search modules and plugins",
+    "Type to search 3 modules and 2 plugins",
   );
   await expect(
     registryRegion(page).getByRole("link", {
@@ -112,14 +116,17 @@ test("F-503 UX-11 F-204: searching zzzz still shows one status 'No components ma
   page,
 }) => {
   await page.goto("./");
+  await createProjectInUi(page, "Palette");
   await expect(registryRegion(page)).toContainText(
-    "Type to search modules and plugins",
+    "Type to search 3 modules and 2 plugins",
   );
   await search(page).fill("zzzz");
-  const status = page.locator(".palette").getByRole("status");
-  await expect(status).toHaveCount(1);
-  await expect(status).toHaveText('No components match "zzzz".');
+  // F-714: the registry's own no-results state is a status too
+  await expect(page.locator(".palette").getByRole("status")).toHaveText([
+    'No components match "zzzz".',
+    /No modules or plugins match “zzzz”/,
+  ]);
   await expect(registryRegion(page)).toContainText(
-    "No registry modules or plugins match.",
+    "No modules or plugins match “zzzz”",
   );
 });

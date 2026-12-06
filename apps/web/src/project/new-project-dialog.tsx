@@ -17,9 +17,9 @@ import {
   githubImportProblem,
   githubProjectName,
 } from "../import/github-import";
-import { ImportErrorActions } from "../import/import-error-actions";
+import { ImportErrorNote } from "../import/import-error-actions";
 import { plural } from "../import/import-summary";
-import { type ImportErrorAction, importErrorView } from "../import/messages";
+import { type ImportErrorView, importErrorView } from "../import/messages";
 import type { GithubImportView } from "../import/use-github-import";
 import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import { FormRow } from "../ui/form-row";
@@ -251,9 +251,10 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
     } else if (github.state.status === "failed") setWantReview(false);
   }, [wantReview, github.state]);
   // what a failed GitHub download offers; shown with the inline message
-  const [failure, setFailure] = useState<readonly ImportErrorAction[] | null>(
-    null,
-  );
+  const [failure, setFailure] = useState<Omit<
+    ImportErrorView,
+    "message"
+  > | null>(null);
   // focus to move once the step has rendered
   const focusAfter = useRef<string | null>(null);
   useEffect(() => {
@@ -299,7 +300,10 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
     const problem = githubImportProblem(state.plan);
     if (problem !== null) {
       // a limit breached: the ignore list on this Review step is the way out
-      setFailure(["add-ignore"]);
+      setFailure({
+        title: "Repository too large",
+        actions: ["add-ignore"],
+      });
       modal.setError(problem);
       return;
     }
@@ -328,7 +332,7 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
           repo: repoSlug(repo),
           ref,
         });
-        setFailure(view.actions);
+        setFailure(view);
         throw new Error(view.message);
       }
     });
@@ -576,20 +580,19 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
                   : "Importing…"
                 : null}
             </p>
-            {modal.error ? (
-              <p className="dialog-error" role="alert">
-                {modal.error}
-              </p>
-            ) : null}
             {modal.error && failure !== null && githubSelected ? (
-              <ImportErrorActions
-                actions={failure}
+              <ImportErrorNote
+                view={{ ...failure, message: modal.error }}
                 // a download or limit failure has no Open on GitHub action
                 repo=""
                 onRetry={() => void submitGithub()}
                 onChangeRef={() => goTo("source", '[data-field="ref"]')}
                 onAddIgnore={() => goTo("review", ".import-ignore")}
               />
+            ) : modal.error ? (
+              <p className="dialog-error" role="alert">
+                {modal.error}
+              </p>
             ) : null}
           </div>
         </div>

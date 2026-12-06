@@ -597,6 +597,9 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
         });
       }),
 
+    projectFileCounts: () =>
+      serial(async () => Object.fromEntries(await needDb().fileCounts())),
+
     flush: () => serial(flushAll),
   };
 }

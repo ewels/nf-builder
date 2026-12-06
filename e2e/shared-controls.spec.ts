@@ -28,7 +28,7 @@ import {
   openPopupByDoubleClick,
   popup,
 } from "./popup.ts";
-import { switcher } from "./projects.ts";
+import { appStarted, createProjectInUi } from "./projects.ts";
 import { createFromTemplate } from "./templates.ts";
 
 const CASES = join(REPO_ROOT, "tools/oracle/cases");
@@ -108,7 +108,7 @@ async function activeValue(trigger: Locator): Promise<string | null> {
 
 async function hello(page: Page, name: string): Promise<void> {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Hello world", name);
   await canvasReady(page);
   await layoutSettled(page);
@@ -219,7 +219,7 @@ test("F-707 step 2 QA-10: the New project dialog and the header have no native s
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await createProjectInUi(page, "Selects");
   await noNativeSelect(page);
   await page.getByRole("button", { name: "New project…" }).click();
   const dialog = page.getByRole("dialog", { name: "New project" });

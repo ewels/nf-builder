@@ -47,7 +47,7 @@ import {
   popup,
 } from "./popup.ts";
 import { statusCount } from "./problems.ts";
-import { createProjectInUi, switcher } from "./projects.ts";
+import { appStarted, createProjectInUi, switcher } from "./projects.ts";
 import { openNewProjectDialog } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
 
@@ -185,7 +185,6 @@ for (const scheme of SCHEMES) {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("./");
-    await expect(switcher(page)).toBeEnabled();
     await createProjectInUi(page, "layers");
     await canvasReady(page);
     await switcher(page).click();
@@ -226,13 +225,20 @@ for (const scheme of SCHEMES) {
       "font-size",
       "28px",
     );
-    const start = welcome.getByRole("button", { name: "New project" });
-    await expect(start).toHaveCSS("background-color", await colour("--accent"));
-    await expect(start).toHaveCSS("color", await colour("--text-on-accent"));
-    for (const name of ["From template", "Import"])
-      await expect(
-        welcome.getByRole("button", { name, exact: true }),
-      ).toHaveCSS("border-top-color", await colour("--border-strong"));
+    // F-714: the three starts are cards (--surface, --border), not buttons
+    for (const name of ["New project", "From template", "Import"]) {
+      const card = welcome.locator(".welcome-card").filter({
+        has: page.getByRole("button", { name, exact: true }),
+      });
+      await expect(card).toHaveCSS(
+        "background-color",
+        await colour("--surface"),
+      );
+      await expect(card).toHaveCSS(
+        "border-top-color",
+        await colour("--border"),
+      );
+    }
     expect(await contrastViolations(page)).toEqual([]);
 
     await createProjectInUi(page, "welcome-row");
@@ -496,7 +502,6 @@ for (const scheme of SCHEMES) {
     const fresh = () => freshPage(browser, testInfo, scheme);
     let page = await fresh();
     await page.goto("./");
-    await expect(switcher(page)).toBeEnabled();
     await createProjectInUi(page, "dialog-look");
     await canvasReady(page);
     await layoutSettled(page);
@@ -612,15 +617,13 @@ for (const scheme of SCHEMES) {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("./");
-    await expect(switcher(page)).toBeEnabled();
     await createProjectInUi(page, "empty-problems");
     await canvasReady(page);
     await statusCount(page, "problems").click();
-    const empty = page.locator(".state-empty");
-    await expect(empty.first()).toBeVisible();
-    await expect(empty.first().locator(".state-title")).toHaveText(
-      "No problems",
-    );
+    // the blank workflow's own empty state is one too (F-714): pick the problems panel's
+    const empty = page.locator(".state-empty", { hasText: "No problems" });
+    await expect(empty).toBeVisible();
+    await expect(empty.locator(".state-title")).toHaveText("No problems");
     expect(await contrastViolations(page, ".state-empty")).toEqual([]);
   });
 
@@ -772,7 +775,6 @@ test(
 
       page = await fresh();
       await page.goto("./");
-      await expect(switcher(page)).toBeEnabled();
       await createProjectInUi(page, "visual-delete");
       await canvasReady(page);
       await openFromSwitcher(page, "Delete project…");
@@ -784,7 +786,6 @@ test(
 
       page = await fresh();
       await page.goto("./");
-      await expect(switcher(page)).toBeEnabled();
       await createProjectInUi(page, "visual-states");
       await canvasReady(page);
       await statusCount(page, "problems").click();

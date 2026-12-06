@@ -49,4 +49,33 @@ describe("F-709 state views", () => {
       "Templates couldn't be loaded.",
     );
   });
+
+  it("F-714 step 4 QA-10: EmptyState has a tile with a 20 px icon, an h3 and a hint; LoadingState is a status with the spinner before its text, stacked unless inline", () => {
+    const empty = render(
+      <EmptyState icon="info" title="Nothing selected">
+        Select a node.
+      </EmptyState>,
+    );
+    const tile = empty.querySelector(".state-tile");
+    expect(tile?.querySelector("svg")?.getAttribute("width")).toBe("20");
+    expect(empty.querySelector("h3.state-title")?.textContent).toBe(
+      "Nothing selected",
+    );
+    expect(empty.querySelector("p.state-text")?.className).toContain("hint");
+    expect(
+      empty
+        .querySelector(".state-title")
+        ?.compareDocumentPosition(empty.querySelector(".state-text") as Node),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    const stacked = render(<LoadingState>Loading…</LoadingState>);
+    const status = stacked.querySelector('[role="status"]');
+    expect(status?.className).not.toContain("is-inline");
+    expect(status?.firstElementChild?.className).toBe("spinner");
+    expect(status?.lastElementChild?.textContent).toBe("Loading…");
+    const inline = render(<LoadingState inline>Loading…</LoadingState>);
+    expect(inline.querySelector('[role="status"]')?.className).toContain(
+      "is-inline",
+    );
+  });
 });

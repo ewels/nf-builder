@@ -1,4 +1,9 @@
-import type { FrameLocator, Locator, Page } from "@playwright/test";
+import {
+  expect,
+  type FrameLocator,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import type { EngineHook } from "./engine.ts";
 
 /** The subset of the workspace API the tests call, on `window.nfBuilderEngine` (F-202). */
@@ -28,20 +33,58 @@ export const readFile = (page: Page, path: string): Promise<string | null> =>
 export const switcher = (root: Page | FrameLocator): Locator =>
   root.getByRole("banner").locator(".project-switcher-button");
 
+/**
+ * Waits until the app has started: the welcome page (no project) or the builder header's enabled project button.
+ * Works on both layouts (F-714).
+ */
+export async function appStarted(root: Page | FrameLocator): Promise<void> {
+  await root
+    .locator(".welcome, .project-switcher-button:not(:disabled)")
+    .first()
+    .waitFor();
+}
+
+/** The "New project…" button of the header, which both the builder header and the welcome header have (F-714). */
+export const headerNewProject = (root: Page | FrameLocator): Locator =>
+  root.getByRole("banner").getByRole("button", { name: "New project…" });
+
+/**
+ * Opens the New project dialog the way a person does on whichever header is showing: through the project panel when
+ * the builder header has one (focus returns to the switcher, QA-10), else the welcome header's button (F-714).
+ */
+export async function clickNewProject(
+  root: Page | FrameLocator,
+): Promise<void> {
+  await appStarted(root);
+  if ((await switcher(root).count()) === 0) {
+    await headerNewProject(root).click();
+    return;
+  }
+  await switcher(root).click();
+  await root
+    .locator(".project-panel")
+    .getByRole("button", { name: "New project…" })
+    .click();
+}
+
+/** No project is open: the slim header says so and has no project switcher (F-714). */
+export async function expectNoProject(
+  root: Page | FrameLocator,
+): Promise<void> {
+  await expect(root.getByRole("banner")).toContainText("No project open");
+  await expect(switcher(root)).toHaveCount(0);
+}
+
 /** The save-state text in the header. */
 export const saveState = (page: Page): Locator =>
   page.getByRole("banner").locator(".save-state");
 
-/** Creates and opens a project through the header panel and the New project dialog, by Start blank (F-203). */
+/** Creates and opens a project through New project… and the New project dialog, by Start blank (F-203). */
 export async function createProjectInUi(
-  page: Page,
+  page: Page | FrameLocator,
   name: string,
 ): Promise<void> {
-  await switcher(page).click();
-  await page
-    .locator(".project-panel")
-    .getByRole("button", { name: "New project…" })
-    .click();
+  await clickNewProject(page);
   const dialog = page.getByRole("dialog", { name: "New project" });
   await dialog.getByLabel("Name").fill(name);
   await dialog.getByRole("radio", { name: "Start blank" }).check();
@@ -110,15 +153,21 @@ export async function recordSaveStates(page: Page): Promise<void> {
 /** Overrides the storage estimate and persistence calls before the page loads; `__persistCalls` counts `persist()`. */
 export async function stubStorage(
   page: Page,
-  options: { fraction: number; persisted: boolean },
+  options: {
+    fraction: number;
+    persisted: boolean;
+    /** Fixed usage and quota in bytes, for text that shows them (F-714); `fraction` still moves the default. */
+    usage?: number;
+    quota?: number;
+  },
 ): Promise<void> {
   await page.addInitScript((o) => {
     window.__persistCalls = 0;
     window.__usageFraction = o.fraction;
     const stub = {
       estimate: async () => ({
-        usage: (window.__usageFraction ?? 0) * 1_000_000_000,
-        quota: 1_000_000_000,
+        usage: o.usage ?? (window.__usageFraction ?? 0) * 1_000_000_000,
+        quota: o.quota ?? 1_000_000_000,
       }),
       persisted: async () => o.persisted,
       persist: async () => {

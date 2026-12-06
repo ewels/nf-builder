@@ -11,20 +11,29 @@ import { COLLAPSED_WIDTH, useLayout } from "./layout/layout-store";
 import { usePopup } from "./popup/popup-store";
 import { ProblemsPanel, problemsTabId } from "./problems/problems-panel";
 import { useProblems } from "./problems/problems-store";
-import { ProjectControls } from "./project/project-controls";
+import {
+  ProjectDialogs,
+  ProjectSwitcherHost,
+} from "./project/project-controls";
 import { saveLabel } from "./project/project-status";
 import { useProjects } from "./project/project-store";
 import { StorageNotice } from "./project/storage-banner";
+import { storageUsedText } from "./project/storage-health";
 import { ReadOnlyNote } from "./read-only/read-only-note";
 import { useReadOnly } from "./read-only/read-only-store";
-import { AppHeader } from "./shell/app-header";
+import { AppHeader, WelcomeHeader } from "./shell/app-header";
 import { ColumnSeparator } from "./shell/column-separator";
 import { LeftColumn } from "./shell/left-column";
 import { SideColumn } from "./shell/side-column";
-import { StatusBar, type StatusProblems } from "./shell/status-bar";
+import {
+  StatusBar,
+  type StatusProblems,
+  WelcomeStatusBar,
+} from "./shell/status-bar";
 import { TabStrip } from "./shell/tab-strip";
 import { usePageKeys } from "./shell/use-page-keys";
-import { showWelcome, WelcomeScreen } from "./shell/welcome-screen";
+import { WelcomePage } from "./shell/welcome-page";
+import { showWelcome } from "./shell/welcome-screen";
 import { ToastRegion } from "./ui/toast";
 import { TabPanel } from "./views/tab-panel";
 import { useViewModeKeys } from "./views/use-view-mode-keys";
@@ -105,9 +114,9 @@ export function AppShell(): JSX.Element {
   const projects = useProjects((s) => s.status);
   const showDialog = useProjects((s) => s.showDialog);
   const newRoute = useProjects((s) => s.newRoute);
-  const openProject = useProjects((s) => s.open);
+  const usage = useProjects((s) => s.storageUsage);
   const started = useProjects((s) => s.started);
-  // no project open or opening, once the stored projects are loaded: the welcome screen fills the centre (F-319, UX-60)
+  // no project open or opening, once the stored projects are loaded: the page is the welcome (F-319, F-714, UX-60)
   const welcome = showWelcome({
     readOnly,
     hasProject,
@@ -115,20 +124,38 @@ export function AppShell(): JSX.Element {
     status: projects,
   });
   const rightWidth = right.collapsed ? COLLAPSED_WIDTH : right.width;
+  const onNewProject = () => showDialog({ kind: "new", route: newRoute });
+  const onImport = () => showDialog({ kind: "new", route: "import" });
+  if (welcome)
+    return (
+      <div className="app-shell">
+        <WelcomeHeader onNewProject={onNewProject} onImport={onImport} />
+        <div className="app-notices">
+          <StorageNotice readOnly={readOnly} />
+        </div>
+        <WelcomePage />
+        <ProjectDialogs />
+        <ToastRegion />
+        <WelcomeStatusBar
+          languageVersion={languageVersions[0]}
+          storage={usage === null ? null : storageUsedText(usage)}
+        />
+      </div>
+    );
   return (
     <div className={readOnly ? "app-shell is-read-only" : "app-shell"}>
       <AppHeader
         readOnly={readOnly}
         languageVersions={languageVersions}
-        projectControls={<ProjectControls />}
+        projectControls={<ProjectSwitcherHost />}
         saveLabel={saveLabel(projects.current !== null, projects.save)}
         saved={projects.current !== null && projects.save.status === "saved"}
         saveFailed={
           projects.save.status === "failed" ? (projects.save.error ?? "") : null
         }
         history={readOnly ? null : <HistoryControls />}
-        onNewProject={() => showDialog({ kind: "new", route: newRoute })}
-        onImport={() => showDialog({ kind: "new", route: "import" })}
+        onNewProject={onNewProject}
+        onImport={onImport}
         onExport={() => showDialog({ kind: "export" })}
         canExport={projects.current !== null && projects.opening === null}
       />
@@ -155,19 +182,9 @@ export function AppShell(): JSX.Element {
           aria-label="Canvas and editor"
           tabIndex={-1}
         >
-          {welcome ? (
-            <WelcomeScreen
-              projects={projects.projects}
-              onNew={(route) => showDialog({ kind: "new", route })}
-              onOpen={(id) => void openProject(id).catch(() => undefined)}
-            />
-          ) : (
-            <>
-              <TabStrip />
-              <TabPanel />
-              <ProblemsPanel />
-            </>
-          )}
+          <TabStrip />
+          <TabPanel />
+          <ProblemsPanel />
         </main>
         {readOnly || right.collapsed ? null : (
           <ColumnSeparator side="right" label="Resize details" />
@@ -182,6 +199,7 @@ export function AppShell(): JSX.Element {
         </SideColumn>
       </div>
       <PopupHost />
+      <ProjectDialogs />
       <ToastRegion />
       <StatusBar
         diagnostics={diagnostics}

@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  formatBytes,
   nearQuota,
   QUOTA_WARNING_FRACTION,
   requestPersistence,
   resetPersistenceRequest,
   storageUsage,
+  storageUsedText,
   storageWarningText,
 } from "../src/project/storage-health";
 
@@ -105,5 +107,19 @@ describe("F-202 storage health", () => {
     expect(storageWarningText({ usage: 85, quota: 100, fraction: 0.85 })).toBe(
       "Storage 85% full",
     );
+  });
+
+  it('F-714 step 3 IO-03: formatBytes and storageUsedText read "Storage: 2.1 MB of 10 GB used"; kB, MB and GB with one decimal below 10', () => {
+    expect(formatBytes(0)).toBe("0 B");
+    expect(formatBytes(999)).toBe("999 B");
+    expect(formatBytes(1500)).toBe("1.5 kB");
+    expect(formatBytes(2_100_000)).toBe("2.1 MB");
+    expect(formatBytes(9_960_000)).toBe("10 MB");
+    expect(formatBytes(48_300_000)).toBe("48 MB");
+    expect(formatBytes(10e9)).toBe("10 GB");
+    expect(formatBytes(2.5e9)).toBe("2.5 GB");
+    expect(
+      storageUsedText({ usage: 2_100_000, quota: 10e9, fraction: 0.00021 }),
+    ).toBe("Storage: 2.1 MB of 10 GB used");
   });
 });

@@ -4,6 +4,7 @@ import {
   type ConnectionTarget,
   canvasView,
   type EngineRefusal,
+  isEmptyWorkflow,
   isOperatorKey,
   type PortDropResult,
   type PortRef,
@@ -54,6 +55,7 @@ import {
   readPaletteDrag,
 } from "../palette/palette-drag";
 import { useProblems } from "../problems/problems-store";
+import { focusPaletteSearch } from "../shell/palette-focus";
 import { useTheme } from "../theme/theme-store";
 import { ContextMenu } from "../ui/context-menu";
 import { Tooltip } from "../ui/tooltip";
@@ -74,6 +76,7 @@ import {
 } from "./connect-targets";
 import { edgeAtPoint } from "./edge-hit";
 import { edgeKeyAction } from "./edge-keys";
+import { EmptyWorkflow } from "./empty-workflow";
 import { EDGE_TYPES } from "./flow-edge";
 import {
   type CanvasFlowEdge,
@@ -87,6 +90,7 @@ import { selectionMessage } from "./selection-announcement";
 import { useDropDwell } from "./use-drop-dwell";
 import { useRefitOnResize } from "./use-refit-on-resize";
 import {
+  emptyViewport,
   FIT_FLOOR,
   FIT_OPTIONS,
   flooredViewport,
@@ -654,9 +658,12 @@ function CanvasInner({
   // true while the viewport is the user's own: a resize doesn't refit it, and any fit clears it
   const userSet = useRef(viewport?.user === true);
   const { viewportStore } = useReactFlowStoreApi();
+  const empty = isEmptyWorkflow(projection);
   // every fit keeps the zoom at or above the floor (ADR 0103); the refit on resize below does too, except after a view-mode switch
   const fit = () => {
     userSet.current = false;
+    // an empty workflow's graph sits top-left, clear of the empty state in the middle of the pane (F-714)
+    if (empty) return setViewport(emptyViewport(getNodesBounds(getNodes())));
     const floored = flooredViewport(
       getNodesBounds(getNodes()),
       viewportStore.getState(),
@@ -667,7 +674,8 @@ function CanvasInner({
   const [ready, setReady] = useState(false);
   // React Flow reads this prop on every render and drops its queued fit when it changes, which would leave the
   // fit promise below pending forever: the viewport stored after the first fit must not flip it (F-207)
-  const [fitOnMount] = useState(() => viewport === undefined);
+  // an empty workflow is fitted by `fit` instead, which anchors it top-left (F-714)
+  const [fitOnMount] = useState(() => viewport === undefined && !empty);
   // biome-ignore lint/correctness/useExhaustiveDependencies: fit only reads refs and fitView
   useEffect(() => {
     if (!initialized) return;
@@ -1100,6 +1108,9 @@ function CanvasInner({
           </ReactFlow>
         </ChainToggleContext.Provider>
       </ConnectTargetsContext.Provider>
+      {empty ? (
+        <EmptyWorkflow readOnly={readOnly} onSearch={focusPaletteSearch} />
+      ) : null}
       {menu === null || menuActions.length === 0 ? null : (
         <ContextMenu
           items={menuActions}

@@ -1,0 +1,166 @@
+/* The welcome page (F-714, UX-60): the Welcome artboard on the tokens. Two columns from 1120 px, one below. */
+.welcome {
+  display: grid;
+  grid-template-columns: minmax(0, 560px) 400px;
+  gap: 48px;
+  justify-content: center;
+  align-content: center;
+  min-height: 0;
+  padding: 40px;
+  overflow: auto;
+  background: var(--bg);
+}
+
+.welcome.is-alone {
+  grid-template-columns: minmax(0, 560px);
+}
+
+@media (max-width: 1119px) {
+  .welcome {
+    grid-template-columns: minmax(0, 560px);
+    align-content: start;
+  }
+}
+
+.welcome-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.welcome-hero .brand-mark {
+  align-self: flex-start;
+}
+
+.welcome h2 {
+  margin: 0 0 8px;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+.welcome h2:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.welcome-lead {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--text-muted);
+}
+
+.welcome-hero > .hint {
+  margin: 0;
+}
+
+.welcome-hero .hint,
+.welcome-projects .hint {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--text-subtle);
+}
+
+.welcome-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.welcome-card {
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  position: relative;
+}
+
+.welcome-card-icon {
+  display: inline-flex;
+  color: var(--accent);
+}
+
+/* the title button covers the whole card, so a click anywhere on it starts the route; the card shows the focus ring */
+.welcome-card-title {
+  padding: 0;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.welcome-card-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.welcome-card-title:focus-visible {
+  outline: none;
+}
+
+.welcome-projects {
+  display: flex;
+  flex-direction: column;
+  align-self: center;
+}
+
+.welcome-projects-head {
+  display: flex;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.welcome-projects-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: normal;
+}
+
+.welcome-projects ul {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+}
+
+/* the artboard tints its first row; here a row is tinted under the pointer or the keyboard, so none looks selected (ADR 0108) */
+.welcome-projects li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-1);
+}
+
+.welcome-projects li:hover,
+.welcome-projects li:focus-within {
+  background: var(--surface-2);
+}
+
+.welcome-project-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.welcome-project-name {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.welcome-projects-foot {
+  display: flex;
+  gap: 12px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.welcome-projects-foot .btn-link {
+  font-size: var(--text-sm);
+}

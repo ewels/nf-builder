@@ -51,6 +51,34 @@ const Divider = (): JSX.Element => (
   <span className="header-divider" aria-hidden="true" />
 );
 
+/** The header with no project open (F-714, UX-01): the brand, "No project open", New project…, Import and the theme control only. */
+export function WelcomeHeader({
+  onNewProject,
+  onImport,
+}: {
+  readonly onNewProject: () => void;
+  readonly onImport: () => void;
+}): JSX.Element {
+  return (
+    <header className="app-header">
+      <div className="brand">
+        <NextflowMark />
+        <h1 className="app-name">{APP_NAME}</h1>
+      </div>
+      <span className="hint header-status">No project open</span>
+      <div className="header-actions">
+        <button type="button" className="btn btn-ghost" onClick={onNewProject}>
+          New project…
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={onImport}>
+          Import
+        </button>
+      </div>
+      <ThemeControl />
+    </header>
+  );
+}
+
 export function AppHeader({
   languageVersions,
   projectControls,

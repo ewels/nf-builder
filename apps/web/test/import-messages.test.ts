@@ -83,8 +83,14 @@ describe("F-319 import error actions", () => {
       "incomplete",
     ] as const)
       expect(actions(kind(k)), k).toEqual(["retry"]);
-    for (const k of ["not-found", "no-such-ref"] as const)
-      expect(actions(kind(k)), k).toEqual(["open-on-github", "change-ref"]);
+    expect(actions(kind("not-found"))).toEqual([
+      "change-repo",
+      "open-on-github",
+    ]);
+    expect(actions(kind("no-such-ref"))).toEqual([
+      "open-on-github",
+      "change-ref",
+    ]);
     // an ignore list can't fix a tree GitHub cut off while listing
     expect(actions(kind("truncated"))).toEqual([]);
     // an unknown answer, or an error that isn't GitHub's, can be reported
@@ -93,6 +99,32 @@ describe("F-319 import error actions", () => {
     // nothing to do about these
     for (const k of ["invalid-input", "empty", "aborted", "truncated"] as const)
       expect(actions(kind(k)), k).toEqual([]);
+  });
+
+  it("F-714 step 4 UX-61 IO-14: not-found has the title Repository not found and the actions change-repo and open-on-github; no-such-ref keeps change-ref", () => {
+    const view = (e: unknown) => importErrorView(e, ctx);
+    expect(view(kind("not-found"))).toMatchObject({
+      title: "Repository not found",
+      actions: ["change-repo", "open-on-github"],
+    });
+    expect(view(kind("no-such-ref"))).toMatchObject({
+      title: "Branch, tag or commit not found",
+      actions: ["open-on-github", "change-ref"],
+    });
+    const titles: [GithubErrorKind, string][] = [
+      ["network", "Couldn't reach GitHub"],
+      ["rate-limited", "GitHub is limiting requests"],
+      ["refused", "GitHub is limiting requests"],
+      ["empty", "Empty repository"],
+      ["truncated", "Repository too large"],
+      ["download", "Download failed"],
+      ["incomplete", "Download failed"],
+      ["aborted", "Import cancelled"],
+      ["invalid-input", "Check the repository"],
+    ];
+    for (const [k, title] of titles) expect(view(kind(k)).title, k).toBe(title);
+    expect(view(kind("unknown" as never)).title).toBe("Import failed");
+    expect(view(new Error("boom")).title).toBe("Import failed");
   });
 
   it("F-319 UX-61: the view carries the same message as importErrorMessage", () => {

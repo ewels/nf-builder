@@ -40,6 +40,26 @@ export function storageWarningText(usage: StorageUsage): string {
   return `Storage ${Math.round(usage.fraction * 100)}% full`;
 }
 
+const UNITS = ["B", "kB", "MB", "GB", "TB"] as const;
+
+/** Decimal units, one decimal below 10 and whole above: 2_100_000 is "2.1 MB", 10e9 is "10 GB" (IO-03). */
+export function formatBytes(bytes: number): string {
+  let value = Math.max(0, bytes);
+  let unit = 0;
+  while (value >= 1000 && unit < UNITS.length - 1) {
+    value /= 1000;
+    unit += 1;
+  }
+  const text =
+    unit > 0 && value < 9.95 ? value.toFixed(1) : String(Math.round(value));
+  return `${text} ${UNITS[unit]}`;
+}
+
+/** "Storage: 2.1 MB of 10 GB used" (IO-03). */
+export function storageUsedText(u: StorageUsage): string {
+  return `Storage: ${formatBytes(u.usage)} of ${formatBytes(u.quota)} used`;
+}
+
 let requested = false;
 
 /**

@@ -20,7 +20,7 @@ import { freshPage, SCHEMES, type Scheme } from "./design.ts";
 import { detailsPane, detailsReady } from "./details.ts";
 import { readProject } from "./engine.ts";
 import { statusCount } from "./problems.ts";
-import { createProjectInUi, switcher } from "./projects.ts";
+import { appStarted, createProjectInUi } from "./projects.ts";
 import { createFromTemplate, TEMPLATES } from "./templates.ts";
 import { chooseTheme, dataTheme } from "./theme.ts";
 import { tokenColour } from "./tokens.ts";
@@ -340,7 +340,7 @@ for (const template of TEMPLATES)
   }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     await page.goto("./");
-    await expect(switcher(page)).toBeEnabled();
+    await appStarted(page);
     await createFromTemplate(page, template.name, "fit");
     await canvasReady(page);
     await layoutSettled(page);
@@ -381,7 +381,7 @@ test("F-713 step 4 ADR-0106: dismissing the storage notice and opening and closi
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await refusePersistence(page);
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Samplesheet to MultiQC", "floor");
   await canvasReady(page);
   await layoutSettled(page);
@@ -413,7 +413,7 @@ test("F-713 step 5 UX-30 UX-03 ADR-0103: FASTQC in Samplesheet to MultiQC is a t
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Samplesheet to MultiQC", "details");
   await canvasReady(page);
   await layoutSettled(page);
@@ -554,7 +554,7 @@ test(
         // and fit the graph again
         await grantPersistence(page);
         await page.goto("./");
-        await expect(switcher(page)).toBeEnabled();
+        await appStarted(page);
         await createFromTemplate(page, template, "visual");
         await canvasReady(page);
         await expect(page.locator(".storage-banner")).toHaveCount(0);

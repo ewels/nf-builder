@@ -23,6 +23,7 @@ import {
   syncStatus,
 } from "./code-view.ts";
 import {
+  appStarted,
   createProjectInUi,
   readFile,
   saveState,
@@ -249,7 +250,6 @@ test("F-208 UX-27: an engine-side change to the file updates an editor with no p
 
 test("F-208 IO-01: a Code view edit survives a reload", async ({ page }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, "Code edit");
   await page.evaluate(async (text) => {
     const engine = (window as unknown as { nfBuilderEngine: WorkspaceHook })
@@ -302,7 +302,6 @@ test("F-208 ADR-0004 IO-01: a draft in one project never reaches another project
       await engine.writeFiles([{ path: "main.nf", text: t }]);
     }, text);
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, "Project A");
   await write(a);
   await canvasReady(page);

@@ -51,6 +51,12 @@ interface ProjectUiState {
   readonly status: WorkspaceStatus;
   /** Set while usage is at or above the warning fraction. */
   readonly storageWarning: StorageUsage | null;
+  /** The last usage and quota the browser reported, below the warning fraction too; null when it can't say (F-714, IO-03). */
+  readonly storageUsage: StorageUsage | null;
+  /** Set by `closeProject`: the welcome page moves focus to its heading once, then clears it (F-714, UX-20). */
+  readonly welcomeFocus: boolean;
+  /** The number of files in each stored project, from the last `loadFileCounts`; null until loaded (F-714, UX-60). */
+  readonly fileCounts: Readonly<Record<string, number>> | null;
   /** Whether the browser granted persistent storage: null until asked or when unsupported, false when refused. */
   readonly persisted: boolean | null;
   /** The report of the last GitHub import, shown once and then dropped (session-only, F-401). */
@@ -75,6 +81,14 @@ interface ProjectActions {
   setNewRoute(route: NewProjectRoute): void;
   closeDialog(): void;
   open(id: string): Promise<void>;
+  /** Flushes pending edits and closes the open project, which shows the welcome page; reloads the file counts and the usage (F-714, UX-60). */
+  closeProject(): Promise<void>;
+  /** The welcome page took the focus it was asked to take. */
+  clearWelcomeFocus(): void;
+  /** Reads each stored project's file count from the worker; a failure keeps the counts already shown. */
+  loadFileCounts(): Promise<void>;
+  /** Reads the storage usage again (F-714, IO-03). */
+  checkStorage(): Promise<void>;
   rename(id: string, name: string): Promise<void>;
   remove(id: string): Promise<void>;
   /** Downloads the planned files, stores the project with its source, opens it and builds the report (F-401). */
@@ -158,7 +172,10 @@ export function createProjectStore(
       const id = ++checks;
       const usage = await storageUsage(storage());
       if (id === checks)
-        set({ storageWarning: nearQuota(usage) ? usage : null });
+        set({
+          storageUsage: usage,
+          storageWarning: nearQuota(usage) ? usage : null,
+        });
     };
     const askPersistence = async () => {
       const granted = await requestPersistence(storage());
@@ -220,6 +237,9 @@ export function createProjectStore(
       opener: null,
       status: INITIAL_STATUS,
       storageWarning: null,
+      storageUsage: null,
+      welcomeFocus: false,
+      fileCounts: null,
       persisted: null,
       importReport: null,
       backupReport: null,
@@ -318,6 +338,29 @@ export function createProjectStore(
       async open(id) {
         await openAndShow(id);
       },
+
+      async closeProject() {
+        await (
+          deps.flushEdits ?? (() => canvasStore.getState().flushEdits())
+        )();
+        await deps.workspace().close();
+        set({ welcomeFocus: true });
+        await Promise.all([get().loadFileCounts(), checkUsage()]);
+      },
+
+      clearWelcomeFocus() {
+        set({ welcomeFocus: false });
+      },
+
+      async loadFileCounts() {
+        try {
+          set({ fileCounts: await deps.workspace().projectFileCounts() });
+        } catch {
+          // the rows read without a count
+        }
+      },
+
+      checkStorage: checkUsage,
 
       async importGithub(run, o) {
         refuseWhenReadOnly();
@@ -478,6 +521,11 @@ export function useProjects<T>(
 /** Starts the workspace once from `main.tsx`. */
 export function startProjects(): void {
   void projectStore().getState().start();
+}
+
+/** Closes the open project, which shows the welcome page (F-714, UX-20). */
+export function closeOpenProject(): Promise<void> {
+  return projectStore().getState().closeProject();
 }
 
 /** Closes whichever project dialog is open: read-only mode starts with none (F-703). */
