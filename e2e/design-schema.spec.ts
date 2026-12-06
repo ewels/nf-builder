@@ -343,3 +343,30 @@ for (const scheme of SCHEMES) {
     expect(await overflowingText(config)).toEqual([]);
   });
 }
+
+test("F-715 step 4 FI-10 FI-13: the details pane describes both schema files", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await openTemplateSchema(page, SCHEMA);
+  const details = page.locator(".details-pane");
+  await expect(details.locator(".details-name")).toHaveText(SCHEMA);
+  await expect(details).toContainText("Pipeline parameter schema");
+  await expect(details.locator("dt")).toHaveText([
+    "Groups",
+    "Parameters",
+    "Used by",
+  ]);
+  await expect(details.locator("dd").nth(1)).toHaveText("1, 1 required");
+  await expect(details.locator("dd").nth(2)).toHaveText("main.nf");
+
+  await page
+    .locator('[data-schema-state="ready"]')
+    .getByRole("radio", { name: "Samplesheet rows" })
+    .click();
+  await expect(details.locator(".details-name")).toHaveText(SHEET);
+  await expect(details).toContainText("Samplesheet schema");
+  await expect(details.locator("dt")).toHaveText(["Columns", "Used by"]);
+  await expect(details.locator("dd").first()).toHaveText("3, 2 required");
+  await expect(details.locator("dd").nth(1)).toHaveText(SCHEMA);
+});

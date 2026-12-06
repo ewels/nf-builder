@@ -37,6 +37,7 @@ import { updateRegistryFolder } from "../registry/registry-update";
 import { FileDetails } from "./file-details";
 import { NodeDetailsView } from "./node-details";
 import type { RegistryDetailsView } from "./registry-details";
+import { SchemaDetails } from "./schema-details";
 import { SelectionSummary } from "./selection-summary";
 import { WorkflowSummaryView } from "./workflow-summary";
 
@@ -254,6 +255,7 @@ export function DetailsPane(): JSX.Element {
                   }),
         };
   if (configPath !== null) return <ConfigDetails path={configPath} />;
+  if (file?.kind === "schema") return <SchemaDetails path={file.path} />;
   if (file?.kind === "file" || file?.kind === "moduleSpec")
     return <FileDetails path={file.path} />;
   return (
