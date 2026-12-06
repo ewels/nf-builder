@@ -229,3 +229,45 @@ test("F-715 step 2 FI-10: the expanded input of the Samplesheet to MultiQC templ
     page.getByRole("region", { name: `Schema form of ${SHEET}` }),
   ).toBeVisible();
 });
+
+test("F-715 step 3 FI-13: rows mode is a table with Column, Type, Format, Meta and Required; Add column writes a column; a chevron opens its editor", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await openTemplateSchema(page, SCHEMA);
+  const params = page.locator('[data-schema-state="ready"]');
+  await params.getByRole("radio", { name: "Samplesheet rows" }).click();
+  const sheet = page.getByRole("region", { name: `Schema form of ${SHEET}` });
+  await expect(sheet.locator("table.schema-columns")).toBeVisible();
+  await expect(sheet.locator("thead th")).toContainText([
+    "",
+    "Column",
+    "Type",
+    "Format",
+    "Meta",
+    "Required",
+  ]);
+  const id = sheet.locator('[data-param="id"]');
+  await expect(id.locator('[data-col="type"]')).toHaveText("string");
+  await expect(id.locator('[data-col="required"]')).toHaveText("Yes");
+  await expect(
+    sheet.locator('[data-param="fastq_1"] [data-col="format"]'),
+  ).toHaveText("file-path");
+  await expect(
+    sheet.locator('[data-param="fastq_2"] [data-col="required"]'),
+  ).toHaveText("No");
+
+  await sheet.getByRole("button", { name: "Add column" }).click();
+  await sheet.getByLabel("New column name").fill("strandedness");
+  await sheet.getByLabel("New column name").press("Enter");
+  await expect(sheet.locator('[data-param="strandedness"]')).toBeVisible();
+  await expect
+    .poll(async () => (await projectFile(page, SHEET)) ?? "")
+    .toContain('"strandedness"');
+
+  await sheet.getByRole("button", { name: "Details of fastq_2" }).click();
+  await expect(
+    sheet.getByRole("group", { name: "Edit fastq_2" }),
+  ).toBeVisible();
+  await expect(sheet.getByRole("table")).toHaveCount(1);
+});

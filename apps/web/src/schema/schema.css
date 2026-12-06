@@ -282,7 +282,8 @@
   font-weight: var(--weight-semibold);
 }
 
-.schema-columns tbody[data-open="true"] > tr:first-child {
+.schema-columns tbody[data-open="true"] > tr:first-child,
+.schema-columns tbody[data-selected="true"] > tr:first-child {
   background: var(--accent-subtle);
 }
 

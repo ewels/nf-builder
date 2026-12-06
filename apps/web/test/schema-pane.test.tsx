@@ -724,12 +724,70 @@ describe("F-603 samplesheet schema rows mode", () => {
     expect(q(".schema-link").textContent).toBe(
       "Matches record Sample (main.nf) through params.input",
     );
-    expect(q('[data-param="id"]').textContent).toContain("required");
     expect(host.querySelector('[aria-label="New group title"]')).toBeNull();
+    expect(host.querySelector("[data-add-group]")).toBeNull();
     show(rowsView({ link: null }));
     expect(q(".schema-link").textContent).toBe(
       "No record type matches this samplesheet schema.",
     );
+  });
+
+  it("F-715 step 3 FI-13: rows mode is a table with Column, Type, Format, Meta, Required; Format shows the enum when set; Required reads Yes or No; Add column sits under it; a column's chevron opens its editor in the next row", () => {
+    const { onSelect } = show(
+      rowsView({
+        rows: {
+          columns: [
+            column("id", { required: true }),
+            column("strand", { enum: ["forward", "reverse"] }),
+            column("fastq_1", { format: "file-path", exists: true }),
+          ],
+        },
+        meta: { id: ["id", "lane"] },
+      }),
+      { expanded: ["strand"] },
+    );
+    const table = q("table.schema-columns");
+    expect(
+      [...table.querySelectorAll("thead th")].map((h) => h.textContent),
+    ).toEqual(["", "Column", "Type", "Format", "Meta", "Required", "Actions"]);
+    const cells = (name: string) =>
+      Object.fromEntries(
+        [
+          ...table.querySelectorAll(
+            `[data-param="${name}"] > tr:first-child > td`,
+          ),
+        ].map((td) => [td.getAttribute("data-col"), td.textContent]),
+      );
+    expect(cells("id")).toMatchObject({
+      name: "id",
+      type: "string",
+      format: "",
+      meta: "meta.id, meta.lane",
+      required: "Yes",
+    });
+    expect(cells("strand")).toMatchObject({
+      format: "enum: forward, reverse",
+      meta: "",
+      required: "No",
+    });
+    expect(cells("fastq_1").format).toBe("file-path");
+    expect(
+      table.querySelector('[data-param="id"] [aria-haspopup="menu"]'),
+    ).not.toBeNull();
+    // the open column has its editor in the next row, spanning the table
+    const rows = table.querySelectorAll('[data-param="strand"] > tr');
+    expect(rows).toHaveLength(2);
+    expect(rows[1]?.querySelector('[aria-label="Edit strand"]')).not.toBeNull();
+    expect(rows[1]?.querySelector("td")?.getAttribute("colspan")).toBe("7");
+    // Add column is under the table
+    const add = q(".schema-group .btn-add");
+    expect(add.textContent).toBe("Add column");
+    expect(
+      table.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    click(q('[data-param="id"] .schema-row-toggle'));
+    expect(onSelect).toHaveBeenCalledWith("id");
+    expect(host.querySelector('[role="grid"]')).toBeNull();
   });
 
   it("FI-13: an open column editor has File must exist and Error message, and no Hidden or Help text; each commits the whole columns", () => {

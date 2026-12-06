@@ -9,13 +9,9 @@ import { type JSX, useEffect, useId, useRef, useState } from "react";
 import { canvasStore } from "../canvas/canvas-store";
 import { GlyphIcon } from "../shell/icons";
 import { Segmented } from "../ui/segmented";
+import { ColumnsTable } from "./schema-columns-table";
 import type { SchemaCtx } from "./schema-ctx";
-import {
-  AddParam,
-  SchemaGroupCard,
-  Rows as SchemaRows,
-  UngroupedCard,
-} from "./schema-group-card";
+import { SchemaGroupCard, UngroupedCard } from "./schema-group-card";
 import { SchemaOffers } from "./schema-offers";
 import {
   addGroup,
@@ -109,19 +105,6 @@ function AddGroup({ ctx }: { readonly ctx: SchemaCtx }): JSX.Element {
         Cancel
       </button>
     </form>
-  );
-}
-
-/** The one card of a samplesheet schema's columns, with Add column (F-603, FI-13). */
-function ColumnsCard({ ctx }: { readonly ctx: SchemaCtx }): JSX.Element {
-  return (
-    <section className="schema-group" aria-label="Columns" data-group="columns">
-      <header className="schema-group-head">
-        <h3>Columns</h3>
-      </header>
-      <SchemaRows rows={allRows(ctx.form)} home="columns" ctx={ctx} />
-      <AddParam home="columns" ctx={ctx} />
-    </section>
   );
 }
 
@@ -269,7 +252,7 @@ export function SchemaEditorView({
         rows={rowsMode}
         onAdd={(name, home) => void edit?.addOffer(name, home)}
       />
-      {rowsMode ? <ColumnsCard ctx={ctx} /> : null}
+      {rowsMode ? <ColumnsTable ctx={ctx} /> : null}
       {rowsMode
         ? null
         : form.groups.map((g, i) => (
