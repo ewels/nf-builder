@@ -3,8 +3,16 @@
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
-import { clickEmptyCanvas, layoutSettled, node } from "./canvas.ts";
-import { SCHEMES } from "./design.ts";
+import { expectNoAxeViolations } from "./a11y.ts";
+import { VISUAL_TAG } from "./browsers.ts";
+import {
+  canvasReady,
+  clickEmptyCanvas,
+  expectBaseline,
+  layoutSettled,
+  node,
+} from "./canvas.ts";
+import { freshPage, SCHEMES } from "./design.ts";
 import {
   currentFiles,
   historyStatus,
@@ -18,6 +26,7 @@ import {
   openPopupByDoubleClick,
   popup,
 } from "./popup.ts";
+import { createFromTemplate } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -288,3 +297,107 @@ test("F-711 step 7 UX-46: the legacy popup's Docs tab has the same rows", async 
   ).toBeVisible();
   await expect(legacy.locator(".form-row > label code").first()).toBeVisible();
 });
+
+for (const scheme of SCHEMES)
+  test(`F-711 step 8 QA-14: the edit popup's Configure, Code and Docs tabs have no axe violations in ${scheme}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.emulateMedia({ colorScheme: scheme });
+    await openStoredFixture(page, `popup-axe-${scheme}`, CONFIGURE_START);
+    await openPopupByDoubleClick(page, GREET_NODE);
+    const dialog = popup(page);
+    // the form renders after the dialog opens
+    await expect(dialog.locator('[data-field="name"]')).toBeVisible();
+    await expectNoAxeViolations(page, `the edit popup, Configure, ${scheme}`);
+    await dialog
+      .getByRole("button", { name: "Add directive", exact: true })
+      .click();
+    await expect(dialog.getByRole("option").first()).toBeVisible();
+    await expectNoAxeViolations(
+      page,
+      `the edit popup with the picker open, ${scheme}`,
+    );
+    await page.keyboard.press("Escape");
+    await dialog.getByRole("tab", { name: "Code" }).click();
+    await expect(dialog.locator(".code-tab-body")).toBeVisible();
+    await expectNoAxeViolations(page, `the edit popup, Code, ${scheme}`);
+    await dialog.getByRole("tab", { name: "Docs" }).click();
+    await expect(
+      dialog.locator('[data-field="inputs.0.description"]'),
+    ).toBeVisible();
+    await expectNoAxeViolations(page, `the edit popup, Docs, ${scheme}`);
+  });
+
+test(
+  "F-711 step 8 @visual: the edit popup in light and dark",
+  { tag: VISUAL_TAG },
+  async ({ browser }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
+    const failures: string[] = [];
+    const baseline = async (
+      ...args: Parameters<typeof expectBaseline>
+    ): Promise<void> => {
+      try {
+        await expectBaseline(...args);
+      } catch (error) {
+        failures.push(String(error));
+      }
+    };
+    const viewport = { width: 1440, height: 900 };
+    for (const scheme of SCHEMES) {
+      // FASTQC of the Samplesheet template has directives, a container and a tag
+      let page = await freshPage(browser, testInfo, scheme, viewport);
+      await page.goto("./");
+      await createFromTemplate(
+        page,
+        "Samplesheet to MultiQC",
+        `visual-${scheme}`,
+      );
+      await canvasReady(page);
+      await layoutSettled(page);
+      await openPopupByDoubleClick(page, "main.nf#/fastqc");
+      let dialog = popup(page);
+      await expect(dialog.locator('[data-field="name"]')).toBeVisible();
+      // the × has the focus on open and its tooltip would show
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+      await baseline(page, testInfo, `popup-typed-${scheme}.png`, {
+        target: dialog,
+      });
+      await dialog.locator(".dialog-body").evaluate((body) => {
+        const head = [...body.querySelectorAll("h3")].find(
+          (h) => h.textContent === "Directives",
+        );
+        if (head)
+          body.scrollTop +=
+            head.getBoundingClientRect().top - body.getBoundingClientRect().top;
+      });
+      await baseline(page, testInfo, `popup-directives-${scheme}.png`, {
+        target: dialog,
+      });
+      await dialog
+        .getByRole("button", { name: "Add directive", exact: true })
+        .click();
+      await expect(dialog.getByRole("option").first()).toBeVisible();
+      await baseline(page, testInfo, `popup-picker-${scheme}.png`, {
+        target: dialog,
+      });
+
+      page = await freshPage(browser, testInfo, scheme, viewport);
+      await openStoredFixture(
+        page,
+        `visual-legacy-${scheme}`,
+        join(REPO_ROOT, "tools/oracle/cases/f306-start"),
+      );
+      await openPopupByDoubleClick(page, "main.nf#/legacy_out");
+      dialog = page.getByRole("dialog", { name: "Edit process LEGACY_COUNT" });
+      await expect(dialog.locator('[data-field="name"]')).toBeVisible();
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+      await baseline(page, testInfo, `popup-legacy-${scheme}.png`, {
+        target: dialog,
+      });
+    }
+    expect(failures, failures.join("\n\n")).toEqual([]);
+  },
+);

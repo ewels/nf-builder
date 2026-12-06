@@ -93,7 +93,7 @@ export function DirectivesSection({
             return (
               // rows have no stable identity of their own; the draft is replaced as a whole on every change
               // biome-ignore lint/suspicious/noArrayIndexKey: see above
-              <li key={i} className="popup-row decl-row" data-kept="true">
+              <li key={i} className="popup-row" data-kept="true">
                 <div className="popup-kept decl-kept">
                   <code>{row.text}</code>
                   <span className="popup-note">{KEPT_ROW_NOTE}</span>

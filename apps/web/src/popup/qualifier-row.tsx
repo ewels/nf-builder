@@ -203,6 +203,8 @@ export function QualifiedLine({
           { mono: true, inline: true },
         )
       )}
+      {/* a tuple has no value of its own: its options sit in the third column, its components under the line */}
+      {line.qualifier === "tuple" ? <span aria-hidden="true" /> : null}
       {text(
         section,
         index,

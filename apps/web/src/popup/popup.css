@@ -120,6 +120,15 @@
   --cells: 112px minmax(0, 1fr) minmax(0, 1fr);
 }
 
+.decl-qualified {
+  align-items: start;
+}
+
+.decl-qualified > .grip,
+.decl-qualified > .popup-row-actions {
+  margin-top: 4px;
+}
+
 .decl-single {
   --cells: minmax(0, 1fr);
 }
@@ -154,8 +163,9 @@
   flex: 0 0 140px;
 }
 
+/* a kept row lines up with the cells of the rows around it: the grip's width and gap */
 .decl-kept {
-  grid-column: 2 / -1;
+  padding: var(--space-1) 0 var(--space-1) 28px;
 }
 
 .popup-inline-label {
@@ -190,6 +200,7 @@
 
 .popup-components {
   grid-column: 1 / -1;
+  order: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);

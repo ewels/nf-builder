@@ -522,8 +522,10 @@ describe("F-303 draft problems", () => {
         .querySelector('[data-field="inputs.0.name"]')
         ?.getAttribute("aria-label"),
     ).toBe("Input name");
-    const row = inputs.querySelector("li") as HTMLElement;
-    expect(row.getAttribute("role")).toBe("group");
+    const item = inputs.querySelector("li") as HTMLElement;
+    // the list item stays a list item; the group carrying the row's name is the grid inside it
+    expect(item.getAttribute("role")).toBeNull();
+    const row = item.querySelector('[role="group"]') as HTMLElement;
     expect(row.getAttribute("aria-label")).toBe("name");
     const remove = row.querySelector('button[aria-label="Remove name"]');
     expect(remove?.textContent).toBe("");
@@ -631,8 +633,9 @@ describe("F-303 draft problems", () => {
         el?.dispatchEvent(event);
       });
     await fire(rows[0]?.querySelector(".grip"), "dragstart");
-    await fire(rows[1], "dragover");
-    await fire(rows[1], "drop");
+    const target = rows[1]?.querySelector('[role="group"]');
+    await fire(target, "dragover");
+    await fire(target, "drop");
     expect(onChange).toHaveBeenCalledTimes(1);
     const moved = onChange.mock.calls[0]?.[0](two) as TypedProcessForm;
     expect(moved.inputs.map((r) => r.origin)).toEqual([1, 0]);

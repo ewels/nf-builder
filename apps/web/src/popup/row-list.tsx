@@ -147,49 +147,52 @@ export function RowList<T>({
           const own = label(row, i);
           const name = own || `${noun} ${i + 1}`;
           return (
-            // an li can't be a fieldset; the group takes the row's name (the artboard's rows are list items)
-            // biome-ignore lint/a11y/useSemanticElements: see above
             <li
               // rows have no stable identity of their own; the draft is replaced as a whole on every change
               // biome-ignore lint/suspicious/noArrayIndexKey: see above
               key={i}
-              className={`popup-row decl-row decl-${layout}`}
-              role="group"
-              aria-label={name}
+              className="popup-row"
               data-kept={kept !== null}
-              onKeyDown={
-                kept === null && onMove
-                  ? (event) => onRowKey(event, i, own || String(i + 1))
-                  : undefined
-              }
-              onDragOver={
-                kept === null && onMove
-                  ? (event) => {
-                      if (!event.dataTransfer.types.includes(dragType)) return;
-                      event.preventDefault();
-                      event.dataTransfer.dropEffect = "move";
-                    }
-                  : undefined
-              }
-              onDrop={
-                kept === null && onMove
-                  ? (event) => {
-                      const raw = event.dataTransfer.getData(dragType);
-                      if (raw === "") return;
-                      event.preventDefault();
-                      move(
-                        Number(raw),
-                        i,
-                        label(rows[Number(raw)] as T, Number(raw)) ||
-                          String(Number(raw) + 1),
-                        null,
-                      );
-                    }
-                  : undefined
-              }
             >
               {kept === null ? (
-                <>
+                // the list item can't carry the group: the row's name goes on the grid inside it
+                // biome-ignore lint/a11y/useSemanticElements: see above
+                <div
+                  className={`decl-row decl-${layout}`}
+                  role="group"
+                  aria-label={name}
+                  onKeyDown={
+                    kept === null && onMove
+                      ? (event) => onRowKey(event, i, own || String(i + 1))
+                      : undefined
+                  }
+                  onDragOver={
+                    kept === null && onMove
+                      ? (event) => {
+                          if (!event.dataTransfer.types.includes(dragType))
+                            return;
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect = "move";
+                        }
+                      : undefined
+                  }
+                  onDrop={
+                    kept === null && onMove
+                      ? (event) => {
+                          const raw = event.dataTransfer.getData(dragType);
+                          if (raw === "") return;
+                          event.preventDefault();
+                          move(
+                            Number(raw),
+                            i,
+                            label(rows[Number(raw)] as T, Number(raw)) ||
+                              String(Number(raw) + 1),
+                            null,
+                          );
+                        }
+                      : undefined
+                  }
+                >
                   {onMove ? (
                     // the grip drags; the keyboard way is Alt+Up and Alt+Down on the row
                     // biome-ignore lint/a11y/noStaticElementInteractions: a drag source has no keyboard equivalent of its own
@@ -223,7 +226,7 @@ export function RowList<T>({
                       {description(row, i)}
                     </div>
                   ) : null}
-                </>
+                </div>
               ) : (
                 <div className="popup-kept decl-kept">
                   <code>{kept}</code>
