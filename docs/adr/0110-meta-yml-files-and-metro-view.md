@@ -32,7 +32,7 @@ The plan is `docs/plan/handoff/plan-F-716.md`.
    - `.nf-builder/` stays listed (UX-16, ADR 0055).
    - The drop hint shows only while dragging, and the drop target fills the column.
 5. **Metro tab.** `assets/metro_map.mmd` opens in its own tab with Preview, Split and Code, and opens in Preview; read-only shows Preview only.
-   - Preview shows the stored `docs/images/metro_map.svg`, with nf-metro's own legend and light background in both app themes, and zoom and download (`metro_map.svg`, the stored text) controls.
+   - Preview shows the stored `docs/images/metro_map.svg`, with nf-metro's own legend, colours and background, the same in both app themes, and zoom and download (`metro_map.svg`, the stored text) controls.
    - Without an SVG, an empty state says why.
    - A map that nf-builder didn't make gets a warning notice and isn't drawn, with the same sentence as the details pane.
    - A marked map with stations but no SVG yet shows "No map drawn yet" while the draw is pending.
@@ -57,7 +57,7 @@ FI-20, FI-55 and UX-27 are amended. There is no new dependency, no stored-format
   - Upload files in the Files header;
   - Development URL among the tool fields;
   - `.nf-builder/` in the tree;
-  - the real nf-metro drawing with its light background in dark mode;
+  - the real nf-metro drawing, with nf-metro's own background in both themes;
   - the metro details copy;
   - the sample data.
 
@@ -65,4 +65,4 @@ FI-20, FI-55 and UX-27 are amended. There is no new dependency, no stored-format
 
 - Keeping the chevrons in the tree: more familiar, but the artboard has none, and `aria-expanded` carries the state.
 - An HTML legend beside the map: it would duplicate nf-metro's own legend.
-- A dark render of the SVG: a second stored file, or a render on every theme change.
+- A render of the SVG per app theme: a second stored file, or a render on every theme change.
