@@ -4,7 +4,12 @@ import { SMOKE_TAG, VISUAL_TAG } from "./browsers.ts";
 import { canvasReady, layoutSettled } from "./canvas.ts";
 import { selectedValue, selectOptions } from "./controls.ts";
 import { watchForCspViolations } from "./csp.ts";
-import { appStarted, createProjectInUi, saveState } from "./projects.ts";
+import {
+  appStarted,
+  createProjectInUi,
+  saveState,
+  stubStorage,
+} from "./projects.ts";
 
 const BASELINE = "app-shell-default.png";
 
@@ -207,6 +212,8 @@ test(
   async ({ page }, testInfo) => {
     // The registry section shows the snapshot's age: fix the clock so the baseline is stable.
     await page.clock.setFixedTime(new Date("2026-11-22T05:00:00Z"));
+    // persistence granted, so the first save doesn't add the storage banner to the shell (F-713)
+    await stubStorage(page, { fraction: 0, persisted: true });
     await page.goto("./");
     await page.getByRole("contentinfo").waitFor();
     // F-714: with no project the page is the welcome, so the shell is shown with a blank project open
