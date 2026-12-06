@@ -98,7 +98,7 @@ html.is-resizing body * {
 
 /* read-only: canvas and details only, side by side from 640 px (F-703, UX-04) */
 .app-columns.is-read-only {
-  grid-template-columns: minmax(0, 1fr) 296px;
+  grid-template-columns: minmax(0, 1fr) 280px;
 }
 
 .is-read-only .column-centre {
@@ -112,7 +112,7 @@ html.is-resizing body * {
 @media not all and (min-width: 640px) {
   .app-columns.is-read-only {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: minmax(0, 1fr) 200px;
   }
 
   .is-read-only .column-right {

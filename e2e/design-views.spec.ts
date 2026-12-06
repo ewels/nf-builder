@@ -4,7 +4,13 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
-import { canvasReady, node, openProject, selectNode } from "./canvas.ts";
+import {
+  canvasReady,
+  node,
+  openProject,
+  selectNode,
+  viewportZoom,
+} from "./canvas.ts";
 import {
   appendToLine,
   codeStatus,
@@ -32,6 +38,7 @@ import {
 } from "./problems.ts";
 import { readFile } from "./projects.ts";
 import {
+  horizontalOverflow,
   NOTE_TEXT,
   openStoredCanvas,
   readOnlyNote,
@@ -453,13 +460,44 @@ test("F-717 step 3 UX-04 ADR-0103: the read-only header holds the mark, switcher
   expect(await revision()).toBe(before);
 });
 
-test("F-717 step 3 UX-04: the note reads the new text", async ({
+test("F-717 step 3 UX-04: the note reads the new text and the canvas toolbar keeps only Fit view", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await openStoredCanvas(page, "Design project");
-  for (const size of FRAMES) {
+  for (const size of [...FRAMES, { width: 320, height: 800 }]) {
     await resize(page, size);
     await expect(readOnlyNote(page)).toHaveText(NOTE_TEXT);
+    await expect(page.locator(".react-flow__controls button")).toHaveCount(1);
+    await expect(
+      page.locator(".react-flow__controls").getByRole("button"),
+    ).toHaveAccessibleName("Fit view");
+    await expect(page.locator(".canvas-zoom-level")).toHaveCount(0);
+    await expect(page.locator(".react-flow__minimap")).toHaveCount(0);
+    await page.getByRole("button", { name: "Fit view" }).click();
+    await canvasReady(page);
+    // the fit keeps the zoom at or above the floor (ADR 0106)
+    await expect.poll(() => viewportZoom(page)).toBeGreaterThanOrEqual(0.85);
+    expect(await horizontalOverflow(page)).toBe(0);
   }
+});
+
+test("F-717 step 3 UX-04: canvas and details are side by side with 280 px details at 800 px, and stacked with 200 px details at 390 px", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await openStoredCanvas(page, "Design project");
+  const details = page.getByRole("complementary", { name: "Details" });
+  await resize(page, { width: 800, height: 800 });
+  const side = await details.boundingBox();
+  const canvas = await page.locator(".workflow-canvas").boundingBox();
+  expect(Math.round(side?.width ?? 0)).toBe(280);
+  expect(canvas?.x ?? 1).toBeLessThan(side?.x ?? 0);
+  await resize(page, { width: 390, height: 800 });
+  const under = await details.boundingBox();
+  const above = await page.locator(".workflow-canvas").boundingBox();
+  expect(Math.round(under?.height ?? 0)).toBe(200);
+  expect(under?.y ?? 0).toBeGreaterThanOrEqual(
+    (above?.y ?? 0) + (above?.height ?? 0) - 1,
+  );
 });

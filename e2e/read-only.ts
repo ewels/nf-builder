@@ -149,7 +149,7 @@ export const READ_ONLY_ALLOWED: readonly RegExp[] = [
   /^theme$/, // the Light, Dark and System choice: a reader's preference, not an edit (F-706)
   /^breadcrumb$/, // an ancestor in a workflow tab's path: opens a tab (F-307)
   /^tab: /, // the workflow tabs
-  /^button: (Zoom in|Zoom out|Fit view|Port labels)$/,
+  /^button: Fit view$/, // the only canvas button: zoom is by wheel and pinch (F-717, ADR 0103)
   /^button: Hide storage notice$/, // hides the banner for the page's life and stores nothing (ADR 0103)
   /^a: React Flow attribution$/,
   // the status bar's problem and suggestion counts open the panel, which only reads

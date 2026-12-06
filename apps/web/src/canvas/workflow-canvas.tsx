@@ -1048,26 +1048,30 @@ function CanvasInner({
               orientation="horizontal"
               position="bottom-left"
             >
-              <Tooltip text="Zoom out" side="top">
-                <ControlButton
-                  onClick={() => void zoomOut()}
-                  aria-label="Zoom out"
-                  className="react-flow__controls-zoomout"
-                >
-                  <ControlIcon d="M3 8h10" />
-                </ControlButton>
-              </Tooltip>
-              <ZoomLevel />
-              <Tooltip text="Zoom in" side="top">
-                <ControlButton
-                  onClick={() => void zoomIn()}
-                  aria-label="Zoom in"
-                  className="react-flow__controls-zoomin"
-                >
-                  <ControlIcon d="M8 3v10M3 8h10" />
-                </ControlButton>
-              </Tooltip>
-              <span className="canvas-toolbar-sep" aria-hidden="true" />
+              {readOnly ? null : (
+                <>
+                  <Tooltip text="Zoom out" side="top">
+                    <ControlButton
+                      onClick={() => void zoomOut()}
+                      aria-label="Zoom out"
+                      className="react-flow__controls-zoomout"
+                    >
+                      <ControlIcon d="M3 8h10" />
+                    </ControlButton>
+                  </Tooltip>
+                  <ZoomLevel />
+                  <Tooltip text="Zoom in" side="top">
+                    <ControlButton
+                      onClick={() => void zoomIn()}
+                      aria-label="Zoom in"
+                      className="react-flow__controls-zoomin"
+                    >
+                      <ControlIcon d="M8 3v10M3 8h10" />
+                    </ControlButton>
+                  </Tooltip>
+                  <span className="canvas-toolbar-sep" aria-hidden="true" />
+                </>
+              )}
               <Tooltip text="Fit view" side="top">
                 <ControlButton
                   onClick={() => void fit()}
@@ -1087,15 +1091,17 @@ function CanvasInner({
                   </ControlButton>
                 </Tooltip>
               )}
-              <Tooltip text="Port labels" side="top">
-                <ControlButton
-                  onClick={() => onPortLabelsChange(!portLabels)}
-                  aria-pressed={portLabels}
-                  aria-label="Port labels"
-                >
-                  <ControlIcon d="M2 8.5V3h5.5L14 9.5 9.5 14z" />
-                </ControlButton>
-              </Tooltip>
+              {readOnly ? null : (
+                <Tooltip text="Port labels" side="top">
+                  <ControlButton
+                    onClick={() => onPortLabelsChange(!portLabels)}
+                    aria-pressed={portLabels}
+                    aria-label="Port labels"
+                  >
+                    <ControlIcon d="M2 8.5V3h5.5L14 9.5 9.5 14z" />
+                  </ControlButton>
+                </Tooltip>
+              )}
             </Controls>
             {mode === "split" ? (
               <Panel position="bottom-left" className="canvas-split-hint">
