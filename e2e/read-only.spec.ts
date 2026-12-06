@@ -3,7 +3,6 @@ import { SMOKE_TAG, VISUAL_TAG } from "./browsers.ts";
 import {
   canvasReady,
   clickEmptyCanvas,
-  expectBaseline,
   layoutSettled,
   NODE,
   node,
@@ -11,6 +10,7 @@ import {
 } from "./canvas.ts";
 import { editor, radio, syncStatus } from "./code-view.ts";
 import { watchForCspViolations } from "./csp.ts";
+import { baselineCollector, grantPersistence } from "./design.ts";
 import {
   applyThroughStore,
   historyStatus,
@@ -439,23 +439,17 @@ test(
   "F-703 UX-04: the read-only views at 390 and 1000 px match their approved baselines @visual",
   { tag: VISUAL_TAG },
   async ({ page }, testInfo) => {
-    // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
-    const failures: string[] = [];
-    const baseline = async (
-      ...args: Parameters<typeof expectBaseline>
-    ): Promise<void> => {
-      try {
-        await expectBaseline(...args);
-      } catch (error) {
-        failures.push(String(error));
-      }
-    };
+    const { baseline, assertNone } = baselineCollector();
+    // no storage notice in the shots, and each size is a fresh load, so the note was not focused by a crossing
+    await grantPersistence(page);
     await openStoredCanvas(page, "Visual project");
     for (const [name, size] of [
       ["read-only-phone.png", PHONE],
       ["read-only-narrow.png", NARROW],
     ] as const) {
       await resize(page, size);
+      await page.reload();
+      await appStarted(page);
       await expect(readOnlyNote(page)).toHaveText(NOTE_TEXT);
       await canvasReady(page);
       await layoutSettled(page);
@@ -463,6 +457,6 @@ test(
         target: page.locator(".app-shell"),
       });
     }
-    expect(failures, failures.join("\n")).toEqual([]);
+    assertNone();
   },
 );

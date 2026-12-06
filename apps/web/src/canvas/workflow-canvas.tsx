@@ -22,6 +22,7 @@ import {
   MiniMap,
   type OnConnectStart,
   type OnNodesChange,
+  Panel,
   ReactFlow,
   ReactFlowProvider,
   SelectionMode,
@@ -659,11 +660,13 @@ function CanvasInner({
   const userSet = useRef(viewport?.user === true);
   const { viewportStore } = useReactFlowStoreApi();
   const empty = isEmptyWorkflow(projection);
-  // every fit keeps the zoom at or above the floor (ADR 0103); the refit on resize below does too, except after a view-mode switch
+  // every fit keeps the zoom at or above the floor (ADR 0103), except in read-only; the refit on resize below does too, except after a view-mode switch
   const fit = () => {
     userSet.current = false;
     // an empty workflow's graph sits top-left, clear of the empty state in the middle of the pane (F-714)
     if (empty) return setViewport(emptyViewport(getNodesBounds(getNodes())));
+    // read-only is for looking: the whole graph is shown, however small (the ReadOnly artboard, F-717)
+    if (readOnly) return fitView(FIT_OPTIONS);
     const floored = flooredViewport(
       getNodesBounds(getNodes()),
       viewportStore.getState(),
@@ -973,7 +976,7 @@ function CanvasInner({
             edgeTypes={EDGE_TYPES}
             forceColorMode={colorMode}
             fitView={fitOnMount}
-            fitViewOptions={MOUNT_FIT_OPTIONS}
+            fitViewOptions={readOnly ? FIT_OPTIONS : MOUNT_FIT_OPTIONS}
             minZoom={MIN_ZOOM}
             defaultViewport={viewport}
             onMoveStart={(event) => {
@@ -1047,26 +1050,30 @@ function CanvasInner({
               orientation="horizontal"
               position="bottom-left"
             >
-              <Tooltip text="Zoom out" side="top">
-                <ControlButton
-                  onClick={() => void zoomOut()}
-                  aria-label="Zoom out"
-                  className="react-flow__controls-zoomout"
-                >
-                  <ControlIcon d="M3 8h10" />
-                </ControlButton>
-              </Tooltip>
-              <ZoomLevel />
-              <Tooltip text="Zoom in" side="top">
-                <ControlButton
-                  onClick={() => void zoomIn()}
-                  aria-label="Zoom in"
-                  className="react-flow__controls-zoomin"
-                >
-                  <ControlIcon d="M8 3v10M3 8h10" />
-                </ControlButton>
-              </Tooltip>
-              <span className="canvas-toolbar-sep" aria-hidden="true" />
+              {readOnly ? null : (
+                <>
+                  <Tooltip text="Zoom out" side="top">
+                    <ControlButton
+                      onClick={() => void zoomOut()}
+                      aria-label="Zoom out"
+                      className="react-flow__controls-zoomout"
+                    >
+                      <ControlIcon d="M3 8h10" />
+                    </ControlButton>
+                  </Tooltip>
+                  <ZoomLevel />
+                  <Tooltip text="Zoom in" side="top">
+                    <ControlButton
+                      onClick={() => void zoomIn()}
+                      aria-label="Zoom in"
+                      className="react-flow__controls-zoomin"
+                    >
+                      <ControlIcon d="M8 3v10M3 8h10" />
+                    </ControlButton>
+                  </Tooltip>
+                  <span className="canvas-toolbar-sep" aria-hidden="true" />
+                </>
+              )}
               <Tooltip text="Fit view" side="top">
                 <ControlButton
                   onClick={() => void fit()}
@@ -1086,16 +1093,23 @@ function CanvasInner({
                   </ControlButton>
                 </Tooltip>
               )}
-              <Tooltip text="Port labels" side="top">
-                <ControlButton
-                  onClick={() => onPortLabelsChange(!portLabels)}
-                  aria-pressed={portLabels}
-                  aria-label="Port labels"
-                >
-                  <ControlIcon d="M2 8.5V3h5.5L14 9.5 9.5 14z" />
-                </ControlButton>
-              </Tooltip>
+              {readOnly ? null : (
+                <Tooltip text="Port labels" side="top">
+                  <ControlButton
+                    onClick={() => onPortLabelsChange(!portLabels)}
+                    aria-pressed={portLabels}
+                    aria-label="Port labels"
+                  >
+                    <ControlIcon d="M2 8.5V3h5.5L14 9.5 9.5 14z" />
+                  </ControlButton>
+                </Tooltip>
+              )}
             </Controls>
+            {mode === "split" ? (
+              <Panel position="bottom-left" className="canvas-split-hint">
+                Selecting a node highlights its lines
+              </Panel>
+            ) : null}
             {readOnly ? null : (
               <MiniMap
                 pannable

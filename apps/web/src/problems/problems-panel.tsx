@@ -1,6 +1,8 @@
 import {
   type Diagnostic,
   type DocumentationTarget,
+  filterProblemGroups,
+  type ProblemFilter,
   type ProblemSections,
   type ProblemsView,
   problemKey,
@@ -17,11 +19,15 @@ import { plural } from "../import/import-summary";
 import { focusTarget } from "../project/focus-target";
 import { useProjects } from "../project/project-store";
 import { useReadOnly } from "../read-only/read-only-store";
+import { ChevronIcon, GlyphIcon } from "../shell/icons";
 import { PROBLEMS_PANEL_ID, statusLinkId } from "../shell/status-bar";
+import { ActionIcon } from "../ui/action-icons";
+import { IconButton } from "../ui/icon-button";
+import { Segmented } from "../ui/segmented";
 import { EmptyState } from "../ui/state";
 import { focusAfterFix, nextRowFocus, type RowFocus } from "./problem-keys";
 import { ProblemRow } from "./problem-row";
-import { useProblems } from "./problems-store";
+import { groupKey, useProblems } from "./problems-store";
 import { QuotedText } from "./quoted-text";
 import "./problems.css";
 
@@ -32,10 +38,25 @@ const VIEWS: readonly {
   { view: "problems", label: "Problems" },
   { view: "suggestions", label: "Suggestions" },
 ];
+const SEVERITIES: readonly {
+  readonly value: ProblemFilter["severity"];
+  readonly label: string;
+}[] = [
+  { value: "all", label: "All" },
+  { value: "error", label: "Errors" },
+  { value: "warning", label: "Warnings" },
+];
 const EMPTY: Record<ProblemsView, string> = {
   problems: "No problems",
   suggestions: "No suggestions",
 };
+
+/** What an active filter leaves nothing of, in words. */
+function emptyFiltered(filter: ProblemFilter): string {
+  const text = filter.text.trim();
+  if (text !== "") return `No problems match "${text}"`;
+  return filter.severity === "error" ? "No errors" : "No warnings";
+}
 
 export const problemsTabId = (view: ProblemsView): string =>
   `problems-tab-${view}`;
@@ -47,10 +68,17 @@ interface PanelProps {
   /** The key of the problem whose fix is being applied. */
   readonly applying: string | null;
   readonly notice: string | null;
+  /** The header's severity and text filter (F-717, UX-03); the severity applies to the Problems tab only. */
+  readonly filter: ProblemFilter;
+  /** The collapsed file groups, by the store's `groupKey` (F-717, UX-03). */
+  readonly collapsed: ReadonlySet<string>;
   /** The key of a problem to focus when the panel shows (the details pane's link, F-309). */
   readonly focus?: string | null;
   /** Called once `focus` has been acted on, so the same request can come again. */
   onFocused?(): void;
+  onFilter(filter: ProblemFilter): void;
+  /** Collapses or expands a file's group on the current tab. */
+  onToggleGroup(path: string): void;
   onView(view: ProblemsView): void;
   onClose(): void;
   onGo(d: Diagnostic): void;
@@ -71,6 +99,10 @@ export function ProblemsPanelView({
   view,
   applying,
   notice,
+  filter,
+  onFilter,
+  collapsed,
+  onToggleGroup,
   focus = null,
   onFocused,
   onView,
@@ -82,8 +114,15 @@ export function ProblemsPanelView({
   documentation = {},
   readOnly = false,
 }: PanelProps): JSX.Element {
-  const groups = sections[view];
-  const rows = groups.flatMap((g) => g.diagnostics);
+  const effective: ProblemFilter =
+    view === "problems" ? filter : { severity: "all", text: filter.text };
+  const groups = filterProblemGroups(sections[view], effective);
+  const isCollapsed = (path: string) => collapsed.has(groupKey(view, path));
+  const headKey = (path: string) => `head\0${path}`;
+  // what the list shows: the rows of the groups that are open
+  const rows = groups
+    .filter((g) => !isCollapsed(g.path))
+    .flatMap((g) => g.diagnostics);
   const keys = rows.map(problemKey);
   const [active, setActive] = useState<RowFocus | null>(null);
   const root = useRef<HTMLElement>(null);
@@ -92,15 +131,28 @@ export function ProblemsPanelView({
   const fixed = useRef<{ key: string; before: readonly string[] } | null>(null);
   const previous = useRef<readonly string[]>(keys);
 
-  // the roving stop: the active row if it is still listed, else the first row
+  const firstHead = groups[0];
+  // the roving stop: the active row or head if it is still listed, else the first row (the first head when all are collapsed)
   const stop: RowFocus | null =
-    active !== null && keys.includes(active.key)
+    active !== null &&
+    (active.part === "head"
+      ? groups.some((g) => headKey(g.path) === active.key)
+      : keys.includes(active.key))
       ? active
-      : keys[0] === undefined
-        ? null
-        : { key: keys[0], part: "go" };
+      : keys[0] !== undefined
+        ? { key: keys[0], part: "go" }
+        : firstHead === undefined
+          ? null
+          : { key: headKey(firstHead.path), part: "head" };
 
   const focusPart = (at: RowFocus) => {
+    if (at.part === "head") {
+      for (const el of list.current?.querySelectorAll<HTMLElement>(
+        '[data-part="head"]',
+      ) ?? [])
+        if (el.dataset.focusKey === at.key) el.focus();
+      return;
+    }
     const index = keys.indexOf(at.key);
     list.current
       ?.querySelector<HTMLElement>(
@@ -137,18 +189,33 @@ export function ProblemsPanelView({
 
   const onListKey = (event: KeyboardEvent<HTMLElement>) => {
     const target = event.target as HTMLElement;
-    const index = Number(target.dataset.problemIndex);
-    const key = keys[index];
-    const part = target.dataset.part === "fix" ? "fix" : "go";
+    const part =
+      target.dataset.part === "fix"
+        ? "fix"
+        : target.dataset.part === "head"
+          ? "head"
+          : "go";
+    const key =
+      part === "head"
+        ? target.dataset.focusKey
+        : keys[Number(target.dataset.problemIndex)];
+    const entries = groups.flatMap((g) => [
+      { key: headKey(g.path), fixable: false, head: true },
+      ...(isCollapsed(g.path)
+        ? []
+        : g.diagnostics.map((d) => {
+            return {
+              key: problemKey(d),
+              fixable:
+                (d.fix !== undefined ||
+                  d.open !== undefined ||
+                  (d.action !== undefined && onAction !== undefined)) &&
+                !readOnly,
+            };
+          })),
+    ]);
     const next = nextRowFocus(
-      rows.map((d, i) => ({
-        key: keys[i] ?? "",
-        fixable:
-          (d.fix !== undefined ||
-            d.open !== undefined ||
-            (d.action !== undefined && onAction !== undefined)) &&
-          !readOnly,
-      })),
+      entries,
       key === undefined ? null : { key, part },
       event.key,
     );
@@ -186,7 +253,8 @@ export function ProblemsPanelView({
       id={PROBLEMS_PANEL_ID}
       className="problems-panel"
       aria-label="Problems and suggestions"
-      onKeyDown={(event) => {
+      // in the capture phase, so a row's open tooltip (which takes its own Escape) doesn't keep the panel open
+      onKeyDownCapture={(event) => {
         if (event.key !== "Escape") return;
         event.preventDefault();
         onClose();
@@ -212,7 +280,9 @@ export function ProblemsPanelView({
               onClick={() => onView(v.view)}
             >
               {`${v.label} `}
-              <span className="problems-tab-count">
+              <span
+                className={`badge ${v.view === "problems" ? "badge-danger" : "badge-info"} problems-tab-count`}
+              >
                 {v.view === "problems"
                   ? sections.counts.problems
                   : sections.counts.suggestions}
@@ -223,14 +293,32 @@ export function ProblemsPanelView({
         <p className="problems-notice" role="status">
           {notice === null ? null : <QuotedText text={notice} />}
         </p>
-        <button
-          type="button"
+        {view === "problems" ? (
+          <Segmented
+            aria-label="Severity"
+            options={SEVERITIES}
+            value={filter.severity}
+            onChange={(severity) => onFilter({ ...filter, severity })}
+          />
+        ) : null}
+        <search className="problems-filter">
+          <span className="problems-filter-icon">
+            <ActionIcon name="search" />
+          </span>
+          <input
+            type="search"
+            aria-label="Filter problems"
+            placeholder="Filter"
+            value={filter.text}
+            onChange={(e) => onFilter({ ...filter, text: e.target.value })}
+          />
+        </search>
+        <IconButton
+          label="Close problems panel"
+          icon={<GlyphIcon name="close" />}
           className="problems-close"
-          aria-label="Close problems panel"
           onClick={onClose}
-        >
-          Close
-        </button>
+        />
       </div>
       <div
         ref={list}
@@ -239,11 +327,17 @@ export function ProblemsPanelView({
         className="problems-list"
         aria-labelledby={problemsTabId(view)}
         // an empty list has no focusable content, so the panel itself is the stop
-        tabIndex={rows.length === 0 ? 0 : undefined}
+        tabIndex={stop === null ? 0 : undefined}
         onKeyDown={onListKey}
       >
         {groups.length === 0 ? (
-          <EmptyState title={EMPTY[view]} />
+          <EmptyState
+            title={
+              sections[view].length === 0
+                ? EMPTY[view]
+                : emptyFiltered(effective)
+            }
+          />
         ) : (
           groups.map((group, position) => (
             <section key={group.path} className="problems-group">
@@ -253,10 +347,31 @@ export function ProblemsPanelView({
                 </h3>
               ) : null}
               <h3 className="problems-file">
-                {`${group.path} `}
-                <span className="problems-file-count">
-                  {group.diagnostics.length}
-                </span>
+                <button
+                  type="button"
+                  className="problems-group-toggle"
+                  aria-expanded={!isCollapsed(group.path)}
+                  aria-controls={`problems-rows-${position}`}
+                  tabIndex={
+                    stop?.part === "head" && stop.key === headKey(group.path)
+                      ? 0
+                      : -1
+                  }
+                  data-part="head"
+                  data-focus-key={headKey(group.path)}
+                  onClick={() => onToggleGroup(group.path)}
+                  onFocus={() =>
+                    setActive({ key: headKey(group.path), part: "head" })
+                  }
+                >
+                  <span className="problems-chevron">
+                    <ChevronIcon direction="right" />
+                  </span>
+                  <span className="problems-file-path">{group.path}</span>
+                  <span className="problems-file-count">
+                    {group.diagnostics.length}
+                  </span>
+                </button>
                 {group.module === null ? null : (
                   <>
                     {" "}
@@ -269,8 +384,12 @@ export function ProblemsPanelView({
                   </>
                 )}
               </h3>
-              <ul className="problems-rows">
-                {group.diagnostics.map((d) => {
+              <ul
+                className="problems-rows"
+                id={`problems-rows-${position}`}
+                hidden={isCollapsed(group.path)}
+              >
+                {(isCollapsed(group.path) ? [] : group.diagnostics).map((d) => {
                   index++;
                   const key = problemKey(d);
                   const here = stop?.key === key;
@@ -324,6 +443,10 @@ export function ProblemsPanel(): JSX.Element | null {
   const view = useProblems((s) => s.view);
   const applying = useProblems((s) => s.applying);
   const notice = useProblems((s) => s.notice);
+  const filter = useProblems((s) => s.filter);
+  const collapsed = useProblems((s) => s.collapsed);
+  const toggleGroup = useProblems((s) => s.toggleGroup);
+  const setFilter = useProblems((s) => s.setFilter);
   const focus = useProblems((s) => s.focus);
   const show = useProblems((s) => s.show);
   const close = useProblems((s) => s.close);
@@ -345,6 +468,10 @@ export function ProblemsPanel(): JSX.Element | null {
       view={view}
       applying={applying}
       notice={notice}
+      filter={filter}
+      onFilter={setFilter}
+      collapsed={collapsed}
+      onToggleGroup={(path) => toggleGroup(view, path)}
       focus={focus}
       onFocused={() => show(view, null)}
       onView={(v) => show(v)}

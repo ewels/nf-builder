@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import { VISUAL_TAG } from "./browsers.ts";
 import {
   canvasReady,
-  expectBaseline,
   layoutSettled,
   node,
   openBadDeclaration,
@@ -10,6 +9,7 @@ import {
 } from "./canvas.ts";
 import { fileText } from "./code-view.ts";
 import { watchForCspViolations } from "./csp.ts";
+import { baselineCollector } from "./design.ts";
 import { historyStatus } from "./history.ts";
 import {
   editorSelection,
@@ -146,11 +146,15 @@ test("F-309 UX-70 QA-11: the status bar, the panel's tabs, rows and fix buttons 
   await expect(
     panel.getByRole("tab", { name: "Suggestions 2" }),
   ).toHaveAttribute("aria-selected", "true");
-  // the close button, then the list's one tab stop
+  // the filter field and the close button, then the list's one tab stop (no Severity group on this tab)
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   const goButtons = panel.locator(".problem-go");
   await expect(goButtons.nth(0)).toBeFocused();
+  // the second row is the first of the next file, so ArrowDown meets that group's head first (F-717), then the row
+  await page.keyboard.press("ArrowDown");
+  await expect(panel.locator(".problems-group-toggle").nth(1)).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(goButtons.nth(1)).toBeFocused();
   await page.keyboard.press("Home");
@@ -166,8 +170,8 @@ test("F-309 UX-70 QA-11: the status bar, the panel's tabs, rows and fix buttons 
   await statusCount(page, "problems").focus();
   await page.keyboard.press("Enter");
   await expect(panel.getByRole("tab", { name: "Problems 1" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
+  // the Severity group (one stop), the filter field, the close button, then the list
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
   await expect(panel.locator(".problem-go").first()).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(panel.locator(".problem-fix")).toBeFocused();
@@ -215,7 +219,8 @@ test("F-309 UX-30: activating a problem inside a node selects and centres that n
   expect(await inside()).toBe(false);
 
   const go = problemRow(page, "deprecated-channel").locator(".problem-go");
-  await go.click();
+  // the quick fix sits above the middle of the row, so click at its start, on the severity
+  await go.click({ position: { x: 24, y: 12 } });
   await expect(numbers).toHaveClass(/selected/);
   await expect.poll(inside).toBe(true);
   await expect(page.locator(".details-name")).toHaveText("channel.of");
@@ -337,11 +342,13 @@ test(
     await statusCount(page, "problems").click();
     await expect(problemRow(page)).toHaveCount(1);
     await layoutSettled(page);
-    await expectBaseline(page, testInfo, "problems-panel.png", {
+    const { baseline, assertNone } = baselineCollector();
+    await baseline(page, testInfo, "problems-panel.png", {
       target: problemsPanel(page),
     });
-    await expectBaseline(page, testInfo, "problems-status-bar.png", {
+    await baseline(page, testInfo, "problems-status-bar.png", {
       target: page.locator("footer.status-bar"),
     });
+    assertNone();
   },
 );

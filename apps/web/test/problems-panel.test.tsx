@@ -1,8 +1,9 @@
 import type { Diagnostic } from "@nf-builder/engine";
-import { problemKey, problemSections } from "@nf-builder/engine";
+import { NO_FILTER, problemKey, problemSections } from "@nf-builder/engine";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ProblemsPanelView } from "../src/problems/problems-panel";
+import { groupKey } from "../src/problems/problems-store";
 
 const at = (line: number, column: number, start: number) => ({
   start,
@@ -49,6 +50,10 @@ const render = (
       view="problems"
       applying={null}
       notice={null}
+      filter={NO_FILTER}
+      onFilter={() => undefined}
+      collapsed={new Set()}
+      onToggleGroup={() => undefined}
       onView={() => undefined}
       onClose={() => undefined}
       onGo={() => undefined}
@@ -63,8 +68,8 @@ describe("problems panel", () => {
     const html = render([warning, error, hint]);
     expect(html).toContain('id="problems-panel"');
     expect(html).toContain('aria-label="Problems and suggestions"');
-    expect(html).toContain("✕");
-    expect(html).toContain("▲");
+    expect(html).toContain('data-severity-icon="error"');
+    expect(html).toContain('data-severity-icon="warning"');
     expect(html).toContain("Error");
     expect(html).toContain("Warning");
     expect(html).toContain(warning.message);
@@ -81,17 +86,93 @@ describe("problems panel", () => {
   it("F-309 ADR-0042: a fixable row has a button named by the fix title, with its backticked words in code, and aria-disabled (still focusable) while that fix is applying", () => {
     const idle = render([warning, error]);
     expect(idle).toMatch(
-      /<button[^>]*class="problem-fix"[^>]*>Replace <code>Channel<\/code> with <code>channel<\/code><\/button>/,
+      /<button[^>]*class="[^"]*\bproblem-fix\b[^"]*"[^>]*>Replace <code>Channel<\/code> with <code>channel<\/code><\/button>/,
     );
-    expect(idle.slice(idle.indexOf('class="problem-fix"'))).not.toContain("`");
+    expect(idle.slice(idle.indexOf("problem-fix"))).not.toContain("`");
     expect(idle).not.toMatch(
-      /class="problem-fix"[^>]*(disabled|aria-disabled)/,
+      /class="[^"]*\bproblem-fix\b[^"]*"[^>]*(disabled|aria-disabled)/,
     );
     const busy = render([warning, error], { applying: problemKey(warning) });
-    expect(busy).toMatch(/class="problem-fix"[^>]*aria-disabled="true"/);
-    expect(busy).not.toMatch(/class="problem-fix"[^>]*\sdisabled/);
+    expect(busy).toMatch(
+      /class="[^"]*\bproblem-fix\b[^"]*"[^>]*aria-disabled="true"/,
+    );
+    expect(busy).not.toMatch(
+      /class="[^"]*\bproblem-fix\b[^"]*"[^>]*\sdisabled/,
+    );
     // the syntax error has no fix button
-    expect(idle.match(/class="problem-fix"/g)).toHaveLength(1);
+    expect(idle.match(/class="[^"]*\bproblem-fix\b[^"]*"/g)).toHaveLength(1);
+  });
+
+  it("F-717 step 1 UX-03: the header holds Problems and Suggestions tabs with danger and info badges, a Severity radio group with All, Errors and Warnings on the Problems tab only, a Filter problems search field and an x icon button named Close problems panel", () => {
+    const html = render([warning, error, hint]);
+    expect(html).toMatch(/Problems <span class="badge badge-danger[^"]*">2</);
+    expect(html).toMatch(/Suggestions <span class="badge badge-info[^"]*">1</);
+    expect(html).toMatch(/role="radiogroup"[^>]*aria-label="Severity"/);
+    for (const name of ["All", "Errors", "Warnings"])
+      expect(html).toMatch(new RegExp(`role="radio"[^>]*>${name}<`));
+    expect(html).toMatch(
+      /<input[^>]*type="search"[^>]*aria-label="Filter problems"|<input[^>]*aria-label="Filter problems"[^>]*type="search"/,
+    );
+    expect(html).toContain('placeholder="Filter"');
+    expect(html).toMatch(/aria-label="Close problems panel"/);
+    const suggestions = render([warning, hint], { view: "suggestions" });
+    expect(suggestions).not.toContain('aria-label="Severity"');
+    expect(suggestions).toContain('aria-label="Filter problems"');
+  });
+
+  it("F-717 step 1 UX-03: a group head is a button with aria-expanded and aria-controls; a collapsed group renders no rows; heads have tabindex -1", () => {
+    const open = render([warning, error]);
+    expect(open).toMatch(
+      /<button[^>]*aria-expanded="true"[^>]*class="problems-group-toggle"|<button[^>]*class="problems-group-toggle"[^>]*aria-expanded="true"/,
+    );
+    expect(open).toMatch(/class="problems-group-toggle"[^>]*aria-controls="/);
+    expect(open).toMatch(/class="problems-group-toggle"[^>]*tabindex="-1"/);
+    expect(open.match(/class="problem-row /g)).toHaveLength(2);
+    const closed = render([warning, error], {
+      collapsed: new Set([groupKey("problems", "lib.nf")]),
+    });
+    expect(closed).toMatch(
+      /aria-expanded="false"[^>]*class="problems-group-toggle"|class="problems-group-toggle"[^>]*aria-expanded="false"/,
+    );
+    expect(closed.match(/class="problem-row /g)).toHaveLength(1);
+    expect(closed).not.toContain("Unexpected token");
+    // the count stays
+    expect(closed).toMatch(/lib\.nf[\s\S]*problems-file-count[^>]*>1</);
+    // the other tab's collapsed state is separate
+    expect(
+      render([warning, error], {
+        collapsed: new Set([groupKey("suggestions", "lib.nf")]),
+      }).match(/class="problem-row /g),
+    ).toHaveLength(2);
+  });
+
+  it("F-717 step 1 UX-03 ADR-0103: a filter that matches nothing shows the empty state with the text; tab counts stay the totals", () => {
+    const html = render([warning, error], {
+      filter: { severity: "all", text: "zzz" },
+    });
+    expect(html).toContain("No problems match &quot;zzz&quot;");
+    expect(html).not.toContain("problem-row");
+    expect(html).toMatch(/Problems <span class="badge badge-danger[^"]*">2</);
+    expect(
+      render([warning], { filter: { severity: "error", text: "" } }),
+    ).toContain("No errors");
+    expect(
+      render([error], { filter: { severity: "warning", text: "" } }),
+    ).toContain("No warnings");
+    // the text applies to suggestions too; the severity does not
+    expect(
+      render([hint], {
+        view: "suggestions",
+        filter: { severity: "error", text: "legacy" },
+      }),
+    ).toContain("Legacy workflow");
+  });
+
+  it("F-717 step 1: a fixable row's fix button is a small secondary button", () => {
+    const html = render([warning, error]);
+    expect(html).toMatch(
+      /class="btn btn-secondary btn-sm problem-fix"[^>]*data-part="fix"|data-part="fix"[^>]*class="btn btn-secondary btn-sm problem-fix"/,
+    );
   });
 
   it("F-703 UX-04 F-309: read-only, a fixable row has no fix button but still has its go button", () => {
@@ -132,15 +213,19 @@ describe("problems panel", () => {
       view: "suggestions",
       documentation,
     });
-    expect(html.match(/class="problem-fix"/g)).toHaveLength(2);
+    expect(html.match(/class="[^"]*\bproblem-fix\b[^"]*"/g)).toHaveLength(2);
     expect(html).toMatch(
-      /class="problem-fix"[^>]*aria-haspopup="dialog"[^>]*>Describe…</,
+      /class="[^"]*\bproblem-fix\b[^"]*"[^>]*aria-haspopup="dialog"[^>]*>Describe…</,
     );
     expect(html.match(/aria-haspopup/g)).toHaveLength(1);
-    expect(html).toMatch(/class="problem-fix"[^>]*>Show in code</);
+    expect(html).toMatch(
+      /class="[^"]*\bproblem-fix\b[^"]*"[^>]*>Show in code</,
+    );
     // each button is described by its own row's message
     const described = [
-      ...html.matchAll(/class="problem-fix"[^>]*aria-describedby="([^"]+)"/g),
+      ...html.matchAll(
+        /class="[^"]*\bproblem-fix\b[^"]*"[^>]*aria-describedby="([^"]+)"/g,
+      ),
     ].map((m) => m[1]);
     expect(new Set(described).size).toBe(2);
     for (const id of described) expect(html).toContain(`id="${id}"`);

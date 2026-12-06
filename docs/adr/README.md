@@ -114,3 +114,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0108](0108-welcome-and-states.md) | Build the welcome page and the empty, loading and error states to the Welcome and States artboards | Accepted (agent) |
 | [0109](0109-schema-and-config-forms.md) | Build the schema builder, samplesheet schema and config form to the Forms artboards | Accepted (agent) |
 | [0110](0110-meta-yml-files-and-metro-view.md) | Build the meta.yml form, Files view and metro map to the MetaYml and FilesMetro artboards | Accepted (agent) |
+| [0111](0111-problems-code-views-and-read-only.md) | Build the problems panel, code views and read-only view to the Problems, CodeViews and ReadOnly artboards | Accepted (agent) |

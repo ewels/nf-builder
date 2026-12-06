@@ -4,6 +4,7 @@
 import type { JSX } from "react";
 
 const SHAPES = {
+  lock: <path d="M4 7.5h8v6H4zM5.5 7.5V5a2.5 2.5 0 015 0v2.5" />,
   download: <path d="M8 2.5v8M4.5 7L8 10.5 11.5 7M3 13.5h10" />,
   undo: <path d="M5 4L2 7l3 3M2 7h7.5a3.5 3.5 0 010 7H7" />,
   redo: <path d="M11 4l3 3-3 3M14 7H6.5a3.5 3.5 0 000 7H9" />,

@@ -38,23 +38,16 @@ html.is-resizing body * {
   grid-template-rows: auto auto minmax(0, 1fr) auto;
 }
 
-/* read-only: an info banner under the header, with an icon and a focusable sentence (F-703, F-708, UX-04) */
+/* read-only: an info banner under the header, a focusable sentence (F-703, F-708, F-717, UX-04) */
 .read-only-note {
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
   color: var(--info-text);
   background: var(--info-subtle);
 }
 
 .read-only-note:not(:empty) {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
-}
-
-.read-only-note svg {
-  flex: none;
 }
 
 .read-only-note p {
@@ -71,9 +64,8 @@ html.is-resizing body * {
   position: relative;
   flex-wrap: wrap;
   min-height: var(--header-height);
-  gap: var(--space-2);
-  padding-inline: var(--space-2);
-  padding-block: var(--space-1);
+  gap: 6px;
+  padding: 6px 10px;
 }
 
 .is-read-only .project-switcher-button {
@@ -92,13 +84,6 @@ html.is-resizing body * {
   max-width: none;
 }
 
-.is-read-only .save-state {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .is-read-only .status-bar {
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
@@ -113,7 +98,7 @@ html.is-resizing body * {
 
 /* read-only: canvas and details only, side by side from 640 px (F-703, UX-04) */
 .app-columns.is-read-only {
-  grid-template-columns: minmax(0, 1fr) 296px;
+  grid-template-columns: minmax(0, 1fr) 280px;
 }
 
 .is-read-only .column-centre {
@@ -127,7 +112,7 @@ html.is-resizing body * {
 @media not all and (min-width: 640px) {
   .app-columns.is-read-only {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: minmax(0, 1fr) 200px;
   }
 
   .is-read-only .column-right {
@@ -243,7 +228,7 @@ html.is-resizing body * {
   margin-left: var(--space-1);
 }
 
-.is-read-only .theme-control {
+.is-read-only .header-export {
   margin-left: auto;
 }
 

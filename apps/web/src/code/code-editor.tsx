@@ -1,3 +1,4 @@
+import { nodeSourceRanges } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { useEffect, useRef, useState } from "react";
 import { canvasStore } from "../canvas/canvas-store";
@@ -59,16 +60,21 @@ export default function CodeEditor({
   path,
   readOnly = false,
   onSync,
+  onCursor,
 }: {
   readonly path: string;
   /** No edits and no sending: the buffer only follows the project (F-210, IO-02). */
   readonly readOnly?: boolean;
   readonly onSync: (state: PaneSyncState) => void;
+  /** The cursor's line and column, for the status line (F-717). */
+  readonly onCursor?: (at: { line: number; column: number }) => void;
 }): JSX.Element {
   const host = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const report = useRef(onSync);
   report.current = onSync;
+  const cursor = useRef(onCursor);
+  cursor.current = onCursor;
   useEffect(() => {
     let cancelled = false;
     const language = editorLanguageOf(path);
@@ -140,6 +146,13 @@ export default function CodeEditor({
           host.current.dataset.selection = `${r.startLineNumber}:${r.startColumn}-${r.endLineNumber}:${r.endColumn}`;
       };
       publishSelection();
+      const publishCursor = () => {
+        const at = editor.getPosition();
+        if (at !== null)
+          cursor.current?.({ line: at.lineNumber, column: at.column });
+      };
+      publishCursor();
+      const onCursorMove = editor.onDidChangeCursorPosition(publishCursor);
       // F-309: select and scroll to a range; the focus stays where it is (the problems panel)
       const showReveal = () => {
         const request = canvasStore.getState().reveal;
@@ -157,13 +170,55 @@ export default function CodeEditor({
         editor.setSelection(range);
         editor.revealRangeInCenterIfOutsideViewport(range);
       };
+      // F-717 (UX-27): the selected nodes' lines, marked whole; the first is brought into view when it is off screen, and
+      // the focus never moves
+      const marks = editor.createDecorationsCollection();
+      const markNodes = (reveal: boolean) => {
+        const { content, selection } = canvasStore.getState();
+        const ranges =
+          content.status === "ready"
+            ? nodeSourceRanges(content.projection, path, selection)
+            : [];
+        const lines = ranges.map((r) =>
+          monaco.Range.fromPositions(
+            model.getPositionAt(r.start),
+            model.getPositionAt(r.end),
+          ),
+        );
+        // the marked lines as `first-last` pairs, for the end-to-end tests
+        if (host.current !== null)
+          host.current.dataset.nodeLines = lines
+            .map((r) => `${r.startLineNumber}-${r.endLineNumber}`)
+            .join(";");
+        marks.set(
+          lines.map((range) => ({
+            range,
+            options: {
+              isWholeLine: true,
+              className: "code-node-lines",
+              linesDecorationsClassName: "code-node-gutter",
+            },
+          })),
+        );
+        const first = lines[0];
+        if (reveal && first !== undefined)
+          editor.revealRangeInCenterIfOutsideViewport(first);
+      };
+      markNodes(false);
       const onSelection = editor.onDidChangeCursorSelection(publishSelection);
       showReveal();
       cleanup.push(
         () => onSelection.dispose(),
+        () => onCursorMove.dispose(),
         canvasStore.subscribe((state, before) => {
           if (state.reveal !== before.reveal) showReveal();
+          if (
+            state.selection !== before.selection ||
+            state.content !== before.content
+          )
+            markNodes(state.selection !== before.selection);
         }),
+        () => marks.clear(),
       );
       cleanup.push(() => editor.dispose());
       if (!readOnly) {

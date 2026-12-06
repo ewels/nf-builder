@@ -3,18 +3,21 @@
 
 export interface RowFocus {
   readonly key: string;
-  readonly part: "go" | "fix";
+  readonly part: "go" | "fix" | "head";
 }
 
 interface FocusRow {
   readonly key: string;
   readonly fixable: boolean;
+  /** A file group's head (F-717): reached by ArrowUp and ArrowDown, not by Home and End; it passes `fixable: false`. */
+  readonly head?: boolean;
 }
 
 /**
- * Where a key moves the focus, or null for a key that isn't the list's. ArrowUp and ArrowDown move between rows (landing
- * on the go button, no wrapping), Home and End go to the first and last row, ArrowRight and ArrowLeft move between a row's
- * go and fix buttons. With no focus yet, a movement starts at the first row.
+ * Where a key moves the focus, or null for a key that isn't the list's. `rows` are the group heads and rows in display
+ * order. ArrowUp and ArrowDown move between them (landing on a row's go button, no wrapping), Home and End go to the
+ * first and last row (a head only when every group is collapsed), ArrowRight and ArrowLeft move between a row's go and
+ * fix buttons and do nothing on a head. With no focus yet, a movement starts at the first row.
  */
 export function nextRowFocus(
   rows: readonly FocusRow[],
@@ -32,10 +35,15 @@ export function nextRowFocus(
     ].includes(key)
   )
     return null;
-  const first = rows[0];
-  const last = rows[rows.length - 1];
+  const onlyRows = rows.filter((r) => !r.head);
+  const ends = onlyRows.length > 0 ? onlyRows : rows;
+  const first = ends[0];
+  const last = ends[ends.length - 1];
   if (first === undefined || last === undefined) return null;
-  const go = (row: FocusRow): RowFocus => ({ key: row.key, part: "go" });
+  const go = (row: FocusRow): RowFocus => ({
+    key: row.key,
+    part: row.head ? "head" : "go",
+  });
   const index = at === null ? -1 : rows.findIndex((r) => r.key === at.key);
   const here = rows[index];
   if (here === undefined || at === null) return go(first);

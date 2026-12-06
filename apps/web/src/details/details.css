@@ -270,6 +270,11 @@
   font-weight: 600;
 }
 
+.details-problem-severity .severity-icon {
+  vertical-align: -2px;
+  margin-right: var(--space-1);
+}
+
 .details-problem.is-error .details-problem-severity {
   color: var(--danger-text);
 }

@@ -5,7 +5,6 @@ import { VISUAL_TAG } from "./browsers.ts";
 import {
   canvasReady,
   clickEmptyCanvas,
-  expectBaseline,
   layoutSettled,
   NODE,
   node,
@@ -15,6 +14,7 @@ import {
 } from "./canvas.ts";
 import { edgeMidpoint } from "./connect.ts";
 import {
+  baselineCollector,
   heightOf,
   SCHEMES,
   type Scheme,
@@ -182,14 +182,17 @@ for (const scheme of SCHEMES) {
     );
     expect(await heightOf(status)).toBe(26);
     await expect(problems).toHaveCSS("color", await colour("--danger-text"));
-    await expect(problems).toContainText("✕");
+    await expect(
+      problems.locator('[data-severity-icon="error"]'),
+    ).toBeVisible();
     await expect(problems).toContainText(/\d+ problems?/);
 
     await problems.click();
     const panel = page.locator("main #problems-panel");
+    // the Problems artboard's header has no fill of its own (F-717, ADR 0111)
     await expect(panel.locator(".problems-header")).toHaveCSS(
       "background-color",
-      await colour("--surface-2"),
+      await colour("--surface"),
     );
     const tab = panel.getByRole("tab", { selected: true });
     await expect(tab).toHaveCSS("border-bottom-width", "2px");
@@ -347,22 +350,12 @@ test(
   },
   async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
-    // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
-    const failures: string[] = [];
-    const baseline = async (
-      ...args: Parameters<typeof expectBaseline>
-    ): Promise<void> => {
-      try {
-        await expectBaseline(...args);
-      } catch (error) {
-        failures.push(String(error));
-      }
-    };
+    const { baseline, assertNone } = baselineCollector();
     for (const scheme of SCHEMES) {
       await openThemed(page, scheme);
       await selectNode(page, NODE.greeted);
       await baseline(page, testInfo, `design-builder-${scheme}.png`);
     }
-    expect(failures, failures.join("\n")).toEqual([]);
+    assertNone();
   },
 );

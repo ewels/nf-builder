@@ -6,18 +6,24 @@
   background: var(--surface);
 }
 
-.code-pane-header {
+/* the status line under the editor (the CodeViews artboard): cursor and language at the start, the note at the end */
+.code-status {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  height: 34px;
+  column-gap: var(--space-3);
+  min-height: 26px;
   padding: 0 var(--space-3);
-  font-size: var(--text-sm);
-  border-bottom: 1px solid var(--border);
+  font-size: var(--text-xs);
+  color: var(--text-subtle);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
 }
 
-.code-pane-path {
-  font-weight: var(--weight-semibold);
+.code-status-end {
+  display: inline-flex;
+  min-width: 0;
+  margin-left: auto;
 }
 
 .code-pane-status:empty {
@@ -43,8 +49,8 @@
   color: var(--text-muted);
 }
 
-.code-pane-action {
-  font: inherit;
+.code-status .code-pane-action {
+  font-size: inherit;
 }
 
 /* Monaco's floating widgets take the design's elevation, over the vendor rules */
@@ -54,4 +60,10 @@
   box-shadow: var(--shadow-3);
   border-radius: var(--radius-2);
   overflow: hidden;
+}
+
+/* the selected nodes' lines in the editor (F-717, UX-27) */
+.monaco-editor .code-node-lines,
+.monaco-editor .code-node-gutter {
+  background: var(--selection-subtle);
 }

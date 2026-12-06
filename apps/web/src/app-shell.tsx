@@ -11,6 +11,7 @@ import { COLLAPSED_WIDTH, useLayout } from "./layout/layout-store";
 import { usePopup } from "./popup/popup-store";
 import { ProblemsPanel, problemsTabId } from "./problems/problems-panel";
 import { useProblems } from "./problems/problems-store";
+import { exportFailedText } from "./project/export-dialog";
 import {
   ProjectDialogs,
   ProjectSwitcherHost,
@@ -35,6 +36,7 @@ import { usePageKeys } from "./shell/use-page-keys";
 import { WelcomePage } from "./shell/welcome-page";
 import { showWelcome } from "./shell/welcome-screen";
 import { ToastRegion } from "./ui/toast";
+import { toast } from "./ui/toast-store";
 import { TabPanel } from "./views/tab-panel";
 import { useViewModeKeys } from "./views/use-view-mode-keys";
 
@@ -113,6 +115,7 @@ export function AppShell(): JSX.Element {
   const diagnostics = useProblemsStatus(hasProject);
   const projects = useProjects((s) => s.status);
   const showDialog = useProjects((s) => s.showDialog);
+  const exportProject = useProjects((s) => s.exportProject);
   const newRoute = useProjects((s) => s.newRoute);
   const usage = useProjects((s) => s.storageUsage);
   const started = useProjects((s) => s.started);
@@ -157,6 +160,15 @@ export function AppShell(): JSX.Element {
         onNewProject={onNewProject}
         onImport={onImport}
         onExport={() => showDialog({ kind: "export" })}
+        onExportNow={() =>
+          void exportProject(true).catch((error: unknown) =>
+            toast({
+              text: exportFailedText(error),
+              tone: "error",
+              key: "export",
+            }),
+          )
+        }
         canExport={projects.current !== null && projects.opening === null}
       />
       <div className="app-notices">

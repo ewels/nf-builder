@@ -20,7 +20,7 @@ export interface ExportDialogProps {
   readonly onClose: () => void;
 }
 
-const failed = (failure: unknown) =>
+export const exportFailedText = (failure: unknown) =>
   `Couldn't export the project: ${failure instanceof Error ? failure.message : String(failure)}`;
 
 const listed = (paths: readonly string[]) =>
@@ -46,7 +46,7 @@ export function ExportDialog({
     let live = true;
     listRef.current().then(
       (all) => live && setPaths(all),
-      (failure: unknown) => live && setLoadError(failed(failure)),
+      (failure: unknown) => live && setLoadError(exportFailedText(failure)),
     );
     return () => {
       live = false;
@@ -61,7 +61,7 @@ export function ExportDialog({
       try {
         await onExport(hasLayout && layout);
       } catch (failure) {
-        throw new Error(failed(failure));
+        throw new Error(exportFailedText(failure));
       }
     });
 

@@ -463,9 +463,9 @@ for (const scheme of SCHEMES) {
     // no completion provider is registered, so there is no suggest widget to open; its rule is covered by code.css
     await page.mouse.move(0, 0);
 
-    // split: the pane header is 34 px
+    // split: the pane's status line is 26 px (the file-name strip is gone, F-717)
     await radio(page, "Split").click();
-    await expect(page.locator(".code-pane-header")).toHaveCSS("height", "34px");
+    await expect(page.locator(".code-status")).toHaveCSS("height", "26px");
 
     // Markdown preview: links read the accent; the page outside the editor has no contrast violation
     page = await freshPage(browser, testInfo, scheme);

@@ -41,6 +41,45 @@ describe("problem list keys", () => {
     expect(nextRowFocus([], null, "ArrowDown")).toBeNull();
   });
 
+  it("F-717 UX-03 QA-11: ArrowUp from a group's first row reaches its head and ArrowDown from a head reaches its first row; Home and End go to rows; a collapsed group's rows are skipped; with no focus a movement starts at the first row", () => {
+    const ha = { key: "head:a", fixable: false, head: true };
+    const hb = { key: "head:b", fixable: false, head: true };
+    const a = { key: "a", fixable: true };
+    const b = { key: "b", fixable: false };
+    const c = { key: "c", fixable: true };
+    const list = [ha, a, b, hb, c];
+    const go = (key: string) => ({ key, part: "go" as const });
+    const head = (key: string) => ({ key, part: "head" as const });
+    expect(nextRowFocus(list, go("a"), "ArrowUp")).toEqual(head("head:a"));
+    expect(nextRowFocus(list, head("head:a"), "ArrowDown")).toEqual(go("a"));
+    expect(nextRowFocus(list, go("b"), "ArrowDown")).toEqual(head("head:b"));
+    expect(nextRowFocus(list, head("head:b"), "ArrowDown")).toEqual(go("c"));
+    expect(nextRowFocus(list, head("head:a"), "ArrowUp")).toEqual(
+      head("head:a"),
+    );
+    // Home and End go to the first and last row, not a head
+    expect(nextRowFocus(list, head("head:b"), "Home")).toEqual(go("a"));
+    expect(nextRowFocus(list, head("head:a"), "End")).toEqual(go("c"));
+    // a head has nothing to its sides
+    expect(nextRowFocus(list, head("head:a"), "ArrowRight")).toEqual(
+      head("head:a"),
+    );
+    expect(nextRowFocus(list, head("head:a"), "ArrowLeft")).toEqual(
+      head("head:a"),
+    );
+    // no focus yet: the first row, not the first head
+    expect(nextRowFocus(list, null, "ArrowDown")).toEqual(go("a"));
+    // a collapsed group lists its head only: ArrowDown skips its rows
+    expect(nextRowFocus([ha, hb, c], head("head:a"), "ArrowDown")).toEqual(
+      head("head:b"),
+    );
+    // every group collapsed: heads are all there is
+    expect(nextRowFocus([ha, hb], head("head:a"), "End")).toEqual(
+      head("head:b"),
+    );
+    expect(nextRowFocus([ha, hb], null, "ArrowDown")).toEqual(head("head:a"));
+  });
+
   it("F-309 QA-11: after a fix removes its row, focus goes to the row in its place, else the one before, else the list", () => {
     expect(focusAfterRemoval(["a", "b", "c"], ["a", "c"], "b")).toBe("c");
     expect(focusAfterRemoval(["a", "b", "c"], ["a", "b"], "c")).toBe("b");

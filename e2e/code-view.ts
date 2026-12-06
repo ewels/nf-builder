@@ -54,6 +54,9 @@ export const radio = (page: Page, name: string): Locator =>
 export const syncStatus = (page: Page): Locator =>
   page.locator(".code-pane-status");
 
+/** The code pane's status line under the editor: cursor, language, the file's state (F-717). */
+export const codeStatus = (page: Page): Locator => page.locator(".code-status");
+
 /** Opens the f208 project (before the valid edit) in the UI. */
 export const openCodeFixture = (page: Page) =>
   openProject(page, readProject(F208_BEFORE));

@@ -11,7 +11,7 @@ export const PHONE = { width: 390, height: 844 };
 export const NARROW = { width: 1000, height: 768 };
 export const WIDE = { width: 1440, height: 900 };
 export const NOTE_TEXT =
-  "Read-only view: editing needs a larger screen or a wider window.";
+  "Editing needs a window at least 1024 px wide. You can look around, select nodes and export.";
 
 const CANVAS_FIXTURE = join(REPO_ROOT, "tools/oracle/cases/f205-canvas");
 
@@ -117,6 +117,10 @@ export const visibleControls = (page: Page): Promise<string[]> =>
         found.add("theme");
         continue;
       }
+      if (el.classList.contains("problems-group-toggle")) {
+        found.add("problem-group");
+        continue;
+      }
       if (el.classList.contains("problem-go")) {
         found.add("problem");
         continue;
@@ -141,16 +145,21 @@ export const READ_ONLY_ALLOWED: readonly RegExp[] = [
   /^node$/,
   /^edge$/,
   /^switcher$/,
+  /^button: Export \.zip$/, // the zip with the layout, downloaded at once with no dialog (F-717, ADR 0103)
   /^theme$/, // the Light, Dark and System choice: a reader's preference, not an edit (F-706)
   /^breadcrumb$/, // an ancestor in a workflow tab's path: opens a tab (F-307)
   /^tab: /, // the workflow tabs
-  /^button: (Zoom in|Zoom out|Fit view|Port labels)$/,
+  /^button: Fit view$/, // the only canvas button: zoom is by wheel and pinch (F-717, ADR 0103)
   /^button: Hide storage notice$/, // hides the banner for the page's life and stores nothing (ADR 0103)
   /^a: React Flow attribution$/,
   // the status bar's problem and suggestion counts open the panel, which only reads
   /^button: .*\b(problems?|suggestions?)$/,
   /^problem$/, // a row of the panel, which goes to its place
+  /^problem-group$/, // a file group's head, which collapses or expands its rows (F-717)
   /^button: Close problems panel$/,
+  // the panel's severity filter and filter field narrow what is listed (F-717)
+  /^radio: (All|Errors|Warnings)$/,
+  /^input: Filter problems$/,
   // the details pane's link to its problems and suggestions (the entry workflow now lists one, F-312): navigation only
   /^button: Show in problems panel$/,
   // a registry module's page on the registry, in a new tab (F-506): navigation only; Make local copy is not rendered

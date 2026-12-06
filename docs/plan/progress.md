@@ -1298,3 +1298,10 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Review: two CSS leaks fixed (the Files padding rule matched while Components was shown; an unscoped form-row width rule), then two more found from CI baselines (shared details name and kind rules; a badge class on the schema badge). Simplifier proposals applied.
 - State: `pnpm check` green; F-716, F-713, F-715, F-607, F-604 and F-210 e2e green. Baselines from CI run 47646121097 compared side by side with the MetaYml and FilesMetro artboards; `passes` true.
 - Blockers: none.
+
+## 2026-12-06 · F-717 problems panel, code views and read-only · Claude (autonomous)
+- Did: problems panel with Problems and Suggestions tabs, All / Errors / Warnings filter and text filter, collapsible file groups with roving focus, fixed-column rows (severity icon, message with tooltip, location, rule, small quick-fix button); `SeverityIcon` in the status bar and details; the code views' status line ("Ln, Col", language, "Applied as written"); the Split hint and the selected node's lines highlighted; the read-only header (badge, Export .zip), note and a Fit-only toolbar; read-only canvases fit the whole graph.
+- Decisions: [ADR 0111](../adr/0111-problems-code-views-and-read-only.md); UX-03, UX-04 and UX-27 amended. A read-only fit ignores the 0.85 zoom floor (supersedes "every fit" in ADR 0103 and ADR 0106 point 13 for read-only only). The problems panel is `clamp(160px, 32%, 260px)`. No format on save.
+- Review: double-read tooltip on the go button, a collapsed-groups Tab check, closed test contexts and a wait for the details summary; simplifier proposals applied.
+- State: `pnpm check` green; F-717, F-309, F-703, F-208 and F-308 e2e green. Baselines from CI run 47658108358 compared side by side with the Problems, CodeViews and ReadOnly artboards; other baselines changed only by the severity icon and the panel height. `passes` true.
+- Blockers: none. Artboard parity (F-713 to F-717) is complete; stopping for the maintainer's testing and feedback session before F-704 and F-705.

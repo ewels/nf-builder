@@ -2,6 +2,7 @@ import type { ReadOnlyReason, RegistryFolder } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { lazy, Suspense, useState } from "react";
 import { CanvasErrorBoundary } from "../canvas/canvas-error-boundary";
+import { editorLanguageOf, LANGUAGE_NAMES } from "../files/file-kinds";
 import "./code.css";
 import type { PaneSyncState } from "./text-sync";
 
@@ -53,7 +54,7 @@ export function ReadOnlyCodeNote({
       {reason === "registry" && onLocalCopy !== undefined ? (
         <button
           type="button"
-          className="code-pane-action"
+          className="btn btn-link btn-sm code-pane-action"
           data-action="make-local-copy"
           onClick={onLocalCopy}
         >
@@ -64,7 +65,7 @@ export function ReadOnlyCodeNote({
   );
 }
 
-/** The code of a workflow's file (UX-27): its path, the editor and a status line. */
+/** The code of a workflow's file (UX-27): the editor and, under it, a status line: cursor, language, the file's state. */
 export function CodePane({
   path,
   readOnly = null,
@@ -80,25 +81,9 @@ export function CodePane({
   readonly onLocalCopy?: () => void;
 }): JSX.Element {
   const [state, setState] = useState<PaneSyncState>({ status: "idle" });
+  const [cursor, setCursor] = useState({ line: 1, column: 1 });
   return (
     <section className="code-pane" aria-label={`Code of ${path}`}>
-      <header className="code-pane-header">
-        <span className="code-pane-path">{path}</span>
-        {readOnly === null ? null : (
-          <ReadOnlyCodeNote
-            reason={readOnly}
-            folder={registry}
-            onLocalCopy={onLocalCopy}
-          />
-        )}
-        <span
-          className="code-pane-status"
-          role="status"
-          data-sync={state.status}
-        >
-          {syncText(state)}
-        </span>
-      </header>
       <div className="code-pane-body">
         <CanvasErrorBoundary message="The code editor couldn't load. Reload the page.">
           <Suspense fallback={<p className="muted">Loading editor…</p>}>
@@ -106,10 +91,38 @@ export function CodePane({
               path={path}
               readOnly={readOnly !== null}
               onSync={setState}
+              onCursor={setCursor}
             />
           </Suspense>
         </CanvasErrorBoundary>
       </div>
+      <footer className="code-status">
+        <span className="code-status-position">
+          {`Ln ${cursor.line}, Col ${cursor.column}`}
+        </span>
+        <span className="code-status-language">
+          {LANGUAGE_NAMES[editorLanguageOf(path)]}
+        </span>
+        {readOnly === null ? null : (
+          <ReadOnlyCodeNote
+            reason={readOnly}
+            folder={registry}
+            onLocalCopy={onLocalCopy}
+          />
+        )}
+        <span className="code-status-end">
+          <span
+            className="code-pane-status"
+            role="status"
+            data-sync={state.status}
+          >
+            {syncText(state)}
+          </span>
+          {readOnly === null && state.status === "idle" ? (
+            <span className="code-status-note">Applied as written</span>
+          ) : null}
+        </span>
+      </footer>
     </section>
   );
 }

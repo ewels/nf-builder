@@ -4,6 +4,11 @@ export {
   documentationTargets,
 } from "./doc-target";
 export {
+  filterProblemGroups,
+  NO_FILTER,
+  type ProblemFilter,
+} from "./filter";
+export {
   outermostRegistryFolder,
   problemCounts,
   problemKey,

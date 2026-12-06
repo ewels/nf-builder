@@ -386,6 +386,14 @@
   background: var(--border);
 }
 
+/* the Split view's hint (F-717): just above the toolbar, never over it */
+.react-flow__panel.canvas-split-hint {
+  margin-bottom: calc(15px + var(--control-md) + var(--space-3));
+  font-size: var(--text-sm);
+  color: var(--text-subtle);
+  pointer-events: none;
+}
+
 .react-flow__minimap {
   /* room under the minimap for the attribution (ADR 0103) */
   margin-bottom: 36px;

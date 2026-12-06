@@ -240,7 +240,7 @@ test("F-319 step 3 UX-03 QA-12: with an error in the project the status bar's pr
   await expect(problems).toHaveAttribute("data-severity", "error", {
     timeout: 15000,
   });
-  await expect(problems).toContainText("✕");
+  await expect(problems.locator('[data-severity-icon="error"]')).toBeVisible();
   const colour = await problems.evaluate((el) => getComputedStyle(el).color);
   expect(colour).toBe(await tokenColour(page, "--danger-text"));
 });

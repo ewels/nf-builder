@@ -31,6 +31,7 @@ describe("F-713 action icons", () => {
         "connect",
         "chain",
         "disconnect",
+        "lock",
       ].sort(),
     );
     for (const name of ACTION_ICON_NAMES) {

@@ -5,6 +5,7 @@ import {
   EMPTY_HISTORY,
   type EngineApi,
   type EngineRefusal,
+  NO_FILTER,
   type ProjectSummary,
   problemKey,
   type QuickFix,
@@ -14,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { createCanvasStore } from "../src/canvas/canvas-store";
 import type { PopupRequest } from "../src/popup/popup-store";
-import { createProblemsStore } from "../src/problems/problems-store";
+import { createProblemsStore, groupKey } from "../src/problems/problems-store";
 
 const range = {
   start: 0,
@@ -599,5 +600,51 @@ describe("problems store", () => {
     ok = true;
     await problems.getState().describe(d);
     expect(calls).toEqual(["create", "create", "select"]);
+  });
+
+  it("F-717 UX-03: setFilter is session state; show(view, focus) resets the filter", () => {
+    const { problems } = setup();
+    expect(problems.getState().filter).toEqual(NO_FILTER);
+    problems.getState().setFilter({ severity: "error", text: "x" });
+    expect(problems.getState().filter).toEqual({
+      severity: "error",
+      text: "x",
+    });
+    // closing and showing again keeps it; a focus request clears it
+    problems.getState().show("problems");
+    problems.getState().close();
+    problems.getState().show("suggestions");
+    expect(problems.getState().filter).toEqual({
+      severity: "error",
+      text: "x",
+    });
+    problems.getState().show("problems", problemKey(warning));
+    expect(problems.getState().filter).toEqual(NO_FILTER);
+    expect(problems.getState().focus).toBe(problemKey(warning));
+  });
+
+  it("F-717 UX-03: toggleGroup collapses and expands a file's group per tab, session only; a focus request expands that problem's group", () => {
+    const { problems } = setup();
+    expect(problems.getState().collapsed.size).toBe(0);
+    problems.getState().toggleGroup("problems", "main.nf");
+    expect(
+      problems.getState().collapsed.has(groupKey("problems", "main.nf")),
+    ).toBe(true);
+    expect(
+      problems.getState().collapsed.has(groupKey("suggestions", "main.nf")),
+    ).toBe(false);
+    problems.getState().toggleGroup("suggestions", "other.nf");
+    problems.getState().show("problems", problemKey(warning));
+    expect(
+      problems.getState().collapsed.has(groupKey("problems", "main.nf")),
+    ).toBe(false);
+    expect(
+      problems.getState().collapsed.has(groupKey("suggestions", "other.nf")),
+    ).toBe(true);
+    problems.getState().toggleGroup("problems", "main.nf");
+    problems.getState().toggleGroup("problems", "main.nf");
+    expect(
+      problems.getState().collapsed.has(groupKey("problems", "main.nf")),
+    ).toBe(false);
   });
 });

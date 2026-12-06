@@ -245,6 +245,7 @@ describe("F-202 project UI", () => {
         onNewProject={noop}
         onImport={noop}
         onExport={noop}
+        onExportNow={noop}
         canExport={false}
       />,
     );

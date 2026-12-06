@@ -6,7 +6,9 @@ import {
   type Diagnostic,
   type DocumentationTarget,
   type EngineApi,
+  NO_FILTER,
   nodeAtRange,
+  type ProblemFilter,
   type ProblemSections,
   type ProblemsView,
   problemKey,
@@ -38,6 +40,10 @@ export type DiagnosticsStatus =
   | "refreshing"
   | "failed";
 
+/** The key of a file group of a tab in the store's `collapsed` set. */
+export const groupKey = (view: ProblemsView, path: string): string =>
+  `${view}\0${path}`;
+
 export interface ProblemsState {
   readonly status: DiagnosticsStatus;
   /** The revision the diagnostics were made at. */
@@ -52,6 +58,10 @@ export interface ProblemsState {
   /** The panel is open (session only: no stored format). */
   readonly open: boolean;
   readonly view: ProblemsView;
+  /** The panel's severity and text filter (F-717, UX-03); kept while the panel is closed and cleared by a focus request. */
+  readonly filter: ProblemFilter;
+  /** The file groups the user collapsed, by `groupKey` (F-717, UX-03); session only. */
+  readonly collapsed: ReadonlySet<string>;
   /** The key of the problem to focus when the panel opens. */
   readonly focus: string | null;
   /** The key of the problem whose fix is being applied. */
@@ -60,7 +70,11 @@ export interface ProblemsState {
 }
 
 export interface ProblemsActions {
+  /** Opens the panel on `view`; a `focus` request (the details pane's link) clears the filter so the problem is listed. */
   show(view: ProblemsView, focus?: string | null): void;
+  setFilter(filter: ProblemFilter): void;
+  /** Collapses a file's group on a tab, or expands it again. */
+  toggleGroup(view: ProblemsView, path: string): void;
   /** Opens the panel on `view`, or closes it when it is already open there. */
   toggle(view: ProblemsView): void;
   close(): void;
@@ -90,6 +104,8 @@ const INITIAL: ProblemsState = {
   message: null,
   open: false,
   view: "problems",
+  filter: NO_FILTER,
+  collapsed: new Set(),
   focus: null,
   applying: null,
   notice: null,
@@ -206,7 +222,25 @@ export function createProblemsStore(options: {
       ...INITIAL,
 
       show(view, focus = null) {
-        set({ open: true, view, focus });
+        if (focus === null) {
+          set({ open: true, view, focus });
+          return;
+        }
+        // the problem must be listed: no filter, and its file's group open
+        const collapsed = new Set(get().collapsed);
+        collapsed.delete(groupKey(view, focus.split("\0")[0] ?? ""));
+        set({ open: true, view, focus, filter: NO_FILTER, collapsed });
+      },
+
+      toggleGroup(view, path) {
+        const collapsed = new Set(get().collapsed);
+        const key = groupKey(view, path);
+        if (!collapsed.delete(key)) collapsed.add(key);
+        set({ collapsed });
+      },
+
+      setFilter(filter) {
+        set({ filter });
       },
 
       toggle(view) {

@@ -7,7 +7,8 @@ const EDIT_MIN_WIDTH = 1024;
 export const WIDE_QUERY = `(min-width: ${EDIT_MIN_WIDTH}px)`;
 export const READ_ONLY_REFUSAL =
   "Editing needs a larger screen or a wider window.";
-export const READ_ONLY_TEXT = `Read-only view: ${READ_ONLY_REFUSAL.toLowerCase()}`;
+export const READ_ONLY_TEXT =
+  "Editing needs a window at least 1024 px wide. You can look around, select nodes and export.";
 
 interface MediaEvent {
   readonly matches: boolean;
