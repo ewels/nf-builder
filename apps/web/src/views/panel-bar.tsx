@@ -1,12 +1,14 @@
 import type { JSX } from "react";
 import { Breadcrumb } from "../canvas/breadcrumb";
 import { useWorkspace, type WorkflowTab } from "../canvas/canvas-store";
+import { PluginStripHost } from "../canvas/plugin-strip";
 import { useReadOnly } from "../read-only/read-only-store";
 import { modesFor, type ViewMode } from "./view-mode";
 import { ViewModeToggle } from "./view-mode-toggle";
 
 /**
- * The bar above a tab's panes (UX-20, UX-21, ADR 0103): the path on the left, the view-mode toggle on the right. In Graph
+ * The bar above a tab's panes (UX-20, UX-21, ADR 0103): the path and, on the default workflow, its plugins on the left, the
+ * view-mode toggle on the right. In Graph
  * it floats over the canvas; in every other mode it is a solid 40 px bar. A tab with one mode and no path has no bar.
  */
 export function PanelBar({
@@ -28,6 +30,9 @@ export function PanelBar({
         tab={tab}
         onOpen={(c) => void openWorkflow(c.path, c.workflow)}
       />
+      {tab.kind === "workflow" && tab.workflow === null ? (
+        <PluginStripHost />
+      ) : null}
       {modes.length === 0 ? null : (
         <ViewModeToggle
           modes={modes}

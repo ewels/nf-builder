@@ -3,8 +3,12 @@ import type { CanvasAppearance, PaletteIcon } from "@nf-builder/engine";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
-import { APPEARANCE_GLYPHS } from "../src/canvas/canvas-nodes";
-import { type DesignKind, GlyphIcon, PALETTE_GLYPHS } from "../src/glyphs";
+import {
+  APPEARANCE_GLYPHS,
+  type DesignKind,
+  GlyphIcon,
+  PALETTE_GLYPHS,
+} from "../src/glyphs";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

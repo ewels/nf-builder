@@ -2,7 +2,6 @@ import { outermostRegistryFolder, readOnlyReason } from "@nf-builder/engine";
 import type { JSX, ReactNode } from "react";
 import { CanvasHost } from "../canvas/canvas-host";
 import { useWorkspace, type WorkflowTab } from "../canvas/canvas-store";
-import { PluginStripHost } from "../canvas/plugin-strip";
 import { CodePane } from "../code/code-pane";
 import { ConfigPane } from "../config/config-pane";
 import { fileEditorOf } from "../files/file-kinds";
@@ -138,11 +137,6 @@ export function TabPanel(): JSX.Element {
                 />
               ) : (
                 <div className="canvas-with-path" key="canvas">
-                  {tab.workflow === null ? (
-                    <div className="canvas-overlay">
-                      <PluginStripHost />
-                    </div>
-                  ) : null}
                   <CanvasHost />
                 </div>
               )

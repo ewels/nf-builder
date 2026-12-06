@@ -44,6 +44,7 @@ import {
   useState,
 } from "react";
 import "./canvas.css";
+import { APPEARANCE_GLYPHS } from "../glyphs";
 import { isApplePlatform } from "../history/history-keys";
 import { runElk } from "../layout/elk-client";
 import { autoLayout, placedNodes, placeMissing } from "../layout/layout-flow";
@@ -62,11 +63,7 @@ import {
   type CanvasActionState,
   nodeFacts,
 } from "./canvas-actions";
-import {
-  APPEARANCE_GLYPHS,
-  ChainToggleContext,
-  NODE_TYPES,
-} from "./canvas-nodes";
+import { ChainToggleContext, NODE_TYPES } from "./canvas-nodes";
 import type { Placement, TabViewport } from "./canvas-store";
 import { ConnectDialog } from "./connect-dialog";
 import {

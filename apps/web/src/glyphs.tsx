@@ -1,5 +1,5 @@
 // Icon shapes shared by the palette and the canvas (UX-22). Kinds differ by shape as well as colour (QA-12).
-import type { PaletteIcon } from "@nf-builder/engine";
+import type { CanvasAppearance, PaletteIcon } from "@nf-builder/engine";
 import type { JSX } from "react";
 
 /** The design's node kinds (ADR 0101); a class `kind-<kind>` scopes the colours a glyph or node reads. */
@@ -64,6 +64,30 @@ export const PALETTE_GLYPHS: Record<PaletteIcon, Glyph> = {
     kind: "code",
     path: "M4 4v8M8 4v8M12 4v8M3 6h2M7 10h2M11 7h2",
     letter: "C",
+  },
+};
+
+/** The palette's glyph where there is one; else a cube for modules, arrows for take and emit, braces for code, a warning triangle. */
+export const APPEARANCE_GLYPHS: Record<CanvasAppearance, Glyph> = {
+  process: PALETTE_GLYPHS.process,
+  agent: PALETTE_GLYPHS.agent,
+  module: {
+    kind: "process",
+    path: "M8 2.5l5 2.5v6l-5 2.5L3 11V5zM3 5l5 2.5L13 5M8 7.5v6",
+    letter: "P",
+  },
+  workflow: PALETTE_GLYPHS.workflow,
+  chain: PALETTE_GLYPHS.operator,
+  factory: PALETTE_GLYPHS.factory,
+  params: PALETTE_GLYPHS.params,
+  output: PALETTE_GLYPHS.output,
+  take: { kind: "code", path: "M2 8h8M7 5l3 3-3 3M13 3v10", letter: "t" },
+  emit: { kind: "code", path: "M3 3v10M6 8h8M11 5l3 3-3 3", letter: "e" },
+  code: { kind: "code", path: "M6 4 3 8l3 4M10 4l3 4-3 4", letter: "{}" },
+  unparsed: {
+    kind: "code",
+    path: "M8 2.5 14 13H2zM8 6.5v3M8 11.2v.1",
+    letter: "!",
   },
 };
 

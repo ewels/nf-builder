@@ -57,6 +57,18 @@
   pointer-events: auto;
 }
 
+.panel-bar .plugin-strip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.panel-bar:not([data-floating="true"]) .plugin-strip {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
 .panel-bar .view-mode-toggle {
   margin-left: auto;
 }
@@ -86,30 +98,12 @@
   color: var(--text);
 }
 
-/* The plugins float over the canvas as a card under the panel bar, top left (F-708, UX-21); the overlay lets clicks through. */
 .canvas-with-path {
   position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-}
-
-.canvas-overlay {
-  position: absolute;
-  top: 52px;
-  left: var(--space-2);
-  z-index: var(--z-canvas-ui);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  max-width: calc(100% - var(--space-4));
-  pointer-events: none;
-}
-
-.tab-panel:not([data-view-mode="graph"]) .canvas-overlay {
-  top: var(--space-2);
 }
 
 .breadcrumb,
@@ -136,6 +130,10 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.breadcrumb-sep {
+  white-space: pre;
 }
 
 .breadcrumb li {

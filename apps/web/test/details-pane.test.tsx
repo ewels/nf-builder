@@ -225,8 +225,8 @@ describe("F-206 details pane", () => {
       card.indexOf("details-port-description"),
     );
     // a suggestion is not a problem
-    expect(out).toContain(
-      '<p class="details-status" data-valid="true">Valid for Nextflow 26.10</p>',
+    expect(out).toMatch(
+      /<p class="details-status" data-valid="true"><svg[^>]*>.*?<\/svg>Valid for Nextflow 26\.10<\/p>/,
     );
     const clean: DetailsContent = {
       ...ready,

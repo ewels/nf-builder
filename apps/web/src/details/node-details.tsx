@@ -5,9 +5,10 @@ import {
   type NodeView,
 } from "@nf-builder/engine";
 import { Fragment, type JSX } from "react";
-import { APPEARANCE_GLYPHS } from "../canvas/canvas-nodes";
 import type { DetailsContent } from "../canvas/canvas-store";
+import { APPEARANCE_GLYPHS } from "../glyphs";
 import { KindBadge } from "../palette/palette-glyph";
+import { CheckIcon } from "../shell/icons";
 import { DetailsActions } from "./details-actions";
 import { DiagnosticList } from "./diagnostic-list";
 import { PortList } from "./port-list";
@@ -46,6 +47,7 @@ function DetailsStatus({
   const status = detailsStatus(diagnostics, "26.10");
   return (
     <p className="details-status" data-valid={status.valid ? "true" : "false"}>
+      {status.valid ? <CheckIcon /> : null}
       {status.text}
     </p>
   );

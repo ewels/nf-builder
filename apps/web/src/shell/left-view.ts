@@ -1,4 +1,3 @@
-import { flushSync } from "react-dom";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { expandColumn } from "../layout/layout-store";
@@ -19,14 +18,21 @@ export const useLeftView = (): [LeftView, (view: LeftView) => void] => [
   leftViewStore.getState().setView,
 ];
 
-/** Shows the Files view, expanding the left column, and puts focus on its tree (UX-20, ADR 0103). */
+/**
+ * Shows the Files view, expanding the left column, and puts focus on its tree (UX-20, ADR 0103). The panel stays `hidden`
+ * and the tree draws its rows only after React has shown it, so the focus is tried on the next frames, up to a second.
+ */
 export function openFilesView(): void {
   expandColumn("left");
-  flushSync(() => leftViewStore.getState().setView("files"));
-  const panel = document.getElementById("left-panel-files");
-  const target =
-    panel?.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]') ??
-    panel?.querySelector<HTMLElement>('[role="treeitem"]') ??
-    panel;
-  target?.focus();
+  leftViewStore.getState().setView("files");
+  let frames = 0;
+  const focusTree = () => {
+    const panel = document.getElementById("left-panel-files");
+    const target =
+      panel?.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]') ??
+      panel?.querySelector<HTMLElement>('[role="treeitem"]');
+    if (target !== null && target !== undefined) target.focus();
+    else if (++frames < 60) requestAnimationFrame(focusTree);
+  };
+  requestAnimationFrame(focusTree);
 }
