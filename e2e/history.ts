@@ -6,11 +6,11 @@ import { canvasReady, clickEmptyCanvas, layoutSettled } from "./canvas.ts";
 import { editor } from "./code-view.ts";
 import { readProject } from "./engine.ts";
 import {
+  appStarted,
   createProjectInUi,
   readFile,
   readStoredDatabase,
   saveState,
-  switcher,
   type WorkspaceHook,
 } from "./projects.ts";
 
@@ -157,7 +157,6 @@ export async function openStoredFixture(
   dir: string = HISTORY_FIXTURE,
 ): Promise<void> {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, name);
   const files = readProject(dir);
   await page.evaluate(async (files) => {

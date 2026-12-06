@@ -8,6 +8,7 @@ import {
 import { useReadOnly } from "../read-only/read-only-store";
 import { ActionIcon } from "../ui/action-icons";
 import { IconButton } from "../ui/icon-button";
+import { closeTabOrProject } from "./close-tab";
 import { GlyphIcon } from "./icons";
 import { openFilesView } from "./left-view";
 
@@ -119,19 +120,20 @@ export function TabStrip(): JSX.Element {
   const tabs = useWorkspace((s) => s.tabs);
   const activeTab = useWorkspace((s) => s.activeTab);
   const selectTab = useWorkspace((s) => s.selectTab);
-  const closeTab = useWorkspace((s) => s.closeTab);
   const summary = useWorkspace((s) => s.summary);
   const readOnly = useReadOnly();
   const workflows = summary?.workflows ?? [];
   return (
     <TabStripView
       tabs={tabs}
-      closable={(t) => closesTab(t, workflows)}
+      closable={(t) =>
+        closesTab(t, workflows, tabs.length) && !(readOnly && tabs.length === 1)
+      }
       activeTab={activeTab}
       readOnly={readOnly}
       onSelect={(id) => void selectTab(id)}
       onClose={(id, byKeyboard) =>
-        void closeTab(id).then(() => {
+        void closeTabOrProject(id).then(() => {
           const next = canvasStore.getState().activeTab;
           if (byKeyboard && next !== null)
             requestAnimationFrame(() =>

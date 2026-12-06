@@ -448,4 +448,25 @@ describe("F-407 schema v2 (ADR 0089)", () => {
     await expect(openProjectDb(factory)).rejects.toThrow();
     expect(await raw(factory, (d) => d.version)).toBe(1);
   });
+
+  it("F-714 step 2 IO-01: fileCounts counts each project's files from the keys, leaving out .nf-builder/, and gives no entry for a project without files", async () => {
+    const db = await fresh().db;
+    await db.createProject(meta("a"), [
+      { path: "main.nf", text: "x" },
+      { path: "lib/b.nf", text: "x" },
+      { path: ".nf-builder/layout.json", text: "{}" },
+      { path: "logo.png", bytes: new Uint8Array([1]) },
+    ]);
+    await db.createProject(meta("ab"), [{ path: "one.nf", text: "x" }]);
+    await db.createProject(meta("empty"), []);
+    await db.createProject(meta("layout-only"), [
+      { path: ".nf-builder/layout.json", text: "{}" },
+    ]);
+    const counts = await db.fileCounts();
+    expect([...counts].sort()).toEqual([
+      ["a", 3],
+      ["ab", 1],
+    ]);
+    db.close();
+  });
 });

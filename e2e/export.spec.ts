@@ -21,7 +21,7 @@ import {
   SIDECAR,
   waitSaved,
 } from "./layout.ts";
-import { readFile, switcher } from "./projects.ts";
+import { appStarted, expectNoProject, readFile, switcher } from "./projects.ts";
 import {
   canvasNodeIds,
   createFromTemplate,
@@ -138,7 +138,7 @@ test("F-404 step 3 IO-02 ADR-0008: export with the layout, import the zip in a f
   browser,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Hello world", "Round trip");
   await canvasReady(page);
   const ids = await canvasNodeIds(page);
@@ -166,8 +166,8 @@ test("F-404 step 3 IO-02 ADR-0008: export with the layout, import the zip in a f
   try {
     const fresh = await context.newPage();
     await fresh.goto("./");
-    await expect(switcher(fresh)).toBeEnabled();
-    await expect(switcher(fresh)).toHaveText(/No project/);
+    await appStarted(fresh);
+    await expectNoProject(fresh);
     await importZip(fresh, out.path, "Round trip");
     await canvasReady(fresh);
     expect(await canvasNodeIds(fresh)).toEqual(ids);
@@ -187,7 +187,7 @@ test("F-404 UX-62: unticking the layout leaves .nf-builder/ out; re-importing la
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Hello world", "No layout");
   await canvasReady(page);
   await expect.poll(() => readFile(page, SIDECAR)).not.toBeNull();
@@ -209,7 +209,7 @@ test("F-404 QA-30: exporting logs no CSP violation and no console error, at top 
 }) => {
   const watch = await watchForCspViolations(page);
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, "Hello world", "Csp");
   await canvasReady(page);
   const top = await exportZip(page);
@@ -223,7 +223,6 @@ test("F-404 QA-30: exporting logs no CSP violation and no console error, at top 
     `<iframe id="app" src="${PREVIEW_URL}" width="1200" height="800"></iframe>`,
   );
   const frame = framed.frameLocator("#app");
-  await expect(switcher(frame)).toBeEnabled();
   const dialog = await openNewProjectDialog(frame);
   await dialog.getByLabel("Name").fill("Framed");
   await dialog.getByRole("radio", { name: "From a template" }).check();

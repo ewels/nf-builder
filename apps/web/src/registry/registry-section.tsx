@@ -1,9 +1,11 @@
 import {
   groupModules,
   type RegistryErrorCode,
+  type RegistryIndex,
   type RegistryMatches,
 } from "@nf-builder/sources";
 import { type JSX, useEffect, useMemo, useState } from "react";
+import { plural } from "../import/import-summary";
 import {
   addRegistryPlugin,
   insertRegistryModule,
@@ -11,6 +13,7 @@ import {
 import { useReadOnly } from "../read-only/read-only-store";
 import { RefreshIcon } from "../shell/icons";
 import { IconButton } from "../ui/icon-button";
+import { EmptyState } from "../ui/state";
 import { formatAge, formatBuildTime, formatDay } from "./age";
 import { usePlugins } from "./plugin-store";
 import {
@@ -54,6 +57,15 @@ interface RegistrySectionViewProps {
 
 const NO_PLUGINS: ReadonlySet<string> = new Set();
 
+/** "Type to search 2,330 modules and 96 plugins. Snapshot from 3 Dec 2026." or "... Live from registry.nextflow.io." (F-714, UX-14). */
+export function registryPrompt(index: RegistryIndex): string {
+  return `Type to search ${plural(index.modules.length, "module", "modules")} and ${plural(index.plugins.length, "plugin", "plugins")}. ${
+    index.source === "live"
+      ? "Live from registry.nextflow.io."
+      : `Snapshot from ${formatDay(index.asOf)}.`
+  }`;
+}
+
 /** Presentational: the registry.nextflow.io section of the palette (UX-14). */
 export function RegistrySectionView({
   state,
@@ -78,12 +90,7 @@ export function RegistrySectionView({
   // The live region holds only what changes on a state change; the age is in the refresh button's tooltip.
   let status: string;
   if (refreshing) status = "Refreshing…";
-  else if (index)
-    status = `Type to search modules and plugins. ${
-      index.source === "live"
-        ? "Live from registry.nextflow.io."
-        : `Snapshot from ${formatDay(index.asOf)}.`
-    }`;
+  else if (index) status = registryPrompt(index);
   else if (state.status === "failed")
     status = FAILURE_MESSAGES[state.failure.code];
   else status = "Loading registry modules…";
@@ -123,9 +130,14 @@ export function RegistrySectionView({
       {index && matches ? (
         searching ? (
           matches.modules.length + matches.plugins.length === 0 ? (
-            <p className="registry-note">
-              No registry modules or plugins match.
-            </p>
+            <div role="status">
+              <EmptyState
+                icon="search"
+                title={`No modules or plugins match “${query.trim()}”`}
+              >
+                Check the spelling, or search by tool name.
+              </EmptyState>
+            </div>
           ) : (
             <>
               {matches.modules.length > 0 ? (

@@ -14,6 +14,7 @@ import { mockGithub, reportRepo } from "./github-mock.ts";
 import { historyStatus, openStoredFixture, pressUndo } from "./history.ts";
 import { dragNode } from "./layout.ts";
 import {
+  appStarted,
   confirmDelete,
   createProjectInUi,
   deleteDialog,
@@ -35,7 +36,6 @@ const toasts = (page: Page) => page.locator("[data-toast]");
 
 async function blankProject(page: Page, name: string): Promise<void> {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, name);
   await canvasReady(page);
   await layoutSettled(page);
@@ -156,7 +156,7 @@ test("F-319 step 2 UX-27: pan and zoom in workflow tab A, switch to workflow tab
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await openAlignFixture(page, "viewport-tabs");
   // tab B: the ALIGN subworkflow, opened from its call in the entry workflow (tab A)
   await node(page, ALIGNED).locator(".canvas-node-title").first().dblclick();
@@ -281,8 +281,6 @@ test("F-319 step 3 UX-26 UX-70: Shift+F10 on a node opens the context menu; Dele
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
-  await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
   await openStoredFixture(page, "Menu", F310_DELETE_START);
   await selectNode(page, STAMP);
   await node(page, STAMP).focus();
@@ -335,7 +333,7 @@ test("F-319 step 4 UX-60: deleting the last project shows the welcome screen, an
   const confirm = deleteDialog(page);
   await confirmDelete(confirm, "last-project");
   await expect(confirm).toBeHidden();
-  const welcome = page.getByRole("heading", { name: "Welcome to NF Builder" });
+  const welcome = page.getByRole("heading", { name: "Welcome to nf-builder" });
   await expect(welcome).toBeVisible();
   await expect(page.getByText("Projects in this browser")).toHaveCount(0);
   await page.getByRole("button", { name: "From template" }).click();
@@ -366,7 +364,6 @@ test("F-319 step 5 UX-61: a zip import goes Source, Review with Back, and Create
     zip,
   );
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
   const dialog = await openNewProjectDialog(page);
   await dialog.getByRole("radio", { name: "Import" }).check();
   await dialog.getByRole("radio", { name: "Zip file" }).check();
@@ -397,7 +394,7 @@ test("F-319 step 5 UX-61: a zip import goes Source, Review with Back, and Create
   await expect(report).toBeHidden();
 });
 
-test("F-319 step 5 UX-61 IO-14: a missing GitHub repository offers Open on GitHub and Change branch or tag, and no Report link", async ({
+test("F-319 step 5 UX-61 IO-14: a missing GitHub repository offers Open on GitHub and Change repository, and no Report link", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -409,14 +406,14 @@ test("F-319 step 5 UX-61 IO-14: a missing GitHub repository offers Open on GitHu
     }),
   });
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
   const dialog = await reviewGithub(page, "ewels/missing-demo", "");
   await expect(dialog.getByRole("alert")).toContainText("wasn't found");
   await expect(
     dialog.getByRole("link", { name: "Open on GitHub" }),
   ).toHaveAttribute("href", "https://github.com/ewels/missing-demo");
-  await dialog.getByRole("button", { name: "Change branch or tag" }).click();
-  await expect(dialog.getByLabel("Branch, tag or commit")).toBeFocused();
+  // F-714: a missing repository is fixed by changing the repository; Change branch or tag is for a missing ref
+  await dialog.getByRole("button", { name: "Change repository" }).click();
+  await expect(dialog.getByLabel("Repository", { exact: true })).toBeFocused();
   await expect(
     dialog.getByRole("link", { name: "Report a problem" }),
   ).toHaveCount(0);

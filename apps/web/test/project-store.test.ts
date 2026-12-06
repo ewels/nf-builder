@@ -84,6 +84,13 @@ function fixture(
     deleteProject: vi.fn(async () => {
       calls.push("deleteProject");
     }),
+    close: vi.fn(async () => {
+      calls.push("close");
+    }),
+    projectFileCounts: vi.fn(async () => {
+      calls.push("projectFileCounts");
+      return { a: 3 };
+    }),
   } as unknown as WorkspaceApi;
   const github = {
     download: vi.fn(
@@ -407,6 +414,57 @@ describe("F-202 project store", () => {
     await settle();
     expect(estimate).toHaveBeenCalledTimes(4);
     expect(f.store.getState().storageWarning).toBeNull();
+  });
+
+  it("F-714 step 3 IO-03: storageUsage is kept below the warning fraction; storageWarning only from 80%", async () => {
+    let usage = 20;
+    const estimate = vi.fn(async () => ({ usage, quota: 100 }));
+    const f = fixture(
+      ready(),
+      () => ({ estimate }) as unknown as StorageManager,
+    );
+    await f.store.getState().start();
+    await settle();
+    expect(f.store.getState().storageUsage).toEqual({
+      usage: 20,
+      quota: 100,
+      fraction: 0.2,
+    });
+    expect(f.store.getState().storageWarning).toBeNull();
+    usage = 85;
+    await f.store.getState().checkStorage();
+    expect(f.store.getState().storageUsage?.fraction).toBe(0.85);
+    expect(f.store.getState().storageWarning?.fraction).toBe(0.85);
+    const bare = fixture(ready());
+    await bare.store.getState().checkStorage();
+    expect(bare.store.getState().storageUsage).toBeNull();
+  });
+
+  it("F-714 step 2 UX-60: closeProject flushes edits, closes the workspace, leaves current null and reloads file counts", async () => {
+    const order: string[] = [];
+    const f = fixture(
+      ready({ projects: [meta("a")], current: meta("a") }),
+      undefined,
+      undefined,
+      {
+        flushEdits: async () => {
+          order.push("flush");
+        },
+      },
+    );
+    await f.store.getState().start();
+    expect(f.store.getState().fileCounts).toBeNull();
+    (f.workspace.close as ReturnType<typeof vi.fn>).mockImplementation(
+      async () => {
+        order.push("close");
+        f.push(ready({ projects: [meta("a")], current: null, seq: 5 }));
+      },
+    );
+    await f.store.getState().closeProject();
+    expect(order).toEqual(["flush", "close"]);
+    expect(f.gone.count).toBe(1);
+    expect(f.store.getState().status.current).toBeNull();
+    expect(f.store.getState().fileCounts).toEqual({ a: 3 });
   });
 
   it("F-202 IO-03 ADR-0044: refused or unsupported persist() and estimate() leave no warning, no error and a false persisted flag", async () => {

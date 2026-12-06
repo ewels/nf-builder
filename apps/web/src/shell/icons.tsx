@@ -81,16 +81,28 @@ const GLYPH_PATHS = {
   info: "M8 2a6 6 0 110 12A6 6 0 018 2zM8 7.5v3.5M8 5v.5",
   workflow: "M3 4h5v3H3zM8 9h5v3H8zM5.5 7v2.5H8",
   error: "M8 2 14.5 13h-13zM8 6.5v3M8 11.2v.1",
+  // the Welcome and States artboards' glyphs (F-714)
+  search: "M7 2.5a4.5 4.5 0 110 9 4.5 4.5 0 010-9zM10.5 10.5L14 14",
+  alert: "M8 2a6 6 0 110 12A6 6 0 018 2zM8 5v3.5M8 11v.5",
+  external: "M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5",
+  template:
+    "M4 2.5h8A1.5 1.5 0 0113.5 4v8a1.5 1.5 0 01-1.5 1.5H4A1.5 1.5 0 012.5 12V4A1.5 1.5 0 014 2.5zM2.5 6.5h11M6.5 6.5v7",
 } as const;
 
 export type GlyphName = keyof typeof GLYPH_PATHS;
 
-/** A 16 px inline glyph for the Files view and the file tabs; decorative, so the control carries the name (QA-12). */
-export function GlyphIcon({ name }: { readonly name: GlyphName }): JSX.Element {
+/** An inline glyph (14 px unless `size` says 16 or 20) for the Files view, the file tabs and the states; decorative, so the control carries the name (QA-12). */
+export function GlyphIcon({
+  name,
+  size = 14,
+}: {
+  readonly name: GlyphName;
+  readonly size?: 14 | 16 | 20;
+}): JSX.Element {
   return (
     <svg
-      width="14"
-      height="14"
+      width={size}
+      height={size}
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"

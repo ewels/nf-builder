@@ -107,6 +107,33 @@ function ProblemCounters({
   );
 }
 
+/**
+ * The bar with no project (F-714, UX-03, IO-03): "Nextflow 26.10" at the left and the storage text at the right
+ * ("Storage: 2.1 MB of 10 GB used"; null leaves it out), with no problems or counts.
+ */
+export function WelcomeStatusBar({
+  languageVersion,
+  storage,
+}: {
+  readonly languageVersion: string | undefined;
+  readonly storage: string | null;
+}): JSX.Element {
+  return (
+    <footer className="status-bar">
+      <div className="status-group">
+        {languageVersion === undefined ? null : (
+          <span className="status-item">Nextflow {languageVersion}</span>
+        )}
+      </div>
+      <div className="status-group">
+        {storage === null ? null : (
+          <span className="status-item">{storage}</span>
+        )}
+      </div>
+    </footer>
+  );
+}
+
 export function StatusBar({
   diagnostics,
   nodes,

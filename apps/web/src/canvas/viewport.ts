@@ -88,6 +88,18 @@ export function flooredViewport(
   return { x, y, zoom: FIT_FLOOR };
 }
 
+/**
+ * The viewport of a fit while the workflow is empty (F-714, UX-21): zoom 1 with the graph's top-left at the left gutter
+ * and under the overlay, so its params node stays clear of the empty state centred in the pane.
+ */
+export function emptyViewport(bounds: Rect): Viewport {
+  return {
+    x: FIT_LEFT_PX - bounds.x,
+    y: OVERLAY_TOP_PX - bounds.y,
+    zoom: 1,
+  };
+}
+
 /** What the page keys ask of a mounted canvas (F-701, UX-70): the Fit view and Auto-layout buttons, by key. */
 interface CanvasCommands {
   fit(): void;

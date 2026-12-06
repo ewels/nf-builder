@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { canvasReady, NODE, node, openFixture, selectNode } from "./canvas.ts";
 import { editor, openCodeFixture, radio } from "./code-view.ts";
 import { watchForCspViolations } from "./csp.ts";
+import { appStarted } from "./projects.ts";
 import {
   bodyBackground,
   chooseTheme,
@@ -19,6 +20,8 @@ test("F-706 step 1 UX-01: the theme follows the system, the control overrides it
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("./");
+  // the header's layout changes once the app has started, which would close an open menu
+  await appStarted(page);
   await expectThemeChoice(page, "System");
   expect(await dataTheme(page)).toBeNull();
   expect(await storedTheme(page)).toBeNull();
@@ -37,6 +40,7 @@ test("F-706 step 1 UX-01: the theme follows the system, the control overrides it
   expect(await storedTheme(page)).toBe("dark");
   expect(await bodyBackground(page)).toBe(dark);
   await page.reload();
+  await appStarted(page);
   await expectThemeChoice(page, "Dark");
   expect(await dataTheme(page)).toBe("dark");
   expect(await bodyBackground(page)).toBe(dark);

@@ -34,14 +34,35 @@ const meta = (id: string, name: string, openedAt: number): ProjectMeta => ({
 });
 const button = (host: HTMLElement, name: string) =>
   [...host.querySelectorAll("button")].find((b) => b.textContent === name);
+/** A start card's button: its accessible name is its title line. */
+const card = (host: HTMLElement, name: string) =>
+  [
+    ...host.querySelectorAll<HTMLButtonElement>(
+      ".card-pick button.welcome-card-title",
+    ),
+  ].find((b) => b.textContent === name);
 
-describe("F-319 welcome screen", () => {
-  it("F-319 UX-60: a heading, the two sentences, and three buttons that open the dialog on their routes", () => {
+const NOW = new Date(2026, 11, 6, 12, 0, 0);
+const MINUTE = 60_000;
+const none = {
+  fileCounts: null,
+  now: NOW,
+  onBackUpAll: () => undefined,
+  onRestore: () => undefined,
+} as const;
+
+describe("F-319 F-714 welcome screen", () => {
+  it("F-319 UX-60: a heading, the lead, and three cards that open the dialog on their routes", () => {
     const onNew = vi.fn();
     const host = mount(
-      <WelcomeScreen projects={[]} onNew={onNew} onOpen={() => undefined} />,
+      <WelcomeScreen
+        {...none}
+        projects={[]}
+        onNew={onNew}
+        onOpen={() => undefined}
+      />,
     );
-    expect(host.querySelector("h2")?.textContent).toBe("Welcome to NF Builder");
+    expect(host.querySelector("h2")?.textContent).toBe("Welcome to nf-builder");
     expect(host.textContent).toContain(
       "Build Nextflow pipelines visually in your browser. Projects are stored in this browser only.",
     );
@@ -50,7 +71,7 @@ describe("F-319 welcome screen", () => {
       ["From template", "template"],
       ["Import", "import"],
     ] as const) {
-      const b = button(host, label);
+      const b = card(host, label);
       expect(b, label).toBeDefined();
       act(() => b?.click());
       expect(onNew).toHaveBeenLastCalledWith(route);
@@ -58,10 +79,62 @@ describe("F-319 welcome screen", () => {
     expect(host.textContent).not.toContain("Projects in this browser");
   });
 
+  it("F-714 step 1 UX-60 QA-10: three cards named New project, From template and Import, each described by its line, open the dialog on blank, template and import", () => {
+    const onNew = vi.fn();
+    const host = mount(
+      <WelcomeScreen
+        {...none}
+        projects={[]}
+        onNew={onNew}
+        onOpen={() => undefined}
+      />,
+    );
+    const cards = [...host.querySelectorAll(".card.card-pick")];
+    const described = cards.map((c) => {
+      const button = c.querySelector("button");
+      const hint = document.getElementById(
+        button?.getAttribute("aria-describedby") ?? "",
+      );
+      return [button?.textContent, hint?.textContent];
+    });
+    expect(described).toEqual([
+      ["New project", "Start blank with an entry workflow"],
+      ["From template", "Hello world, Samplesheet to MultiQC"],
+      ["Import", "From GitHub, a zip or a backup"],
+    ]);
+    for (const c of cards)
+      expect(c.querySelector("svg")?.getAttribute("width")).toBe("20");
+    act(() => cards[1]?.querySelector("button")?.click());
+    expect(onNew).toHaveBeenLastCalledWith("template");
+  });
+
+  it('F-714 step 1 UX-60: the hero has the mark, the heading, the lead and "Your projects never leave this browser unless you export them. Clearing site data deletes them."', () => {
+    const host = mount(
+      <WelcomeScreen
+        {...none}
+        projects={[]}
+        onNew={() => undefined}
+        onOpen={() => undefined}
+      />,
+    );
+    const main = host.querySelector("main.welcome");
+    expect(main?.getAttribute("aria-labelledby")).toBe("welcome-title");
+    const mark = main?.querySelector('svg[role="img"]');
+    expect(mark?.getAttribute("aria-label")).toBe("Nextflow");
+    expect(mark?.getAttribute("width")).toBe("44");
+    expect(main?.querySelector("h2#welcome-title")?.textContent).toBe(
+      "Welcome to nf-builder",
+    );
+    expect(main?.textContent).toContain(
+      "Your projects never leave this browser unless you export them. Clearing site data deletes them.",
+    );
+  });
+
   it("F-319 UX-60: projects are listed by last opened, newest first, and Open opens one", () => {
     const onOpen = vi.fn();
     const host = mount(
       <WelcomeScreen
+        {...none}
         projects={[meta("a", "Older", 10), meta("b", "Newer", 20)]}
         onNew={() => undefined}
         onOpen={onOpen}
@@ -77,6 +150,81 @@ describe("F-319 welcome screen", () => {
     ) as HTMLButtonElement;
     act(() => open.click());
     expect(onOpen).toHaveBeenCalledWith("b");
+  });
+
+  it('F-714 step 2 UX-60 IO-01 IO-04: the Projects in this browser card shows the count, each row\'s name, "Opened … · N files" and Open, newest first; Back up all projects and Restore backup call their handlers', () => {
+    const onBackUpAll = vi.fn();
+    const onRestore = vi.fn();
+    const at = NOW.getTime();
+    const host = mount(
+      <WelcomeScreen
+        projects={[
+          meta("a", "Older", at - 2 * 24 * 60 * MINUTE),
+          meta("b", "Newer", at - 10 * MINUTE),
+          meta("c", "Empty", at - 30 * 24 * 60 * MINUTE),
+        ]}
+        fileCounts={{ a: 1, b: 14 }}
+        now={NOW}
+        onNew={() => undefined}
+        onOpen={() => undefined}
+        onBackUpAll={onBackUpAll}
+        onRestore={onRestore}
+      />,
+    );
+    const section = host.querySelector("section.welcome-projects");
+    expect(section?.getAttribute("aria-labelledby")).toBe(
+      section?.querySelector("h2")?.id,
+    );
+    expect(section?.querySelector("h2")?.textContent).toBe(
+      "Projects in this browser",
+    );
+    expect(
+      section?.querySelector(".welcome-projects-head .hint")?.textContent,
+    ).toBe("3");
+    const rows = [...(section?.querySelectorAll("li") ?? [])].map((li) => [
+      li.querySelector(".welcome-project-name")?.textContent,
+      li.querySelector(".hint")?.textContent,
+      li.querySelector("button")?.textContent,
+    ]);
+    expect(rows).toEqual([
+      ["Newer", "Opened 10 minutes ago · 14 files", "Open"],
+      ["Older", "Opened 2 days ago · 1 file", "Open"],
+      [
+        "Empty",
+        `Opened ${new Date(at - 30 * 24 * 60 * MINUTE).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} · 0 files`,
+        "Open",
+      ],
+    ]);
+    act(() => button(host, "Back up all projects")?.click());
+    act(() => button(host, "Restore backup")?.click());
+    expect(onBackUpAll).toHaveBeenCalledTimes(1);
+    expect(onRestore).toHaveBeenCalledTimes(1);
+    for (const name of ["Back up all projects", "Restore backup"])
+      expect(button(host, name)?.className).toContain("btn-link");
+  });
+
+  it("F-714 step 2: while the counts are unknown the rows read without a count, and with no projects the card is left out", () => {
+    const host = mount(
+      <WelcomeScreen
+        {...none}
+        projects={[meta("a", "A", NOW.getTime() - 10 * MINUTE)]}
+        onNew={() => undefined}
+        onOpen={() => undefined}
+      />,
+    );
+    expect(host.querySelector("li .hint")?.textContent).toBe(
+      "Opened 10 minutes ago",
+    );
+    const empty = mount(
+      <WelcomeScreen
+        {...none}
+        projects={[]}
+        onNew={() => undefined}
+        onOpen={() => undefined}
+      />,
+    );
+    expect(empty.querySelector(".welcome-projects")).toBeNull();
+    expect(empty.textContent).not.toContain("Back up all projects");
   });
 });
 

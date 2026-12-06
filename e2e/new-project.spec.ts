@@ -4,7 +4,9 @@ import { VISUAL_TAG } from "./browsers.ts";
 import { canvasReady, expectBaseline, layoutSettled, node } from "./canvas.ts";
 import { watchForCspViolations } from "./csp.ts";
 import {
+  appStarted,
   createProjectInUi,
+  expectNoProject,
   readStoredDatabase,
   switcher,
   type WorkspaceHook,
@@ -47,7 +49,6 @@ test("F-203 step 1 UX-60 LA-11: Start blank opens main.nf's entry workflow with 
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, "Blank one");
   await expectNodes(page, BLANK_NODES);
 });
@@ -57,7 +58,7 @@ for (const template of [hello, samplesheet]) {
     page,
   }) => {
     await page.goto("./");
-    await expect(switcher(page)).toBeEnabled();
+    await appStarted(page);
     await createFromTemplate(page, template.name, template.name);
     await expectNodes(page, template.nodes);
   });
@@ -79,7 +80,7 @@ test(
       }
     };
     await page.goto("./");
-    await expect(switcher(page)).toBeEnabled();
+    await appStarted(page);
     for (const template of TEMPLATES) {
       await createFromTemplate(page, template.name, template.name);
       await canvasReady(page);
@@ -96,7 +97,7 @@ test("F-203 IO-01 LA-02: a project created from a template holds exactly the tem
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   await createFromTemplate(page, samplesheet.name, "Files check");
   const files = templateFilesOnDisk(samplesheet.id);
   const check = async () => {
@@ -121,7 +122,8 @@ test("F-203 UX-60 UX-70 QA-11: the dialog works by keyboard alone; Escape cancel
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  // F-714: the switcher is in the builder header, so a project is open first
+  await createProjectInUi(page, "Opener");
   await switcher(page).focus();
   await page.keyboard.press("Enter");
   await page
@@ -159,7 +161,6 @@ test("F-203 F-712 step 2 UX-60 ADR-0002: the dialog has no project list; the swi
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, "Listed one");
   await createProjectInUi(page, "Listed two");
   const dialog = await openNewProjectDialog(page);
@@ -177,13 +178,12 @@ test("F-203 UX-60: an empty name shows an error and creates nothing", async ({
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
   const dialog = await openNewProjectDialog(page);
   await dialog.getByLabel("Name").fill("   ");
   await dialog.getByRole("button", { name: "Create" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Enter a name");
   await expect(dialog).toBeVisible();
-  await expect(switcher(page)).toHaveText(/No project/);
+  await expectNoProject(page);
   const db = await readStoredDatabase(page);
   expect(db.stores.projects?.records ?? []).toHaveLength(0);
 });
@@ -192,7 +192,7 @@ test("F-203 F-319 UX-01 UX-60: the header's New project… button opens the dial
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   const header = page.getByRole("banner").getByRole("button", {
     name: "New project…",
   });
@@ -219,7 +219,7 @@ test("F-203 QA-30: creating from each template raises no CSP violation or consol
 }) => {
   const watch = await watchForCspViolations(page);
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   for (const template of TEMPLATES) {
     await createFromTemplate(page, template.name, `CSP ${template.name}`);
     await canvasReady(page);
@@ -233,7 +233,7 @@ test("F-203 QA-10 UX-01: Escape on the dialog opened from the header's New proje
   page,
 }) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
   const templates = page
     .getByRole("banner")
     .getByRole("button", { name: "New project…" });

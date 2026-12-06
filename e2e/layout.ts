@@ -4,13 +4,12 @@ import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady, canvasStill, layoutSettled, node } from "./canvas.ts";
-import { selectedValue } from "./controls.ts";
 import { readProject } from "./engine.ts";
 import {
+  appStarted,
   readFile,
   readStoredDatabase,
   saveState,
-  switcher,
 } from "./projects.ts";
 
 const LAYOUT_FIXTURE = join(REPO_ROOT, "tools/oracle/cases/f111-start-typed");
@@ -37,8 +36,8 @@ export async function openStoredProject(
   extra: { path: string; text: string }[] = [],
 ): Promise<void> {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
-  const version = await selectedValue(page.getByLabel("Nextflow version"));
+  await appStarted(page);
+  const version = "26.10";
   const files = [...readProject(LAYOUT_FIXTURE), ...extra];
   await page.evaluate(
     async ({ files, version }) => {

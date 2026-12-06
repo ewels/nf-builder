@@ -14,7 +14,7 @@ import {
   mockGithub,
   reportRepo,
 } from "./github-mock.ts";
-import { readStoredDatabase, switcher } from "./projects.ts";
+import { appStarted, readStoredDatabase, switcher } from "./projects.ts";
 import { PREVIEW_ORIGIN } from "./urls.ts";
 
 const sha256 = (bytes: Buffer): string =>
@@ -49,7 +49,7 @@ function crossOrigin(page: Page): string[] {
 
 const openApp = async (page: Page) => {
   await page.goto("./");
-  await expect(switcher(page)).toBeEnabled();
+  await appStarted(page);
 };
 
 const GITHUB_HOSTS = [

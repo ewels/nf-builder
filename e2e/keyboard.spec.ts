@@ -27,7 +27,7 @@ import {
   pressUndo,
 } from "./history.ts";
 import { caseFiles, projectFiles } from "./palette-add.ts";
-import { readFile } from "./projects.ts";
+import { appStarted, readFile } from "./projects.ts";
 import { resize, WIDE } from "./read-only.ts";
 
 const CASES = join(REPO_ROOT, "tools/oracle/cases");
@@ -356,6 +356,8 @@ test("F-701 step 1 UX-70 QA-11: build Hello world from blank with only the keybo
       );
   });
   await page.goto("./");
+  // F-714: the header changes from the builder's to the welcome's when the app has started
+  await appStarted(page);
   await expect(
     page.getByRole("button", { name: "New project…" }).first(),
   ).toBeVisible();

@@ -35,6 +35,8 @@ export interface ProjectDb {
     name: string,
     now: number,
   ): Promise<ProjectMeta | null>;
+  /** How many files each project has, from the keys alone; paths under `.nf-builder/` (the layout) are left out and a project without files has no entry (F-714). */
+  fileCounts(): Promise<ReadonlyMap<string, number>>;
   /** Sets `openedAt`. */
   touchProject(id: string, now: number): Promise<ProjectMeta | null>;
   deleteProject(id: string): Promise<void>;
@@ -234,6 +236,20 @@ export async function openProjectDb(
           project,
           files: byProject.get(project.id) ?? [],
         }));
+    },
+
+    async fileCounts() {
+      const tx = db.transaction("files");
+      const keys = await req<IDBValidKey[]>(
+        tx.objectStore("files").getAllKeys(),
+      );
+      const counts = new Map<string, number>();
+      for (const key of keys) {
+        const [projectId, path] = key as [string, string];
+        if (path.startsWith(".nf-builder/")) continue;
+        counts.set(projectId, (counts.get(projectId) ?? 0) + 1);
+      }
+      return counts;
     },
 
     createProject: (meta, files) => insert([{ meta, files }]),

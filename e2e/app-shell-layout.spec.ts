@@ -1,9 +1,15 @@
 import { existsSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { SMOKE_TAG, VISUAL_TAG } from "./browsers.ts";
+import { canvasReady, layoutSettled } from "./canvas.ts";
 import { selectedValue, selectOptions } from "./controls.ts";
 import { watchForCspViolations } from "./csp.ts";
-import { createProjectInUi, switcher } from "./projects.ts";
+import {
+  appStarted,
+  createProjectInUi,
+  saveState,
+  stubStorage,
+} from "./projects.ts";
 
 const BASELINE = "app-shell-default.png";
 
@@ -39,6 +45,7 @@ test("F-201 step 1 UX-02 QA-30: dragging the separators resizes both side column
 }) => {
   const watch = await watchForCspViolations(page);
   await page.goto("./");
+  await createProjectInUi(page, "Layout");
   await drag(page, leftSep(page), 100);
   expect(await width(left(page))).toBe(364);
   await expect(page.locator("html")).not.toHaveClass(/is-resizing/);
@@ -61,6 +68,7 @@ test("F-201 step 1 UX-02 UX-70: the separators resize with the arrow keys, Home 
   tag: SMOKE_TAG,
 }, async ({ page }) => {
   await page.goto("./");
+  await createProjectInUi(page, "Layout");
   await leftSep(page).focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
@@ -86,6 +94,7 @@ test("F-201 step 1 UX-02: both side columns collapse and expand with their butto
   page,
 }) => {
   await page.goto("./");
+  await createProjectInUi(page, "Layout");
   const centreBefore = await width(centre(page));
   await page
     .getByRole("button", { name: "Collapse components and files" })
@@ -114,6 +123,7 @@ test("F-201 step 1 UX-02 UX-70: Enter on a separator collapses its column and mo
   page,
 }) => {
   await page.goto("./");
+  await createProjectInUi(page, "Layout");
   await leftSep(page).focus();
   await page.keyboard.press("Enter");
   const expand = page.getByRole("button", {
@@ -130,16 +140,18 @@ test("F-201 UX-01: the header shows the project switcher, save state, New projec
   page,
 }) => {
   await page.goto("./");
+  // F-714: with no project the header is the slim one, so the full header is checked with a project open
+  await createProjectInUi(page, "Header");
   const header = page.getByRole("banner");
   // F-202: the switcher is a live disclosure button once storage is ready. F-203: New project… is enabled; Export
-  // stays disabled.
-  const switcher = header.getByRole("button", { name: "No project" });
+  // is enabled while a project is open (F-404).
+  const switcher = header.getByRole("button", { name: "Header" });
   await expect(switcher).toBeEnabled();
   await expect(switcher).toHaveAttribute("aria-expanded", "false");
   await expect(
     header.getByRole("button", { name: "New project…" }),
   ).toBeEnabled();
-  await expect(header.getByRole("button", { name: "Export" })).toBeDisabled();
+  await expect(header.getByRole("button", { name: "Export" })).toBeEnabled();
   // F-319: Import opens the New project dialog on its Import route
   const importButton = header.getByRole("button", { name: "Import" });
   await expect(importButton).toBeEnabled();
@@ -149,7 +161,7 @@ test("F-201 UX-01: the header shows the project switcher, save state, New projec
       .getByRole("dialog", { name: "New project" })
       .getByRole("radio", { name: "Import" }),
   ).toBeChecked();
-  await expect(header.getByText("Nothing to save")).toBeVisible();
+  await expect(header.getByText("Saved in this browser")).toBeVisible();
   // the open New project dialog sits inside the header and has a version select of its own, named by its label
   const select = header.locator(
     '[role="combobox"][aria-label="Nextflow version"]',
@@ -163,14 +175,16 @@ test("F-201 UX-03: the status bar shows problems and suggestions counts, node an
   page,
 }) => {
   await page.goto("./");
+  await createProjectInUi(page, "Status");
   const version = await selectedValue(
     page.getByRole("combobox", { name: "Nextflow version" }),
   );
   const bar = page.getByRole("contentinfo");
+  // the blank project's entry workflow has its params node only
   for (const text of [
     "No problems",
     "No suggestions",
-    "0 nodes",
+    "1 node",
     "0 channels",
     `Nextflow ${version}`,
   ])
@@ -182,7 +196,6 @@ test("F-201 UX-02: the centre column shows a tab strip above the canvas area", a
 }) => {
   await page.goto("./");
   // with no project the centre shows the welcome screen (F-319); the strip belongs to an open project
-  await expect(switcher(page)).toBeEnabled();
   await createProjectInUi(page, "Strip");
   const strip = centre(page).locator(".tab-strip");
   await expect(strip).toBeVisible();
@@ -199,11 +212,15 @@ test(
   async ({ page }, testInfo) => {
     // The registry section shows the snapshot's age: fix the clock so the baseline is stable.
     await page.clock.setFixedTime(new Date("2026-11-22T05:00:00Z"));
+    // persistence granted, so the first save doesn't add the storage banner to the shell (F-713)
+    await stubStorage(page, { fraction: 0, persisted: true });
     await page.goto("./");
     await page.getByRole("contentinfo").waitFor();
-    await expect(
-      page.getByRole("banner").getByRole("button", { name: "No project" }),
-    ).toBeEnabled();
+    // F-714: with no project the page is the welcome, so the shell is shown with a blank project open
+    await createProjectInUi(page, "Default");
+    await canvasReady(page);
+    await layoutSettled(page);
+    await expect(saveState(page)).toHaveText("Saved in this browser");
     await page
       .getByRole("button", { name: "Processes", exact: true })
       .waitFor();

@@ -2,7 +2,7 @@
 // source (Zip file or GitHub) and its inputs; the summary is the Review step (`import-review.tsx`, F-319). Presentational;
 // the state is in `zip-import.ts` and `use-github-import.ts` (AR-31).
 import { type JSX, useRef } from "react";
-import { ImportErrorActions } from "../import/import-error-actions";
+import { ImportErrorNote } from "../import/import-error-actions";
 import type { GithubImportView } from "../import/use-github-import";
 import { FormRow } from "../ui/form-row";
 import { Segmented } from "../ui/segmented";
@@ -75,12 +75,14 @@ export function ImportSection(props: {
 }): JSX.Element {
   const gh = props.github;
   const refInput = useRef<HTMLInputElement>(null);
+  const repoInput = useRef<HTMLInputElement>(null);
   const repository = (
     <>
       <FormRow stacked label="Repository">
         {(c) => (
           <input
             id={c.id}
+            ref={repoInput}
             type="text"
             value={gh.repo}
             placeholder="owner/name or URL"
@@ -111,17 +113,16 @@ export function ImportSection(props: {
         {gh.state.status === "checking" ? `Checking ${gh.state.slug}…` : null}
       </p>
       {gh.state.status === "failed" ? (
-        <>
-          <p className="dialog-error" role="alert">
-            {gh.state.message}
-          </p>
-          <ImportErrorActions
-            actions={gh.state.actions}
-            repo={gh.state.repo}
-            onRetry={() => void gh.review()}
-            onChangeRef={() => refInput.current?.focus()}
-          />
-        </>
+        <ImportErrorNote
+          view={gh.state}
+          repo={gh.state.repo}
+          onRetry={() => void gh.review()}
+          onChangeRepo={() => {
+            repoInput.current?.focus();
+            repoInput.current?.select();
+          }}
+          onChangeRef={() => refInput.current?.focus()}
+        />
       ) : null}
     </>
   );

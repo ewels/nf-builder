@@ -16,6 +16,8 @@ interface ProjectSwitcherProps {
   readonly current: ProjectMeta | null;
   readonly onOpen: (id: string) => void;
   readonly onNew: () => void;
+  /** Closes the open project, which shows the welcome page (F-714, UX-01, UX-60). */
+  readonly onClose: () => void;
   readonly onRename: () => void;
   readonly onDelete: () => void;
   readonly onExportAll: () => void;
@@ -127,6 +129,14 @@ export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
               onClick={act(p.onNew)}
             >
               New project…
+            </button>
+            <button
+              type="button"
+              className="project-item"
+              disabled={!hasProject}
+              onClick={act(p.onClose)}
+            >
+              Close project
             </button>
             <button
               type="button"

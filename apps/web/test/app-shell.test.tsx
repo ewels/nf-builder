@@ -167,10 +167,10 @@ describe("@nf-builder/web", () => {
     );
   });
 
-  it("F-205 F-201: with no project the shell renders the 'No project open' placeholder and no tabs", () => {
+  it("F-205 F-201 F-714: before the workspace starts the shell renders the Starting… placeholder and no tabs", () => {
     const html = renderToStaticMarkup(<AppShell />);
     const main = /<main[\s\S]*<\/main>/.exec(html)?.[0] ?? "";
-    expect(main).toContain("No project open");
+    expect(main).toContain("Starting…");
     expect(main).toContain("No files open");
     expect(main).not.toContain('role="tab"');
     expect(main).not.toContain("tabpanel");
@@ -234,7 +234,7 @@ describe("@nf-builder/web", () => {
     const column =
       /<aside[^>]*aria-label="Details"[\s\S]*?<\/aside>/.exec(html)?.[0] ?? "";
     expect(column).toContain('<h2 class="column-title">Details</h2>');
-    expect(column).toContain('<p class="muted">Nothing selected</p>');
+    expect(column).toContain('<h3 class="state-title">Nothing selected</h3>');
     expect(column).not.toContain("Edit");
   });
 });
