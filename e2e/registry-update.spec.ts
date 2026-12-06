@@ -64,7 +64,10 @@ test("F-507 step 1 UX-32 IO-32: a folder holding an older release: Update replac
     `Version ${VERSION}`,
   );
   await expect(updateButton(page)).toHaveCount(0);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page
+    .locator(".history-controls")
+    .getByRole("button", { name: "Undo", exact: true })
+    .click();
   await expect
     .poll(() => projectFiles(page))
     .toEqual(caseFiles("f507-older-fastqc"));

@@ -219,13 +219,11 @@ test("F-210 AR-23 ADR-0051: New file and New folder are one undo step each; addi
   await blankProject(page, "files-undo");
   const before = (await historyStatus(page)).undoCount;
   await createInFiles(page, "file", "a.txt");
-  await expect(undoButton(page)).toHaveAttribute(
-    "title",
-    /^Undo: Create a\.txt \(/,
-  );
+  await undoButton(page).focus();
+  await expect(page.getByRole("tooltip")).toHaveText(/^Undo: Create a\.txt \(/);
   await createInFiles(page, "folder", "d");
-  await expect(undoButton(page)).toHaveAttribute(
-    "title",
+  await undoButton(page).focus();
+  await expect(page.getByRole("tooltip")).toHaveText(
     /^Undo: Create folder d \(/,
   );
   expect((await historyStatus(page)).undoCount).toBe(before + 2);
