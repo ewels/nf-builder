@@ -12,6 +12,7 @@ import { DetailsHeaderView } from "../src/details/details-header";
 import { DetailsBody, diagnosticsAt } from "../src/details/details-pane";
 import { DiagnosticList } from "../src/details/diagnostic-list";
 import { NodeDetailsView } from "../src/details/node-details";
+import { readable } from "../src/details/port-list";
 import { WorkflowSummaryView } from "../src/details/workflow-summary";
 
 const range = {
@@ -255,6 +256,16 @@ describe("F-206 details pane", () => {
     );
   });
 
+  it("F-713 UX-46 ADR-0106: a full stop before the next tuple component's name reads as a space, not a semicolon", () => {
+    expect(
+      readable("`id`: The sample name.; `fastq_1`: The first reads file."),
+    ).toBe("`id`: The sample name. `fastq_1`: The first reads file.");
+    // nf-docs' own join is kept where the description doesn't end a sentence
+    expect(readable("`meta`: the sample id; `label`: the sample label")).toBe(
+      "`meta`: the sample id; `label`: the sample label",
+    );
+  });
+
   it("F-713 UX-30 UX-46 ADR-0106: backtick spans in a port description render as <code>, with no other Markdown", () => {
     const withCode: DetailsContent = {
       ...ready,
@@ -479,6 +490,14 @@ describe("F-206 details pane", () => {
       />,
     );
     expect(disabled(headerButton(refused, "edit"))).toBe(true);
+    // the reason is exposed to assistive technology: the button is described by a visually hidden span (ADR 0106)
+    expect(headerButton(refused, "edit")).toContain(
+      'aria-describedby="details-edit-reason"',
+    );
+    expect(refused).toContain(
+      '<span id="details-edit-reason" class="visually-hidden">Factory nodes have no Configure form yet.</span>',
+    );
+    expect(headerButton(editable, "edit")).not.toContain("aria-describedby");
     const readOnly = renderToStaticMarkup(
       <DetailsHeaderView
         selected
@@ -512,6 +531,12 @@ describe("F-206 details pane", () => {
       />,
     );
     expect(disabled(headerButton(refused, "code"))).toBe(true);
+    expect(headerButton(refused, "code")).toContain(
+      'aria-describedby="details-code-reason"',
+    );
+    expect(refused).toContain(
+      '<span id="details-code-reason" class="visually-hidden">Open a workflow from its node.</span>',
+    );
   });
 
   it("F-703 UX-04 UX-32 ADR-0106: read-only, the details header has no buttons while a node is selected, and More appears only when Copy or Delete is offered", () => {

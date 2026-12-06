@@ -151,6 +151,7 @@ test("F-506 FI-22: registry files open read-only, and Edit and Code are disabled
     await expect(button).toBeDisabled();
     await button.hover();
     await expect(page.getByRole("tooltip")).toHaveText(reason);
+    await expect(button).toHaveAccessibleDescription(reason);
   }
 });
 

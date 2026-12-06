@@ -502,7 +502,8 @@ describe("F-205 canvas view", () => {
       expect(expanded.height).toBe(
         CANVAS_METRICS.headerHeight +
           3 * CANVAS_METRICS.rowHeight +
-          CANVAS_METRICS.portsPadding,
+          CANVAS_METRICS.portsPadding +
+          CANVAS_METRICS.cardBorder,
       );
       expect(expanded.rowHeight).toBe(CANVAS_METRICS.rowHeight);
       // the same handles, in the same order
@@ -578,25 +579,26 @@ describe("F-205 canvas view", () => {
 });
 
 describe("F-713 ADR-0103 UX-21 canvas metrics", () => {
-  it("F-713 ADR-0103 UX-21: cards are 220 px; height = headerHeight + rows×22 + portsPadding", () => {
+  it("F-713 ADR-0103 UX-21: cards are 220 px; height = headerHeight + rows×22 + portsPadding + the card's 2 px border", () => {
     const m = CANVAS_METRICS;
     expect(m.cardWidth).toBe(220);
     expect(m.rowHeight).toBe(22);
-    expect(m.stripHeight).toBe(32);
+    expect(m.stripHeight).toBe(33);
     expect(m.portsPadding).toBe(6);
-    expect(m.headerHeight).toBe(38);
+    expect(m.headerHeight).toBe(39);
+    expect(m.cardBorder).toBe(2);
     const node = canvasView(
       projection([call("a", { kind: "process" }, 2, 1)]),
       { portLabels: true },
     ).nodes[0];
     expect(node?.width).toBe(220);
-    expect(node?.height).toBe(38 + 2 * 22 + 6);
+    expect(node?.height).toBe(39 + 2 * 22 + 6 + 2);
     const bare = canvasView(
       projection([call("a", { kind: "process" }, 0, 0)]),
       {
         portLabels: true,
       },
     ).nodes[0];
-    expect(bare?.height).toBe(38);
+    expect(bare?.height).toBe(39 + 2);
   });
 });

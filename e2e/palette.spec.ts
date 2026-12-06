@@ -61,7 +61,7 @@ async function expectState(page: Page, label: string, expanded: boolean) {
 }
 async function version(page: Page): Promise<string> {
   const text = await page
-    .getByRole("heading", { name: /^Nextflow language · / })
+    .getByRole("heading", { name: /^Nextflow language \d/ })
     .textContent();
   return (text ?? "").replace(/^.*·\s*/, "").trim();
 }
@@ -71,7 +71,7 @@ test("F-204 step 1 UX-12: every category expands and collapses with its button",
 }) => {
   await open(page);
   const headings = await palette(page)
-    .getByRole("region", { name: /^Nextflow language · / })
+    .getByRole("region", { name: /^Nextflow language \d/ })
     .getByRole("heading", { level: 3 })
     .allInnerTexts();
   expect(headings.map((h) => h.trim())).toEqual(CATEGORIES);

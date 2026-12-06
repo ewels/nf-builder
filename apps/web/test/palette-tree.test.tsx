@@ -113,7 +113,7 @@ describe("palette tree", () => {
   });
 
   it("F-204 LA-02: the section heading shows the view's version", () => {
-    expect(render([])).toContain("Nextflow language · 99.01");
+    expect(render([])).toContain("Nextflow language 99.01");
   });
 
   it("F-204 UX-11: PaletteMessage renders the no-match text with the query in a status region; the load error uses an alert", () => {

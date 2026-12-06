@@ -47,14 +47,14 @@
 
 .details-dl {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--space-1) var(--space-3);
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 6px 10px;
   margin: var(--space-3) 0 0;
   font-size: 12px;
 }
 
 .details-dl dt {
-  color: var(--text-muted);
+  color: var(--text-subtle);
 }
 
 .details-dl dt::first-letter {
@@ -64,6 +64,7 @@
 .details-dl dd {
   margin: 0;
   font-family: var(--font-mono);
+  font-size: 11.5px;
   overflow-wrap: anywhere;
 }
 
@@ -133,51 +134,59 @@
   font-size: 12px;
 }
 
-.details-list > li {
-  padding: var(--space-1) var(--space-2);
-  background: var(--surface-2);
+/* the cards of the design's `.card`: a surface with a border, one row per port, the rows divided by a hairline */
+.details-ports {
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-2);
 }
 
-/* a port card: the name, type and connections on one line, the description under it */
-.details-port {
+.details-ports > li,
+.details-ports > li + li {
+  margin: 0;
+  padding: 7px 10px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.details-ports > li + li {
+  border-top: 1px solid var(--border);
+}
+
+/* a port: the name and type on the left, where it comes from or goes to on the right; the name wraps before the
+   source moves to a second line (ADR 0106) */
+.details-port-line {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  column-gap: var(--space-2);
+  gap: var(--space-2);
 }
 
-.details-port > .details-connections {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-2);
-  margin-left: auto;
+.details-port-head {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.details-port-line > .details-connections {
+  flex: 0 1 auto;
+  max-width: 60%;
   padding-left: 0;
-}
-
-.details-port > .details-port-description,
-.details-port > .details-note {
-  flex-basis: 100%;
-}
-
-.details-list > li + li {
-  margin-top: var(--space-1);
+  text-align: right;
 }
 
 .details-connections {
-  padding-left: var(--space-3);
-  color: var(--text-muted);
+  color: var(--text-subtle);
   overflow-wrap: anywhere;
 }
 
 .details-port-name {
   font-family: var(--font-mono);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .details-port-description {
-  margin: 0;
+  margin: 2px 0 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
@@ -186,7 +195,7 @@
 .details-type,
 .details-value {
   font-family: var(--font-mono);
-  color: var(--text-muted);
+  color: var(--code-type);
   overflow-wrap: anywhere;
 }
 

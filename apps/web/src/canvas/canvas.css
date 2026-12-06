@@ -373,7 +373,8 @@
 .canvas-zoom-level {
   min-width: 44px;
   text-align: center;
-  font-size: var(--text-sm);
+  font-family: var(--font-mono);
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
@@ -454,11 +455,7 @@
   --xy-handle-background-color: var(--surface);
   --xy-handle-border-color: var(--edge);
   --xy-minimap-background-color: var(--surface);
-  --xy-minimap-mask-background-color: color-mix(
-    in srgb,
-    var(--surface-sunken) 70%,
-    transparent
-  );
+  --xy-minimap-mask-background-color: transparent; /* no grey outside the frame, as the artboard */
   --xy-minimap-mask-stroke-color: var(--accent);
   --xy-minimap-node-background-color: var(--surface-sunken);
   --xy-minimap-node-stroke-color: var(--border);

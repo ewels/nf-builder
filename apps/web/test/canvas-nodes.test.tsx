@@ -282,9 +282,9 @@ describe("F-308 chain nodes", () => {
     expect(host.querySelector(".canvas-port-row")).toBeNull();
     const top = (selector: string) =>
       (host.querySelector(selector) as HTMLElement).style.top;
-    // header 38, rows 20: the first row's centre is 48, the second's 68
-    expect(top(".react-flow__handle.target")).toBe("48px");
-    expect(top(".react-flow__handle.source")).toBe("68px");
+    // header 39, rows 20: the first row's centre is 49, the second's 69
+    expect(top(".react-flow__handle.target")).toBe("49px");
+    expect(top(".react-flow__handle.source")).toBe("69px");
   });
 });
 

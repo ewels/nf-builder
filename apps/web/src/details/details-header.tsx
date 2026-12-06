@@ -69,6 +69,7 @@ export function DetailsHeaderView({
             icon: "trash" as const,
             group: "danger",
             danger: true,
+            removes: true,
             run: more.onDelete,
           },
         ]),
@@ -88,6 +89,7 @@ export function DetailsHeaderView({
               tooltipSide="bottom"
               data-action="edit"
               label="Edit"
+              aria-describedby={canEdit ? undefined : "details-edit-reason"}
               tooltip={
                 canEdit
                   ? `Edit this ${edit.noun ?? "process"}`
@@ -102,6 +104,7 @@ export function DetailsHeaderView({
               tooltipSide="bottom"
               data-action="code"
               label="Code"
+              aria-describedby={canCode ? undefined : "details-code-reason"}
               tooltip={
                 canCode
                   ? `Edit this ${edit.noun ?? "process"}'s code`
@@ -112,6 +115,16 @@ export function DetailsHeaderView({
               onClick={canCode ? edit.onCode : undefined}
             />
           </>
+        )}
+        {readOnly || canEdit ? null : (
+          <span id="details-edit-reason" className="visually-hidden">
+            {edit?.reason ?? "Opens the edit popup (not available yet)"}
+          </span>
+        )}
+        {readOnly || canCode ? null : (
+          <span id="details-code-reason" className="visually-hidden">
+            {edit?.reason ?? "Opens the code popup (not available yet)"}
+          </span>
         )}
         {items.length === 0 ? null : (
           <IconButton
@@ -137,6 +150,10 @@ export function DetailsHeaderView({
           items={items}
           at={menuAt}
           label="More actions"
+          // Delete removes the node, so focus goes to the canvas
+          fallbackFocus={() =>
+            document.querySelector<HTMLElement>(".workflow-canvas")
+          }
           onClose={() => setMenuAt(null)}
         />
       )}

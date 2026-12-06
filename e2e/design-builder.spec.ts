@@ -495,6 +495,8 @@ for (const scheme of SCHEMES)
     await expect(menu).toBeVisible();
     await items.filter({ hasText: "Delete" }).click();
     await expect(node(page, NODE.wc)).toHaveCount(0);
+    // the node is gone, so focus goes to the canvas
+    await expect(page.locator(".workflow-canvas")).toBeFocused();
   });
 
 for (const scheme of SCHEMES)

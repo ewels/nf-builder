@@ -1074,7 +1074,7 @@ function CanvasInner({
                     onClick={() => void runAutoLayout()}
                     aria-label={autoLayoutLabel}
                   >
-                    <ControlIcon d="M2 3h4v3H2zM10 2h4v3h-4zM10 11h4v3h-4zM2 10h4v3H2zM6 4.5h4M6 11.5h4" />
+                    <ControlIcon d="M3 2h3a1 1 0 011 1v2a1 1 0 01-1 1H3a1 1 0 01-1-1V3a1 1 0 011-1zM10 10h3a1 1 0 011 1v2a1 1 0 01-1 1h-3a1 1 0 01-1-1v-2a1 1 0 011-1zM4.5 6v3.5a1 1 0 001 1H9" />
                   </ControlButton>
                 </Tooltip>
               )}
@@ -1084,7 +1084,7 @@ function CanvasInner({
                   aria-pressed={portLabels}
                   aria-label="Port labels"
                 >
-                  <ControlIcon d="M2 4h3M7 4h7M2 8h3M7 8h7M2 12h3M7 12h7" />
+                  <ControlIcon d="M2 8.5V3h5.5L14 9.5 9.5 14z" />
                 </ControlButton>
               </Tooltip>
             </Controls>

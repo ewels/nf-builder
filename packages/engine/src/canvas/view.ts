@@ -189,7 +189,10 @@ function size(
   return {
     width: m.cardWidth,
     height:
-      m.headerHeight + ports * rowHeight + (ports > 0 ? m.portsPadding : 0),
+      m.headerHeight +
+      ports * rowHeight +
+      (ports > 0 ? m.portsPadding : 0) +
+      m.cardBorder,
   };
 }
 
