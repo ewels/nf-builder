@@ -1797,7 +1797,7 @@
         "@visual baselines for the typed popup, the popup scrolled to Directives, the picker open and the legacy popup, light and dark, are compared side by side with the Popup artboard PNGs before merge"
       ],
       "passes": false,
-      "notes": "Audit: Edit and add popup. ADR 0103 supersedes ADR 0102's popup line (badge, path, close, Docs tab, footer hint). The add popup at the drop point is F-718. Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes."
+      "notes": "Audit: Edit and add popup. ADR 0103 supersedes ADR 0102's popup line (badge, path, close, Docs tab, footer hint). The add popup at the drop point is F-718. Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes. Built 2026-12-06 (PR #111): the popup, rows, reordering, directive rows, Docs tab and legacy form follow the artboard; axe passes on Configure, Code and Docs in both schemes; Script is a form row with no h3 (the artboard has none); oracle case f711-trimgalore is the typed fixture for the step 3 to 8 checks. `label` is an editable Combobox, not a select (UX-41 amended). `passes` stays false until the CI baselines are reviewed against Popup-light.png and Popup-dark.png."
     },
     {
       "id": "F-712",
