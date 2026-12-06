@@ -2,8 +2,12 @@
 // to reorder groups; a drop on the list appends the dragged param. The ungrouped params are a card with no group controls.
 import type { SchemaGroupRow, SchemaParamRow } from "@nf-builder/engine";
 import { type JSX, useState } from "react";
-import { ChevronIcon } from "../shell/icons";
+import { GripIcon } from "../shell/icons";
+import { ActionIcon } from "../ui/action-icons";
+import { AddButton } from "../ui/add-button";
+import type { MenuAction } from "../ui/context-menu";
 import { IconButton } from "../ui/icon-button";
+import { MenuButton } from "../ui/menu-button";
 import { CommitField } from "./commit-field";
 import {
   GROUP_DRAG,
@@ -26,8 +30,9 @@ import {
   updateGroup,
 } from "./schema-ops";
 import { SchemaParamRowView } from "./schema-param-row";
+import { useInlineAdd } from "./use-inline-add";
 
-/** Add parameter, or Add column in a samplesheet schema's rows mode (F-603). */
+/** Add parameter, or Add column in a samplesheet schema's rows mode (F-603): a button that opens an inline name field. */
 export function AddParam({
   home,
   ctx,
@@ -35,9 +40,21 @@ export function AddParam({
   readonly home: RowHome;
   readonly ctx: SchemaCtx;
 }): JSX.Element {
-  const [name, setName] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const add = useInlineAdd(() => setMessage(null));
+  const { open, text: name, setText: setName, button, input, close } = add;
   const noun = ctx.mode === "rows" ? "column" : "parameter";
+  if (!open)
+    return (
+      <div className="schema-add">
+        <AddButton
+          ref={button}
+          label={`Add ${noun}`}
+          disabled={!ctx.editable}
+          onClick={add.start}
+        />
+      </div>
+    );
   return (
     <form
       className="schema-add"
@@ -51,26 +68,30 @@ export function AddParam({
               ? `${wanted} is already a column.`
               : `${wanted} is already in the schema.`,
           );
-        setMessage(null);
-        setName("");
+        close();
         ctx.onApply(addRow(ctx.form, home, newRow(wanted)), `Added ${wanted}`);
         ctx.onSelect(wanted);
       }}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }}
     >
       <input
+        ref={input}
         type="text"
         aria-label={`New ${noun} name`}
         placeholder={`New ${noun} name`}
         value={name}
-        disabled={!ctx.editable}
         onChange={(e) => setName(e.target.value)}
       />
-      <button
-        className="btn btn-secondary"
-        type="submit"
-        disabled={!ctx.editable}
-      >
-        Add {noun}
+      <button className="btn btn-secondary btn-sm" type="submit">
+        Add
+      </button>
+      <button className="btn btn-ghost btn-sm" type="button" onClick={close}>
+        Cancel
       </button>
       {message === null ? null : (
         <span className="schema-field-error" role="alert">
@@ -135,13 +156,57 @@ export function SchemaGroupCard({
   readonly ctx: SchemaCtx;
 }): JSX.Element {
   const last = ctx.form.groups.length - 1;
+  const title = group.title || group.key;
+  const [editing, setEditing] = useState(false);
+  const items: MenuAction[] = [
+    {
+      id: "move-up",
+      label: "Move up",
+      group: "move",
+      disabled: index === 0 ? "Already first" : null,
+      run: () =>
+        ctx.onApply(
+          moveGroup(ctx.form, index, index - 1),
+          `Moved the group ${title} up`,
+        ),
+    },
+    {
+      id: "move-down",
+      label: "Move down",
+      group: "move",
+      disabled: index === last ? "Already last" : null,
+      run: () =>
+        ctx.onApply(
+          moveGroup(ctx.form, index, index + 1),
+          `Moved the group ${title} down`,
+        ),
+    },
+    {
+      id: "remove-group",
+      label: "Remove group",
+      group: "remove",
+      icon: "trash",
+      danger: true,
+      removes: true,
+      disabled:
+        group.params.length > 0 ? "Move or remove its parameters first." : null,
+      run: () =>
+        ctx.onApply(
+          removeGroup(ctx.form, group.key),
+          `Removed the group ${title}`,
+        ),
+    },
+  ];
+  // after Remove group, focus goes to the toolbar's Add group
+  const afterRemove = (): HTMLElement | null =>
+    document.querySelector<HTMLElement>("[data-add-group]");
   return (
     <section
-      className="schema-group"
-      aria-label={group.title || group.key}
+      className="schema-group card"
+      aria-label={title}
       data-group={group.key}
     >
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: a drop target has no keyboard equivalent; the Move buttons are the one */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: a drop target has no keyboard equivalent; the More menu is the one */}
       <header
         className="schema-group-head"
         onDragOver={(e) => {
@@ -155,12 +220,12 @@ export function SchemaGroupCard({
           const from = Number(raw);
           ctx.onApply(
             moveGroup(ctx.form, from, insertionIndex(from, index)),
-            `Moved the group ${group.title || group.key}`,
+            `Moved the group ${title}`,
           );
         }}
       >
         {ctx.editable ? (
-          // biome-ignore lint/a11y/noStaticElementInteractions: a drag source has no keyboard equivalent; the Move buttons are the one
+          // biome-ignore lint/a11y/noStaticElementInteractions: a drag source has no keyboard equivalent; the More menu is the one
           <span
             className="schema-handle"
             draggable
@@ -171,81 +236,62 @@ export function SchemaGroupCard({
               e.dataTransfer.effectAllowed = "move";
             }}
           >
-            <span aria-hidden="true">⠿</span>
+            <GripIcon />
           </span>
         ) : null}
-        <CommitField
-          label="Group title"
-          value={group.title}
-          disabled={!ctx.editable}
-          check={(draft) =>
-            draft.trim() === "" ? "A group needs a title." : null
-          }
-          onCommit={(draft) =>
-            ctx.onApply(
-              updateGroup(ctx.form, group.key, { title: draft.trim() }),
-              `Renamed the group ${group.title}`,
-            )
-          }
-        />
-        <CommitField
-          label="Group description"
-          value={group.description}
-          disabled={!ctx.editable}
-          onCommit={(draft) =>
-            ctx.onApply(
-              updateGroup(ctx.form, group.key, { description: draft }),
-              `Described the group ${group.title}`,
-            )
-          }
-        />
+        <div className="schema-group-title">
+          <h3>{title}</h3>
+          {group.description === "" ? null : (
+            <p className="hint">{group.description}</p>
+          )}
+        </div>
         {ctx.editable ? (
-          <span className="schema-moves">
+          <>
             <IconButton
               size="sm"
-              label={`Move group ${group.title || group.key} up`}
-              icon={<ChevronIcon direction="up" />}
-              disabled={index === 0}
-              onClick={() =>
-                ctx.onApply(
-                  moveGroup(ctx.form, index, index - 1),
-                  `Moved the group ${group.title} up`,
-                )
-              }
+              label={`Edit group ${title}`}
+              icon={<ActionIcon name="edit" />}
+              aria-expanded={editing}
+              onClick={() => setEditing(!editing)}
             />
-            <IconButton
-              size="sm"
-              label={`Move group ${group.title || group.key} down`}
-              icon={<ChevronIcon direction="down" />}
-              disabled={index === last}
-              onClick={() =>
-                ctx.onApply(
-                  moveGroup(ctx.form, index, index + 1),
-                  `Moved the group ${group.title} down`,
-                )
-              }
+            <MenuButton
+              label={`More for group ${title}`}
+              menuLabel={`Actions for group ${title}`}
+              items={items}
+              fallbackFocus={afterRemove}
             />
-            <button
-              className="btn btn-ghost btn-sm"
-              type="button"
-              disabled={group.params.length > 0}
-              title={
-                group.params.length > 0
-                  ? "Move or remove its parameters first."
-                  : undefined
-              }
-              onClick={() =>
-                ctx.onApply(
-                  removeGroup(ctx.form, group.key),
-                  `Removed the group ${group.title}`,
-                )
-              }
-            >
-              Remove group
-            </button>
-          </span>
+          </>
         ) : null}
       </header>
+      {editing && ctx.editable ? (
+        <div className="schema-group-edit">
+          <CommitField
+            label="Title"
+            ariaLabel="Group title"
+            value={group.title}
+            check={(draft) =>
+              draft.trim() === "" ? "A group needs a title." : null
+            }
+            onCommit={(draft) =>
+              ctx.onApply(
+                updateGroup(ctx.form, group.key, { title: draft.trim() }),
+                `Renamed the group ${group.title}`,
+              )
+            }
+          />
+          <CommitField
+            label="Description"
+            ariaLabel="Group description"
+            value={group.description}
+            onCommit={(draft) =>
+              ctx.onApply(
+                updateGroup(ctx.form, group.key, { description: draft }),
+                `Described the group ${group.title}`,
+              )
+            }
+          />
+        </div>
+      ) : null}
       <Rows rows={group.params} home={group.key} ctx={ctx} />
       <AddParam home={group.key} ctx={ctx} />
     </section>
@@ -262,7 +308,7 @@ export function UngroupedCard({
 }): JSX.Element {
   return (
     <section
-      className="schema-group"
+      className="schema-group card"
       aria-label={UNGROUPED_TITLE}
       data-group=""
     >

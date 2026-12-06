@@ -371,7 +371,7 @@ for (const scheme of SCHEMES) {
     const schema = await openSchemaForm(page, "forms-schema");
     await expectFormLook(page, schema, ".schema-group");
     await expect(
-      schema.getByRole("button", { name: /^Remove/ }).first(),
+      schema.getByRole("button", { name: /^More for / }).first(),
     ).toBeVisible();
     expect(
       await contrastViolations(page, '[data-schema-state="ready"]'),
@@ -389,7 +389,7 @@ for (const scheme of SCHEMES) {
     await expect(sheet).toBeVisible();
     // the form is a lazy chunk: wait past its Suspense fallback
     await expect(sheet.getByText("Loading the form…")).toHaveCount(0);
-    await expect(sheet.locator("input").first()).toBeVisible();
+    await expect(sheet.locator("[data-param]").first()).toBeVisible();
     await expectFormLook(page, sheet, ".schema-group");
     expect(
       await contrastViolations(page, '[data-schema-state="ready"]'),

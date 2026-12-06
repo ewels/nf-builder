@@ -76,7 +76,7 @@ export async function addOption(
   option: string,
 ): Promise<void> {
   await card
-    .locator(":scope > .config-card-body > .config-add", {
+    .locator(":scope > .config-card-head .config-add", {
       hasText: "Add option…",
     })
     .click();

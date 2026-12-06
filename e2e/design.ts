@@ -114,6 +114,7 @@ export async function openSchemaForm(
   const schema = page.locator('[data-schema-state="ready"]');
   await expect(schema).toBeVisible();
   await expect(schema.getByText("Loading the form…")).toHaveCount(0);
-  await expect(schema.locator("input").first()).toBeVisible();
+  // a collapsed form is group heads, rows and Add buttons: no input, so wait for the first row
+  await expect(schema.locator("[data-param]").first()).toBeVisible();
   return schema;
 }

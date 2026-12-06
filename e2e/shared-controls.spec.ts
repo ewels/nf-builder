@@ -287,9 +287,12 @@ test("F-707 step 2 QA-10: the schema form has no native select; Type, Format and
   const format = editor.getByLabel("Format", { exact: true });
   expect(await selectOptions(type)).toEqual(SCHEMA_TYPES);
   expect(await selectOptions(format)).toEqual(SCHEMA_FORMATS);
-  expect(
-    await selectOptions(row.getByLabel("Move greeting to group")),
-  ).toContain("");
+  // ADR 0103: the group move is in the More menu now, not a select
+  await row.getByRole("button", { name: "More for greeting" }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "Move to Ungrouped parameters" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
   await chooseOption(format, "path");
   await expect
     .poll(async () => (await projectFile(page, SCHEMA)) ?? "")

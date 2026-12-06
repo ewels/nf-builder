@@ -14,6 +14,7 @@ const PARAMS_MODE = {
   mode: "params",
   rows: null,
   link: null,
+  meta: {},
 } as const;
 
 export function schemaView(input: {
@@ -23,8 +24,10 @@ export function schemaView(input: {
   readonly diagnostics: readonly Diagnostic[];
   /** The params whose entry names a samplesheet schema, as param to path (F-603). */
   readonly samplesheets: Readonly<Record<string, string>>;
+  /** The entry script that reads the params (F-715). */
+  readonly usedBy: readonly string[];
 }): SchemaView {
-  const { text, offers, diagnostics, samplesheets } = input;
+  const { text, offers, diagnostics, samplesheets, usedBy } = input;
   if (text === null)
     return {
       status: "missing",
@@ -35,6 +38,7 @@ export function schemaView(input: {
       ranges: {},
       ...PARAMS_MODE,
       samplesheets,
+      usedBy,
     };
   const doc = readSchema(text);
   if (doc.status !== "ok")
@@ -47,6 +51,7 @@ export function schemaView(input: {
       ranges: {},
       ...PARAMS_MODE,
       samplesheets,
+      usedBy,
     };
   const ranges: Record<string, ReturnType<typeof rangeIn>> = {};
   for (const loc of doc.params)
@@ -64,6 +69,7 @@ export function schemaView(input: {
     ranges,
     ...PARAMS_MODE,
     samplesheets,
+    usedBy,
   };
 }
 
@@ -74,8 +80,10 @@ export function samplesheetView(input: {
   /** The record's fields that have no column. */
   readonly offers: readonly SchemaOffer[];
   readonly diagnostics: readonly Diagnostic[];
+  /** The files that use the sheet (F-715). */
+  readonly usedBy: readonly string[];
 }): SchemaView {
-  const { text, link, offers, diagnostics } = input;
+  const { text, link, offers, diagnostics, usedBy } = input;
   const doc = readSamplesheetSchema(text);
   const base = {
     mode: "rows",
@@ -83,6 +91,7 @@ export function samplesheetView(input: {
     link,
     samplesheets: {},
     diagnostics,
+    usedBy,
   } as const;
   if (doc.status !== "ok")
     return {
@@ -92,6 +101,7 @@ export function samplesheetView(input: {
       rows: null,
       offers: [],
       ranges: {},
+      meta: {},
     };
   const ranges: Record<string, ReturnType<typeof rangeIn>> = {};
   for (const loc of doc.columns)
@@ -107,6 +117,7 @@ export function samplesheetView(input: {
     rows: doc.form,
     offers,
     ranges,
+    meta: doc.meta,
   };
 }
 

@@ -74,6 +74,8 @@ const viewAt = (status: SchemaView["status"] = "ok"): SchemaView => ({
   rows: null,
   link: null,
   samplesheets: {},
+  usedBy: [],
+  meta: {},
 });
 
 function setup(options: { refuse?: boolean; view?: SchemaView } = {}) {

@@ -35,6 +35,8 @@ export interface SamplesheetDocument {
   readonly required: JsonMember | null;
   readonly columns: readonly ColumnLoc[];
   readonly form: SamplesheetForm | null;
+  /** Column name to its nf-schema `meta` names (read-only, F-715). */
+  readonly meta: Record<string, string[]>;
   readonly draft: SchemaDocument["draft"];
 }
 
@@ -65,6 +67,22 @@ function columnOf(
   return { ...base, editable, exists, errorMessage };
 }
 
+/** A column's `meta`: a string or a list of strings; anything else reads as none. */
+export function columnMeta(node: JsonMember["value"]): string[] {
+  const obj = asObject(node);
+  const value = obj === null ? undefined : member(obj, "meta")?.value;
+  if (value === undefined) return [];
+  if (value.kind === "scalar")
+    return typeof value.value === "string" ? [value.value] : [];
+  if (value.kind !== "array") return [];
+  const names: string[] = [];
+  for (const item of value.items) {
+    if (item.kind !== "scalar" || typeof item.value !== "string") return [];
+    names.push(item.value);
+  }
+  return names;
+}
+
 export function readSamplesheetSchema(text: string): SamplesheetDocument {
   const empty = {
     text,
@@ -74,6 +92,7 @@ export function readSamplesheetSchema(text: string): SamplesheetDocument {
     required: null,
     columns: [],
     form: null,
+    meta: {},
     draft: null,
   };
   const parsed = parseJsonTree(text);
@@ -113,6 +132,9 @@ export function readSamplesheetSchema(text: string): SamplesheetDocument {
     required: member(items, "required") ?? null,
     columns,
     form: { columns: columns.map((c) => c.column) },
+    meta: Object.fromEntries(
+      columns.map((c) => [c.name, columnMeta(c.member.value)]),
+    ),
     draft,
   };
 }

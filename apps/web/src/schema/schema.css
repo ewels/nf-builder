@@ -3,8 +3,8 @@
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: var(--space-3);
-  background: var(--surface);
+  padding: 16px 20px;
+  background: var(--bg);
 }
 
 .schema-editor {
@@ -31,29 +31,48 @@
   color: var(--text-muted);
 }
 
+.schema-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.schema-toolbar-gap {
+  flex: 1;
+}
+
+.schema-add-group,
+.schema-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .schema-group,
 .schema-offers {
   border: 1px solid var(--border);
   border-radius: var(--radius-2);
-  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+}
+
+.schema-group {
+  overflow: hidden;
 }
 
 .schema-offers {
   border-style: dashed;
+  padding: var(--space-2) var(--space-3);
 }
 
 .schema-offers h3,
 .schema-group-head h3 {
   margin: 0;
   font-size: 13px;
+  font-weight: var(--weight-semibold);
 }
 
-.schema-rows {
-  min-height: 24px;
-}
-
-.schema-offers ul,
-.schema-rows {
+.schema-offers ul {
   list-style: none;
   margin: var(--space-2) 0 0;
   padding: 0;
@@ -62,78 +81,115 @@
   gap: var(--space-1);
 }
 
-.schema-group-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-2);
-}
-
-.schema-offer,
-.schema-row-head,
-.schema-add,
-.schema-toolbar,
-.schema-moves,
-.schema-checks {
+.schema-offer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 
-.schema-add,
-.schema-toolbar {
-  margin-top: var(--space-2);
+.schema-group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.schema-group-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.schema-group-title .hint {
+  margin: 0;
+}
+
+.schema-group-edit {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.schema-rows {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  min-height: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.schema-add {
+  padding: 4px 12px;
+  border-top: 1px solid var(--border);
 }
 
 .schema-row {
-  border: 1px solid transparent;
-  border-radius: var(--radius-1);
-  padding: 2px var(--space-1);
+  border-radius: 4px;
 }
 
-.schema-row[data-selected="true"] {
-  border-color: var(--border);
+.schema-row[data-open="true"] > .schema-row-head,
+.schema-row[data-selected="true"] > .schema-row-head {
+  background: var(--accent-subtle);
 }
 
-.schema-row-toggle {
-  font: inherit;
+.schema-row-head {
+  display: grid;
+  grid-template-columns: 20px 20px 200px 110px minmax(0, 1fr) 70px 32px;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.schema-row-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
   font-weight: var(--weight-semibold);
-  padding: 0;
-  color: inherit;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
 }
 
-.schema-row-toggle::before {
-  content: "▸ ";
+.schema-row-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.schema-row-toggle[aria-expanded="true"]::before {
-  content: "▾ ";
+.schema-row .req {
+  margin-left: var(--space-0);
+  color: var(--danger);
+}
+
+.schema-row-kind {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.schema-row-desc,
+.schema-row-default {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
 }
 
 .schema-handle {
+  display: inline-grid;
+  place-items: center;
   cursor: grab;
   color: var(--text-muted);
   user-select: none;
 }
 
-.schema-row-type,
-.schema-tag,
-.schema-link,
-.schema-sheet,
-.schema-hint {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.schema-link {
-  margin: 0;
-}
-
 .schema-badge {
+  flex: none;
   font-size: 12px;
   padding: 0 var(--space-1);
   border: 1px solid var(--border);
@@ -144,36 +200,95 @@
   border-color: var(--danger);
 }
 
-.schema-moves {
-  margin-left: auto;
-  flex-wrap: nowrap;
-  flex: none;
-}
-
-.select-trigger.schema-group-select {
-  width: auto;
-  max-width: 12rem;
-}
-
-.schema-editor-fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: var(--space-2) 0 var(--space-2) var(--space-3);
-}
-
-.schema-field {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.schema-field label {
+.schema-link {
   font-size: 12px;
   color: var(--text-muted);
 }
 
+.schema-link {
+  margin: 0;
+}
+
+/* the expanded editor: form rows in a bordered box under the row head */
+.schema-editor-fields {
+  display: flex;
+  flex-direction: column;
+  margin: 0 8px 8px 56px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+}
+
+.schema-editor-fields .schema-banner {
+  margin: var(--space-2) 0;
+}
+
+.schema-checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  padding-top: 6px;
+}
+
+.schema-checks label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .schema-field-error {
   font-size: 12px;
-  color: var(--danger);
+  color: var(--danger-text);
+}
+
+/* samplesheet rows mode: a table in the one Columns card */
+.schema-columns {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.schema-columns th {
+  padding: 6px 12px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: var(--weight-semibold);
+  color: var(--text-subtle);
+}
+
+.schema-columns td {
+  padding: 4px 12px;
+  vertical-align: middle;
+}
+
+.schema-columns tbody[data-param] > tr:first-child > td {
+  border-top: 1px solid var(--border);
+}
+
+.schema-columns .schema-col-grip,
+.schema-columns .schema-col-more {
+  width: 32px;
+  padding: 0 4px 0 8px;
+}
+
+.schema-columns .schema-col-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.schema-columns tbody[data-open="true"] > tr:first-child,
+.schema-columns tbody[data-selected="true"] > tr:first-child {
+  background: var(--accent-subtle);
+}
+
+.schema-columns .schema-col-editor {
+  padding: 8px 12px 12px;
+}
+
+.schema-columns .schema-editor-fields {
+  margin: 0;
 }

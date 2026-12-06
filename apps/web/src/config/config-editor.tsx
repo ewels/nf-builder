@@ -7,6 +7,7 @@ import type {
 } from "@nf-builder/engine";
 import { type JSX, useState } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
+import { AddButton } from "../ui/add-button";
 import { ConfigDialogs } from "./config-dialogs";
 import "./config.css";
 import type { PendingRow } from "./config-store";
@@ -59,8 +60,8 @@ export function ConfigEditorView({
       )}
       {edit === undefined ? null : (
         <div className="config-toolbar">
-          <button
-            type="button"
+          <AddButton
+            label="Add scope…"
             className="config-add"
             disabled={!view.editable || !edit.editable}
             onClick={() =>
@@ -70,9 +71,7 @@ export function ConfigEditorView({
                 inUse: scopeItemsInUse(view.items),
               })
             }
-          >
-            Add scope…
-          </button>
+          />
         </div>
       )}
       <p className="config-notice" role="status">

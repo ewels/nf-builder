@@ -101,4 +101,8 @@ export interface SchemaView {
   readonly diagnostics: readonly Diagnostic[];
   /** Param name to the range of its entry. */
   readonly ranges: Readonly<Record<string, Range>>;
+  /** Params mode: the entry script that reads the params; rows mode: `nextflow_schema.json` when a param links the sheet, else empty (F-715). */
+  readonly usedBy: readonly string[];
+  /** Rows mode: each column's nf-schema `meta` names, read-only (F-715, ADR 0096); `{}` in params mode. */
+  readonly meta: Readonly<Record<string, readonly string[]>>;
 }
