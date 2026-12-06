@@ -8,7 +8,7 @@ import type {
 } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
 import { FormRow } from "../ui/form-row";
-import { movedTo, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
 export function FunctionFormView({
@@ -46,7 +46,7 @@ export function FunctionFormView({
                 "Function name",
                 draft.name,
                 (v) => onChange((d) => ({ ...d, name: v })),
-                { mono: true, inline: true, id: c.id },
+                { mono: true, id: c.id },
               )
             }
           </FormRow>
@@ -55,12 +55,7 @@ export function FunctionFormView({
           legend="Parameters"
           section="parameters"
           noun="parameter"
-          head={
-            <>
-              <span>Name</span>
-              <span>Type</span>
-            </>
-          }
+          head={["Name", "Type"]}
           rows={draft.params}
           label={(row, i) => (row.kind === "named" ? row.name : "")}
           code={(row) => (row.kind === "code" ? row.text : null)}
@@ -71,7 +66,7 @@ export function FunctionFormView({
             ])
           }
           onRemove={(i) => set(withoutAt(draft.params, i))}
-          onMove={(from, to) => set(movedTo(draft.params, from, to))}
+          onMove={(next) => set(next)}
           render={(row, i) =>
             row.kind !== "named" ? null : (
               <>
@@ -82,7 +77,7 @@ export function FunctionFormView({
                   "Parameter name",
                   row.name,
                   (v) => set(replaceAt(draft.params, i, { ...row, name: v })),
-                  { mono: true, inline: true },
+                  { mono: true },
                 )}
                 {text(
                   "parameters",
@@ -91,7 +86,7 @@ export function FunctionFormView({
                   `Type of parameter ${row.name || i + 1}`,
                   row.type,
                   (v) => set(replaceAt(draft.params, i, { ...row, type: v })),
-                  { list: typesId, mono: true, inline: true },
+                  { list: typesId, mono: true },
                 )}
               </>
             )
@@ -115,7 +110,7 @@ export function FunctionFormView({
                   "Return type",
                   draft.returnType,
                   (v) => onChange((d) => ({ ...d, returnType: v })),
-                  { list: typesId, mono: true, inline: true, id: c.id },
+                  { list: typesId, mono: true, id: c.id },
                 )
               )
             }

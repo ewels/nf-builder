@@ -5,13 +5,7 @@ import type { ChainForm, FieldProblem, FormChoices } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
 import { FormRow } from "../ui/form-row";
 import { ClosureField } from "./closure-field";
-import {
-  fieldName,
-  movedTo,
-  replaceAt,
-  useFormFields,
-  withoutAt,
-} from "./form-fields";
+import { fieldName, replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
 export function ChainFormView({
@@ -61,7 +55,7 @@ export function ChainFormView({
             )
           }
           rows={draft.steps}
-          label={(row, i) => (row.kind === "step" ? row.operator : "")}
+          label={(row) => (row.kind === "step" ? row.operator : "")}
           code={(row) => (row.kind === "code" ? row.text : null)}
           onAdd={() =>
             set([
@@ -76,7 +70,7 @@ export function ChainFormView({
             ])
           }
           onRemove={(i) => set(withoutAt(draft.steps, i))}
-          onMove={(from, to) => set(movedTo(draft.steps, from, to))}
+          onMove={(next) => set(next)}
           render={(row, i) =>
             row.kind !== "step" ? null : (
               <>
@@ -88,7 +82,7 @@ export function ChainFormView({
                   row.operator,
                   (v) =>
                     set(replaceAt(draft.steps, i, { ...row, operator: v })),
-                  { list: operatorsId, mono: true, inline: true },
+                  { list: operatorsId, mono: true },
                 )}
                 {text(
                   "steps",
@@ -97,7 +91,7 @@ export function ChainFormView({
                   `Arguments of ${row.operator || `step ${i + 1}`}`,
                   row.args,
                   (v) => set(replaceAt(draft.steps, i, { ...row, args: v })),
-                  { mono: true, inline: true },
+                  { mono: true },
                 )}
               </>
             )

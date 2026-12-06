@@ -12,7 +12,7 @@ import {
 } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { FormRow } from "../ui/form-row";
-import { movedTo, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { DirectivesSection, ScriptSections } from "./process-sections";
 import { FALLBACK_QUALIFIERS, QualifiedLine } from "./qualifier-row";
 import { RowList } from "./row-list";
@@ -21,13 +21,7 @@ type Draft = LegacyProcessForm;
 export type DraftChange = (draft: Draft) => Draft;
 type Qualified<R> = Extract<R, { kind: "qualified" }>;
 
-const QUALIFIED_HEAD = (
-  <>
-    <span>Qualifier</span>
-    <span>Value</span>
-    <span>Options</span>
-  </>
-);
+const QUALIFIED_HEAD = ["Qualifier", "Value", "Options"];
 
 const newInput = (): Qualified<LegacyInputRow> => ({
   origin: null,
@@ -88,7 +82,7 @@ export function LegacyProcessFormView({
                 "Process name",
                 draft.name,
                 (v) => set("name", v),
-                { mono: true, inline: true, id: c.id },
+                { mono: true, id: c.id },
               )
             }
           </FormRow>
@@ -100,7 +94,7 @@ export function LegacyProcessFormView({
                 draft.description,
                 (v) => set("description", v),
                 false,
-                2,
+                1,
                 c.id,
               )
             }
@@ -120,7 +114,7 @@ export function LegacyProcessFormView({
           code={(row) => (row.kind === "code" ? row.text : null)}
           onAdd={() => set("inputs", [...draft.inputs, newInput()])}
           onRemove={(i) => set("inputs", withoutAt(draft.inputs, i))}
-          onMove={(from, to) => set("inputs", movedTo(draft.inputs, from, to))}
+          onMove={(next) => set("inputs", next)}
           render={(row, i) =>
             row.kind !== "qualified" ? null : (
               <QualifiedLine
@@ -154,7 +148,6 @@ export function LegacyProcessFormView({
                       "inputs",
                       replaceAt(draft.inputs, i, { ...row, description: v }),
                     ),
-                  { inline: true },
                 )
           }
         />
@@ -169,9 +162,7 @@ export function LegacyProcessFormView({
           code={(row) => (row.kind === "code" ? row.text : null)}
           onAdd={() => set("outputs", [...draft.outputs, newOutput()])}
           onRemove={(i) => set("outputs", withoutAt(draft.outputs, i))}
-          onMove={(from, to) =>
-            set("outputs", movedTo(draft.outputs, from, to))
-          }
+          onMove={(next) => set("outputs", next)}
           render={(row, i) =>
             row.kind !== "qualified" ? null : (
               <QualifiedLine
@@ -207,7 +198,7 @@ export function LegacyProcessFormView({
                   "Output emit name",
                   row.emit,
                   (v) => setRow({ emit: v }),
-                  { mono: true, inline: true },
+                  { mono: true },
                 )}
                 <label className="popup-check">
                   <input
@@ -231,7 +222,7 @@ export function LegacyProcessFormView({
                   "Output topic",
                   row.topic,
                   (v) => setRow({ topic: v }),
-                  { mono: true, inline: true },
+                  { mono: true, placeholder: "Topic name" },
                 )}
                 {text(
                   "outputs",
@@ -240,7 +231,6 @@ export function LegacyProcessFormView({
                   "Output description",
                   row.description,
                   (v) => setRow({ description: v }),
-                  { inline: true },
                 )}
               </>
             );

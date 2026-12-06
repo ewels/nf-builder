@@ -16,7 +16,7 @@ import { DialogClose } from "../ui/dialog-close";
 import { CodeTab } from "./code-tab";
 import { ConfigureForm } from "./configure-form";
 import { DocsForm } from "./docs-form";
-import { fieldName } from "./form-fields";
+import { fieldName, focusField } from "./form-fields";
 import { MigrateDialog } from "./migrate-dialog";
 import "./popup.css";
 import {
@@ -29,12 +29,6 @@ import {
 
 const REGISTRY_NOTE =
   "This is a registry module. Editing it here means an update will overwrite your changes.";
-
-/** The file a form is in, and the name its Code tab model goes by. */
-const pathOf = (at: FormAddress): string =>
-  at.kind === "statement" ? at.target.path : at.path;
-const modelName = (at: FormAddress, kind: DeclarationForm["kind"]): string =>
-  at.kind === "declaration" ? at.name : formTitle(at, kind).slice(5);
 
 export default function EditPopup(): JSX.Element | null {
   const status = usePopup((s) => s.status);
@@ -68,9 +62,7 @@ function PopupDialog(): JSX.Element | null {
   useEffect(() => {
     if (focus === null) return;
     const name = fieldName(focus.section, focus.row, focus.part);
-    dialog.current
-      ?.querySelector<HTMLElement>(`[data-field="${CSS.escape(name)}"]`)
-      ?.focus();
+    focusField(dialog.current, name);
   }, []);
   // the focus goes back to what opened the popup, or to its node if that was replaced
   useEffect(
@@ -100,6 +92,7 @@ function PopupDialog(): JSX.Element | null {
     { section: "code", label: "Code" },
     ...(isProcess ? [{ section: "docs" as const, label: "Docs" }] : []),
   ];
+  const tabBlocked = (section: Section) => codeBlocked && section !== "code";
   /** Esc and the × share this: close, or ask first when the code was edited. */
   const requestCancel = () => {
     if (applying) return;
@@ -133,9 +126,7 @@ function PopupDialog(): JSX.Element | null {
           <div className="dialog-head-text">
             <h2 id={titleId} className="mono">
               <span className="visually-hidden">
-                {title.endsWith(heading.name)
-                  ? title.slice(0, title.length - heading.name.length)
-                  : `${title} `}
+                {title.slice(0, title.length - heading.name.length)}
               </span>
               {heading.name}
             </h2>
@@ -152,9 +143,11 @@ function PopupDialog(): JSX.Element | null {
           onKeyDown={(event) => {
             if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
             event.preventDefault();
-            const at = tabs.findIndex((t) => t.section === state.section);
+            // the tabs that can be shown: with code that doesn't parse, only Code
+            const shown = tabs.filter((t) => !tabBlocked(t.section));
+            const at = shown.findIndex((t) => t.section === state.section);
             const by = event.key === "ArrowRight" ? 1 : -1;
-            const next = tabs[(at + by + tabs.length) % tabs.length];
+            const next = shown[(at + by + shown.length) % shown.length];
             if (next === undefined) return;
             void actions.showSection(next.section);
             document.getElementById(`${titleId}-${next.section}`)?.focus();
@@ -162,7 +155,7 @@ function PopupDialog(): JSX.Element | null {
         >
           {tabs.map((t) => {
             // the code on show doesn't parse: only Code can be shown until it does
-            const blocked = codeBlocked && t.section !== "code";
+            const blocked = tabBlocked(t.section);
             return (
               <button
                 key={t.section}
@@ -244,8 +237,8 @@ function PopupDialog(): JSX.Element | null {
           >
             {codeSeen ? (
               <CodeTab
-                path={pathOf(state.at)}
-                name={modelName(state.at, state.original.kind)}
+                path={heading.path}
+                name={heading.name}
                 text={state.code.text}
                 span={state.span}
                 check={state.code.check}

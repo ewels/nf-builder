@@ -7,7 +7,7 @@ import type {
 } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
 import { FormRow } from "../ui/form-row";
-import { movedTo, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
 export function FactoryFormView({
@@ -49,7 +49,7 @@ export function FactoryFormView({
                 "Channel factory",
                 draft.factory,
                 (v) => onChange((d) => ({ ...d, factory: v })),
-                { list: factoriesId, mono: true, inline: true, id: c.id },
+                { list: factoriesId, mono: true, id: c.id },
               )
             }
           </FormRow>
@@ -68,7 +68,7 @@ export function FactoryFormView({
             ])
           }
           onRemove={(i) => set(withoutAt(draft.args, i))}
-          onMove={(from, to) => set(movedTo(draft.args, from, to))}
+          onMove={(next) => set(next)}
           render={(row, i) => (
             <>
               {text(
@@ -78,7 +78,7 @@ export function FactoryFormView({
                 `Name of argument ${i + 1} (empty for a positional one)`,
                 row.name,
                 (v) => set(replaceAt(draft.args, i, { ...row, name: v })),
-                { mono: true, inline: true },
+                { mono: true },
               )}
               {valued(
                 "arguments",

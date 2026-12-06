@@ -574,6 +574,17 @@ describe("F-304 popup store: Code tab", () => {
     expect(code(popup).section).toBe("configure");
   });
 
+  it('F-711 UX-44: showSection("docs") is refused while the code does not parse', async () => {
+    const { popup } = await open({
+      parse: (text) =>
+        text.includes("bad") ? bad("Unexpected token.") : parsedOf(text),
+    });
+    await popup.getState().showSection("code");
+    await typeCode(popup, `${CODE} bad`);
+    await popup.getState().showSection("docs");
+    expect(code(popup).section).toBe("code");
+  });
+
   it("F-304 UX-44: an older check result is dropped", async () => {
     const waiting: ((value: unknown) => void)[] = [];
     const { popup } = await open({

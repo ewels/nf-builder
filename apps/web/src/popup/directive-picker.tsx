@@ -32,8 +32,9 @@ export function DirectivePicker({
     value: c.name,
     label: c.name,
   }));
+  // the summaries are Markdown from the language server (`*after*`); the list shows the plain words
   const summaryOf = (name: string) =>
-    choices.find((c) => c.name === name)?.summary ?? "";
+    (choices.find((c) => c.name === name)?.summary ?? "").replace(/[*`]/g, "");
   return (
     // the keys are the Combobox's inside; this only sees an Escape the Combobox left alone
     // biome-ignore lint/a11y/noStaticElementInteractions: see above

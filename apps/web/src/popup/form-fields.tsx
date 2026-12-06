@@ -14,6 +14,7 @@ import {
   useId,
   useRef,
 } from "react";
+import type { FormRowControl } from "../ui/form-row";
 import { ValueModeField } from "../ui/value-mode-field";
 
 /** The `data-field` of a field: `inputs.0.name`, `description`. */
@@ -28,18 +29,11 @@ export const withoutAt = <T,>(rows: readonly T[], i: number): T[] =>
   rows.filter((_, j) => j !== i);
 export const replaceAt = <T,>(rows: readonly T[], i: number, row: T): T[] =>
   rows.map((r, j) => (j === i ? row : r));
-/** `rows` with the row at `from` taken out and put at index `to`. */
-export const movedTo = <T,>(
-  rows: readonly T[],
-  from: number,
-  to: number,
-): T[] => {
-  const next = [...rows];
-  const [row] = next.splice(from, 1);
-  if (row === undefined || to < 0 || to >= rows.length) return [...rows];
-  next.splice(to, 0, row);
-  return next;
-};
+/** Focuses the field named `name` (a `data-field`) under `root`; nothing when it isn't there. */
+export const focusField = (root: ParentNode | null, name: string): void =>
+  root
+    ?.querySelector<HTMLElement>(`[data-field="${CSS.escape(name)}"]`)
+    ?.focus();
 
 export interface FormFields {
   readonly root: RefObject<HTMLDivElement | null>;
@@ -68,8 +62,13 @@ export interface FormFields {
     label: string,
     value: string,
     update: (value: string) => void,
-    /** `inline` drops the visible label (a column header or a form row names it); the name stays for assistive technology. */
-    extra?: { list?: string; mono?: boolean; inline?: true; id?: string },
+    /** The field has no visible label: a column header or a form row names it, and `label` names it for assistive technology. */
+    extra?: {
+      list?: string;
+      mono?: boolean;
+      id?: string;
+      placeholder?: string;
+    },
   ): JSX.Element;
   /** A value that can be plain text, a file or an expression (F-318). */
   valued(
@@ -80,6 +79,8 @@ export interface FormFields {
     value: { mode: ValueMode; text: string },
     modes: readonly ValueMode[],
     update: (next: { mode: ValueMode; text: string }) => void,
+    /** Inside a `FormRow`: the row gives the field its id and shows the message. */
+    control?: FormRowControl,
   ): JSX.Element;
   area(
     section: string,
@@ -110,7 +111,7 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
       first.field.row,
       first.field.part,
     );
-    root.current?.querySelector<HTMLElement>(`[data-field="${name}"]`)?.focus();
+    focusField(root.current, name);
   }, [fields]);
 
   const field: FormFields["field"] = (section, row, part, label) => {
@@ -132,22 +133,6 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
         ),
     };
   };
-  const labelled = (
-    label: string,
-    f: ReturnType<typeof field>,
-    input: ReactNode,
-    inline = false,
-  ): JSX.Element => (
-    <span className="popup-field">
-      {inline ? null : (
-        <span className="popup-field-label" aria-hidden="true">
-          {label}
-        </span>
-      )}
-      {input}
-      {f.message}
-    </span>
-  );
   return {
     root,
     id,
@@ -155,23 +140,24 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
     field,
     text(section, row, part, label, value, update, extra = {}) {
       const f = field(section, row, part, label);
-      return labelled(
-        label,
-        f,
-        <input
-          {...f.props}
-          id={extra.id}
-          type="text"
-          value={value}
-          list={extra.list}
-          className={extra.mono ? "popup-mono" : undefined}
-          spellCheck={false}
-          onChange={(event) => update(event.target.value)}
-        />,
-        extra.inline === true,
+      return (
+        <span className="popup-field">
+          <input
+            {...f.props}
+            id={extra.id}
+            type="text"
+            value={value}
+            list={extra.list}
+            placeholder={extra.placeholder}
+            className={extra.mono ? "popup-mono" : undefined}
+            spellCheck={false}
+            onChange={(event) => update(event.target.value)}
+          />
+          {f.message}
+        </span>
       );
     },
-    valued(section, row, part, label, value, modes, update) {
+    valued(section, row, part, label, value, modes, update, control) {
       const name = fieldName(section, row, part);
       return (
         <ValueModeField
@@ -181,6 +167,7 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
           mode={value.mode}
           modes={modes}
           problem={problems.get(name)}
+          control={control}
           hint={value.mode === "expression" ? null : stringHint(value.text)}
           onChange={update}
         />

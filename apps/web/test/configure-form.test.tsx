@@ -129,9 +129,12 @@ describe("F-303 configure form", () => {
       "Outputs",
       "Topics",
       "Directives",
-      "Script",
       "Stub",
     ]);
+    // the script is a form row with a 132 px label, not a section
+    expect(
+      [...host.querySelectorAll(".form-row > label")].map((l) => l.textContent),
+    ).toContain("Script");
     // a value-mode radio group (data-field ends in .mode) is not a kind control
     expect(
       host.querySelector(
@@ -493,7 +496,6 @@ describe("F-303 draft problems", () => {
       ["Outputs", "Add output"],
       ["Topics", "Add topic"],
       ["Directives", "Add directive"],
-      ["Script", null],
       ["Stub", null],
     ]);
     for (const h of heads) {
@@ -526,7 +528,7 @@ describe("F-303 draft problems", () => {
     // the list item stays a list item; the group carrying the row's name is the grid inside it
     expect(item.getAttribute("role")).toBeNull();
     const row = item.querySelector('[role="group"]') as HTMLElement;
-    expect(row.getAttribute("aria-label")).toBe("name");
+    expect(row.getAttribute("aria-label")).toBe("input name");
     const remove = row.querySelector('button[aria-label="Remove name"]');
     expect(remove?.textContent).toBe("");
     expect(row.querySelector(".grip")).not.toBeNull();

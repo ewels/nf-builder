@@ -4,7 +4,7 @@
 import type { FieldProblem, FormChoices, RecordForm } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
 import { FormRow } from "../ui/form-row";
-import { movedTo, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
 export function RecordFormView({
@@ -42,7 +42,7 @@ export function RecordFormView({
                 "Record name",
                 draft.name,
                 (v) => onChange((d) => ({ ...d, name: v })),
-                { mono: true, inline: true, id: c.id },
+                { mono: true, id: c.id },
               )
             }
           </FormRow>
@@ -51,19 +51,14 @@ export function RecordFormView({
           legend="Fields"
           section="fields"
           noun="field"
-          head={
-            <>
-              <span>Name</span>
-              <span>Type</span>
-            </>
-          }
+          head={["Name", "Type"]}
           rows={draft.fields}
           label={(row) => row.name}
           onAdd={() =>
             set([...draft.fields, { origin: null, name: "", type: "String" }])
           }
           onRemove={(i) => set(withoutAt(draft.fields, i))}
-          onMove={(from, to) => set(movedTo(draft.fields, from, to))}
+          onMove={(next) => set(next)}
           render={(row, i) => (
             <>
               {text(
@@ -73,7 +68,7 @@ export function RecordFormView({
                 "Field name",
                 row.name,
                 (v) => set(replaceAt(draft.fields, i, { ...row, name: v })),
-                { mono: true, inline: true },
+                { mono: true },
               )}
               {text(
                 "fields",
@@ -82,16 +77,15 @@ export function RecordFormView({
                 `Type of field ${row.name || i + 1}`,
                 row.type,
                 (v) => set(replaceAt(draft.fields, i, { ...row, type: v })),
-                { list: typesId, mono: true, inline: true },
+                { list: typesId, mono: true },
               )}
             </>
           )}
-        >
-          <span className="popup-note">
-            Renaming a field doesn't change the code that reads it. Lint reports
-            reads of values typed as this record.
-          </span>
-        </RowList>
+        />
+        <p className="popup-note">
+          Renaming a field doesn't change the code that reads it. Lint reports
+          reads of values typed as this record.
+        </p>
       </fieldset>
     </div>
   );

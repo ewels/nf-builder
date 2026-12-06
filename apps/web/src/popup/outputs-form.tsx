@@ -41,12 +41,7 @@ export function OutputsFormView({
           legend="Outputs"
           section="outputs"
           noun="output"
-          head={
-            <>
-              <span>Name</span>
-              <span>Type</span>
-            </>
-          }
+          head={["Name", "Type"]}
           rows={draft.outputs}
           label={(row) => row.name}
           onRemove={(i) => set(withoutAt(draft.outputs, i))}
@@ -59,7 +54,7 @@ export function OutputsFormView({
                 "Output name",
                 row.name,
                 (v) => set(replaceAt(draft.outputs, i, { ...row, name: v })),
-                { mono: true, inline: true },
+                { mono: true },
               )}
               {text(
                 "outputs",
@@ -68,7 +63,7 @@ export function OutputsFormView({
                 `Type of output ${row.name || i + 1}`,
                 row.type,
                 (v) => set(replaceAt(draft.outputs, i, { ...row, type: v })),
-                { list: typesId, mono: true, inline: true },
+                { list: typesId, mono: true },
               )}
             </>
           )}
@@ -87,7 +82,6 @@ export function OutputsFormView({
                   `Published path of output ${row.name || i + 1}`,
                   row.path,
                   (v) => set(replaceAt(draft.outputs, i, { ...row, path: v })),
-                  { inline: true },
                 )
               )}
               <p className="popup-note">

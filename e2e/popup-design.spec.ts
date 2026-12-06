@@ -6,7 +6,6 @@ import { REPO_ROOT } from "../scripts/check-common.ts";
 import { expectNoAxeViolations } from "./a11y.ts";
 import { VISUAL_TAG } from "./browsers.ts";
 import {
-  canvasReady,
   clickEmptyCanvas,
   expectBaseline,
   layoutSettled,
@@ -26,7 +25,6 @@ import {
   openPopupByDoubleClick,
   popup,
 } from "./popup.ts";
-import { createFromTemplate } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -83,6 +81,67 @@ for (const scheme of SCHEMES) {
     await expect(inputs.locator("li")).toHaveCount(0);
   });
 }
+
+test("F-711 step 2 UX-41 ADR-0103: the Stage, Topics and Script rows start in the same column as Name, with a 132 px label or key", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await openStoredFixture(page, "popup-columns", CONFIGURE_START);
+  await openPopupByDoubleClick(page, GREET_NODE);
+  const dialog = popup(page);
+  await expect(dialog.locator('[data-field="name"]')).toBeVisible();
+  await dialog.getByRole("button", { name: "Add stage entry" }).click();
+  await dialog.getByRole("button", { name: "Add topic" }).click();
+  const left = async (selector: string) =>
+    (await dialog.locator(selector).first().boundingBox())?.x ?? Number.NaN;
+  const nameLabel = await left('.form-row:has([data-field="name"]) > label');
+  const nameControl = await left('[data-field="name"]');
+  const scriptLabel = await left('.form-row > label:text-is("Script")');
+  expect(scriptLabel).toBeCloseTo(nameLabel, 0);
+  expect(await left('[data-field="stage.0.directive"]')).toBeCloseTo(
+    nameLabel,
+    0,
+  );
+  expect(await left('[data-field="topics.0.topic"]')).toBeCloseTo(nameLabel, 0);
+  // the value cell is where the Name control is
+  expect(await left('[data-field="stage.0.args"]')).toBeCloseTo(nameControl, 0);
+});
+
+test("F-711 steps 3 to 5 UX-41: a typed process with outputs and directives shows a grip, a mode control and a directive row each", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await openStoredFixture(
+    page,
+    "popup-trimgalore",
+    join(REPO_ROOT, "tools/oracle/cases/f711-trimgalore"),
+  );
+  await openPopupByDoubleClick(page, "main.nf#/trimmed");
+  const dialog = popup(page);
+  await expect(dialog.locator('[data-field="name"]')).toBeVisible();
+  const section = (title: string) =>
+    dialog.locator(".popup-section", {
+      has: page.getByRole("heading", { name: title, level: 3 }),
+    });
+  // inputs: a grip, name, type and an × in every row
+  await expect(section("Inputs").locator("li .grip")).toHaveCount(2);
+  await expect(
+    section("Inputs").getByRole("button", { name: "Remove sample" }),
+  ).toBeVisible();
+  // outputs: the mode control reads String, File, Files, Expr
+  const modes = section("Outputs").locator("li").first().getByRole("radio");
+  await expect(modes).toHaveCount(4);
+  expect(
+    await modes.evaluateAll((els) =>
+      els.map((e) => e.getAttribute("aria-label") ?? e.textContent),
+    ),
+  ).toEqual(["String", "File", "Files", "Expr"]);
+  // directives: one form row each, named in mono
+  for (const name of ["label", "container", "tag"])
+    await expect(
+      section("Directives").locator(".form-row > label", { hasText: name }),
+    ).toBeVisible();
+});
 
 test("F-711 step 6 UX-44 QA-11: dragging the grip and Alt+ArrowUp reorder rows; Apply writes the order as one undo step and Undo restores it; the move is announced", async ({
   page,
@@ -244,7 +303,7 @@ for (const scheme of SCHEMES)
       .toBe(true);
   });
 
-test("F-711 step 7 UX-46 LA-50: the Docs tab edits the descriptions, which are written as @param and @return; the legacy popup has the same rows", async ({
+test("F-711 step 7 UX-46 LA-50: the Docs tab edits the descriptions, which are written as @param and @return", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -278,7 +337,7 @@ test("F-711 step 7 UX-46 LA-50: the Docs tab edits the descriptions, which are w
   expect(text).toContain("@return text The greeting file");
 });
 
-test("F-711 step 7 UX-46: the legacy popup's Docs tab has the same rows", async ({
+test("F-711 step 7 UX-46: the legacy popup's Docs tab has a description field for each named line", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -295,11 +354,16 @@ test("F-711 step 7 UX-46: the legacy popup's Docs tab has the same rows", async 
   await expect(
     legacy.getByRole("heading", { name: "Inputs", level: 3 }),
   ).toBeVisible();
-  await expect(legacy.locator(".form-row > label code").first()).toBeVisible();
+  await expect(
+    legacy.locator('[data-field="inputs.0.description"]'),
+  ).toBeVisible();
+  await expect(
+    legacy.locator('[data-field="outputs.0.description"]'),
+  ).toBeVisible();
 });
 
 for (const scheme of SCHEMES)
-  test(`F-711 step 8 QA-14: the edit popup's Configure, Code and Docs tabs have no axe violations in ${scheme}`, async ({
+  test(`F-711 QA-14: the edit popup's Configure, Code and Docs tabs have no axe violations in ${scheme}`, async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -347,17 +411,14 @@ test(
     };
     const viewport = { width: 1440, height: 900 };
     for (const scheme of SCHEMES) {
-      // FASTQC of the Samplesheet template has directives, a container and a tag
+      // oracle case f711-trimgalore: typed inputs and outputs, and the label, container and tag directives
       let page = await freshPage(browser, testInfo, scheme, viewport);
-      await page.goto("./");
-      await createFromTemplate(
+      await openStoredFixture(
         page,
-        "Samplesheet to MultiQC",
         `visual-${scheme}`,
+        join(REPO_ROOT, "tools/oracle/cases/f711-trimgalore"),
       );
-      await canvasReady(page);
-      await layoutSettled(page);
-      await openPopupByDoubleClick(page, "main.nf#/fastqc");
+      await openPopupByDoubleClick(page, "main.nf#/trimmed");
       let dialog = popup(page);
       await expect(dialog.locator('[data-field="name"]')).toBeVisible();
       // the × has the focus on open and its tooltip would show

@@ -43,7 +43,7 @@ export function IncludeFormView({
                 "Include source",
                 draft.source,
                 (v) => onChange((d) => ({ ...d, source: v })),
-                { mono: true, inline: true, id: c.id },
+                { mono: true, id: c.id },
               )
             }
           </FormRow>
@@ -60,12 +60,7 @@ export function IncludeFormView({
             legend="Entries"
             section="entries"
             noun="entry"
-            head={
-              <>
-                <span>Name</span>
-                <span>Alias</span>
-              </>
-            }
+            head={["Name", "Alias"]}
             field="entries"
             rows={draft.entries}
             label={(row) => row.name}
@@ -88,7 +83,7 @@ export function IncludeFormView({
                   "Entry name",
                   row.name,
                   (v) => set(replaceAt(draft.entries, i, { ...row, name: v })),
-                  { mono: true, inline: true },
+                  { mono: true },
                 )}
                 {text(
                   "entries",
@@ -97,7 +92,7 @@ export function IncludeFormView({
                   `Alias of entry ${row.name || i + 1}`,
                   row.alias,
                   (v) => set(replaceAt(draft.entries, i, { ...row, alias: v })),
-                  { mono: true, inline: true },
+                  { mono: true },
                 )}
               </>
             )}

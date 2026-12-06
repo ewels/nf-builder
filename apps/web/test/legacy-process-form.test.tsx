@@ -148,7 +148,6 @@ describe("F-306 legacy process form", () => {
       "Inputs",
       "Outputs",
       "Directives",
-      "Script",
       "Stub",
     ]);
     expect(host.querySelector('input[type="radio"]')).toBeNull();
@@ -333,7 +332,6 @@ describe("F-306 legacy process form", () => {
       ["Inputs", "Add input"],
       ["Outputs", "Add output"],
       ["Directives", "Add directive"],
-      ["Script", null],
       ["Stub", "Add stub"],
     ]);
     const inputs = [...host.querySelectorAll("section")].find(

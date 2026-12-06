@@ -3,7 +3,7 @@
 // (ADR 0084, F-602). Presentational: it edits the draft through `onChange` (AR-31).
 import type { FieldProblem, FormChoices, ParamsForm } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
-import { movedTo, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
 export function ParamsFormView({
@@ -35,12 +35,7 @@ export function ParamsFormView({
           legend="Params"
           section="params"
           noun="param"
-          head={
-            <>
-              <span>Name</span>
-              <span>Type</span>
-            </>
-          }
+          head={["Name", "Type"]}
           rows={draft.params}
           label={(row) => row.name}
           onAdd={() =>
@@ -56,7 +51,7 @@ export function ParamsFormView({
             ])
           }
           onRemove={(i) => set(withoutAt(draft.params, i))}
-          onMove={(from, to) => set(movedTo(draft.params, from, to))}
+          onMove={(next) => set(next)}
           render={(row, i) => (
             <>
               {text(
@@ -66,7 +61,7 @@ export function ParamsFormView({
                 "Param name",
                 row.name,
                 (v) => set(replaceAt(draft.params, i, { ...row, name: v })),
-                { mono: true, inline: true },
+                { mono: true },
               )}
               {text(
                 "params",
@@ -75,7 +70,7 @@ export function ParamsFormView({
                 `Type of param ${row.name || i + 1}`,
                 row.type,
                 (v) => set(replaceAt(draft.params, i, { ...row, type: v })),
-                { list: typesId, mono: true, inline: true },
+                { list: typesId, mono: true },
               )}
             </>
           )}

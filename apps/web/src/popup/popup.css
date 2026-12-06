@@ -67,6 +67,14 @@
   margin: 0;
 }
 
+/* a fieldset or section with no frame of its own */
+.popup-bare {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .popup-section-head {
   display: flex;
   align-items: center;
@@ -96,6 +104,15 @@
   padding: var(--space-1) 0;
 }
 
+/* no grip (the order is fixed): the cells start at the row's edge, as a form row's control does */
+.decl-nogrip {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.decl-nogrip > .decl-description {
+  grid-column: 1;
+}
+
 .decl-cells {
   display: grid;
   grid-template-columns: var(--cells);
@@ -112,15 +129,17 @@
   --cells: 132px minmax(0, 1fr);
 }
 
+/* the same gap as a form row's label column */
+.decl-keyed > .decl-cells {
+  column-gap: var(--space-3);
+}
+
 .decl-output {
   --cells: 140px minmax(0, 1fr);
 }
 
 .decl-qualified {
   --cells: 112px minmax(0, 1fr) minmax(0, 1fr);
-}
-
-.decl-qualified {
   align-items: start;
 }
 
@@ -135,6 +154,8 @@
 
 .decl-head {
   padding-bottom: 0;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 .decl-head .decl-end {
@@ -157,6 +178,13 @@
 .decl-description input[type="text"] {
   height: 28px;
   font-size: 12px;
+}
+
+/* a description is one line, as in the artboard */
+.popup-form textarea[rows="1"] {
+  field-sizing: content;
+  min-height: 0;
+  resize: none;
 }
 
 .decl-output .decl-description > .popup-field:first-child {
@@ -206,9 +234,11 @@
   gap: var(--space-1);
 }
 
+/* the × hangs into the row's actions column, so the component's cells match the tuple row's */
 .popup-component {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1fr) var(--control-md);
+  margin-right: calc(-1 * (var(--control-md) + var(--space-2)));
   gap: var(--space-2);
   align-items: center;
 }
@@ -278,13 +308,6 @@
   flex: none;
   align-items: center;
   gap: var(--space-1);
-}
-
-.popup-directive-name {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  align-self: center;
 }
 
 .popup-badge {

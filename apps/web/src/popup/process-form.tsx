@@ -11,7 +11,7 @@ import {
 } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { FormRow } from "../ui/form-row";
-import { movedTo, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { DirectivesSection, ScriptSections } from "./process-sections";
 import { RowList } from "./row-list";
 
@@ -93,7 +93,7 @@ export function ProcessForm({
                 "Process name",
                 draft.name,
                 (v) => set("name", v),
-                { mono: true, inline: true, id: c.id },
+                { mono: true, id: c.id },
               )
             }
           </FormRow>
@@ -105,7 +105,7 @@ export function ProcessForm({
                 draft.description,
                 (v) => set("description", v),
                 false,
-                2,
+                1,
                 c.id,
               )
             }
@@ -117,12 +117,7 @@ export function ProcessForm({
           section="inputs"
           noun="input"
           rows={draft.inputs}
-          head={
-            <>
-              <span>Name</span>
-              <span>Type</span>
-            </>
-          }
+          head={["Name", "Type"]}
           label={(row) => (row.kind === "named" ? row.name : "")}
           code={(row) => (row.kind === "code" ? row.text : null)}
           onAdd={() =>
@@ -136,7 +131,7 @@ export function ProcessForm({
             })
           }
           onRemove={(i) => set("inputs", withoutAt(draft.inputs, i))}
-          onMove={(from, to) => set("inputs", movedTo(draft.inputs, from, to))}
+          onMove={(next) => set("inputs", next)}
           render={(row, i) =>
             row.kind !== "named" ? null : (
               <>
@@ -147,7 +142,7 @@ export function ProcessForm({
                   "Input name",
                   row.name,
                   (v) => setRow("inputs", i, { ...row, name: v }),
-                  { mono: true, inline: true },
+                  { mono: true },
                 )}
                 {text(
                   "inputs",
@@ -156,7 +151,7 @@ export function ProcessForm({
                   "Input type",
                   row.type,
                   (v) => setRow("inputs", i, { ...row, type: v }),
-                  { list: typesId, mono: true, inline: true },
+                  { list: typesId, mono: true },
                 )}
               </>
             )
@@ -171,7 +166,6 @@ export function ProcessForm({
                   "Input description",
                   row.description,
                   (v) => setRow("inputs", i, { ...row, description: v }),
-                  { inline: true },
                 )}
                 <label className="popup-check">
                   <input
@@ -215,7 +209,7 @@ export function ProcessForm({
                 "Stage directive",
                 row.directive,
                 (v) => setRow("stage", i, { ...row, directive: v }),
-                { list: stageId, mono: true, inline: true },
+                { list: stageId, mono: true },
               )}
               {text(
                 "stage",
@@ -224,7 +218,7 @@ export function ProcessForm({
                 "Stage arguments",
                 row.args,
                 (v) => setRow("stage", i, { ...row, args: v }),
-                { mono: true, inline: true },
+                { mono: true },
               )}
             </>
           )}
@@ -248,9 +242,7 @@ export function ProcessForm({
             })
           }
           onRemove={(i) => set("outputs", withoutAt(draft.outputs, i))}
-          onMove={(from, to) =>
-            set("outputs", movedTo(draft.outputs, from, to))
-          }
+          onMove={(next) => set("outputs", next)}
           render={(row, i) => (
             <>
               {text(
@@ -260,7 +252,7 @@ export function ProcessForm({
                 "Output name",
                 row.name,
                 (v) => setRow("outputs", i, { ...row, name: v }),
-                { mono: true, inline: true },
+                { mono: true },
               )}
               {valued(
                 "outputs",
@@ -288,7 +280,7 @@ export function ProcessForm({
                 "Output type",
                 row.type,
                 (v) => setRow("outputs", i, { ...row, type: v }),
-                { list: typesId, mono: true, inline: true },
+                { list: typesId, mono: true },
               )}
               {text(
                 "outputs",
@@ -297,7 +289,6 @@ export function ProcessForm({
                 "Output description",
                 row.description,
                 (v) => setRow("outputs", i, { ...row, description: v }),
-                { inline: true },
               )}
             </>
           )}
@@ -330,7 +321,7 @@ export function ProcessForm({
                   "Topic name",
                   row.topic,
                   (v) => setRow("topics", i, { ...row, topic: v }),
-                  { mono: true, inline: true },
+                  { mono: true },
                 )}
                 {valued(
                   "topics",

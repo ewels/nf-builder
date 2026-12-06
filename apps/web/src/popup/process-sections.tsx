@@ -1,27 +1,26 @@
 // The parts of a process's Configure form that typed and legacy processes share (F-303, F-306, UX-41): the directives list
 // with its searchable picker, and the script and stub text areas. Presentational: no engine knowledge (AR-31).
-import {
-  type DirectiveChoice,
-  type DirectiveRow,
-  stringHint,
-  type ValueMode,
+import type {
+  DirectiveChoice,
+  DirectiveRow,
+  ValueMode,
 } from "@nf-builder/engine";
 import { type JSX, useEffect, useId, useRef, useState } from "react";
 import { GlyphIcon } from "../shell/icons";
 import { Combobox } from "../ui/combobox";
 import { FormRow } from "../ui/form-row";
 import { IconButton } from "../ui/icon-button";
-import { ValueModeField } from "../ui/value-mode-field";
 import { DirectivePicker } from "./directive-picker";
 import {
   type FormFields,
   fieldName,
+  focusField,
   replaceAt,
   withoutAt,
 } from "./form-fields";
+import { KeptRow } from "./row-list";
 import { SectionHead } from "./section-head";
 
-const KEPT_ROW_NOTE = "Kept as written. Edit it in the Code tab.";
 const STRING_MODES: readonly ValueMode[] = ["string", "expression"];
 
 export function DirectivesSection({
@@ -48,10 +47,7 @@ export function DirectivesSection({
   useEffect(() => {
     const name = focusNext.current;
     focusNext.current = null;
-    if (name !== null)
-      root.current
-        ?.querySelector<HTMLElement>(`[data-field="${CSS.escape(name)}"]`)
-        ?.focus();
+    if (name !== null) focusField(root.current, name);
   }, [rows.length]);
   return (
     <section className="popup-section" aria-labelledby={headId}>
@@ -93,11 +89,8 @@ export function DirectivesSection({
             return (
               // rows have no stable identity of their own; the draft is replaced as a whole on every change
               // biome-ignore lint/suspicious/noArrayIndexKey: see above
-              <li key={i} className="popup-row" data-kept="true">
-                <div className="popup-kept decl-kept">
-                  <code>{row.text}</code>
-                  <span className="popup-note">{KEPT_ROW_NOTE}</span>
-                </div>
+              <li key={i}>
+                <KeptRow text={row.text} />
               </li>
             );
           const field = fieldName("directives", i, "args");
@@ -112,7 +105,7 @@ export function DirectivesSection({
           return (
             // see above
             // biome-ignore lint/suspicious/noArrayIndexKey: see above
-            <li key={i} className="popup-row" data-kept="false">
+            <li key={i}>
               <FormRow
                 label={
                   <>
@@ -142,18 +135,16 @@ export function DirectivesSection({
                       onChange={(text) => set({ mode: "string", text })}
                     />
                   ) : (
-                    <ValueModeField
-                      label={`Value of ${row.name}`}
-                      field={field}
-                      value={row.args}
-                      mode={row.mode}
-                      modes={STRING_MODES}
-                      hint={
-                        row.mode === "expression" ? null : stringHint(row.args)
-                      }
-                      control={c}
-                      onChange={set}
-                    />
+                    fields.valued(
+                      "directives",
+                      i,
+                      "args",
+                      `Value of ${row.name}`,
+                      { mode: row.mode, text: row.args },
+                      STRING_MODES,
+                      set,
+                      c,
+                    )
                   )
                 }
               </FormRow>
@@ -219,21 +210,23 @@ export function ScriptSections({
   readonly onStub: (stub: string | null) => void;
 }): JSX.Element {
   const { area } = fields;
-  const scriptId = useId();
   const stubId = useId();
   return (
     <>
-      <section className="popup-section" aria-labelledby={scriptId}>
-        <SectionHead id={scriptId} title="Script" />
-        <p className="popup-note">{`The ${script.label}: section`}</p>
-        {area(
-          "script",
-          "Script",
-          script.text,
-          (v) => onScript({ ...script, text: v }),
-          true,
-          8,
-        )}
+      <section className="popup-section">
+        <FormRow label="Script" help={`The ${script.label}: section`}>
+          {(c) =>
+            area(
+              "script",
+              "Script",
+              script.text,
+              (v) => onScript({ ...script, text: v }),
+              true,
+              8,
+              c.id,
+            )
+          }
+        </FormRow>
       </section>
       <section className="popup-section" aria-labelledby={stubId}>
         <SectionHead

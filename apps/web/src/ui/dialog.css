@@ -76,6 +76,13 @@
   overflow-wrap: anywhere;
 }
 
+/* tabs under the head: the underline runs the dialog's full width */
+.dialog .popup-tabs {
+  margin-right: calc(-1 * var(--dialog-pad));
+  margin-left: calc(-1 * var(--dialog-pad));
+  padding: 0 var(--dialog-pad);
+}
+
 /* the footer's hint sits at the left, the buttons at the right */
 .dialog-hint {
   margin-right: auto;

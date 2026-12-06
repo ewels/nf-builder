@@ -9,7 +9,7 @@ import type {
 } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { FormRow } from "../ui/form-row";
-import { movedTo, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
 export function WorkflowFormView({
@@ -36,12 +36,7 @@ export function WorkflowFormView({
   };
   const set = <K extends keyof WorkflowForm>(key: K, value: WorkflowForm[K]) =>
     onChange((d) => ({ ...d, [key]: value }));
-  const head = (
-    <>
-      <span>Name</span>
-      {draft.typed ? <span>Type</span> : null}
-    </>
-  );
+  const head = draft.typed ? ["Name", "Type"] : ["Name"];
   const layout = draft.typed ? "pair" : "single";
   return (
     <div ref={root} className="configure-form">
@@ -56,7 +51,7 @@ export function WorkflowFormView({
                 "Workflow name",
                 draft.name,
                 (v) => set("name", v),
-                { mono: true, inline: true, id: c.id },
+                { mono: true, id: c.id },
               )
             }
           </FormRow>
@@ -68,7 +63,7 @@ export function WorkflowFormView({
                 draft.description,
                 (v) => set("description", v),
                 false,
-                2,
+                1,
                 c.id,
               )
             }
@@ -92,7 +87,7 @@ export function WorkflowFormView({
             ])
           }
           onRemove={(i) => set("takes", withoutAt(draft.takes, i))}
-          onMove={(from, to) => set("takes", movedTo(draft.takes, from, to))}
+          onMove={(next) => set("takes", next)}
           render={(row, i) => (
             <>
               {text(
@@ -103,7 +98,7 @@ export function WorkflowFormView({
                 row.name,
                 (v) =>
                   set("takes", replaceAt(draft.takes, i, { ...row, name: v })),
-                { mono: true, inline: true },
+                { mono: true },
               )}
               {draft.typed
                 ? text(
@@ -117,7 +112,7 @@ export function WorkflowFormView({
                         "takes",
                         replaceAt(draft.takes, i, { ...row, type: v }),
                       ),
-                    { mono: true, inline: true },
+                    { mono: true },
                   )
                 : null}
             </>
@@ -134,7 +129,6 @@ export function WorkflowFormView({
                   "takes",
                   replaceAt(draft.takes, i, { ...row, description: v }),
                 ),
-              { inline: true },
             )
           }
         />
@@ -177,7 +171,7 @@ export function WorkflowFormView({
                       "emits",
                       replaceAt(draft.emits, i, { ...row, name: v }),
                     ),
-                  { mono: true, inline: true },
+                  { mono: true },
                 )}
                 {draft.typed
                   ? text(
@@ -191,7 +185,7 @@ export function WorkflowFormView({
                           "emits",
                           replaceAt(draft.emits, i, { ...row, type: v }),
                         ),
-                      { mono: true, inline: true },
+                      { mono: true },
                     )
                   : null}
               </>
@@ -225,7 +219,6 @@ export function WorkflowFormView({
                       "emits",
                       replaceAt(draft.emits, i, { ...row, description: v }),
                     ),
-                  { inline: true },
                 )}
               </>
             )

@@ -154,7 +154,7 @@ export function QualifiedLine({
                       `Component ${j + 1} value`,
                       c.arg,
                       (v) => setComponent({ arg: v }),
-                      { mono: true, inline: true },
+                      { mono: true },
                     )}
                 {text(
                   section,
@@ -163,7 +163,7 @@ export function QualifiedLine({
                   `Component ${j + 1} options`,
                   c.options,
                   (v) => setComponent({ options: v }),
-                  { mono: true, inline: true },
+                  { mono: true },
                 )}
                 <IconButton
                   label={`Remove component ${j + 1} of ${noun} ${name}`}
@@ -200,11 +200,13 @@ export function QualifiedLine({
           `${noun[0]?.toUpperCase()}${noun.slice(1)} value`,
           line.arg,
           (v) => onChange({ arg: v }),
-          { mono: true, inline: true },
+          { mono: true },
         )
       )}
       {/* a tuple has no value of its own: its options sit in the third column, its components under the line */}
-      {line.qualifier === "tuple" ? <span aria-hidden="true" /> : null}
+      {line.qualifier === "tuple" ? (
+        <span className="popup-inline-label">Components below</span>
+      ) : null}
       {text(
         section,
         index,
@@ -212,7 +214,7 @@ export function QualifiedLine({
         `${noun[0]?.toUpperCase()}${noun.slice(1)} options`,
         line.options,
         (v) => onChange({ options: v }),
-        { mono: true, inline: true },
+        { mono: true },
       )}
     </div>
   );

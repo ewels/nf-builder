@@ -85,7 +85,7 @@ export function DocsForm({
             `${noun} description`,
             value,
             (v) => set(section, i, v),
-            { inline: true, id: c.id },
+            { id: c.id },
           )
         }
       </FormRow>
