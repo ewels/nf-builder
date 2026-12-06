@@ -18,6 +18,8 @@ export interface FormRowProps {
   readonly required?: boolean;
   readonly help?: ReactNode;
   readonly error?: string | null;
+  /** The error is announced as it appears (`role="alert"`). */
+  readonly announce?: boolean;
   /** A trailing control such as a Remove button. */
   readonly action?: ReactNode;
   /** Label above the control instead of beside it (narrow panes). */
@@ -31,6 +33,7 @@ export function FormRow({
   required,
   help,
   error,
+  announce,
   action,
   stacked,
   children,
@@ -70,7 +73,11 @@ export function FormRow({
         </div>
       ) : null}
       {hasError ? (
-        <div id={errorId} className="error">
+        <div
+          id={errorId}
+          className="error"
+          role={announce ? "alert" : undefined}
+        >
           {error}
         </div>
       ) : null}

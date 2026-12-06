@@ -13,6 +13,7 @@ import { DetailsBody, diagnosticsAt } from "../src/details/details-pane";
 import { DiagnosticList } from "../src/details/diagnostic-list";
 import { NodeDetailsView } from "../src/details/node-details";
 import { readable } from "../src/details/port-list";
+import { SchemaDetailsView } from "../src/details/schema-details";
 import { ScriptPreview } from "../src/details/script-preview";
 import { WorkflowSummaryView } from "../src/details/workflow-summary";
 
@@ -1025,5 +1026,46 @@ describe("F-506 registry details in the panes", () => {
       <WorkflowSummaryView summary={summary} />,
     );
     expect(plain).not.toContain("Unknown version");
+  });
+});
+
+describe("F-715 schema details", () => {
+  it("F-715 step 4 FI-10: a schema tab shows the file name, Pipeline parameter schema and Groups, Parameters and Used by; a samplesheet tab shows Samplesheet schema and Columns", () => {
+    const params = renderToStaticMarkup(
+      <SchemaDetailsView
+        path="nextflow_schema.json"
+        summary={{
+          kind: "params",
+          title: "Pipeline parameter schema",
+          groups: 2,
+          entries: 5,
+          required: 2,
+          usedBy: ["main.nf"],
+        }}
+      />,
+    );
+    expect(params).toContain("nextflow_schema.json");
+    expect(params).toContain("Pipeline parameter schema");
+    expect(params).toContain("<dt>Groups</dt><dd>2</dd>");
+    expect(params).toContain("<dt>Parameters</dt><dd>5, 2 required</dd>");
+    expect(params).toContain("<dt>Used by</dt>");
+    expect(params).toContain("main.nf");
+    const rows = renderToStaticMarkup(
+      <SchemaDetailsView
+        path="assets/schema_input.json"
+        summary={{
+          kind: "rows",
+          title: "Samplesheet schema",
+          groups: 0,
+          entries: 4,
+          required: 2,
+          usedBy: ["nextflow_schema.json"],
+        }}
+      />,
+    );
+    expect(rows).toContain("Samplesheet schema");
+    expect(rows).toContain("<dt>Columns</dt><dd>4, 2 required</dd>");
+    expect(rows).not.toContain("Groups");
+    expect(rows).toContain("nextflow_schema.json");
   });
 });

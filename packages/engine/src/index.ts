@@ -355,6 +355,14 @@ export {
   type StyleCounts,
 } from "./report/report";
 export {
+  type SchemaStatus,
+  type SchemaSummary,
+  type SchemaSwitch,
+  schemaStatus,
+  schemaSummary,
+  schemaSwitch,
+} from "./schema/summary";
+export {
   createEngineService,
   type EngineServiceOptions,
 } from "./service/service";

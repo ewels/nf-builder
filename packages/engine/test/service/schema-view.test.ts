@@ -170,4 +170,34 @@ describe("F-603 engine service samplesheet schema view", () => {
       code: "no-project",
     });
   });
+
+  it("F-715 step 4: usedBy names the entry script for nextflow_schema.json and nextflow_schema.json for a linked samplesheet schema", async () => {
+    const SHEET = JSON.stringify({
+      type: "array",
+      items: { type: "object", properties: { sample: { type: "string" } } },
+    });
+    const main =
+      "nextflow.enable.types = true\n\nrecord Sample {\n    sample: String\n}\n\nparams {\n    input: Channel<Sample>\n}\n\nworkflow {\n}\n";
+    const schema = JSON.stringify({
+      type: "object",
+      properties: {
+        input: { type: "string", schema: "assets/schema_input.json" },
+      },
+    });
+    const service = createEngineService();
+    await service.open({
+      version,
+      files: [
+        { path: "main.nf", text: main },
+        { path: "nextflow_schema.json", text: schema },
+        { path: "assets/schema_input.json", text: SHEET },
+      ],
+    });
+    expect(
+      view(await service.schemaView("nextflow_schema.json")).view.usedBy,
+    ).toEqual(["main.nf"]);
+    const sheet = view(await service.schemaView("assets/schema_input.json"));
+    expect(sheet.view.usedBy).toEqual(["nextflow_schema.json"]);
+    expect(sheet.view.meta).toEqual({ sample: [] });
+  });
 });
