@@ -8,6 +8,8 @@ import {
 } from "@nf-builder/engine";
 import type { MenuAction } from "../ui/context-menu";
 
+const NO_OUTPUTS = "This node has no outputs.";
+
 export type ActionTarget =
   | { readonly kind: "node"; readonly id: string }
   | { readonly kind: "edge"; readonly id: string }
@@ -21,6 +23,8 @@ interface NodeFacts {
   readonly editReason: string | null;
   /** Why the node can't be copied; null when it can (F-315). */
   readonly copyReason: string | null;
+  /** How many output ports it has: Connect… needs one (F-701). */
+  readonly outputs: number;
   /** An operator chain, and whether it is drawn expanded; null for any other node (F-308, UX-28). */
   readonly chain: "expanded" | "collapsed" | null;
 }
@@ -28,6 +32,7 @@ interface NodeFacts {
 interface CanvasActionHandlers {
   edit(id: string): void;
   code(id: string): void;
+  connect(id: string): void;
   openCallee(id: string): void;
   copy(): void;
   remove(): void;
@@ -85,6 +90,7 @@ export function nodeFacts(
     opens,
     editReason: editReason(node, registry),
     copyReason: copyReason(node),
+    outputs: node.outputs.length,
     chain: node.kind === "chain" ? (expanded ? "expanded" : "collapsed") : null,
   };
 }
@@ -165,6 +171,12 @@ export function actionsFor(
       label: "Code",
       disabled: reason,
       run: () => run.code(target.id),
+    },
+    {
+      id: "connect",
+      label: "Connect…",
+      disabled: facts !== undefined && facts.outputs === 0 ? NO_OUTPUTS : null,
+      run: () => run.connect(target.id),
     },
     ...open,
     ...toggle,

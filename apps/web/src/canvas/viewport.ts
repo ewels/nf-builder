@@ -56,3 +56,26 @@ export const FIT_OPTIONS: FitViewOptions = {
     x: "10%",
   },
 };
+
+/** What the page keys ask of a mounted canvas (F-701, UX-70): the Fit view and Auto-layout buttons, by key. */
+interface CanvasCommands {
+  fit(): void;
+  layoutAll(): void;
+}
+
+const commands = new Map<string, CanvasCommands>();
+
+/** Registers the commands of a mounted canvas; returns the function that removes them (and leaves a later set for the tab alone). */
+export function registerCanvasCommands(
+  tab: string,
+  registered: CanvasCommands,
+): () => void {
+  commands.set(tab, registered);
+  return () => {
+    if (commands.get(tab) === registered) commands.delete(tab);
+  };
+}
+
+export function canvasCommands(tab: string): CanvasCommands | null {
+  return commands.get(tab) ?? null;
+}

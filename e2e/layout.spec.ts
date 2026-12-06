@@ -247,13 +247,13 @@ test("F-207 IO-02: an unreadable sidecar shows the notice and is replaced", asyn
   await expect(notices(page)).not.toContainText("will be replaced");
 });
 
-test("F-207 QA-11 UX-30: a node's description says to select it with enter or space and then move it with the arrow keys", async ({
+test("F-207 QA-11 UX-30: a node's description says to select it with Enter or Space, extend with Shift+Enter and then move it with the arrow keys", async ({
   page,
 }) => {
   await openStoredProject(page);
   const descriptions = page.locator('[id^="react-flow__node-desc-"]');
   await expect(descriptions).toHaveText(
-    "Press enter or space to select this node, then use the arrow keys to move it.",
+    "Press Enter or Space to select, Shift+Enter to add to the selection, then the arrow keys to move it.",
   );
 });
 

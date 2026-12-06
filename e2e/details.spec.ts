@@ -123,7 +123,7 @@ test("F-206 UX-24 QA-11: an edge's screen-reader description says it is a channe
   await openFixture(page);
   await canvasReady(page);
   await expect(page.locator('[id^="react-flow__edge-desc"]')).toHaveText(
-    "A channel between two nodes; hover to see its type.",
+    "A channel between two nodes; its name gives its type.",
   );
 });
 

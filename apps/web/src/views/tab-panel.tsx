@@ -101,6 +101,7 @@ export function TabPanel(): JSX.Element {
       className="tab-panel"
       id="canvas-panel"
       role="tabpanel"
+      tabIndex={-1}
       aria-labelledby={workflowTabId(tab.id)}
       data-view-mode={mode}
     >

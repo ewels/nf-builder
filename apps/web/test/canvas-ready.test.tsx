@@ -112,6 +112,8 @@ function props(viewport: TabViewport | undefined) {
     onConnect: none,
     onPortDropPlan: async () => null,
     onPortDrop: none,
+    onConnectChoices: async () => null,
+    onConnectChoose: none,
     onDisconnect: none,
     onOpenCallee: none,
     clipboardNodes: 0,

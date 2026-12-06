@@ -1,5 +1,6 @@
 // The canvas of one workflow, in a lazily loaded chunk (F-205, QA-01, ADR 0003): React Flow stays out of the initial JS.
 import {
+  type ConnectChoice,
   type ConnectionTarget,
   canvasView,
   type EngineRefusal,
@@ -60,6 +61,7 @@ import {
 } from "./canvas-actions";
 import { ChainToggleContext, NODE_TYPES } from "./canvas-nodes";
 import type { Placement, TabViewport } from "./canvas-store";
+import { ConnectDialog } from "./connect-dialog";
 import {
   ConnectTargetsContext,
   portRefOfHandle,
@@ -77,21 +79,24 @@ import {
 } from "./flow-elements";
 import { nodeAt } from "./node-at";
 import { openNode, opensPopup } from "./node-keys";
+import { selectionMessage } from "./selection-announcement";
 import { useDropDwell } from "./use-drop-dwell";
 import { useRefitOnResize } from "./use-refit-on-resize";
 import {
   FIT_OPTIONS,
   MIN_ZOOM,
+  registerCanvasCommands,
   registerViewport,
   sameStructure,
 } from "./viewport";
 
 const NODE_DESCRIPTION =
-  "Press enter or space to select this node, then use the arrow keys to move it.";
+  "Press Enter or Space to select, Shift+Enter to add to the selection, then the arrow keys to move it.";
 /** Read-only (F-703): nodes don't move, so the description doesn't offer it. */
-const NODE_DESCRIPTION_READ_ONLY = "Press enter or space to select this node.";
+const NODE_DESCRIPTION_READ_ONLY =
+  "Press Enter or Space to select, Shift+Enter to add to the selection.";
 
-/** Sentence-case labels with no node delete wording (nodes can't be deleted yet); an edge is disconnected with Delete, which its own label says. */
+/** Sentence-case labels; an edge is disconnected with Delete, which its own label says. */
 const CANVAS_ARIA_LABELS = {
   "node.a11yDescription.default": NODE_DESCRIPTION,
   "node.a11yDescription.keyboardDisabled": NODE_DESCRIPTION,
@@ -105,7 +110,7 @@ const CANVAS_ARIA_LABELS = {
     y: number;
   }) => `Moved selected node ${direction}. New position x ${x}, y ${y}`,
   "edge.a11yDescription.default":
-    "A channel between two nodes; hover to see its type.",
+    "A channel between two nodes; its name gives its type.",
   "controls.ariaLabel": "Canvas controls",
   "controls.zoomIn.ariaLabel": "Zoom in",
   "controls.zoomOut.ariaLabel": "Zoom out",
@@ -217,6 +222,16 @@ interface WorkflowCanvasProps {
   ) => Promise<PortDropResult | EngineRefusal | null>;
   /** An output was dropped on a node whose offer was shown: add the input or take and connect, or say why not (F-320). */
   readonly onPortDrop: (answer: PortDropResult | EngineRefusal) => void;
+  /** Everything Connect… can offer for an output: ports, then adds; null when the engine can't answer (F-701, QA-11). */
+  readonly onConnectChoices: (
+    from: PortRef,
+  ) => Promise<readonly ConnectChoice[] | null>;
+  /** A choice of the Connect… dialog: connect, or add the input or take and connect; `message` is the toast on success (F-701). */
+  readonly onConnectChoose: (
+    from: PortRef,
+    choice: ConnectChoice,
+    message: string,
+  ) => void;
   /** The selected or focused edge's target port is disconnected (F-302, UX-70). */
   readonly onDisconnect: (port: PortRef) => void;
   /** A workflow call was double-clicked, or Enter was pressed on it once selected: open its canvas tab; also read-only (F-307, UX-50). */
@@ -265,6 +280,8 @@ function CanvasInner({
   onConnect,
   onPortDropPlan,
   onPortDrop,
+  onConnectChoices,
+  onConnectChoose,
   onDisconnect,
   onOpenCallee,
   onOpenNode,
@@ -502,6 +519,13 @@ function CanvasInner({
     });
   const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
+    // Escape on a focused node clears the whole selection, not only that node (UX-26, UX-70, F-701)
+    if (
+      event.key === "Escape" &&
+      chosenIds.current.length > 0 &&
+      target.closest(".react-flow__node") !== null
+    )
+      onSelectNodes([]);
     // Shift+F10 and the ContextMenu key open the menu of the focused node, edge or the pane (UX-70)
     if (
       event.key === "ContextMenu" ||
@@ -679,6 +703,16 @@ function CanvasInner({
       }),
     [tab, screenToFlowPosition],
   );
+  // the page keys F and L reach the buttons' actions through this bridge (F-701, UX-70)
+  const commands = useRef({ fit: () => {}, layoutAll: () => {} });
+  useEffect(
+    () =>
+      registerCanvasCommands(tab, {
+        fit: () => commands.current.fit(),
+        layoutAll: () => commands.current.layoutAll(),
+      }),
+    [tab],
+  );
   const edgeUnder = (event: DragEvent): string | null =>
     edgeAtPoint(
       host.current?.ownerDocument ?? document,
@@ -723,6 +757,21 @@ function CanvasInner({
   }, [nodes, fitView]);
   const chosen = nodes.filter((n) => n.selected).map((n) => n.id);
   const several = chosen.length >= 2;
+  // the live region: what a selection made with the keys comes to (QA-11, F-701); silent until the first change
+  const titleOf = (id: string) =>
+    view.nodes.find((n) => n.id === id)?.title ?? id;
+  const [announcement, setAnnouncement] = useState("");
+  const announced = useRef(false);
+  const chosenKey = chosen.join("\u0000");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a change of the selection is announced
+  useEffect(() => {
+    if (!announced.current) {
+      announced.current = true;
+      return;
+    }
+    const edge = view.edges.find((e) => e.id === selectedEdge);
+    setAnnouncement(selectionMessage(chosen, titleOf, edge ?? null));
+  }, [chosenKey, selectedEdge]);
   const autoLayoutLabel = several
     ? "Auto-layout selected nodes"
     : "Auto-layout all nodes";
@@ -765,6 +814,10 @@ function CanvasInner({
       setArranging(false);
     }
   };
+  commands.current = {
+    fit: () => void fit(),
+    layoutAll: () => void runAutoLayout([]),
+  };
   // expanding or collapsing a chain redraws it where it is: the viewport stays (F-308, UX-28)
   const toggleChain = (id: string) => {
     skipNextFit.current = true;
@@ -777,6 +830,26 @@ function CanvasInner({
     host.current?.querySelector<HTMLElement>(
       `.react-flow__node[data-id="${CSS.escape(id)}"]`,
     ) ?? null;
+  // the Connect… dialog: the keyboard route to a connection (F-701, QA-11, ADR 0105)
+  const [connecting, setConnecting] = useState<PortRef | null>(null);
+  const [choices, setChoices] = useState<readonly ConnectChoice[] | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new projection (a new revision) asks again
+  useEffect(() => {
+    if (connecting === null) return;
+    let cancelled = false;
+    void onConnectChoices(connecting).then((answer) => {
+      if (!cancelled) setChoices(answer ?? []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [connecting, onConnectChoices, projection]);
+  const closeConnect = () => {
+    const id = connecting?.node;
+    setConnecting(null);
+    setChoices(null);
+    if (id !== undefined) nodeElement(id)?.focus();
+  };
   const menuActions =
     menu === null
       ? []
@@ -798,6 +871,11 @@ function CanvasInner({
           run: {
             edit: (id) => onOpenNode?.(id, nodeElement(id)),
             code: (id) => onOpenCode?.(id, nodeElement(id)),
+            connect: (id) => {
+              const first = view.nodes.find((n) => n.id === id)?.outputs[0];
+              if (first !== undefined)
+                setConnecting({ node: id, port: first.id });
+            },
             openCallee: onOpenCallee,
             copy: onCopy,
             remove: onDelete,
@@ -843,6 +921,9 @@ function CanvasInner({
       onFocus={onFocus}
       data-canvas-state={ready ? "ready" : "loading"}
     >
+      <div role="status" className="visually-hidden canvas-announcer">
+        {announcement}
+      </div>
       <div role="status" className="canvas-notices">
         {placing || arranging ? <p>Laying out nodes…</p> : null}
         {notices.map((text) => (
@@ -994,6 +1075,27 @@ function CanvasInner({
           at={menu.at}
           fallbackFocus={() => host.current}
           onClose={() => setMenu(null)}
+        />
+      )}
+      {connecting === null ? null : (
+        <ConnectDialog
+          from={connecting}
+          outputs={
+            view.nodes.find((n) => n.id === connecting.node)?.outputs ?? []
+          }
+          choices={choices}
+          onFrom={(port) => {
+            setChoices(null);
+            setConnecting({ node: connecting.node, port });
+          }}
+          onChoose={(choice) => {
+            onConnectChoose(
+              connecting,
+              choice,
+              `Connected ${titleOf(connecting.node)} to ${titleOf(choice.node)}`,
+            );
+          }}
+          onClose={closeConnect}
         />
       )}
       {shownTooltip === null ? null : (

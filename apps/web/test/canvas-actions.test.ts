@@ -11,6 +11,7 @@ function state(over: Partial<CanvasActionState> = {}): CanvasActionState {
   const run = {
     edit: vi.fn(),
     code: vi.fn(),
+    connect: vi.fn(),
     openCallee: vi.fn(),
     copy: vi.fn(),
     remove: vi.fn(),
@@ -30,6 +31,7 @@ function state(over: Partial<CanvasActionState> = {}): CanvasActionState {
             opens: true,
             editReason: "Open a workflow from its node.",
             copyReason: null,
+            outputs: 1,
             chain: null,
           }
         : id === "take"
@@ -37,9 +39,16 @@ function state(over: Partial<CanvasActionState> = {}): CanvasActionState {
               opens: false,
               editReason: null,
               copyReason: "x can't be copied: takes belong to their workflow.",
+              outputs: 0,
               chain: null,
             }
-          : { opens: false, editReason: null, copyReason: null, chain: null },
+          : {
+              opens: false,
+              editReason: null,
+              copyReason: null,
+              outputs: 1,
+              chain: null,
+            },
     clipboardNodes: 0,
     run,
     ...over,
@@ -93,6 +102,7 @@ describe("F-319 canvas actions", () => {
     expect(ids(actionsFor({ kind: "node", id: "a" }, state()))).toEqual([
       "edit",
       "code",
+      "connect",
       "copy",
       "delete",
       "layout-selected",
@@ -100,6 +110,7 @@ describe("F-319 canvas actions", () => {
     expect(ids(actionsFor({ kind: "node", id: "wf" }, state()))).toEqual([
       "edit",
       "code",
+      "connect",
       "open-workflow",
       "copy",
       "delete",
@@ -172,6 +183,7 @@ describe("F-319 canvas actions", () => {
         opens: false,
         editReason: "Code nodes have no Configure form yet.",
         copyReason: null,
+        outputs: 1,
         chain: null,
       }),
     });
@@ -190,6 +202,7 @@ describe("F-308 chain actions", () => {
         opens: false,
         editReason: null,
         copyReason: null,
+        outputs: 1,
         chain: expanded ? "expanded" : "collapsed",
       }),
     });
@@ -339,5 +352,21 @@ describe("F-506 registry call actions", () => {
     );
     for (const id of ["edit", "code"])
       expect(items.find((a) => a.id === id)?.disabled).toBe(facts.editReason);
+  });
+});
+
+describe("F-701 Connect action", () => {
+  it("F-701 QA-11: Connect… on nodes with outputs, disabled with a reason without, absent read-only", () => {
+    const connect = (id: string, over: Partial<CanvasActionState> = {}) =>
+      actionsFor({ kind: "node", id }, state(over)).find(
+        (a) => a.id === "connect",
+      );
+    expect(connect("a")?.label).toBe("Connect…");
+    expect(connect("a")?.disabled ?? null).toBeNull();
+    expect(connect("take")?.disabled).toBe("This node has no outputs.");
+    expect(connect("a", { readOnly: true })).toBeUndefined();
+    const run = vi.fn();
+    connect("a", { run: { ...state().run, connect: run } })?.run();
+    expect(run).toHaveBeenCalledWith("a");
   });
 });
