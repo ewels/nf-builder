@@ -20,8 +20,20 @@ const list: TemplateList = {
   version: "26.10",
   blank: { id: "blank", name: "Blank", description: "Nothing yet." },
   templates: [
-    { id: "hello-world", name: "Hello world", description: "Says hello." },
-    { id: "qc", name: "Samplesheet to MultiQC", description: "Runs QC." },
+    {
+      id: "hello-world",
+      name: "Hello world",
+      description: "Says hello.",
+      files: 5,
+      processes: 1,
+    },
+    {
+      id: "qc",
+      name: "Samplesheet to MultiQC",
+      description: "Runs QC.",
+      files: 11,
+      processes: 2,
+    },
   ],
 };
 const meta = (id: string, name: string): ProjectMeta => ({

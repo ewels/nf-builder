@@ -170,6 +170,24 @@ describe("F-203 engine templates", () => {
     );
   });
 
+  it("F-712 step 2 UX-60: templateList gives each template's file and process counts (hello-world 5 files, 1 process; samplesheet-multiqc 11 files, 2 processes)", async () => {
+    const list = await templateList(version);
+    const counts = Object.fromEntries(
+      list.templates.map((t) => [t.id, [t.files, t.processes]]),
+    );
+    expect(counts["hello-world"]).toEqual([5, 1]);
+    expect(counts["samplesheet-multiqc"]).toEqual([11, 2]);
+    const set = await loadTemplateSet(version);
+    for (const t of set.templates)
+      expect(counts[t.id]?.[0], t.id).toBe(t.files.length);
+    // the blank template is a TemplateInfo, with no counts
+    expect(Object.keys(list.blank).sort()).toEqual([
+      "description",
+      "id",
+      "name",
+    ]);
+  });
+
   it("F-203 UX-60: BLANK_TEMPLATE resolves to the pack's blank template, whatever its id", async () => {
     const set = await loadTemplateSet(version);
     expect(await templateFiles(version, BLANK_TEMPLATE)).toEqual(

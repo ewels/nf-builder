@@ -6,14 +6,21 @@ import {
   withDocsPublishing,
 } from "@nf-builder/lang-core";
 import { applyCommand, commit, createEditState } from "./edit/apply";
+import { parseFile } from "./model/file-model";
 import type { TextFile } from "./model/project";
 import { perPack } from "./packs";
+
+/** A template as its card shows it (F-712, UX-60): its own file count, without the docs or metro options, and the processes its `.nf` files define. */
+export interface TemplateCard extends TemplateInfo {
+  readonly files: number;
+  readonly processes: number;
+}
 
 /** What the new-project dialog needs (F-203): the template ids, names and descriptions, with no file text. */
 export interface TemplateList {
   readonly version: string;
   readonly blank: TemplateInfo;
-  readonly templates: readonly TemplateInfo[];
+  readonly templates: readonly TemplateCard[];
 }
 
 /** The installed pack's templates for a version, memoised per pack; a rejected load is retried. */
@@ -27,6 +34,30 @@ const info = ({ id, name, description }: TemplateInfo): TemplateInfo => ({
   description,
 });
 
+/** The cards of the pack's templates, counted once per pack: the processes are parsed with the pack's parser. */
+const templateCards = /* @__PURE__ */ perPack(
+  async (pack): Promise<readonly TemplateCard[]> => {
+    const [set, parser] = await Promise.all([
+      loadTemplateSet(pack.version, [pack]),
+      pack.loadParser(),
+    ]);
+    return set.templates.map((template) => {
+      let processes = 0;
+      for (const { path, text } of template.files) {
+        if (!path.endsWith(".nf")) continue;
+        const { declarations } = parseFile(path, text, parser, pack.includes);
+        for (const { declaration } of declarations.values())
+          if (declaration.kind === "Process") processes++;
+      }
+      return {
+        ...info(template),
+        files: template.files.length,
+        processes,
+      };
+    });
+  },
+);
+
 export async function templateList(
   version: string,
   packs?: readonly LanguagePack[],
@@ -35,7 +66,7 @@ export async function templateList(
   return {
     version,
     blank: info(set.blank),
-    templates: set.templates.map(info),
+    templates: await templateCards(version, packs),
   };
 }
 
