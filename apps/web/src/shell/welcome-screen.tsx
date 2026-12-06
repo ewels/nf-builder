@@ -10,7 +10,8 @@ import "./welcome.css";
 
 /**
  * Whether the welcome screen takes the centre. Not before `start` has loaded the stored projects (the list would flash empty), and not while a project is open, opening, or failed to open. Not read-only
- * either: New project, Import and the dialogs are unavailable below 1024 px (F-703, UX-04), so its buttons would do nothing.
+ * either unless projects are stored: New project, Import and the dialogs are unavailable below 1024 px (F-703, UX-04), so
+ * read-only shows the list with Open only (ADR 0112).
  */
 export function showWelcome(input: {
   readonly readOnly: boolean;
@@ -20,7 +21,8 @@ export function showWelcome(input: {
 }): boolean {
   const { status } = input;
   return (
-    !input.readOnly &&
+    // read-only has no start cards, so with nothing stored there is nothing to show but the placeholder (ADR 0112)
+    (!input.readOnly || status.projects.length > 0) &&
     input.started &&
     !input.hasProject &&
     status.storage === "ready" &&
@@ -44,6 +46,8 @@ interface WelcomeScreenProps {
   readonly onRestore: () => void;
   /** Moves focus to the heading once, on arrival by Close project or by closing the last tab (UX-20). */
   readonly focusHeading?: boolean;
+  /** Below 1024 px: the project list with Open only, without the start cards, Back up all projects and Restore backup (UX-04). */
+  readonly readOnly?: boolean;
 }
 
 const STARTS: readonly {
@@ -113,6 +117,7 @@ export function WelcomeScreen({
   onBackUpAll,
   onRestore,
   focusHeading = false,
+  readOnly = false,
 }: WelcomeScreenProps): JSX.Element {
   const recent = [...projects].sort((a, b) => b.openedAt - a.openedAt);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -135,11 +140,13 @@ export function WelcomeScreen({
             stored in this browser only.
           </p>
         </div>
-        <div className="welcome-cards">
-          {STARTS.map((start) => (
-            <StartCard key={start.route} {...start} onNew={onNew} />
-          ))}
-        </div>
+        {readOnly ? null : (
+          <div className="welcome-cards">
+            {STARTS.map((start) => (
+              <StartCard key={start.route} {...start} onNew={onNew} />
+            ))}
+          </div>
+        )}
         <p className="hint">
           Your projects never leave this browser unless you export them.
           Clearing site data deletes them.
@@ -179,18 +186,24 @@ export function WelcomeScreen({
               </li>
             ))}
           </ul>
-          <div className="welcome-projects-foot">
-            <button
-              type="button"
-              className="btn btn-link"
-              onClick={onBackUpAll}
-            >
-              Back up all projects
-            </button>
-            <button type="button" className="btn btn-link" onClick={onRestore}>
-              Restore backup
-            </button>
-          </div>
+          {readOnly ? null : (
+            <div className="welcome-projects-foot">
+              <button
+                type="button"
+                className="btn btn-link"
+                onClick={onBackUpAll}
+              >
+                Back up all projects
+              </button>
+              <button
+                type="button"
+                className="btn btn-link"
+                onClick={onRestore}
+              >
+                Restore backup
+              </button>
+            </div>
+          )}
         </section>
       )}
     </main>

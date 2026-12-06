@@ -51,30 +51,19 @@ export async function storeCanvasProject(
     },
     { files, version, name },
   );
-  const size = page.viewportSize();
-  if (size !== null && size.width < WIDE.width) {
-    // the welcome isn't shown below 1024 px, so the project is opened wide and the window narrows again (ADR 0112)
-    await reloadReadOnly(page, name, size);
-    return;
-  }
   await page.reload();
   await reopenAfterReload(page, name);
 }
 
-/**
- * A fresh load at `size` with the stored project `name` open: below 1024 px the welcome isn't shown (Open is a wide-window
- * action, F-703), so the project is opened at a wide size after the reload and the window then narrows (ADR 0112).
- */
+/** A fresh load at `size`, where the welcome lists the stored projects with Open only, and the project `name` opened from it (ADR 0112). */
 export async function reloadReadOnly(
   page: Page,
   name: string,
   size: { width: number; height: number },
 ): Promise<void> {
-  await page.setViewportSize(WIDE);
+  await page.setViewportSize(size);
   await page.reload();
   await reopenAfterReload(page, name);
-  await canvasReady(page);
-  await page.setViewportSize(size);
 }
 
 /** At 1440 px: creates a stored project from the f205-canvas fixture, waits until it is saved with its canvas drawn. */

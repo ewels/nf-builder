@@ -134,11 +134,16 @@ export function AppShell(): JSX.Element {
   if (welcome)
     return (
       <div className="app-shell">
-        <WelcomeHeader onNewProject={onNewProject} onImport={onImport} />
+        <WelcomeHeader
+          onNewProject={onNewProject}
+          onImport={onImport}
+          readOnly={readOnly}
+        />
         <div className="app-notices">
           <StorageNotice readOnly={readOnly} />
+          <ReadOnlyNote />
         </div>
-        <WelcomePage />
+        <WelcomePage readOnly={readOnly} />
         <ProjectDialogs />
         <ToastRegion />
         <WelcomeStatusBar
