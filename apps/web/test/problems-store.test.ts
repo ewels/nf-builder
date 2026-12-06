@@ -5,6 +5,7 @@ import {
   EMPTY_HISTORY,
   type EngineApi,
   type EngineRefusal,
+  NO_FILTER,
   type ProjectSummary,
   problemKey,
   type QuickFix,
@@ -599,5 +600,26 @@ describe("problems store", () => {
     ok = true;
     await problems.getState().describe(d);
     expect(calls).toEqual(["create", "create", "select"]);
+  });
+
+  it("F-717 UX-03: setFilter is session state; show(view, focus) resets the filter", () => {
+    const { problems } = setup();
+    expect(problems.getState().filter).toEqual(NO_FILTER);
+    problems.getState().setFilter({ severity: "error", text: "x" });
+    expect(problems.getState().filter).toEqual({
+      severity: "error",
+      text: "x",
+    });
+    // closing and showing again keeps it; a focus request clears it
+    problems.getState().show("problems");
+    problems.getState().close();
+    problems.getState().show("suggestions");
+    expect(problems.getState().filter).toEqual({
+      severity: "error",
+      text: "x",
+    });
+    problems.getState().show("problems", problemKey(warning));
+    expect(problems.getState().filter).toEqual(NO_FILTER);
+    expect(problems.getState().focus).toBe(problemKey(warning));
   });
 });

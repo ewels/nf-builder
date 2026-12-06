@@ -1,5 +1,5 @@
 import type { Diagnostic } from "@nf-builder/engine";
-import { problemKey, problemSections } from "@nf-builder/engine";
+import { NO_FILTER, problemKey, problemSections } from "@nf-builder/engine";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ProblemsPanelView } from "../src/problems/problems-panel";
@@ -49,6 +49,8 @@ const render = (
       view="problems"
       applying={null}
       notice={null}
+      filter={NO_FILTER}
+      onFilter={() => undefined}
       onView={() => undefined}
       onClose={() => undefined}
       onGo={() => undefined}
@@ -96,6 +98,45 @@ describe("problems panel", () => {
     );
     // the syntax error has no fix button
     expect(idle.match(/class="[^"]*\bproblem-fix\b[^"]*"/g)).toHaveLength(1);
+  });
+
+  it("F-717 step 1 UX-03: the header holds Problems and Suggestions tabs with danger and info badges, a Severity radio group with All, Errors and Warnings on the Problems tab only, a Filter problems search field and an x icon button named Close problems panel", () => {
+    const html = render([warning, error, hint]);
+    expect(html).toMatch(/Problems <span class="badge badge-danger[^"]*">2</);
+    expect(html).toMatch(/Suggestions <span class="badge badge-info[^"]*">1</);
+    expect(html).toMatch(/role="radiogroup"[^>]*aria-label="Severity"/);
+    for (const name of ["All", "Errors", "Warnings"])
+      expect(html).toMatch(new RegExp(`role="radio"[^>]*>${name}<`));
+    expect(html).toMatch(
+      /<input[^>]*type="search"[^>]*aria-label="Filter problems"|<input[^>]*aria-label="Filter problems"[^>]*type="search"/,
+    );
+    expect(html).toContain('placeholder="Filter"');
+    expect(html).toMatch(/aria-label="Close problems panel"/);
+    const suggestions = render([warning, hint], { view: "suggestions" });
+    expect(suggestions).not.toContain('aria-label="Severity"');
+    expect(suggestions).toContain('aria-label="Filter problems"');
+  });
+
+  it("F-717 step 1 UX-03 ADR-0103: a filter that matches nothing shows the empty state with the text; tab counts stay the totals", () => {
+    const html = render([warning, error], {
+      filter: { severity: "all", text: "zzz" },
+    });
+    expect(html).toContain("No problems match &quot;zzz&quot;");
+    expect(html).not.toContain("problem-row");
+    expect(html).toMatch(/Problems <span class="badge badge-danger[^"]*">2</);
+    expect(
+      render([warning], { filter: { severity: "error", text: "" } }),
+    ).toContain("No errors");
+    expect(
+      render([error], { filter: { severity: "warning", text: "" } }),
+    ).toContain("No warnings");
+    // the text applies to suggestions too; the severity does not
+    expect(
+      render([hint], {
+        view: "suggestions",
+        filter: { severity: "error", text: "legacy" },
+      }),
+    ).toContain("Legacy workflow");
   });
 
   it("F-717 step 1: a fixable row's fix button is a small secondary button", () => {

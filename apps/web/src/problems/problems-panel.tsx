@@ -1,6 +1,8 @@
 import {
   type Diagnostic,
   type DocumentationTarget,
+  filterProblemGroups,
+  type ProblemFilter,
   type ProblemSections,
   type ProblemsView,
   problemKey,
@@ -17,7 +19,11 @@ import { plural } from "../import/import-summary";
 import { focusTarget } from "../project/focus-target";
 import { useProjects } from "../project/project-store";
 import { useReadOnly } from "../read-only/read-only-store";
+import { GlyphIcon } from "../shell/icons";
 import { PROBLEMS_PANEL_ID, statusLinkId } from "../shell/status-bar";
+import { ActionIcon } from "../ui/action-icons";
+import { IconButton } from "../ui/icon-button";
+import { Segmented } from "../ui/segmented";
 import { EmptyState } from "../ui/state";
 import { focusAfterFix, nextRowFocus, type RowFocus } from "./problem-keys";
 import { ProblemRow } from "./problem-row";
@@ -32,10 +38,25 @@ const VIEWS: readonly {
   { view: "problems", label: "Problems" },
   { view: "suggestions", label: "Suggestions" },
 ];
+const SEVERITIES: readonly {
+  readonly value: ProblemFilter["severity"];
+  readonly label: string;
+}[] = [
+  { value: "all", label: "All" },
+  { value: "error", label: "Errors" },
+  { value: "warning", label: "Warnings" },
+];
 const EMPTY: Record<ProblemsView, string> = {
   problems: "No problems",
   suggestions: "No suggestions",
 };
+
+/** What an active filter leaves nothing of, in words. */
+function emptyFiltered(filter: ProblemFilter): string {
+  const text = filter.text.trim();
+  if (text !== "") return `No problems match "${text}"`;
+  return filter.severity === "error" ? "No errors" : "No warnings";
+}
 
 export const problemsTabId = (view: ProblemsView): string =>
   `problems-tab-${view}`;
@@ -47,10 +68,13 @@ interface PanelProps {
   /** The key of the problem whose fix is being applied. */
   readonly applying: string | null;
   readonly notice: string | null;
+  /** The header's severity and text filter (F-717, UX-03); the severity applies to the Problems tab only. */
+  readonly filter: ProblemFilter;
   /** The key of a problem to focus when the panel shows (the details pane's link, F-309). */
   readonly focus?: string | null;
   /** Called once `focus` has been acted on, so the same request can come again. */
   onFocused?(): void;
+  onFilter(filter: ProblemFilter): void;
   onView(view: ProblemsView): void;
   onClose(): void;
   onGo(d: Diagnostic): void;
@@ -71,6 +95,8 @@ export function ProblemsPanelView({
   view,
   applying,
   notice,
+  filter,
+  onFilter,
   focus = null,
   onFocused,
   onView,
@@ -82,7 +108,9 @@ export function ProblemsPanelView({
   documentation = {},
   readOnly = false,
 }: PanelProps): JSX.Element {
-  const groups = sections[view];
+  const effective: ProblemFilter =
+    view === "problems" ? filter : { severity: "all", text: filter.text };
+  const groups = filterProblemGroups(sections[view], effective);
   const rows = groups.flatMap((g) => g.diagnostics);
   const keys = rows.map(problemKey);
   const [active, setActive] = useState<RowFocus | null>(null);
@@ -213,7 +241,9 @@ export function ProblemsPanelView({
               onClick={() => onView(v.view)}
             >
               {`${v.label} `}
-              <span className="problems-tab-count">
+              <span
+                className={`badge ${v.view === "problems" ? "badge-danger" : "badge-info"} problems-tab-count`}
+              >
                 {v.view === "problems"
                   ? sections.counts.problems
                   : sections.counts.suggestions}
@@ -224,14 +254,32 @@ export function ProblemsPanelView({
         <p className="problems-notice" role="status">
           {notice === null ? null : <QuotedText text={notice} />}
         </p>
-        <button
-          type="button"
+        {view === "problems" ? (
+          <Segmented
+            aria-label="Severity"
+            options={SEVERITIES}
+            value={filter.severity}
+            onChange={(severity) => onFilter({ ...filter, severity })}
+          />
+        ) : null}
+        <search className="problems-filter">
+          <span className="problems-filter-icon">
+            <ActionIcon name="search" />
+          </span>
+          <input
+            type="search"
+            aria-label="Filter problems"
+            placeholder="Filter"
+            value={filter.text}
+            onChange={(e) => onFilter({ ...filter, text: e.target.value })}
+          />
+        </search>
+        <IconButton
+          label="Close problems panel"
+          icon={<GlyphIcon name="close" />}
           className="problems-close"
-          aria-label="Close problems panel"
           onClick={onClose}
-        >
-          Close
-        </button>
+        />
       </div>
       <div
         ref={list}
@@ -244,7 +292,13 @@ export function ProblemsPanelView({
         onKeyDown={onListKey}
       >
         {groups.length === 0 ? (
-          <EmptyState title={EMPTY[view]} />
+          <EmptyState
+            title={
+              sections[view].length === 0
+                ? EMPTY[view]
+                : emptyFiltered(effective)
+            }
+          />
         ) : (
           groups.map((group, position) => (
             <section key={group.path} className="problems-group">
@@ -325,6 +379,8 @@ export function ProblemsPanel(): JSX.Element | null {
   const view = useProblems((s) => s.view);
   const applying = useProblems((s) => s.applying);
   const notice = useProblems((s) => s.notice);
+  const filter = useProblems((s) => s.filter);
+  const setFilter = useProblems((s) => s.setFilter);
   const focus = useProblems((s) => s.focus);
   const show = useProblems((s) => s.show);
   const close = useProblems((s) => s.close);
@@ -346,6 +402,8 @@ export function ProblemsPanel(): JSX.Element | null {
       view={view}
       applying={applying}
       notice={notice}
+      filter={filter}
+      onFilter={setFilter}
       focus={focus}
       onFocused={() => show(view, null)}
       onView={(v) => show(v)}

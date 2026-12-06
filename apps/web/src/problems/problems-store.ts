@@ -6,7 +6,9 @@ import {
   type Diagnostic,
   type DocumentationTarget,
   type EngineApi,
+  NO_FILTER,
   nodeAtRange,
+  type ProblemFilter,
   type ProblemSections,
   type ProblemsView,
   problemKey,
@@ -52,6 +54,8 @@ export interface ProblemsState {
   /** The panel is open (session only: no stored format). */
   readonly open: boolean;
   readonly view: ProblemsView;
+  /** The panel's severity and text filter (F-717, UX-03); kept while the panel is closed and cleared by a focus request. */
+  readonly filter: ProblemFilter;
   /** The key of the problem to focus when the panel opens. */
   readonly focus: string | null;
   /** The key of the problem whose fix is being applied. */
@@ -60,7 +64,9 @@ export interface ProblemsState {
 }
 
 export interface ProblemsActions {
+  /** Opens the panel on `view`; a `focus` request (the details pane's link) clears the filter so the problem is listed. */
   show(view: ProblemsView, focus?: string | null): void;
+  setFilter(filter: ProblemFilter): void;
   /** Opens the panel on `view`, or closes it when it is already open there. */
   toggle(view: ProblemsView): void;
   close(): void;
@@ -90,6 +96,7 @@ const INITIAL: ProblemsState = {
   message: null,
   open: false,
   view: "problems",
+  filter: NO_FILTER,
   focus: null,
   applying: null,
   notice: null,
@@ -206,7 +213,15 @@ export function createProblemsStore(options: {
       ...INITIAL,
 
       show(view, focus = null) {
-        set({ open: true, view, focus });
+        set(
+          focus === null
+            ? { open: true, view, focus }
+            : { open: true, view, focus, filter: NO_FILTER },
+        );
+      },
+
+      setFilter(filter) {
+        set({ filter });
       },
 
       toggle(view) {

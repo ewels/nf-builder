@@ -151,6 +151,9 @@ export const READ_ONLY_ALLOWED: readonly RegExp[] = [
   /^button: .*\b(problems?|suggestions?)$/,
   /^problem$/, // a row of the panel, which goes to its place
   /^button: Close problems panel$/,
+  // the panel's severity filter and filter field narrow what is listed (F-717)
+  /^radio: (All|Errors|Warnings)$/,
+  /^input: Filter problems$/,
   // the details pane's link to its problems and suggestions (the entry workflow now lists one, F-312): navigation only
   /^button: Show in problems panel$/,
   // a registry module's page on the registry, in a new tab (F-506): navigation only; Make local copy is not rendered

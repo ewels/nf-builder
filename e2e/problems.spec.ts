@@ -146,7 +146,8 @@ test("F-309 UX-70 QA-11: the status bar, the panel's tabs, rows and fix buttons 
   await expect(
     panel.getByRole("tab", { name: "Suggestions 2" }),
   ).toHaveAttribute("aria-selected", "true");
-  // the close button, then the list's one tab stop
+  // the filter field and the close button, then the list's one tab stop (no Severity group on this tab)
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   const goButtons = panel.locator(".problem-go");
@@ -166,8 +167,8 @@ test("F-309 UX-70 QA-11: the status bar, the panel's tabs, rows and fix buttons 
   await statusCount(page, "problems").focus();
   await page.keyboard.press("Enter");
   await expect(panel.getByRole("tab", { name: "Problems 1" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
+  // the Severity group (one stop), the filter field, the close button, then the list
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
   await expect(panel.locator(".problem-go").first()).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(panel.locator(".problem-fix")).toBeFocused();

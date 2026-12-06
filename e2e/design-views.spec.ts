@@ -1,16 +1,19 @@
 // The Problems, CodeViews and ReadOnly artboards (F-717, ADR 0103, ADR 0111): the problems panel's rows, filters and
 // groups, the code view's status line and Split hint, and the read-only header, note and layout.
 import { expect, type Page, test } from "@playwright/test";
-import { openProject } from "./canvas.ts";
-import { heightOf } from "./design.ts";
+import { canvasReady, node, openProject } from "./canvas.ts";
+import { heightOf, style } from "./design.ts";
 import { readProject } from "./engine.ts";
 import {
   F309_FIXTURE,
   problemRow,
+  problemsFilter,
   problemsPanel,
   problemsReady,
+  severityFilter,
   statusCount,
 } from "./problems.ts";
+import { tokenColour } from "./tokens.ts";
 
 const BROKEN = "process {\n";
 
@@ -94,4 +97,90 @@ test("F-717 step 1 UX-03 QA-12: problem rows sit in fixed columns with a one-lin
     problemRow(page, "syntax").locator(".problem-severity"),
   ).toHaveText("Error");
   await expect(warning.locator(".problem-severity")).toHaveText("Warning");
+});
+
+test("F-717 step 1 UX-03 ADR-0103: the severity filter and the filter field narrow the rows; counts stay; the details link clears them", async ({
+  page,
+}) => {
+  await openWithError(page);
+  await statusCount(page, "problems").click();
+  const panel = problemsPanel(page);
+  const header = panel.locator(".problems-header");
+  expect(await heightOf(header)).toBe(36);
+  await expect(header).toHaveCSS(
+    "background-color",
+    await tokenColour(page, "--surface"),
+  );
+  expect(await style(header, "padding")).toBe("0px 8px 0px 12px");
+  const field = await problemsFilter(page).boundingBox();
+  expect(Math.round(field?.width ?? 0)).toBe(200);
+  expect(Math.round(field?.height ?? 0)).toBe(28);
+  await expect(panel.getByRole("tab", { name: "Problems 2" })).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "Close problems panel" }),
+  ).toBeVisible();
+
+  const rows = problemRow(page);
+  await expect(rows).toHaveCount(2);
+  await severityFilter(page).getByRole("radio", { name: "Errors" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(problemRow(page, "syntax")).toHaveCount(1);
+  await severityFilter(page).getByRole("radio", { name: "Warnings" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(problemRow(page, "deprecated-channel")).toHaveCount(1);
+  await severityFilter(page).getByRole("radio", { name: "All" }).click();
+  await expect(rows).toHaveCount(2);
+
+  await problemsFilter(page).fill("DEPRECATED");
+  await expect(rows).toHaveCount(1);
+  await expect(problemRow(page, "deprecated-channel")).toHaveCount(1);
+  await problemsFilter(page).fill("zzz-nothing");
+  await expect(rows).toHaveCount(0);
+  await expect(
+    panel.getByText('No problems match "zzz-nothing"'),
+  ).toBeVisible();
+  // the totals do not follow the filter
+  await expect(panel.getByRole("tab", { name: "Problems 2" })).toBeVisible();
+  await expect(statusCount(page, "problems")).toHaveAccessibleName(
+    "2 problems",
+  );
+
+  // the Suggestions tab has no Severity group; the text still narrows it
+  await panel.getByRole("tab", { name: /^Suggestions/ }).click();
+  await expect(severityFilter(page)).toHaveCount(0);
+  await problemsFilter(page).fill("");
+  await panel.getByRole("tab", { name: /^Problems/ }).click();
+  await expect(rows).toHaveCount(2);
+
+  // the details pane's link clears the filter and focuses the row
+  await severityFilter(page).getByRole("radio", { name: "Errors" }).click();
+  await problemsFilter(page).fill("syntax");
+  await expect(rows).toHaveCount(1);
+  await canvasReady(page);
+  await node(page, "main.nf#/numbers").click();
+  await page.getByRole("button", { name: "Show in problems panel" }).click();
+  await expect(
+    problemRow(page, "deprecated-channel").locator(".problem-go"),
+  ).toBeFocused();
+  await expect(problemsFilter(page)).toHaveValue("");
+  await expect(
+    severityFilter(page).getByRole("radio", { name: "All" }),
+  ).toHaveAttribute("aria-checked", "true");
+});
+
+test("F-717 step 1 UX-03: the x closes the panel and returns focus to the opener", async ({
+  page,
+}) => {
+  await openWithError(page);
+  const opener = statusCount(page, "problems");
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const close = problemsPanel(page).getByRole("button", {
+    name: "Close problems panel",
+  });
+  await close.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Close problems panel");
+  await close.click();
+  await expect(problemsPanel(page)).toHaveCount(0);
+  await expect(opener).toBeFocused();
 });
