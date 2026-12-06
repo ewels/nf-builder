@@ -34,7 +34,8 @@ The plan is `docs/plan/handoff/plan-F-716.md`.
 5. **Metro tab.** `assets/metro_map.mmd` opens in its own tab with Preview, Split and Code, and opens in Preview; read-only shows Preview only.
    - Preview shows the stored `docs/images/metro_map.svg`, with nf-metro's own legend and light background in both app themes, and zoom and download (`metro_map.svg`, the stored text) controls.
    - Without an SVG, an empty state says why.
-   - A map that nf-builder didn't make gets a warning notice and isn't drawn.
+   - A map that nf-builder didn't make gets a warning notice and isn't drawn, with the same sentence as the details pane.
+   - A marked map with stations but no SVG yet shows "No map drawn yet" while the draw is pending.
    - FI-55 and UX-27 are amended.
 6. **Out of date.** While the `metro-out-of-date` diagnostic exists, the map shows a banner and the panel bar an "Out of date" badge. The banner reads "The entry workflow changed since this map was drawn." and has a "Regenerate…" button, hidden in read-only.
 7. **Metro details.** The text depends on the map's state:
@@ -42,7 +43,7 @@ The plan is `docs/plan/handoff/plan-F-716.md`.
    - hand-edited: "Edited by hand, so it no longer follows the canvas.";
    - unmarked: "Not made by nf-builder, so it isn't redrawn.".
    Then come "Regenerate…" and an "About nf-metro" link. The artboard's "Lines follow the publish targets" is not what ADR 0097 builds.
-8. **Drawing state.** While drawing, the map shows a spinner and "Drawing the metro map…". On the first run only it adds "First run loads nf-metro (about 17 MB), then it is cached.". 17 MB is the measured cold-boot transfer (17,235,620 bytes). This supersedes ADR 0097's "about 10 MB" line.
+8. **Drawing state.** While drawing, the map shows a spinner and "Drawing the metro map…". On the first run only it adds "First run loads nf-metro (about 17 MB), then it is cached.". 17 MB is the measured cold-boot transfer (17,235,620 bytes). This supersedes ADR 0097's "about 10 MB" line. The spinner replaces the renderer's step-by-step progress text, which is no longer shown or stored.
 9. **Diffs open at the first change.** Update meta.yml and Regenerate metro map open their unified diff scrolled to the first added or removed row, with some context above it. Only the diff region scrolls, never the dialog. ADR 0107's whole-file diff is kept.
 10. **Cut-off map.** The map cut off in the workflow details pane didn't reproduce at 1440×900 on the current layout. An end-to-end test now checks that the image keeps its aspect, fits the column and sits inside the column's visible box.
 
