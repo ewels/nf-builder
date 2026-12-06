@@ -8,7 +8,9 @@ import {
 } from "@nf-builder/lang-core";
 import { metroMapText } from "../../metro/generate";
 import { METRO_MMD_PATH, METRO_SVG_PATH } from "../../metro/paths";
+import { manifestName } from "../../metro/title";
 import type { EditState } from "../apply";
+import { applyPatches } from "../patches";
 import { EditRefusal } from "../refusal";
 import { setConfigOption } from "./config";
 
@@ -58,19 +60,60 @@ function diagramPatch(state: EditState): TextPatch[] {
   });
 }
 
-export function addMetroMap(state: EditState, _c: AddMetroMap): TextPatch[] {
+/** `manifest.name` and `manifest.diagram` in one patch for nextflow.config: the name is set first and the diagram on the text that results, then the file is replaced whole. */
+function namePatch(state: EditState, name: string): TextPatch[] {
+  const before = state.model.file(CONFIG_PATH)?.source.text;
+  if (before === undefined)
+    return [
+      {
+        kind: "create",
+        path: CONFIG_PATH,
+        text: `manifest {\n    name = '${name.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'\n    diagram = '${METRO_SVG_PATH}'\n}\n`,
+      },
+    ];
+  const named = setConfigOption(state, {
+    kind: "setConfigOption",
+    path: CONFIG_PATH,
+    context: { profile: null, selector: null },
+    option: ["manifest", "name"],
+    value: { kind: "string", value: name },
+  });
+  const withName = applyPatches(new Map([[CONFIG_PATH, before]]), named).files;
+  const fork = state.model.fork();
+  fork.setFile(CONFIG_PATH, withName.get(CONFIG_PATH) as string);
+  const diagram = diagramPatch({ ...state, model: fork });
+  const after = applyPatches(
+    new Map([[CONFIG_PATH, withName.get(CONFIG_PATH) as string]]),
+    diagram,
+  ).files.get(CONFIG_PATH) as string;
+  return [
+    {
+      kind: "edit",
+      path: CONFIG_PATH,
+      edits: [{ start: 0, end: before.length, text: after }],
+    },
+  ];
+}
+
+export function addMetroMap(state: EditState, c: AddMetroMap): TextPatch[] {
   if (state.model.file(METRO_MMD_PATH) !== undefined)
     throw new EditRefusal(
       "invalid",
       `${METRO_MMD_PATH} already exists. Nothing was changed.`,
       METRO_MMD_PATH,
     );
-  const text = metroMapText(state);
+  // a title that isn't `manifest.name` yet is written there, so a regenerated map keeps it (F-712, FI-50)
+  const typed = c.title?.replace(/[\r\n]+/g, " ").trim();
+  const title =
+    typed !== undefined && typed !== "" && typed !== manifestName(state)
+      ? typed
+      : undefined;
+  const text = metroMapText(state, undefined, title);
   if (text === null) throw noEntry();
   return [
     { kind: "create", path: METRO_MMD_PATH, text },
-    ...diagramPatch(state),
-    ...readmePatch(state),
+    ...(title === undefined ? diagramPatch(state) : namePatch(state, title)),
+    ...(c.readme === false ? [] : readmePatch(state)),
   ];
 }
 

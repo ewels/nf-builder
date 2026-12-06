@@ -62,6 +62,55 @@ describe("F-607 addMetroMap and regenerateMetroMap", () => {
     );
   });
 
+  it("F-712 step 5 FI-50 FI-54: addMetroMap with readme false leaves README.md; a title sets manifest.name and the map's title; one undo step", async () => {
+    const state = await stateFor(files);
+    const before = texts(state);
+    const result = accepted(state, {
+      kind: "addMetroMap",
+      title: "My pipeline",
+      readme: false,
+    });
+    expect(result.patches.map((p) => p.path).sort()).toEqual([
+      METRO_MMD_PATH,
+      "nextflow.config",
+    ]);
+    commit(state, result);
+    const after = texts(state);
+    expect(after["README.md"]).toBe("# P\n");
+    expect(after[METRO_MMD_PATH]).toContain("%%metro title: My pipeline\n");
+    expect(after["nextflow.config"]).toBe(
+      "manifest {\n    name = 'My pipeline'\n    diagram = 'docs/images/metro_map.svg'\n}\n",
+    );
+    const undone = applyPatches(new Map(Object.entries(after)), result.inverse);
+    for (const [path, text] of undone.files)
+      if (text !== null) expect(text).toBe(before[path]);
+    // the same title as manifest.name changes only the diagram; a regenerated map keeps the title
+    const same = accepted(await stateFor(files), {
+      kind: "addMetroMap",
+      title: " pipe ",
+    });
+    expect(same.files.find((f) => f.path === "nextflow.config")?.text).toBe(
+      "manifest {\n    name = 'pipe'\n    diagram = 'docs/images/metro_map.svg'\n}\n",
+    );
+  });
+
+  it("F-712 step 5 FI-50: a title with no manifest.name writes one, into an existing manifest, a config without one, or a new config", async () => {
+    const run = async (config: Record<string, string>) => {
+      const state = await stateFor({ "main.nf": MAIN, ...config });
+      commit(state, accepted(state, { kind: "addMetroMap", title: "It's" }));
+      return texts(state)["nextflow.config"];
+    };
+    expect(
+      await run({ "nextflow.config": "manifest {\n    version = '1'\n}\n" }),
+    ).toContain("name = 'It\\'s'");
+    expect(await run({ "nextflow.config": "process.cpus = 1\n" })).toMatch(
+      /manifest \{[^}]*name = 'It\\'s'[^}]*diagram = 'docs\/images\/metro_map.svg'/,
+    );
+    expect(await run({})).toBe(
+      "manifest {\n    name = 'It\\'s'\n    diagram = 'docs/images/metro_map.svg'\n}\n",
+    );
+  });
+
   it("F-607 FI-50: refused when it exists or there is no entry workflow", async () => {
     const state = await stateFor(files);
     commit(state, accepted(state, add));
