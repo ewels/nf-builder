@@ -56,11 +56,9 @@ function setup(over: { items?: MenuAction[] } = {}) {
 describe("F-319 context menu", () => {
   it("F-319 UX-70 QA-11: arrow keys, Home and End move focus, Enter runs, Escape restores focus to the opener", () => {
     const { opener, run, onClose } = setup();
-    expect(items().map((i) => i.firstElementChild?.textContent)).toEqual([
-      "Alpha",
-      "Beta",
-      "Gamma",
-    ]);
+    expect(
+      items().map((i) => i.querySelector(".context-menu-label")?.textContent),
+    ).toEqual(["Alpha", "Beta", "Gamma"]);
     expect(document.activeElement).toBe(items()[0]);
     key(menu(), "ArrowDown");
     expect(document.activeElement).toBe(items()[1]);
@@ -153,5 +151,83 @@ describe("F-319 context menu", () => {
     for (const unmount of mounted.splice(0)) unmount();
     expect(document.activeElement).toBe(fallback);
     rect.mockRestore();
+  });
+});
+
+describe("F-713 context menu look", () => {
+  it("F-713 UX-26 QA-12: icons, separators between groups, kbd, is-danger Delete; menuitemradio checked", () => {
+    const noop = () => {};
+    mount(
+      <ContextMenu
+        items={[
+          {
+            id: "a",
+            label: "Alpha",
+            icon: "edit",
+            group: "one",
+            shortcut: "Enter",
+            run: noop,
+          },
+          { id: "b", label: "Beta", icon: "code", group: "one", run: noop },
+          {
+            id: "c",
+            label: "Gamma",
+            icon: "trash",
+            group: "two",
+            danger: true,
+            shortcut: "Delete",
+            run: noop,
+          },
+          {
+            id: "d",
+            label: "Light",
+            group: "three",
+            checked: false,
+            run: noop,
+          },
+          { id: "e", label: "Dark", group: "three", checked: true, run: noop },
+        ]}
+        at={{ x: 0, y: 0 }}
+        onClose={() => {}}
+      />,
+    );
+    const rows = [
+      ...document.querySelectorAll<HTMLElement>('[role^="menuitem"]'),
+    ];
+    expect(rows.map((r) => r.getAttribute("role"))).toEqual([
+      "menuitem",
+      "menuitem",
+      "menuitem",
+      "menuitemradio",
+      "menuitemradio",
+    ]);
+    expect(rows.map((r) => r.querySelector("svg") !== null)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(rows[0]?.querySelector("kbd")?.textContent).toBe("Enter");
+    expect(rows[2]?.classList.contains("is-danger")).toBe(true);
+    expect(rows[3]?.getAttribute("aria-checked")).toBe("false");
+    expect(rows[4]?.getAttribute("aria-checked")).toBe("true");
+    // a separator wherever the group changes, and only there
+    const children = [...(menu().children as HTMLCollection)];
+    expect(
+      children.map((c) => c.getAttribute("role") ?? c.tagName.toLowerCase()),
+    ).toEqual([
+      "menuitem",
+      "menuitem",
+      "hr",
+      "menuitem",
+      "hr",
+      "menuitemradio",
+      "menuitemradio",
+    ]);
+    // the arrow keys skip the separators
+    key(menu(), "ArrowDown");
+    key(menu(), "ArrowDown");
+    expect(document.activeElement).toBe(rows[2]);
   });
 });

@@ -84,7 +84,7 @@ const overlap = (
   b.y < a.y + an.height;
 
 describe("F-207 placement", () => {
-  it("F-207 ADR-0008: elkGraph has one node per view node with its size, inputs west and outputs east in port order, and one edge per view edge", async () => {
+  it("F-207 F-713 ADR-0008 ADR-0106: elkGraph has one node per view node with its size, inputs west and outputs east in port order, and one edge per view edge, and elkPositions are whole pixels", async () => {
     const state = await fixtureState();
     const projection = snapshot(state).projections.get("main.nf#");
     if (!projection) throw new Error("no projection");
@@ -138,7 +138,7 @@ describe("F-207 placement", () => {
       elkPositions({
         children: [{ id: "a", x: 1.5, y: 2 }, { id: "b" }],
       }),
-    ).toEqual({ a: { x: 1.5, y: 2 } });
+    ).toEqual({ a: { x: 2, y: 2 } }); // whole pixels: the sidecar stores whole pixels
   });
 
   it("F-207 ADR-0008: take and params are constrained to the first layer, emit and output to the last", () => {

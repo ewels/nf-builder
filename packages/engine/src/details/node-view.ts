@@ -7,7 +7,7 @@ import type {
   Port,
   Projection,
 } from "@nf-builder/lang-core";
-import { nodeTitle, typeText } from "../canvas/view";
+import { nodeAppearance, nodeTitle, typeText } from "../canvas/view";
 import type { NodeView, PortConnection, PortDetail } from "./types";
 
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -108,6 +108,15 @@ export function nodeView(projection: Projection, id: string): NodeView | null {
   return {
     id: node.id,
     kind: node.kind,
+    appearance: nodeAppearance(node),
+    // a call into another file of the project that isn't a registry module (UX-30)
+    origin:
+      call !== null &&
+      call.module === null &&
+      call.path !== null &&
+      call.path !== projection.workflow.path
+        ? "local module"
+        : null,
     name: nodeTitle(node),
     kindLabel: kindLabel(node),
     module: call?.module ?? null,

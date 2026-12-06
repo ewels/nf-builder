@@ -289,8 +289,14 @@ for (const files of [false, true])
       await layoutSettled(page);
       if (files) await showFiles(page);
       await layoutSettled(page);
+      // the first layout is saved a moment later, and the canvas fits the graph again when that lands (the floor, ADR
+      // 0103): a switch to Split before then is fitted to the full graph and then cropped again
+      await expect(page.locator(".save-state")).toHaveText(
+        /^(Saved in this browser|Nothing to save)$/,
+      );
       const before = await fitState(page);
-      expect(before.allInside).toBe(true);
+      // the fit floor (ADR 0103) may crop the first view, so it is the zoom that is checked here
+      expect(before.zoom).toBeGreaterThanOrEqual(0.85);
 
       await radio(page, "Split").click();
       await expect(editor(page)).toBeVisible();
@@ -312,7 +318,7 @@ for (const files of [false, true])
         .toBe(true);
       await expect
         .poll(async () => (await fitState(page)).zoom, { timeout: 5000 })
-        .toBeCloseTo(before.zoom, 1);
+        .toBeGreaterThanOrEqual(split.zoom);
     });
 
 /** A button looks like the shared `btn`: its class, and 24 px high for `btn-sm`. */

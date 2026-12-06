@@ -129,7 +129,7 @@ test("F-318 step 4 UX-12: the palette lists Params & outputs directly after Work
   await page.goto("./");
   await palette(page).getByRole("button", { name: "Processes" }).waitFor();
   const headings = await palette(page)
-    .getByRole("region", { name: /^Nextflow language · / })
+    .getByRole("region", { name: /^Nextflow language \d/ })
     .getByRole("heading", { level: 3 })
     .allInnerTexts();
   expect(headings.map((h) => h.trim()).slice(0, 4)).toEqual([

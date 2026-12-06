@@ -1,6 +1,7 @@
 // A popup menu (F-319, UX-70, QA-11): role=menu, Arrow keys, Home and End, Enter or Space, Escape. Disabled items stay
 // focusable and say why. Focus returns to whatever opened it, and a click outside closes it.
 import {
+  Fragment,
   type JSX,
   useEffect,
   useId,
@@ -9,12 +10,19 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { ActionIcon, type ActionIconName } from "./action-icons";
 import "./ui.css";
 
 export interface MenuAction {
   readonly id: string;
   readonly label: string;
   readonly shortcut?: string;
+  readonly icon?: ActionIconName;
+  /** A separator goes wherever the group changes from one item to the next. */
+  readonly group?: string;
+  readonly danger?: boolean;
+  /** Present: the item is a radio choice (`menuitemradio`) and this is whether it is the current one. */
+  readonly checked?: boolean;
   /** The reason the item can't run now; null or absent when it can. */
   readonly disabled?: string | null;
   /** Running it removes the thing the menu was opened on, so focus goes to `fallbackFocus`, not the opener. */
@@ -36,7 +44,7 @@ interface ContextMenuProps {
 const MARGIN = 8;
 
 const itemsOf = (root: HTMLElement | null): HTMLElement[] => [
-  ...(root?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []),
+  ...(root?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? []),
 ];
 
 export function ContextMenu({
@@ -127,29 +135,38 @@ export function ContextMenu({
       {items.map((item, i) => {
         const reason = item.disabled ?? null;
         const hint = `${base}-${i}`;
+        const separate =
+          i > 0 &&
+          item.group !== undefined &&
+          items[i - 1]?.group !== item.group;
         return (
-          <button
-            key={item.id}
-            type="button"
-            role="menuitem"
-            className="context-menu-item"
-            data-action={item.id}
-            aria-disabled={reason === null ? undefined : true}
-            aria-describedby={reason === null ? undefined : hint}
-            title={reason ?? undefined}
-            tabIndex={-1}
-            onClick={() => choose(item)}
-          >
-            <span>{item.label}</span>
-            {item.shortcut === undefined ? null : (
-              <kbd className="context-menu-shortcut">{item.shortcut}</kbd>
-            )}
-            {reason === null ? null : (
-              <span id={hint} className="visually-hidden">
-                {reason}
-              </span>
-            )}
-          </button>
+          <Fragment key={item.id}>
+            {separate ? <hr className="context-menu-separator" /> : null}
+            {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: the role is menuitemradio exactly when `checked` is set */}
+            <button
+              type="button"
+              role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+              aria-checked={item.checked}
+              className={`context-menu-item${item.danger === true ? " is-danger" : ""}`}
+              data-action={item.id}
+              aria-disabled={reason === null ? undefined : true}
+              aria-describedby={reason === null ? undefined : hint}
+              title={reason ?? undefined}
+              tabIndex={-1}
+              onClick={() => choose(item)}
+            >
+              {item.icon === undefined ? null : <ActionIcon name={item.icon} />}
+              <span className="context-menu-label">{item.label}</span>
+              {item.shortcut === undefined ? null : (
+                <kbd className="context-menu-shortcut">{item.shortcut}</kbd>
+              )}
+              {reason === null ? null : (
+                <span id={hint} className="visually-hidden">
+                  {reason}
+                </span>
+              )}
+            </button>
+          </Fragment>
         );
       })}
     </div>,

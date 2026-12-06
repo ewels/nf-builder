@@ -9,11 +9,10 @@ import {
 import {
   CanvasPlaceholder,
   formatOpening,
-  PersistenceNote,
-  StorageWarning,
   saveLabel,
 } from "../src/project/project-status";
 import { ProjectSwitcher } from "../src/project/project-switcher";
+import { StorageBanner } from "../src/project/storage-banner";
 import { AppHeader } from "../src/shell/app-header";
 import {
   INITIAL_STATUS,
@@ -46,12 +45,12 @@ const switcher = (over: Partial<Parameters<typeof ProjectSwitcher>[0]> = {}) =>
   );
 
 describe("F-202 project UI", () => {
-  it("F-202 IO-01 UX-01: the save state reads Nothing to save without a project, then Saved, Saving… or Save failed", () => {
+  it("F-202 IO-01 UX-01: the save state reads Nothing to save without a project, then Saved in this browser, Saving… or Save failed", () => {
     const ok = { status: "saved", error: null } as const;
     expect(saveLabel(false, { status: "saving", error: null })).toBe(
       "Nothing to save",
     );
-    expect(saveLabel(true, ok)).toBe("Saved");
+    expect(saveLabel(true, ok)).toBe("Saved in this browser");
     expect(saveLabel(true, { status: "saving", error: null })).toBe("Saving…");
     expect(saveLabel(true, { status: "failed", error: "full" })).toBe(
       "Save failed",
@@ -178,29 +177,49 @@ describe("F-202 project UI", () => {
     expect(text(base)).toContain("No project open");
   });
 
-  it("F-202 step 3 IO-03: the header shows the storage warning only at or above 80%", () => {
-    const html = renderToStaticMarkup(
-      <StorageWarning usage={{ usage: 85, quota: 100, fraction: 0.85 }} />,
-    );
-    expect(html).toMatch(/role="alert"[^>]*>Storage 85% full</);
+  it("F-713 step 2 IO-03: the storage banner shows the warning only when there is one, and the persistence note quietly", () => {
+    const banner = (props: Partial<Parameters<typeof StorageBanner>[0]>) =>
+      renderToStaticMarkup(
+        <StorageBanner
+          usage={null}
+          persistenceRefused={false}
+          framed={false}
+          onBackUp={noop}
+          onDismiss={noop}
+          {...props}
+        />,
+      );
+    expect(banner({})).toBe("");
+    const warned = banner({
+      usage: { usage: 85, quota: 100, fraction: 0.85 },
+    });
+    expect(warned).toMatch(/role="alert"[^>]*>Storage 85% full</);
+    expect(warned).toContain("Back up all projects");
+    expect(warned).toContain("Hide storage notice");
     expect(renderToStaticMarkup(<AppShell />)).not.toContain("Storage ");
-  });
-
-  it("F-202 IO-03 ADR-0044: the persistence note is quiet text, not an alert", () => {
-    const html = renderToStaticMarkup(<PersistenceNote />);
-    expect(html).toContain(
+    const refused = banner({ persistenceRefused: true });
+    expect(refused).toContain(
       "This browser may clear these projects when it needs space.",
     );
-    expect(html).not.toContain("role=");
+    expect(refused).toContain('class="storage-note"');
+    expect(refused).not.toContain('role="alert"');
+    expect(refused).not.toContain("separate");
   });
 
-  it("F-202 ADR-0044: in a frame the persistence note adds that projects are separate from nf-builder in its own tab", () => {
-    const html = renderToStaticMarkup(<PersistenceNote framed />);
+  it("F-202 ADR-0044 F-713: in a frame the note adds that projects are separate from nf-builder in its own tab; read-only offers no backup", () => {
+    const html = renderToStaticMarkup(
+      <StorageBanner
+        usage={null}
+        persistenceRefused
+        framed
+        onBackUp={null}
+        onDismiss={noop}
+      />,
+    );
     expect(html).toContain(
       "kept separate from nf-builder opened in its own tab",
     );
-    expect(renderToStaticMarkup(<PersistenceNote />)).not.toContain("separate");
-    expect(renderToStaticMarkup(<PersistenceNote />)).toMatch(/title="/);
+    expect(html).not.toContain("Back up all projects");
   });
 
   it("F-202 QA-10: the header exposes the save error as visually hidden text", () => {
@@ -209,9 +228,9 @@ describe("F-202 project UI", () => {
         languageVersions={["26.10"]}
         projectControls={null}
         saveLabel="Save failed"
+        saved={false}
         saveFailed="disk full"
-        storageWarning={null}
-        storageNote={false}
+        history={null}
         onNewProject={noop}
         onImport={noop}
         onExport={noop}

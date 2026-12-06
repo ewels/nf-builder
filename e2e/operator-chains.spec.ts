@@ -130,11 +130,11 @@ test("F-308 UX-15: an operator dropped on empty canvas says to drop it on an edg
   await open(page, "insert-pane", START);
   const before = await currentFiles(page);
   const history = await historyStatus(page);
-  // empty canvas: the floating breadcrumb covers the top-left corner, so the drop goes to the top-right
+  // empty canvas: the floating panel bar covers the top, so the drop goes to the right edge at mid-height
   const canvas = await page.locator(".workflow-canvas").boundingBox();
   if (canvas === null) throw new Error("no canvas");
   await filterItem(page).dragTo(page.locator(".workflow-canvas"), {
-    targetPosition: { x: canvas.width - 30, y: 30 },
+    targetPosition: { x: canvas.width - 30, y: canvas.height / 2 },
   });
   await expect(addStatus(page)).toHaveText(
     "Drop an operator on an edge to insert it.",
@@ -217,6 +217,10 @@ test("F-308 ADR-0056: read-only has no palette to drop from, and expanding a cha
   await canvasReady(page);
   await expect(panel(page)).toHaveCount(0);
   await expect(toggle(page)).toBeVisible();
+  // the fit keeps the zoom at 0.85 or more (ADR 0106), so on a narrow pane the graph is cropped: zoom out until the
+  // chain's edge is on screen
+  for (let i = 0; i < 3; i++)
+    await page.getByRole("button", { name: "Zoom out" }).click();
   // Delete on a clicked edge changes nothing read-only (F-302), with a chain on screen
   const at = await edgeMidpoint(edgeInto(page, CHAIN, "in"));
   await page.mouse.click(at.x, at.y);

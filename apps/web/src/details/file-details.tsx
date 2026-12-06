@@ -33,7 +33,7 @@ const KIND_WORDS: Record<OutlineItem["kind"], string> = {
 
 const row = (item: OutlineItem): JSX.Element => (
   <>
-    <span className="details-type">{KIND_WORDS[item.kind]}</span>{" "}
+    <span className="details-meta">{KIND_WORDS[item.kind]}</span>{" "}
     <span className="details-port-name">{item.name}</span>{" "}
     <span className="details-note">line {item.line}</span>
   </>

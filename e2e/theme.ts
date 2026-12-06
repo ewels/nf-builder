@@ -1,11 +1,32 @@
 // Helpers for the theme end-to-end tests (F-706, ADR 0098).
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export const THEME_STORAGE_KEY = "nf-builder:theme";
 
-/** The Light, Dark or System radio of the header's theme control. */
-export const themeRadio = (page: Page, name: "Light" | "Dark" | "System") =>
-  page.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name });
+const themeButton = (page: Page) =>
+  page.getByRole("button", { name: "Theme", exact: true });
+
+/** Opens the header's theme menu and chooses Light, Dark or System. */
+export async function chooseTheme(
+  page: Page,
+  name: "Light" | "Dark" | "System",
+): Promise<void> {
+  await themeButton(page).click();
+  await page.getByRole("menuitemradio", { name }).click();
+}
+
+/** Opens the theme menu, checks which choice is current, and closes it again. */
+export async function expectThemeChoice(
+  page: Page,
+  name: "Light" | "Dark" | "System",
+): Promise<void> {
+  await themeButton(page).click();
+  await expect(page.getByRole("menuitemradio", { name })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.keyboard.press("Escape");
+}
 
 /** The `data-theme` attribute on `<html>`, or null for System. */
 export const dataTheme = (page: Page): Promise<string | null> =>

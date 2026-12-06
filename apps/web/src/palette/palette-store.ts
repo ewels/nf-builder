@@ -28,11 +28,11 @@ const CATEGORY_IDS: readonly PaletteCategoryId[] = [
   "types-functions-includes",
   "plugins-config",
 ];
-/** First visit: Processes, Workflows and Operators are open, as in the mockup. */
+/** First visit: Processes, Workflows and Params & outputs are open, as in the design (ADR 0103). */
 export const DEFAULT_OPEN: readonly PaletteCategoryId[] = [
   "processes",
   "workflows",
-  "operators",
+  "params-outputs",
 ];
 
 const inOrder = (ids: ReadonlySet<unknown>) =>

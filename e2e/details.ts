@@ -262,10 +262,11 @@ export function readPorts(page: Page, title: string): Promise<ExpectedPort[]> {
     .evaluate((section) =>
       [...section.querySelectorAll(":scope > ul > li")].map((li) => {
         const text = (selector: string) =>
-          li.querySelector(`:scope > ${selector}`)?.textContent ?? "";
-        const rows = [...li.querySelectorAll(":scope > ul > li")].map(
-          (c) => c.textContent ?? "",
-        );
+          li.querySelector(`:scope > .details-port-line ${selector}`)
+            ?.textContent ?? "";
+        const rows = [
+          ...li.querySelectorAll(":scope > .details-port-line > ul > li"),
+        ].map((c) => c.textContent ?? "");
         const note = li.querySelector(":scope > .details-note")?.textContent;
         return {
           label: text(".details-port-name"),

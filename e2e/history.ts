@@ -125,7 +125,7 @@ const storedNow = async (page: Page): Promise<Record<string, string>> => {
 
 /** Every stored file of the open project once the store holds what the engine holds (the debounced save has landed). */
 export async function storedFiles(page: Page): Promise<Record<string, string>> {
-  await expect(saveState(page)).toHaveText("Saved");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   await expect
     .poll(
       async () => {

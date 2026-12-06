@@ -1,4 +1,12 @@
 .tab-panel {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-body {
   flex: 1;
   min-height: 0;
   display: grid;
@@ -6,7 +14,12 @@
   grid-auto-columns: minmax(0, 1fr);
 }
 
-.tab-panel[data-view-mode="split"] {
+.panel-body > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+.tab-panel[data-view-mode="split"] .panel-body {
   grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
 }
 
@@ -14,45 +27,62 @@
   background: var(--border);
 }
 
-.view-mode-toggle {
+/* The path and the view modes (UX-20, UX-21, ADR 0103): a solid 40 px bar, floating over the canvas in Graph. */
+.panel-bar {
+  flex: none;
+  box-sizing: border-box;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-2);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-bar[data-floating="true"] {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  right: var(--space-2);
+  z-index: var(--z-canvas-ui);
+  height: auto;
+  padding: 0;
+  background: none;
+  border: 0;
+  pointer-events: none;
+}
+
+.panel-bar[data-floating="true"] > * {
+  pointer-events: auto;
+}
+
+.panel-bar .plugin-strip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.panel-bar .view-mode-toggle {
   margin-left: auto;
+}
+
+.panel-bar[data-floating="true"] .view-mode-toggle {
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+
+.panel-bar:not([data-floating="true"]) .plugin-strip,
+.panel-bar:not([data-floating="true"]) .breadcrumb {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
 }
 
 .history-controls {
   display: flex;
-  gap: var(--space-1);
-  margin-left: auto;
-}
-
-.history-controls + .view-mode-toggle {
-  margin-left: var(--space-3);
-}
-
-.history-button {
-  font: inherit;
-  font-size: var(--text-sm);
-  height: var(--control-sm);
-  padding: 0 var(--space-2);
-  color: var(--text-muted);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-1);
-  cursor: pointer;
-}
-
-.history-button:hover:not(:disabled) {
-  color: var(--text);
-  background: var(--surface-sunken);
-}
-
-.history-button:disabled {
-  color: var(--text-disabled);
-  cursor: default;
-}
-
-.history-button:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  gap: 2px;
+  margin-left: var(--space-2);
 }
 
 .read-only-file-note {
@@ -62,7 +92,6 @@
   color: var(--text);
 }
 
-/* The path and the plugins float over the canvas as cards, top left (F-708, UX-21); the overlay lets clicks through. */
 .canvas-with-path {
   position: relative;
   display: flex;
@@ -71,22 +100,8 @@
   min-height: 0;
 }
 
-.canvas-overlay {
-  position: absolute;
-  top: var(--space-2);
-  left: var(--space-2);
-  z-index: var(--z-canvas-ui);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  max-width: calc(100% - var(--space-4));
-  pointer-events: none;
-}
-
 .breadcrumb,
 .plugin-strip {
-  pointer-events: auto;
   max-width: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -108,6 +123,16 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.breadcrumb-file {
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+
+.breadcrumb-sep {
+  white-space: pre;
+  color: var(--text-muted);
 }
 
 .breadcrumb li {

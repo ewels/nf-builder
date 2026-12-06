@@ -40,7 +40,9 @@ describe("@nf-builder/web", () => {
     );
     // Export is disabled with no project (F-404); Import opens the dialog on its Import route (F-319, UX-01)
     expect(header).toMatch(/<button(?![^>]*disabled)[^>]*>Import<\/button>/);
-    expect(header).toMatch(/<button[^>]*disabled[^>]*>Export<\/button>/);
+    expect(header).toMatch(
+      /<button[^>]*disabled[^>]*>(<svg.*?<\/svg>)?Export \.zip<\/button>/,
+    );
     expect(header).toContain('aria-label="Nextflow version"');
     const options = [
       ...header.matchAll(/<div role="option"[^>]*data-value="([^"]+)"/g),
@@ -55,9 +57,9 @@ describe("@nf-builder/web", () => {
       languageVersions: ["26.10"],
       projectControls: null,
       saveLabel: "Saved",
+      saved: true,
       saveFailed: null,
-      storageWarning: null,
-      storageNote: false,
+      history: null,
       onNewProject,
       onImport: () => undefined,
       onExport: () => undefined,
@@ -89,9 +91,9 @@ describe("@nf-builder/web", () => {
       languageVersions: ["26.10"],
       projectControls: null,
       saveLabel: "Saved",
+      saved: true,
       saveFailed: null,
-      storageWarning: null,
-      storageNote: false,
+      history: null,
       onNewProject: () => undefined,
       onImport,
       onExport: () => undefined,
@@ -122,8 +124,8 @@ describe("@nf-builder/web", () => {
     const hrs = [...html.matchAll(/<hr[^>]*>/g)].map((m) => m[0]);
     expect(hrs).toHaveLength(2);
     const expected = [
-      ["left", "256", "column-left"],
-      ["right", "296", "column-right"],
+      ["left", "264", "column-left"],
+      ["right", "320", "column-right"],
     ] as const;
     expected.forEach(([side, now, id], i) => {
       const hr = hrs[i] ?? "";
@@ -244,9 +246,9 @@ describe("F-703 shell", () => {
         languageVersions: ["26.10"],
         projectControls: <span>switcher</span>,
         saveLabel: "Saved",
+        saved: true,
         saveFailed: null,
-        storageWarning: null,
-        storageNote: false,
+        history: null,
         onNewProject: () => undefined,
         onImport: () => undefined,
         onExport: () => undefined,
@@ -274,10 +276,10 @@ describe("F-703 shell", () => {
     expect(html).toContain("H");
   });
 
-  it("F-201 F-703: editable, the shell's markup is unchanged apart from an empty status container after the header", () => {
+  it("F-201 F-703: editable, the shell has only an empty notices container after the header", () => {
     const html = renderToStaticMarkup(<AppShell />);
     expect(html).toContain(
-      '</header><div class="read-only-note" role="status"></div><div class="app-columns"',
+      '</header><div class="app-notices"><div class="read-only-note" role="status"></div></div><div class="app-columns"',
     );
     expect(html).toContain('<div class="app-shell">');
   });
@@ -288,9 +290,9 @@ describe("F-404 header Export", () => {
     languageVersions: ["26.10"],
     projectControls: null,
     saveLabel: "Saved",
+    saved: true,
     saveFailed: null,
-    storageWarning: null,
-    storageNote: false,
+    history: null,
     onNewProject: () => undefined,
     onImport: () => undefined,
   };
@@ -298,11 +300,15 @@ describe("F-404 header Export", () => {
     const off = renderToStaticMarkup(
       <AppHeader {...props} canExport={false} onExport={() => undefined} />,
     );
-    expect(off).toMatch(/<button[^>]*disabled[^>]*>Export<\/button>/);
+    expect(off).toMatch(
+      /<button[^>]*disabled[^>]*>(<svg.*?<\/svg>)?Export \.zip<\/button>/,
+    );
     const on = renderToStaticMarkup(
       <AppHeader {...props} canExport onExport={() => undefined} />,
     );
-    expect(on).toMatch(/<button(?![^>]*disabled)[^>]*>Export<\/button>/);
+    expect(on).toMatch(
+      /<button(?![^>]*disabled)[^>]*>(<svg.*?<\/svg>)?Export \.zip<\/button>/,
+    );
     const ro = renderToStaticMarkup(
       <AppHeader {...props} readOnly canExport onExport={() => undefined} />,
     );

@@ -327,7 +327,8 @@ test("F-703 UX-04 ADR-0004 ADR-0048: narrowing during a code edit sends it first
   await expect(syncStatus(page)).toHaveAttribute("data-sync", "idle");
   const undo = page.getByRole("button", { name: "Undo", exact: true });
   await expect(undo).toBeEnabled();
-  await expect(undo).toHaveAttribute("title", /Edit main\.nf/);
+  await undo.focus();
+  await expect(page.getByRole("tooltip")).toHaveText(/Edit main\.nf/);
 });
 
 test("F-703 UX-04 UX-70: view-mode keys pressed while read-only do not change the mode that returns on widening", async ({
@@ -433,6 +434,17 @@ test(
   "F-703 UX-04: the read-only views at 390 and 1000 px match their approved baselines @visual",
   { tag: VISUAL_TAG },
   async ({ page }, testInfo) => {
+    // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
+    const failures: string[] = [];
+    const baseline = async (
+      ...args: Parameters<typeof expectBaseline>
+    ): Promise<void> => {
+      try {
+        await expectBaseline(...args);
+      } catch (error) {
+        failures.push(String(error));
+      }
+    };
     await openStoredCanvas(page, "Visual project");
     for (const [name, size] of [
       ["read-only-phone.png", PHONE],
@@ -442,9 +454,10 @@ test(
       await expect(readOnlyNote(page)).toHaveText(NOTE_TEXT);
       await canvasReady(page);
       await layoutSettled(page);
-      await expectBaseline(page, testInfo, name, {
+      await baseline(page, testInfo, name, {
         target: page.locator(".app-shell"),
       });
     }
+    expect(failures, failures.join("\n")).toEqual([]);
   },
 );

@@ -17,6 +17,7 @@ import {
   ConnectionMode,
   ControlButton,
   Controls,
+  getNodesBounds,
   MiniMap,
   type OnConnectStart,
   type OnNodesChange,
@@ -27,6 +28,7 @@ import {
   useNodesInitialized,
   useNodesState,
   useReactFlow,
+  useReactFlowStoreApi,
   useViewportStore,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -42,6 +44,8 @@ import {
   useState,
 } from "react";
 import "./canvas.css";
+import { APPEARANCE_GLYPHS } from "../glyphs";
+import { isApplePlatform } from "../history/history-keys";
 import { runElk } from "../layout/elk-client";
 import { autoLayout, placedNodes, placeMissing } from "../layout/layout-flow";
 import {
@@ -60,7 +64,7 @@ import {
   nodeFacts,
 } from "./canvas-actions";
 import { ChainToggleContext, NODE_TYPES } from "./canvas-nodes";
-import type { Placement, TabViewport } from "./canvas-store";
+import { type Placement, type TabViewport, useWorkspace } from "./canvas-store";
 import { ConnectDialog } from "./connect-dialog";
 import {
   ConnectTargetsContext,
@@ -83,7 +87,9 @@ import { selectionMessage } from "./selection-announcement";
 import { useDropDwell } from "./use-drop-dwell";
 import { useRefitOnResize } from "./use-refit-on-resize";
 import {
+  FIT_FLOOR,
   FIT_OPTIONS,
+  flooredViewport,
   MIN_ZOOM,
   registerCanvasCommands,
   registerViewport,
@@ -92,6 +98,9 @@ import {
 
 const NODE_DESCRIPTION =
   "Press Enter or Space to select, Shift+Enter to add to the selection, then the arrow keys to move it.";
+/** The first fit React Flow makes at mount: the plain options with the floor as the least zoom. */
+const MOUNT_FIT_OPTIONS = { ...FIT_OPTIONS, minZoom: FIT_FLOOR };
+
 /** Read-only (F-703): nodes don't move, so the description doesn't offer it. */
 const NODE_DESCRIPTION_READ_ONLY =
   "Press Enter or Space to select, Shift+Enter to add to the selection.";
@@ -145,6 +154,10 @@ function ControlIcon({ d }: { readonly d: string }): JSX.Element {
     </svg>
   );
 }
+/** A minimap rectangle takes its node's kind colours, and the selection colour when the node is selected (ADR 0103). */
+const minimapClass = (node: CanvasFlowNode): string =>
+  `kind-${APPEARANCE_GLYPHS[node.data.view.appearance].kind}${node.selected === true ? " is-selected" : ""}`;
+
 /** The viewport's zoom as a percentage, between the zoom buttons of the toolbar (UX-21). */
 function ZoomLevel(): JSX.Element {
   const percent = useViewportStore((state) =>
@@ -618,6 +631,8 @@ function CanvasInner({
   const {
     fitView,
     getNode,
+    getNodes,
+    setViewport,
     getZoom,
     setCenter,
     screenToFlowPosition,
@@ -638,9 +653,16 @@ function CanvasInner({
     restored.current = false;
   // true while the viewport is the user's own: a resize doesn't refit it, and any fit clears it
   const userSet = useRef(viewport?.user === true);
+  const { viewportStore } = useReactFlowStoreApi();
+  // every fit keeps the zoom at or above the floor (ADR 0103); the refit on resize below does too, except after a view-mode switch
   const fit = () => {
     userSet.current = false;
-    return fitView(FIT_OPTIONS);
+    const floored = flooredViewport(
+      getNodesBounds(getNodes()),
+      viewportStore.getState(),
+    );
+    if (floored === null) return fitView(FIT_OPTIONS);
+    return setViewport(floored);
   };
   const [ready, setReady] = useState(false);
   // React Flow reads this prop on every render and drops its queued fit when it changes, which would leave the
@@ -684,7 +706,8 @@ function CanvasInner({
     });
   }, [ready, focus, getNode, getZoom, setCenter]);
   const host = useRef<HTMLDivElement>(null);
-  useRefitOnResize(host, FIT_OPTIONS, userSet);
+  const mode = useWorkspace((s) => s.tabs.find((t) => t.id === tab)?.mode);
+  useRefitOnResize(host, FIT_OPTIONS, userSet, mode ?? "graph", fit);
   // where the pointer is over the canvas, so a paste key lands the nodes there (F-310)
   const pointer = useRef<{ x: number; y: number } | null>(null);
   // the palette reaches the viewport through this bridge (F-301)
@@ -855,6 +878,7 @@ function CanvasInner({
       ? []
       : actionsFor(menu.target, {
           readOnly,
+          apple: isApplePlatform(navigator.platform),
           selection: chosen,
           clipboardNodes,
           node: (id) => {
@@ -941,7 +965,7 @@ function CanvasInner({
             edgeTypes={EDGE_TYPES}
             forceColorMode={colorMode}
             fitView={fitOnMount}
-            fitViewOptions={FIT_OPTIONS}
+            fitViewOptions={MOUNT_FIT_OPTIONS}
             minZoom={MIN_ZOOM}
             defaultViewport={viewport}
             onMoveStart={(event) => {
@@ -1002,12 +1026,12 @@ function CanvasInner({
             ariaLabelConfig={
               readOnly ? READ_ONLY_ARIA_LABELS : CANVAS_ARIA_LABELS
             }
-            attributionPosition="bottom-center"
+            attributionPosition="bottom-right"
             onEdgeMouseEnter={showTooltip}
             onEdgeMouseMove={showTooltip}
             onEdgeMouseLeave={() => setTooltip(null)}
           >
-            <Background gap={16} />
+            <Background gap={16} size={2} />
             <Controls
               showZoom={false}
               showFitView={false}
@@ -1050,7 +1074,7 @@ function CanvasInner({
                     onClick={() => void runAutoLayout()}
                     aria-label={autoLayoutLabel}
                   >
-                    <ControlIcon d="M2 3h4v3H2zM10 2h4v3h-4zM10 11h4v3h-4zM2 10h4v3H2zM6 4.5h4M6 11.5h4" />
+                    <ControlIcon d="M3 2h3a1 1 0 011 1v2a1 1 0 01-1 1H3a1 1 0 01-1-1V3a1 1 0 011-1zM10 10h3a1 1 0 011 1v2a1 1 0 01-1 1h-3a1 1 0 01-1-1v-2a1 1 0 011-1zM4.5 6v3.5a1 1 0 001 1H9" />
                   </ControlButton>
                 </Tooltip>
               )}
@@ -1060,11 +1084,19 @@ function CanvasInner({
                   aria-pressed={portLabels}
                   aria-label="Port labels"
                 >
-                  <ControlIcon d="M2 4h3M7 4h7M2 8h3M7 8h7M2 12h3M7 12h7" />
+                  <ControlIcon d="M2 8.5V3h5.5L14 9.5 9.5 14z" />
                 </ControlButton>
               </Tooltip>
             </Controls>
-            {readOnly ? null : <MiniMap pannable zoomable />}
+            {readOnly ? null : (
+              <MiniMap
+                pannable
+                zoomable
+                style={{ width: 150, height: 96 }}
+                nodeClassName={minimapClass}
+                maskStrokeWidth={1.5}
+              />
+            )}
           </ReactFlow>
         </ChainToggleContext.Provider>
       </ConnectTargetsContext.Provider>

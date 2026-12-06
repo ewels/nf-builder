@@ -84,10 +84,11 @@ describe("palette tree", () => {
     for (const [, id] of lists) expect(html).toContain(`id="${id}"`);
   });
 
-  it("F-204 UX-13: an item marked preview shows a preview badge and others none", () => {
+  it("F-204 UX-13: an item marked preview shows a Preview badge (a warning badge) and others none", () => {
     const html = render(["processes"]);
     expect(html.match(/badge-preview/g)).toHaveLength(1);
-    expect(html).toMatch(/agent<\/span><span[^>]*badge-preview[^>]*>preview/);
+    expect(html).toMatch(/class="badge badge-warning badge-preview"/);
+    expect(html).toMatch(/agent<\/span><span[^>]*badge-preview[^>]*>Preview/);
   });
 
   it("F-708 UX-12: each category button ends in its item count, hidden from assistive technology", () => {
@@ -112,7 +113,7 @@ describe("palette tree", () => {
   });
 
   it("F-204 LA-02: the section heading shows the view's version", () => {
-    expect(render([])).toContain("Nextflow language · 99.01");
+    expect(render([])).toContain("Nextflow language 99.01");
   });
 
   it("F-204 UX-11: PaletteMessage renders the no-match text with the query in a status region; the load error uses an alert", () => {

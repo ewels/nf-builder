@@ -1,4 +1,4 @@
-// The Copy and Delete buttons of the node details and the selection summary (F-310, ADR 0056).
+// The Copy and Delete buttons of the selection summary (a single node's are in the header's More menu, ADR 0106) (F-310, ADR 0056).
 import type { JSX } from "react";
 
 export function DetailsActions({

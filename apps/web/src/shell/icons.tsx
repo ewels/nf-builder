@@ -79,6 +79,7 @@ const GLYPH_PATHS = {
   settings:
     "M8 5.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5zM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4",
   info: "M8 2a6 6 0 110 12A6 6 0 018 2zM8 7.5v3.5M8 5v.5",
+  workflow: "M3 4h5v3H3zM8 9h5v3H8zM5.5 7v2.5H8",
   error: "M8 2 14.5 13h-13zM8 6.5v3M8 11.2v.1",
 } as const;
 

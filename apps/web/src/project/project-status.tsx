@@ -2,13 +2,12 @@
 import type { LoadProgress } from "@nf-builder/engine";
 import type { JSX } from "react";
 import type { SaveState, WorkspaceStatus } from "../workspace/types";
-import { type StorageUsage, storageWarningText } from "./storage-health";
 
 export function saveLabel(hasProject: boolean, save: SaveState): string {
   if (!hasProject) return "Nothing to save";
   if (save.status === "saving") return "Saving…";
   if (save.status === "failed") return "Save failed";
-  return "Saved";
+  return "Saved in this browser";
 }
 
 export function formatOpening(name: string, p: LoadProgress | null): string {
@@ -27,37 +26,6 @@ export function isFramed(): boolean {
   } catch {
     return true;
   }
-}
-
-export function StorageWarning({
-  usage,
-}: {
-  readonly usage: StorageUsage;
-}): JSX.Element {
-  return (
-    <p className="storage-warning" role="alert">
-      {storageWarningText(usage)}
-    </p>
-  );
-}
-
-const PERSISTENCE_TEXT =
-  "This browser may clear these projects when it needs space.";
-
-/** Shown when the browser refused persistent storage, as in a cross-origin frame (ADR 0044). Never blocks anything. */
-export function PersistenceNote({
-  framed = false,
-}: {
-  readonly framed?: boolean;
-}): JSX.Element {
-  const text = framed
-    ? `${PERSISTENCE_TEXT} Projects here are kept separate from nf-builder opened in its own tab.`
-    : PERSISTENCE_TEXT;
-  return (
-    <p className="storage-note" title={text}>
-      {text}
-    </p>
-  );
 }
 
 export function CanvasPlaceholder({

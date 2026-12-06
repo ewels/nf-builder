@@ -53,7 +53,7 @@ export function IconButton({
         className={classes}
         aria-label={label}
         aria-pressed={pressed}
-        aria-keyshortcuts={shortcut}
+        aria-keyshortcuts={rest["aria-keyshortcuts"] ?? shortcut}
       >
         {icon}
       </button>

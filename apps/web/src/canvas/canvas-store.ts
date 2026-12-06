@@ -572,7 +572,7 @@ const fileName = (path: string): string =>
   path.slice(path.lastIndexOf("/") + 1);
 
 /** The tab label of a file: its name, with the folder too for the many `main.nf` of a project (`legacy_count/main.nf`). */
-const fileLabel = (path: string): string =>
+export const fileLabel = (path: string): string =>
   path.endsWith("/main.nf")
     ? path.split("/").slice(-2).join("/")
     : fileName(path);
