@@ -77,6 +77,7 @@ UX-03, UX-04 and UX-27 are amended. There is no new dependency, no stored-format
 - The status bar and the details now use the severity icon (`SeverityIcon`), so the builder, details, files and view baselines changed in the status bar as well as the F-717 shots.
 - The problems panel's height changed from `clamp(160px, 30%, 280px)` to `clamp(160px, 32%, 260px)`, which moves the canvas edge in every shot with the panel open.
 - The read-only toolbar lost the port-label toggle along with the zoom buttons.
+- A read-only canvas fits the whole graph on open and on Fit view, without the 0.85 zoom floor (this supersedes "every fit" in ADR 0103 and ADR 0106 point 13 for read-only; the editable canvas keeps the floor). A wide graph in a narrow window is small but whole, as in the ReadOnly artboard.
 
 ## Alternatives
 
