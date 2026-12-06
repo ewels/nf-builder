@@ -734,6 +734,10 @@ test(
       page = await fresh();
       await openStoredFixture(page, "visual-popup", CONFIGURE_START);
       await openPopupByDoubleClick(page, GREET_NODE);
+      await expect(popup(page).locator('[data-field="name"]')).toBeVisible();
+      // no focused control may show a tooltip in the shot
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+      await expect(page.getByRole("tooltip")).toHaveCount(0);
       await baseline(page, testInfo, `design-popup-${scheme}.png`, {
         target: popup(page),
       });

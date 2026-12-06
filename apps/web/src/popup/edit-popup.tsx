@@ -53,16 +53,20 @@ function PopupDialog(): JSX.Element | null {
   const opener = state.status === "closed" ? null : state.opener;
   const node = state.status === "closed" ? null : state.node;
   useEffect(() => showModalOnce(dialog.current), []);
-  // the field the opener asked for (a documentation suggestion, F-312), focused once the popup shows
+  // the field the opener asked for (a documentation suggestion, F-312), else the form's first one, focused once the popup shows
   const focus =
     state.status === "editing" || state.status === "applying"
       ? state.focus
       : null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: acts once, when the popup opens
   useEffect(() => {
-    if (focus === null) return;
-    const name = fieldName(focus.section, focus.row, focus.part);
-    focusField(dialog.current, name);
+    const body = dialog.current?.querySelector<HTMLElement>(".dialog-body");
+    if (focus === null) {
+      // no field was asked for: the first control of the form, never the head's × (ADR 0103)
+      body?.querySelector<HTMLElement>("[data-field]:not(:disabled)")?.focus();
+      return;
+    }
+    focusField(dialog.current, fieldName(focus.section, focus.row, focus.part));
   }, []);
   // the focus goes back to what opened the popup, or to its node if that was replaced
   useEffect(

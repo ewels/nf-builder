@@ -143,6 +143,15 @@ test("F-711 steps 3 to 5 UX-41: a typed process with outputs and directives show
     ).toBeVisible();
 });
 
+test("F-711 ADR-0103: the popup opens with the focus on the Name field, not the × close", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await openStoredFixture(page, "popup-open-focus", CONFIGURE_START);
+  await openPopupByDoubleClick(page, GREET_NODE);
+  await expect(popup(page).locator('[data-field="name"]')).toBeFocused();
+});
+
 test("F-711 step 6 UX-44 QA-11: dragging the grip and Alt+ArrowUp reorder rows; Apply writes the order as one undo step and Undo restores it; the move is announced", async ({
   page,
 }, testInfo) => {
