@@ -93,7 +93,7 @@ test("F-205 UX-20 QA-11: opening a named workflow adds a selected tab; the arrow
   await expect(page.locator(".react-flow__node")).toHaveCount(4);
 });
 
-test("F-205 UX-26: zoom in and out change the zoom, fit view brings every node into view, and the minimap shows every node", async ({
+test("F-205 UX-26: zoom in and out change the zoom, fit view brings the graph into view at no less than the fit floor, and the minimap shows every node", async ({
   page,
 }) => {
   await page.goto("./");
@@ -111,13 +111,23 @@ test("F-205 UX-26: zoom in and out change the zoom, fit view brings every node i
   const pane = await page.locator(".react-flow").boundingBox();
   if (pane === null) throw new Error("no canvas");
   const nodes = page.locator(".react-flow__node");
+  // the fit floor (ADR 0103) may crop a wide graph: then the zoom is the floor and the graph starts inside the pane
+  const inside: boolean[] = [];
+  let leftmost = Number.POSITIVE_INFINITY;
   for (let i = 0; i < total; i++) {
     const box = await nodes.nth(i).boundingBox();
     if (box === null) throw new Error("no node box");
-    expect(box.x).toBeGreaterThanOrEqual(pane.x - 1);
-    expect(box.y).toBeGreaterThanOrEqual(pane.y - 1);
-    expect(box.x + box.width).toBeLessThanOrEqual(pane.x + pane.width + 1);
-    expect(box.y + box.height).toBeLessThanOrEqual(pane.y + pane.height + 1);
+    leftmost = Math.min(leftmost, box.x);
+    inside.push(
+      box.x >= pane.x - 1 &&
+        box.y >= pane.y - 1 &&
+        box.x + box.width <= pane.x + pane.width + 1 &&
+        box.y + box.height <= pane.y + pane.height + 1,
+    );
+  }
+  if (!inside.every(Boolean)) {
+    expect(await viewportZoom(page)).toBeGreaterThanOrEqual(0.85 - 0.01);
+    expect(leftmost).toBeGreaterThanOrEqual(pane.x - 1);
   }
   await expect(page.getByRole("img", { name: "Minimap" })).toBeVisible();
   await expect(page.locator(".react-flow__minimap-node")).toHaveCount(total);
@@ -351,6 +361,13 @@ test("F-205 step 3 UX-24: hovering an edge shows its type and source", async ({
   await expect(tooltip).toHaveText(/^Value<.+> · .+/);
   await hover("channel");
   await expect(tooltip).toHaveText(/^Channel<.+> · .+/);
+  // the fit floor (ADR 0103) crops a wide graph: pan the rest into view from an empty corner
+  const pane = await page.locator(".react-flow__pane").boundingBox();
+  if (pane === null) throw new Error("no canvas");
+  await page.mouse.move(pane.x + pane.width - 8, pane.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(pane.x + pane.width - 408, pane.y + 8, { steps: 5 });
+  await page.mouse.up();
   await hover("unknown");
   await expect(tooltip).toHaveText("Unknown type · tail");
   await page.mouse.move(2, 2);

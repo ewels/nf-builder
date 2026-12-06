@@ -17,6 +17,7 @@ import {
   ConnectionMode,
   ControlButton,
   Controls,
+  getNodesBounds,
   MiniMap,
   type OnConnectStart,
   type OnNodesChange,
@@ -27,6 +28,7 @@ import {
   useNodesInitialized,
   useNodesState,
   useReactFlow,
+  useReactFlowStoreApi,
   useViewportStore,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -59,7 +61,11 @@ import {
   type CanvasActionState,
   nodeFacts,
 } from "./canvas-actions";
-import { ChainToggleContext, NODE_TYPES } from "./canvas-nodes";
+import {
+  APPEARANCE_GLYPHS,
+  ChainToggleContext,
+  NODE_TYPES,
+} from "./canvas-nodes";
 import type { Placement, TabViewport } from "./canvas-store";
 import { ConnectDialog } from "./connect-dialog";
 import {
@@ -83,7 +89,9 @@ import { selectionMessage } from "./selection-announcement";
 import { useDropDwell } from "./use-drop-dwell";
 import { useRefitOnResize } from "./use-refit-on-resize";
 import {
+  FIT_FLOOR,
   FIT_OPTIONS,
+  flooredViewport,
   MIN_ZOOM,
   registerCanvasCommands,
   registerViewport,
@@ -145,6 +153,10 @@ function ControlIcon({ d }: { readonly d: string }): JSX.Element {
     </svg>
   );
 }
+/** A minimap rectangle takes its node's kind colours, and the selection colour when the node is selected (ADR 0103). */
+const minimapClass = (node: CanvasFlowNode): string =>
+  `kind-${APPEARANCE_GLYPHS[node.data.view.appearance].kind}${node.selected === true ? " is-selected" : ""}`;
+
 /** The viewport's zoom as a percentage, between the zoom buttons of the toolbar (UX-21). */
 function ZoomLevel(): JSX.Element {
   const percent = useViewportStore((state) =>
@@ -618,6 +630,8 @@ function CanvasInner({
   const {
     fitView,
     getNode,
+    getNodes,
+    setViewport,
     getZoom,
     setCenter,
     screenToFlowPosition,
@@ -638,9 +652,17 @@ function CanvasInner({
     restored.current = false;
   // true while the viewport is the user's own: a resize doesn't refit it, and any fit clears it
   const userSet = useRef(viewport?.user === true);
+  const { viewportStore } = useReactFlowStoreApi();
+  // every fit keeps the zoom at or above the floor (ADR 0103); the refit on resize below stays plain
   const fit = () => {
     userSet.current = false;
-    return fitView(FIT_OPTIONS);
+    const { width, height } = viewportStore.getState();
+    const floored = flooredViewport(getNodesBounds(getNodes()), {
+      width,
+      height,
+    });
+    if (floored === null) return fitView(FIT_OPTIONS);
+    return setViewport(floored);
   };
   const [ready, setReady] = useState(false);
   // React Flow reads this prop on every render and drops its queued fit when it changes, which would leave the
@@ -941,7 +963,7 @@ function CanvasInner({
             edgeTypes={EDGE_TYPES}
             forceColorMode={colorMode}
             fitView={fitOnMount}
-            fitViewOptions={FIT_OPTIONS}
+            fitViewOptions={{ ...FIT_OPTIONS, minZoom: FIT_FLOOR }}
             minZoom={MIN_ZOOM}
             defaultViewport={viewport}
             onMoveStart={(event) => {
@@ -1002,7 +1024,7 @@ function CanvasInner({
             ariaLabelConfig={
               readOnly ? READ_ONLY_ARIA_LABELS : CANVAS_ARIA_LABELS
             }
-            attributionPosition="bottom-center"
+            attributionPosition="bottom-right"
             onEdgeMouseEnter={showTooltip}
             onEdgeMouseMove={showTooltip}
             onEdgeMouseLeave={() => setTooltip(null)}
@@ -1064,7 +1086,15 @@ function CanvasInner({
                 </ControlButton>
               </Tooltip>
             </Controls>
-            {readOnly ? null : <MiniMap pannable zoomable />}
+            {readOnly ? null : (
+              <MiniMap
+                pannable
+                zoomable
+                style={{ width: 150, height: 96 }}
+                nodeClassName={minimapClass}
+                maskStrokeWidth={1.5}
+              />
+            )}
           </ReactFlow>
         </ChainToggleContext.Provider>
       </ConnectTargetsContext.Provider>

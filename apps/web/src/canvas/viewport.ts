@@ -1,7 +1,7 @@
 // The bridge from the palette to the canvas's viewport (F-301, UX-15): the palette lives outside the React Flow provider,
 // so the mounted canvas registers what it can answer, like `registerFlush` in the canvas store.
 import type { Point, Projection } from "@nf-builder/engine";
-import type { FitViewOptions } from "@xyflow/react";
+import type { FitViewOptions, Rect, Viewport } from "@xyflow/react";
 
 export interface CanvasViewport {
   /** The workflow tab whose canvas this is. */
@@ -56,6 +56,39 @@ export const FIT_OPTIONS: FitViewOptions = {
     x: "10%",
   },
 };
+
+/** The lowest zoom a fit uses (ADR 0103): a larger graph is cropped, and the user pans to the rest. */
+export const FIT_FLOOR = 0.85;
+/** The gap at the left edge of a graph that is wider than the pane after the floor. */
+export const FIT_LEFT_PX = 24;
+
+/**
+ * The viewport of a fit that honours the floor (ADR 0103): null when the plain fit zoom, min(1, width fit, height
+ * fit), is at least `FIT_FLOOR` (React Flow's own fit is then right); else zoom `FIT_FLOOR`, with a graph that is
+ * too wide anchored at the left gutter and one that is too tall anchored under the overlay, otherwise centred.
+ */
+export function flooredViewport(
+  bounds: Rect,
+  pane: { width: number; height: number },
+): Viewport | null {
+  const bandTop = OVERLAY_TOP_PX;
+  const bandHeight = pane.height - OVERLAY_TOP_PX - TOOLBAR_BOTTOM_PX;
+  const fitWidth = (pane.width * 0.8) / Math.max(bounds.width, 1);
+  const fitHeight = bandHeight / Math.max(bounds.height, 1);
+  if (Math.min(1, fitWidth, fitHeight) >= FIT_FLOOR) return null;
+  const zoom = FIT_FLOOR;
+  const width = bounds.width * zoom;
+  const height = bounds.height * zoom;
+  const x =
+    width > pane.width - 2 * FIT_LEFT_PX
+      ? FIT_LEFT_PX - bounds.x * zoom
+      : (pane.width - width) / 2 - bounds.x * zoom;
+  const y =
+    height > bandHeight
+      ? bandTop - bounds.y * zoom
+      : bandTop + (bandHeight - height) / 2 - bounds.y * zoom;
+  return { x, y, zoom };
+}
 
 /** What the page keys ask of a mounted canvas (F-701, UX-70): the Fit view and Auto-layout buttons, by key. */
 interface CanvasCommands {

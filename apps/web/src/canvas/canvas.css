@@ -384,6 +384,8 @@
 }
 
 .react-flow__minimap {
+  /* room under the minimap for the attribution (ADR 0103) */
+  margin-bottom: 36px;
   border: 1px solid var(--border);
   border-radius: var(--radius-2);
   box-shadow: var(--shadow-2);
@@ -455,7 +457,7 @@
     var(--surface-sunken) 70%,
     transparent
   );
-  --xy-minimap-mask-stroke-color: var(--border-strong);
+  --xy-minimap-mask-stroke-color: var(--accent);
   --xy-minimap-node-background-color: var(--surface-sunken);
   --xy-minimap-node-stroke-color: var(--border);
   --xy-controls-button-background-color: var(--surface);
@@ -482,7 +484,17 @@
   color: var(--text-muted);
 }
 
-/* the attribution sits above the toolbar row, so on a narrow pane the two never overlap (F-709, UX-26) */
+/* the attribution sits at the bottom right, under the minimap, clear of the controls on the left (F-709, UX-26, ADR 0103) */
 .workflow-canvas .react-flow__attribution {
-  margin-bottom: 56px;
+  font-size: 10px;
+}
+
+.workflow-canvas .react-flow__minimap-node {
+  fill: var(--kind-bg);
+  stroke: var(--kind-edge);
+  stroke-width: 1;
+}
+.workflow-canvas .react-flow__minimap-node.is-selected {
+  fill: var(--selection);
+  stroke: var(--selection);
 }
