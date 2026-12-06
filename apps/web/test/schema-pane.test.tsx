@@ -112,6 +112,11 @@ function show(
     root.render(
       <SchemaEditorView
         view={view}
+        path={
+          view.mode === "rows"
+            ? "assets/schema_input.json"
+            : "nextflow_schema.json"
+        }
         selected={null}
         expanded={[]}
         edit={{ apply, addOffer }}
@@ -148,6 +153,22 @@ const click = (el: Element) =>
     (el as HTMLElement).click();
   });
 const choose = (el: HTMLElement, value: string) => pickOption(el, value);
+/** Opens a More menu by its button's name and returns the menu items by label. */
+const openMenu = (label: string) => {
+  click(q(`[aria-label="${label}"]`));
+  const menu = document.querySelector('[role="menu"]') as HTMLElement;
+  const items = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+  return {
+    labels: items.map((i) => i.querySelector("span")?.textContent),
+    item: (name: string) =>
+      items.find(
+        (i) => i.querySelector("span")?.textContent === name,
+      ) as HTMLElement,
+  };
+};
+/** Chooses a More menu item: open the menu of `button`, click `name`. */
+const pick = (button: string, name: string) =>
+  click(openMenu(button).item(name));
 const lastForm = (apply: ReturnType<typeof vi.fn>): SchemaForm =>
   apply.mock.calls.at(-1)?.[0] as SchemaForm;
 
@@ -219,7 +240,7 @@ describe("F-602 schema form", () => {
     expect(lastForm(apply).ungrouped).toEqual(form.ungrouped);
   });
 
-  it("FI-10: bad text isn't committed and says why; Remove drops the row", () => {
+  it("FI-10 UX-70: bad text isn't committed and says why; Remove in the More menu drops the row", () => {
     const { apply } = show(viewOf(), { expanded: ["count"] });
     const editor = q('[aria-label="Edit count"]');
     const dflt = field("Default", editor);
@@ -234,11 +255,7 @@ describe("F-602 schema form", () => {
     blur(name);
     expect(apply).not.toHaveBeenCalled();
     expect(editor.textContent).toContain("greeting is already in the schema");
-    click(
-      [...editor.querySelectorAll("button")].find(
-        (b) => b.textContent === "Remove count",
-      ) as HTMLElement,
-    );
+    pick("More for count", "Remove");
     expect(lastForm(apply).groups[0]?.params.map((p) => p.name)).toEqual([
       "input",
       "greeting",
@@ -265,10 +282,12 @@ describe("F-602 schema form", () => {
 
   it("FI-10: groups are added, renamed, described and removed only when empty", () => {
     const { apply } = show(viewOf());
+    click(q("[data-add-group]"));
     const title = q<HTMLInputElement>('[aria-label="New group title"]');
+    expect(document.activeElement).toBe(title);
     type(title, "Reference data");
     act(() =>
-      q("form.schema-toolbar").dispatchEvent(
+      q("form.schema-add-group").dispatchEvent(
         new Event("submit", { bubbles: true, cancelable: true }),
       ),
     );
@@ -278,24 +297,40 @@ describe("F-602 schema form", () => {
       title: "Reference data",
     });
     const opts = q('[data-group="opts"]');
-    const rename = field("Group title", opts);
+    click(q('[aria-label="Edit group Options"]'));
+    const rename = q<HTMLInputElement>('[aria-label="Group title"]');
     type(rename, "More options");
     blur(rename);
     expect(lastForm(apply).groups[1]).toMatchObject({
       key: "opts",
       title: "More options",
     });
-    const removes = [...host.querySelectorAll("button")].filter(
-      (b) => b.textContent === "Remove group",
+    const describe = q<HTMLInputElement>('[aria-label="Group description"]');
+    type(describe, "Fine tuning");
+    blur(describe);
+    expect(lastForm(apply).groups[1]?.description).toBe("Fine tuning");
+    expect(opts).toBeTruthy();
+    const full = openMenu("More for group Input and output");
+    expect(full.item("Remove group").getAttribute("aria-disabled")).toBe(
+      "true",
     );
-    expect(removes.map((b) => b.disabled)).toEqual([true, false]);
-    click(removes[1] as HTMLElement);
+    expect(full.item("Remove group").textContent).toContain(
+      "Move or remove its parameters first.",
+    );
+    click(full.item("Remove group"));
+    expect(apply).toHaveBeenCalledTimes(3);
+  });
+
+  it("F-715 step 1 FI-10: an empty group is removed from its More menu", () => {
+    const { apply } = show(viewOf());
+    pick("More for group Options", "Remove group");
     expect(lastForm(apply).groups.map((g) => g.key)).toEqual(["io"]);
   });
 
   it("FI-10: Add parameter puts a new row at the end of the group, and refuses a name in use", () => {
     const { apply, onSelect } = show(viewOf());
     const group = q('[data-group="opts"]');
+    click(group.querySelector(".btn-add") as HTMLElement);
     const input = group.querySelector(
       '[aria-label="New parameter name"]',
     ) as HTMLInputElement;
@@ -378,38 +413,39 @@ describe("F-602 schema form", () => {
     expect(host.querySelector(".schema-group")).toBeNull();
   });
 
-  it("FI-10: without edit handlers every field is read-only and no Move button shows", () => {
+  it("FI-10: without edit handlers every field is read-only and no More button shows", () => {
     show(viewOf(), { edit: undefined, expanded: ["greeting"] });
-    expect(host.querySelector(".schema-moves")).toBeNull();
+    expect(host.querySelector('[aria-haspopup="menu"]')).toBeNull();
     expect(field("Description").disabled).toBe(true);
   });
 
-  it("FI-10 UX-70: Move up, Move down and Move to group work from the keyboard buttons", () => {
+  it("FI-10 UX-70: Move up, Move down and Move to group work from the More menu", () => {
     const { apply, onSelect, onToggle } = show(viewOf());
     const names = (i: number) =>
       lastForm(apply).groups[i]?.params.map((p) => p.name);
-    const up = (n: string) =>
-      q<HTMLButtonElement>(`[aria-label="Move ${n} up"]`);
-    const down = (n: string) =>
-      q<HTMLButtonElement>(`[aria-label="Move ${n} down"]`);
-    expect(up("input").disabled).toBe(true);
-    expect(down("count").disabled).toBe(true);
-    click(down("input"));
+    const first = openMenu("More for input");
+    expect(first.item("Move up").getAttribute("aria-disabled")).toBe("true");
+    click(first.item("Move down"));
     expect(names(0)).toEqual(["greeting", "input", "count"]);
-    click(up("count"));
+    expect(
+      openMenu("More for count")
+        .item("Move down")
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+    pick("More for count", "Move up");
     expect(names(0)).toEqual(["input", "count", "greeting"]);
-    choose(q<HTMLElement>('[aria-label="Move greeting to group"]'), "opts");
+    pick("More for greeting", "Move to Options");
     expect(names(0)).toEqual(["input", "count"]);
     expect(names(1)).toEqual(["greeting"]);
-    choose(q<HTMLElement>('[aria-label="Move input to group"]'), "");
+    pick("More for input", "Move to Ungrouped parameters");
     expect(lastForm(apply).ungrouped.map((p) => p.name)).toEqual([
       "loose",
       "input",
     ]);
     // groups move too
-    click(q('[aria-label="Move group Input and output down"]'));
+    pick("More for group Input and output", "Move down");
     expect(lastForm(apply).groups.map((g) => g.key)).toEqual(["opts", "io"]);
-    // the name button opens the row: select when closed, toggle when open
+    // the chevron opens the row: select when closed, toggle when open
     click(q('[data-param="loose"] .schema-row-toggle'));
     expect(onSelect).toHaveBeenCalledWith("loose");
     expect(onToggle).not.toHaveBeenCalled();
@@ -426,6 +462,219 @@ describe("F-602 schema form", () => {
       field("Description", q('[aria-label="Edit greeting"]')),
     );
     expect(onFocused).toHaveBeenCalled();
+  });
+});
+
+describe("F-715 schema builder rows and groups", () => {
+  it("F-715 step 1 FI-10 ADR-0103: group heads show title and description as text with grip, Edit group and More; Edit opens Title and Description fields", () => {
+    show(viewOf());
+    const head = q('[data-group="io"] .schema-group-head');
+    expect(head.querySelector("input")).toBeNull();
+    expect(head.querySelector("h3")?.textContent).toBe("Input and output");
+    expect(head.querySelector(".hint")?.textContent).toBe("Where things go");
+    expect(head.querySelector("[data-group-handle] svg")).not.toBeNull();
+    expect(
+      head.querySelector('[aria-label="Edit group Input and output"]'),
+    ).not.toBeNull();
+    expect(
+      head.querySelector('[aria-label="More for group Input and output"]'),
+    ).not.toBeNull();
+    expect(q('[data-group="io"] .schema-group-edit')).toBeNull();
+    click(q('[aria-label="Edit group Input and output"]'));
+    const panel = q('[data-group="io"] .schema-group-edit');
+    expect(
+      [...panel.querySelectorAll("label")].map((l) => l.textContent),
+    ).toEqual(["Title", "Description"]);
+    expect(
+      q('[aria-label="Edit group Input and output"]').getAttribute(
+        "aria-expanded",
+      ),
+    ).toBe("true");
+  });
+
+  it("F-715 step 1 FI-10: a parameter row has grip, chevron, mono name with * and a visually hidden (required), type badge, description, default and More, in that order", () => {
+    show(viewOf());
+    const head = q('[data-param="input"] .schema-row-head');
+    expect(
+      [...head.children].map((c) =>
+        c.matches("[data-handle]")
+          ? "grip"
+          : c.querySelector(".schema-row-toggle") !== null
+            ? "chevron"
+            : c.matches(".schema-row-name")
+              ? "name"
+              : c.matches(".schema-row-kind")
+                ? "type"
+                : c.matches(".schema-row-desc")
+                  ? "description"
+                  : c.matches(".schema-row-default")
+                    ? "default"
+                    : c.querySelector('[aria-haspopup="menu"]') !== null
+                      ? "more"
+                      : "?",
+      ),
+    ).toEqual([
+      "grip",
+      "chevron",
+      "name",
+      "type",
+      "description",
+      "default",
+      "more",
+    ]);
+    const name = head.querySelector(".schema-row-name") as HTMLElement;
+    expect(name.classList.contains("mono")).toBe(true);
+    expect(name.querySelector(".req")?.textContent).toBe("*");
+    expect(name.querySelector(".req")?.getAttribute("aria-hidden")).toBe(
+      "true",
+    );
+    expect(name.querySelector(".visually-hidden")?.textContent).toBe(
+      " (required)",
+    );
+    expect(head.querySelector(".badge")?.textContent).toBe("string");
+    expect(head.querySelector(".schema-row-desc")?.textContent).toBe("In");
+    expect(q('[data-param="greeting"] .schema-row-default').textContent).toBe(
+      "Hello",
+    );
+    expect(q('[data-param="greeting"] .schema-row-name .req')).toBeNull();
+    expect(
+      head
+        .querySelector('[aria-label="Details of input"]')
+        ?.getAttribute("aria-expanded"),
+    ).toBe("false");
+  });
+
+  it("F-715 step 1 FI-10 UX-70 ADR-0103: the param More menu moves up, down and to each other group, and removes; ends and a non-empty group's Remove are disabled with a reason", () => {
+    show(viewOf());
+    const menu = openMenu("More for greeting");
+    expect(menu.labels).toEqual([
+      "Move up",
+      "Move down",
+      "Move to Options",
+      "Move to Ungrouped parameters",
+      "Remove",
+    ]);
+    expect(menu.item("Move up").getAttribute("aria-disabled")).toBeNull();
+    act(() => {
+      document.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    const top = openMenu("More for input");
+    expect(top.item("Move up").getAttribute("aria-disabled")).toBe("true");
+    expect(top.item("Move up").textContent).toContain("Already first");
+    act(() => {
+      document.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    const groupMenu = openMenu("More for group Input and output");
+    expect(groupMenu.labels).toEqual(["Move up", "Move down", "Remove group"]);
+    expect(groupMenu.item("Remove group").textContent).toContain(
+      "Move or remove its parameters first.",
+    );
+  });
+
+  it("F-715 step 1 FI-10: Add parameter and Add group open an inline name field; Enter adds, Escape closes and returns focus, a taken name says why", () => {
+    const { apply } = show(viewOf());
+    const group = q('[data-group="opts"]');
+    const add = group.querySelector(".btn-add") as HTMLButtonElement;
+    expect(add.textContent).toBe("Add parameter");
+    expect(add.querySelector("svg")).not.toBeNull();
+    click(add);
+    const input = group.querySelector(
+      '[aria-label="New parameter name"]',
+    ) as HTMLInputElement;
+    expect(document.activeElement).toBe(input);
+    act(() => {
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    expect(group.querySelector('[aria-label="New parameter name"]')).toBeNull();
+    expect(document.activeElement).toBe(group.querySelector(".btn-add"));
+    click(group.querySelector(".btn-add") as HTMLElement);
+    const again = group.querySelector(
+      '[aria-label="New parameter name"]',
+    ) as HTMLInputElement;
+    type(again, "greeting");
+    act(() =>
+      group
+        .querySelector("form")
+        ?.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        ),
+    );
+    expect(group.querySelector('[role="alert"]')?.textContent).toContain(
+      "already in the schema",
+    );
+    expect(apply).not.toHaveBeenCalled();
+    // Add group: Escape returns focus to the button
+    click(q("[data-add-group]"));
+    const title = q<HTMLInputElement>('[aria-label="New group title"]');
+    act(() => {
+      title.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    expect(document.activeElement).toBe(q("[data-add-group]"));
+  });
+
+  it("F-715 step 1 FI-13: the Parameters / Samplesheet rows control opens the other file and disables a missing target", () => {
+    const onOpenSheet = vi.fn();
+    show(viewOf({ samplesheets: { input: "assets/schema_input.json" } }), {
+      onOpenSheet,
+    });
+    const radios = [
+      ...host.querySelectorAll('[role="radio"]'),
+    ] as HTMLButtonElement[];
+    expect(
+      radios.map((r) => [r.textContent, r.getAttribute("aria-checked")]),
+    ).toEqual([
+      ["Parameters", "true"],
+      ["Samplesheet rows", "false"],
+    ]);
+    const group = q('[role="radiogroup"][aria-label="Schema"]');
+    expect(
+      document.getElementById(group.getAttribute("aria-describedby") ?? "")
+        ?.textContent,
+    ).toBe("Opens the other schema file");
+    click(radios[1] as HTMLElement);
+    expect(onOpenSheet).toHaveBeenCalledWith("assets/schema_input.json");
+    show(viewOf(), { onOpenSheet });
+    const none = [
+      ...host.querySelectorAll('[role="radio"]'),
+    ] as HTMLButtonElement[];
+    expect(none.map((r) => r.disabled)).toEqual([false, true]);
+  });
+
+  it("F-715 step 2 FI-10: the expanded row is form rows Name, Type, Format, Default, Description, Help text, Allowed values, Pattern with its hint, Schema with Edit samplesheet, and Flags with Required and Hidden in one row", () => {
+    show(viewOf({ samplesheets: { input: "assets/schema_input.json" } }), {
+      expanded: ["input"],
+    });
+    const editor = q('[aria-label="Edit input"]');
+    const rows = [...editor.querySelectorAll(".form-row")];
+    expect(
+      rows.map((r) => r.querySelector("label, .label")?.textContent),
+    ).toEqual([
+      "Name",
+      "Type",
+      "Format",
+      "Default",
+      "Description",
+      "Help text",
+      "Allowed values",
+      "Pattern",
+      "Schema",
+      "Flags",
+    ]);
+    expect(rows[7]?.querySelector(".help")?.textContent).toBe(
+      "A JSON Schema 2020-12 regular expression.",
+    );
+    expect(rows[8]?.querySelector("button")?.textContent).toBe(
+      "Edit samplesheet",
+    );
+    const flags = rows[9] as HTMLElement;
+    expect(
+      [...flags.querySelectorAll("label")].map((l) => l.textContent),
+    ).toEqual(["Required", "Hidden"]);
+    expect(editor.querySelector(".schema-remove")).toBeNull();
   });
 });
 
@@ -476,7 +725,6 @@ describe("F-603 samplesheet schema rows mode", () => {
       "Matches record Sample (main.nf) through params.input",
     );
     expect(q('[data-param="id"]').textContent).toContain("required");
-    expect(host.querySelector('[aria-label="Move id to group"]')).toBeNull();
     expect(host.querySelector('[aria-label="New group title"]')).toBeNull();
     show(rowsView({ link: null }));
     expect(q(".schema-link").textContent).toBe(
@@ -507,6 +755,7 @@ describe("F-603 samplesheet schema rows mode", () => {
 
   it("FI-13: Add column appends a column with no file check, and refuses a name that is already there", () => {
     const { apply, onSelect } = show(rowsView());
+    click(q(".btn-add"));
     const input = q<HTMLInputElement>('[aria-label="New column name"]');
     type(input, "id");
     click(q('form.schema-add button[type="submit"]'));
@@ -565,13 +814,13 @@ describe("F-603 samplesheet schema rows mode", () => {
     expect(host.querySelector('[data-param="id"] .schema-badge')).toBeNull();
   });
 
-  it("FI-13: the Move buttons reorder the columns", () => {
+  it("FI-13: the More menu reorders the columns, and has no group moves", () => {
     const { apply } = show(rowsView());
-    click(q('[aria-label="Move id down"]'));
+    const menu = openMenu("More for id");
+    expect(menu.labels).toEqual(["Move up", "Move down", "Remove"]);
+    expect(menu.item("Move up").getAttribute("aria-disabled")).toBe("true");
+    click(menu.item("Move down"));
     expect(lastColumns(apply).map((c) => c.name)).toEqual(["fastq_1", "id"]);
-    expect(q<HTMLButtonElement>('[aria-label="Move id up"]').disabled).toBe(
-      true,
-    );
   });
 
   it("FI-13: a samplesheet schema that isn't an array shows a banner and no rows", () => {
@@ -582,21 +831,27 @@ describe("F-603 samplesheet schema rows mode", () => {
     expect(host.querySelector("[data-param]")).toBeNull();
   });
 
-  it("FI-13: in params mode a param that names a samplesheet schema shows it with Open", () => {
+  it("FI-13: in params mode a param that names a samplesheet schema shows it read-only with Edit samplesheet", () => {
     const onOpenSheet = vi.fn();
     show(viewOf({ samplesheets: { input: "assets/schema_input.json" } }), {
       onOpenSheet,
+      expanded: ["input"],
     });
-    expect(q('[data-param="input"] .schema-sheet').textContent).toContain(
-      "Samplesheet schema: assets/schema_input.json",
+    const editor = q('[aria-label="Edit input"]');
+    const schema = field("Schema", editor);
+    expect(schema.value).toBe("assets/schema_input.json");
+    expect(schema.readOnly).toBe(true);
+    click(
+      [...editor.querySelectorAll("button")].find(
+        (b) => b.textContent === "Edit samplesheet",
+      ) as HTMLElement,
     );
-    click(q('[aria-label="Open assets/schema_input.json"]'));
     expect(onOpenSheet).toHaveBeenCalledWith("assets/schema_input.json");
   });
 
   it("FI-13: with no handlers the rows are read-only", () => {
     show(rowsView(), { edit: undefined, expanded: ["id"] });
-    expect(host.querySelector('[aria-label="Move id down"]')).toBeNull();
+    expect(host.querySelector('[aria-haspopup="menu"]')).toBeNull();
     expect(
       (q('[aria-label="Edit id"] input') as HTMLInputElement).disabled,
     ).toBe(true);

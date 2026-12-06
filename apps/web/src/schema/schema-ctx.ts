@@ -8,6 +8,8 @@ export interface SchemaCtx {
   readonly form: SchemaForm;
   /** Params mode: param to the samplesheet schema it names. */
   readonly samplesheets: Readonly<Record<string, string>>;
+  /** Rows mode: column to its nf-schema `meta` names, read-only (F-715). */
+  readonly meta: Readonly<Record<string, readonly string[]>>;
   readonly onOpenSheet: (path: string) => void;
   /** False while the file has errors or the form has no handlers: every field is read-only. */
   readonly editable: boolean;

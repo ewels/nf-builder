@@ -17,7 +17,7 @@ import {
   parseDefault,
   parseEnum,
 } from "./schema-fields";
-import { allRows, removeRow, updateRow } from "./schema-ops";
+import { allRows, updateRow } from "./schema-ops";
 
 const TYPES: readonly SchemaType[] = [
   "string",
@@ -309,16 +309,6 @@ export function SchemaParamEditor({
               Hidden
             </label>
           )}
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm schema-remove"
-            disabled={!ctx.editable}
-            onClick={() =>
-              ctx.onApply(removeRow(ctx.form, row.name), `Removed ${row.name}`)
-            }
-          >
-            Remove {row.name}
-          </button>
         </div>
       </div>
     </div>

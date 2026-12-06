@@ -1,8 +1,14 @@
 // The schema builder's form (F-602, FI-10 to FI-12): the params the schema lacks, then the groups with their params, and
 // the status line. The view is the engine's; every change goes out as the next whole form (AR-31).
-import type { SchemaForm, SchemaView } from "@nf-builder/engine";
-import { type JSX, useState } from "react";
+import {
+  type SchemaForm,
+  type SchemaView,
+  schemaSwitch,
+} from "@nf-builder/engine";
+import { type JSX, useEffect, useId, useRef, useState } from "react";
 import { canvasStore } from "../canvas/canvas-store";
+import { GlyphIcon } from "../shell/icons";
+import { Segmented } from "../ui/segmented";
 import type { SchemaCtx } from "./schema-ctx";
 import {
   AddParam,
@@ -36,11 +42,42 @@ export interface SchemaEdit {
   readonly addOffer: (name: string, home: RowHome) => unknown;
 }
 
+/** Add group: a button that opens an inline title field (Enter adds, Escape closes and returns focus). */
 function AddGroup({ ctx }: { readonly ctx: SchemaCtx }): JSX.Element {
+  const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
+  const button = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const closed = useRef(false);
+  useEffect(() => {
+    if (open) input.current?.focus();
+    else if (closed.current) {
+      closed.current = false;
+      button.current?.focus();
+    }
+  }, [open]);
+  const close = (): void => {
+    closed.current = true;
+    setOpen(false);
+    setTitle("");
+  };
+  if (!open)
+    return (
+      <button
+        ref={button}
+        type="button"
+        className="btn btn-secondary"
+        data-add-group
+        disabled={!ctx.editable}
+        onClick={() => setOpen(true)}
+      >
+        <GlyphIcon name="plus" />
+        Add group
+      </button>
+    );
   return (
     <form
-      className="schema-toolbar"
+      className="schema-add-group"
       onSubmit={(e) => {
         e.preventDefault();
         if (title.trim() === "") return;
@@ -48,23 +85,28 @@ function AddGroup({ ctx }: { readonly ctx: SchemaCtx }): JSX.Element {
           addGroup(ctx.form, title),
           `Added the group ${title.trim()}`,
         );
-        setTitle("");
+        close();
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        close();
       }}
     >
       <input
+        ref={input}
         type="text"
         aria-label="New group title"
         placeholder="New group title"
         value={title}
-        disabled={!ctx.editable}
         onChange={(e) => setTitle(e.target.value)}
       />
-      <button
-        className="btn btn-secondary"
-        type="submit"
-        disabled={!ctx.editable}
-      >
-        Add group
+      <button className="btn btn-secondary" type="submit">
+        Add
+      </button>
+      <button className="btn btn-ghost" type="button" onClick={close}>
+        Cancel
       </button>
     </form>
   );
@@ -83,8 +125,55 @@ function ColumnsCard({ ctx }: { readonly ctx: SchemaCtx }): JSX.Element {
   );
 }
 
+/** The Schema row (FI-13): Parameters / Samplesheet rows moves between the two schema files; Add group sits at the right. */
+function Toolbar({
+  view,
+  path,
+  ctx,
+  onOpen,
+}: {
+  readonly view: SchemaView;
+  readonly path: string;
+  readonly ctx: SchemaCtx;
+  readonly onOpen: (path: string) => void;
+}): JSX.Element {
+  const target = schemaSwitch(view, path);
+  const hintId = useId();
+  return (
+    <div className="schema-toolbar">
+      <Segmented
+        aria-label="Schema"
+        aria-describedby={hintId}
+        value={view.mode}
+        options={[
+          {
+            value: "params",
+            label: "Parameters",
+            disabled: target.params === null,
+          },
+          {
+            value: "rows",
+            label: "Samplesheet rows",
+            disabled: target.rows === null,
+          },
+        ]}
+        onChange={(mode) => {
+          const to = mode === "params" ? target.params : target.rows;
+          if (mode !== view.mode && to !== null) onOpen(to);
+        }}
+      />
+      <span id={hintId} className="visually-hidden">
+        Opens the other schema file
+      </span>
+      <span className="schema-toolbar-gap" />
+      {view.mode === "params" ? <AddGroup ctx={ctx} /> : null}
+    </div>
+  );
+}
+
 export function SchemaEditorView({
   view,
+  path,
   selected,
   expanded,
   focus = null,
@@ -96,6 +185,8 @@ export function SchemaEditorView({
   onOpenSheet = () => {},
 }: {
   readonly view: SchemaView;
+  /** The schema file the view is of. */
+  readonly path: string;
   readonly selected: string | null;
   readonly expanded: readonly string[];
   readonly focus?: SchemaCtx["focus"];
@@ -138,6 +229,7 @@ export function SchemaEditorView({
   const ctx: SchemaCtx = {
     mode: view.mode,
     samplesheets: view.samplesheets,
+    meta: view.meta,
     onOpenSheet,
     form,
     editable,
@@ -159,6 +251,7 @@ export function SchemaEditorView({
   };
   return (
     <div className="schema-editor" data-editable={editable}>
+      <Toolbar view={view} path={path} ctx={ctx} onOpen={onOpenSheet} />
       <p className="schema-notice" role="status">
         {notice}
       </p>
@@ -185,7 +278,6 @@ export function SchemaEditorView({
       {rowsMode || form.ungrouped.length === 0 ? null : (
         <UngroupedCard rows={form.ungrouped} ctx={ctx} />
       )}
-      {rowsMode ? null : <AddGroup ctx={ctx} />}
     </div>
   );
 }
@@ -208,6 +300,7 @@ export default function SchemaEditor({
   return (
     <SchemaEditorView
       view={tab.view}
+      path={path}
       selected={tab.selected}
       expanded={tab.expanded}
       focus={tab.focus}

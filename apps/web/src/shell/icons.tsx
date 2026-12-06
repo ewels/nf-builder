@@ -140,3 +140,23 @@ export function MoreIcon(): JSX.Element {
     </svg>
   );
 }
+
+/** The pencil of an Edit button (F-715); F-713's action icons hold the same shape. */
+export function PencilIcon(): JSX.Element {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M10.5 2.5l3 3L6 13H3v-3z" />
+    </svg>
+  );
+}

@@ -197,8 +197,9 @@ test("F-602 FI-10: drag reorders and regroups, and every property is editable", 
   });
 
   await test.step("a new group, and a drag into it with its required entry", async () => {
-    await schemaPane(page).getByLabel("New group title").fill("Extra options");
     await schemaPane(page).getByRole("button", { name: "Add group" }).click();
+    await schemaPane(page).getByLabel("New group title").fill("Extra options");
+    await schemaPane(page).getByLabel("New group title").press("Enter");
     const extra = schemaPane(page).locator('[data-group="extra_options"]');
     await expect(extra).toBeVisible();
     await expect
@@ -214,13 +215,18 @@ test("F-602 FI-10: drag reorders and regroups, and every property is editable", 
         ),
       )
       .toEqual(["suffix"]);
-    // keyboard: back again with Move to group
-    await chooseOption(
-      entry(page, "suffix").getByLabel("Move suffix to group"),
-      "greeting_options",
-    );
+    // keyboard: back again with Move to group, from the More menu
+    await entry(page, "suffix")
+      .getByRole("button", { name: "More for suffix" })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Move to Greeting options" })
+      .click();
     await expect.poll(order).toEqual(["greeting", "suffix"]);
-    await extra.getByRole("button", { name: "Remove group" }).click();
+    await extra
+      .getByRole("button", { name: "More for group Extra options" })
+      .click();
+    await page.getByRole("menuitem", { name: "Remove group" }).click();
     await expect(extra).toHaveCount(0);
   });
 

@@ -146,6 +146,7 @@ async function openBuilder(page: Page): Promise<void> {
 async function waitForForm(page: Page, state: string): Promise<void> {
   const form = page.locator(`[${state}="ready"]`);
   await expect(form).toBeVisible();
+  await expect(form.getByText("Loading the form…")).toHaveCount(0);
   await expect(form.locator("input, textarea, button").first()).toBeVisible();
 }
 

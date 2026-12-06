@@ -1,13 +1,16 @@
-// One param of the schema form (F-602, FI-10): its summary line with the badges, the Move buttons, and its editor when
-// open. A row drags by its handle-less body: a drop on a row puts the dragged row before it.
+// One param of the schema form (F-602, F-715, FI-10): a head of fixed columns (grip, chevron, name, type, description,
+// default, More) and its editor when open. A row drags by its grip: a drop on a row puts the dragged row before it.
+// The More menu is the keyboard path to every move and to Remove (UX-70).
 import type { Diagnostic, SchemaParamRow } from "@nf-builder/engine";
 import type { JSX } from "react";
-import { ChevronIcon } from "../shell/icons";
+import { ChevronIcon, GripIcon, MoreIcon } from "../shell/icons";
+import type { MenuAction } from "../ui/context-menu";
 import { IconButton } from "../ui/icon-button";
-import { Select } from "../ui/select";
+import { MenuButton } from "../ui/menu-button";
 import { PARAM_DRAG, type SchemaCtx, UNGROUPED_TITLE } from "./schema-ctx";
 import { insertionIndex, moveParam, type RowSpot } from "./schema-drag";
-import { homeOf, type RowHome } from "./schema-ops";
+import { defaultText } from "./schema-fields";
+import { type RowHome, removeRow } from "./schema-ops";
 import { SchemaParamEditor } from "./schema-param-editor";
 
 const BADGE: Record<string, string> = {
@@ -21,6 +24,68 @@ const BADGE: Record<string, string> = {
 
 /** A short label for a diagnostic on an entry; the full message is its tooltip. */
 export const badgeLabel = (d: Diagnostic): string => BADGE[d.code] ?? "Problem";
+
+/** Move up, Move down, Move to each other group, then Remove: the menu of a param row (or a column, which has no groups). */
+export function rowMenu(
+  row: SchemaParamRow,
+  home: RowHome,
+  index: number,
+  count: number,
+  ctx: SchemaCtx,
+): MenuAction[] {
+  const spot: RowSpot = { group: home, index };
+  const move = (to: RowSpot, label: string): void =>
+    ctx.onApply(moveParam(ctx.form, spot, to), label);
+  const homes: { key: RowHome; title: string }[] =
+    ctx.mode === "rows"
+      ? []
+      : [
+          ...ctx.form.groups.map((g) => ({
+            key: g.key as RowHome,
+            title: g.title || g.key,
+          })),
+          { key: null, title: UNGROUPED_TITLE },
+        ];
+  return [
+    {
+      id: "move-up",
+      label: "Move up",
+      disabled: index === 0 ? "Already first" : null,
+      run: () =>
+        move({ group: home, index: index - 1 }, `Moved ${row.name} up`),
+    },
+    {
+      id: "move-down",
+      label: "Move down",
+      disabled: index === count - 1 ? "Already last" : null,
+      run: () =>
+        move({ group: home, index: index + 1 }, `Moved ${row.name} down`),
+    },
+    ...homes
+      .filter((h) => h.key !== home)
+      .map((h) => ({
+        id: `move-to:${h.key ?? ""}`,
+        label: `Move to ${h.title}`,
+        run: () => {
+          const target =
+            h.key === null
+              ? ctx.form.ungrouped
+              : (ctx.form.groups.find((g) => g.key === h.key)?.params ?? []);
+          move(
+            { group: h.key, index: target.length },
+            `Moved ${row.name} to ${h.title}`,
+          );
+        },
+      })),
+    {
+      id: "remove",
+      label: "Remove",
+      removes: true,
+      run: () =>
+        ctx.onApply(removeRow(ctx.form, row.name), `Removed ${row.name}`),
+    },
+  ];
+}
 
 export function SchemaParamRowView({
   row,
@@ -38,13 +103,23 @@ export function SchemaParamRowView({
   const open = ctx.expanded.includes(row.name);
   const badges = ctx.badges(row.name);
   const spot: RowSpot = { group: home, index };
-  const move = (to: RowSpot, label: string): void =>
-    ctx.onApply(moveParam(ctx.form, spot, to), label);
+  // after Remove, focus goes to the next row's More button, else the group's Add parameter
+  const afterRemove = (): HTMLElement | null => {
+    const li = document.querySelector(`[data-param="${CSS.escape(row.name)}"]`);
+    return (
+      li?.nextElementSibling?.querySelector<HTMLElement>(
+        '[aria-haspopup="menu"]',
+      ) ??
+      li?.closest("[data-group]")?.querySelector<HTMLElement>(".btn-add") ??
+      null
+    );
+  };
   return (
     <li
       className="schema-row"
       data-param={row.name}
       data-selected={ctx.selected === row.name}
+      data-open={open}
       onDragOver={(e) => {
         if (!ctx.editable || !e.dataTransfer.types.includes(PARAM_DRAG)) return;
         e.preventDefault();
@@ -66,8 +141,8 @@ export function SchemaParamRowView({
     >
       <div className="schema-row-head">
         {ctx.editable ? (
-          // the handle drags, not the row, so the fields in an open editor keep their text selection
-          // biome-ignore lint/a11y/noStaticElementInteractions: a drag source has no keyboard equivalent; the Move buttons are the one
+          // the grip drags, not the row, so the fields in an open editor keep their text selection
+          // biome-ignore lint/a11y/noStaticElementInteractions: a drag source has no keyboard equivalent; the More menu is the one
           <span
             className="schema-handle"
             draggable
@@ -78,108 +153,66 @@ export function SchemaParamRowView({
               e.dataTransfer.effectAllowed = "move";
             }}
           >
-            <span aria-hidden="true">⠿</span>
+            <GripIcon />
           </span>
-        ) : null}
-        <button
-          type="button"
+        ) : (
+          <span />
+        )}
+        <IconButton
+          size="sm"
           className="schema-row-toggle"
+          label={`Details of ${row.name}`}
+          icon={<ChevronIcon direction={open ? "down" : "right"} />}
           aria-expanded={open}
           onClick={() =>
             open ? ctx.onToggle(row.name) : ctx.onSelect(row.name)
           }
-        >
-          {row.name}
-        </button>
-        <span className="schema-row-type">{row.type}</span>
-        {row.required ? <span className="schema-tag">required</span> : null}
-        {row.hidden ? <span className="schema-tag">hidden</span> : null}
-        {ctx.samplesheets[row.name] === undefined ? null : (
-          <span
-            className="schema-sheet"
-            data-sheet={ctx.samplesheets[row.name]}
-          >
-            Samplesheet schema: {ctx.samplesheets[row.name]}{" "}
-            <button
-              className="btn btn-secondary btn-sm"
-              type="button"
-              aria-label={`Open ${ctx.samplesheets[row.name]}`}
-              onClick={() =>
-                ctx.onOpenSheet(ctx.samplesheets[row.name] as string)
-              }
+        />
+        <span className="schema-row-name mono">
+          <span className="schema-row-label">
+            {row.name}
+            {row.required ? (
+              <>
+                <span className="req" aria-hidden="true">
+                  *
+                </span>
+                <span className="visually-hidden"> (required)</span>
+              </>
+            ) : null}
+          </span>
+          {badges.map((d) => (
+            <span
+              key={`${d.code}:${d.range.start}`}
+              className="schema-badge"
+              data-severity={d.severity}
+              role="note"
+              title={d.message}
             >
-              Open
-            </button>
+              {badgeLabel(d)}
+            </span>
+          ))}
+        </span>
+        <span className="schema-row-kind">
+          <span className="badge badge-neutral schema-row-type">
+            {row.type}
           </span>
-        )}
-        {badges.map((d) => (
-          <span
-            key={`${d.code}:${d.range.start}`}
-            className="schema-badge"
-            data-severity={d.severity}
-            role="note"
-            title={d.message}
-          >
-            {badgeLabel(d)}
-          </span>
-        ))}
+          {row.hidden ? (
+            <span className="badge badge-neutral">hidden</span>
+          ) : null}
+        </span>
+        <span className="schema-row-desc muted">{row.description}</span>
+        <span className="schema-row-default mono hint">{defaultText(row)}</span>
         {ctx.editable ? (
-          <span className="schema-moves">
-            <IconButton
-              size="sm"
-              label={`Move ${row.name} up`}
-              icon={<ChevronIcon direction="up" />}
-              disabled={index === 0}
-              onClick={() =>
-                move({ group: home, index: index - 1 }, `Moved ${row.name} up`)
-              }
-            />
-            <IconButton
-              size="sm"
-              label={`Move ${row.name} down`}
-              icon={<ChevronIcon direction="down" />}
-              disabled={index === count - 1}
-              onClick={() =>
-                move(
-                  { group: home, index: index + 1 },
-                  `Moved ${row.name} down`,
-                )
-              }
-            />
-            {ctx.mode === "rows" ? null : (
-              <Select
-                className="schema-group-select"
-                aria-label={`Move ${row.name} to group`}
-                value={homeOf(ctx.form, row.name) ?? ""}
-                options={[
-                  ...ctx.form.groups.map((g) => ({
-                    value: g.key,
-                    label: g.title || g.key,
-                  })),
-                  { value: "", label: UNGROUPED_TITLE },
-                ]}
-                onChange={(next) => {
-                  const to = next === "" ? null : next;
-                  if (to === home) return;
-                  const target =
-                    to === null
-                      ? ctx.form.ungrouped
-                      : (ctx.form.groups.find((g) => g.key === to)?.params ??
-                        []);
-                  move(
-                    { group: to, index: target.length },
-                    `Moved ${row.name} to ${
-                      to === null
-                        ? UNGROUPED_TITLE.toLowerCase()
-                        : (ctx.form.groups.find((g) => g.key === to)?.title ??
-                          to)
-                    }`,
-                  );
-                }}
-              />
-            )}
-          </span>
-        ) : null}
+          <MenuButton
+            label={`More for ${row.name}`}
+            icon={<MoreIcon />}
+            menuLabel={`Actions for ${row.name}`}
+            items={rowMenu(row, home, index, count, ctx)}
+            fallbackFocus={afterRemove}
+          />
+        ) : (
+          <span />
+        )}
       </div>
       {open ? <SchemaParamEditor row={row} ctx={ctx} /> : null}
     </li>
