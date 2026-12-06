@@ -63,6 +63,8 @@ function search(node: unknown): Tree | null {
 
 const view: NodeView = {
   id: "main.nf#/trimmed",
+  appearance: "process",
+  origin: "local module",
   kind: "call",
   name: "TRIM",
   kindLabel: "Typed process",

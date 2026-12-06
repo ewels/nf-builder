@@ -117,6 +117,10 @@ function look(node: GraphNode, expanded = false): Look {
 /** The title the canvas draws for a node; the details pane uses it to name connections (F-206). */
 export const nodeTitle = (node: GraphNode): string => look(node).title;
 
+/** The appearance the canvas gives a node; the details pane uses it for its tile (F-713). */
+export const nodeAppearance = (node: GraphNode): CanvasAppearance =>
+  look(node).appearance;
+
 /** A type as the canvas and the details pane show it; null when nothing is known. */
 export const typeText = (type: FlowType | null): string | null =>
   type === null || (type.dataflow === null && type.element === null)
@@ -182,7 +186,11 @@ function size(
       ),
       height: m.pillHeight,
     };
-  return { width: m.cardWidth, height: m.headerHeight + ports * rowHeight };
+  return {
+    width: m.cardWidth,
+    height:
+      m.headerHeight + ports * rowHeight + (ports > 0 ? m.portsPadding : 0),
+  };
 }
 
 export function canvasView(

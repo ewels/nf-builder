@@ -3,10 +3,15 @@
 import type { CanvasNodeView } from "./types";
 
 export const CANVAS_METRICS = {
-  cardWidth: 208,
-  headerHeight: 44,
+  cardWidth: 220,
+  /** The strip with the glyph, kind word, name, note and badge. */
+  stripHeight: 32,
+  /** Space above the first port row and below the last, when a card has ports. */
+  portsPadding: 6,
+  /** The strip plus the padding above the first port row. */
+  headerHeight: 38,
   /** One port row with its label. */
-  rowHeight: 20,
+  rowHeight: 22,
   /** One port row without labels (a bare handle). */
   compactRowHeight: 10,
   pillHeight: 32,

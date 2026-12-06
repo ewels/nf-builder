@@ -143,7 +143,8 @@ export { CANVAS_METRICS, canvasView, portY } from "./canvas";
 export { edgeMismatches } from "./canvas/mismatch";
 export { copyReason } from "./clipboard/fragment";
 export * from "./config";
-export { nodeView } from "./details/node-view";
+export { nodeOrigin, nodeView } from "./details/node-view";
+export { detailsStatus } from "./details/status";
 export { workflowSuggestions } from "./details/suggestions";
 export { workflowSummary } from "./details/summary";
 export type {

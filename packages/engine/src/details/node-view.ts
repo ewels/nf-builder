@@ -7,7 +7,7 @@ import type {
   Port,
   Projection,
 } from "@nf-builder/lang-core";
-import { nodeTitle, typeText } from "../canvas/view";
+import { nodeAppearance, nodeTitle, typeText } from "../canvas/view";
 import type { NodeView, PortConnection, PortDetail } from "./types";
 
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -100,6 +100,18 @@ function portDetails(
   });
 }
 
+/** A call into another file of the project that isn't a registry module (F-713, UX-30). */
+export function nodeOrigin(
+  node: GraphNode,
+  workflowPath: string,
+): "local module" | null {
+  if (node.kind !== "call") return null;
+  const { path, module } = node.callee;
+  return module === null && path !== null && path !== workflowPath
+    ? "local module"
+    : null;
+}
+
 export function nodeView(projection: Projection, id: string): NodeView | null {
   const node = projection.nodes.find((n) => n.id === id);
   if (node === undefined) return null;
@@ -108,6 +120,8 @@ export function nodeView(projection: Projection, id: string): NodeView | null {
   return {
     id: node.id,
     kind: node.kind,
+    appearance: nodeAppearance(node),
+    origin: nodeOrigin(node, projection.workflow.path),
     name: nodeTitle(node),
     kindLabel: kindLabel(node),
     module: call?.module ?? null,

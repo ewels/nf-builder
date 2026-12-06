@@ -8,4 +8,4 @@ export type {
   CanvasViewOptions,
   EdgeDataflow,
 } from "./types";
-export { canvasView, nodeTitle } from "./view";
+export { canvasView, nodeAppearance, nodeTitle } from "./view";
