@@ -51,4 +51,23 @@ describe("F-307 UX-50 QA-11 breadcrumb", () => {
     expect(host.querySelector("[aria-current=page]")?.textContent).toBe("SORT");
     expect(mount(fileTabFor("README.md"), () => undefined).innerHTML).toBe("");
   });
+
+  it('F-713 UX-21 ADR-0103: the entry workflow reads "<file> / entry workflow", the file label carrying its folder for a nested main.nf', () => {
+    const entry = (path: string): WorkflowTab => ({
+      ...tab,
+      id: `${path}#`,
+      path,
+      workflow: null,
+      label: path,
+      trail: [],
+    });
+    const host = mount(entry("legacy_count/main.nf"), () => undefined);
+    expect(host.querySelector("nav")?.textContent).toBe(
+      "legacy_count/main.nf / entry workflow",
+    );
+    expect(host.querySelector("[aria-current=page]")?.textContent).toBe(
+      "entry workflow",
+    );
+    expect(host.querySelectorAll("button")).toHaveLength(0);
+  });
 });

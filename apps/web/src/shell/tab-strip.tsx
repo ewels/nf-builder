@@ -1,4 +1,4 @@
-import type { JSX, KeyboardEvent, ReactNode } from "react";
+import type { JSX, KeyboardEvent } from "react";
 import {
   canvasStore,
   closesTab,
@@ -6,40 +6,32 @@ import {
   type WorkflowTab,
 } from "../canvas/canvas-store";
 import { useReadOnly } from "../read-only/read-only-store";
-import { modesFor, type ViewMode } from "../views/view-mode";
-import { ViewModeToggle } from "../views/view-mode-toggle";
+import { ActionIcon } from "../ui/action-icons";
+import { IconButton } from "../ui/icon-button";
 import { GlyphIcon } from "./icons";
+import { openFilesView } from "./left-view";
 
 export const workflowTabId = (id: string): string => `workflow-tab-${id}`;
 
-/**
- * The strip's layout. `controls` sits in the same child slot whether or not tabs are open, so React keeps the history
- * live region mounted when the tabs come and go (QA-10).
- */
+/** The strip's layout: the tabs, then the Open file button (UX-20, ADR 0103); the view-mode toggle is in the panel bar. */
 export function TabStripView({
   tabs,
   activeTab,
-  controls,
   onSelect,
-  onMode,
   onClose,
   readOnly = false,
   closable = (t) => t.kind !== "workflow",
 }: {
   readonly tabs: readonly WorkflowTab[];
   readonly activeTab: string | null;
-  readonly controls: ReactNode;
   readonly onSelect: (id: string) => void;
-  readonly onMode: (id: string, mode: ViewMode) => void;
   /** `byKeyboard`: closed with Delete, so focus should move to the tab that takes over. */
   readonly onClose: (id: string, byKeyboard?: boolean) => void;
-  /** Below 1024 px (F-703, UX-04): the workflow tabs only, with no view-mode toggle. */
+  /** Below 1024 px (F-703, UX-04): the workflow tabs only, with no Open file button. */
   readonly readOnly?: boolean;
   /** Which tabs close: by default the file-like ones; the store adds every workflow tab but the default one (F-307, ADR 0055). */
   readonly closable?: (tab: WorkflowTab) => boolean;
 }): JSX.Element {
-  const active = tabs.find((t) => t.id === activeTab);
-  const modes = active === undefined ? [] : modesFor(active.kind, active.path);
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Delete") {
       const id = (event.target as HTMLElement).id;
@@ -109,12 +101,14 @@ export function TabStripView({
           </div>
         </div>
       )}
-      {controls}
-      {readOnly || active === undefined || modes.length === 0 ? null : (
-        <ViewModeToggle
-          modes={modes}
-          mode={active.mode}
-          onChange={(mode) => onMode(active.id, mode)}
+      {readOnly ? null : (
+        <IconButton
+          className="tab-strip-open"
+          size="sm"
+          label="Open file"
+          tooltipSide="bottom"
+          icon={<ActionIcon name="plus" />}
+          onClick={openFilesView}
         />
       )}
     </div>
@@ -125,7 +119,6 @@ export function TabStrip(): JSX.Element {
   const tabs = useWorkspace((s) => s.tabs);
   const activeTab = useWorkspace((s) => s.activeTab);
   const selectTab = useWorkspace((s) => s.selectTab);
-  const setMode = useWorkspace((s) => s.setMode);
   const closeTab = useWorkspace((s) => s.closeTab);
   const summary = useWorkspace((s) => s.summary);
   const readOnly = useReadOnly();
@@ -135,10 +128,8 @@ export function TabStrip(): JSX.Element {
       tabs={tabs}
       closable={(t) => closesTab(t, workflows)}
       activeTab={activeTab}
-      controls={null}
       readOnly={readOnly}
       onSelect={(id) => void selectTab(id)}
-      onMode={setMode}
       onClose={(id, byKeyboard) =>
         void closeTab(id).then(() => {
           const next = canvasStore.getState().activeTab;

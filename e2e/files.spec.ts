@@ -220,12 +220,12 @@ test("F-210 AR-23 ADR-0051: New file and New folder are one undo step each; addi
   const before = (await historyStatus(page)).undoCount;
   await createInFiles(page, "file", "a.txt");
   await undoButton(page).focus();
-  await expect(page.getByRole("tooltip")).toHaveText(/^Undo: Create a\.txt \(/);
+  // the New file button's tooltip can still be up under the pointer, so pick the undo button's own
+  const undoTip = page.getByRole("tooltip").filter({ hasText: /^Undo/ });
+  await expect(undoTip).toHaveText(/^Undo: Create a\.txt \(/);
   await createInFiles(page, "folder", "d");
   await undoButton(page).focus();
-  await expect(page.getByRole("tooltip")).toHaveText(
-    /^Undo: Create folder d \(/,
-  );
+  await expect(undoTip).toHaveText(/^Undo: Create folder d \(/);
   expect((await historyStatus(page)).undoCount).toBe(before + 2);
   await expandPath(page, "d/.gitkeep");
   await undoButton(page).click();

@@ -110,6 +110,11 @@ export function createLayoutStore(
 
 const layoutStore = createLayoutStore();
 
+/** Expands a column (UX-20: the Open file button reveals the Files view). */
+export function expandColumn(side: Side): void {
+  layoutStore.getState().setCollapsed(side, false);
+}
+
 export function useLayout<T>(selector: (state: LayoutStore) => T): T {
   return useStore(layoutStore, selector);
 }

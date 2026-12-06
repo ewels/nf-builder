@@ -40,8 +40,8 @@ export function sameStructure(
   return same(a.nodes, b.nodes) && same(a.edges, b.edges);
 }
 
-/** The height the floating breadcrumb and plugin strip cover at the top of the canvas, and the toolbar at the bottom. */
-export const OVERLAY_TOP_PX = 88;
+/** The height the floating panel bar and plugin strip cover at the top of the canvas, and the toolbar at the bottom. */
+export const OVERLAY_TOP_PX = 52;
 export const TOOLBAR_BOTTOM_PX = 56;
 
 /** React Flow's default lowest zoom (0.5) is too high to fit a template graph in a Split pane. */

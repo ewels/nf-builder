@@ -1,5 +1,5 @@
 import type { JSX } from "react";
-import type { Crumb, WorkflowTab } from "./canvas-store";
+import { type Crumb, fileLabel, type WorkflowTab } from "./canvas-store";
 
 /** The path from the entry workflow to the open one, each ancestor a button that opens its tab (F-307, UX-50, QA-11). */
 export function Breadcrumb({
@@ -10,6 +10,21 @@ export function Breadcrumb({
   readonly onOpen: (crumb: Crumb) => void;
 }): JSX.Element | null {
   if (tab.kind !== "workflow") return null;
+  // the entry workflow has no name: "<file> / entry workflow" (UX-21, ADR 0103)
+  if (tab.workflow === null)
+    return (
+      <nav className="breadcrumb" aria-label="Workflow path">
+        <ol>
+          <li>
+            {fileLabel(tab.path)}
+            <span aria-hidden="true" className="breadcrumb-sep">
+              {" / "}
+            </span>
+          </li>
+          <li aria-current="page">entry workflow</li>
+        </ol>
+      </nav>
+    );
   return (
     <nav className="breadcrumb" aria-label="Workflow path">
       <ol>
