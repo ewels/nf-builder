@@ -149,9 +149,10 @@ test("F-506 FI-22: registry files open read-only, and Edit and Code are disabled
   for (const name of ["Edit", "Code"]) {
     const button = page.getByRole("button", { name, exact: true });
     await expect(button).toBeDisabled();
+    // described by a hidden span before the tooltip shows (which adds its own description)
+    await expect(button).toHaveAccessibleDescription(reason);
     await button.hover();
     await expect(page.getByRole("tooltip")).toHaveText(reason);
-    await expect(button).toHaveAccessibleDescription(reason);
   }
 });
 
