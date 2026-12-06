@@ -9,8 +9,7 @@ import { NextflowMark } from "./nextflow-mark";
 import "./welcome.css";
 
 /**
- * Whether the welcome screen takes the centre. Not before `start` has loaded the stored projects and tried the last
- * one (it would flash on every reload), and not while a project is open, opening, or failed to open. Not read-only
+ * Whether the welcome screen takes the centre. Not before `start` has loaded the stored projects (the list would flash empty), and not while a project is open, opening, or failed to open. Not read-only
  * either: New project, Import and the dialogs are unavailable below 1024 px (F-703, UX-04), so its buttons would do nothing.
  */
 export function showWelcome(input: {

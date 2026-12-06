@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { canvasStore } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
 import { editorLanguageOf } from "../files/file-kinds";
+import { markDraft } from "./draft-registry";
 import { codeEditorLook, registerLanguage } from "./languages";
 import { problemsToMarkers } from "./markers";
 import { modelFor } from "./models";
@@ -103,6 +104,7 @@ export default function CodeEditor({
           return outcome;
         },
         onState: (state) => {
+          markDraft(path, state.status !== "idle");
           if (state.status === "refused") {
             // markers describe the sent text, so only a buffer that still equals it gets them
             if (model.getValue() === state.text)

@@ -33,6 +33,7 @@ import {
 } from "./shell/status-bar";
 import { TabStrip } from "./shell/tab-strip";
 import { usePageKeys } from "./shell/use-page-keys";
+import { useUnsavedGuard } from "./shell/use-unsaved-guard";
 import { WelcomePage } from "./shell/welcome-page";
 import { showWelcome } from "./shell/welcome-screen";
 import { ToastRegion } from "./ui/toast";
@@ -88,6 +89,7 @@ export function AppShell(): JSX.Element {
   useHistoryKeys();
   useClipboardKeys();
   usePageKeys();
+  useUnsavedGuard();
   const readOnly = useReadOnly();
   const left = useLayout((s) => s.left);
   const right = useLayout((s) => s.right);

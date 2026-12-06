@@ -27,7 +27,7 @@ export interface ProjectMeta {
   readonly createdAt: number;
   /** Changes on every save and rename. */
   readonly updatedAt: number;
-  /** Changes on every open; the most recent project is reopened after a reload. */
+  /** Changes on every open; the welcome lists the most recently opened project first. */
   readonly openedAt: number;
   readonly source?: ProjectSource;
 }
