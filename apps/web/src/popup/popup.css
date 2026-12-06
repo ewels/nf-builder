@@ -216,6 +216,31 @@
   width: 100%;
 }
 
+/* the label directive's combobox fills the control column and shows a chevron, as the artboard's select does */
+.popup-label-field {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.popup-label-field .combobox {
+  display: block;
+}
+
+.popup-label-field input[role="combobox"] {
+  width: 100%;
+  box-sizing: border-box;
+  padding-right: 32px;
+}
+
+.popup-label-field > .select-chevron {
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
 .popup-field-label {
   font-size: 12px;
   color: var(--text-muted);

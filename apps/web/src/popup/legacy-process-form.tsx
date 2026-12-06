@@ -231,6 +231,7 @@ export function LegacyProcessFormView({
                   "Output description",
                   row.description,
                   (v) => setRow({ description: v }),
+                  { placeholder: "Description" },
                 )}
               </>
             );

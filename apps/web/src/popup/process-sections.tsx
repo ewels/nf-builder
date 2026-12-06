@@ -6,7 +6,7 @@ import type {
   ValueMode,
 } from "@nf-builder/engine";
 import { type JSX, useEffect, useId, useRef, useState } from "react";
-import { GlyphIcon } from "../shell/icons";
+import { ChevronIcon, GlyphIcon } from "../shell/icons";
 import { Combobox } from "../ui/combobox";
 import { FormRow } from "../ui/form-row";
 import { IconButton } from "../ui/icon-button";
@@ -175,18 +175,23 @@ function LabelField({
     .filter((l) => l.toLowerCase().includes(words))
     .map((l) => ({ value: l, label: l }));
   return (
-    <Combobox
-      id={id}
-      field={field}
-      aria-label="Value of label"
-      listLabel="Labels"
-      inputValue={value}
-      onInputChange={onChange}
-      options={options}
-      onPick={(o) => onChange(o.value)}
-      emptyText={null}
-      countText={(n) => (n === 1 ? "1 label" : `${n} labels`)}
-    />
+    <span className="popup-label-field">
+      <Combobox
+        id={id}
+        field={field}
+        aria-label="Value of label"
+        listLabel="Labels"
+        inputValue={value}
+        onInputChange={onChange}
+        options={options}
+        onPick={(o) => onChange(o.value)}
+        emptyText={null}
+        countText={(n) => (n === 1 ? "1 label" : `${n} labels`)}
+      />
+      <span className="select-chevron" aria-hidden="true">
+        <ChevronIcon direction="down" />
+      </span>
+    </span>
   );
 }
 
