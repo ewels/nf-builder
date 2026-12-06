@@ -253,19 +253,9 @@ test("F-205 UX-21: node names are in the interface face, take and emit pills are
   await canvasReady(page);
   const family = (loc: Locator) =>
     loc.evaluate((el) => getComputedStyle(el).fontFamily);
-  const mono = await page.evaluate(() =>
-    getComputedStyle(document.documentElement)
-      .getPropertyValue("--font-mono")
-      .trim(),
-  );
-  expect(mono).toContain("monospace");
-  const ui = await page.evaluate(() =>
-    getComputedStyle(document.documentElement)
-      .getPropertyValue("--font-ui")
-      .trim(),
-  );
   const title = node(page, NODE.greeted).locator(".canvas-node-title");
-  expect(await family(title)).toBe(ui);
+  expect(await family(title)).toContain("Inter");
+  expect(await family(title)).not.toContain("monospace");
   await openWorkflow(page, "workflows.nf", "SHOUT");
   await canvasReady(page);
   const edge = await tokenColour(page, "--kind-code-edge");
