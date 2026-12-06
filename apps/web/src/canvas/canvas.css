@@ -497,3 +497,23 @@
   fill: var(--selection);
   stroke: var(--selection);
 }
+
+/* The empty workflow's state (F-714, UX-21): centred in the pane, over the graph, letting the pointer through but for its button */
+.canvas-empty {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-canvas-ui);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.canvas-empty .state {
+  max-width: 300px;
+  padding: 0;
+}
+
+.canvas-empty button {
+  pointer-events: auto;
+}

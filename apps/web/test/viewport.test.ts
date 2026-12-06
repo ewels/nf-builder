@@ -2,6 +2,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   activeViewport,
+  emptyViewport,
+  FIT_LEFT_PX,
+  OVERLAY_TOP_PX,
   registerViewport,
   sameStructure,
 } from "../src/canvas/viewport";
@@ -194,5 +197,21 @@ describe("F-713 fit floor", () => {
     expect(narrow?.x).toBeCloseTo((888 - 200 * 0.85) / 2);
     // taller than the band after the floor: top-anchored under the overlay
     expect(narrow?.y).toBeCloseTo(OVERLAY_TOP_PX);
+  });
+});
+
+describe("F-714 empty workflow viewport", () => {
+  it("F-714 step 4: emptyViewport puts the graph's top-left at the left gutter and under the overlay at zoom 1", () => {
+    const bounds = { x: 120, y: -40, width: 200, height: 80 };
+    expect(emptyViewport(bounds)).toEqual({
+      x: FIT_LEFT_PX - 120,
+      y: OVERLAY_TOP_PX + 40,
+      zoom: 1,
+    });
+    expect(emptyViewport({ x: 0, y: 0, width: 1, height: 1 })).toEqual({
+      x: FIT_LEFT_PX,
+      y: OVERLAY_TOP_PX,
+      zoom: 1,
+    });
   });
 });

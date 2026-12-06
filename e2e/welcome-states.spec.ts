@@ -1,7 +1,9 @@
 // F-714 end-to-end checks of the welcome page and the empty, loading and error states (ADR 0108). Chromium only.
 import { expect, test } from "@playwright/test";
-import { canvasReady, openProject } from "./canvas.ts";
+import { contrastViolations } from "./a11y.ts";
+import { canvasReady, layoutSettled, node, openProject } from "./canvas.ts";
 import { SCHEMES, style } from "./design.ts";
+import { paletteItem } from "./palette-add.ts";
 import {
   appStarted,
   createProjectInUi,
@@ -218,3 +220,44 @@ test("F-714 step 2 UX-60 IO-01 IO-04 UX-20: Close project and closing the only t
     restore.getByRole("radio", { name: "Restore backup" }),
   ).toBeChecked();
 });
+
+for (const scheme of SCHEMES) {
+  test(`F-714 step 4 UX-21 UX-70 in ${scheme}: a blank workflow shows the empty state clear of the params node, Search components focuses the palette search, and adding a process clears it`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("./");
+    await appStarted(page);
+    await createProjectInUi(page, "empty-workflow");
+    await canvasReady(page);
+    await layoutSettled(page);
+    const empty = page.locator(".canvas-empty");
+    await expect(empty).toBeVisible();
+    await expect(empty.locator(".state-title")).toHaveText(
+      "This workflow is empty",
+    );
+    await expect(empty.locator(".state-text")).toHaveText(
+      "Drag a process from the palette, or press / to search components and modules.",
+    );
+    const params = await node(page, "main.nf#/:params").boundingBox();
+    const tile = await empty.locator(".state").boundingBox();
+    if (params === null || tile === null) throw new Error("no boxes");
+    const overlap =
+      params.x < tile.x + tile.width &&
+      tile.x < params.x + params.width &&
+      params.y < tile.y + tile.height &&
+      tile.y < params.y + params.height;
+    expect(overlap).toBe(false);
+    expect(await contrastViolations(page, ".canvas-empty")).toEqual([]);
+    await empty.getByRole("button", { name: "Search components" }).click();
+    await expect(
+      page.getByRole("searchbox", { name: "Search components" }),
+    ).toBeFocused();
+    const item = paletteItem(page, "Process");
+    await item.focus();
+    await page.keyboard.press("Enter");
+    await expect(node(page, "main.nf#/NEW_PROCESS@1")).toBeVisible();
+    await expect(page.locator(".canvas-empty")).toHaveCount(0);
+  });
+}
