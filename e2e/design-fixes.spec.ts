@@ -422,11 +422,11 @@ test("F-710 step 7: meta.yml tool fields have their label beside the field, alig
     .toBe("file");
   const meta = page.locator('[data-spec-state="ready"]');
   await expect(meta).toBeVisible();
-  const fields = meta.locator(".spec-tool-field");
+  const fields = meta.locator(".spec-tool .form-row");
   expect(await fields.count()).toBeGreaterThan(1);
   const boxes = await fields.evaluateAll((els) =>
     els.map((el) => {
-      const label = el.querySelector("span")?.getBoundingClientRect();
+      const label = el.querySelector("label")?.getBoundingClientRect();
       const input = el.querySelector("input");
       const box = input?.getBoundingClientRect();
       const row = el.getBoundingClientRect();

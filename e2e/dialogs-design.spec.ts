@@ -399,6 +399,38 @@ async function openUpdateMeta(page: Page): Promise<Locator> {
   return dialog;
 }
 
+test("F-716 ADR-0107 FI-21 FI-52: Update meta.yml and Regenerate metro map open their unified diff scrolled to the first changed row, whole file kept", async ({
+  browser,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  test.setTimeout(120_000);
+  for (const open of [openUpdateMeta, openRegenerate]) {
+    const page = await freshPage(browser, testInfo, "light", WIDE);
+    const dialog = await open(page);
+    const diff = dialog.locator(".unified-diff");
+    const first = diff.locator(".diff-add, .diff-del").first();
+    await expect(first).toBeVisible();
+    const inside = await first.evaluate((row) => {
+      const box = row.getBoundingClientRect();
+      const region = (
+        row.closest(".unified-diff") as HTMLElement
+      ).getBoundingClientRect();
+      return box.top >= region.top - 1 && box.bottom <= region.bottom + 1;
+    });
+    expect(inside).toBe(true);
+    // the whole file is there: the first numbered row is line 1, though it may be scrolled out of sight
+    expect(
+      await diff
+        .locator(".ln")
+        .first()
+        .evaluate((el) => el.textContent),
+    ).toBe("1");
+    if (open === openUpdateMeta)
+      expect(await diff.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await page.context().close();
+  }
+});
+
 for (const scheme of SCHEMES) {
   test(`F-712 step 4 FI-21 FI-52 QA-10 in ${scheme}: Regenerate metro map and Update meta.yml show a numbered unified diff, added rows on --success-subtle and removed rows on --danger-subtle, and have no axe violations`, async ({
     browser,

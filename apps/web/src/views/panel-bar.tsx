@@ -1,8 +1,13 @@
-import { type SchemaStatus, schemaStatus } from "@nf-builder/engine";
+import {
+  METRO_MMD_PATH,
+  type SchemaStatus,
+  schemaStatus,
+} from "@nf-builder/engine";
 import type { JSX } from "react";
 import { Breadcrumb } from "../canvas/breadcrumb";
 import { useWorkspace, type WorkflowTab } from "../canvas/canvas-store";
 import { PluginStripHost } from "../canvas/plugin-strip";
+import { useMetroOutOfDate } from "../metro/out-of-date";
 import { useReadOnly } from "../read-only/read-only-store";
 import { useSchema } from "../schema/schema-store";
 import { modesFor, type ViewMode } from "./view-mode";
@@ -31,6 +36,7 @@ export function PanelBar({
   const setMode = useWorkspace((s) => s.setMode);
   const openWorkflow = useWorkspace((s) => s.openWorkflow);
   const readOnly = useReadOnly();
+  const outOfDate = useMetroOutOfDate();
   const badge = usePanelBadge(tab);
   const modes = readOnly ? [] : modesFor(tab.kind, tab.path);
   if (tab.kind !== "workflow" && modes.length === 0) return null;
@@ -47,6 +53,9 @@ export function PanelBar({
       {badge === null ? null : (
         <span className={`badge badge-${badge.tone}`}>{badge.text}</span>
       )}
+      {tab.kind === "file" && tab.path === METRO_MMD_PATH && outOfDate ? (
+        <span className="badge badge-warning panel-bar-badge">Out of date</span>
+      ) : null}
       {tab.kind === "workflow" && tab.workflow === null ? (
         <PluginStripHost />
       ) : null}

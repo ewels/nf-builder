@@ -106,18 +106,19 @@ test("F-604 FI-20: the form shows name, description, keywords, authors, maintain
   await expect(ed.getByLabel("Description", { exact: true })).toHaveValue(
     "Count the lines of a sample's reads",
   );
-  for (const section of [
-    "Keywords",
-    "Authors",
-    "Maintainers",
-    "Tools",
-    "Inputs",
-    "Outputs",
-    "Topics",
-  ])
+  for (const section of ["Module", "Tools", "Inputs", "Outputs", "Topics"])
     await expect(ed.getByRole("region", { name: section })).toBeVisible();
-  await expect(ed.getByLabel("Keywords 1")).toHaveValue("count");
-  await expect(ed.getByLabel("Authors 1")).toHaveValue("@nf-builder");
+  for (const group of ["Keywords", "Authors", "Maintainers"])
+    await expect(ed.getByRole("group", { name: group })).toBeVisible();
+  await expect(ed.getByRole("group", { name: "Keywords" })).toContainText(
+    "count",
+  );
+  await expect(
+    ed.getByRole("button", { name: "Remove count", exact: true }),
+  ).toBeVisible();
+  await expect(ed.getByRole("group", { name: "Authors" })).toContainText(
+    "@nf-builder",
+  );
   await expect(ed.getByLabel("Homepage of wc")).toHaveValue(
     "https://www.gnu.org/software/coreutils/",
   );
@@ -197,4 +198,94 @@ test("F-604 F-703 UX-04: below 1024 px a meta.yml tab shows the read-only note",
   await resize(page, NARROW);
   await expect(page.locator(".read-only-file-note")).toBeVisible();
   await expect(form(page)).toHaveCount(0);
+});
+
+test("F-716 step 1 FI-20 ADR-0103: in f604-inputs the meta.yml form shows the update banner with Review update, which opens the Update dialog; in f604-start there is no banner", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await page.setViewportSize(WIDE);
+  await page.goto("./");
+  await openProject(page, readProject(INPUTS));
+  await canvasReady(page);
+  await openMeta(page);
+  const banner = form(page).locator(".notice");
+  await expect(banner).toContainText(
+    "Inputs and outputs differ from the process. Update them from main.nf?",
+  );
+  await banner.getByRole("button", { name: "Review update" }).click();
+  await expect(updateDialog(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(updateDialog(page)).toHaveCount(0);
+
+  await page.goto("./");
+  await openProject(page, readProject(START));
+  await canvasReady(page);
+  await openMeta(page);
+  await expect(form(page).locator(".notice")).toHaveCount(0);
+});
+
+test("F-716 step 1 FI-20: typing 'qc,' and 'reads' Enter adds two keywords and Backspace removes the last, each one undo step, and the YAML keywords list matches", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await page.setViewportSize(WIDE);
+  await page.goto("./");
+  await openProject(page, readProject(START));
+  await canvasReady(page);
+  await openMeta(page);
+  const keywords = form(page).getByRole("group", { name: "Keywords" });
+  const input = keywords.getByPlaceholder("Add keyword");
+  const before = await historyStatus(page);
+  await input.click();
+  await input.pressSequentially("qc,");
+  await expect(keywords).toContainText("qc");
+  await input.pressSequentially("reads");
+  await input.press("Enter");
+  await expect(keywords).toContainText("reads");
+  await expect
+    .poll(async () =>
+      ((await projectFile(page, META)) ?? "").includes("- reads"),
+    )
+    .toBe(true);
+  expect((await historyStatus(page)).undoCount).toBe(before.undoCount + 2);
+  await input.press("Backspace");
+  await expect(keywords).not.toContainText("reads");
+  await expect
+    .poll(async () =>
+      ((await projectFile(page, META)) ?? "").includes("- reads"),
+    )
+    .toBe(false);
+  expect(((await projectFile(page, META)) ?? "").includes("- qc")).toBe(true);
+  expect((await historyStatus(page)).undoCount).toBe(before.undoCount + 3);
+});
+
+test("F-716 step 1 FI-20: + Add tool then a name and Enter adds a tool; Remove tool removes it", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await page.setViewportSize(WIDE);
+  await page.goto("./");
+  await openProject(page, readProject(START));
+  await canvasReady(page);
+  await openMeta(page);
+  const tools = form(page).getByRole("region", { name: "Tools" });
+  await tools.getByRole("button", { name: "Add tool" }).click();
+  const name = tools.getByLabel("New tool name");
+  await expect(name).toBeFocused();
+  await name.fill("seqkit");
+  await name.press("Enter");
+  await expect(tools.getByLabel("Description of seqkit")).toBeVisible();
+  await expect
+    .poll(async () =>
+      ((await projectFile(page, META)) ?? "").includes("seqkit:"),
+    )
+    .toBe(true);
+  await tools.getByRole("button", { name: "Remove tool seqkit" }).click();
+  await expect(tools.getByLabel("Description of seqkit")).toHaveCount(0);
+  await expect
+    .poll(async () =>
+      ((await projectFile(page, META)) ?? "").includes("seqkit:"),
+    )
+    .toBe(false);
 });

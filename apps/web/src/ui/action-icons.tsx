@@ -23,6 +23,7 @@ const SHAPES = {
     </>
   ),
   plus: <path d="M8 3v10M3 8h10" />,
+  minus: <path d="M3 8h10" />,
   edit: <path d="M10.5 2.5l3 3L6 13H3v-3z" />,
   code: <path d="M5.5 4L2 8l3.5 4M10.5 4L14 8l-3.5 4" />,
   open: <path d="M3 3h10v10H3zM3 6.5h10" />,

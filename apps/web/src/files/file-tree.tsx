@@ -1,7 +1,7 @@
 import type { FileTreeRow } from "@nf-builder/engine";
 import { formatBytes } from "@nf-builder/sources";
 import type { JSX, KeyboardEvent } from "react";
-import { ChevronIcon, GlyphIcon } from "../shell/icons";
+import { GlyphIcon } from "../shell/icons";
 
 /** What a badge says: the error count when there is one, else (a verbatim or partial parse with no problem) a neutral note. */
 const parseErrors = (n: number): string =>
@@ -72,7 +72,7 @@ export function FileTree({
             row.kind === "folder" ? row.expanded === true : undefined
           }
           tabIndex={row.path === stop ? 0 : -1}
-          style={{ paddingInlineStart: `${(row.level - 1) * 16 + 4}px` }}
+          style={{ paddingInlineStart: `${8 + (row.level - 1) * 16}px` }}
           onFocus={(event) => {
             if (event.target === event.currentTarget) onSelect(row.path);
           }}
@@ -83,13 +83,12 @@ export function FileTree({
             onContextMenu(row, { x: event.clientX, y: event.clientY });
           }}
         >
-          <span className="file-chevron">
-            {row.kind === "folder" ? (
-              <ChevronIcon direction={row.expanded ? "down" : "right"} />
-            ) : null}
-          </span>
           <GlyphIcon name={row.kind === "folder" ? "folder" : "file"} />
-          <span className="file-name">{row.name}</span>
+          <span
+            className={row.kind === "folder" ? "file-name" : "file-name mono"}
+          >
+            {row.name}
+          </span>
           {row.registry === null ? null : (
             <span
               className="file-tag"

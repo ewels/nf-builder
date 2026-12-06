@@ -1,23 +1,68 @@
+/* the Files view fills the column body and carries its own padding (F-716, design: header 10 px, tree 6 px) */
+.column-body:has(#left-panel-files:not([hidden]) .files-panel) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+#left-panel-files:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.files-drop {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .files-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
+}
+
+.files-panel > .muted,
+.files-panel > .files-alert,
+.files-panel > .files-status {
+  margin-inline: 10px;
 }
 
 .file-tree {
   list-style: none;
   margin: 0;
-  padding: 0;
-  font-size: var(--text-md);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12.5px;
 }
 
 .file-row {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
-  min-height: 26px;
-  padding-inline-end: var(--space-2);
+  gap: 6px;
+  height: 26px;
+  padding-inline-end: 8px;
   border-radius: var(--radius-1);
+  color: var(--text);
   cursor: pointer;
   white-space: nowrap;
+}
+
+.file-row svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--text-subtle);
+}
+
+.file-row[aria-selected="true"] svg {
+  color: var(--accent-text);
 }
 
 .file-row:hover {
@@ -32,13 +77,6 @@
 .file-row:focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 1px var(--focus);
-}
-
-.file-chevron {
-  display: inline-flex;
-  width: 16px;
-  flex: none;
-  color: var(--text-subtle);
 }
 
 .file-name {
@@ -74,18 +112,19 @@
 .files-header {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
-  margin-bottom: var(--space-2);
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 10px 10px 8px;
 }
 
-.files-title {
+.files-config {
   flex: 1;
   min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-size: var(--text-md);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.files-config svg {
+  width: 16px;
+  height: 16px;
 }
 
 .files-status:empty {
@@ -98,7 +137,7 @@
 }
 
 .files-hint {
-  margin-top: var(--space-3);
+  margin: var(--space-3) 10px;
   padding: var(--space-3);
   font-size: var(--text-sm);
   border: 1px dashed var(--border-strong);
@@ -110,11 +149,4 @@
   background: var(--accent-subtle);
   outline: 1px dashed var(--accent);
   outline-offset: -2px;
-}
-
-.files-config {
-  align-self: flex-start;
-  margin: 0 0 var(--space-2);
-  font: inherit;
-  font-size: 12px;
 }

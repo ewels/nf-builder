@@ -19,7 +19,6 @@ describe("F-318 files configuration button", () => {
         <FilesPanelView
           status="ready"
           message={null}
-          projectName="Demo"
           rows={[]}
           selected={null}
           onSelect={() => undefined}

@@ -340,3 +340,104 @@
 .form-row-stack > .error {
   grid-column: 1 / 2;
 }
+
+/* chip input (F-716, ADR 0103) */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-subtle);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chip-remove:hover {
+  color: var(--text);
+}
+
+.chip-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 6px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-1);
+}
+
+.chip-input:hover {
+  border-color: var(--border-hover);
+}
+
+.chip-input:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+
+.chip-input ul {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip-input input {
+  flex: 1 1 96px;
+  min-width: 0;
+  padding: 0 4px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.chip-input[data-disabled] {
+  background: var(--surface-2);
+}
+
+/* full-width tinted note (F-716) */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-2);
+  font-size: var(--text-sm);
+}
+
+.notice-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.notice-info {
+  background: var(--info-subtle);
+  color: var(--info-text);
+}
+
+.notice-warning {
+  background: var(--warning-subtle);
+  color: var(--warning-text);
+}

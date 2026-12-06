@@ -19,6 +19,7 @@ describe("F-713 action icons", () => {
         "more",
         "search",
         "plus",
+        "minus",
         "edit",
         "code",
         "open",

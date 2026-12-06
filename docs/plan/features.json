@@ -1938,8 +1938,8 @@
         "`assets/metro_map.mmd` opens in a metro map view with Preview, Split and Code, the out-of-date banner with \"Regenerate…\", the legend, and a zoom and download toolbar; its details pane shows \"Metro map (nf-metro)\", where the map comes from, \"Regenerate…\" and \"About nf-metro\"; while rendering it shows a spinner and \"Drawing the metro map…\" instead of the raw text; the map in the workflow details pane is not cut off",
         "@visual baselines for the meta.yml form, the Files view and the metro map view, light and dark, are compared side by side with the MetaYml and FilesMetro PNGs before merge"
       ],
-      "passes": false,
-      "notes": "Audit: meta.yml form, Files and metro map. ADR 0103 supersedes ADR 0102's chip-input line. Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes. Done (PR #114): baselines from CI run 47634898137 compared with Schema-light/dark.png; differences recorded in ADR 0109."
+      "passes": true,
+      "notes": "Audit: meta.yml form, Files and metro map. ADR 0103 supersedes ADR 0102's chip-input line. Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes. Done (PR #114): baselines from CI run 47634898137 compared with Schema-light/dark.png; differences recorded in ADR 0109. Correction: the \"Done (PR #114)\" note above belongs to F-715. F-716 done (PR #116): baselines from CI run 47646121097 compared with MetaYml-light/dark.png and FilesMetro-light/dark.png; differences recorded in ADR 0110."
     },
     {
       "id": "F-717",

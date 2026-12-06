@@ -1,5 +1,9 @@
 // What kind of editor a project file gets (F-605, FI-30, FI-32, UX-52). Pure and eager: no Monaco, no Shiki.
-import { languageOf, type WorkflowRef } from "@nf-builder/engine";
+import {
+  languageOf,
+  METRO_MMD_PATH,
+  type WorkflowRef,
+} from "@nf-builder/engine";
 
 export type EditorLanguage =
   | "nextflow"
@@ -74,10 +78,14 @@ export function editorLanguageOf(path: string): EditorLanguage {
   return "plaintext";
 }
 
-type FileEditor = "markdown" | "code";
+type FileEditor = "markdown" | "metro" | "code";
 
-/** Markdown exactly when the engine's AR-01 rule says so, so `README.MD` opens as code. */
+/**
+ * Markdown exactly when the engine's AR-01 rule says so, so `README.MD` opens as code; the metro map for exactly the
+ * `.mmd` nf-builder draws (F-716); every other file as code.
+ */
 export function fileEditorOf(path: string): FileEditor {
+  if (path === METRO_MMD_PATH) return "metro";
   return languageOf(path) === "markdown" ? "markdown" : "code";
 }
 
