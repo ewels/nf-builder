@@ -83,6 +83,8 @@ const viewOf = (over: Partial<SchemaView> = {}): SchemaView => ({
   rows: null,
   link: null,
   samplesheets: {},
+  usedBy: [],
+  meta: {},
   ...over,
 });
 
@@ -451,6 +453,8 @@ describe("F-603 samplesheet schema rows mode", () => {
     },
     link: { param: "input", record: "Sample", recordPath: "main.nf" },
     samplesheets: {},
+    usedBy: [],
+    meta: {},
     ...over,
   });
   const lastColumns = (apply: ReturnType<typeof vi.fn>): SamplesheetColumn[] =>

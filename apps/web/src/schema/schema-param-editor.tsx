@@ -6,7 +6,8 @@ import type {
   SchemaParamRow,
   SchemaType,
 } from "@nf-builder/engine";
-import type { JSX } from "react";
+import { type JSX, useId } from "react";
+import { FormRow } from "../ui/form-row";
 import { Select } from "../ui/select";
 import { CommitField } from "./commit-field";
 import type { SchemaCtx } from "./schema-ctx";
@@ -49,6 +50,8 @@ export function SchemaParamEditor({
   const hasList = row.type === "object" || row.type === "array";
   const rows = ctx.mode === "rows";
   const column = row as Partial<SamplesheetColumn>;
+  const flagsId = useId();
+  const sheet = rows ? undefined : ctx.samplesheets[row.name];
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would restyle the column; the group role names the editor
     <div
@@ -82,58 +85,69 @@ export function SchemaParamEditor({
           )
         }
       />
-      <div className="schema-field">
-        <label id={`${row.name}-type-label`} htmlFor={`${row.name}-type`}>
-          Type
-        </label>
-        <Select
-          id={`${row.name}-type`}
-          aria-labelledby={`${row.name}-type-label`}
-          value={row.type}
-          options={TYPES.map((t) => ({ value: t, label: t }))}
-          disabled={off}
-          onChange={(type: SchemaType) => {
-            const fitDefault = parseDefault(type, defaultText(row));
-            const fitEnum = parseEnum(type, enumText(row));
-            change(
-              {
-                type,
-                default:
-                  fitDefault.ok && !hasListType(type) ? fitDefault.value : null,
-                enum: fitEnum.ok && !hasListType(type) ? fitEnum.value : null,
-                format: type === "string" ? row.format : "",
-              },
-              `Changed ${row.name} to ${type}`,
-            );
-          }}
-        />
-      </div>
-      {row.type === "boolean" ? (
-        <div className="schema-field">
-          <label
-            id={`${row.name}-default-label`}
-            htmlFor={`${row.name}-default`}
-          >
-            Default
-          </label>
+      <FormRow label="Type">
+        {(c) => (
           <Select
-            id={`${row.name}-default`}
-            aria-labelledby={`${row.name}-default-label`}
-            value={row.default === null ? "" : String(row.default)}
-            options={[
-              { value: "", label: "No default" },
-              { value: "true", label: "true" },
-              { value: "false", label: "false" },
-            ]}
+            id={c.id}
+            aria-labelledby={c.labelId}
+            value={row.type}
+            options={TYPES.map((t) => ({ value: t, label: t }))}
             disabled={off}
-            onChange={(next) =>
+            onChange={(type: SchemaType) => {
+              const fitDefault = parseDefault(type, defaultText(row));
+              const fitEnum = parseEnum(type, enumText(row));
               change(
-                { default: next === "" ? null : next === "true" },
-                `Changed the default of ${row.name}`,
-              )
+                {
+                  type,
+                  default:
+                    fitDefault.ok && !hasListType(type)
+                      ? fitDefault.value
+                      : null,
+                  enum: fitEnum.ok && !hasListType(type) ? fitEnum.value : null,
+                  format: type === "string" ? row.format : "",
+                },
+                `Changed ${row.name} to ${type}`,
+              );
+            }}
+          />
+        )}
+      </FormRow>
+      <FormRow label="Format">
+        {(c) => (
+          <Select
+            id={c.id}
+            aria-labelledby={c.labelId}
+            value={row.format}
+            options={FORMATS.map(([value, label]) => ({ value, label }))}
+            disabled={off || row.type !== "string"}
+            onChange={(format: SchemaFormat) =>
+              change({ format }, `Changed the format of ${row.name}`)
             }
           />
-        </div>
+        )}
+      </FormRow>
+      {row.type === "boolean" ? (
+        <FormRow label="Default">
+          {(c) => (
+            <Select
+              id={c.id}
+              aria-labelledby={c.labelId}
+              value={row.default === null ? "" : String(row.default)}
+              options={[
+                { value: "", label: "No default" },
+                { value: "true", label: "true" },
+                { value: "false", label: "false" },
+              ]}
+              disabled={off}
+              onChange={(next) =>
+                change(
+                  { default: next === "" ? null : next === "true" },
+                  `Changed the default of ${row.name}`,
+                )
+              }
+            />
+          )}
+        </FormRow>
       ) : (
         <CommitField
           label="Default"
@@ -213,82 +227,99 @@ export function SchemaParamEditor({
       <CommitField
         label="Pattern"
         value={row.pattern}
+        mono
         disabled={off || row.type !== "string"}
+        hint="A JSON Schema 2020-12 regular expression."
         onCommit={(draft) =>
           change({ pattern: draft }, `Changed the pattern of ${row.name}`)
         }
       />
-      <div className="schema-field">
-        <label id={`${row.name}-format-label`} htmlFor={`${row.name}-format`}>
-          Format
-        </label>
-        <Select
-          id={`${row.name}-format`}
-          aria-labelledby={`${row.name}-format-label`}
-          value={row.format}
-          options={FORMATS.map(([value, label]) => ({ value, label }))}
-          disabled={off || row.type !== "string"}
-          onChange={(format: SchemaFormat) =>
-            change({ format }, `Changed the format of ${row.name}`)
-          }
-        />
-      </div>
-      <div className="schema-checks">
-        <label>
-          <input
-            type="checkbox"
-            checked={row.required}
-            disabled={off}
-            onChange={(e) =>
-              change(
-                { required: e.target.checked },
-                `${e.target.checked ? "Required" : "Made optional"}: ${row.name}`,
-              )
-            }
-          />
-          Required
-        </label>
-        {rows ? (
-          <label>
-            <input
-              type="checkbox"
-              checked={column.exists === true}
-              disabled={off}
-              onChange={(e) =>
-                change(
-                  { exists: e.target.checked },
-                  `${e.target.checked ? "Required a file for" : "Dropped the file check of"} ${row.name}`,
-                )
-              }
-            />
-            File must exist
-          </label>
-        ) : (
-          <label>
-            <input
-              type="checkbox"
-              checked={row.hidden}
-              disabled={off}
-              onChange={(e) =>
-                change(
-                  { hidden: e.target.checked },
-                  `${e.target.checked ? "Hid" : "Showed"} ${row.name}`,
-                )
-              }
-            />
-            Hidden
-          </label>
-        )}
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm schema-remove"
-          disabled={!ctx.editable}
-          onClick={() =>
-            ctx.onApply(removeRow(ctx.form, row.name), `Removed ${row.name}`)
+      {sheet === undefined ? null : (
+        <FormRow
+          label="Schema"
+          action={
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => ctx.onOpenSheet(sheet)}
+            >
+              Edit samplesheet
+            </button>
           }
         >
-          Remove {row.name}
-        </button>
+          {(c) => (
+            <input
+              id={c.id}
+              className="mono input-readonly"
+              type="text"
+              readOnly
+              value={sheet}
+            />
+          )}
+        </FormRow>
+      )}
+      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would restyle the form row; the group role names the flags */}
+      <div className="form-row" role="group" aria-labelledby={flagsId}>
+        <span id={flagsId} className="label">
+          Flags
+        </span>
+        <div className="schema-checks">
+          <label>
+            <input
+              type="checkbox"
+              checked={row.required}
+              disabled={off}
+              onChange={(e) =>
+                change(
+                  { required: e.target.checked },
+                  `${e.target.checked ? "Required" : "Made optional"}: ${row.name}`,
+                )
+              }
+            />
+            Required
+          </label>
+          {rows ? (
+            <label>
+              <input
+                type="checkbox"
+                checked={column.exists === true}
+                disabled={off}
+                onChange={(e) =>
+                  change(
+                    { exists: e.target.checked },
+                    `${e.target.checked ? "Required a file for" : "Dropped the file check of"} ${row.name}`,
+                  )
+                }
+              />
+              File must exist
+            </label>
+          ) : (
+            <label>
+              <input
+                type="checkbox"
+                checked={row.hidden}
+                disabled={off}
+                onChange={(e) =>
+                  change(
+                    { hidden: e.target.checked },
+                    `${e.target.checked ? "Hid" : "Showed"} ${row.name}`,
+                  )
+                }
+              />
+              Hidden
+            </label>
+          )}
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm schema-remove"
+            disabled={!ctx.editable}
+            onClick={() =>
+              ctx.onApply(removeRow(ctx.form, row.name), `Removed ${row.name}`)
+            }
+          >
+            Remove {row.name}
+          </button>
+        </div>
       </div>
     </div>
   );
