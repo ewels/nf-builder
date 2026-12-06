@@ -5,15 +5,18 @@ import {
   type DeclarationForm,
   type FormAddress,
   formChanged,
+  formHeading,
   formTitle,
 } from "@nf-builder/engine";
 import type { JSX } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { showModalOnce } from "../project/project-dialogs";
 import { useReadOnly } from "../read-only/read-only-store";
+import { DialogClose } from "../ui/dialog-close";
 import { CodeTab } from "./code-tab";
 import { ConfigureForm } from "./configure-form";
-import { fieldName } from "./form-fields";
+import { DocsForm } from "./docs-form";
+import { fieldName, focusField } from "./form-fields";
 import { MigrateDialog } from "./migrate-dialog";
 import "./popup.css";
 import {
@@ -26,12 +29,6 @@ import {
 
 const REGISTRY_NOTE =
   "This is a registry module. Editing it here means an update will overwrite your changes.";
-
-/** The file a form is in, and the name its Code tab model goes by. */
-const pathOf = (at: FormAddress): string =>
-  at.kind === "statement" ? at.target.path : at.path;
-const modelName = (at: FormAddress, kind: DeclarationForm["kind"]): string =>
-  at.kind === "declaration" ? at.name : formTitle(at, kind).slice(5);
 
 export default function EditPopup(): JSX.Element | null {
   const status = usePopup((s) => s.status);
@@ -56,18 +53,20 @@ function PopupDialog(): JSX.Element | null {
   const opener = state.status === "closed" ? null : state.opener;
   const node = state.status === "closed" ? null : state.node;
   useEffect(() => showModalOnce(dialog.current), []);
-  // the field the opener asked for (a documentation suggestion, F-312), focused once the popup shows
+  // the field the opener asked for (a documentation suggestion, F-312), else the form's first one, focused once the popup shows
   const focus =
     state.status === "editing" || state.status === "applying"
       ? state.focus
       : null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: acts once, when the popup opens
   useEffect(() => {
-    if (focus === null) return;
-    const name = fieldName(focus.section, focus.row, focus.part);
-    dialog.current
-      ?.querySelector<HTMLElement>(`[data-field="${CSS.escape(name)}"]`)
-      ?.focus();
+    const body = dialog.current?.querySelector<HTMLElement>(".dialog-body");
+    if (focus === null) {
+      // no field was asked for: the first control of the form, never the head's × (ADR 0103)
+      body?.querySelector<HTMLElement>("[data-field]:not(:disabled)")?.focus();
+      return;
+    }
+    focusField(dialog.current, fieldName(focus.section, focus.row, focus.part));
   }, []);
   // the focus goes back to what opened the popup, or to its node if that was replaced
   useEffect(
@@ -87,6 +86,23 @@ function PopupDialog(): JSX.Element | null {
   const actions = popupStore.getState();
   const codeBlocked = isCodeBlocked(state);
   const edited = state.code.touched || formChanged(state.original, state.draft);
+  const heading = formHeading(state.at, state.original.kind);
+  const title = formTitle(state.at, state.original.kind);
+  const isProcess =
+    state.original.kind === "typedProcess" ||
+    state.original.kind === "legacyProcess";
+  const tabs: readonly { section: Section; label: string }[] = [
+    { section: "configure", label: "Configure" },
+    { section: "code", label: "Code" },
+    ...(isProcess ? [{ section: "docs" as const, label: "Docs" }] : []),
+  ];
+  const tabBlocked = (section: Section) => codeBlocked && section !== "code";
+  /** Esc and the × share this: close, or ask first when the code was edited. */
+  const requestCancel = () => {
+    if (applying) return;
+    if (state.discarding) actions.keepEditing();
+    else actions.requestClose();
+  };
   return (
     <dialog
       ref={dialog}
@@ -94,9 +110,7 @@ function PopupDialog(): JSX.Element | null {
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
-        if (applying) return;
-        if (state.discarding) actions.keepEditing();
-        else actions.requestClose();
+        requestCancel();
       }}
       onClose={() => actions.closePopup()}
     >
@@ -107,52 +121,67 @@ function PopupDialog(): JSX.Element | null {
         }}
       >
         <div className="dialog-head">
-          <h2 id={titleId}>{formTitle(state.at, state.original.kind)}</h2>
-          <div
-            role="tablist"
-            aria-label="Edit sections"
-            className="popup-tabs"
-            onKeyDown={(event) => {
-              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
-                return;
-              event.preventDefault();
-              const next: Section =
-                state.section === "configure" ? "code" : "configure";
-              void actions.showSection(next);
-              document.getElementById(`${titleId}-${next}`)?.focus();
-            }}
+          <span
+            className={`popup-kind kind-${heading.tone}`}
+            aria-hidden="true"
           >
-            <button
-              className="popup-tab"
-              type="button"
-              role="tab"
-              id={`${titleId}-configure`}
-              aria-selected={state.section === "configure"}
-              aria-controls={`${titleId}-configure-panel`}
-              aria-disabled={codeBlocked || undefined}
-              title={
-                codeBlocked
-                  ? `Fix the code first: ${state.code.message ?? ""}`
-                  : undefined
-              }
-              tabIndex={state.section === "configure" ? 0 : -1}
-              onClick={() => void actions.showSection("configure")}
-            >
-              Configure
-            </button>
-            <button
-              className="popup-tab"
-              type="button"
-              role="tab"
-              id={`${titleId}-code`}
-              aria-selected={state.section === "code"}
-              aria-controls={`${titleId}-code-panel`}
-              tabIndex={state.section === "code" ? 0 : -1}
-              onClick={() => void actions.showSection("code")}
-            >
-              Code
-            </button>
+            {heading.letter}
+          </span>
+          <div className="dialog-head-text">
+            <h2 id={titleId} className="mono">
+              <span className="visually-hidden">
+                {title.slice(0, title.length - heading.name.length)}
+              </span>
+              {heading.name}
+            </h2>
+            <div className="hint">
+              {heading.path} · {heading.kindWord}
+            </div>
           </div>
+          <DialogClose onClick={requestCancel} disabled={applying} />
+        </div>
+        <div
+          role="tablist"
+          aria-label="Edit sections"
+          className="popup-tabs"
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            // the tabs that can be shown: with code that doesn't parse, only Code
+            const shown = tabs.filter((t) => !tabBlocked(t.section));
+            const at = shown.findIndex((t) => t.section === state.section);
+            const by = event.key === "ArrowRight" ? 1 : -1;
+            const next = shown[(at + by + shown.length) % shown.length];
+            if (next === undefined) return;
+            void actions.showSection(next.section);
+            document.getElementById(`${titleId}-${next.section}`)?.focus();
+          }}
+        >
+          {tabs.map((t) => {
+            // the code on show doesn't parse: only Code can be shown until it does
+            const blocked = tabBlocked(t.section);
+            return (
+              <button
+                key={t.section}
+                className="subtab"
+                type="button"
+                role="tab"
+                id={`${titleId}-${t.section}`}
+                aria-selected={state.section === t.section}
+                aria-controls={`${titleId}-${t.section}-panel`}
+                aria-disabled={blocked || undefined}
+                title={
+                  blocked
+                    ? `Fix the code first: ${state.code.message ?? ""}`
+                    : undefined
+                }
+                tabIndex={state.section === t.section ? 0 : -1}
+                onClick={() => void actions.showSection(t.section)}
+              >
+                {t.label}
+              </button>
+            );
+          })}
         </div>
         <div className="dialog-body">
           {state.at.kind === "declaration" &&
@@ -166,14 +195,43 @@ function PopupDialog(): JSX.Element | null {
             className="popup-panel"
             hidden={state.section !== "configure"}
           >
-            <ConfigureForm
-              draft={state.draft}
-              choices={state.choices}
-              fields={state.fields}
-              disabled={applying}
-              onChange={(change) => actions.updateDraft(change)}
-            />
+            {/* Configure and Docs edit the same fields: one of them is mounted at a time */}
+            {state.section === "docs" ? null : (
+              <ConfigureForm
+                draft={state.draft}
+                choices={state.choices}
+                fields={state.fields}
+                disabled={applying}
+                onChange={(change) => actions.updateDraft(change)}
+              />
+            )}
           </div>
+          {isProcess ? (
+            <div
+              role="tabpanel"
+              id={`${titleId}-docs-panel`}
+              aria-labelledby={`${titleId}-docs`}
+              className="popup-panel"
+              hidden={state.section !== "docs"}
+            >
+              {state.section === "docs" &&
+              (state.draft.kind === "typedProcess" ||
+                state.draft.kind === "legacyProcess") ? (
+                <DocsForm
+                  draft={state.draft}
+                  fields={state.fields}
+                  disabled={applying}
+                  onChange={(change) =>
+                    actions.updateDraft((d) =>
+                      d.kind === "typedProcess" || d.kind === "legacyProcess"
+                        ? change(d)
+                        : d,
+                    )
+                  }
+                />
+              ) : null}
+            </div>
+          ) : null}
           <div
             role="tabpanel"
             id={`${titleId}-code-panel`}
@@ -183,8 +241,8 @@ function PopupDialog(): JSX.Element | null {
           >
             {codeSeen ? (
               <CodeTab
-                path={pathOf(state.at)}
-                name={modelName(state.at, state.original.kind)}
+                path={heading.path}
+                name={heading.name}
                 text={state.code.text}
                 span={state.span}
                 check={state.code.check}
@@ -225,6 +283,7 @@ function PopupDialog(): JSX.Element | null {
           </div>
         ) : null}
         <div className="dialog-buttons popup-actions">
+          <span className="dialog-hint">Changes apply as one undo step</span>
           {/* offered from the process as the project has it: with edits pending the draft would be left behind */}
           {state.migration !== null && !readOnly && !edited ? (
             <button

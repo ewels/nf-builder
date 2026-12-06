@@ -19,3 +19,7 @@
   font-size: 12px;
   color: var(--text-muted);
 }
+
+.value-mode-row > [role="radiogroup"] {
+  flex: none;
+}

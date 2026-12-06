@@ -6,7 +6,8 @@ import type {
   FormChoices,
 } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
-import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { FormRow } from "../ui/form-row";
+import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
 export function FactoryFormView({
@@ -32,25 +33,34 @@ export function FactoryFormView({
           <option key={f} value={f} />
         ))}
       </datalist>
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Factory</legend>
-        <p className="popup-note">Called on {draft.namespace}.</p>
-        {text(
-          "factory",
-          null,
-          "",
-          "Channel factory",
-          draft.factory,
-          (v) => onChange((d) => ({ ...d, factory: v })),
-          { list: factoriesId, mono: true },
-        )}
-      </fieldset>
-      <div className="popup-lists" aria-disabled={disabled || undefined}>
+      <fieldset className="popup-form" disabled={disabled}>
+        <section className="popup-section">
+          <FormRow
+            label="Factory"
+            help={
+              <span className="popup-note">Called on {draft.namespace}.</span>
+            }
+          >
+            {(c) =>
+              text(
+                "factory",
+                null,
+                "",
+                "Channel factory",
+                draft.factory,
+                (v) => onChange((d) => ({ ...d, factory: v })),
+                { list: factoriesId, mono: true, id: c.id },
+              )
+            }
+          </FormRow>
+        </section>
         <RowList
           legend="Arguments"
+          section="arguments"
           noun="argument"
+          layout="keyed"
           rows={draft.args}
-          label={(row, i) => row.name || `${i + 1}`}
+          label={(row) => row.name}
           onAdd={() =>
             set([
               ...draft.args,
@@ -58,7 +68,7 @@ export function FactoryFormView({
             ])
           }
           onRemove={(i) => set(withoutAt(draft.args, i))}
-          onMove={(i, by) => set(moved(draft.args, i, by))}
+          onMove={(next) => set(next)}
           render={(row, i) => (
             <>
               {text(
@@ -89,7 +99,7 @@ export function FactoryFormView({
             </>
           )}
         />
-      </div>
+      </fieldset>
     </div>
   );
 }

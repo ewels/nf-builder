@@ -14,6 +14,7 @@ import {
   useId,
   useRef,
 } from "react";
+import type { FormRowControl } from "../ui/form-row";
 import { ValueModeField } from "../ui/value-mode-field";
 
 /** The `data-field` of a field: `inputs.0.name`, `description`. */
@@ -28,15 +29,11 @@ export const withoutAt = <T,>(rows: readonly T[], i: number): T[] =>
   rows.filter((_, j) => j !== i);
 export const replaceAt = <T,>(rows: readonly T[], i: number, row: T): T[] =>
   rows.map((r, j) => (j === i ? row : r));
-export const moved = <T,>(rows: readonly T[], i: number, by: -1 | 1): T[] => {
-  const next = [...rows];
-  const other = next[i + by];
-  const here = next[i];
-  if (other === undefined || here === undefined) return next;
-  next[i + by] = here;
-  next[i] = other;
-  return next;
-};
+/** Focuses the field named `name` (a `data-field`) under `root`; nothing when it isn't there. */
+export const focusField = (root: ParentNode | null, name: string): void =>
+  root
+    ?.querySelector<HTMLElement>(`[data-field="${CSS.escape(name)}"]`)
+    ?.focus();
 
 export interface FormFields {
   readonly root: RefObject<HTMLDivElement | null>;
@@ -65,7 +62,13 @@ export interface FormFields {
     label: string,
     value: string,
     update: (value: string) => void,
-    extra?: { list?: string; mono?: boolean },
+    /** The field has no visible label: a column header or a form row names it, and `label` names it for assistive technology. */
+    extra?: {
+      list?: string;
+      mono?: boolean;
+      id?: string;
+      placeholder?: string;
+    },
   ): JSX.Element;
   /** A value that can be plain text, a file or an expression (F-318). */
   valued(
@@ -76,6 +79,8 @@ export interface FormFields {
     value: { mode: ValueMode; text: string },
     modes: readonly ValueMode[],
     update: (next: { mode: ValueMode; text: string }) => void,
+    /** Inside a `FormRow`: the row gives the field its id and shows the message. */
+    control?: FormRowControl,
   ): JSX.Element;
   area(
     section: string,
@@ -84,6 +89,7 @@ export interface FormFields {
     update: (value: string) => void,
     mono: boolean,
     rows: number,
+    id?: string,
   ): JSX.Element;
 }
 
@@ -105,7 +111,7 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
       first.field.row,
       first.field.part,
     );
-    root.current?.querySelector<HTMLElement>(`[data-field="${name}"]`)?.focus();
+    focusField(root.current, name);
   }, [fields]);
 
   const field: FormFields["field"] = (section, row, part, label) => {
@@ -127,19 +133,6 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
         ),
     };
   };
-  const labelled = (
-    label: string,
-    f: ReturnType<typeof field>,
-    input: ReactNode,
-  ): JSX.Element => (
-    <span className="popup-field">
-      <span className="popup-field-label" aria-hidden="true">
-        {label}
-      </span>
-      {input}
-      {f.message}
-    </span>
-  );
   return {
     root,
     id,
@@ -147,21 +140,24 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
     field,
     text(section, row, part, label, value, update, extra = {}) {
       const f = field(section, row, part, label);
-      return labelled(
-        label,
-        f,
-        <input
-          {...f.props}
-          type="text"
-          value={value}
-          list={extra.list}
-          className={extra.mono ? "popup-mono" : undefined}
-          spellCheck={false}
-          onChange={(event) => update(event.target.value)}
-        />,
+      return (
+        <span className="popup-field">
+          <input
+            {...f.props}
+            id={extra.id}
+            type="text"
+            value={value}
+            list={extra.list}
+            placeholder={extra.placeholder}
+            className={extra.mono ? "popup-mono" : undefined}
+            spellCheck={false}
+            onChange={(event) => update(event.target.value)}
+          />
+          {f.message}
+        </span>
       );
     },
-    valued(section, row, part, label, value, modes, update) {
+    valued(section, row, part, label, value, modes, update, control) {
       const name = fieldName(section, row, part);
       return (
         <ValueModeField
@@ -171,17 +167,19 @@ export function useFormFields(fields: readonly FieldProblem[]): FormFields {
           mode={value.mode}
           modes={modes}
           problem={problems.get(name)}
+          control={control}
           hint={value.mode === "expression" ? null : stringHint(value.text)}
           onChange={update}
         />
       );
     },
-    area(section, label, value, update, mono, rows) {
+    area(section, label, value, update, mono, rows, id) {
       const f = field(section, null, null, label);
       return (
         <>
           <textarea
             {...f.props}
+            id={id}
             rows={rows}
             value={value}
             className={mono ? "popup-mono" : undefined}

@@ -72,7 +72,13 @@ describe("F-303 directive picker", () => {
   it("F-303 UX-41 UX-70: typing filters by name and summary, arrows and Enter add, and No directives match. shows when empty", async () => {
     const onPick = vi.fn();
     await act(async () =>
-      root.render(<DirectivePicker choices={choices} onPick={onPick} />),
+      root.render(
+        <DirectivePicker
+          choices={choices}
+          onPick={onPick}
+          onClose={() => undefined}
+        />,
+      ),
     );
     expect(options()).toEqual(["cpus", "memory", "container"]);
     const list = host.querySelector('[role="listbox"]') as HTMLElement;
@@ -95,7 +101,11 @@ describe("F-303 directive picker", () => {
   it("F-303 UX-41: the active option is announced with aria-activedescendant, and ArrowUp stops at the first", async () => {
     await act(async () =>
       root.render(
-        <DirectivePicker choices={choices} onPick={() => undefined} />,
+        <DirectivePicker
+          choices={choices}
+          onPick={() => undefined}
+          onClose={() => undefined}
+        />,
       ),
     );
     await press("ArrowDown");
@@ -113,11 +123,39 @@ describe("F-303 directive picker", () => {
   it("F-303 UX-41: clicking an option adds it", async () => {
     const onPick = vi.fn();
     await act(async () =>
-      root.render(<DirectivePicker choices={choices} onPick={onPick} />),
+      root.render(
+        <DirectivePicker
+          choices={choices}
+          onPick={onPick}
+          onClose={() => undefined}
+        />,
+      ),
     );
     await act(async () => {
       (host.querySelectorAll('[role="option"]')[2] as HTMLElement).click();
     });
     expect(onPick).toHaveBeenCalledWith(choices[2]);
+  });
+
+  it("F-711 step 5: Escape on empty closes the picker; with text it only clears the text; it has the focus and no visible label", async () => {
+    const onClose = vi.fn();
+    await act(async () =>
+      root.render(
+        <DirectivePicker
+          choices={choices}
+          onPick={() => undefined}
+          onClose={onClose}
+        />,
+      ),
+    );
+    expect(document.activeElement).toBe(search());
+    expect(search().getAttribute("aria-label")).toBe("Add a directive");
+    expect(host.querySelector("label")).toBeNull();
+    await type("cp");
+    await press("Escape");
+    expect(search().value).toBe("");
+    expect(onClose).not.toHaveBeenCalled();
+    await press("Escape");
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

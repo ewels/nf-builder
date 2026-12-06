@@ -7,7 +7,8 @@ import type {
   FunctionForm,
 } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
-import { moved, replaceAt, useFormFields, withoutAt } from "./form-fields";
+import { FormRow } from "../ui/form-row";
+import { replaceAt, useFormFields, withoutAt } from "./form-fields";
 import { RowList } from "./row-list";
 
 export function FunctionFormView({
@@ -23,7 +24,7 @@ export function FunctionFormView({
   readonly onChange: (change: (draft: FunctionForm) => FunctionForm) => void;
   readonly disabled?: boolean;
 }): JSX.Element {
-  const { root, id, text, area } = useFormFields(fields);
+  const { root, text, area } = useFormFields(fields);
   const typesId = useId();
   const set = (params: FunctionForm["params"]) =>
     onChange((d) => ({ ...d, params }));
@@ -34,20 +35,29 @@ export function FunctionFormView({
           <option key={t} value={t} />
         ))}
       </datalist>
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Name</legend>
-        {text("name", null, "", "Function name", draft.name, (v) =>
-          onChange((d) => ({ ...d, name: v })),
-        )}
-      </fieldset>
-      <div className="popup-lists" aria-disabled={disabled || undefined}>
+      <fieldset className="popup-form" disabled={disabled}>
+        <section className="popup-section">
+          <FormRow label="Name">
+            {(c) =>
+              text(
+                "name",
+                null,
+                "",
+                "Function name",
+                draft.name,
+                (v) => onChange((d) => ({ ...d, name: v })),
+                { mono: true, id: c.id },
+              )
+            }
+          </FormRow>
+        </section>
         <RowList
           legend="Parameters"
+          section="parameters"
           noun="parameter"
+          head={["Name", "Type"]}
           rows={draft.params}
-          label={(row, i) =>
-            row.kind === "named" ? row.name || `${i + 1}` : `${i + 1}`
-          }
+          label={(row, i) => (row.kind === "named" ? row.name : "")}
           code={(row) => (row.kind === "code" ? row.text : null)}
           onAdd={() =>
             set([
@@ -56,7 +66,7 @@ export function FunctionFormView({
             ])
           }
           onRemove={(i) => set(withoutAt(draft.params, i))}
-          onMove={(i, by) => set(moved(draft.params, i, by))}
+          onMove={(next) => set(next)}
           render={(row, i) =>
             row.kind !== "named" ? null : (
               <>
@@ -67,6 +77,7 @@ export function FunctionFormView({
                   "Parameter name",
                   row.name,
                   (v) => set(replaceAt(draft.params, i, { ...row, name: v })),
+                  { mono: true },
                 )}
                 {text(
                   "parameters",
@@ -81,38 +92,43 @@ export function FunctionFormView({
             )
           }
         />
-      </div>
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend>Return type</legend>
-        {draft.legacyReturn ? (
-          <span className="popup-kept">
-            <code>{draft.returnType}</code>
-            <span className="popup-note">
-              Written before the name. Edit it in the Code tab.
-            </span>
-          </span>
-        ) : (
-          text(
-            "returnType",
-            null,
-            "",
-            "Return type",
-            draft.returnType,
-            (v) => onChange((d) => ({ ...d, returnType: v })),
-            { list: typesId, mono: true },
-          )
-        )}
-      </fieldset>
-      <fieldset className="popup-section" disabled={disabled}>
-        <legend id={`${id}-body`}>Body</legend>
-        {area(
-          "body",
-          "Body",
-          draft.body,
-          (v) => onChange((d) => ({ ...d, body: v })),
-          true,
-          8,
-        )}
+        <section className="popup-section">
+          <FormRow label="Return type">
+            {(c) =>
+              draft.legacyReturn ? (
+                <span className="popup-kept">
+                  <code>{draft.returnType}</code>
+                  <span className="popup-note">
+                    Written before the name. Edit it in the Code tab.
+                  </span>
+                </span>
+              ) : (
+                text(
+                  "returnType",
+                  null,
+                  "",
+                  "Return type",
+                  draft.returnType,
+                  (v) => onChange((d) => ({ ...d, returnType: v })),
+                  { list: typesId, mono: true, id: c.id },
+                )
+              )
+            }
+          </FormRow>
+          <FormRow label="Body">
+            {(c) =>
+              area(
+                "body",
+                "Body",
+                draft.body,
+                (v) => onChange((d) => ({ ...d, body: v })),
+                true,
+                8,
+                c.id,
+              )
+            }
+          </FormRow>
+        </section>
       </fieldset>
     </div>
   );

@@ -101,7 +101,19 @@ test("F-304 step 2 UX-44: a syntax error disables Apply and Configure and shows 
     "aria-disabled",
     "true",
   );
+  // the Docs tab is off too, and the arrow keys don't land on a tab that is off
+  await expect(dialog.getByRole("tab", { name: "Docs" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await dialog.getByRole("tab", { name: "Code" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("tab", { name: "Code" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   // the editor keeps its own undo; the project's history doesn't move
+  await dialog.locator(".monaco-editor .view-lines").click();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(apply).toBeEnabled();
   await expect(

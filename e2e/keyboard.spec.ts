@@ -429,15 +429,12 @@ test("F-701 step 1 UX-70 QA-11: build Hello world from blank with only the keybo
   await tabTo(page, popupDialog.getByRole("button", { name: "Add argument" }));
   await page.keyboard.press("Enter");
   const arg = popupDialog.getByRole("tabpanel").getByRole("listitem");
-  // the value is an expression, not text: ArrowRight picks the second radio of the group
-  await tabTo(page, arg.getByRole("radio", { name: "Text" }));
+  // the value is an expression, not a string: ArrowRight picks the second radio of the group
+  await tabTo(page, arg.getByRole("radio", { name: "String" }));
   await page.keyboard.press("ArrowRight");
-  await expect(arg.getByRole("radio", { name: "Expression" })).toBeChecked();
-  await tabTo(
-    page,
-    arg.getByRole("textbox", { name: /^Value of argument/ }),
-    "Shift+Tab",
-  );
+  await expect(arg.getByRole("radio", { name: "Expr" })).toBeChecked();
+  // the mode control comes before the value now, so the value is the next stop
+  await tabTo(page, arg.getByRole("textbox", { name: /^Value of argument/ }));
   await page.keyboard.type("params.greeting");
   await tabTo(page, popupDialog.getByRole("button", { name: "Apply" }));
   await page.keyboard.press("Enter");
@@ -460,7 +457,7 @@ test("F-701 step 1 UX-70 QA-11: build Hello world from blank with only the keybo
   await page.keyboard.press("Enter");
   await tabTo(page, panel.getByRole("button", { name: "Add output" }));
   await page.keyboard.press("Enter");
-  const input = panel.getByRole("group", { name: "Inputs" });
+  const input = panel.getByRole("region", { name: "Inputs" });
   await tabTo(
     page,
     input.getByRole("textbox", { name: "Input name" }),
@@ -469,7 +466,7 @@ test("F-701 step 1 UX-70 QA-11: build Hello world from blank with only the keybo
   await page.keyboard.type("greeting");
   await tabTo(page, input.getByRole("combobox", { name: "Input type" }));
   await replaceWith(page, "String");
-  const output = panel.getByRole("group", { name: "Outputs" });
+  const output = panel.getByRole("region", { name: "Outputs" });
   await tabTo(page, output.getByRole("textbox", { name: "Output value" }));
   await page.keyboard.type("greeting.txt");
   const script = panel.getByRole("textbox", { name: "Script", exact: true });

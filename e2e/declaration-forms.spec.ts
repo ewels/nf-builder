@@ -164,7 +164,7 @@ test("F-323 step 3 UX-41: an alias change renames its use; an entry added and an
   form = dialog(page, "Edit include");
   await expect(form).toBeVisible();
   // Kind is read by the workflow, so removing it is refused and the popup stays open
-  await form.getByRole("button", { name: "Remove entry Kind" }).click();
+  await form.getByRole("button", { name: "Remove Kind" }).click();
   await form.getByRole("button", { name: "Apply" }).click();
   await expect(form.locator(".popup-message")).toContainText(
     "Kind is still used on line",
@@ -175,7 +175,7 @@ test("F-323 step 3 UX-41: an alias change renames its use; an entry added and an
   await edit(page, "include greet, shout as loud, Sample, Kind").click();
   form = dialog(page, "Edit include");
   await form.locator('[data-field="entries.1.alias"]').fill("yell");
-  await form.getByRole("button", { name: "Remove entry Sample" }).click();
+  await form.getByRole("button", { name: "Remove Sample" }).click();
   await form.getByRole("button", { name: "Add entry", exact: true }).click();
   await form.locator('[data-field="entries.3.name"]').fill("whisper");
   await apply(form);

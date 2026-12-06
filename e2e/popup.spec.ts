@@ -143,6 +143,9 @@ test("F-303 step 3 UX-41 LA-34: deprecated directives are not offered", async ({
   await start(page, "popup-deprecated");
   await openPopupByDoubleClick(page, GREET_NODE);
   const dialog = popup(page);
+  await dialog
+    .getByRole("button", { name: "Add directive", exact: true })
+    .click();
   const search = dialog.getByRole("combobox", { name: "Add a directive" });
   await search.fill("storeDir");
   await expect(dialog.getByText("No directives match.")).toBeVisible();
@@ -176,8 +179,8 @@ test("F-303 step 4 UX-42: there is no control for changing kind", async ({
       'select, input[type=radio], [role=radiogroup]:not([data-field$=".mode"])',
     ),
   ).toHaveCount(0);
-  // the one list box is the directive picker's; the other combos are type and stage fields with suggestions
-  await expect(dialog.getByRole("listbox")).toHaveCount(1);
+  // the directive picker is closed until Add directive opens it: no list box yet; the combos are type and stage fields with suggestions
+  await expect(dialog.getByRole("listbox")).toHaveCount(0);
   const others = dialog.locator('[role="combobox"]:not(.directive-picker *)');
   expect(
     await others.evaluateAll((els) =>
@@ -242,7 +245,7 @@ test("F-303 UX-44: a refused value keeps the popup open, marks the field and say
   // File mode quotes whatever is typed, so only an expression can be malformed
   await chooseSegment(
     dialog.locator('[data-field="outputs.0.value.mode"]'),
-    "Expression",
+    "Expr",
   );
   await dialog.locator('[data-field="outputs.0.value"]').fill("file('a'");
   await dialog.getByRole("button", { name: "Apply" }).click();

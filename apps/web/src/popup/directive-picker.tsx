@@ -9,9 +9,12 @@ import type { SelectOption } from "../ui/listbox";
 export function DirectivePicker({
   choices,
   onPick,
+  onClose,
 }: {
   readonly choices: readonly DirectiveChoice[];
   readonly onPick: (choice: DirectiveChoice) => void;
+  /** Escape on an empty search: the picker is not wanted any more. */
+  readonly onClose: () => void;
 }): JSX.Element {
   const id = useId();
   const [query, setQuery] = useState("");
@@ -29,20 +32,26 @@ export function DirectivePicker({
     value: c.name,
     label: c.name,
   }));
+  // the summaries are Markdown from the language server (`*after*`); the list shows the plain words
   const summaryOf = (name: string) =>
-    choices.find((c) => c.name === name)?.summary ?? "";
+    (choices.find((c) => c.name === name)?.summary ?? "").replace(/[*`]/g, "");
   return (
-    <div className="directive-picker">
-      <label
-        id={`${id}-label`}
-        htmlFor={`${id}-search`}
-        className="directive-picker-label"
-      >
-        Add a directive
-      </label>
+    // the keys are the Combobox's inside; this only sees an Escape the Combobox left alone
+    // biome-ignore lint/a11y/noStaticElementInteractions: see above
+    <div
+      className="directive-picker"
+      onKeyDown={(event) => {
+        // the Combobox keeps Escape while there is text to clear; an empty search reaches here
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
+    >
       <Combobox
         id={`${id}-search`}
-        aria-labelledby={`${id}-label`}
+        aria-label="Add a directive"
+        autoFocus
         listLabel="Directives"
         alwaysOpen
         placeholder="Search directives"

@@ -114,21 +114,27 @@ const render = (props: Partial<Parameters<typeof ConfigureForm>[0]> = {}) =>
   );
 
 describe("F-303 configure form", () => {
-  it("F-303 step 4 UX-42: the form has no kind control, and the legends are exactly UX-41's sections", async () => {
+  it("F-303 step 4 UX-42: the form has no kind control, and the section heads are exactly UX-41's sections", async () => {
     await render();
     expect(
-      [...host.querySelectorAll("legend")].map((l) => l.textContent),
-    ).toEqual([
-      "Name",
-      "Description",
+      [
+        ...host.querySelectorAll(
+          ".popup-section:first-of-type .form-row > label",
+        ),
+      ].map((l) => l.textContent),
+    ).toEqual(["Name", "Description"]);
+    expect([...host.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
       "Inputs",
       "Stage",
       "Outputs",
       "Topics",
       "Directives",
-      "Script",
       "Stub",
     ]);
+    // the script is a form row with a 132 px label, not a section
+    expect(
+      [...host.querySelectorAll(".form-row > label")].map((l) => l.textContent),
+    ).toContain("Script");
     // a value-mode radio group (data-field ends in .mode) is not a kind control
     expect(
       host.querySelector(
@@ -139,7 +145,7 @@ describe("F-303 configure form", () => {
     expect(
       host.querySelector('[role="radiogroup"]:not([data-field$=".mode"])'),
     ).toBeNull();
-    const labels = [...host.querySelectorAll("label, legend")].map(
+    const labels = [...host.querySelectorAll("label, legend, h3")].map(
       (l) => l.textContent?.toLowerCase() ?? "",
     );
     expect(labels.some((t) => /\bkind\b/.test(t))).toBe(false);
@@ -172,8 +178,8 @@ describe("F-303 configure form", () => {
         ],
       },
     });
-    const outputs = [...host.querySelectorAll("fieldset")].find(
-      (f) => f.querySelector("legend")?.textContent === "Outputs",
+    const outputs = [...host.querySelectorAll("section")].find(
+      (f) => f.querySelector("h3")?.textContent === "Outputs",
     ) as HTMLElement;
     expect(outputs.querySelector("code")?.textContent).toBe(record);
     expect(outputs.textContent).toContain(
@@ -228,7 +234,8 @@ describe("F-303 configure form", () => {
     });
     const button = (label: string) =>
       [...host.querySelectorAll("button")].find(
-        (b) => b.textContent === label,
+        (b) =>
+          b.textContent === label || b.getAttribute("aria-label") === label,
       ) as HTMLButtonElement;
     await act(async () => button("Add input").click());
     const added = onChange.mock.calls.at(-1)?.[0](form) as TypedProcessForm;
@@ -239,10 +246,19 @@ describe("F-303 configure form", () => {
       nullable: false,
       description: "",
     });
-    await act(async () => button("Remove input name").click());
+    await act(async () => button("Remove name").click());
     const removed = onChange.mock.calls.at(-1)?.[0](form) as TypedProcessForm;
     expect(removed.inputs).toHaveLength(1);
-    await act(async () => button("Move input name down").click());
+    await act(async () =>
+      host.querySelector('[data-field="inputs.0.name"]')?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          altKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      ),
+    );
     const moved = onChange.mock.calls.at(-1)?.[0](form) as TypedProcessForm;
     expect(moved.inputs.map((r) => r.origin)).toEqual([1, 0]);
   });
@@ -302,14 +318,16 @@ describe("F-303 configure form", () => {
 
   it("F-303 UX-44: a disabled form (while applying) disables its fields and buttons", async () => {
     await render({ disabled: true });
-    expect(host.querySelector("fieldset")?.hasAttribute("disabled")).toBe(true);
+    expect(
+      host.querySelector("fieldset.popup-form")?.hasAttribute("disabled"),
+    ).toBe(true);
   });
 });
 
 describe("F-318 configure form value modes", () => {
   const button = (label: string) =>
     [...host.querySelectorAll("button")].find(
-      (b) => b.textContent === label,
+      (b) => b.textContent === label || b.getAttribute("aria-label") === label,
     ) as HTMLButtonElement;
   const last = (onChange: ReturnType<typeof vi.fn>): TypedProcessForm =>
     onChange.mock.calls.at(-1)?.[0](form) as TypedProcessForm;
@@ -463,5 +481,262 @@ describe("F-303 draft problems", () => {
       ["directives", 0, "Enter a value for container."],
     ]);
     expect(draftProblems(form)).toEqual([]);
+  });
+
+  it("F-711 step 2 UX-41: Add buttons sit in section heads", async () => {
+    await render();
+    const heads = [...host.querySelectorAll(".popup-section-head")];
+    const adds = heads.map((h) => [
+      h.querySelector("h3")?.textContent,
+      h.querySelector("button")?.textContent ?? null,
+    ]);
+    expect(adds).toEqual([
+      ["Inputs", "Add input"],
+      ["Stage", "Add stage entry"],
+      ["Outputs", "Add output"],
+      ["Topics", "Add topic"],
+      ["Directives", "Add directive"],
+      ["Stub", null],
+    ]);
+    for (const h of heads) {
+      const section = h.closest("section");
+      expect(section?.getAttribute("aria-labelledby")).toBe(
+        h.querySelector("h3")?.id,
+      );
+    }
+    expect(host.querySelector("legend")).toBeNull();
+  });
+
+  it("F-711 step 3 UX-41: one Name/Type header, no visible per-row labels, × named Remove <name>", async () => {
+    await render();
+    const inputs = [...host.querySelectorAll("section")].find(
+      (s) => s.querySelector("h3")?.textContent === "Inputs",
+    ) as HTMLElement;
+    expect(
+      [...inputs.querySelectorAll(".decl-head span")]
+        .map((s) => s.textContent)
+        .filter(Boolean),
+    ).toEqual(["Name", "Type"]);
+    // the fields are named for assistive technology, not by a visible label in every row
+    expect(host.querySelector(".popup-field-label")).toBeNull();
+    expect(
+      inputs
+        .querySelector('[data-field="inputs.0.name"]')
+        ?.getAttribute("aria-label"),
+    ).toBe("Input name");
+    const item = inputs.querySelector("li") as HTMLElement;
+    // the list item stays a list item; the group carrying the row's name is the grid inside it
+    expect(item.getAttribute("role")).toBeNull();
+    const row = item.querySelector('[role="group"]') as HTMLElement;
+    expect(row.getAttribute("aria-label")).toBe("input name");
+    const remove = row.querySelector('button[aria-label="Remove name"]');
+    expect(remove?.textContent).toBe("");
+    expect(row.querySelector(".grip")).not.toBeNull();
+    // the description row sits under the name and type, with Nullable on it
+    const description = row.querySelector(".decl-description") as HTMLElement;
+    expect(
+      description.querySelector('[data-field="inputs.0.description"]'),
+    ).not.toBeNull();
+    expect(description.textContent).toContain("Nullable");
+    // a row the form keeps as code has no grip, no × and no fields
+    const kept = inputs.querySelectorAll("li")[1] as HTMLElement;
+    expect(kept.querySelector("button, input")).toBeNull();
+  });
+
+  it("F-711 step 6 QA-11: Alt+Up/Down move a row once, keep focus and announce it", async () => {
+    const onChange = vi.fn();
+    const two: TypedProcessForm = {
+      ...form,
+      inputs: [
+        ...form.inputs.slice(0, 1),
+        {
+          origin: 1,
+          kind: "named",
+          name: "sample",
+          type: "Path",
+          nullable: false,
+          description: "",
+        },
+      ],
+    };
+    await render({ draft: two, onChange });
+    const press = (el: Element | null, key: string) =>
+      act(async () => {
+        el?.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key,
+            altKey: true,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+    const nameAt = (i: number) =>
+      host.querySelector<HTMLInputElement>(`[data-field="inputs.${i}.name"]`);
+    nameAt(0)?.focus();
+    // Alt+Up on the first row does nothing
+    await press(nameAt(0), "ArrowUp");
+    expect(onChange).not.toHaveBeenCalled();
+    await press(nameAt(0), "ArrowDown");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const moved = onChange.mock.calls[0]?.[0](two) as TypedProcessForm;
+    expect(moved.inputs.map((r) => r.origin)).toEqual([1, 0]);
+    // the parent applies the change: the draft comes back reordered, and focus follows the row
+    await render({ draft: moved, onChange });
+    expect(document.activeElement).toBe(nameAt(1));
+    expect(nameAt(1)?.value).toBe("name");
+    expect(host.querySelector('[aria-live="polite"]')?.textContent).toBe(
+      "Moved input name to position 2 of 2",
+    );
+    // a text area keeps Alt+Arrow for itself
+    const area = host.querySelector("textarea") as HTMLTextAreaElement;
+    onChange.mockClear();
+    await press(area, "ArrowDown");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("F-711 step 6: a drop moves a row with one onChange", async () => {
+    const onChange = vi.fn();
+    const two: TypedProcessForm = {
+      ...form,
+      inputs: [
+        ...form.inputs.slice(0, 1),
+        {
+          origin: 1,
+          kind: "named",
+          name: "sample",
+          type: "Path",
+          nullable: false,
+          description: "",
+        },
+      ],
+    };
+    await render({ draft: two, onChange });
+    const inputs = [...host.querySelectorAll("section")].find(
+      (x) => x.querySelector("h3")?.textContent === "Inputs",
+    );
+    const rows = [...(inputs?.querySelectorAll("li") ?? [])];
+    expect(rows.length).toBe(2);
+    const store = new Map<string, string>();
+    const dataTransfer = {
+      get types() {
+        return [...store.keys()];
+      },
+      setData: (type: string, value: string) => store.set(type, value),
+      getData: (type: string) => store.get(type) ?? "",
+      setDragImage: () => undefined,
+      effectAllowed: "",
+      dropEffect: "",
+    };
+    const fire = (el: Element | null | undefined, type: string) =>
+      act(async () => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.assign(event, { dataTransfer });
+        el?.dispatchEvent(event);
+      });
+    await fire(rows[0]?.querySelector(".grip"), "dragstart");
+    const target = rows[1]?.querySelector('[role="group"]');
+    await fire(target, "dragover");
+    await fire(target, "drop");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const moved = onChange.mock.calls[0]?.[0](two) as TypedProcessForm;
+    expect(moved.inputs.map((r) => r.origin)).toEqual([1, 0]);
+    // no text Move buttons any more
+    expect(
+      [...host.querySelectorAll("button")].some((b) =>
+        /^Move /.test(b.textContent ?? ""),
+      ),
+    ).toBe(false);
+  });
+
+  it("F-711 step 5: directive rows are form rows with a mono label, an inline error and ×", async () => {
+    const onChange = vi.fn();
+    await render({
+      onChange,
+      fields: [
+        {
+          field: { section: "directives", row: 0, part: "args" },
+          message: "Not an expression.",
+        },
+      ],
+    });
+    const directives = [...host.querySelectorAll("section")].find(
+      (x) => x.querySelector("h3")?.textContent === "Directives",
+    ) as HTMLElement;
+    const rows = [...directives.querySelectorAll(".form-row")];
+    expect(rows.map((r) => r.querySelector("label code")?.textContent)).toEqual(
+      ["cpus", "storeDir"],
+    );
+    const input = directives.querySelector(
+      '[data-field="directives.0.args"]',
+    ) as HTMLInputElement;
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(rows[0]?.querySelector(".error")?.textContent).toBe(
+      "Not an expression.",
+    );
+    expect(input.getAttribute("aria-describedby")).toBe(
+      rows[0]?.querySelector(".error")?.id,
+    );
+    // the picker is closed until Add directive opens it, and picking closes it again
+    expect(directives.querySelector('[role="combobox"]')).toBeNull();
+    await act(async () =>
+      (directives.querySelector(".popup-add") as HTMLElement).click(),
+    );
+    const picker = directives.querySelector(
+      '[role="combobox"]',
+    ) as HTMLInputElement;
+    expect(document.activeElement).toBe(picker);
+    await act(async () =>
+      (directives.querySelector('[role="option"]') as HTMLElement).click(),
+    );
+    expect(directives.querySelector('[role="combobox"]')).toBeNull();
+    const added = onChange.mock.calls.at(-1)?.[0](form) as TypedProcessForm;
+    expect(added.directives).toHaveLength(3);
+    // × removes
+    await act(async () =>
+      (
+        directives.querySelector('[aria-label="Remove cpus"]') as HTMLElement
+      ).click(),
+    );
+    const removed = onChange.mock.calls.at(-1)?.[0](form) as TypedProcessForm;
+    expect(removed.directives.map((d) => d.kind === "named" && d.name)).toEqual(
+      ["storeDir"],
+    );
+  });
+
+  it("F-711 step 5 UX-41: a label directive's value is an editable combobox of the project's labels", async () => {
+    const onChange = vi.fn();
+    await render({
+      onChange,
+      choices: { ...choices, labels: ["process_high", "process_low"] },
+      draft: {
+        ...form,
+        directives: [
+          {
+            origin: 0,
+            kind: "named",
+            name: "label",
+            mode: "string",
+            args: "process_",
+            deprecated: false,
+            known: true,
+          },
+        ],
+      },
+    });
+    const input = host.querySelector(
+      '[data-field="directives.0.args"]',
+    ) as HTMLInputElement;
+    expect(input.getAttribute("role")).toBe("combobox");
+    await act(async () => input.focus());
+    await act(async () =>
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+      ),
+    );
+    const options = [...host.querySelectorAll('[role="option"]')].map(
+      (o) => o.textContent,
+    );
+    expect(options).toEqual(["process_high", "process_low", "process_"]);
   });
 });

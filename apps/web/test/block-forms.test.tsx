@@ -74,7 +74,9 @@ const type = (el: HTMLInputElement | HTMLTextAreaElement, value: string) =>
 const click = (el: Element | null | undefined) =>
   act(() => el?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((b) => b.textContent === name);
+  [...host.querySelectorAll("button")].find(
+    (b) => b.textContent === name || b.getAttribute("aria-label") === name,
+  );
 
 const params: ParamsForm = {
   kind: "params",
@@ -112,7 +114,7 @@ describe("F-305 params form", () => {
     });
     click(button("Add param"));
     expect((result(2) as ParamsForm).params).toHaveLength(3);
-    click(button("Remove param extra"));
+    click(button("Remove extra"));
     expect((result(3) as ParamsForm).params.map((p) => p.name)).toEqual([
       "greeting",
     ]);
@@ -151,7 +153,7 @@ describe("F-305 outputs form", () => {
     expect(button("Add output")).toBeUndefined();
     type(field("outputs.0.name") as HTMLInputElement, "z_file");
     expect((result(0) as OutputsForm).outputs[0]?.name).toBe("z_file");
-    click(button("Remove output a_file"));
+    click(button("Remove a_file"));
     expect((result(1) as OutputsForm).outputs.map((o) => o.name)).toEqual([
       "b_file",
     ]);
@@ -193,7 +195,7 @@ describe("F-305 chain form", () => {
     });
     click(button("Add closure to view"));
     expect((result(2) as ChainForm).steps[2]).toMatchObject({ closure: "" });
-    click(button("Remove operator map"));
+    click(button("Remove map"));
     expect((result(3) as ChainForm).steps).toHaveLength(2);
     click(button("Add operator"));
     expect((result(4) as ChainForm).steps.at(-1)).toMatchObject({
@@ -235,7 +237,7 @@ describe("F-305 factory form", () => {
       mode: "string",
       value: "x/*.fq",
     });
-    click(button("Remove argument checkIfExists"));
+    click(button("Remove checkIfExists"));
     expect((result(2) as FactoryForm).args).toHaveLength(1);
   });
 });
@@ -264,7 +266,7 @@ describe("F-323 record form", () => {
     expect((result(1) as RecordForm).fields[1]?.type).toBe("Kind?");
     click(button("Add field"));
     expect((result(2) as RecordForm).fields).toHaveLength(3);
-    click(button("Remove field kind"));
+    click(button("Remove kind"));
     expect((result(3) as RecordForm).fields.map((f) => f.name)).toEqual(["id"]);
     type(field("name") as HTMLInputElement, "Sample2");
     expect((result(4) as RecordForm).name).toBe("Sample2");
@@ -303,7 +305,7 @@ describe("F-323 function form", () => {
     expect((result(2) as FunctionForm).body).toBe("return 1");
     click(button("Add parameter"));
     expect((result(3) as FunctionForm).params).toHaveLength(3);
-    click(button("Remove parameter name"));
+    click(button("Remove name"));
     expect((result(4) as FunctionForm).params).toHaveLength(1);
     // a legacy return type is shown, not edited
     render({ ...fn, legacyReturn: true, returnType: "String" });
@@ -335,7 +337,7 @@ describe("F-323 include form", () => {
     expect((result(1) as IncludeForm).entries[1]?.name).toBe("yell");
     click(button("Add entry"));
     expect((result(2) as IncludeForm).entries).toHaveLength(3);
-    click(button("Remove entry greet"));
+    click(button("Remove greet"));
     expect((result(3) as IncludeForm).entries.map((e) => e.name)).toEqual([
       "shout",
     ]);

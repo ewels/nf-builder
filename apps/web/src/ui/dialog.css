@@ -50,6 +50,47 @@
   font-weight: var(--weight-semibold);
 }
 
+/* the head: a kind tile or icon, the title block and the × close; its hint line is the path or kind (ADR 0103) */
+.dialog-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.dialog-head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.dialog .dialog-head h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.dialog-head .hint {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* tabs under the head: the underline runs the dialog's full width */
+.dialog .popup-tabs {
+  margin-right: calc(-1 * var(--dialog-pad));
+  margin-left: calc(-1 * var(--dialog-pad));
+  padding: 0 var(--dialog-pad);
+}
+
+/* the footer's hint sits at the left, the buttons at the right */
+.dialog-hint {
+  margin-right: auto;
+  align-self: center;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
 .dialog-field {
   display: flex;
   flex-direction: column;
@@ -112,4 +153,8 @@
   background: var(--surface-2);
   border-top: 1px solid var(--border);
   flex: none;
+}
+
+.mono {
+  font-family: var(--font-mono);
 }

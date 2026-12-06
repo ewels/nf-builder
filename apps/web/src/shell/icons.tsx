@@ -70,6 +70,7 @@ export function RefreshIcon(): JSX.Element {
 
 const GLYPH_PATHS = {
   close: "M4 4l8 8M12 4l-8 8",
+  plus: "M8 3v10M3 8h10",
   "new-file": "M4 2h5l3 3v9H4zM9 2v3h3M8 7.5v4M6 9.5h4",
   "new-folder": "M2 4h4l1.5 1.5H14V13H2zM8 7.5v4M6 9.5h4",
   upload: "M8 11V3M5 6l3-3 3 3M3 13h10",
@@ -96,6 +97,26 @@ export function GlyphIcon({ name }: { readonly name: GlyphName }): JSX.Element {
       focusable="false"
     >
       <path d={GLYPH_PATHS[name]} />
+    </svg>
+  );
+}
+
+/** The grip of a row that can be dragged (F-711): six dots, drawn by the artboard's path. */
+export function GripIcon(): JSX.Element {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01" />
     </svg>
   );
 }

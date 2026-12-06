@@ -526,6 +526,21 @@ describe("F-304 popup store: Code tab", () => {
     expect((code(popup).draft as TypedProcessForm).description).toBe("parsed");
   });
 
+  it('F-711 step 7 UX-44: showSection("docs") parses edited code like Configure', async () => {
+    const { popup, applies } = await open();
+    await popup.getState().showSection("code");
+    await typeCode(popup, `${CODE}\n// edited`);
+    await popup.getState().showSection("docs");
+    expect(code(popup).section).toBe("docs");
+    expect((code(popup).draft as TypedProcessForm).description).toBe("parsed");
+    // Apply from Docs applies the form's draft like Configure
+    await popup.getState().showSection("code");
+    await popup.getState().showSection("docs");
+    draft(popup, (d) => ({ ...d, description: "Docs edit." }));
+    await popup.getState().applyPopup();
+    expect(applies.length).toBeGreaterThan(0);
+  });
+
   it("F-304 UX-44: untouched Code keeps F-303's Apply (one updateDeclaration)", async () => {
     const { popup, applies } = await open();
     await popup.getState().showSection("code");
@@ -557,6 +572,17 @@ describe("F-304 popup store: Code tab", () => {
     expect(canApply(code(popup))).toBe(true);
     await popup.getState().showSection("configure");
     expect(code(popup).section).toBe("configure");
+  });
+
+  it('F-711 UX-44: showSection("docs") is refused while the code does not parse', async () => {
+    const { popup } = await open({
+      parse: (text) =>
+        text.includes("bad") ? bad("Unexpected token.") : parsedOf(text),
+    });
+    await popup.getState().showSection("code");
+    await typeCode(popup, `${CODE} bad`);
+    await popup.getState().showSection("docs");
+    expect(code(popup).section).toBe("code");
   });
 
   it("F-304 UX-44: an older check result is dropped", async () => {

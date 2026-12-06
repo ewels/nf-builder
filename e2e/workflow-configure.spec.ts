@@ -50,7 +50,7 @@ test("F-316 step 1 UX-51 AR-23: removing take index from ALIGN in the popup drop
   await headerEdit(page).click();
   const form = dialog(page, "ALIGN");
   await expect(form).toBeVisible();
-  await form.getByRole("button", { name: "Remove take index" }).click();
+  await form.getByRole("button", { name: "Remove index" }).click();
   await form.getByRole("button", { name: "Apply" }).click();
   await expect(form).toHaveCount(0);
   await layoutSettled(page);
