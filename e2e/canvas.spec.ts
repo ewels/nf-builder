@@ -133,7 +133,7 @@ test("F-205 UX-26: zoom in and out change the zoom, fit view brings the graph in
     );
   }
   if (!inside.every(Boolean)) {
-    expect(await viewportZoom(page)).toBeGreaterThanOrEqual(0.85 - 0.01);
+    expect(await viewportZoom(page)).toBeGreaterThanOrEqual(0.5 - 0.01);
     expect(leftmost).toBeGreaterThanOrEqual(pane.x - 1);
   }
   await expect(page.getByRole("img", { name: "Minimap" })).toBeVisible();

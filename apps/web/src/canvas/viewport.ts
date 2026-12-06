@@ -58,7 +58,7 @@ export const FIT_OPTIONS: FitViewOptions = {
 };
 
 /** The lowest zoom a fit uses (ADR 0103): a larger graph is cropped, and the user pans to the rest. */
-export const FIT_FLOOR = 0.65;
+export const FIT_FLOOR = 0.5;
 /** The gap at the left edge of a graph that is wider than the pane after the floor. */
 export const FIT_LEFT_PX = 24;
 

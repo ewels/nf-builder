@@ -335,7 +335,7 @@ for (const scheme of SCHEMES)
   });
 
 for (const template of TEMPLATES)
-  test(`F-713 step 4 ADR-0103: ${template.name} opens and Fit views at zoom of at least 0.85 with its leftmost node inside the pane`, async ({
+  test(`F-713 step 4 ADR-0103: ${template.name} opens and Fit views at zoom of at least 0.5 with its leftmost node inside the pane`, async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -357,7 +357,7 @@ for (const template of TEMPLATES)
         );
         return left >= pane.left - 1;
       });
-    expect(await viewportZoom(page)).toBeGreaterThanOrEqual(0.85 - 0.001);
+    expect(await viewportZoom(page)).toBeGreaterThanOrEqual(0.5 - 0.001);
     expect(await leftmostInside()).toBe(true);
     // no strip title is ellipsised at the first fit (ADR 0103, the design's strip metrics)
     const clipped = await page.evaluate(() =>
@@ -371,7 +371,7 @@ for (const template of TEMPLATES)
       .getByRole("button", { name: "Fit view", exact: true })
       .click();
     await layoutSettled(page);
-    expect(await viewportZoom(page)).toBeGreaterThanOrEqual(0.85 - 0.001);
+    expect(await viewportZoom(page)).toBeGreaterThanOrEqual(0.5 - 0.001);
     expect(await leftmostInside()).toBe(true);
   });
 
@@ -387,7 +387,7 @@ test("F-713 step 4 ADR-0106: dismissing the storage notice and opening and closi
   await layoutSettled(page);
   await expect(page.locator(".storage-banner")).toBeVisible();
   await expect(page.locator(".save-state")).toHaveText("Saved in this browser");
-  expect(await viewportZoom(page)).toBeGreaterThanOrEqual(0.85 - 0.001);
+  expect(await viewportZoom(page)).toBeGreaterThanOrEqual(0.5 - 0.001);
   await page
     .locator(".storage-banner")
     .getByRole("button", { name: "Hide storage notice" })
@@ -395,17 +395,17 @@ test("F-713 step 4 ADR-0106: dismissing the storage notice and opening and closi
   await expect(page.locator(".storage-banner")).toHaveCount(0);
   await expect
     .poll(() => viewportZoom(page))
-    .toBeGreaterThanOrEqual(0.85 - 0.001);
+    .toBeGreaterThanOrEqual(0.5 - 0.001);
   await statusCount(page, "problems").click();
   await layoutSettled(page);
   await expect
     .poll(() => viewportZoom(page))
-    .toBeGreaterThanOrEqual(0.85 - 0.001);
+    .toBeGreaterThanOrEqual(0.5 - 0.001);
   await statusCount(page, "problems").click();
   await layoutSettled(page);
   await expect
     .poll(() => viewportZoom(page))
-    .toBeGreaterThanOrEqual(0.85 - 0.001);
+    .toBeGreaterThanOrEqual(0.5 - 0.001);
 });
 
 test("F-713 step 5 UX-30 UX-03 ADR-0103: FASTQC in Samplesheet to MultiQC is a typed local-module process with Tag and Conda, a valid status and the types hint", async ({

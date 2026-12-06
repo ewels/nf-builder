@@ -168,7 +168,7 @@ describe("F-713 fit floor", () => {
       OVERLAY_TOP_PX,
       TOOLBAR_BOTTOM_PX,
     } = await import("../src/canvas/viewport");
-    expect(FIT_FLOOR).toBe(0.65);
+    expect(FIT_FLOOR).toBe(0.5);
     const pane = { width: 888, height: 700 };
     const band = pane.height - OVERLAY_TOP_PX - TOOLBAR_BOTTOM_PX;
     // fits at 1 and at the floor or more: React Flow's own fit is right
@@ -180,7 +180,7 @@ describe("F-713 fit floor", () => {
     ).toBeNull();
     // too wide: zoom at the floor, anchored at the left gutter, centred in the band
     const wide = flooredViewport(
-      { x: 10, y: 20, width: 1328, height: 136 },
+      { x: 10, y: 20, width: 2400, height: 136 },
       pane,
     );
     expect(wide?.zoom).toBe(FIT_FLOOR);
@@ -190,7 +190,7 @@ describe("F-713 fit floor", () => {
     );
     // narrow but tall enough to need the floor: centred across
     const narrow = flooredViewport(
-      { x: 0, y: 0, width: 200, height: 1000 },
+      { x: 0, y: 0, width: 200, height: 1400 },
       pane,
     );
     expect(narrow?.zoom).toBe(FIT_FLOOR);
