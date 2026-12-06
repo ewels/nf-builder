@@ -19,9 +19,9 @@ export type DraftChange = (draft: Draft) => Draft;
 type RowSection = "inputs" | "stage" | "outputs" | "topics";
 
 const OUTPUT_MODES: readonly ValueMode[] = [
+  "string",
   "file",
   "files",
-  "string",
   "expression",
 ];
 const STRING_MODES: readonly ValueMode[] = ["string", "expression"];

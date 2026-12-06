@@ -242,7 +242,7 @@ test("F-303 UX-44: a refused value keeps the popup open, marks the field and say
   // File mode quotes whatever is typed, so only an expression can be malformed
   await chooseSegment(
     dialog.locator('[data-field="outputs.0.value.mode"]'),
-    "Expression",
+    "Expr",
   );
   await dialog.locator('[data-field="outputs.0.value"]').fill("file('a'");
   await dialog.getByRole("button", { name: "Apply" }).click();

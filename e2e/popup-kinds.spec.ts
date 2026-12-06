@@ -96,7 +96,7 @@ test("F-305 step 1 UX-41 LA-24 LA-25 LA-26: for each kind, changing a property t
     await form.locator('[data-field="params.2.type"]').fill("Integer");
     await chooseSegment(
       form.locator('[data-field="params.2.value.mode"]'),
-      "Expression",
+      "Expr",
     );
     await form.locator('[data-field="params.2.value"]').fill("2");
     await apply(page, form);

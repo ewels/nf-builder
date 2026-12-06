@@ -62,7 +62,7 @@ async function addTimes(page: Page): Promise<void> {
   await form.locator('[data-field="params.2.type"]').fill("Integer");
   await chooseSegment(
     form.locator('[data-field="params.2.value.mode"]'),
-    "Expression",
+    "Expr",
   );
   await form.locator('[data-field="params.2.value"]').fill("2");
   await applyPopup(page, form);
