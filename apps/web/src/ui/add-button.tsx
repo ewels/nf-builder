@@ -3,7 +3,7 @@ import type { JSX, Ref } from "react";
 import { GlyphIcon } from "../shell/icons";
 import "./button.css";
 
-export interface AddButtonProps {
+interface AddButtonProps {
   readonly label: string;
   readonly onClick: () => void;
   readonly disabled?: boolean;

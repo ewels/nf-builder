@@ -1,8 +1,9 @@
 // One group of the schema form (F-602, FI-10): its title and description, its params, and Add parameter. The header drags
 // to reorder groups; a drop on the list appends the dragged param. The ungrouped params are a card with no group controls.
 import type { SchemaGroupRow, SchemaParamRow } from "@nf-builder/engine";
-import { type JSX, useEffect, useRef, useState } from "react";
-import { GripIcon, MoreIcon, PencilIcon } from "../shell/icons";
+import { type JSX, useState } from "react";
+import { GripIcon } from "../shell/icons";
+import { ActionIcon } from "../ui/action-icons";
 import { AddButton } from "../ui/add-button";
 import type { MenuAction } from "../ui/context-menu";
 import { IconButton } from "../ui/icon-button";
@@ -29,6 +30,7 @@ import {
   updateGroup,
 } from "./schema-ops";
 import { SchemaParamRowView } from "./schema-param-row";
+import { useInlineAdd } from "./use-inline-add";
 
 /** Add parameter, or Add column in a samplesheet schema's rows mode (F-603): a button that opens an inline name field. */
 export function AddParam({
@@ -38,26 +40,10 @@ export function AddParam({
   readonly home: RowHome;
   readonly ctx: SchemaCtx;
 }): JSX.Element {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
   const [message, setMessage] = useState<string | null>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const closed = useRef(false);
+  const add = useInlineAdd(() => setMessage(null));
+  const { open, text: name, setText: setName, button, input, close } = add;
   const noun = ctx.mode === "rows" ? "column" : "parameter";
-  useEffect(() => {
-    if (open) input.current?.focus();
-    else if (closed.current) {
-      closed.current = false;
-      button.current?.focus();
-    }
-  }, [open]);
-  const close = (): void => {
-    closed.current = true;
-    setOpen(false);
-    setName("");
-    setMessage(null);
-  };
   if (!open)
     return (
       <div className="schema-add">
@@ -65,7 +51,7 @@ export function AddParam({
           ref={button}
           label={`Add ${noun}`}
           disabled={!ctx.editable}
-          onClick={() => setOpen(true)}
+          onClick={add.start}
         />
       </div>
     );
@@ -264,13 +250,12 @@ export function SchemaGroupCard({
             <IconButton
               size="sm"
               label={`Edit group ${title}`}
-              icon={<PencilIcon />}
+              icon={<ActionIcon name="edit" />}
               aria-expanded={editing}
               onClick={() => setEditing(!editing)}
             />
             <MenuButton
               label={`More for group ${title}`}
-              icon={<MoreIcon />}
               menuLabel={`Actions for group ${title}`}
               items={items}
               fallbackFocus={afterRemove}

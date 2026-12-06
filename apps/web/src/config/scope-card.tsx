@@ -10,16 +10,16 @@ import type {
   SelectorCard,
 } from "@nf-builder/engine";
 import type { JSX, ReactNode } from "react";
-import { ChevronIcon, GlyphIcon } from "../shell/icons";
+import { ChevronIcon } from "../shell/icons";
 import { AddButton } from "../ui/add-button";
 import { FormRow } from "../ui/form-row";
-import { IconButton } from "../ui/icon-button";
 import type { PendingRow } from "./config-store";
 import {
   type ConfigHandlers,
   canEdit,
   OptionRowView,
   PendingRowView,
+  RowX,
 } from "./option-row";
 import { scopeItemsInUse } from "./scope-use";
 import { selectorUse } from "./selector-text";
@@ -300,10 +300,8 @@ function PluginsList({
             label={<code className="config-row-label">{p.name}</code>}
             action={
               handlers.edit === undefined ? undefined : (
-                <IconButton
-                  size="sm"
+                <RowX
                   label={`Remove plugin ${p.id}`}
-                  icon={<GlyphIcon name="close" />}
                   disabled={!canEdit(handlers)}
                   onClick={() => void handlers.edit?.onRemovePlugin(p.id)}
                 />

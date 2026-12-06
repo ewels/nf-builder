@@ -1,5 +1,9 @@
 // What the schema tab's header and details pane say about a schema file (F-715, FI-10, FI-12, FI-13).
-import type { SchemaView } from "@nf-builder/lang-core";
+import type {
+  SchemaForm,
+  SchemaParamRow,
+  SchemaView,
+} from "@nf-builder/lang-core";
 import { SCHEMA_PATH } from "../diagnostics/schema";
 
 export interface SchemaSummary {
@@ -12,6 +16,12 @@ export interface SchemaSummary {
   readonly required: number;
   readonly usedBy: readonly string[];
 }
+
+/** Every parameter of a form: the groups' in order, then the ungrouped ones. */
+const allParams = (form: SchemaForm): SchemaParamRow[] => [
+  ...form.groups.flatMap((g) => g.params),
+  ...form.ungrouped,
+];
 
 /** The counts of a readable schema; null when the file has neither a form nor rows. */
 export function schemaSummary(view: SchemaView): SchemaSummary | null {
@@ -27,10 +37,7 @@ export function schemaSummary(view: SchemaView): SchemaSummary | null {
     };
   }
   if (view.form === null) return null;
-  const params = [
-    ...view.form.groups.flatMap((g) => g.params),
-    ...view.form.ungrouped,
-  ];
+  const params = allParams(view.form);
   return {
     kind: "params",
     title: "Pipeline parameter schema",
@@ -79,15 +86,15 @@ export interface SchemaSwitch {
 /** Where the Parameters / Samplesheet rows control leads from the schema file at `path` (null: no such file). */
 export function schemaSwitch(view: SchemaView, path: string): SchemaSwitch {
   if (view.mode === "params") {
-    const ordered = view.form
-      ? [...view.form.groups.flatMap((g) => g.params), ...view.form.ungrouped]
-      : [];
-    const first = ordered.find((p) => view.samplesheets[p.name] !== undefined);
+    const first = (view.form ? allParams(view.form) : []).find(
+      (p) => view.samplesheets[p.name] !== undefined,
+    );
     return {
       params: path,
-      rows: first
-        ? (view.samplesheets[first.name] ?? null)
-        : (Object.values(view.samplesheets)[0] ?? null),
+      rows:
+        (first
+          ? view.samplesheets[first.name]
+          : Object.values(view.samplesheets)[0]) ?? null,
     };
   }
   return { params: view.link ? SCHEMA_PATH : null, rows: path };

@@ -5,7 +5,7 @@ import {
   type SchemaView,
   schemaSwitch,
 } from "@nf-builder/engine";
-import { type JSX, useEffect, useId, useRef, useState } from "react";
+import { type JSX, useId } from "react";
 import { canvasStore } from "../canvas/canvas-store";
 import { GlyphIcon } from "../shell/icons";
 import { Segmented } from "../ui/segmented";
@@ -22,6 +22,7 @@ import {
   type RowHome,
 } from "./schema-ops";
 import { useSchema } from "./schema-store";
+import { useInlineAdd } from "./use-inline-add";
 import "./schema.css";
 
 export const INVALID_JSON_BANNER =
@@ -40,23 +41,8 @@ export interface SchemaEdit {
 
 /** Add group: a button that opens an inline title field (Enter adds, Escape closes and returns focus). */
 function AddGroup({ ctx }: { readonly ctx: SchemaCtx }): JSX.Element {
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const button = useRef<HTMLButtonElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const closed = useRef(false);
-  useEffect(() => {
-    if (open) input.current?.focus();
-    else if (closed.current) {
-      closed.current = false;
-      button.current?.focus();
-    }
-  }, [open]);
-  const close = (): void => {
-    closed.current = true;
-    setOpen(false);
-    setTitle("");
-  };
+  const add = useInlineAdd();
+  const { open, text: title, setText: setTitle, button, input, close } = add;
   if (!open)
     return (
       <button
@@ -65,7 +51,7 @@ function AddGroup({ ctx }: { readonly ctx: SchemaCtx }): JSX.Element {
         className="btn btn-secondary"
         data-add-group
         disabled={!ctx.editable}
-        onClick={() => setOpen(true)}
+        onClick={add.start}
       >
         <GlyphIcon name="plus" />
         Add group

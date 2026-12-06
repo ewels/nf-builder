@@ -3,7 +3,7 @@
 // The More menu is the keyboard path to every move and to Remove (UX-70).
 import type { Diagnostic, SchemaParamRow } from "@nf-builder/engine";
 import type { JSX } from "react";
-import { ChevronIcon, GripIcon, MoreIcon } from "../shell/icons";
+import { ChevronIcon, GripIcon } from "../shell/icons";
 import type { MenuAction } from "../ui/context-menu";
 import { IconButton } from "../ui/icon-button";
 import { MenuButton } from "../ui/menu-button";
@@ -93,6 +93,110 @@ export function rowMenu(
   ];
 }
 
+/** The grip a row drags by (editable forms only): the grip drags, not the row, so an open editor keeps its text selection. */
+export function RowGrip({
+  name,
+  spot,
+}: {
+  readonly name: string;
+  readonly spot: RowSpot;
+}): JSX.Element {
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a drag source has no keyboard equivalent; the More menu is the one
+    <span
+      className="schema-handle"
+      draggable
+      title="Drag to move"
+      data-handle={name}
+      onDragStart={(e) => {
+        e.dataTransfer.setData(PARAM_DRAG, JSON.stringify(spot));
+        e.dataTransfer.effectAllowed = "move";
+      }}
+    >
+      <GripIcon />
+    </span>
+  );
+}
+
+/** The chevron that opens a row's editor: select when closed, toggle when open. */
+export function RowToggle({
+  name,
+  open,
+  ctx,
+}: {
+  readonly name: string;
+  readonly open: boolean;
+  readonly ctx: SchemaCtx;
+}): JSX.Element {
+  return (
+    <IconButton
+      size="sm"
+      className="schema-row-toggle"
+      label={`Details of ${name}`}
+      icon={<ChevronIcon direction={open ? "down" : "right"} />}
+      aria-expanded={open}
+      onClick={() => (open ? ctx.onToggle(name) : ctx.onSelect(name))}
+    />
+  );
+}
+
+/** The schema file's findings on a row's entry, as small badges with the full message as the tooltip. */
+export function RowBadges({
+  badges,
+}: {
+  readonly badges: readonly Diagnostic[];
+}): JSX.Element {
+  return (
+    <>
+      {badges.map((d) => (
+        <span
+          key={`${d.code}:${d.range.start}`}
+          className="schema-badge"
+          data-severity={d.severity}
+          role="note"
+          title={d.message}
+        >
+          {badgeLabel(d)}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** The row's More menu. After Remove, focus goes to the next row's More button, else the group's Add button. */
+export function RowMore({
+  row,
+  home,
+  index,
+  count,
+  ctx,
+}: {
+  readonly row: SchemaParamRow;
+  readonly home: RowHome;
+  readonly index: number;
+  readonly count: number;
+  readonly ctx: SchemaCtx;
+}): JSX.Element {
+  const afterRemove = (): HTMLElement | null => {
+    const at = document.querySelector(`[data-param="${CSS.escape(row.name)}"]`);
+    return (
+      at?.nextElementSibling?.querySelector<HTMLElement>(
+        '[aria-haspopup="menu"]',
+      ) ??
+      at?.closest("[data-group]")?.querySelector<HTMLElement>(".btn-add") ??
+      null
+    );
+  };
+  return (
+    <MenuButton
+      label={`More for ${row.name}`}
+      menuLabel={`Actions for ${row.name}`}
+      items={rowMenu(row, home, index, count, ctx)}
+      fallbackFocus={afterRemove}
+    />
+  );
+}
+
 export function SchemaParamRowView({
   row,
   home,
@@ -109,17 +213,6 @@ export function SchemaParamRowView({
   const open = ctx.expanded.includes(row.name);
   const badges = ctx.badges(row.name);
   const spot: RowSpot = { group: home, index };
-  // after Remove, focus goes to the next row's More button, else the group's Add parameter
-  const afterRemove = (): HTMLElement | null => {
-    const li = document.querySelector(`[data-param="${CSS.escape(row.name)}"]`);
-    return (
-      li?.nextElementSibling?.querySelector<HTMLElement>(
-        '[aria-haspopup="menu"]',
-      ) ??
-      li?.closest("[data-group]")?.querySelector<HTMLElement>(".btn-add") ??
-      null
-    );
-  };
   return (
     <li
       className="schema-row"
@@ -146,34 +239,8 @@ export function SchemaParamRowView({
       }}
     >
       <div className="schema-row-head">
-        {ctx.editable ? (
-          // the grip drags, not the row, so the fields in an open editor keep their text selection
-          // biome-ignore lint/a11y/noStaticElementInteractions: a drag source has no keyboard equivalent; the More menu is the one
-          <span
-            className="schema-handle"
-            draggable
-            title="Drag to move"
-            data-handle={row.name}
-            onDragStart={(e) => {
-              e.dataTransfer.setData(PARAM_DRAG, JSON.stringify(spot));
-              e.dataTransfer.effectAllowed = "move";
-            }}
-          >
-            <GripIcon />
-          </span>
-        ) : (
-          <span />
-        )}
-        <IconButton
-          size="sm"
-          className="schema-row-toggle"
-          label={`Details of ${row.name}`}
-          icon={<ChevronIcon direction={open ? "down" : "right"} />}
-          aria-expanded={open}
-          onClick={() =>
-            open ? ctx.onToggle(row.name) : ctx.onSelect(row.name)
-          }
-        />
+        {ctx.editable ? <RowGrip name={row.name} spot={spot} /> : <span />}
+        <RowToggle name={row.name} open={open} ctx={ctx} />
         <span className="schema-row-name mono">
           <span className="schema-row-label">
             {row.name}
@@ -186,17 +253,7 @@ export function SchemaParamRowView({
               </>
             ) : null}
           </span>
-          {badges.map((d) => (
-            <span
-              key={`${d.code}:${d.range.start}`}
-              className="schema-badge"
-              data-severity={d.severity}
-              role="note"
-              title={d.message}
-            >
-              {badgeLabel(d)}
-            </span>
-          ))}
+          <RowBadges badges={badges} />
         </span>
         <span className="schema-row-kind">
           <span className="badge badge-neutral schema-row-type">
@@ -209,12 +266,12 @@ export function SchemaParamRowView({
         <span className="schema-row-desc muted">{row.description}</span>
         <span className="schema-row-default mono hint">{defaultText(row)}</span>
         {ctx.editable ? (
-          <MenuButton
-            label={`More for ${row.name}`}
-            icon={<MoreIcon />}
-            menuLabel={`Actions for ${row.name}`}
-            items={rowMenu(row, home, index, count, ctx)}
-            fallbackFocus={afterRemove}
+          <RowMore
+            row={row}
+            home={home}
+            index={index}
+            count={count}
+            ctx={ctx}
           />
         ) : (
           <span />

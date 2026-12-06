@@ -1,7 +1,7 @@
 // A text field that commits on Enter or blur when its text is valid and changed, and reverts on Escape (the pattern of the
 // config form's fields, F-601). A multi-line field commits on blur only, so Enter keeps adding lines.
 import { type JSX, useEffect, useRef, useState } from "react";
-import { FormRow } from "../ui/form-row";
+import { FormRow, type FormRowControl } from "../ui/form-row";
 
 export function CommitField({
   label,
@@ -55,7 +55,9 @@ export function CommitField({
     setMessage(problem);
     if (problem === null) onCommit(draft);
   };
-  const shared = {
+  const shared = (control: FormRowControl) => ({
+    id: control.id,
+    "aria-describedby": control.describedBy,
     ref,
     value: draft ?? value,
     disabled,
@@ -73,24 +75,14 @@ export function CommitField({
         setMessage(null);
       }
     },
-  };
+  });
   return (
     <FormRow label={label} help={hint} error={message} announce>
       {(control) =>
         multiline ? (
-          <textarea
-            {...shared}
-            id={control.id}
-            aria-describedby={control.describedBy}
-            rows={3}
-          />
+          <textarea {...shared(control)} rows={3} />
         ) : (
-          <input
-            {...shared}
-            id={control.id}
-            aria-describedby={control.describedBy}
-            type="text"
-          />
+          <input {...shared(control)} type="text" />
         )
       }
     </FormRow>

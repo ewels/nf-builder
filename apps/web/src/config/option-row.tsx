@@ -82,7 +82,6 @@ export const canEdit = (handlers: ConfigHandlers): boolean =>
 function RowShell({
   selectKey,
   label,
-  option,
   className,
   handlers,
   note,
@@ -91,7 +90,6 @@ function RowShell({
 }: {
   readonly selectKey: string;
   readonly label: string;
-  readonly option: string;
   readonly className: string;
   readonly handlers: ConfigHandlers;
   readonly note: ReactNode;
@@ -102,7 +100,7 @@ function RowShell({
     // biome-ignore lint/a11y/useKeyWithClickEvents: the field inside takes focus, which selects the row too
     <li
       className={className}
-      data-option={option}
+      data-option={label}
       data-selected={handlers.selected === selectKey}
       onClick={() => handlers.onSelect(selectKey)}
       onFocusCapture={() => handlers.onSelect(selectKey)}
@@ -121,7 +119,7 @@ function RowShell({
 }
 
 /** The × of a row: Remove for a set option, Discard for a pending one. */
-function RowX({
+export function RowX({
   label,
   disabled,
   onClick,
@@ -179,7 +177,6 @@ export function OptionRowView({
     <RowShell
       selectKey={row.key}
       label={row.label}
-      option={row.label}
       className="config-row"
       handlers={handlers}
       note={note}
@@ -265,7 +262,6 @@ export function PendingRowView({
     <RowShell
       selectKey={unsetKey(row.option)}
       label={label}
-      option={label}
       className="config-row is-pending"
       handlers={handlers}
       note={null}

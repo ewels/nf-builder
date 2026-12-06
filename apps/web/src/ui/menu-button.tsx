@@ -1,24 +1,21 @@
 // A More button that opens a menu under it (F-715, UX-70, QA-11): an icon button with `aria-haspopup="menu"` and
 // `aria-expanded`, and the context menu at its bottom-left edge. Focus returns to the button on Escape or after an item.
-import { type JSX, type ReactNode, useRef, useState } from "react";
+import { type JSX, useRef, useState } from "react";
+import { ActionIcon } from "./action-icons";
 import { ContextMenu, type MenuAction } from "./context-menu";
 import { IconButton } from "./icon-button";
 
 export function MenuButton({
   label,
-  icon,
   items,
   menuLabel,
-  size = "sm",
   fallbackFocus,
 }: {
   /** The button's accessible name, such as "More for suffix". */
   readonly label: string;
-  readonly icon: ReactNode;
   readonly items: readonly MenuAction[];
   /** The menu's accessible name. */
   readonly menuLabel?: string;
-  readonly size?: "sm" | "md";
   /** Where focus goes when an item removes what the button belongs to. */
   readonly fallbackFocus?: () => HTMLElement | null;
 }): JSX.Element {
@@ -31,8 +28,8 @@ export function MenuButton({
       <IconButton
         ref={ref}
         label={label}
-        icon={icon}
-        size={size}
+        icon={<ActionIcon name="more" />}
+        size="sm"
         aria-haspopup="menu"
         aria-expanded={at !== null}
         onPointerDown={() => {

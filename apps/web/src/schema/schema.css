@@ -200,9 +200,7 @@
   border-color: var(--danger);
 }
 
-.schema-sheet,
-.schema-link,
-.schema-hint {
+.schema-link {
   font-size: 12px;
   color: var(--text-muted);
 }

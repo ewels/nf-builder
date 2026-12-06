@@ -9,7 +9,7 @@ import { modesFor, type ViewMode } from "./view-mode";
 import { ViewModeToggle } from "./view-mode-toggle";
 
 /** The status badge of a tab's file, or null when it has none: a schema file reads Valid 2020-12, Draft-07 and the like (FI-12). */
-export function usePanelBadge(tab: WorkflowTab): SchemaStatus | null {
+function usePanelBadge(tab: WorkflowTab): SchemaStatus | null {
   const view = useSchema((s) =>
     tab.kind === "schema" ? s.tabs[tab.path]?.view : undefined,
   );
