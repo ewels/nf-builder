@@ -2,11 +2,12 @@
 // the severity word sits beside them, so colour and shape are never the only cue.
 import type { Diagnostic } from "@nf-builder/engine";
 import type { JSX } from "react";
+import { GLYPH_PATHS } from "../shell/icons";
 
 const PATHS: Record<Diagnostic["severity"], string> = {
-  error: "M8 2a6 6 0 110 12A6 6 0 018 2zM8 5v3.5M8 11v.5",
-  warning: "M8 2l6.5 11.5h-13zM8 6.5v3M8 11.5v.5",
-  suggestion: "M8 2a6 6 0 110 12A6 6 0 018 2zM8 7.5V11M8 5v.5",
+  error: GLYPH_PATHS.alert,
+  warning: GLYPH_PATHS.warning,
+  suggestion: GLYPH_PATHS.info,
 };
 
 export function SeverityIcon({

@@ -26,6 +26,18 @@ afterEach(() => {
 const tip = (host: HTMLElement) => host.querySelector('[role="tooltip"]');
 
 describe("F-319 tooltip", () => {
+  it("F-717 QA-10: describe={false} shows the tooltip but adds no aria-describedby", () => {
+    const host = mount(
+      <Tooltip text="A long message" describe={false}>
+        <button type="button">A long message</button>
+      </Tooltip>,
+    );
+    const button = host.querySelector("button") as HTMLButtonElement;
+    act(() => button.focus());
+    expect(tip(host)?.textContent).toBe("A long message");
+    expect(button.hasAttribute("aria-describedby")).toBe(false);
+  });
+
   it("F-319 QA-10 WCAG 1.4.13: shows on focus at once, Escape hides it, and no description duplicates the accessible name", () => {
     const host = mount(
       <Tooltip text="Zoom in">

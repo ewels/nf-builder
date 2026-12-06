@@ -14,7 +14,7 @@ describe("severity icons", () => {
     expect(warning).toContain('data-severity-icon="warning"');
     expect(warning).toContain("M8 2l6.5 11.5h-13z");
     expect(suggestion).toContain('data-severity-icon="suggestion"');
-    expect(suggestion).toContain("M8 7.5V11M8 5v.5");
+    expect(suggestion).toContain("M8 7.5v3.5M8 5v.5");
     for (const h of [error, warning, suggestion]) {
       expect(h).toContain('aria-hidden="true"');
       expect(h).toContain('width="14"');

@@ -121,7 +121,7 @@
 
 .status-link:focus-visible,
 .problems-tab:focus-visible,
-.problem-go:focus-visible,
+.problems-group-toggle:focus-visible,
 .problems-list:focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--focus);
@@ -159,11 +159,6 @@
   background: transparent;
   border: 0;
   cursor: pointer;
-}
-
-.problems-group-toggle:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--focus);
 }
 
 .problems-file-path {
@@ -246,7 +241,7 @@
 }
 
 .problem-go:focus-visible {
-  box-shadow: none;
+  outline: none;
 }
 
 .problem-severity {

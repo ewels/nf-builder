@@ -328,7 +328,6 @@ export {
   problemsView,
   problemTarget,
   registryFolderOf,
-  type SeverityFilter,
 } from "./problems";
 export { projectionCoverage } from "./projection/coverage";
 export type {

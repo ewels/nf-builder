@@ -73,6 +73,10 @@ UX-03, UX-04 and UX-27 are amended. There is no new dependency, no stored-format
   - "Nextflow" as the language;
   - the toolbar and minimap in Split;
   - React Flow's 15 px toolbar inset rather than 8 px.
+  - Split fits the whole graph into its narrower canvas, so a wide graph opens at a small zoom.
+- The status bar and the details now use the severity icon (`SeverityIcon`), so the builder, details, files and view baselines changed in the status bar as well as the F-717 shots.
+- The problems panel's height changed from `clamp(160px, 30%, 280px)` to `clamp(160px, 32%, 260px)`, which moves the canvas edge in every shot with the panel open.
+- The read-only toolbar lost the port-label toggle along with the zoom buttons.
 
 ## Alternatives
 

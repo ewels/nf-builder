@@ -176,31 +176,25 @@ export function AppHeader({
       {projectControls}
       <SaveState label={saveLabel} saved={saved} failed={saveFailed} />
       {history}
-      <>
-        <div className="header-actions">
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={onNewProject}
-          >
-            New project…
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={onImport}>
-            Import
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!canExport}
-            onClick={onExport}
-          >
-            <ActionIcon name="download" />
-            Export .zip
-          </button>
-        </div>
-        <Divider />
-        <VersionPicker languageVersions={languageVersions} />
-      </>
+      <div className="header-actions">
+        <button type="button" className="btn btn-ghost" onClick={onNewProject}>
+          New project…
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={onImport}>
+          Import
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!canExport}
+          onClick={onExport}
+        >
+          <ActionIcon name="download" />
+          Export .zip
+        </button>
+      </div>
+      <Divider />
+      <VersionPicker languageVersions={languageVersions} />
       <ThemeControl />
     </header>
   );

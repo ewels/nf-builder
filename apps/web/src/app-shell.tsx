@@ -11,6 +11,7 @@ import { COLLAPSED_WIDTH, useLayout } from "./layout/layout-store";
 import { usePopup } from "./popup/popup-store";
 import { ProblemsPanel, problemsTabId } from "./problems/problems-panel";
 import { useProblems } from "./problems/problems-store";
+import { exportFailedText } from "./project/export-dialog";
 import {
   ProjectDialogs,
   ProjectSwitcherHost,
@@ -162,7 +163,7 @@ export function AppShell(): JSX.Element {
         onExportNow={() =>
           void exportProject(true).catch((error: unknown) =>
             toast({
-              text: `Couldn't export the project: ${error instanceof Error ? error.message : String(error)}`,
+              text: exportFailedText(error),
               tone: "error",
               key: "export",
             }),

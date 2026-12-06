@@ -9,7 +9,7 @@ export interface RowFocus {
 interface FocusRow {
   readonly key: string;
   readonly fixable: boolean;
-  /** A file group's head (F-717): reached by ArrowUp and ArrowDown, not by Home and End. */
+  /** A file group's head (F-717): reached by ArrowUp and ArrowDown, not by Home and End; it passes `fixable: false`. */
   readonly head?: boolean;
 }
 
@@ -57,11 +57,7 @@ export function nextRowFocus(
     case "ArrowUp":
       return go(rows[Math.max(index - 1, 0)] ?? here);
     case "ArrowRight":
-      return here.head
-        ? at
-        : here.fixable
-          ? { key: here.key, part: "fix" }
-          : at;
+      return here.fixable ? { key: here.key, part: "fix" } : at;
     default:
       return go(here);
   }

@@ -68,7 +68,7 @@ export function RefreshIcon(): JSX.Element {
   );
 }
 
-const GLYPH_PATHS = {
+export const GLYPH_PATHS = {
   close: "M4 4l8 8M12 4l-8 8",
   plus: "M8 3v10M3 8h10",
   "new-file": "M4 2h5l3 3v9H4zM9 2v3h3M8 7.5v4M6 9.5h4",
@@ -83,6 +83,7 @@ const GLYPH_PATHS = {
   error: "M8 2 14.5 13h-13zM8 6.5v3M8 11.2v.1",
   // the Welcome and States artboards' glyphs (F-714)
   search: "M7 2.5a4.5 4.5 0 110 9 4.5 4.5 0 010-9zM10.5 10.5L14 14",
+  warning: "M8 2l6.5 11.5h-13zM8 6.5v3M8 11.5v.5",
   alert: "M8 2a6 6 0 110 12A6 6 0 018 2zM8 5v3.5M8 11v.5",
   external: "M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5",
   template:

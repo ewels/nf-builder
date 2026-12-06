@@ -59,7 +59,11 @@ export function ProblemRow({
           : null;
   return (
     <li className={`problem-row is-${d.severity}`}>
-      <Tooltip text={d.message} side={index === 0 ? "bottom" : "top"}>
+      <Tooltip
+        text={d.message}
+        side={index === 0 ? "bottom" : "top"}
+        describe={false}
+      >
         <button
           type="button"
           className="problem-go"

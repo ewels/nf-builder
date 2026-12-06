@@ -60,6 +60,7 @@ import {
   openStoredCanvas,
   readOnlyNote,
   resize,
+  WIDE,
 } from "./read-only.ts";
 import { createFromTemplate } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
@@ -271,6 +272,13 @@ test("F-717 step 1 UX-03 QA-11: file groups collapse and expand by click and by 
   );
   await expect(rows).toHaveCount(0);
   // every group collapsed: the list is still one tab stop, on a head
+  await panel.getByRole("button", { name: "Close problems panel" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(panel.locator(".problems-list :focus")).toHaveCount(1);
+  await expect(panel.locator(".problems-group-toggle:focus")).toHaveCount(1);
+  await page.keyboard.press("Tab");
+  await expect(panel.locator(":focus")).toHaveCount(0);
+  await problemGroupToggle(page, "main.nf").focus();
   await page.keyboard.press("Enter");
   await expect(rows).toHaveCount(1);
   await broken.click();
@@ -526,44 +534,52 @@ test("F-717 QA-10: axe finds no violations on the problems panel, the Split view
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   // three screens in two colour schemes, a fresh page each, and axe runs three passes on every one
   test.slow();
-  for (const scheme of SCHEMES) {
-    // a page of its own per scheme, so no project from the step before is open
-    const page = await freshPage(browser, testInfo, scheme);
-    await openWithError(page);
-    await canvasReady(page);
-    await statusCount(page, "problems").click();
-    await expect(problemRow(page)).toHaveCount(2);
-    await expectNoAxeViolations(page, `the problems panel in ${scheme}`);
-    await problemsFilter(page).fill("zzz-nothing");
-    await expectNoAxeViolations(
-      page,
-      `the filtered problems panel in ${scheme}`,
-    );
-
-    const split = await freshPage(browser, testInfo, scheme);
-    await split.goto("./");
-    await openCodeFixture(split);
-    await canvasReady(split);
-    await radio(split, "Split").click();
-    await expect(editor(split)).toBeVisible();
-    await selectNode(split, "main.nf#/greeted");
-    await layoutSettled(split);
-    await expectNoAxeViolations(split, `the Split view in ${scheme}`);
-
-    const only = await freshPage(browser, testInfo, scheme);
-    await openStoredCanvas(only, `Axe ${scheme}`);
-    for (const size of FRAMES) {
-      await resize(only, size);
-      await expect(readOnlyNote(only)).toHaveText(NOTE_TEXT);
-      await canvasReady(only);
-      await selectNode(only, "main.nf#/greeted");
-      await detailsReady(only);
-      await layoutSettled(only);
+  const opened: Page[] = [];
+  try {
+    for (const scheme of SCHEMES) {
+      // a page of its own per scheme, so no project from the step before is open
+      const page = await freshPage(browser, testInfo, scheme);
+      opened.push(page);
+      await openWithError(page);
+      await canvasReady(page);
+      await statusCount(page, "problems").click();
+      await expect(problemRow(page)).toHaveCount(2);
+      await expectNoAxeViolations(page, `the problems panel in ${scheme}`);
+      await problemsFilter(page).fill("zzz-nothing");
       await expectNoAxeViolations(
-        only,
-        `read-only at ${size.width} px in ${scheme}`,
+        page,
+        `the filtered problems panel in ${scheme}`,
       );
+
+      const split = await freshPage(browser, testInfo, scheme);
+      opened.push(split);
+      await split.goto("./");
+      await openCodeFixture(split);
+      await canvasReady(split);
+      await radio(split, "Split").click();
+      await expect(editor(split)).toBeVisible();
+      await selectNode(split, "main.nf#/greeted");
+      await layoutSettled(split);
+      await expectNoAxeViolations(split, `the Split view in ${scheme}`);
+
+      const only = await freshPage(browser, testInfo, scheme);
+      opened.push(only);
+      await openStoredCanvas(only, `Axe ${scheme}`);
+      for (const size of FRAMES) {
+        await resize(only, size);
+        await expect(readOnlyNote(only)).toHaveText(NOTE_TEXT);
+        await canvasReady(only);
+        await selectNode(only, "main.nf#/greeted");
+        await detailsReady(only);
+        await layoutSettled(only);
+        await expectNoAxeViolations(
+          only,
+          `read-only at ${size.width} px in ${scheme}`,
+        );
+      }
     }
+  } finally {
+    for (const page of opened) await page.context().close();
   }
 });
 
@@ -586,10 +602,11 @@ test(
   async ({ browser }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     const { baseline, assertNone } = baselineCollector();
-    const WIDE = { width: 1440, height: 900 };
+    const opened: Page[] = [];
     for (const scheme of SCHEMES) {
       const start = async () => {
         const page = await freshPage(browser, testInfo, scheme, WIDE);
+        opened.push(page);
         // with persistence granted there is no storage notice in a shot
         await grantPersistence(page);
         await page.goto("./");
@@ -625,6 +642,9 @@ test(
       await canvasReady(page);
       await expect(problemsReady(page)).toBeVisible();
       await expect(saveState(page)).toHaveText("Saved in this browser");
+      await expect(
+        page.locator('.details-pane[data-details-state="summary"]'),
+      ).toBeVisible();
       await showFiles(page);
       await statusCount(page, "problems").click();
       await expect(problemRow(page)).toHaveCount(2);
@@ -660,8 +680,8 @@ test(
       page = await start();
       await template(page);
       for (const [name, size] of [
-        ["design-read-only-narrow", { width: 800, height: 800 }],
-        ["design-read-only-phone", { width: 390, height: 800 }],
+        ["design-read-only-narrow", FRAMES[0]],
+        ["design-read-only-phone", FRAMES[1]],
       ] as const) {
         await page.setViewportSize(size);
         await page.reload();
@@ -673,6 +693,7 @@ test(
         await shoot(page, name);
       }
     }
+    for (const page of opened) await page.context().close();
     assertNone();
   },
 );

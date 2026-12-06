@@ -199,15 +199,13 @@ export function ProblemsPanelView({
       part === "head"
         ? target.dataset.focusKey
         : keys[Number(target.dataset.problemIndex)];
-    let at = 0;
     const entries = groups.flatMap((g) => [
       { key: headKey(g.path), fixable: false, head: true },
       ...(isCollapsed(g.path)
         ? []
         : g.diagnostics.map((d) => {
-            const i = at++;
             return {
-              key: keys[i] ?? "",
+              key: problemKey(d),
               fixable:
                 (d.fix !== undefined ||
                   d.open !== undefined ||

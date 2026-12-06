@@ -7,7 +7,6 @@ export {
   filterProblemGroups,
   NO_FILTER,
   type ProblemFilter,
-  type SeverityFilter,
 } from "./filter";
 export {
   outermostRegistryFolder,

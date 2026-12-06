@@ -20,6 +20,8 @@ interface TooltipProps {
   /** Appended as "(F)". */
   readonly shortcut?: string;
   readonly side?: "top" | "right" | "bottom";
+  /** False when the child's own name already says the text, so the tooltip adds no `aria-describedby`. */
+  readonly describe?: boolean;
   readonly children: ReactElement<{
     "aria-label"?: string;
     "aria-describedby"?: string;
@@ -30,6 +32,7 @@ export function Tooltip({
   text,
   shortcut,
   side = "top",
+  describe = true,
   children,
 }: TooltipProps): JSX.Element {
   const id = useId();
@@ -57,7 +60,7 @@ export function Tooltip({
     return () => document.removeEventListener("keydown", onKey);
   }, [shown]);
   const label = shortcut === undefined ? text : `${text} (${shortcut})`;
-  const named = children.props["aria-label"] === label;
+  const named = !describe || children.props["aria-label"] === label;
   const enter = () => {
     hovered.current = true;
     clear();
