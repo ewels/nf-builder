@@ -125,3 +125,12 @@ describe("F-604 meta.yml modes", () => {
     ]);
   });
 });
+
+describe("F-716 metro modes", () => {
+  it("F-716 step 4 UX-27 FI-55: assets/metro_map.mmd offers Preview, Split and Code; another .mmd offers none", () => {
+    expect(
+      modesFor("file", "assets/metro_map.mmd").map((m) => m.label),
+    ).toEqual(["Preview", "Split", "Code"]);
+    expect(modesFor("file", "docs/flow.mmd")).toEqual([]);
+  });
+});

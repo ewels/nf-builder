@@ -76,10 +76,12 @@ const GLYPH_PATHS = {
   upload: "M8 11V3M5 6l3-3 3 3M3 13h10",
   folder: "M2 4h4l1.5 1.5H14V13H2z",
   file: "M4 2h5l3 3v9H4zM9 2v3h3",
+  settings:
+    "M8 5.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5zM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4",
+  info: "M8 2a6 6 0 110 12A6 6 0 018 2zM8 7.5v3.5M8 5v.5",
   workflow: "M3 4h5v3H3zM8 9h5v3H8zM5.5 7v2.5H8",
   error: "M8 2 14.5 13h-13zM8 6.5v3M8 11.2v.1",
   // the Welcome and States artboards' glyphs (F-714)
-  info: "M8 2a6 6 0 110 12A6 6 0 018 2zM8 7.5v3.5M8 5v.5",
   search: "M7 2.5a4.5 4.5 0 110 9 4.5 4.5 0 010-9zM10.5 10.5L14 14",
   alert: "M8 2a6 6 0 110 12A6 6 0 018 2zM8 5v3.5M8 11v.5",
   external: "M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5",

@@ -3,14 +3,16 @@
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: var(--space-3);
+  padding: 16px 20px;
+  background: var(--bg);
 }
 
 .spec-editor {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  max-width: 880px;
+  gap: 14px;
+  max-width: 760px;
+  margin: 0 auto;
 }
 
 .spec-banner {
@@ -23,26 +25,61 @@
   border-radius: var(--radius-2);
 }
 
-.spec-actions {
+.spec-module {
+  padding: 8px 16px;
+}
+
+.spec-module .spec-module-caps {
+  margin: 0;
+  padding: 8px 0 4px;
+}
+
+.spec-card-head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
 }
 
-.spec-field {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.spec-section ol,
-.spec-section ul {
+.spec-card-head .caps {
+  flex: 1;
   margin: 0;
-  padding: 0;
+}
+
+.spec-section {
+  overflow: hidden;
+}
+
+.spec-section > ol,
+.spec-section > .spec-none {
+  margin: 0;
+  padding: 8px 16px;
+}
+
+.spec-section ol {
   list-style: none;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+.input-mono {
+  font-family: var(--font-mono);
+}
+
+.spec-description {
+  width: 100%;
+  min-height: 52px;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.spec-editor .form-row input:where(:not([type="checkbox"], [type="radio"])),
+.spec-editor .form-row textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .spec-param {
@@ -56,32 +93,42 @@
   margin-left: var(--space-3);
 }
 
+.spec-tools {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .spec-tool {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-2);
-  padding: var(--space-2);
+  padding: 8px 16px;
 }
 
-.spec-tool-field {
-  display: grid;
-  grid-template-columns: 132px minmax(0, 1fr);
+.spec-tool-head {
+  display: flex;
   align-items: center;
-  column-gap: var(--space-3);
-}
-
-.spec-tool-field input {
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-}
-
-.spec-add {
-  display: flex;
   gap: var(--space-2);
-  margin-top: var(--space-1);
+  padding: 4px 0 6px;
+}
+
+.spec-tool-name {
+  flex: 1;
+  font-weight: var(--weight-semibold);
+}
+
+.btn.spec-add-tool {
+  color: var(--accent);
+}
+
+.btn.spec-remove-tool {
+  color: var(--danger-text);
+}
+
+.spec-add-row {
+  padding: 0 16px 8px;
+}
+
+.spec-add-row .form-row {
+  grid-template-columns: 132px minmax(0, 1fr);
 }
 
 .spec-notice {

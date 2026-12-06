@@ -14,7 +14,6 @@ const html = (
     <FilesPanelView
       status={status}
       message="boom"
-      projectName="Demo"
       rows={rows}
       selected={selected}
       onSelect={noop}
@@ -50,13 +49,11 @@ describe("F-210 files panel", () => {
     );
     expect(html(rows)).not.toContain("No project open");
     const full = html(rows);
-    expect(full).toContain(">Demo<");
+    expect(full).not.toContain("files-title");
     expect(full).toContain('aria-label="New file"');
     expect(full).toContain('aria-label="New folder"');
     expect(full).toContain('aria-label="Upload files"');
-    expect(full).toContain(
-      "Drop files or a .zip here to add them to the project.",
-    );
+    expect(full).not.toContain("files-hint");
     expect(full).toMatch(/role="status"/);
   });
 
@@ -114,6 +111,71 @@ describe("F-210 files panel", () => {
   });
 });
 
+describe("F-716 files panel design", () => {
+  const view = (extra: Record<string, unknown> = {}) =>
+    renderToStaticMarkup(
+      <FilesPanelView
+        status="ready"
+        message={null}
+        rows={rows}
+        selected="main.nf"
+        onSelect={noop}
+        onActivate={noop}
+        {...extra}
+      />,
+    );
+
+  it("F-716 step 3 UX-16: Configuration is a full-width button with the gear before New file, New folder and Upload files; no project-name heading", () => {
+    const markup = view({ onOpenConfig: noop });
+    expect(markup).not.toContain("<h3");
+    const header = /<header[\s\S]*?<\/header>/.exec(markup)?.[0] ?? "";
+    const names = [
+      ...header.matchAll(
+        /(?:class="[^"]*files-config[^"]*"|aria-label="([^"]+)")/g,
+      ),
+    ].map((m) => m[1] ?? "Configuration");
+    expect(names).toEqual([
+      "Configuration",
+      "New file",
+      "New folder",
+      "Upload files",
+      "Files to upload",
+    ]);
+    expect(header).toMatch(
+      /<button[^>]*class="[^"]*btn btn-secondary btn-sm[^"]*files-config[^"]*"[^>]*><svg[\s\S]*?<\/svg>Configuration<\/button>/,
+    );
+    expect(header.match(/icon-btn-outline/g)).toHaveLength(3);
+    // without a root nextflow.config there is no Configuration button
+    expect(view()).not.toContain("Configuration");
+  });
+
+  it("F-716 step 3 UX-16: the drop text renders only while a drag is over the panel", () => {
+    expect(view({ dropTarget: null })).not.toContain("files-hint");
+    expect(view({ dropTarget: "" })).toContain(
+      "Drop files or a .zip here to add them to the project.",
+    );
+  });
+
+  it("F-716 step 3 UX-16 QA-10: tree rows have no chevron, mono file names, folder and file icons, indent 8 + 16 per level, aria-expanded kept", () => {
+    const markup = view();
+    expect(markup).not.toContain("file-chevron");
+    const items = markup.match(/<li [^>]*>[\s\S]*?<\/li>/g) ?? [];
+    const row = (path: string) =>
+      items.find((i) => i.includes(`data-path="${path}"`)) ?? "";
+    expect(row("modules")).toContain("padding-inline-start:8px");
+    expect(row("modules")).toContain("aria-expanded");
+    expect(row("modules/nf-core")).toContain("padding-inline-start:24px");
+    expect(row("modules/nf-core/wordcount")).toContain(
+      "padding-inline-start:40px",
+    );
+    expect(row("main.nf")).toContain('class="file-name mono"');
+    expect(row("modules")).toContain('class="file-name"');
+    for (const item of items)
+      if (!item.includes("file-badge"))
+        expect(item.match(/<svg/g)?.length).toBe(1);
+  });
+});
+
 describe("F-407 binary rows", () => {
   it("F-407 FI-32: a binary file's row says Binary and its size, and a text file's does not", () => {
     const tree = fileTreeRows({
@@ -144,7 +206,6 @@ describe("F-318 files configuration button", () => {
       <FilesPanelView
         status="ready"
         message={null}
-        projectName="Demo"
         rows={rows}
         selected={null}
         onSelect={noop}

@@ -13,6 +13,7 @@
 }
 
 .unified-diff {
+  position: relative;
   max-height: min(50vh, 24rem);
   overflow: auto;
   border: 1px solid var(--border);

@@ -25,6 +25,20 @@
   overflow-wrap: anywhere;
 }
 
+.details-pane.details-file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.details-problem-note {
+  padding: 8px 10px;
+  border-radius: var(--radius-2);
+  background: var(--warning-subtle);
+  color: var(--warning-text);
+  font-size: var(--text-sm);
+}
+
 .details-head {
   display: flex;
   align-items: center;
@@ -43,6 +57,22 @@
 
 .details-kind {
   font-weight: var(--weight-semibold);
+}
+
+/* a file tab's head (F-716): the path in semibold, the kind as a hint under it */
+.details-file .details-name {
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  font-weight: var(--weight-semibold);
+  word-break: break-all;
+}
+
+.details-file .details-kind {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-regular);
+  color: var(--text-subtle);
 }
 
 .details-dl {

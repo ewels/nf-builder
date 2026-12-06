@@ -51,7 +51,12 @@ export interface ModuleSpecView {
   readonly topics: readonly SpecParam[];
   readonly editable: true | { readonly reason: string };
   readonly update:
-    | { readonly available: true; readonly definition: string }
+    | {
+        readonly available: true;
+        readonly definition: string;
+        /** The meta.yml's inputs and outputs differ from what the process declares (F-716). */
+        readonly differs: boolean;
+      }
     | { readonly available: false; readonly reason: string };
 }
 

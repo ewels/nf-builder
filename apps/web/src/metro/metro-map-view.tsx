@@ -1,8 +1,10 @@
 // The metro map in the entry workflow's details (F-607, FI-55): the rendered SVG as an image, or the `.mmd` text with the
 // progress or the reason while there is no SVG. Presentational apart from reading the two files (AR-31); the SVG text
 // becomes a `blob:` URL that is revoked when it goes (ADR 0059).
-import { type JSX, useEffect, useState } from "react";
+import type { JSX } from "react";
+import { MetroDrawing } from "./metro-drawing";
 import { type MetroFiles, useMetro } from "./metro-store";
+import { useSvgUrl } from "./use-svg-url";
 
 export function MetroMapView({
   files: givenFiles,
@@ -28,27 +30,16 @@ export function MetroMapView({
   const foreign = givenForeign ?? storedForeign;
   const status = given ?? stored;
   const message = givenMessage === undefined ? storedMessage : givenMessage;
-  const [url, setUrl] = useState<string | null>(null);
-
-  const svg = files?.svg ?? null;
-  useEffect(() => {
-    if (svg === null) {
-      setUrl(null);
-      return;
-    }
-    const made = URL.createObjectURL(
-      new Blob([svg], { type: "image/svg+xml" }),
-    );
-    setUrl(made);
-    return () => URL.revokeObjectURL(made);
-  }, [svg]);
+  const url = useSvgUrl(files?.svg ?? null);
 
   if (files === null || files.mmd === null) return null;
   const busy = status === "loading" || status === "rendering";
   return (
     <section className="details-section metro-map" data-metro-status={status}>
       <h4>Metro map</h4>
-      {url !== null ? (
+      {busy ? (
+        <MetroDrawing firstRun={status === "loading"} />
+      ) : url !== null ? (
         <img
           className="metro-map-image"
           src={url}
@@ -65,11 +56,6 @@ export function MetroMapView({
         <p className="details-note" role="status">
           docs/images/metro_map.svg wasn't made by nf-builder, so it isn't
           replaced.
-        </p>
-      ) : null}
-      {busy ? (
-        <p className="details-note" role="status">
-          {message ?? "Drawing the metro map…"}
         </p>
       ) : null}
       {status === "error" ? (
