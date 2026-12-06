@@ -39,7 +39,8 @@ The plan is `docs/plan/handoff/plan-F-715.md`.
    - "Draft-07" (warning);
    - "1 error" or "N errors" (danger);
    - "Invalid JSON", "Not an object" or "Not an array" (danger);
-   - no badge when there is no file.
+   - "No schema file" (warning) when the file is missing.
+   A schema with no `$schema` counts as 2020-12, the draft nf-schema validates with (FI-12). In read-only mode the panel bar is not shown, as before, so the path and badge are not either.
 9. **Pattern hint.** An invalid `pattern` raises no diagnostic, so the hint reads "A JSON Schema 2020-12 regular expression", not the artboard's "Checked with the JSON Schema 2020-12 rules". Pattern validation is not added here.
 10. **Fixture.** The tests and baselines use the Samplesheet to MultiQC template, which already has a pattern and a samplesheet link. No new oracle case was added, so no Nextflow code was written.
 11. **Config form.**
