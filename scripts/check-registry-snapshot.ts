@@ -283,7 +283,8 @@ async function main(argv: string[]): Promise<number> {
       });
     } else {
       const dir = argv.find(
-        (a, i) => !a.startsWith("--") && i !== measurementAt + 1,
+        (a, i) =>
+          !a.startsWith("--") && (measurementAt < 0 || i !== measurementAt + 1),
       );
       if (!dir) {
         console.error(usage);
