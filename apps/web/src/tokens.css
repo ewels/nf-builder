@@ -112,7 +112,7 @@
   /* Monaco (code.css maps these into defineTheme) */
   --code-bg: #ffffff;
   --code-gutter: #f6f7f9;
-  --code-line-number: #6b7584;
+  --code-line-number: #5f6b7a; /* 5.1:1 on the gutter (F-701, QA-10; was 4.35:1) */
   --code-keyword: #8a2f9e;
   --code-string: #0b6e3a;
   --code-type: #1e5aa8;

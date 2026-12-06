@@ -1,7 +1,5 @@
 // Helpers for the shell and canvas design tests (F-708, ADR 0098, ADR 0101). Colours come from tokens (e2e/tokens.ts).
-
 import { join } from "node:path";
-import AxeBuilder from "@axe-core/playwright";
 import {
   type Browser,
   expect,
@@ -86,19 +84,6 @@ export async function expectDialogLook(
   await expect(footer.getByRole("button").last()).toHaveClass(
     /\bbtn-(primary|danger)\b/,
   );
-}
-
-/** Colour-contrast violations under `include` (the whole page by default). */
-export async function contrastViolations(
-  page: Page,
-  include?: string,
-): Promise<{ id: string; nodes: string[] }[]> {
-  const builder = new AxeBuilder({ page }).withRules(["color-contrast"]);
-  if (include) builder.include(include);
-  return (await builder.analyze()).violations.map((v) => ({
-    id: v.id,
-    nodes: v.nodes.map((n) => `${n.target.join(" ")} ${n.failureSummary}`),
-  }));
 }
 
 /** A page in its own browser context, so no project from an earlier step is open. */

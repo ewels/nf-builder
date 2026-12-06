@@ -1,14 +1,14 @@
 import type { JSX } from "react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
 import { FilesPanel } from "../files/files-panel";
 import { filesStore } from "../files/files-store";
 import { useLayout } from "../layout/layout-store";
 import { PalettePanel } from "../palette/palette-panel";
 import { Segmented } from "../ui/segmented";
+import { type LeftView, useLeftView } from "./left-view";
 import { SideColumn } from "./side-column";
 
-type LeftView = "components" | "files";
 const VIEWS: readonly { readonly view: LeftView; readonly label: string }[] = [
   { view: "components", label: "Components" },
   { view: "files", label: "Files" },
@@ -46,7 +46,7 @@ export function LeftColumn({
 }: {
   readonly languageVersion: string | undefined;
 }): JSX.Element {
-  const [view, setView] = useState<LeftView>("components");
+  const [view, setView] = useLeftView();
   const collapsed = useLayout((s) => s.left.collapsed);
   const noProject = useWorkspace((s) => s.summary === null);
   // the Files panel pulls its list only while it can be seen

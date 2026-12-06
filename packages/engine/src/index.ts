@@ -179,6 +179,7 @@ export {
   createEditState,
   type EditState,
 } from "./edit/apply";
+export { type ConnectChoice, connectChoices } from "./edit/connect-choices";
 export {
   type ConnectionStatus,
   type ConnectionTarget,

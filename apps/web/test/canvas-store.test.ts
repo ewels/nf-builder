@@ -3659,3 +3659,106 @@ describe("F-504 insertFromRegistry", () => {
     expect(h.applies).toEqual([]);
   });
 });
+
+describe("F-701 connectChoices", () => {
+  const wf = [ref("main.nf", null)];
+  const from = { node: "main.nf#/A@1", port: "out" };
+  const port = (id: string) => ({
+    id,
+    label: id,
+    type: null,
+    argument: null,
+    argumentType: null,
+  });
+  const nodes = [
+    {
+      id: "main.nf#/A@1",
+      kind: "factory",
+      label: "A",
+      namespace: "channel",
+      factory: "of",
+      inputs: [],
+      outputs: [port("out")],
+    },
+    {
+      id: "main.nf#/B@1",
+      kind: "call",
+      label: "B",
+      callee: { status: "resolved", kind: "process", module: null },
+      inputs: [port("x")],
+      outputs: [],
+    },
+    {
+      id: "main.nf#/C@1",
+      kind: "call",
+      label: "C",
+      callee: { status: "resolved", kind: "process", module: null },
+      inputs: [],
+      outputs: [],
+    },
+  ];
+  const plan = {
+    revision: 1,
+    offer: "input",
+    name: "y",
+    type: "Path",
+    label: "Add input y and connect",
+    commands: [],
+  };
+  const refused = {
+    ok: false,
+    revision: 1,
+    code: "invalid",
+    message: "No.",
+    path: null,
+    problems: [],
+  };
+
+  function choosing(readOnly = false) {
+    const planned: unknown[] = [];
+    const engine = {
+      open: async () => summaryOf(wf),
+      project: async (): Promise<ProjectionResult> => ({
+        revision: 1,
+        projection: {
+          ...projectionOf(wf[0] as WorkflowRef),
+          nodes: nodes as never,
+        },
+        positions: {},
+      }),
+      connectionTargets: async () => ({
+        revision: 1,
+        from,
+        targets: [
+          { node: "main.nf#/B@1", port: "x", status: "ok", message: null },
+        ],
+      }),
+      portDropPlan: async (req: { node: string }) => {
+        planned.push(req.node);
+        return req.node === "main.nf#/B@1" ? plan : refused;
+      },
+      history: async () => EMPTY_HISTORY,
+    } as unknown as EngineApi;
+    return {
+      planned,
+      store: createCanvasStore(
+        () => engine,
+        () => readOnly,
+      ),
+    };
+  }
+
+  it("F-701 QA-11 UX-25: connectChoices asks for the targets and a plan per call node, and lists ports before adds", async () => {
+    const { store, planned } = choosing();
+    await store.getState().open(request);
+    const choices = await store.getState().connectChoices(from);
+    expect(planned).toEqual(["main.nf#/B@1", "main.nf#/C@1"]);
+    expect(choices?.map((c) => c.label)).toEqual(["B · x", "New input on B"]);
+  });
+
+  it("F-701 QA-11: connectChoices is null read-only", async () => {
+    const { store } = choosing(true);
+    await store.getState().open(request);
+    expect(await store.getState().connectChoices(from)).toBeNull();
+  });
+});

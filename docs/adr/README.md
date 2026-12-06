@@ -108,3 +108,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0102](0102-forms-dialogs-overlays.md) | Restyle forms, dialogs and overlays with classes, not new components | Accepted (agent) |
 | [0103](0103-redesign-follow-up.md) | Build the screens to the artboards: popup and dialog parts, node size, attribution and read-only Export | Accepted (agent) |
 | [0104](0104-performance-budget-gates.md) | Gate QA-01, QA-03 and QA-06 in CI and report the rest in one budget report | Accepted (agent) |
+| [0105](0105-keyboard-connect-and-axe.md) | Connect from the keyboard with a Connect… dialog, and run axe on every main screen | Accepted (agent) |
