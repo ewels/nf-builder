@@ -19,7 +19,7 @@ The plan is `docs/plan/handoff/plan-F-714.md`.
 
 1. **Welcome.** With no project open, the centre shows the welcome page:
    - a hero (an h2 at 28/36, because the header's "nf-builder" is the page's h1);
-   - start cards for Start blank, From a template and Import;
+   - start cards titled "New project", "From template" and "Import", as on the artboard (the feature step says Start blank, From a template and Import; they open those routes);
    - a Projects card listing each project with its file count and when it was last opened;
    - under them, the storage line.
    With no projects stored, the Projects card is left out and the hero is centred alone, so F-319 still holds. Restore stays reachable through Import. Below 1120 px the layout is one column. Rows are tinted on hover and focus-within only, not the artboard's fixed first row, which would look selected. The start cards are a div with a stretched title button, so their accessible name matches their text.
@@ -49,7 +49,7 @@ The plan is `docs/plan/handoff/plan-F-714.md`.
 9. **Import errors.** The note has an icon and a title for each kind of error, for example "Repository not found", "Branch, tag or commit not found", "Couldn't reach GitHub", "GitHub is limiting requests" and "Import failed".
    - The message bodies stay as they are. The artboard's "doesn't exist, or it is private" would promise private imports.
    - "Change repository" is offered for not-found.
-   - `role="alert"` sits on the message, so the announcement is the message as before.
+   - `role="alert"` sits on the message, so the announcement is the message as before; screen readers don't announce the title.
 10. **Status bar.** With no project open, it shows the storage form, not problem counts (UX-03 amended).
 
 UX-01, UX-03, UX-14, UX-20, UX-60, UX-61, IO-03 and IO-04 are amended to match. There is no new dependency, no workflow edit and no change to package boundaries.
@@ -58,6 +58,7 @@ UX-01, UX-03, UX-14, UX-20, UX-60, UX-61, IO-03 and IO-04 are amended to match. 
 
 - About 48 end-to-end specs open their project with `openBlankProject` or wait with `appStarted`, because the app now starts on the welcome when nothing is stored. Their assertions are unchanged.
 - `clickNewProject` opens the dialog from the switcher when one exists, else from the header, so the focus-return tests keep their targets.
+- The welcome-with-projects baseline seeds three projects; the one reopened at start-up reads "Opened just now", and the file counts are the fixtures' own, not the artboard's.
 - Differences from the artboard, to look for when testing: the h2 title, no fixed tint on the first row, the "modules or plugins" no-results wording, the import error message bodies, and the empty workflow's params node at the top left.
 
 ## Alternatives
