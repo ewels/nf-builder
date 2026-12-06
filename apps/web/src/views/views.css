@@ -57,6 +57,18 @@
   pointer-events: auto;
 }
 
+.panel-bar-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.panel-bar .badge {
+  flex: none;
+}
+
 .panel-bar .plugin-strip {
   flex: 0 1 auto;
   min-width: 0;

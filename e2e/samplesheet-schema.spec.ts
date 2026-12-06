@@ -117,8 +117,13 @@ test("F-603 step 1: adding a field to the Sample record offers the matching samp
     /fastq_2/,
     /strandedness/,
   ]);
-  await expect(column(page, "id")).toContainText("required");
-  await expect(column(page, "strandedness")).not.toContainText("required");
+  // the Required cell of the columns table (F-715)
+  await expect(column(page, "id").locator('[data-col="required"]')).toHaveText(
+    "Yes",
+  );
+  await expect(
+    column(page, "strandedness").locator('[data-col="required"]'),
+  ).toHaveText("No");
   expect(await watch.violations()).toEqual([]);
   expect(watch.consoleErrors).toEqual([]);
 });

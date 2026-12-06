@@ -98,9 +98,9 @@ describe("F-601 config editor", () => {
         { kind: "scope", card: card("docker") },
       ]),
     );
-    const names = [...out.matchAll(/<h3[^>]*><button[^>]*>([^<]+)</g)].map(
-      (m) => m[1],
-    );
+    const names = [
+      ...out.matchAll(/<h3[^>]*><button[^>]*>(?:<svg.*?<\/svg>)?([^<]+)</g),
+    ].map((m) => m[1]);
     expect(names).toEqual(["manifest", "process", "docker"]);
     expect(out).toContain('aria-expanded="true"');
     const closed = html(viewOf([{ kind: "scope", card: card("process") }]), {
@@ -445,7 +445,9 @@ describe("F-601 config editor editing", () => {
     ])
       expect(out, label).toContain(label);
     expect(out.match(/Add option…/g)).toHaveLength(2);
-    expect(out).not.toMatch(/<button[^>]*disabled=""[^>]*>Add scope…/);
+    expect(out).not.toMatch(
+      /<button[^>]*disabled=""[^>]*>(?:<svg.*?<\/svg>)?Add scope…/,
+    );
   });
 
   it("F-601 FI-02: a file with errors keeps every field and button disabled", () => {
@@ -465,8 +467,11 @@ describe("F-601 config editor editing", () => {
       ),
       { edit: editing() },
     );
-    expect(out).toMatch(/<button[^>]*disabled=""[^>]*>Add scope…/);
-    expect(out).toMatch(/<button[^>]*disabled=""[^>]*>Add selector…/);
+    // an add button is a plus icon, then the label
+    const add = (label: string) =>
+      new RegExp(`<button[^>]*disabled=""[^>]*>(?:<svg.*?</svg>)?${label}`);
+    expect(out).toMatch(add("Add scope…"));
+    expect(out).toMatch(add("Add selector…"));
     expect(out).not.toContain("Remove");
     for (const input of out.match(/<input[^>]*config-row-value[^>]*>/g) ?? [])
       expect(input).toContain("disabled");
@@ -524,5 +529,111 @@ describe("F-601 config editor editing", () => {
   it("F-601 FI-02 QA-12: an applied edit and a refusal show in a status line", () => {
     const out = html(viewOf([]), { notice: "Set process.memory" });
     expect(out).toMatch(/<p[^>]*role="status"[^>]*>Set process.memory</);
+  });
+});
+
+describe("F-715 config form on form rows", () => {
+  const plain = (over: Partial<OptionRow> = {}) =>
+    opt("cpus", {
+      value: { kind: "integer", value: 2 },
+      valueKind: "integer",
+      ...over,
+    });
+  const view = (rows: ConfigRow[]) =>
+    viewOf([
+      {
+        kind: "scope",
+        card: card("process", { form: "process", pinned: ["cpus"], rows }),
+      },
+    ]);
+
+  it("F-715 step 5 FI-01 FI-02: option rows are form rows with a mono label and a × named Remove <option>; a card keeps collapsing with a chevron", () => {
+    const out = html(view([plain()]), { edit: editing() });
+    expect(out).toMatch(
+      /<li class="config-row"[^>]*data-option="cpus"[^>]*><div class="form-row">/,
+    );
+    expect(out).toContain('<code class="config-row-label">cpus</code>');
+    expect(out).toMatch(
+      /<button[^>]*class="icon-btn icon-btn-sm"[^>]*aria-label="Remove process.cpus"[^>]*><svg/,
+    );
+    // the toggle is a chevron then the title, in the card head
+    expect(out).toMatch(
+      /<div class="config-card-head"><h3 class="config-card-title"><button[^>]*aria-expanded="true"><svg[^>]*><path[^>]*><\/path><\/svg>process<\/button>/,
+    );
+    expect(out).not.toContain("▾");
+  });
+
+  it("F-715 step 5 FI-02: Add scope…, Add option… and the other add buttons are ghost .btn-add buttons with a plus, in the toolbar and in the card head", () => {
+    const out = html(
+      viewOf([
+        {
+          kind: "scope",
+          card: card("process", { form: "process", pinned: ["cpus"] }),
+        },
+        { kind: "scope", card: card("plugins", { form: "plugins" }) },
+      ]),
+      { edit: editing() },
+    );
+    const buttons = out.match(/<button[^>]*btn-add[^>]*>.*?<\/button>/g) ?? [];
+    expect(buttons.length).toBeGreaterThanOrEqual(4);
+    for (const b of buttons) {
+      expect(b).toContain("btn btn-ghost btn-sm btn-add config-add");
+      expect(b).toContain("<svg");
+    }
+    const toolbar = out.slice(
+      out.indexOf('class="config-toolbar"'),
+      out.indexOf('class="config-notice"'),
+    );
+    expect(toolbar).toContain("Add scope…");
+    // every other add button is inside a card head, not its body
+    const body = out.match(/<div class="config-card-body">.*?<\/div>/g) ?? [];
+    for (const b of body) expect(b).not.toContain("btn-add");
+    expect(out).toMatch(
+      /<div class="config-card-head">.*?<span class="config-card-actions">.*?Add option….*?<\/span>/,
+    );
+  });
+
+  it("F-715 step 5: plugin rows and pending rows use × icon buttons named Remove plugin <id> and Discard <option>", () => {
+    const out = html(
+      viewOf([
+        {
+          kind: "scope",
+          card: card("plugins", {
+            form: "plugins",
+            plugins: [
+              {
+                key: "plugin:1",
+                id: "nf-schema@2.5.1",
+                name: "nf-schema",
+                version: "2.5.1",
+                range,
+              },
+            ],
+          }),
+        },
+        { kind: "scope", card: card("docker") },
+      ]),
+      {
+        edit: editing({
+          pending: [
+            {
+              key: "pending:::docker.enabled",
+              context: { profile: null, selector: null },
+              option: ["docker", "enabled"],
+              valueKind: "boolean",
+            },
+          ],
+        }),
+      },
+    );
+    for (const name of [
+      "Remove plugin nf-schema@2.5.1",
+      "Discard docker.enabled",
+    ])
+      expect(out).toMatch(
+        new RegExp(`<button[^>]*aria-label="${name}"[^>]*><svg`),
+      );
+    expect(out).not.toContain(">Remove<");
+    expect(out).not.toContain(">Discard<");
   });
 });

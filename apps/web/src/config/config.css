@@ -27,7 +27,8 @@
 .config-card {
   border: 1px solid var(--border);
   border-radius: var(--radius-2);
-  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  overflow: hidden;
 }
 
 .config-card.is-selector,
@@ -40,15 +41,27 @@
   outline: 1px solid var(--focus);
 }
 
+.config-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 12px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+
 .config-card-title {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-2);
   margin: 0;
   font-size: 13px;
 }
 
 .config-card-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   font: inherit;
   font-weight: 600;
   padding: 0;
@@ -58,12 +71,11 @@
   cursor: pointer;
 }
 
-.config-card-toggle::before {
-  content: "▾ ";
-}
-
-.config-card-toggle[aria-expanded="false"]::before {
-  content: "▸ ";
+.config-card-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
 }
 
 .config-card-summary,
@@ -73,6 +85,10 @@
 }
 
 .config-card-body {
+  padding: var(--space-2) var(--space-3);
+}
+
+.config-card-body > .config-card {
   margin-top: var(--space-2);
 }
 
@@ -86,10 +102,6 @@
 }
 
 .config-row {
-  display: grid;
-  grid-template-columns: minmax(120px, 200px) minmax(0, 1fr);
-  align-items: center;
-  column-gap: var(--space-2);
   font-size: 13px;
 }
 
@@ -109,10 +121,6 @@
   border-radius: var(--radius-1);
   background: transparent;
   color: inherit;
-}
-
-.config-row-note {
-  grid-column: 2;
 }
 
 .config-row-field {
@@ -135,6 +143,7 @@
 
 .config-toolbar {
   display: flex;
+  justify-content: flex-end;
   gap: var(--space-2);
 }
 
@@ -147,33 +156,6 @@
 /* the status region stays in the page for screen readers, but an empty one takes no room (not even a flex gap) */
 .config-notice:empty {
   margin-bottom: calc(-1 * var(--space-3));
-}
-
-.config-add,
-.config-action {
-  font: inherit;
-  font-size: 12px;
-  padding: 2px var(--space-2);
-  color: inherit;
-  background: transparent;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-1);
-  cursor: pointer;
-}
-
-.config-add {
-  margin-top: var(--space-2);
-  align-self: flex-start;
-}
-
-.config-toolbar .config-add {
-  margin-top: 0;
-}
-
-.config-add:disabled,
-.config-action:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
 }
 
 .config-map {

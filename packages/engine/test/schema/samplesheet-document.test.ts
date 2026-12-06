@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { readSamplesheetSchema } from "../../src/schema/samplesheet-document";
+import {
+  columnMeta,
+  readSamplesheetSchema,
+} from "../../src/schema/samplesheet-document";
+import { accepted, stateFor } from "../edit/helpers";
 
 const SHEET = JSON.stringify(
   {
@@ -92,5 +96,55 @@ describe("FI-13 samplesheet schema reader", () => {
     expect(doc.form?.columns).toEqual([]);
     expect(doc.properties).toBeNull();
     expect(doc.required).toBeNull();
+  });
+
+  it("F-715 step 3 FI-13 ADR-0096: meta reads a string or a list of names; anything else is empty; the writer leaves meta as written", async () => {
+    const text = JSON.stringify(
+      {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            a: { type: "string", meta: ["id", "lane"] },
+            b: { type: "string", meta: "id" },
+            c: { type: "string", meta: 3 },
+            d: { type: "string", meta: ["id", 1] },
+            e: { type: "string" },
+          },
+        },
+      },
+      null,
+      2,
+    );
+    const doc = readSamplesheetSchema(text);
+    expect(doc.meta).toEqual({
+      a: ["id", "lane"],
+      b: ["id"],
+      c: [],
+      d: [],
+      e: [],
+    });
+    expect(columnMeta(doc.columns[0]?.member.value as never)).toEqual([
+      "id",
+      "lane",
+    ]);
+    const path = "assets/schema_input.json";
+    const state = await stateFor({
+      "main.nf": "workflow {\n}\n",
+      [path]: text,
+    });
+    const form = doc.form as NonNullable<typeof doc.form>;
+    const r = accepted(state, {
+      kind: "updateSamplesheetSchema",
+      path,
+      form: {
+        columns: form.columns.map((c, i) =>
+          i === 0 ? { ...c, description: "The name" } : c,
+        ),
+      },
+    });
+    const out = r.files.find((f) => f.path === path)?.text ?? "";
+    expect(readSamplesheetSchema(out).meta).toEqual(doc.meta);
+    expect(out).toContain('"description": "The name"');
   });
 });

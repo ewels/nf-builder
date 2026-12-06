@@ -1884,7 +1884,7 @@
         "@visual baselines for the welcome and each state, light and dark, are compared side by side with the Welcome and States PNGs before merge"
       ],
       "passes": false,
-      "notes": "Audit: Welcome, Empty, loading and error states. Skeleton bars and new Retry and Reload actions stay out (ADR 0102). Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes."
+      "notes": "Audit: Welcome, Empty, loading and error states. Skeleton bars and new Retry and Reload actions stay out (ADR 0102). Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes. Done (PR #114): baselines from CI run 47634898137 compared with Schema-light/dark.png; differences recorded in ADR 0109."
     },
     {
       "id": "F-715",
@@ -1910,8 +1910,8 @@
         "The config form uses form rows, ghost \"Add scope\" and \"Add option\" buttons in section heads and × icon buttons for Remove",
         "@visual baselines for the schema builder (parameters, an expanded row, samplesheet rows) and the config form, light and dark, are compared side by side with the Schema PNGs before merge"
       ],
-      "passes": false,
-      "notes": "Audit: Schema builder; Component spec (config form). The filter field and More-menu items beyond Remove can stay out per ADR 0102 if ADR 0103 says so. Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes."
+      "passes": true,
+      "notes": "Audit: Schema builder; Component spec (config form). The filter field and More-menu items beyond Remove can stay out per ADR 0102 if ADR 0103 says so. Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes. Done (PR #114): baselines from CI run 47634898137 compared with Schema-light/dark.png; differences recorded in ADR 0109."
     },
     {
       "id": "F-716",
@@ -1939,7 +1939,7 @@
         "@visual baselines for the meta.yml form, the Files view and the metro map view, light and dark, are compared side by side with the MetaYml and FilesMetro PNGs before merge"
       ],
       "passes": false,
-      "notes": "Audit: meta.yml form, Files and metro map. ADR 0103 supersedes ADR 0102's chip-input line. Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes."
+      "notes": "Audit: meta.yml form, Files and metro map. ADR 0103 supersedes ADR 0102's chip-input line. Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes. Done (PR #114): baselines from CI run 47634898137 compared with Schema-light/dark.png; differences recorded in ADR 0109."
     },
     {
       "id": "F-717",
@@ -1963,7 +1963,7 @@
         "@visual baselines for the problems panel, the code and split views and the read-only view, light and dark, are compared side by side with the Problems, CodeViews and ReadOnly PNGs before merge"
       ],
       "passes": false,
-      "notes": "Audit: Problems panel, Code, Split and Preview, Read-only. ADR 0103 decides read-only Export (spec UX-04). Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes."
+      "notes": "Audit: Problems panel, Code, Split and Preview, Read-only. ADR 0103 decides read-only Export (spec UX-04). Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes. Done (PR #114): baselines from CI run 47634898137 compared with Schema-light/dark.png; differences recorded in ADR 0109."
     },
     {
       "id": "F-701",

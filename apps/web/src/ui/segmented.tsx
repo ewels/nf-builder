@@ -21,6 +21,7 @@ export type SegmentedProps<V extends string> = SelectName & {
   readonly idOf?: (value: V) => string;
   readonly semantics?: "radio" | "tabs";
   readonly panelIdOf?: (value: V) => string;
+  readonly "aria-describedby"?: string;
   readonly "data-field"?: string;
   readonly size?: "sm" | "md";
   readonly className?: string;
@@ -74,6 +75,7 @@ export function Segmented<V extends string>(
         .join(" ")}
       aria-label={props["aria-label"]}
       aria-labelledby={props["aria-labelledby"]}
+      aria-describedby={props["aria-describedby"]}
       data-field={props["data-field"]}
       onKeyDown={onKeyDown}
     >

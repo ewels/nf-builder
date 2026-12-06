@@ -1562,6 +1562,7 @@ export function createEngineService(
                 : null,
               offers: sheets.offers.get(path) ?? [],
               diagnostics: diagnoser.file(path),
+              usedBy: link ? [SCHEMA_PATH] : [],
             }),
           };
         }
@@ -1574,6 +1575,10 @@ export function createEngineService(
             samplesheets: Object.fromEntries(
               sheets.links.map((l) => [l.param, l.schemaPath]),
             ),
+            usedBy: [
+              defaultWorkflowRef(projectorOf(open).workflows())?.path ??
+                "main.nf",
+            ],
           }),
         };
       }),

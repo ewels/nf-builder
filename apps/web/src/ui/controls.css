@@ -301,7 +301,8 @@
   padding: 6px 0;
 }
 
-.form-row > label {
+.form-row > label,
+.form-row > .label {
   padding-top: 6px;
   font-weight: var(--weight-medium);
   color: var(--text);

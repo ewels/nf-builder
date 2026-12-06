@@ -10,12 +10,16 @@ import type {
   SelectorCard,
 } from "@nf-builder/engine";
 import type { JSX, ReactNode } from "react";
+import { ChevronIcon } from "../shell/icons";
+import { AddButton } from "../ui/add-button";
+import { FormRow } from "../ui/form-row";
 import type { PendingRow } from "./config-store";
 import {
   type ConfigHandlers,
   canEdit,
   OptionRowView,
   PendingRowView,
+  RowX,
 } from "./option-row";
 import { scopeItemsInUse } from "./scope-use";
 import { selectorUse } from "./selector-text";
@@ -37,6 +41,7 @@ function Card({
   summary,
   handlers,
   level = "card",
+  actions,
   children,
 }: {
   readonly cardKey: string;
@@ -46,6 +51,8 @@ function Card({
   readonly summary?: string;
   readonly handlers: ConfigHandlers;
   readonly level?: "card" | "selector" | "profile";
+  /** The card's add buttons, at the right of its head while it is open. */
+  readonly actions?: ReactNode;
   readonly children: ReactNode;
 }): JSX.Element {
   return (
@@ -55,18 +62,21 @@ function Card({
       data-selected={handlers.selected === cardKey}
       onFocusCapture={() => handlers.onSelect(cardKey)}
     >
-      <h3 className="config-card-title">
-        <button
-          type="button"
-          className="config-card-toggle"
-          aria-expanded={!collapsed}
-          onClick={() => {
-            handlers.onSelect(cardKey);
-            handlers.onToggle(cardKey);
-          }}
-        >
-          {title}
-        </button>
+      <div className="config-card-head">
+        <h3 className="config-card-title">
+          <button
+            type="button"
+            className="config-card-toggle"
+            aria-expanded={!collapsed}
+            onClick={() => {
+              handlers.onSelect(cardKey);
+              handlers.onToggle(cardKey);
+            }}
+          >
+            <ChevronIcon direction={collapsed ? "right" : "down"} />
+            {title}
+          </button>
+        </h3>
         {flag === undefined ? null : (
           <span className="config-flag">
             <span aria-hidden="true">▲</span> {flag}
@@ -75,14 +85,17 @@ function Card({
         {summary === undefined ? null : (
           <span className="config-card-summary">{summary}</span>
         )}
-      </h3>
+        {collapsed || actions === undefined ? null : (
+          <span className="config-card-actions">{actions}</span>
+        )}
+      </div>
       {collapsed ? null : <div className="config-card-body">{children}</div>}
     </section>
   );
 }
 
 /** A button that asks for a dialog; absent while the form can't be edited. */
-function AddButton({
+function ConfigAdd({
   label,
   handlers,
   onClick,
@@ -93,14 +106,12 @@ function AddButton({
 }): JSX.Element | null {
   if (handlers.edit === undefined) return null;
   return (
-    <button
-      type="button"
+    <AddButton
+      label={label}
       className="config-add"
       disabled={!canEdit(handlers)}
       onClick={onClick}
-    >
-      {label}
-    </button>
+    />
   );
 }
 
@@ -124,7 +135,7 @@ function OtherRow({
         {handlers.edit === undefined ? null : (
           <button
             type="button"
-            className="config-action"
+            className="btn btn-ghost btn-sm"
             onClick={() => handlers.edit?.onEditInCode(row.range)}
           >
             Edit in code
@@ -244,6 +255,23 @@ function SelectorCardView({
       summary={card.match === null ? undefined : selectorUse(card.match)}
       handlers={handlers}
       level="selector"
+      actions={
+        card.selector === null || processNode === undefined ? undefined : (
+          <ConfigAdd
+            label="Add option…"
+            handlers={handlers}
+            onClick={() =>
+              handlers.edit?.ask({
+                kind: "option",
+                context,
+                scope: processNode,
+                taken,
+                pinned: pinned.filter((p) => p !== "resourceLimits"),
+              })
+            }
+          />
+        )
+      }
     >
       <Rows
         rows={card.rows}
@@ -252,21 +280,6 @@ function SelectorCardView({
         pending={handlers.edit?.pending ?? []}
         handlers={handlers}
       />
-      {card.selector === null || processNode === undefined ? null : (
-        <AddButton
-          label="Add option…"
-          handlers={handlers}
-          onClick={() =>
-            handlers.edit?.ask({
-              kind: "option",
-              context,
-              scope: processNode,
-              taken,
-              pinned: pinned.filter((p) => p !== "resourceLimits"),
-            })
-          }
-        />
-      )}
     </Card>
   );
 }
@@ -283,21 +296,27 @@ function PluginsList({
     <ul className="config-rows">
       {plugins.map((p) => (
         <li key={p.key} className="config-row" data-plugin={p.id}>
-          <span className="config-row-label">{p.name}</span>
-          <div className="config-row-field">
-            <span className="config-row-value">{p.version ?? "Latest"}</span>
-            {handlers.edit === undefined ? null : (
-              <button
-                type="button"
-                className="config-action"
-                aria-label={`Remove plugin ${p.id}`}
-                disabled={!canEdit(handlers)}
-                onClick={() => void handlers.edit?.onRemovePlugin(p.id)}
-              >
-                Remove
-              </button>
+          <FormRow
+            label={<code className="config-row-label">{p.name}</code>}
+            action={
+              handlers.edit === undefined ? undefined : (
+                <RowX
+                  label={`Remove plugin ${p.id}`}
+                  disabled={!canEdit(handlers)}
+                  onClick={() => void handlers.edit?.onRemovePlugin(p.id)}
+                />
+              )
+            }
+          >
+            {(c) => (
+              <input
+                id={c.id}
+                className="config-row-value"
+                readOnly
+                value={p.version ?? "Latest"}
+              />
             )}
-          </div>
+          </FormRow>
         </li>
       ))}
     </ul>
@@ -319,19 +338,21 @@ function ProfileCardView({
       collapsed={isCollapsed(handlers, card.key, false)}
       handlers={handlers}
       level="profile"
+      actions={
+        <ConfigAdd
+          label="Add scope…"
+          handlers={handlers}
+          onClick={() =>
+            handlers.edit?.ask({
+              kind: "scope",
+              context,
+              inUse: scopeItemsInUse(card.items),
+            })
+          }
+        />
+      }
     >
       <ConfigItems items={card.items} profile={card.name} handlers={handlers} />
-      <AddButton
-        label="Add scope…"
-        handlers={handlers}
-        onClick={() =>
-          handlers.edit?.ask({
-            kind: "scope",
-            context,
-            inUse: scopeItemsInUse(card.items),
-          })
-        }
-      />
     </Card>
   );
 }
@@ -354,6 +375,55 @@ export function ScopeCardView({
     card.rows.flatMap((r) => (r.kind === "option" ? [r.label] : [])),
   );
   const free = card.scope === "params" || card.scope === "env";
+  const actions = (
+    <>
+      {free ? (
+        <ConfigAdd
+          label="Add parameter…"
+          handlers={handlers}
+          onClick={() =>
+            handlers.edit?.ask({ kind: "param", context, scope: card.scope })
+          }
+        />
+      ) : null}
+      {schemaNode !== undefined && schemaNode.kind === "scope" && !free ? (
+        <ConfigAdd
+          label="Add option…"
+          handlers={handlers}
+          onClick={() =>
+            handlers.edit?.ask({
+              kind: "option",
+              context,
+              scope: schemaNode,
+              taken,
+              pinned: card.pinned,
+            })
+          }
+        />
+      ) : null}
+      {card.scope === "process" ? (
+        <ConfigAdd
+          label="Add selector…"
+          handlers={handlers}
+          onClick={() => handlers.edit?.ask({ kind: "selector", profile })}
+        />
+      ) : null}
+      {card.scope === "profiles" ? (
+        <ConfigAdd
+          label="Add profile…"
+          handlers={handlers}
+          onClick={() => handlers.edit?.ask({ kind: "profile" })}
+        />
+      ) : null}
+      {card.scope === "plugins" ? (
+        <ConfigAdd
+          label="Add plugin…"
+          handlers={handlers}
+          onClick={() => handlers.edit?.ask({ kind: "plugin" })}
+        />
+      ) : null}
+    </>
+  );
   return (
     <Card
       cardKey={card.key}
@@ -361,6 +431,7 @@ export function ScopeCardView({
       flag={card.known ? undefined : "Unknown scope"}
       collapsed={isCollapsed(handlers, card.key, false)}
       handlers={handlers}
+      actions={actions}
     >
       <Rows
         rows={card.rows}
@@ -388,51 +459,6 @@ export function ScopeCardView({
       {card.profiles.map((p) => (
         <ProfileCardView key={p.key} card={p} handlers={handlers} />
       ))}
-      {free ? (
-        <AddButton
-          label="Add parameter…"
-          handlers={handlers}
-          onClick={() =>
-            handlers.edit?.ask({ kind: "param", context, scope: card.scope })
-          }
-        />
-      ) : null}
-      {schemaNode !== undefined && schemaNode.kind === "scope" && !free ? (
-        <AddButton
-          label="Add option…"
-          handlers={handlers}
-          onClick={() =>
-            handlers.edit?.ask({
-              kind: "option",
-              context,
-              scope: schemaNode,
-              taken,
-              pinned: card.pinned,
-            })
-          }
-        />
-      ) : null}
-      {card.scope === "process" ? (
-        <AddButton
-          label="Add selector…"
-          handlers={handlers}
-          onClick={() => handlers.edit?.ask({ kind: "selector", profile })}
-        />
-      ) : null}
-      {card.scope === "profiles" ? (
-        <AddButton
-          label="Add profile…"
-          handlers={handlers}
-          onClick={() => handlers.edit?.ask({ kind: "profile" })}
-        />
-      ) : null}
-      {card.scope === "plugins" ? (
-        <AddButton
-          label="Add plugin…"
-          handlers={handlers}
-          onClick={() => handlers.edit?.ask({ kind: "plugin" })}
-        />
-      ) : null}
     </Card>
   );
 }

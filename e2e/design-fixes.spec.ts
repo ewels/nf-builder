@@ -383,10 +383,13 @@ for (const scheme of SCHEMES)
     page = await fresh();
     const schema = await openSchemaForm(page, `buttons-schema-${scheme}`);
     await schema.locator('[data-param="greeting"] .schema-row-toggle').click();
-    await expectSharedButton(
-      schema.getByRole("button", { name: "Remove greeting" }),
-      "btn-ghost btn-sm",
-    );
+    // F-715: Remove moved into the row's More menu, whose button is an icon button
+    await expect(
+      schema.getByRole("button", { name: "More for greeting" }),
+    ).toHaveClass(/icon-btn/);
+    await schema.getByRole("button", { name: "More for greeting" }).click();
+    await expect(page.getByRole("menuitem", { name: "Remove" })).toBeVisible();
+    await page.keyboard.press("Escape");
   });
 
 test("F-710 step 6: schema parameter rows keep move arrows and group select on one line at 1440 px", async ({

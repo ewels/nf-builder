@@ -7,7 +7,10 @@ import {
   type OptionRow,
   valueText,
 } from "@nf-builder/engine";
-import { type JSX, useId, useState } from "react";
+import { type JSX, type ReactNode, useState } from "react";
+import { GlyphIcon } from "../shell/icons";
+import { FormRow, type FormRowControl } from "../ui/form-row";
+import { IconButton } from "../ui/icon-button";
 import type { PendingRow } from "./config-store";
 import { ValueField } from "./value-field";
 
@@ -79,39 +82,60 @@ export const canEdit = (handlers: ConfigHandlers): boolean =>
 function RowShell({
   selectKey,
   label,
-  id,
-  option,
   className,
   handlers,
   note,
+  action,
   children,
 }: {
   readonly selectKey: string;
   readonly label: string;
-  readonly id: string;
-  readonly option: string;
   readonly className: string;
   readonly handlers: ConfigHandlers;
-  readonly note: JSX.Element | string | null;
-  readonly children: JSX.Element | (JSX.Element | null)[];
+  readonly note: ReactNode;
+  readonly action: ReactNode;
+  readonly children: (control: FormRowControl) => ReactNode;
 }): JSX.Element {
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the field inside takes focus, which selects the row too
     <li
       className={className}
-      data-option={option}
+      data-option={label}
       data-selected={handlers.selected === selectKey}
       onClick={() => handlers.onSelect(selectKey)}
       onFocusCapture={() => handlers.onSelect(selectKey)}
     >
-      <span className="config-row-label" id={`${id}-label`}>
-        <label htmlFor={id}>{label}</label>
-      </span>
-      <div className="config-row-field">{children}</div>
-      <span className="config-row-note" id={`${id}-note`}>
-        {note}
-      </span>
+      <FormRow
+        label={<code className="config-row-label">{label}</code>}
+        help={note}
+        action={action}
+      >
+        {(control) => (
+          <div className="config-row-field">{children(control)}</div>
+        )}
+      </FormRow>
     </li>
+  );
+}
+
+/** The × of a row: Remove for a set option, Discard for a pending one. */
+export function RowX({
+  label,
+  disabled,
+  onClick,
+}: {
+  readonly label: string;
+  readonly disabled?: boolean;
+  readonly onClick: () => void;
+}): JSX.Element {
+  return (
+    <IconButton
+      size="sm"
+      label={label}
+      icon={<GlyphIcon name="close" />}
+      disabled={disabled}
+      onClick={onClick}
+    />
   );
 }
 
@@ -124,103 +148,99 @@ export function OptionRowView({
   readonly context: ConfigContext;
   readonly handlers: ConfigHandlers;
 }): JSX.Element {
-  const id = useId();
   const edit = handlers.edit;
   const ok = canEdit(handlers);
   const [setting, setSetting] = useState(false);
   const unknown = row.class === "unknown";
   const asValue = row.value !== null && row.valueKind !== "code";
-  const note = (
-    <>
-      {unknown ? (
-        <span className="config-flag">
-          <span aria-hidden="true">▲</span> Unknown option
-        </span>
-      ) : null}
-      {row.occurrences > 1
-        ? ` Set ${row.occurrences} times; the last one is used.`
-        : ""}
-    </>
-  );
+  const note =
+    unknown || row.occurrences > 1 ? (
+      <>
+        {unknown ? (
+          <span className="config-flag">
+            <span aria-hidden="true">▲</span> Unknown option
+          </span>
+        ) : null}
+        {row.occurrences > 1
+          ? ` Set ${row.occurrences} times; the last one is used.`
+          : ""}
+      </>
+    ) : null;
   const remove =
     edit !== undefined && ok ? (
-      <button
-        type="button"
-        className="config-action"
-        aria-label={`Remove ${row.option.join(".")}`}
+      <RowX
+        label={`Remove ${row.option.join(".")}`}
         onClick={() => void edit.onRemove(context, row.option)}
-      >
-        Remove
-      </button>
-    ) : null;
+      />
+    ) : undefined;
   return (
     <RowShell
       selectKey={row.key}
       label={row.label}
-      id={id}
-      option={row.label}
       className="config-row"
       handlers={handlers}
       note={note}
+      action={remove}
     >
-      {asValue ? (
-        <ValueField
-          kind={row.valueKind}
-          value={row.value}
-          id={id}
-          labelId={`${id}-label`}
-          describedBy={`${id}-note`}
-          disabled={!ok}
-          onCommit={(v) =>
-            edit?.onSet(context, row.option, v) ?? Promise.resolve()
-          }
-          onClear={() =>
-            edit?.onRemove(context, row.option) ?? Promise.resolve()
-          }
-        />
-      ) : setting && edit !== undefined ? (
-        <ValueField
-          kind={row.valueKind}
-          value={null}
-          id={id}
-          labelId={`${id}-label`}
-          describedBy={`${id}-note`}
-          onCommit={async (v) => {
-            await edit.onSet(context, row.option, v);
-            setSetting(false);
-          }}
-          onClear={async () => setSetting(false)}
-        />
-      ) : (
-        <>
-          <input
-            id={id}
-            className="config-row-value is-code"
-            readOnly
-            value={rowText(row)}
-            aria-describedby={`${id}-note`}
+      {(c) =>
+        asValue ? (
+          <ValueField
+            kind={row.valueKind}
+            value={row.value}
+            id={c.id}
+            labelId={c.labelId}
+            describedBy={c.describedBy}
+            disabled={!ok}
+            onCommit={(v) =>
+              edit?.onSet(context, row.option, v) ?? Promise.resolve()
+            }
+            onClear={() =>
+              edit?.onRemove(context, row.option) ?? Promise.resolve()
+            }
           />
-          {edit === undefined ? null : (
-            <button
-              type="button"
-              className="config-action"
-              onClick={() => edit.onEditInCode(row.range)}
-            >
-              Edit in code
-            </button>
-          )}
-          {ok && !unknown && row.valueKind !== "code" ? (
-            <button
-              type="button"
-              className="config-action"
-              onClick={() => setSetting(true)}
-            >
-              Set a value
-            </button>
-          ) : null}
-        </>
-      )}
-      {remove}
+        ) : setting && edit !== undefined ? (
+          <ValueField
+            kind={row.valueKind}
+            value={null}
+            id={c.id}
+            labelId={c.labelId}
+            describedBy={c.describedBy}
+            onCommit={async (v) => {
+              await edit.onSet(context, row.option, v);
+              setSetting(false);
+            }}
+            onClear={async () => setSetting(false)}
+          />
+        ) : (
+          <>
+            <input
+              id={c.id}
+              className="config-row-value is-code"
+              readOnly
+              value={rowText(row)}
+              aria-describedby={c.describedBy}
+            />
+            {edit === undefined ? null : (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => edit.onEditInCode(row.range)}
+              >
+                Edit in code
+              </button>
+            )}
+            {ok && !unknown && row.valueKind !== "code" ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setSetting(true)}
+              >
+                Set a value
+              </button>
+            ) : null}
+          </>
+        )
+      }
     </RowShell>
   );
 }
@@ -233,7 +253,6 @@ export function PendingRowView({
   readonly row: PendingRow;
   readonly handlers: ConfigHandlers;
 }): JSX.Element {
-  const id = useId();
   const edit = handlers.edit;
   const label =
     row.option.length === 1
@@ -243,31 +262,29 @@ export function PendingRowView({
     <RowShell
       selectKey={unsetKey(row.option)}
       label={label}
-      id={id}
-      option={label}
       className="config-row is-pending"
       handlers={handlers}
       note={null}
+      action={
+        <RowX
+          label={`Discard ${row.option.join(".")}`}
+          onClick={() => edit?.onDiscard(row.key)}
+        />
+      }
     >
-      <ValueField
-        kind={row.valueKind}
-        value={null}
-        id={id}
-        labelId={`${id}-label`}
-        disabled={!canEdit(handlers)}
-        onCommit={(v) =>
-          edit?.onSet(row.context, row.option, v) ?? Promise.resolve()
-        }
-        onClear={async () => undefined}
-      />
-      <button
-        type="button"
-        className="config-action"
-        aria-label={`Discard ${row.option.join(".")}`}
-        onClick={() => edit?.onDiscard(row.key)}
-      >
-        Discard
-      </button>
+      {(c) => (
+        <ValueField
+          kind={row.valueKind}
+          value={null}
+          id={c.id}
+          labelId={c.labelId}
+          disabled={!canEdit(handlers)}
+          onCommit={(v) =>
+            edit?.onSet(row.context, row.option, v) ?? Promise.resolve()
+          }
+          onClear={async () => undefined}
+        />
+      )}
     </RowShell>
   );
 }
