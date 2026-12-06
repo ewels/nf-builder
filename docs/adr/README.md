@@ -112,3 +112,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0106](0106-builder-shell-decisions.md) | Build the builder shell, canvas and details to the Builder artboards, and record the points the artboards leave open | Accepted (agent) |
 | [0107](0107-dialog-bodies-and-new-project.md) | Build the dialog bodies and New project to the artboards, with Restore backup as a fourth route | Accepted (agent) |
 | [0109](0109-schema-and-config-forms.md) | Build the schema builder, samplesheet schema and config form to the Forms artboards | Accepted (agent) |
+| [0110](0110-meta-yml-files-and-metro-view.md) | Build the meta.yml form, Files view and metro map to the MetaYml and FilesMetro artboards | Accepted (agent) |
