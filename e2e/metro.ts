@@ -2,9 +2,11 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
-import { readFile } from "./projects.ts";
+import { canvasReady, layoutSettled } from "./canvas.ts";
+import { readFile, switcher } from "./projects.ts";
+import { createFromTemplate } from "./templates.ts";
 
 export const MMD = "assets/metro_map.mmd";
 export const SVG = "docs/images/metro_map.svg";
@@ -55,4 +57,61 @@ export function watchMetroRequests(page: Page): string[] {
       urls.push(request.url());
   });
   return urls;
+}
+
+/** The SVG with the builder's source marker for `mmdText` after the XML declaration (mirrors the engine's `withSourceMarker`, ADR 0097). */
+export function markedSvg(svg: string, mmdText: string): string {
+  const marker = `<!-- nf-builder: rendered from ${MMD} sha256:${sha256(mmdText)} -->`;
+  const clean = withoutMarker(svg);
+  const declaration = /^<\?xml[^>]*\?>\s*/.exec(clean);
+  if (declaration === null) return `${marker}\n${clean}`;
+  return `${declaration[0].replace(/\s*$/, "\n")}${marker}\n${clean.slice(declaration[0].length)}`;
+}
+
+/** A map text that is hand-edited (its marker names the hash of other text) and so out of date against the canvas. */
+export const staleMarkedMmd = (body: string): string =>
+  `${HEADER}${sha256("some other map")}\n${body}`;
+
+/**
+ * Creates a stored project from the samplesheet-multiqc template (Generate metro map off) and writes its golden `.mmd` and,
+ * unless `svg: false`, its golden SVG marked for that exact `.mmd`, so the SVG is current and nothing is drawn. `outOfDate`
+ * makes the `.mmd` hand-edited and behind the canvas. The project is stored, so the Regenerate dialog can open. Expects
+ * the page's colour scheme and viewport to be set already.
+ */
+export async function openMetroFixture(
+  page: Page,
+  opts: { outOfDate?: boolean; svg?: boolean } = {},
+): Promise<void> {
+  // the golden is the generator's own text, marker line included: current as it is
+  const golden = goldenFile("samplesheet-multiqc", "mmd");
+  const mmd = opts.outOfDate
+    ? staleMarkedMmd(golden.slice(golden.indexOf("\n") + 1))
+    : golden;
+  await page.goto("./");
+  await expect(switcher(page)).toBeEnabled();
+  await createFromTemplate(page, "Samplesheet to MultiQC", "metro-fixture");
+  await canvasReady(page);
+  await layoutSettled(page);
+  const files = [
+    { path: MMD, text: mmd },
+    ...(opts.svg === false
+      ? []
+      : [
+          {
+            path: SVG,
+            text: markedSvg(goldenFile("samplesheet-multiqc", "svg"), mmd),
+          },
+        ]),
+  ];
+  await page.evaluate(
+    (files) =>
+      (
+        window as unknown as {
+          nfBuilderEngine: {
+            writeFiles(f: { path: string; text: string }[]): Promise<unknown>;
+          };
+        }
+      ).nfBuilderEngine.writeFiles(files),
+    files,
+  );
 }

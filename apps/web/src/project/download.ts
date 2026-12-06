@@ -11,9 +11,10 @@ export function downloadBytes(
   timer: (fn: () => void, ms: number) => void = (fn, ms) => {
     setTimeout(fn, ms);
   },
+  mime = "application/zip",
 ): void {
   const url = URL.createObjectURL(
-    new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/zip" }),
+    new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mime }),
   );
   const link = doc.createElement("a");
   link.href = url;

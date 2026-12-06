@@ -6,6 +6,7 @@ import {
   isScriptPath,
   ProblemNote,
 } from "../src/details/file-details";
+import { MetroFileDetailsView } from "../src/metro/metro-details";
 
 const item = (kind: never, name: string, line: number) => ({
   kind,
@@ -137,5 +138,49 @@ describe("F-716 meta.yml file details", () => {
     );
     expect(many).toContain("3 problems");
     expect(renderToStaticMarkup(<ProblemNote messages={[]} />)).toBe("");
+  });
+});
+
+describe("F-716 metro map file details", () => {
+  const view = (
+    state: "drawn" | "edited" | "unmarked",
+    readOnly = false,
+  ): string =>
+    renderToStaticMarkup(
+      <FileDetailsView
+        path="assets/metro_map.mmd"
+        language="Mermaid"
+        kindLabel="Metro map (nf-metro)"
+        outline={null}
+        extra={
+          <MetroFileDetailsView
+            state={state}
+            readOnly={readOnly}
+            onRegenerate={noop}
+          />
+        }
+      />,
+    );
+  const noop = () => undefined;
+
+  it("F-716 step 4 FI-55: assets/metro_map.mmd shows 'Metro map (nf-metro)', where it comes from, Regenerate… and About nf-metro; read-only has no Regenerate…", () => {
+    const drawn = view("drawn");
+    expect(drawn).toContain("Metro map (nf-metro)");
+    expect(drawn).toContain(
+      "Drawn from the entry workflow by nf-metro. Each line runs to a final step.",
+    );
+    expect(drawn).toContain("Regenerate…");
+    expect(drawn).toMatch(
+      /<a[^>]*href="https:\/\/github.com\/seqeralabs\/nf-metro"[^>]*target="_blank"[^>]*>About nf-metro<\/a>/,
+    );
+    expect(view("edited")).toContain(
+      "Edited by hand, so it no longer follows the canvas.",
+    );
+    expect(view("unmarked")).toContain(
+      "Not made by nf-builder, so it isn&#x27;t redrawn.",
+    );
+    const readOnly = view("drawn", true);
+    expect(readOnly).not.toContain("Regenerate…");
+    expect(readOnly).toContain("About nf-metro");
   });
 });

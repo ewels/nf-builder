@@ -74,19 +74,22 @@ describe("F-607 metro map view", () => {
     expect(revoked).toEqual(["blob:test/0"]);
   });
 
-  it("F-607 FI-55: shows the .mmd text when no SVG exists; progress and error", async () => {
-    await show(
-      { "assets/metro_map.mmd": MAP },
-      {
-        status: "loading",
-        message: "Loading the metro map renderer (about 10 MB)…",
-      },
-    );
+  it("F-716 step 4 FI-55: idle with no SVG shows the .mmd text; loading or rendering shows the spinner and 'Drawing the metro map…' and no <pre>; an error shows the alert", async () => {
+    await show({ "assets/metro_map.mmd": MAP });
     expect(host.querySelector("img")).toBeNull();
     expect(host.querySelector("pre")?.textContent).toBe(MAP);
-    expect(host.textContent).toContain(
-      "Loading the metro map renderer (about 10 MB)…",
-    );
+    for (const status of ["loading", "rendering"] as const) {
+      await show({ "assets/metro_map.mmd": MAP }, { status });
+      expect(host.querySelector("pre")).toBeNull();
+      expect(host.querySelector(".spinner")).not.toBeNull();
+      expect(host.querySelector("[role=status]")?.textContent).toContain(
+        "Drawing the metro map…",
+      );
+    }
+    await show({ "assets/metro_map.mmd": MAP }, { status: "loading" });
+    expect(host.textContent).toContain("First run loads nf-metro (about");
+    await show({ "assets/metro_map.mmd": MAP }, { status: "rendering" });
+    expect(host.textContent).not.toContain("First run loads");
     await show(
       { "assets/metro_map.mmd": MAP },
       { status: "error", message: "boom" },

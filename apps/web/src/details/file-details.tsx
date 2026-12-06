@@ -1,10 +1,15 @@
 import type { Diagnostic, OutlineItem } from "@nf-builder/engine";
-import { isModuleSpecPath, languageOf } from "@nf-builder/engine";
+import {
+  isModuleSpecPath,
+  languageOf,
+  METRO_MMD_PATH,
+} from "@nf-builder/engine";
 import type { JSX, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { canvasStore, useWorkspace } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
 import { editorLanguageOf, LANGUAGE_NAMES } from "../files/file-kinds";
+import { MetroFileDetails } from "../metro/metro-details";
 import { openPopup } from "../popup/popup-store";
 import { useProblems } from "../problems/problems-store";
 import { useReadOnly } from "../read-only/read-only-store";
@@ -198,10 +203,18 @@ export function FileDetails({ path }: { readonly path: string }): JSX.Element {
     <FileDetailsView
       path={path}
       language={LANGUAGE_NAMES[editorLanguageOf(path)]}
-      kindLabel={isSpec ? "Module spec (YAML)" : undefined}
+      kindLabel={
+        isSpec
+          ? "Module spec (YAML)"
+          : path === METRO_MMD_PATH
+            ? "Metro map (nf-metro)"
+            : undefined
+      }
       extra={
         isSpec ? (
           <ProblemNote messages={problemMessages.map((d) => d.message)} />
+        ) : path === METRO_MMD_PATH ? (
+          <MetroFileDetails />
         ) : undefined
       }
       outline={outline}

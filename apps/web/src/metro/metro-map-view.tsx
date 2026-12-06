@@ -37,7 +37,9 @@ export function MetroMapView({
   return (
     <section className="details-section metro-map" data-metro-status={status}>
       <h4>Metro map</h4>
-      {url !== null ? (
+      {busy ? (
+        <MetroDrawing firstRun={status === "loading"} />
+      ) : url !== null ? (
         <img
           className="metro-map-image"
           src={url}
@@ -54,11 +56,6 @@ export function MetroMapView({
         <p className="details-note" role="status">
           docs/images/metro_map.svg wasn't made by nf-builder, so it isn't
           replaced.
-        </p>
-      ) : null}
-      {busy ? (
-        <p className="details-note" role="status">
-          {message ?? "Drawing the metro map…"}
         </p>
       ) : null}
       {status === "error" ? (

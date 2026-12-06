@@ -9,6 +9,8 @@ import { SCHEMES, type Scheme } from "./design.ts";
 import { readProject } from "./engine.ts";
 import { expandPath, filesPanel, showFiles, treeRow } from "./files.ts";
 import { openPathInUi } from "./markdown.ts";
+import { MMD, openMetroFixture, SVG } from "./metro.ts";
+import { readFile } from "./projects.ts";
 import { WIDE } from "./read-only.ts";
 import { tokenColour } from "./tokens.ts";
 
@@ -279,3 +281,180 @@ for (const scheme of SCHEMES)
       include: "#left-panel-files",
     });
   });
+
+for (const scheme of SCHEMES)
+  test(`F-716 step 4 FI-52 FI-55 UX-27 in ${scheme}: metro map view`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize(WIDE);
+    await openMetroFixture(page, { outOfDate: true });
+    await showFiles(page);
+    await expandPath(page, MMD);
+    await treeRow(page, MMD).click();
+    const pane = page.locator(".metro-pane");
+    await expect(pane).toBeVisible();
+    await expect(pane).toHaveAttribute("data-metro-status", "idle");
+    await expect(page.getByRole("radio", { name: "Preview" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Split" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Code" })).toBeVisible();
+    // the badge in the panel bar and the banner in the pane
+    const badge = page.locator(".panel-bar .badge");
+    await expect(badge).toHaveText("Out of date");
+    await expect(badge).toHaveCSS(
+      "background-color",
+      await tokenColour(page, "--warning-subtle"),
+    );
+    const banner = pane.locator(".notice");
+    await expect(banner).toContainText(
+      "The entry workflow changed since this map was drawn.",
+    );
+    // the image is the stored SVG through a blob: URL
+    const image = pane.locator("img.metro-map-image");
+    await expect(image).toBeVisible();
+    expect(await image.getAttribute("src")).toMatch(/^blob:/);
+    await expect
+      .poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth))
+      .toBeGreaterThan(0);
+    // zoom
+    const width = async () => (await image.boundingBox())?.width ?? 0;
+    const w1 = await width();
+    await pane.getByRole("button", { name: "Zoom in" }).click();
+    await expect.poll(width).toBeCloseTo(w1 * 1.5, -1);
+    await pane.getByRole("button", { name: "Zoom out" }).click();
+    await expect.poll(width).toBeCloseTo(w1, -1);
+    // the toolbar sits at the bottom left
+    const stage = (await pane.boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    const bar = (await pane
+      .locator(".metro-toolbar")
+      .boundingBox()) as typeof stage;
+    expect(Math.round(bar.x - stage.x)).toBe(12);
+    expect(Math.round(stage.y + stage.height - (bar.y + bar.height))).toBe(12);
+    // download: the stored SVG, named metro_map.svg
+    const download = page.waitForEvent("download");
+    await pane.getByRole("button", { name: "Download SVG" }).click();
+    const saved = await download;
+    expect(saved.suggestedFilename()).toBe("metro_map.svg");
+    const stream = await saved.createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) chunks.push(chunk as Buffer);
+    expect(Buffer.concat(chunks).toString("utf8")).toBe(
+      await readFile(page, SVG),
+    );
+    // the details: kind, where the map comes from, Regenerate… and the link
+    const details = page.getByRole("complementary", { name: "Details" });
+    await expect(details.locator(".details-kind")).toHaveText(
+      "Metro map (nf-metro)",
+    );
+    await expect(details).toContainText(
+      "Edited by hand, so it no longer follows the canvas.",
+    );
+    await expect(
+      details.getByRole("button", { name: "Regenerate…" }),
+    ).toBeVisible();
+    const about = details.getByRole("link", { name: "About nf-metro" });
+    await expect(about).toHaveAttribute(
+      "href",
+      "https://github.com/seqeralabs/nf-metro",
+    );
+    await expect(about).toHaveAttribute("target", "_blank");
+    await expectNoAxeViolations(page, `the metro map view, ${scheme}`);
+    // modes
+    await page.getByRole("radio", { name: "Split" }).click();
+    await expect(pane).toBeVisible();
+    await expect(page.locator(".monaco-editor").first()).toBeVisible();
+    await page.getByRole("radio", { name: "Code" }).click();
+    await expect(page.locator(".monaco-editor").first()).toBeVisible();
+    await expect(page.locator(".metro-pane")).toHaveCount(0);
+    await page.getByRole("radio", { name: "Preview" }).click();
+    // Regenerate… opens the dialog
+    await page
+      .locator(".metro-pane .notice")
+      .getByRole("button", { name: "Regenerate…" })
+      .click();
+    await expect(
+      page.getByRole("dialog", { name: "Regenerate metro map" }),
+    ).toBeVisible();
+  });
+
+test("F-716 step 4 FI-54: while the metro map is drawn the view and the details show the spinner and 'Drawing the metro map…', not the .mmd text", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await page.setViewportSize(WIDE);
+  // the renderer's files never arrive, so the drawing stays in its first-run state
+  await page.route("**/metro/**", () => undefined);
+  await openMetroFixture(page, { svg: false });
+  const details = page.getByRole("complementary", { name: "Details" });
+  const detailsMap = details.locator("section.metro-map");
+  await expect(detailsMap).toHaveAttribute("data-metro-status", "loading", {
+    timeout: 20_000,
+  });
+  await expect(detailsMap.getByRole("status")).toContainText(
+    "Drawing the metro map…",
+  );
+  await expect(detailsMap).toContainText("First run loads nf-metro (about");
+  await expect(page.locator("pre.metro-map-source")).toHaveCount(0);
+  // the tab shows the same
+  await showFiles(page);
+  await expandPath(page, MMD);
+  await treeRow(page, MMD).click();
+  const pane = page.locator(".metro-pane");
+  await expect(pane).toHaveAttribute("data-metro-status", "loading");
+  await expect(pane.getByRole("status")).toContainText(
+    "Drawing the metro map…",
+  );
+  await expect(pane).toContainText("First run loads nf-metro (about");
+  await expect(pane.locator(".spinner")).toBeVisible();
+  await expect(page.locator("pre.metro-map-source")).toHaveCount(0);
+});
+
+test("F-716 step 4 FI-55: the map in the entry workflow's details pane is not cut off", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await page.setViewportSize(WIDE);
+  await openMetroFixture(page);
+  const details = page.getByRole("complementary", { name: "Details" });
+  const image = details.locator("img.metro-map-image");
+  await expect(image).toBeVisible();
+  await expect
+    .poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth))
+    .toBeGreaterThan(0);
+  const measure = () =>
+    image.evaluate((el: HTMLImageElement) => {
+      const column = el.closest(".column-body") as HTMLElement;
+      const box = el.getBoundingClientRect();
+      const view = column.getBoundingClientRect();
+      const style = getComputedStyle(column);
+      const inner =
+        column.clientWidth -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight);
+      return {
+        aspect: box.width / box.height,
+        natural: el.naturalWidth / el.naturalHeight,
+        width: box.width,
+        height: box.height,
+        inner,
+        clientHeight: column.clientHeight,
+        inside:
+          box.left >= view.left - 1 &&
+          box.right <= view.right + 1 &&
+          box.top >= view.top - 1 &&
+          box.bottom <= view.bottom + 1,
+      };
+    });
+  await image.scrollIntoViewIfNeeded();
+  const m = await measure();
+  expect(Math.abs(m.aspect / m.natural - 1)).toBeLessThan(0.01);
+  expect(m.width).toBeLessThanOrEqual(m.inner + 1);
+  expect(m.height).toBeLessThanOrEqual(m.clientHeight);
+  expect(m.inside).toBe(true);
+});
