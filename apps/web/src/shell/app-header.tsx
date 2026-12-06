@@ -21,9 +21,11 @@ interface AppHeaderProps {
   readonly onImport: () => void;
   /** Opens the Export dialog (F-404, UX-62). */
   readonly onExport: () => void;
+  /** Read-only: downloads the zip with the layout at once, with no dialog (F-717, UX-04, ADR 0103). */
+  readonly onExportNow: () => void;
   /** A project is open (F-404). */
   readonly canExport: boolean;
-  /** Below 1024 px (F-703, UX-04): no New project…, Import, Export or version selector. */
+  /** Below 1024 px (F-703, UX-04): the mark, the switcher, a Read-only badge, Export .zip and the theme; no New project…, Import, save state or version selector. */
   readonly readOnly?: boolean;
 }
 
@@ -44,6 +46,52 @@ function VersionPicker({
         onChange={setVersion}
       />
     </div>
+  );
+}
+
+/** The save state: shown in the editable header, only to assistive technology and tests in the read-only one, which writes nothing (the ReadOnly artboard has none, F-717). */
+function SaveState({
+  label,
+  saved,
+  failed,
+  hidden = false,
+}: {
+  readonly label: string;
+  readonly saved: boolean;
+  readonly failed: string | null;
+  readonly hidden?: boolean;
+}): JSX.Element {
+  return (
+    <p
+      className={[
+        "save-state",
+        failed === null ? "" : "is-failed",
+        hidden ? "visually-hidden" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      role="status"
+      title={failed ?? undefined}
+    >
+      {saved ? (
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M3 8.5l3 3 7-7" />
+        </svg>
+      ) : null}
+      {label}
+      {failed ? <span className="visually-hidden">: {failed}</span> : null}
+    </p>
   );
 }
 
@@ -89,75 +137,70 @@ export function AppHeader({
   onNewProject,
   onImport,
   onExport,
+  onExportNow,
   canExport,
   readOnly = false,
 }: AppHeaderProps): JSX.Element {
+  if (readOnly)
+    return (
+      <header className="app-header">
+        <div className="brand">
+          <NextflowMark />
+          <h1 className="app-name visually-hidden">{APP_NAME}</h1>
+        </div>
+        {projectControls}
+        <span className="badge badge-neutral read-only-badge">
+          <ActionIcon name="lock" />
+          Read-only
+        </span>
+        <SaveState label={saveLabel} saved={saved} failed={saveFailed} hidden />
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm header-export"
+          disabled={!canExport}
+          onClick={onExportNow}
+        >
+          <ActionIcon name="download" />
+          Export .zip
+        </button>
+        <ThemeControl />
+      </header>
+    );
   return (
     <header className="app-header">
       <div className="brand">
         <NextflowMark />
         <h1 className="app-name">{APP_NAME}</h1>
       </div>
-      {readOnly ? (
-        <span className="badge badge-info read-only-badge">Read-only</span>
-      ) : (
-        <Divider />
-      )}
+      <Divider />
       {projectControls}
-      <p
-        className={saveFailed === null ? "save-state" : "save-state is-failed"}
-        role="status"
-        title={saveFailed ?? undefined}
-      >
-        {saved ? (
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path d="M3 8.5l3 3 7-7" />
-          </svg>
-        ) : null}
-        {saveLabel}
-        {saveFailed ? (
-          <span className="visually-hidden">: {saveFailed}</span>
-        ) : null}
-      </p>
+      <SaveState label={saveLabel} saved={saved} failed={saveFailed} />
       {history}
-      {readOnly ? null : (
-        <>
-          <div className="header-actions">
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={onNewProject}
-            >
-              New project…
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={onImport}>
-              Import
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={!canExport}
-              onClick={onExport}
-            >
-              <ActionIcon name="download" />
-              Export .zip
-            </button>
-          </div>
-          <Divider />
-          <VersionPicker languageVersions={languageVersions} />
-        </>
-      )}
+      <>
+        <div className="header-actions">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={onNewProject}
+          >
+            New project…
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={onImport}>
+            Import
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!canExport}
+            onClick={onExport}
+          >
+            <ActionIcon name="download" />
+            Export .zip
+          </button>
+        </div>
+        <Divider />
+        <VersionPicker languageVersions={languageVersions} />
+      </>
       <ThemeControl />
     </header>
   );

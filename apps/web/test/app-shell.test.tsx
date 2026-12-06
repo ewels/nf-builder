@@ -63,6 +63,7 @@ describe("@nf-builder/web", () => {
       onNewProject,
       onImport: () => undefined,
       onExport: () => undefined,
+      onExportNow: () => undefined,
       canExport: false,
     });
     const found: { disabled?: boolean; onClick?: () => void }[] = [];
@@ -97,6 +98,7 @@ describe("@nf-builder/web", () => {
       onNewProject: () => undefined,
       onImport,
       onExport: () => undefined,
+      onExportNow: () => undefined,
       canExport: false,
     });
     const found: { disabled?: boolean; onClick?: () => void }[] = [];
@@ -240,7 +242,7 @@ describe("@nf-builder/web", () => {
 });
 
 describe("F-703 shell", () => {
-  it("F-703 UX-04 UX-01: the read-only header shows the app name, project switcher and save state, with no New project…, Import, Export or version selector", () => {
+  it("F-703 F-717 UX-04 UX-01: the read-only header shows the app name, project switcher and a one-click Export .zip, with no visible save state, New project…, Import, Export dialog button or version selector", () => {
     const html = renderToStaticMarkup(
       AppHeader({
         languageVersions: ["26.10"],
@@ -252,14 +254,18 @@ describe("F-703 shell", () => {
         onNewProject: () => undefined,
         onImport: () => undefined,
         onExport: () => undefined,
+        onExportNow: () => undefined,
         canExport: false,
         readOnly: true,
       }),
     );
     expect(html).toContain("nf-builder");
     expect(html).toContain("switcher");
-    expect(html).toContain("Saved");
-    for (const gone of ["New project", "Import", "Export", "Nextflow version"])
+    expect(html).toContain("Export .zip");
+    expect(html).toContain("btn-secondary");
+    expect(html).not.toContain("btn-primary");
+    expect(html).toContain('class="save-state visually-hidden"');
+    for (const gone of ["New project", "Import", "Nextflow version"])
       expect(html).not.toContain(gone);
     expect(html).not.toContain("header-actions");
   });
@@ -296,22 +302,41 @@ describe("F-404 header Export", () => {
     onNewProject: () => undefined,
     onImport: () => undefined,
   };
-  it("F-404 UX-62: Export is disabled with no project and enabled with one; read-only renders no Export (ADR 0056)", () => {
+  it("F-404 F-717 UX-62: Export is disabled with no project and enabled with one; read-only renders the small secondary Export .zip that downloads at once (ADR 0056, ADR 0103)", () => {
     const off = renderToStaticMarkup(
-      <AppHeader {...props} canExport={false} onExport={() => undefined} />,
+      <AppHeader
+        {...props}
+        canExport={false}
+        onExport={() => undefined}
+        onExportNow={() => undefined}
+      />,
     );
     expect(off).toMatch(
       /<button[^>]*disabled[^>]*>(<svg.*?<\/svg>)?Export \.zip<\/button>/,
     );
     const on = renderToStaticMarkup(
-      <AppHeader {...props} canExport onExport={() => undefined} />,
+      <AppHeader
+        {...props}
+        canExport
+        onExport={() => undefined}
+        onExportNow={() => undefined}
+      />,
     );
     expect(on).toMatch(
       /<button(?![^>]*disabled)[^>]*>(<svg.*?<\/svg>)?Export \.zip<\/button>/,
     );
     const ro = renderToStaticMarkup(
-      <AppHeader {...props} readOnly canExport onExport={() => undefined} />,
+      <AppHeader
+        {...props}
+        readOnly
+        canExport
+        onExport={() => undefined}
+        onExportNow={() => undefined}
+      />,
     );
-    expect(ro).not.toContain("Export");
+    expect(ro).toMatch(
+      /<button[^>]*class="btn btn-secondary btn-sm header-export"[^>]*>(<svg.*?<\/svg>)?Export \.zip<\/button>/,
+    );
+    expect(ro).not.toContain("btn-primary");
   });
 });

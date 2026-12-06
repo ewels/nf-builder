@@ -88,6 +88,7 @@ describe("F-706 theme control (ADR 0098, ADR 0103)", () => {
         onNewProject={() => undefined}
         onImport={() => undefined}
         onExport={() => undefined}
+        onExportNow={() => undefined}
         canExport={false}
         readOnly
       />,

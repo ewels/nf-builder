@@ -11,7 +11,7 @@ export const PHONE = { width: 390, height: 844 };
 export const NARROW = { width: 1000, height: 768 };
 export const WIDE = { width: 1440, height: 900 };
 export const NOTE_TEXT =
-  "Read-only view: editing needs a larger screen or a wider window.";
+  "Editing needs a window at least 1024 px wide. You can look around, select nodes and export.";
 
 const CANVAS_FIXTURE = join(REPO_ROOT, "tools/oracle/cases/f205-canvas");
 
@@ -145,6 +145,7 @@ export const READ_ONLY_ALLOWED: readonly RegExp[] = [
   /^node$/,
   /^edge$/,
   /^switcher$/,
+  /^button: Export \.zip$/, // the zip with the layout, downloaded at once with no dialog (F-717, ADR 0103)
   /^theme$/, // the Light, Dark and System choice: a reader's preference, not an edit (F-706)
   /^breadcrumb$/, // an ancestor in a workflow tab's path: opens a tab (F-307)
   /^tab: /, // the workflow tabs

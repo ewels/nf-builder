@@ -14,6 +14,7 @@ const props = {
   onNewProject: () => undefined,
   onImport: () => undefined,
   onExport: () => undefined,
+  onExportNow: () => undefined,
   canExport: true,
 } as const;
 
@@ -43,7 +44,7 @@ describe("F-708 header brand and read-only badge", () => {
   it("F-708 UX-04: read-only adds a Read-only badge that is text, not a control", () => {
     const badge = header(true).querySelector(".read-only-badge");
     expect(badge?.textContent).toBe("Read-only");
-    expect(badge?.classList.contains("badge-info")).toBe(true);
+    expect(badge?.classList.contains("badge-neutral")).toBe(true);
     expect(badge?.hasAttribute("tabindex")).toBe(false);
     expect(badge?.closest("button, a, [tabindex]")).toBeNull();
   });
@@ -99,15 +100,60 @@ describe("F-708 header brand and read-only badge", () => {
     expect(slot(null).indexOf(history)).toBe(slot("full").indexOf(history));
   });
 
-  it("F-708 UX-04: the read-only note has a hidden info icon before its focusable text", () => {
+  it("F-708 F-717 UX-04: the read-only note is its focusable text alone (the ReadOnly artboard has no icon)", () => {
     const host = document.createElement("div");
     host.innerHTML = renderToStaticMarkup(<ReadOnlyNoteView readOnly />);
-    const icon = host.querySelector(
-      ".read-only-note > svg, .read-only-note > span",
-    );
-    expect(icon?.getAttribute("aria-hidden")).toBe("true");
-    expect(icon?.nextElementSibling?.tagName).toBe("P");
+    expect(host.querySelector(".read-only-note svg")).toBeNull();
+    expect(host.querySelector(".read-only-note")?.children).toHaveLength(1);
     expect(host.querySelector("p")?.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("F-717 step 3 UX-04 ADR-0103: read-only shows the mark, a visually hidden nf-builder heading, the switcher slot, a Read-only badge with a lock icon, a small secondary Export .zip and the theme button, and no visible save state, New project…, Import or version", () => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <AppHeader
+        {...props}
+        readOnly
+        projectControls={<span className="slot">switcher</span>}
+        onExportNow={() => undefined}
+      />,
+    );
+    const heading = host.querySelector("h1");
+    expect(heading?.textContent).toBe("nf-builder");
+    expect(heading?.classList.contains("visually-hidden")).toBe(true);
+    expect(host.querySelector(".brand svg")?.getAttribute("aria-label")).toBe(
+      "Nextflow",
+    );
+    const order = [...(host.querySelector("header")?.children ?? [])].map(
+      (el) => el.className.split(" ")[0],
+    );
+    expect(order.indexOf("brand")).toBeLessThan(order.indexOf("slot"));
+    expect(order.indexOf("slot")).toBeLessThan(order.indexOf("badge"));
+    expect(order.indexOf("badge")).toBeLessThan(order.indexOf("btn"));
+    const badge = host.querySelector(".read-only-badge");
+    expect(badge?.classList.contains("badge-neutral")).toBe(true);
+    expect(badge?.querySelector("svg")).not.toBeNull();
+    expect(badge?.textContent).toBe("Read-only");
+    const exportButton = host.querySelector(".header-export");
+    expect(exportButton?.textContent).toBe("Export .zip");
+    expect(exportButton?.className).toContain("btn btn-secondary btn-sm");
+    expect(exportButton?.querySelector("svg")).not.toBeNull();
+    expect(exportButton?.hasAttribute("disabled")).toBe(false);
+    expect(host.querySelector(".theme-control")).not.toBeNull();
+    // the save state is for assistive technology and tests only: the artboard shows none
+    expect(
+      host.querySelector(".save-state")?.classList.contains("visually-hidden"),
+    ).toBe(true);
+    expect(host.querySelector(".version-picker")).toBeNull();
+    expect(host.textContent).not.toContain("New project");
+    expect(host.textContent).not.toContain("Import");
+    const none = document.createElement("div");
+    none.innerHTML = renderToStaticMarkup(
+      <AppHeader {...props} readOnly canExport={false} />,
+    );
+    expect(none.querySelector(".header-export")?.hasAttribute("disabled")).toBe(
+      true,
+    );
   });
 });
 

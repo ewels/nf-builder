@@ -1,6 +1,9 @@
 // The Problems, CodeViews and ReadOnly artboards (F-717, ADR 0103, ADR 0111): the problems panel's rows, filters and
 // groups, the code view's status line and Split hint, and the read-only header, note and layout.
+
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
+import { unzipSync } from "fflate";
 import { canvasReady, node, openProject, selectNode } from "./canvas.ts";
 import {
   appendToLine,
@@ -15,6 +18,7 @@ import {
 } from "./code-view.ts";
 import { heightOf, style } from "./design.ts";
 import { readProject } from "./engine.ts";
+import { SIDECAR } from "./layout.ts";
 import { openF605, openPathInUi } from "./markdown.ts";
 import {
   F309_FIXTURE,
@@ -26,6 +30,13 @@ import {
   severityFilter,
   statusCount,
 } from "./problems.ts";
+import { readFile } from "./projects.ts";
+import {
+  NOTE_TEXT,
+  openStoredCanvas,
+  readOnlyNote,
+  resize,
+} from "./read-only.ts";
 import { tokenColour } from "./tokens.ts";
 
 const BROKEN = "process {\n";
@@ -374,4 +385,81 @@ test("F-717 step 2 UX-27: the Split canvas shows the hint, and selecting a node 
   // the hint is for Split only
   await radio(page, "Graph").click();
   await expect(hint).toHaveCount(0);
+});
+
+const FRAMES = [
+  { width: 800, height: 800 },
+  { width: 390, height: 800 },
+] as const;
+
+test("F-717 step 3 UX-04 ADR-0103: the read-only header holds the mark, switcher, Read-only lock badge and Export .zip, and one click downloads the zip with the layout", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await openStoredCanvas(page, "Design project");
+  const revision = () =>
+    page.evaluate(async () => {
+      const hook = (
+        window as unknown as {
+          nfBuilderEngine: { diagnostics(): Promise<{ revision: number }> };
+        }
+      ).nfBuilderEngine;
+      return (await hook.diagnostics()).revision;
+    });
+  const before = await revision();
+  const sidecar = await readFile(page, SIDECAR);
+  for (const size of FRAMES) {
+    await resize(page, size);
+    const header = page.getByRole("banner");
+    const mark = await header.locator(".brand svg").boundingBox();
+    const switcher = await header
+      .locator(".project-switcher-button")
+      .boundingBox();
+    const badgeBox = await header.locator(".read-only-badge").boundingBox();
+    const exportButton = header.getByRole("button", { name: "Export .zip" });
+    const exportBox = await exportButton.boundingBox();
+    const inOrder = (
+      a: { x: number; y: number } | null,
+      b: { x: number; y: number } | null,
+    ) => a !== null && b !== null && (a.y < b.y - 4 || a.x < b.x);
+    expect(inOrder(mark, switcher)).toBe(true);
+    expect(inOrder(switcher, badgeBox)).toBe(true);
+    expect(inOrder(badgeBox, exportBox)).toBe(true);
+    await expect(header.locator(".read-only-badge")).toHaveClass(
+      /badge-neutral/,
+    );
+    await expect(header.locator(".read-only-badge svg")).toBeVisible();
+    await expect(exportButton).toHaveClass(/btn-secondary/);
+    await expect(exportButton).toHaveClass(/btn-sm/);
+    // the save state is for assistive technology only
+    await expect(header.locator(".save-state")).toHaveClass(/visually-hidden/);
+    await expect(
+      header.getByRole("heading", { name: "nf-builder" }),
+    ).toHaveCount(1);
+
+    const download = page.waitForEvent("download");
+    await exportButton.click();
+    const saved = await download;
+    expect(saved.suggestedFilename().toLowerCase()).toContain("design");
+    expect(saved.suggestedFilename()).toMatch(/\.zip$/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const files = unzipSync(
+      new Uint8Array(readFileSync((await saved.path()) ?? "")),
+    );
+    expect(Object.keys(files).some((n) => n.endsWith("main.nf"))).toBe(true);
+    if (sidecar !== null)
+      expect(Object.keys(files).some((n) => n.endsWith(SIDECAR))).toBe(true);
+  }
+  expect(await revision()).toBe(before);
+});
+
+test("F-717 step 3 UX-04: the note reads the new text", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await openStoredCanvas(page, "Design project");
+  for (const size of FRAMES) {
+    await resize(page, size);
+    await expect(readOnlyNote(page)).toHaveText(NOTE_TEXT);
+  }
 });
