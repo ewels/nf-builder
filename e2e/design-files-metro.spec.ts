@@ -498,6 +498,10 @@ test(
         );
         await page.mouse.move(0, 0);
         await expect(page.getByRole("tooltip")).toHaveCount(0);
+        // "Saving…" shows for a moment after each change, and the header is in the shot
+        await expect(page.locator(".save-state")).toHaveText(
+          "Saved in this browser",
+        );
         await layoutSettled(page);
         await expectBaseline(page, testInfo, name, {
           // the registry line carries the snapshot date, which changes with each snapshot
