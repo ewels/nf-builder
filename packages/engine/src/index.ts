@@ -220,6 +220,7 @@ export type {
 } from "./files/types";
 export { declarationNoun, formCommand, formTitle } from "./form/form-command";
 export { formChanged } from "./form/form-diff";
+export { keptOutput } from "./form/kept-output";
 export type { MigrationInput } from "./form/migrate";
 export { type PopupTarget, popupTarget } from "./form/popup-target";
 export { legacyDeclared, legacyInputName } from "./form/read-legacy";

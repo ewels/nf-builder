@@ -197,8 +197,6 @@
 
 .config-pick-body {
   max-height: 50vh;
-  overflow: auto;
-  margin: var(--space-2) 0;
 }
 
 .config-pick-filter {

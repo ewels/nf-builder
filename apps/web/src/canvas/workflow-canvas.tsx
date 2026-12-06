@@ -84,6 +84,7 @@ import { useDropDwell } from "./use-drop-dwell";
 import { useRefitOnResize } from "./use-refit-on-resize";
 import {
   FIT_OPTIONS,
+  MIN_ZOOM,
   registerCanvasCommands,
   registerViewport,
   sameStructure,
@@ -941,6 +942,7 @@ function CanvasInner({
             forceColorMode={colorMode}
             fitView={fitOnMount}
             fitViewOptions={FIT_OPTIONS}
+            minZoom={MIN_ZOOM}
             defaultViewport={viewport}
             onMoveStart={(event) => {
               if (event !== null) userSet.current = true;

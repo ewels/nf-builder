@@ -46,43 +46,45 @@ export function AddDocsDialog({
       onClose={onClose}
     >
       <h2 id={titleId}>Add docs publishing</h2>
-      <p>
-        This adds a GitHub Actions workflow that builds a documentation site
-        from the pipeline and publishes it to GitHub Pages. Existing files are
-        never overwritten.
-      </p>
-      {plan === null ? null : (
-        <>
-          {created.length > 0 ? (
-            <>
-              <p>Files to add:</p>
-              <ul>
-                {created.map((path) => (
-                  <li key={path}>{path}</li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-          {plan.readme || readmeCreated ? (
-            <p>
-              {readmeCreated
-                ? "README.md will be created with the Pages setup note."
-                : "README.md gets a Documentation section with the Pages setup note."}
-            </p>
-          ) : null}
-          {plan.kept.length > 0 ? (
-            <>
-              <p>Already in the project and kept as they are:</p>
-              <ul>
-                {plan.kept.map((path) => (
-                  <li key={path}>{path}</li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-          {nothing ? <p>Docs publishing is already set up.</p> : null}
-        </>
-      )}
+      <div className="dialog-body">
+        <p>
+          This adds a GitHub Actions workflow that builds a documentation site
+          from the pipeline and publishes it to GitHub Pages. Existing files are
+          never overwritten.
+        </p>
+        {plan === null ? null : (
+          <>
+            {created.length > 0 ? (
+              <>
+                <p>Files to add:</p>
+                <ul>
+                  {created.map((path) => (
+                    <li key={path}>{path}</li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+            {plan.readme || readmeCreated ? (
+              <p>
+                {readmeCreated
+                  ? "README.md will be created with the Pages setup note."
+                  : "README.md gets a Documentation section with the Pages setup note."}
+              </p>
+            ) : null}
+            {plan.kept.length > 0 ? (
+              <>
+                <p>Already in the project and kept as they are:</p>
+                <ul>
+                  {plan.kept.map((path) => (
+                    <li key={path}>{path}</li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+            {nothing ? <p>Docs publishing is already set up.</p> : null}
+          </>
+        )}
+      </div>
       {(modal.error ?? loadError) ? (
         <p className="dialog-error" role="alert">
           {modal.error ?? loadError}

@@ -72,50 +72,54 @@ export function ExportDialog({
       onClose={onClose}
     >
       <h2 id={titleId}>Export project</h2>
-      <p>
-        {exportFileName(projectName)}
-        {paths === null ? null : `, ${count} ${count === 1 ? "file" : "files"}`}
-      </p>
-      <label className="dialog-choice">
-        <input
-          type="checkbox"
-          checked={hasLayout && layout}
-          disabled={!hasLayout}
-          onChange={(event) => setLayout(event.currentTarget.checked)}
-        />
-        <span>Include the layout ({SIDECAR})</span>
-        {paths !== null && !hasLayout ? (
-          <span className="dialog-description">
-            This project has no layout yet.
-          </span>
-        ) : null}
-      </label>
-      {clashes.caseOnly.map((group) => (
-        <p key={group.join("\n")} className="dialog-warning">
-          These paths differ only by case and clash on macOS and Windows:{" "}
-          {group.join(", ")}
-        </p>
-      ))}
-      {clashes.fileAndFolder.length > 0 ? (
-        <ul className="dialog-warning-list">
-          {clashes.fileAndFolder.slice(0, LIST_MAX).map((path) => (
-            <li key={path} className="dialog-warning">
-              {path} is both a file and a folder; some tools can't unzip both.
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {clashes.fileAndFolder.length > LIST_MAX ? (
-        <p className="dialog-warning">
-          And {listed(clashes.fileAndFolder.slice(LIST_MAX))}.
-        </p>
-      ) : null}
-      {imported ? (
+      <div className="dialog-body">
         <p>
-          Files skipped when this project was imported (larger than the limits,
-          for example) aren't in the export.
+          {exportFileName(projectName)}
+          {paths === null
+            ? null
+            : `, ${count} ${count === 1 ? "file" : "files"}`}
         </p>
-      ) : null}
+        <label className="dialog-choice">
+          <input
+            type="checkbox"
+            checked={hasLayout && layout}
+            disabled={!hasLayout}
+            onChange={(event) => setLayout(event.currentTarget.checked)}
+          />
+          <span>Include the layout ({SIDECAR})</span>
+          {paths !== null && !hasLayout ? (
+            <span className="dialog-description">
+              This project has no layout yet.
+            </span>
+          ) : null}
+        </label>
+        {clashes.caseOnly.map((group) => (
+          <p key={group.join("\n")} className="dialog-warning">
+            These paths differ only by case and clash on macOS and Windows:{" "}
+            {group.join(", ")}
+          </p>
+        ))}
+        {clashes.fileAndFolder.length > 0 ? (
+          <ul className="dialog-warning-list">
+            {clashes.fileAndFolder.slice(0, LIST_MAX).map((path) => (
+              <li key={path} className="dialog-warning">
+                {path} is both a file and a folder; some tools can't unzip both.
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {clashes.fileAndFolder.length > LIST_MAX ? (
+          <p className="dialog-warning">
+            And {listed(clashes.fileAndFolder.slice(LIST_MAX))}.
+          </p>
+        ) : null}
+        {imported ? (
+          <p>
+            Files skipped when this project was imported (larger than the
+            limits, for example) aren't in the export.
+          </p>
+        ) : null}
+      </div>
       {(modal.error ?? loadError) ? (
         <p className="dialog-error" role="alert">
           {modal.error ?? loadError}

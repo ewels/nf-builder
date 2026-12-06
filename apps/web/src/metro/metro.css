@@ -2,7 +2,6 @@
 .metro-dialog {
   width: min(960px, 94vw);
   max-height: 92vh;
-  overflow-y: auto;
 }
 
 .metro-diff {

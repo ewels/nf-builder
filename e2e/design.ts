@@ -1,5 +1,15 @@
 // Helpers for the shell and canvas design tests (F-708, ADR 0098, ADR 0101). Colours come from tokens (e2e/tokens.ts).
-import { expect, type Locator, type Page } from "@playwright/test";
+import { join } from "node:path";
+import {
+  type Browser,
+  expect,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from "@playwright/test";
+import { REPO_ROOT } from "../scripts/check-common.ts";
+import { showFiles, treeRow } from "./files.ts";
+import { openStoredFixture } from "./history.ts";
 import { tokenColour } from "./tokens.ts";
 
 export const SCHEMES = ["light", "dark"] as const;
@@ -74,4 +84,36 @@ export async function expectDialogLook(
   await expect(footer.getByRole("button").last()).toHaveClass(
     /\bbtn-(primary|danger)\b/,
   );
+}
+
+/** A page in its own browser context, so no project from an earlier step is open. */
+export async function freshPage(
+  browser: Browser,
+  testInfo: TestInfo,
+  scheme: Scheme,
+  viewport?: { width: number; height: number },
+): Promise<Page> {
+  const context = await browser.newContext({
+    baseURL: testInfo.project.use.baseURL,
+    colorScheme: scheme,
+    ...(viewport ? { viewport } : {}),
+  });
+  return context.newPage();
+}
+
+export const SCHEMA_START = join(REPO_ROOT, "tools/oracle/cases/f602-start");
+
+/** Opens the params schema of f602-start in its form and waits past the lazy chunk's Suspense fallback. */
+export async function openSchemaForm(
+  page: Page,
+  name: string,
+): Promise<Locator> {
+  await openStoredFixture(page, name, SCHEMA_START);
+  await showFiles(page);
+  await treeRow(page, "nextflow_schema.json").click();
+  const schema = page.locator('[data-schema-state="ready"]');
+  await expect(schema).toBeVisible();
+  await expect(schema.getByText("Loading the form…")).toHaveCount(0);
+  await expect(schema.locator("input").first()).toBeVisible();
+  return schema;
 }

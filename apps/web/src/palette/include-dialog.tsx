@@ -56,24 +56,26 @@ export function IncludeDialog({
       onClose={close}
     >
       <h2 id={titleId}>{title}</h2>
-      <p id={listId}>
-        {pick.kind === "pipeline"
-          ? "Choose the pipeline to include. It is called from this workflow."
-          : "Choose what to include. A process, workflow or agent is also called from this workflow."}
-      </p>
-      <Listbox
-        className="include-list"
-        rows={Math.min(8, Math.max(3, pick.candidates.length))}
-        aria-labelledby={titleId}
-        aria-describedby={listId}
-        value={chosen}
-        options={pick.candidates.map((c) => ({
-          value: keyOf(c),
-          label: optionText(c),
-        }))}
-        onChange={setChosen}
-        onActivate={add}
-      />
+      <div className="dialog-body">
+        <p id={listId}>
+          {pick.kind === "pipeline"
+            ? "Choose the pipeline to include. It is called from this workflow."
+            : "Choose what to include. A process, workflow or agent is also called from this workflow."}
+        </p>
+        <Listbox
+          className="include-list"
+          rows={Math.min(8, Math.max(3, pick.candidates.length))}
+          aria-labelledby={titleId}
+          aria-describedby={listId}
+          value={chosen}
+          options={pick.candidates.map((c) => ({
+            value: keyOf(c),
+            label: optionText(c),
+          }))}
+          onChange={setChosen}
+          onActivate={add}
+        />
+      </div>
       <div className="dialog-buttons">
         <button
           className="btn btn-secondary"

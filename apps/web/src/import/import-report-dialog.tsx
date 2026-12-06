@@ -74,21 +74,23 @@ export function ImportReportDialog(props: {
       onClose={props.onClose}
     >
       <h2 id={titleId}>Import report</h2>
-      <p>
-        {source.kind === "github"
-          ? `Imported ${source.repo} at ${source.ref ?? "the default branch"} (${source.sha.slice(0, 7)}) as ${report.projectName}`
-          : `Imported ${source.name} as ${report.projectName}`}
-      </p>
-      <h3>Files</h3>
-      <p>{`${formatCount(report.imported)} imported, ${formatCount(skipped)} skipped`}</p>
-      <SkippedList groups={report.skipped} />
-      {"error" in report.project ? (
-        <p className="dialog-error" role="alert">
-          The report couldn't be made: {report.project.error}
+      <div className="dialog-body">
+        <p>
+          {source.kind === "github"
+            ? `Imported ${source.repo} at ${source.ref ?? "the default branch"} (${source.sha.slice(0, 7)}) as ${report.projectName}`
+            : `Imported ${source.name} as ${report.projectName}`}
         </p>
-      ) : (
-        <ProjectSection report={report.project} />
-      )}
+        <h3>Files</h3>
+        <p>{`${formatCount(report.imported)} imported, ${formatCount(skipped)} skipped`}</p>
+        <SkippedList groups={report.skipped} />
+        {"error" in report.project ? (
+          <p className="dialog-error" role="alert">
+            The report couldn't be made: {report.project.error}
+          </p>
+        ) : (
+          <ProjectSection report={report.project} />
+        )}
+      </div>
       <div className="dialog-buttons">
         <button
           type="button"

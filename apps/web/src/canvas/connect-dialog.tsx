@@ -65,30 +65,32 @@ export function ConnectDialog({
       onKeyDown={(event) => event.stopPropagation()}
     >
       <h2 id={titleId}>Connect {output?.label ?? from.port}</h2>
-      {outputs.length > 1 ? (
-        <Select
-          aria-label="Output"
-          value={from.port}
-          options={outputs.map((o) => ({ value: o.id, label: o.label }))}
-          onChange={onFrom}
+      <div className="dialog-body">
+        {outputs.length > 1 ? (
+          <Select
+            aria-label="Output"
+            value={from.port}
+            options={outputs.map((o) => ({ value: o.id, label: o.label }))}
+            onChange={onFrom}
+          />
+        ) : null}
+        <p id={noteId}>
+          {choices === null
+            ? "Looking for inputs…"
+            : options.length === 0
+              ? "Nothing here can take this output."
+              : "Choose where this output goes. Enter connects."}
+        </p>
+        <Listbox
+          aria-labelledby={titleId}
+          aria-describedby={noteId}
+          rows={Math.min(8, Math.max(3, options.length))}
+          value={value}
+          options={options}
+          onChange={setPicked}
+          onActivate={choose}
         />
-      ) : null}
-      <p id={noteId}>
-        {choices === null
-          ? "Looking for inputs…"
-          : options.length === 0
-            ? "Nothing here can take this output."
-            : "Choose where this output goes. Enter connects."}
-      </p>
-      <Listbox
-        aria-labelledby={titleId}
-        aria-describedby={noteId}
-        rows={Math.min(8, Math.max(3, options.length))}
-        value={value}
-        options={options}
-        onChange={setPicked}
-        onActivate={choose}
-      />
+      </div>
       <div className="dialog-buttons">
         <button
           className="btn btn-secondary"

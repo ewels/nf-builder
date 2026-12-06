@@ -71,21 +71,23 @@ export function ProjectNameDialog({
     >
       <form onSubmit={submit}>
         <h2 id={titleId}>Rename project</h2>
-        <label className="dialog-field">
-          <span>Name</span>
-          <input
-            ref={input}
-            type="text"
-            defaultValue={initialName}
-            maxLength={PROJECT_NAME_MAX * 2}
-            required
-          />
-        </label>
-        {modal.error ? (
-          <p className="dialog-error" role="alert">
-            {modal.error}
-          </p>
-        ) : null}
+        <div className="dialog-body">
+          <label className="dialog-field">
+            <span>Name</span>
+            <input
+              ref={input}
+              type="text"
+              defaultValue={initialName}
+              maxLength={PROJECT_NAME_MAX * 2}
+              required
+            />
+          </label>
+          {modal.error ? (
+            <p className="dialog-error" role="alert">
+              {modal.error}
+            </p>
+          ) : null}
+        </div>
         <div className="dialog-buttons">
           <button
             className="btn btn-secondary"
@@ -129,10 +131,12 @@ export function DeleteProjectDialog({
       onClose={onClose}
     >
       <h2 id={titleId}>Delete project</h2>
-      <p>
-        Delete “{project.name}”? Its files are removed from this browser and
-        can't be recovered.
-      </p>
+      <div className="dialog-body">
+        <p>
+          Delete “{project.name}”? Its files are removed from this browser and
+          can't be recovered.
+        </p>
+      </div>
       {modal.error ? (
         <p className="dialog-error" role="alert">
           {modal.error}
