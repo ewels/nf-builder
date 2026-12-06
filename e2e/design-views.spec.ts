@@ -524,6 +524,8 @@ test("F-717 QA-10: axe finds no violations on the problems panel, the Split view
   browser,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  // three screens in two colour schemes, a fresh page each, and axe runs three passes on every one
+  test.slow();
   for (const scheme of SCHEMES) {
     // a page of its own per scheme, so no project from the step before is open
     const page = await freshPage(browser, testInfo, scheme);
