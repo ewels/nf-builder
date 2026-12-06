@@ -13,12 +13,14 @@ They also asked for a warning on leaving the page if work isn't saved. Projects 
 
 1. Loading or reloading the page never opens a project. The welcome page shows, listing the projects in this browser most recently opened first, each with Open (UX-60). This supersedes ADR 0108 point 2's "A reload still reopens the most recently opened project". Opening a project stays explicit: from the welcome page, the switcher, New project, Import or Restore.
 2. While anything is not yet in storage (a save pending, in flight or failed, or a draft that doesn't parse), the page registers a `beforeunload` handler, so the browser asks before leaving or reloading. With everything saved there is no handler, and a reload doesn't prompt. The browser shows its own wording, which pages can't change.
+3. In read-only (below 1024 px, UX-04) with no project open, the welcome page shows its projects list with Open, so a phone user can open a stored project after a reload. It leaves out the New project, From template and Import start cards, because creating and importing are editing. With no projects stored, the read-only "No project open" placeholder stays.
 
-UX-60 and IO-01 are amended. There is no stored-format change, no new dependency, no workflow edit and no change to package boundaries.
+UX-04, UX-60 and IO-01 are amended. There is no stored-format change, no new dependency, no workflow edit and no change to package boundaries.
 
 ## Consequences
 
 - End-to-end tests that relied on a reload reopening the latest project now open it from the welcome page after the reload. Their assertions are unchanged.
+- Read-only tests open their project from the welcome page at the narrow size, so opening read-only still writes no sidecar (F-207).
 - `openedAt` still orders the welcome page's list and the switcher.
 
 ## Alternatives
