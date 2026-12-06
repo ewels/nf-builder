@@ -59,7 +59,7 @@ export default function UpdateDialog({
   return (
     <dialog
       ref={dialog}
-      className="dialog migrate-dialog spec-update-dialog"
+      className="dialog migrate-dialog"
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

@@ -23,8 +23,6 @@
   min-height: 0;
 }
 
-.dialog > h2,
-.dialog > form > h2,
 .dialog-head {
   flex: none;
 }
@@ -61,6 +59,11 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-4) var(--dialog-pad);
+}
+
+.dialog:focus,
+.dialog-body:focus {
+  outline: none;
 }
 
 .dialog::backdrop {
@@ -116,8 +119,8 @@
 }
 
 /* the popup's status line and discard prompt sit between the body and the footer */
-.dialog .popup-message,
-.dialog .popup-discard {
+.edit-popup .popup-message,
+.edit-popup .popup-discard {
   margin-right: var(--dialog-pad);
   margin-left: var(--dialog-pad);
 }
@@ -135,13 +138,6 @@
   flex-direction: column;
   gap: var(--space-1);
   margin-bottom: var(--space-3);
-}
-
-.dialog-group {
-  margin: 0 0 var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-2);
 }
 
 .dialog-choice {
@@ -256,10 +252,23 @@
   font-weight: var(--weight-semibold);
 }
 
+.card-pick-description {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--text-muted);
+}
+
 .card-pick-meta {
+  margin-top: var(--space-1);
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
   color: var(--text-subtle);
+}
+
+.card-pick:has(input:checked)
+  :is(.card-pick-title, .card-pick-description, .card-pick-meta) {
+  color: var(--accent-text);
 }
 
 .card-pick-grid {
@@ -307,11 +316,10 @@
   padding: var(--space-4) var(--space-3);
   overflow-y: auto;
   background: var(--surface-2);
-  border: 0;
   border-right: 1px solid var(--border);
 }
 
-.new-project-routes legend {
+.new-project-routes .caps {
   padding: 0 var(--space-2);
   margin-bottom: var(--space-2);
 }
@@ -355,8 +363,18 @@
   color: var(--text-subtle);
 }
 
-.dialog-file-list .is-new {
-  color: var(--success-text);
+.dialog-files-label {
+  margin-top: var(--space-3);
+}
+
+.dialog-file-list li > svg,
+.dialog-file-list li > .is-new:not(.status) {
+  display: inline-flex;
+  flex: none;
+}
+
+.dialog-file-list li > .is-new:not(.status) {
+  color: var(--accent);
 }
 
 .form-section {
@@ -415,7 +433,8 @@
   overflow-wrap: anywhere;
 }
 
-.import-skipped-group .hint {
+.import-skipped-group .hint,
+.import-skipped-paths {
   color: var(--text-subtle);
 }
 

@@ -68,7 +68,6 @@ export function ConnectDialog({
       <DialogHead
         titleId={titleId}
         title={<>Connect {output?.label ?? from.port}</>}
-        onClose={() => modal.ref.current?.close()}
       />
       <div className="dialog-body">
         {outputs.length > 1 ? (

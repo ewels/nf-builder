@@ -50,7 +50,6 @@ export function AddFilesDialog({
       <DialogHead
         titleId={`${ids}-title`}
         title={zip ? `Add files from ${state.name}` : "Add files"}
-        onClose={() => modal.ref.current?.close()}
       />
       <div className="dialog-body">
         <p>{target}</p>

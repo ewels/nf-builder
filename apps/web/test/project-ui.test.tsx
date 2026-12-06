@@ -227,6 +227,8 @@ describe("F-202 project UI", () => {
       showModal: vi.fn(),
       close: vi.fn(),
       querySelector: () => null,
+      hasAttribute: () => false,
+      focus: vi.fn(),
     };
     dialog.showModal.mockImplementation(() => {
       dialog.open = true;

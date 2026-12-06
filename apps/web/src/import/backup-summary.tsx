@@ -64,11 +64,7 @@ export function BackupReportDialog(props: {
       aria-labelledby={titleId}
       onClose={props.onClose}
     >
-      <DialogHead
-        titleId={titleId}
-        title="Backup restored"
-        onClose={() => ref.current?.close()}
-      />
+      <DialogHead titleId={titleId} title="Backup restored" />
       <div className="dialog-body">
         <p>
           {`Restored ${plural(report.projects.length, "project", "projects")}, added to the projects already in this browser.`}

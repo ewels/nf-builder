@@ -55,17 +55,11 @@ export function AddMetroDialog({
       aria-labelledby={titleId}
       onClose={onClose}
     >
-      <DialogHead
-        titleId={titleId}
-        title="Add metro map"
-        onClose={() => modal.ref.current?.close()}
-      />
+      <DialogHead titleId={titleId} title="Add metro map" />
       <div className="dialog-body">
         <p className="muted">
-          Draws the entry workflow as a metro map with nf-metro and saves it as
-          assets/metro_map.mmd. The map is rendered to docs/images/metro_map.svg
-          in your browser, linked from manifest.diagram and kept up to date as
-          you edit, unless you edit the .mmd by hand.{" "}
+          Draws the entry workflow as a metro map with nf-metro and saves it as{" "}
+          <span className="mono">assets/metro_map.mmd</span>.{" "}
           <a
             href="https://github.com/seqeralabs/nf-metro"
             target="_blank"
@@ -73,7 +67,6 @@ export function AddMetroDialog({
           >
             About nf-metro
           </a>
-          .
         </p>
         <FormRow label="Title">
           {(c) => (
@@ -99,9 +92,6 @@ export function AddMetroDialog({
             </label>
           )}
         </FormRow>
-        {plan !== null && !noEntry && !exists ? (
-          <p>{`The map has ${plan.stations} ${plan.stations === 1 ? "station" : "stations"}.`}</p>
-        ) : null}
         {exists ? (
           <p className="dialog-note is-danger" id={noteId}>
             assets/metro_map.mmd already exists. Use Regenerate instead.

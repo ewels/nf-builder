@@ -1,14 +1,7 @@
 // The Move to dialog of the Files view (F-313, UX-16): a list of the project's folders, checked against the engine's
 // path rules, with a refusal from the engine shown inline. A native modal <dialog> with native controls only (QA-10, QA-11).
 import { baseName, folderOf, isManagedPath } from "@nf-builder/engine";
-import {
-  type FormEvent,
-  type JSX,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, type JSX, useId, useState } from "react";
 import { useModal } from "../project/project-dialogs";
 import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import { Select } from "../ui/select";
@@ -34,8 +27,6 @@ export function MoveDialog({
   const titleId = useId();
   const problemId = useId();
   const labelId = useId();
-  const select = useRef<HTMLButtonElement>(null);
-  useEffect(() => select.current?.focus(), []);
   const current = folderOf(path);
   // a folder can't move into itself or below
   const options = ["", ...folders].filter(
@@ -64,16 +55,11 @@ export function MoveDialog({
       onClose={onClose}
     >
       <form onSubmit={submit}>
-        <DialogHead
-          titleId={titleId}
-          title={<>Move {baseName(path)}</>}
-          onClose={() => modal.ref.current?.close()}
-        />
+        <DialogHead titleId={titleId} title={`Move ${baseName(path)}`} />
         <div className="dialog-body">
           <div className="dialog-field">
             <span id={labelId}>Move to</span>
             <Select
-              ref={select}
               aria-labelledby={labelId}
               value={folder}
               aria-describedby={problem === null ? undefined : problemId}

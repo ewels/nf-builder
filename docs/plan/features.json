@@ -1826,7 +1826,7 @@
         "@visual baselines for each dialog in light and dark are compared side by side with the NewProject and Dialogs artboard PNGs before merge"
       ],
       "passes": false,
-      "notes": "Audit: New project, Dialogs. ADR 0103 supersedes ADR 0102's dialog close-button and footer-hint lines. The \"Projects in this browser\" list moves to the welcome page (F-714). Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes. Built: ADR 0107 (dialog bodies and New project); the Restore route is derived from a backup zip chosen under Import; Regenerate and Update use an HTML unified diff, Migrate keeps Monaco; Add metro map takes a Title and a README switch (AddMetroMap title and readme). Visual baselines come from CI."
+      "notes": "Audit: New project, Dialogs. ADR 0103 supersedes ADR 0102's dialog close-button and footer-hint lines. The \"Projects in this browser\" list moves to the welcome page (F-714). Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes. Built: ADR 0107 (dialog bodies and New project); Restore backup is a chosen route (four radios), and a backup zip picked under Import moves the dialog to it; Regenerate and Update use an HTML unified diff, Migrate keeps Monaco; Add metro map takes a Title and a README switch (AddMetroMap title and readme). Visual baselines come from CI."
     },
     {
       "id": "F-713",

@@ -31,7 +31,7 @@ export function TemplateCard({
       <span className="card-pick-title" id={`${ids}-title`}>
         {template.name}
       </span>
-      <span className="muted" id={`${ids}-description`}>
+      <span className="card-pick-description" id={`${ids}-description`}>
         {template.description}
       </span>
       <span className="card-pick-meta" id={`${ids}-meta`}>

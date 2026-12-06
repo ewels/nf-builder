@@ -56,11 +56,7 @@ export function IncludeDialog({
       aria-labelledby={titleId}
       onClose={close}
     >
-      <DialogHead
-        titleId={titleId}
-        title={title}
-        onClose={() => modal.ref.current?.close()}
-      />
+      <DialogHead titleId={titleId} title={title} />
       <div className="dialog-body">
         <p id={listId}>
           {pick.kind === "pipeline"

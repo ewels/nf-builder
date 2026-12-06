@@ -350,7 +350,12 @@ describe("F-203 new project dialog", () => {
       new RegExp(`<h2[^>]*id="${labelledBy}"[^>]*>New project</h2>`),
     );
     expect(html).toMatch(/<form/);
-    expect(html).toMatch(/<legend class="caps">How to start<\/legend>/);
+    const routes = /role="radiogroup" aria-labelledby="([^"]+)"/.exec(
+      html,
+    )?.[1];
+    expect(html).toMatch(
+      new RegExp(`id="${routes}" class="caps">How to start</div>`),
+    );
     for (const field of [
       "Name",
       "Nextflow version",

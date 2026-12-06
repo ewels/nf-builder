@@ -47,11 +47,7 @@ export function RegenerateDialog({
       aria-labelledby={titleId}
       onClose={onClose}
     >
-      <DialogHead
-        titleId={titleId}
-        title="Regenerate metro map"
-        onClose={() => modal.ref.current?.close()}
-      />
+      <DialogHead titleId={titleId} title="Regenerate metro map" />
       <div className="dialog-body">
         <p>
           assets/metro_map.mmd was edited by hand, so it no longer follows the

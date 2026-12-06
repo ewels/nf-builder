@@ -90,8 +90,7 @@ interface ProjectActions {
   exportProject(layout: boolean): Promise<void>;
   /** Flushes pending code edits, then adds the docs files and the README section as one undo step labelled "Add docs publishing"; throws the refusal's message (F-606, FI-43). */
   addDocsPublishing(): Promise<void>;
-  /** Flushes pending code edits, then adds assets/metro_map.mmd, `manifest.diagram` and the README embed as one undo step labelled "Add metro map"; throws the refusal's message (F-607, FI-50). */
-  /** Adds the map; `title` becomes manifest.name when it differs and `readme` false leaves README.md alone (F-712). */
+  /** Flushes pending code edits, then adds assets/metro_map.mmd, `manifest.diagram` and the README embed as one undo step labelled "Add metro map"; `title` becomes manifest.name when it differs and `readme` false leaves README.md alone; throws the refusal's message (F-607, FI-50, F-712). */
   addMetroMap(options?: {
     readonly title?: string;
     readonly readme?: boolean;
@@ -409,11 +408,7 @@ export function createProjectStore(
 
       async addMetroMap(options = {}) {
         await applyMetro(
-          {
-            kind: "addMetroMap",
-            ...(options.title === undefined ? {} : { title: options.title }),
-            ...(options.readme === undefined ? {} : { readme: options.readme }),
-          },
+          { kind: "addMetroMap", ...options },
           "Added the metro map.",
           "add-metro",
         );

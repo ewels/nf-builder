@@ -1,8 +1,15 @@
 /* The unified diff of the Regenerate and Update dialogs (F-712). Colours are the design's diff rows. */
-.unified-diff-path {
+.unified-diff-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   margin: 0 0 var(--space-1);
-  text-align: right;
+}
+
+.unified-diff-path {
+  margin-left: auto;
   color: var(--text-muted);
+  font-size: var(--text-sm);
 }
 
 .unified-diff {
@@ -10,6 +17,12 @@
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius-2);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 20px;
+  background: var(--code-bg);
+  color: var(--text);
+  white-space: pre;
 }
 
 .unified-diff-row {
@@ -19,6 +32,10 @@
 
 .unified-diff-row .ln {
   flex: none;
+  width: 36px;
+  padding-right: 12px;
+  text-align: right;
+  color: var(--code-line-number);
 }
 
 .unified-diff-row .sign {
@@ -31,23 +48,6 @@
 .unified-diff-row .text {
   flex: 1;
   padding-right: var(--space-3);
-}
-
-.unified-diff.code {
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  line-height: 20px;
-  background: var(--code-bg);
-  color: var(--text);
-  white-space: pre;
-}
-
-.unified-diff .ln {
-  display: inline-block;
-  width: 36px;
-  padding-right: 12px;
-  text-align: right;
-  color: var(--code-line-number);
 }
 
 .unified-diff .diff-add {

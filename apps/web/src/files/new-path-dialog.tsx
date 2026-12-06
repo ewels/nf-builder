@@ -76,11 +76,7 @@ export function PathNameDialog({
       onClose={onClose}
     >
       <form onSubmit={submit}>
-        <DialogHead
-          titleId={titleId}
-          title={title}
-          onClose={() => modal.ref.current?.close()}
-        />
+        <DialogHead titleId={titleId} title={title} />
         <div className="dialog-body">
           <label className="dialog-field">
             <span>Name</span>

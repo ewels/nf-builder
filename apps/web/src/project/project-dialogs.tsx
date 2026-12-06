@@ -75,11 +75,7 @@ export function ProjectNameDialog({
       onClose={onClose}
     >
       <form onSubmit={submit}>
-        <DialogHead
-          titleId={titleId}
-          title="Rename project"
-          onClose={() => modal.ref.current?.close()}
-        />
+        <DialogHead titleId={titleId} title="Rename project" />
         <div className="dialog-body">
           <label className="dialog-field">
             <span>Name</span>
@@ -146,11 +142,7 @@ export function DeleteProjectDialog({
           if (matches) void modal.run(onConfirm);
         }}
       >
-        <DialogHead
-          titleId={titleId}
-          title={`Delete ${project.name}?`}
-          onClose={() => modal.ref.current?.close()}
-        />
+        <DialogHead titleId={titleId} title={`Delete ${project.name}?`} />
         <div className="dialog-body">
           <p>
             This removes the project and its files from this browser. Export it

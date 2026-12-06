@@ -74,11 +74,7 @@ export function ImportReportDialog(props: {
       aria-labelledby={titleId}
       onClose={props.onClose}
     >
-      <DialogHead
-        titleId={titleId}
-        title="Import report"
-        onClose={() => ref.current?.close()}
-      />
+      <DialogHead titleId={titleId} title="Import report" />
       <div className="dialog-body">
         <p>
           {source.kind === "github"

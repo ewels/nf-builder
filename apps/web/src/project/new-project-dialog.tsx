@@ -404,14 +404,16 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
       onClose={props.onClose}
     >
       <form onSubmit={submit}>
-        <DialogHead
-          titleId={titleId}
-          title="New project"
-          onClose={() => modal.ref.current?.close()}
-        />
+        <DialogHead titleId={titleId} title="New project" />
         <div className="new-project-panes">
-          <fieldset className="new-project-routes">
-            <legend className="caps">How to start</legend>
+          <div
+            className="new-project-routes"
+            role="radiogroup"
+            aria-labelledby={`${ids}-routes`}
+          >
+            <div id={`${ids}-routes`} className="caps">
+              How to start
+            </div>
             {ROUTES.map(({ route: value, label }) => (
               <label className="tree-row" key={value}>
                 <input
@@ -424,7 +426,7 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
                 <span>{label}</span>
               </label>
             ))}
-          </fieldset>
+          </div>
           <div className="dialog-body">
             {route === "template" ? (
               <>

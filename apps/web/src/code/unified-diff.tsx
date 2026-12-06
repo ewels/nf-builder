@@ -19,10 +19,22 @@ export function UnifiedDiff({
   readonly label: string;
 }): JSX.Element {
   const rows = useMemo(() => lineDiff(before, after), [before, after]);
+  const added = rows.filter((row) => row.kind === "add").length;
+  const removed = rows.filter((row) => row.kind === "del").length;
   return (
     <>
-      <div className="unified-diff-path mono">{path}</div>
-      <section className="unified-diff code" aria-label={label}>
+      <div className="unified-diff-head">
+        <span className="badge badge-success">+{added}</span>
+        <span className="badge badge-danger">−{removed}</span>
+        <span className="unified-diff-path mono">{path}</span>
+      </div>
+      <section
+        className="unified-diff code"
+        aria-label={label}
+        // a scrolling region must be reachable by keyboard (axe scrollable-region-focusable, QA-10)
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: see above
+        tabIndex={0}
+      >
         {rows.map((row, index) => (
           <div
             // the rows are static between renders and a line can repeat

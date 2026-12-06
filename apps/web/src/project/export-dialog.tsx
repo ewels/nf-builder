@@ -72,11 +72,7 @@ export function ExportDialog({
       aria-labelledby={titleId}
       onClose={onClose}
     >
-      <DialogHead
-        titleId={titleId}
-        title="Export project"
-        onClose={() => modal.ref.current?.close()}
-      />
+      <DialogHead titleId={titleId} title="Export project" />
       <div className="dialog-body">
         <p>
           {exportFileName(projectName)}

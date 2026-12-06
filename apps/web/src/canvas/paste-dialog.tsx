@@ -29,11 +29,7 @@ export function PasteAliasDialog({
       aria-labelledby={titleId}
       onClose={onCancel}
     >
-      <DialogHead
-        titleId={titleId}
-        title="Paste with new names?"
-        onClose={() => modal.ref.current?.close()}
-      />
+      <DialogHead titleId={titleId} title="Paste with new names?" />
       <div className="dialog-body">
         <ul>
           {aliases.map((a) => (

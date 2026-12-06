@@ -173,7 +173,7 @@ export {
 export type { DraftCallProblem, DraftLints } from "./diagnostics/draft";
 export { loadLints } from "./diagnostics/lints";
 export { applyTextEdits } from "./diagnostics/text-edits";
-export { type DiffLine, lineDiff } from "./diff/line-diff";
+export { lineDiff } from "./diff/line-diff";
 export {
   applyCommand,
   commit,

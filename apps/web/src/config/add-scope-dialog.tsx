@@ -153,15 +153,11 @@ function PickDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog dialog-lg config-pick-dialog"
+      className="dialog dialog-lg"
       aria-labelledby={titleId}
       onClose={onClose}
     >
-      <DialogHead
-        titleId={titleId}
-        title={title}
-        onClose={() => modal.ref.current?.close()}
-      />
+      <DialogHead titleId={titleId} title={title} />
       <div className="config-pick-filter-row">
         <input
           type="search"

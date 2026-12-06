@@ -44,7 +44,7 @@ const breachText = (b: LimitBreach): string =>
     : `${formatBytes(b.actual)} is over the limit of ${formatBytes(b.max)}. Add patterns to the ignore list, such as data/.`;
 
 /** The skipped files, grouped by reason; every group is open (F-712, UX-61). Paths are mono and comma separated. */
-export function SkippedGroups(props: {
+function SkippedGroups(props: {
   readonly groups: ImportSummary["skipped"];
 }): JSX.Element | null {
   if (props.groups.length === 0) return null;

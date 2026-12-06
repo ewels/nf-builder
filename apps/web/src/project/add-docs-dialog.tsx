@@ -12,6 +12,12 @@ export interface AddDocsDialogProps {
   readonly onClose: () => void;
 }
 
+/** The files in the design's order: the two pages, then the workflow. */
+const rank = (path: string): number => {
+  const at = ["docs/usage.md", "docs/output.md"].indexOf(path);
+  return at === -1 ? 2 : at;
+};
+
 const failed = (failure: unknown) =>
   failure instanceof Error ? failure.message : String(failure);
 
@@ -37,7 +43,9 @@ export function AddDocsDialog({
     };
   }, []);
 
-  const created = plan?.creates.filter((p) => p !== "README.md") ?? [];
+  const created = (plan?.creates.filter((p) => p !== "README.md") ?? []).sort(
+    (a, b) => rank(a) - rank(b),
+  );
   const readmeCreated = plan?.creates.includes("README.md") ?? false;
   const nothing = plan !== null && plan.creates.length === 0 && !plan.readme;
   return (
@@ -47,11 +55,7 @@ export function AddDocsDialog({
       aria-labelledby={titleId}
       onClose={onClose}
     >
-      <DialogHead
-        titleId={titleId}
-        title="Add docs publishing"
-        onClose={() => modal.ref.current?.close()}
-      />
+      <DialogHead titleId={titleId} title="Add docs publishing" />
       <div className="dialog-body">
         <p className="muted">
           Adds a GitHub Actions workflow that builds a documentation site from
@@ -68,7 +72,7 @@ export function AddDocsDialog({
         </p>
         {plan === null ? null : (
           <>
-            <h3 className="caps">Files</h3>
+            <h3 className="caps dialog-files-label">Files</h3>
             <ul className="dialog-file-list">
               {created.map((path) => (
                 <li key={path}>

@@ -78,13 +78,15 @@ function namePatch(state: EditState, name: string): TextPatch[] {
     option: ["manifest", "name"],
     value: { kind: "string", value: name },
   });
-  const withName = applyPatches(new Map([[CONFIG_PATH, before]]), named).files;
+  const withName = applyPatches(
+    new Map([[CONFIG_PATH, before]]),
+    named,
+  ).files.get(CONFIG_PATH) as string;
   const fork = state.model.fork();
-  fork.setFile(CONFIG_PATH, withName.get(CONFIG_PATH) as string);
-  const diagram = diagramPatch({ ...state, model: fork });
+  fork.setFile(CONFIG_PATH, withName);
   const after = applyPatches(
-    new Map([[CONFIG_PATH, withName.get(CONFIG_PATH) as string]]),
-    diagram,
+    new Map([[CONFIG_PATH, withName]]),
+    diagramPatch({ ...state, model: fork }),
   ).files.get(CONFIG_PATH) as string;
   return [
     {

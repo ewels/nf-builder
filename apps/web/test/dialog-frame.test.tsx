@@ -101,4 +101,32 @@ describe("F-712 dialog frame", () => {
     focusInitial(host.querySelector("dialog") as HTMLDialogElement);
     expect((document.activeElement as HTMLElement).dataset.id).toBe("cancel");
   });
+
+  it("F-712 step 1 QA-10 WCAG-2.4.3: with nothing to focus in the body or the footer, focusInitial focuses the body, never the head's ×", () => {
+    const host = mount(
+      <dialog open className="dialog">
+        <DialogHead titleId="t" title="T" onClose={() => {}} />
+        <div className="dialog-body">
+          <p>Nothing to focus</p>
+        </div>
+        <DialogFooter>
+          <button type="button" disabled>
+            Wait
+          </button>
+        </DialogFooter>
+      </dialog>,
+    );
+    focusInitial(host.querySelector("dialog") as HTMLDialogElement);
+    expect((document.activeElement as HTMLElement).className).toBe(
+      "dialog-body",
+    );
+    const bare = mount(
+      <dialog open className="dialog">
+        <DialogHead titleId="t" title="T" onClose={() => {}} />
+      </dialog>,
+    );
+    const dialog = bare.querySelector("dialog") as HTMLDialogElement;
+    focusInitial(dialog);
+    expect(document.activeElement).toBe(dialog);
+  });
 });
