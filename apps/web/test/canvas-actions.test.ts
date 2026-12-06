@@ -24,6 +24,7 @@ function state(over: Partial<CanvasActionState> = {}): CanvasActionState {
   };
   return {
     readOnly: false,
+    apple: false,
     selection: ["a"],
     node: (id) =>
       id === "wf"
@@ -104,8 +105,8 @@ describe("F-319 canvas actions", () => {
       "code",
       "connect",
       "copy",
-      "delete",
       "layout-selected",
+      "delete",
     ]);
     expect(ids(actionsFor({ kind: "node", id: "wf" }, state()))).toEqual([
       "edit",
@@ -113,8 +114,8 @@ describe("F-319 canvas actions", () => {
       "connect",
       "open-workflow",
       "copy",
-      "delete",
       "layout-selected",
+      "delete",
     ]);
     expect(ids(actionsFor({ kind: "edge", id: "e" }, state()))).toEqual([
       "disconnect",
@@ -368,5 +369,60 @@ describe("F-701 Connect action", () => {
     const run = vi.fn();
     connect("a", { run: { ...state().run, connect: run } })?.run();
     expect(run).toHaveBeenCalledWith("a");
+  });
+});
+
+describe("F-713 canvas action groups, icons and keys", () => {
+  const summary = (
+    items: readonly import("../src/ui/context-menu").MenuAction[],
+  ) => items.map((a) => [a.id, a.group, a.icon, a.shortcut, a.danger === true]);
+
+  it("F-713: groups, icons and keys per item", () => {
+    expect(summary(actionsFor({ kind: "node", id: "wf" }, state()))).toEqual([
+      ["edit", "edit", "edit", "Enter", false],
+      ["code", "edit", "code", undefined, false],
+      ["connect", "edit", "connect", undefined, false],
+      ["open-workflow", "edit", "open", undefined, false],
+      ["copy", "clipboard", "copy", "Ctrl C", false],
+      ["layout-selected", "clipboard", "layout", "L", false],
+      ["delete", "delete", "trash", "Delete", true],
+    ]);
+    expect(summary(actionsFor({ kind: "edge", id: "e" }, state()))).toEqual([
+      ["disconnect", undefined, "disconnect", "Delete", false],
+    ]);
+    expect(
+      summary(actionsFor({ kind: "pane" }, state({ clipboardNodes: 1 }))),
+    ).toEqual([
+      ["paste", "paste", "paste", "Ctrl V", false],
+      ["layout-all", "view", "layout", "L", false],
+      ["fit", "view", "fit", "F", false],
+    ]);
+  });
+
+  it("F-713: Copy shows ⌘ C on Apple platforms, and a chain's toggle has the chain icon in the first group", () => {
+    const copy = actionsFor(
+      { kind: "node", id: "a" },
+      state({ apple: true }),
+    ).find((a) => a.id === "copy");
+    expect(copy?.shortcut).toBe("⌘ C");
+    const chain = actionsFor(
+      { kind: "node", id: "c" },
+      state({
+        node: () => ({
+          opens: false,
+          editReason: null,
+          copyReason: null,
+          outputs: 1,
+          chain: "collapsed",
+        }),
+      }),
+    ).find((a) => a.id === "toggle-chain");
+    expect([chain?.group, chain?.icon]).toEqual(["edit", "chain"]);
+    // the read-only menu keeps Copy and its icon
+    expect(
+      actionsFor({ kind: "pane" }, state({ readOnly: true })).map(
+        (a) => a.icon,
+      ),
+    ).toEqual(["fit"]);
   });
 });

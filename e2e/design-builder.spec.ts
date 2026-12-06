@@ -57,3 +57,31 @@ for (const scheme of SCHEMES)
     // the node is still there to select
     await expect(node(page, NODE.greeted)).toBeVisible();
   });
+
+for (const scheme of SCHEMES)
+  test(`F-713 step 4 UX-70 QA-12: the node menu has icons, separators between groups, keys and a danger Delete in ${scheme}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    await openThemed(page, scheme);
+    await selectNode(page, NODE.wc);
+    await node(page, NODE.wc).focus();
+    await page.keyboard.press("Shift+F10");
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    const items = menu.getByRole("menuitem");
+    for (const item of await items.all())
+      await expect(item.locator("svg")).toBeVisible();
+    await expect(menu.getByRole("separator")).toHaveCount(2);
+    const keys = await menu.locator("kbd").allTextContents();
+    expect(keys).toContain("Enter");
+    expect(keys.some((k) => /^(Ctrl|⌘) C$/.test(k))).toBe(true);
+    expect(keys).toContain("L");
+    const remove = items.filter({ hasText: "Delete" });
+    await expect(remove).toHaveClass(/is-danger/);
+    await expect(remove).toHaveCSS(
+      "color",
+      await tokenColour(page, "--danger-text"),
+    );
+    await page.keyboard.press("Escape");
+  });

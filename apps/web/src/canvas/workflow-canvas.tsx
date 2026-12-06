@@ -44,6 +44,7 @@ import {
   useState,
 } from "react";
 import "./canvas.css";
+import { isApplePlatform } from "../history/history-keys";
 import { runElk } from "../layout/elk-client";
 import { autoLayout, placedNodes, placeMissing } from "../layout/layout-flow";
 import {
@@ -877,6 +878,7 @@ function CanvasInner({
       ? []
       : actionsFor(menu.target, {
           readOnly,
+          apple: isApplePlatform(navigator.platform),
           selection: chosen,
           clipboardNodes,
           node: (id) => {
