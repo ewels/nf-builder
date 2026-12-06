@@ -10,6 +10,17 @@ import { registryFoldersOf } from "../files/registry";
 import { readModuleSpec } from "./read";
 import type { ModuleSpecUpdatePreview, ModuleSpecView } from "./types";
 
+/** True when Update from process would change the file; a refusal counts as no difference. */
+function differsFromProcess(state: EditState, path: string): boolean {
+  try {
+    const plan = planModuleSpecUpdate(state, path);
+    return plan.before !== plan.after;
+  } catch (error) {
+    if (error instanceof EditRefusal) return false;
+    throw error;
+  }
+}
+
 /** The form's data for the meta.yml at `path`; throws `EditRefusal` when there is no such file. */
 export function moduleSpecView(state: EditState, path: string): ModuleSpecView {
   const file = state.model.file(path);
@@ -27,6 +38,7 @@ export function moduleSpecView(state: EditState, path: string): ModuleSpecView {
       : ({
           available: true,
           definition: source.generated.name,
+          differs: differsFromProcess(state, path),
         } as const);
   const empty = {
     path,

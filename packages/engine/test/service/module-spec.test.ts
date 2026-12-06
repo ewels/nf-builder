@@ -52,6 +52,25 @@ describe("F-604 engine service meta.yml", () => {
     );
   });
 
+  it("F-716 step 1 FI-21: moduleSpecView says the meta.yml differs from the process (f604-inputs) and not when up to date (f604-start)", async () => {
+    const start = must(
+      await (await opened("f604-start")).moduleSpecView(META),
+    ).view;
+    expect(start.update).toMatchObject({ available: true, differs: false });
+    const inputs = must(
+      await (await opened("f604-inputs")).moduleSpecView(META),
+    ).view;
+    expect(inputs.update).toMatchObject({ available: true, differs: true });
+    const service = createEngineService();
+    await service.open({
+      version,
+      files: [{ path: "m/meta.yml", text: "a: [\n" }],
+    });
+    const bad = must(await service.moduleSpecView("m/meta.yml")).view;
+    expect(bad.update.available).toBe(false);
+    expect("differs" in bad.update).toBe(false);
+  });
+
   it("F-604 FI-22: in a registry folder the view is read-only and Update is unavailable with the registry reason", async () => {
     const service = await opened("f504-insert-fastqc");
     const { view } = must(

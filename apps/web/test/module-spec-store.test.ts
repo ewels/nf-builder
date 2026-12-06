@@ -45,7 +45,7 @@ const viewAt = (marker: number): ModuleSpecView => ({
   outputs: [],
   topics: [],
   editable: true,
-  update: { available: true, definition: "A" },
+  update: { available: true, definition: "A", differs: false },
 });
 
 function setup(refuse = false) {
