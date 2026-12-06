@@ -42,7 +42,7 @@ test("F-405 step 1 UX-23 ADR-0007 UX-03 ADR-0004 UX-31: an imported legacy pipel
   );
   const suggestionsInReport = live.diagnostics?.suggestions ?? 0;
   await expect(report).toContainText(`${suggestionsInReport} suggestion`);
-  await report.getByRole("button", { name: "Close" }).click();
+  await report.getByRole("button", { name: "Done" }).click();
   await report.waitFor({ state: "hidden" });
 
   await test.step("nf-core process calls carry no typed badge", async () => {

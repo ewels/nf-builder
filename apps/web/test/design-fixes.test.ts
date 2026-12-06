@@ -66,7 +66,11 @@ describe("F-710 dialog frame", () => {
       if (dialogs === 0) continue;
       if (count(source, "dialog-body") < dialogs)
         problems.push(`${rel(file)}: fewer dialog-body than <dialog`);
-      if (count(source, "dialog-buttons") < dialogs)
+      // the footer is the shared DialogFooter (F-712), which renders `dialog-buttons`
+      if (
+        count(source, "dialog-buttons") + count(source, "<DialogFooter") <
+        dialogs
+      )
         problems.push(`${rel(file)}: fewer dialog-buttons than <dialog`);
     }
     expect(problems).toEqual([]);
@@ -113,5 +117,40 @@ describe("F-710 dialog frame", () => {
     );
     expect(rule(".directive-name")).toMatch(/flex:\s*none/);
     expect(rule(".directive-summary")).toMatch(/min-width:\s*0/);
+  });
+});
+
+describe("F-712 dialog frame", () => {
+  const dialogSources = TSX.filter((f) =>
+    /<dialog\s/.test(readFileSync(f, "utf8")),
+  );
+
+  it("F-712 step 1 ADR-0103: every <dialog> source has a DialogHead (the edit popup its own head with Close) and a footer", () => {
+    const problems: string[] = [];
+    for (const file of dialogSources) {
+      const source = readFileSync(file, "utf8");
+      const dialogs = (source.match(/<dialog\s/g) ?? []).length;
+      const own = file.endsWith("popup/edit-popup.tsx");
+      const heads = own
+        ? count(source, "<DialogClose")
+        : count(source, "<DialogHead");
+      if (heads < dialogs)
+        problems.push(`${rel(file)}: fewer heads than <dialog`);
+      const footers =
+        count(source, "<DialogFooter") +
+        (own ? count(source, "dialog-buttons") : 0);
+      if (footers < dialogs)
+        problems.push(`${rel(file)}: fewer footers than <dialog`);
+    }
+    expect(dialogSources.length).toBeGreaterThan(0);
+    expect(problems).toEqual([]);
+  });
+
+  it("F-712 step 1 QA-10 WCAG-2.4.3: no dialog source uses React autoFocus", () => {
+    const problems: string[] = [];
+    for (const file of dialogSources)
+      if (/\bautoFocus\b/.test(readFileSync(file, "utf8")))
+        problems.push(rel(file));
+    expect(problems).toEqual([]);
   });
 });

@@ -10,12 +10,12 @@ export async function reviewGithub(
 ): Promise<Locator> {
   const dialog = await openNewProjectDialog(page);
   await dialog.getByRole("radio", { name: "Import", exact: true }).check();
-  await dialog.getByRole("radio", { name: "GitHub repository" }).check();
+  await dialog.getByRole("radio", { name: "GitHub" }).check();
   await dialog.getByLabel("Repository", { exact: true }).fill(repo);
   await dialog.getByLabel("Branch, tag or commit").fill(ref);
   await dialog.getByRole("button", { name: "Review" }).click();
   await dialog
-    .getByRole("heading", { name: "Import summary" })
+    .getByRole("heading", { name: "Review", exact: true })
     .or(dialog.getByRole("alert"))
     .waitFor({ timeout: 30_000 });
   return dialog;

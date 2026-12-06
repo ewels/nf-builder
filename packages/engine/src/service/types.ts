@@ -250,6 +250,8 @@ export interface MetroPreview {
   readonly generated: string | null;
   /** How many stations the generated map has. */
   readonly stations: number;
+  /** `manifest.name`, the title Add metro map starts from; null when there is none (F-712, FI-50). */
+  readonly title: string | null;
   /** The file has the marker and its text no longer matches it. */
   readonly handEdited: boolean;
 }

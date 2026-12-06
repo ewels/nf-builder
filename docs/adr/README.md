@@ -110,3 +110,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0104](0104-performance-budget-gates.md) | Gate QA-01, QA-03 and QA-06 in CI and report the rest in one budget report | Accepted (agent) |
 | [0105](0105-keyboard-connect-and-axe.md) | Connect from the keyboard with a Connect… dialog, and run axe on every main screen | Accepted (agent) |
 | [0106](0106-builder-shell-decisions.md) | Build the builder shell, canvas and details to the Builder artboards, and record the points the artboards leave open | Accepted (agent) |
+| [0107](0107-dialog-bodies-and-new-project.md) | Build the dialog bodies and New project to the artboards, with Restore backup as a fourth route | Accepted (agent) |

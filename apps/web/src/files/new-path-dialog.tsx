@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { useModal } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 
 /** One Name field in a modal dialog: `initial` is what it starts with, and it can't be submitted unchanged. */
 export function PathNameDialog({
@@ -70,12 +71,12 @@ export function PathNameDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog"
+      className="dialog dialog-sm"
       aria-labelledby={titleId}
       onClose={onClose}
     >
       <form onSubmit={submit}>
-        <h2 id={titleId}>{title}</h2>
+        <DialogHead titleId={titleId} title={title} />
         <div className="dialog-body">
           <label className="dialog-field">
             <span>Name</span>
@@ -85,7 +86,7 @@ export function PathNameDialog({
               value={name}
               autoComplete="off"
               spellCheck={false}
-              autoFocus
+              data-autofocus
               aria-describedby={
                 problem === null ? helpId : `${helpId} ${problemId}`
               }
@@ -99,13 +100,13 @@ export function PathNameDialog({
           <p className="muted" id={helpId}>
             {help}
           </p>
+          {problem === null ? null : (
+            <p className="dialog-error" id={problemId} role="alert">
+              {problem}
+            </p>
+          )}
         </div>
-        {problem === null ? null : (
-          <p className="dialog-error" id={problemId} role="alert">
-            {problem}
-          </p>
-        )}
-        <div className="dialog-buttons">
+        <DialogFooter>
           <button
             className="btn btn-secondary"
             type="button"
@@ -120,7 +121,7 @@ export function PathNameDialog({
           >
             {submitLabel}
           </button>
-        </div>
+        </DialogFooter>
       </form>
     </dialog>
   );

@@ -15,13 +15,15 @@ export type MetroSource = Pick<EditState, "model" | "catalogue"> &
 export function metroMap(
   state: MetroSource,
   projector: Projector = defaultProjector(state),
+  /** Draws this title instead of `manifest.name` (Add metro map with a title typed in, F-712). */
+  title?: string,
 ): { readonly text: string; readonly stations: number } | null {
   const entry = entryProjection(projector);
   if (entry === null) return null;
   const graph = metroGraph(
     entry,
     (r) => projector.project(r.path, r.workflow),
-    manifestName(state),
+    title ?? manifestName(state),
   );
   return { text: formatMetroMap(graph), stations: graph.stations.length };
 }
@@ -30,8 +32,9 @@ export function metroMap(
 export function metroMapText(
   state: MetroSource,
   projector?: Projector,
+  title?: string,
 ): string | null {
-  return metroMap(state, projector)?.text ?? null;
+  return metroMap(state, projector, title)?.text ?? null;
 }
 
 /** A projector as the service builds it: with the legacy operators of the pack the state came from. */

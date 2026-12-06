@@ -1,14 +1,8 @@
 // A small modal asking for a few values (F-601): the pattern of a selector, a profile's name, a plugin, a parameter.
 // A refusal shows inline and the dialog stays open (QA-10, QA-11).
-import {
-  type FormEvent,
-  type JSX,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, type JSX, useId, useState } from "react";
 import { useModal } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import { Select } from "../ui/select";
 
 export interface PromptField {
@@ -23,23 +17,16 @@ export interface PromptField {
 
 function FieldInput({
   field,
-  first,
   value,
   invalid,
   onChange,
 }: {
   readonly field: PromptField;
-  readonly first: boolean;
   readonly value: string;
   readonly invalid: boolean;
   readonly onChange: (value: string) => void;
 }): JSX.Element {
   const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-  // the dialog opens to type its first value
-  useEffect(() => {
-    if (first) input.current?.focus();
-  }, [first]);
   return (
     <div className="dialog-field">
       <label id={`${id}-label`} htmlFor={id}>
@@ -47,7 +34,6 @@ function FieldInput({
       </label>
       {field.options === undefined ? (
         <input
-          ref={input}
           id={id}
           type="text"
           value={value}
@@ -112,18 +98,17 @@ export function PromptDialog({
   return (
     <dialog
       ref={modal.ref}
-      className="dialog project-dialog"
+      className="dialog dialog-sm"
       aria-labelledby={titleId}
       onClose={onClose}
     >
       <form onSubmit={send}>
-        <h2 id={titleId}>{title}</h2>
+        <DialogHead titleId={titleId} title={title} />
         <div className="dialog-body">
-          {fields.map((f, i) => (
+          {fields.map((f) => (
             <FieldInput
               key={f.name}
               field={f}
-              first={i === 0}
               value={values[f.name] ?? ""}
               invalid={problem !== null}
               onChange={(value) => {
@@ -132,13 +117,13 @@ export function PromptDialog({
               }}
             />
           ))}
+          {problem === null ? null : (
+            <p className="dialog-error" role="alert">
+              {problem}
+            </p>
+          )}
         </div>
-        {problem === null ? null : (
-          <p className="dialog-error" role="alert">
-            {problem}
-          </p>
-        )}
-        <div className="dialog-buttons">
+        <DialogFooter>
           <button
             className="btn btn-secondary"
             type="button"
@@ -153,7 +138,7 @@ export function PromptDialog({
           >
             Add
           </button>
-        </div>
+        </DialogFooter>
       </form>
     </dialog>
   );

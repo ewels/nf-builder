@@ -104,7 +104,7 @@ export async function chooseZip(
   if (await ready.isVisible()) {
     await dialog.getByRole("button", { name: "Review" }).click();
     await dialog
-      .getByRole("heading", { name: "Import summary" })
+      .getByRole("heading", { name: "Review", exact: true })
       .or(dialog.getByRole("alert"))
       .waitFor({ timeout: 30_000 });
   }
@@ -117,6 +117,6 @@ export async function closeImportReport(
 ): Promise<void> {
   const report = page.getByRole("dialog", { name: "Import report" });
   await expect(report).toBeVisible();
-  await report.getByRole("button", { name: "Close" }).click();
+  await report.getByRole("button", { name: "Done" }).click();
   await expect(report).toBeHidden();
 }

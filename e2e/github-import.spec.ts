@@ -82,8 +82,9 @@ test.describe("F-401", () => {
     await expect(dialog.getByLabel("Name")).toHaveValue("fetchngs");
     const summary = dialog.locator(".import-summary");
     // the 4 PNGs are planned and downloaded like the rest (F-407, ADR 0089)
-    await expect(summary).toContainText("159 files, 2.6 MB");
-    await expect(summary.getByText(/^Skipped files/)).toHaveCount(0);
+    await expect(summary).toContainText("159 files");
+    await expect(summary).toContainText("2.6 MB");
+    await expect(summary.locator(".badge-warning")).toHaveCount(0);
     await startImport(dialog);
     await dialog.waitFor({ state: "hidden" });
     await expect(reportDialog(page)).toBeVisible();
@@ -164,7 +165,7 @@ test.describe("F-401", () => {
     await expect(report).toContainText(
       `${live.diagnostics?.suggestions} suggestion`,
     );
-    await report.getByRole("button", { name: "Close" }).click();
+    await report.getByRole("button", { name: "Done" }).click();
     await report.waitFor({ state: "hidden" });
     // the report repository: one parse failure, a typed process, a file that isn't text
     await switcher(page).click();

@@ -1253,6 +1253,18 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - State: `pnpm check`; the F-711 e2e, axe and `@visual` tests (visual baselines come from CI, compared against the artboard PNGs).
 - Blockers: none.
 
+## 2026-12-06 · F-712 dialogs and New project · Claude (autonomous)
+- Did: one dialog frame (`DialogHead`, `DialogFooter`, width classes) for every dialog; New project as four routes (Start blank, From a template, Import, Restore backup) beside the body, template cards with process and file counts, form rows, the hint "Stored in this browser only", "Create project", no project list; Import as a GitHub or Zip file segmented source with a badge summary, always-open skipped groups and a stacked ignore list; a Restore backup route (the fourth radio), which a backup zip picked under Import also moves to; an HTML unified diff for Regenerate and Update; Add docs file list and Pages note; Add metro map with Title and README switch (engine `AddMetroMap` `title` and `readme`, `MetroPreview.title`); Delete with type-to-confirm. Axe runs on the dialogs in light and dark; one collecting `@visual` test.
+- Decisions: [ADR 0107](../adr/0107-dialog-bodies-and-new-project.md) records 12 points. Restore backup is a chosen route (four radios), and a backup zip picked under Import moves the dialog to it. Migrate keeps Monaco. The metro Title is written as a whole-file replacement patch on a model fork, one undo step. The F-401, F-403 and F-709 locators changed where the layout superseded them (badges, choice inputs).
+- State: `pnpm check` green. Targeted e2e green. Visual baselines come from CI; `passes` stays false until they exist.
+- Blockers: none.
+- Update (same day): the baselines came from CI run 47618811304 and were compared side by side with the NewProject, Dialogs and Popup artboards in light and dark; the differences are fixed or recorded in ADR 0107, which also brings back the diff `+N −M` summary (superseding that line of ADR 0103). `passes` is now true.
+
+## 2026-12-06 · Maintainer direction: artboard parity first · Claude (autonomous)
+- Did: merged F-712 (#113).
+- Decisions: the maintainer asked to finish artboard parity (F-713 to F-717) with no keyboard shortcut or accessibility extras beyond what those features' steps and existing tests require, then stop for a testing and feedback session before F-704 and F-705.
+- State: F-713 (#112) in review fixes; F-715 tasks 1 to 6 done; F-714 planned; F-716 and F-717 being planned.
+
 ## 2026-12-06 · F-713 builder shell, canvas and details pane · Claude (autonomous)
 - Did: the 220 px node anatomy (one-line strip with glyph, kind word, name, namespace note and badge; 22 px rows; kind-tinted minimap and attribution under it); the 0.85 fit floor (`flooredViewport`) on every fit but the refit after a resize; grouped context menu with icons and keys; the header (icon Undo and Redo, theme menu, plain switcher, storage banner outside the banner landmark); the palette (search icon and `/` key, letter badges, default-open categories, registry copy); the tab strip + button, a panel bar (floating in Graph, solid 40 px otherwise) with the "<file> / entry workflow" path, plugins and view modes; the details head, File and directives list, port cards, status note and the status bar's types hint.
 - Decisions: [ADR 0106](../adr/0106-builder-shell-decisions.md) records settled points 1 to 14 and where the build differs from the plan (plugin strip in the panel bar, port cards in CSS only). UX-01, UX-02, UX-14, UX-20, UX-21, UX-23, UX-31, UX-50 and IO-03 amended. Persistence is granted in the @visual test rather than the banner hidden, because hiding it resizes the canvas and refits it plain.

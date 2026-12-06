@@ -21,7 +21,12 @@ import {
 } from "./canvas.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { type EngineHook, readProject } from "./engine.ts";
-import { createProjectInUi, switcher } from "./projects.ts";
+import {
+  confirmDelete,
+  createProjectInUi,
+  deleteDialog,
+  switcher,
+} from "./projects.ts";
 import { tokenColour } from "./tokens.ts";
 import { E2E_BASE_PATH } from "./urls.ts";
 
@@ -559,8 +564,8 @@ test("F-205 F-202 UX-20: deleting the open project resets the canvas, and a hook
   await canvasReady(page);
   await switcher(page).click();
   await page.getByRole("button", { name: "Delete project…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Delete project" });
-  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  const dialog = deleteDialog(page);
+  await confirmDelete(dialog, "Doomed canvas");
   await expect(dialog).toBeHidden();
   await expect(page.locator(".workflow-canvas")).toHaveCount(0);
   await expect(

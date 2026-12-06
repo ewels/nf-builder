@@ -4,12 +4,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RegenerateDialog } from "../src/metro/regenerate-dialog";
 
-vi.mock("../src/code/text-diff", () => ({
-  default: (p: { original: string; modified: string }) => (
-    <pre data-testid="diff">{`${p.original}=>${p.modified}`}</pre>
-  ),
-}));
-
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -49,6 +43,7 @@ async function show(generated: string | null = "new\n") {
       current: "mine\n",
       generated,
       stations: 2,
+      title: null,
       handEdited: true,
     }),
     onRegenerate: vi.fn(async () => undefined),
@@ -60,11 +55,14 @@ async function show(generated: string | null = "new\n") {
 }
 
 describe("F-607 regenerate dialog", () => {
-  it("F-607 FI-52: shows the diff; Regenerate calls onRegenerate; Cancel changes nothing", async () => {
+  it("F-712 step 4 F-607 FI-52: shows a unified diff with assets/metro_map.mmd above it; Regenerate calls onRegenerate; Cancel changes nothing", async () => {
     const props = await show();
-    expect(host.querySelector("[data-testid=diff]")?.textContent).toBe(
-      "mine\n=>new\n",
+    const diff = host.querySelector("[data-testid=metro-diff]");
+    expect(diff?.querySelector(".unified-diff-path")?.textContent).toBe(
+      "assets/metro_map.mmd",
     );
+    expect(diff?.querySelector(".diff-del .text")?.textContent).toBe("mine");
+    expect(diff?.querySelector(".diff-add .text")?.textContent).toBe("new");
     await act(async () => button("Cancel")?.click());
     expect(props.onRegenerate).not.toHaveBeenCalled();
     const again = await show();

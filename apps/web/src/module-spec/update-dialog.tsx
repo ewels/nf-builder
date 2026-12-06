@@ -1,23 +1,14 @@
 // The Update from process dialog (F-604, FI-21): a YAML diff of the meta.yml and what Update would write, Confirm and
-// Cancel. Nothing reaches the project until Confirm, which applies one command as one undo step. The diff is a lazy
-// chunk (QA-01). Presentational apart from the preview it asks the engine for (AR-31).
+// Cancel. Nothing reaches the project until Confirm, which applies one command as one undo step. The diff is a
+// unified HTML diff (F-712). Presentational apart from the preview it asks the engine for (AR-31).
 import type { ModuleSpecUpdatePreview } from "@nf-builder/engine";
-import {
-  type JSX,
-  lazy,
-  Suspense,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type JSX, useEffect, useId, useRef, useState } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
-import { LoadBoundary } from "../code/load-boundary";
+import { UnifiedDiff } from "../code/unified-diff";
 import { getEngine } from "../engine/engine-client";
 import { showModalOnce } from "../project/project-dialogs";
+import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import { moduleSpecStore } from "./module-spec-store";
-
-const TextDiff = lazy(() => import("../code/text-diff"));
 
 export const UP_TO_DATE = "meta.yml already matches main.nf.";
 
@@ -68,43 +59,45 @@ export default function UpdateDialog({
   return (
     <dialog
       ref={dialog}
-      className="dialog migrate-dialog spec-update-dialog"
+      className="dialog migrate-dialog"
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
         if (!applying) onClose();
       }}
     >
-      <h2 id={titleId}>Update meta.yml from process</h2>
+      <DialogHead
+        titleId={titleId}
+        title="Update meta.yml from process"
+        closeDisabled={applying}
+        onClose={() => {
+          if (!applying) onClose();
+        }}
+      />
       <div className="dialog-body">
         <p>
           The inputs, outputs and topics are regenerated from the process and
           nothing else in the file changes. Nothing changes until you confirm.
         </p>
-        <div className="migrate-diff" data-testid="spec-diff">
+        <div data-testid="spec-diff">
           {preview === null ? (
             <p className="muted">
               {problem === null ? "Preparing the diff…" : ""}
             </p>
           ) : preview.changed ? (
-            <LoadBoundary message="The diff couldn't load.">
-              <Suspense fallback={<p className="muted">Loading the diff…</p>}>
-                <TextDiff
-                  name={path}
-                  language="yaml"
-                  original={preview.before}
-                  modified={preview.after}
-                  label={`meta.yml before and after the update of ${preview.definition}`}
-                />
-              </Suspense>
-            </LoadBoundary>
+            <UnifiedDiff
+              path={path}
+              before={preview.before}
+              after={preview.after}
+              label={`meta.yml before and after the update of ${preview.definition}`}
+            />
           ) : null}
         </div>
+        <p role="status" className="popup-message">
+          {problem ?? (preview !== null && !preview.changed ? UP_TO_DATE : "")}
+        </p>
       </div>
-      <p role="status" className="popup-message">
-        {problem ?? (preview !== null && !preview.changed ? UP_TO_DATE : "")}
-      </p>
-      <div className="dialog-buttons">
+      <DialogFooter>
         <button
           className="btn btn-secondary"
           type="button"
@@ -121,7 +114,7 @@ export default function UpdateDialog({
         >
           {applying ? "Applying…" : "Confirm"}
         </button>
-      </div>
+      </DialogFooter>
     </dialog>
   );
 }

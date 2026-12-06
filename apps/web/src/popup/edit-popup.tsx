@@ -13,6 +13,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { showModalOnce } from "../project/project-dialogs";
 import { useReadOnly } from "../read-only/read-only-store";
 import { DialogClose } from "../ui/dialog-close";
+import { DialogFooter } from "../ui/dialog-frame";
 import { CodeTab } from "./code-tab";
 import { ConfigureForm } from "./configure-form";
 import { DocsForm } from "./docs-form";
@@ -29,6 +30,9 @@ import {
 
 const REGISTRY_NOTE =
   "This is a registry module. Editing it here means an update will overwrite your changes.";
+
+/** A ref that takes the focus when the element mounts (the discard prompt appears on Esc). */
+const focusOnMount = (element: HTMLElement | null): void => element?.focus();
 
 export default function EditPopup(): JSX.Element | null {
   const status = usePopup((s) => s.status);
@@ -267,8 +271,8 @@ function PopupDialog(): JSX.Element | null {
               type="button"
               className="btn btn-secondary"
               // the safe choice has the focus, so Enter doesn't discard
-              // biome-ignore lint/a11y/noAutofocus: the prompt appears on Esc and takes the focus from the editor
-              autoFocus
+              // the prompt appears on Esc and takes the focus from the editor
+              ref={focusOnMount}
               onClick={() => actions.keepEditing()}
             >
               Keep editing
@@ -282,8 +286,10 @@ function PopupDialog(): JSX.Element | null {
             </button>
           </div>
         ) : null}
-        <div className="dialog-buttons popup-actions">
-          <span className="dialog-hint">Changes apply as one undo step</span>
+        <DialogFooter
+          className="popup-actions"
+          hint="Changes apply as one undo step"
+        >
           {/* offered from the process as the project has it: with edits pending the draft would be left behind */}
           {state.migration !== null && !readOnly && !edited ? (
             <button
@@ -310,7 +316,7 @@ function PopupDialog(): JSX.Element | null {
           >
             {applying ? "Applying…" : "Apply"}
           </button>
-        </div>
+        </DialogFooter>
       </form>
       {state.migrating && state.migration !== null ? (
         <MigrateDialog at={state.at} onClose={() => actions.cancelMigrate()} />

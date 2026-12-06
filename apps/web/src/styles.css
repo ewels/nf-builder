@@ -638,24 +638,6 @@ html.is-resizing body * {
   color: inherit;
 }
 
-.project-dialog {
-  min-width: 340px;
-  max-width: 440px;
-}
-
-.new-project-dialog {
-  max-height: 90vh;
-}
-
-.dialog-projects {
-  margin-top: var(--space-3);
-}
-
-.dialog-projects h3 {
-  margin: 0 0 var(--space-1);
-  font-size: 13px;
-}
-
 .dialog-warning-list {
   margin: 0;
   padding: 0;

@@ -90,8 +90,11 @@ interface ProjectActions {
   exportProject(layout: boolean): Promise<void>;
   /** Flushes pending code edits, then adds the docs files and the README section as one undo step labelled "Add docs publishing"; throws the refusal's message (F-606, FI-43). */
   addDocsPublishing(): Promise<void>;
-  /** Flushes pending code edits, then adds assets/metro_map.mmd, `manifest.diagram` and the README embed as one undo step labelled "Add metro map"; throws the refusal's message (F-607, FI-50). */
-  addMetroMap(): Promise<void>;
+  /** Flushes pending code edits, then adds assets/metro_map.mmd, `manifest.diagram` and the README embed as one undo step labelled "Add metro map"; `title` becomes manifest.name when it differs and `readme` false leaves README.md alone; throws the refusal's message (F-607, FI-50, F-712). */
+  addMetroMap(options?: {
+    readonly title?: string;
+    readonly readme?: boolean;
+  }): Promise<void>;
   /** The same for replacing a hand-edited map with the generated one, labelled "Regenerate metro map" (F-607, FI-52). */
   regenerateMetroMap(): Promise<void>;
   /** Flushes pending code edits, zips every stored project into one backup and downloads it; throws the refusal's message (F-406, IO-04). */
@@ -162,7 +165,9 @@ export function createProjectStore(
       if (granted !== null) set({ persisted: granted });
     };
     const applyMetro = async (
-      kind: "addMetroMap" | "regenerateMetroMap",
+      command:
+        | { kind: "addMetroMap"; title?: string; readme?: boolean }
+        | { kind: "regenerateMetroMap" },
       text: string,
       key: string,
     ) => {
@@ -171,7 +176,7 @@ export function createProjectStore(
       if (before.summary === null) throw new Error("No project is open.");
       const session = before.session;
       await (deps.flushEdits ?? (() => canvasStore.getState().flushEdits()))();
-      const outcome = await canvasStore.getState().apply({ kind }, session);
+      const outcome = await canvasStore.getState().apply(command, session);
       if (!outcome.ok) throw new Error(outcome.message);
       toast({ text, tone: "success", key });
     };
@@ -401,13 +406,17 @@ export function createProjectStore(
         });
       },
 
-      async addMetroMap() {
-        await applyMetro("addMetroMap", "Added the metro map.", "add-metro");
+      async addMetroMap(options = {}) {
+        await applyMetro(
+          { kind: "addMetroMap", ...options },
+          "Added the metro map.",
+          "add-metro",
+        );
       },
 
       async regenerateMetroMap() {
         await applyMetro(
-          "regenerateMetroMap",
+          { kind: "regenerateMetroMap" },
           "Regenerated the metro map.",
           "regenerate-metro",
         );
