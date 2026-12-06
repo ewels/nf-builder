@@ -6,6 +6,26 @@ import { COLUMN_LIMITS } from "../src/layout/layout-store";
 import { AppHeader } from "../src/shell/app-header";
 import { SideColumn } from "../src/shell/side-column";
 
+// the builder shell shows once the app has started; before that the page is the welcome chrome (ADR 0112)
+const phase = vi.hoisted(() => ({ started: true }));
+vi.mock("../src/project/project-store", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../src/project/project-store")>();
+  return {
+    ...actual,
+    useProjects: <T,>(
+      selector: (
+        state: Parameters<typeof actual.useProjects>[0] extends (
+          s: infer S,
+        ) => unknown
+          ? S
+          : never,
+      ) => T,
+    ): T =>
+      actual.useProjects((s) => selector({ ...s, started: phase.started })),
+  };
+});
+
 describe("@nf-builder/web", () => {
   it("ADR-0003: the entry module loads", () => {
     expect(AppShell).toBeTypeOf("function");
@@ -169,13 +189,17 @@ describe("@nf-builder/web", () => {
     );
   });
 
-  it("F-205 F-201 F-714: before the workspace starts the shell renders the Starting… placeholder and no tabs", () => {
-    const html = renderToStaticMarkup(<AppShell />);
-    const main = /<main[\s\S]*<\/main>/.exec(html)?.[0] ?? "";
-    expect(main).toContain("Starting…");
-    expect(main).toContain("No files open");
-    expect(main).not.toContain('role="tab"');
-    expect(main).not.toContain("tabpanel");
+  it("F-205 F-201 F-714: before the workspace starts the page is the welcome chrome with the Starting… placeholder, and no builder shell", () => {
+    phase.started = false;
+    try {
+      const html = renderToStaticMarkup(<AppShell />);
+      const main = /<main[\s\S]*<\/main>/.exec(html)?.[0] ?? "";
+      expect(main).toContain("Starting…");
+      expect(html).not.toContain("<aside");
+      expect(html).not.toContain('role="tab"');
+    } finally {
+      phase.started = true;
+    }
   });
 
   it("F-205 UX-03: the status bar counts the active canvas's nodes and channels", () => {

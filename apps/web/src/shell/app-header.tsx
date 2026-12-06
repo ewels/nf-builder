@@ -116,7 +116,12 @@ export function WelcomeHeader({
         <h1 className="app-name">{APP_NAME}</h1>
       </div>
       <span className="hint header-status">No project open</span>
-      {readOnly ? null : (
+      {readOnly ? (
+        <span className="badge badge-neutral read-only-badge">
+          <ActionIcon name="lock" />
+          Read-only
+        </span>
+      ) : (
         <div className="header-actions">
           <button
             type="button"

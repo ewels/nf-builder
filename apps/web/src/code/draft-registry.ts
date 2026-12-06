@@ -17,6 +17,13 @@ export function markDraft(path: string, unsaved: boolean): void {
   publish();
 }
 
+/** Forgets the drafts of `path` and, when it is a folder, of the files under it: they were deleted or renamed. */
+export function forgetDrafts(path: string): void {
+  for (const p of [...open])
+    if (p === path || p.startsWith(`${path}/`)) open.delete(p);
+  publish();
+}
+
 /** Forgets every draft, when another project opens and the models are dropped. */
 export function clearDrafts(): void {
   open.clear();

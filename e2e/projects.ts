@@ -39,7 +39,9 @@ export const switcher = (root: Page | FrameLocator): Locator =>
  */
 export async function appStarted(root: Page | FrameLocator): Promise<void> {
   await root
-    .locator(".welcome, .project-switcher-button:not(:disabled)")
+    .locator(
+      ".welcome:not(.is-starting), .project-switcher-button:not(:disabled)",
+    )
     .first()
     .waitFor();
 }

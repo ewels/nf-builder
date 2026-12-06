@@ -329,6 +329,9 @@ test("UX-04 UX-60: at 390 px after a reload the welcome lists the stored project
     0,
   );
   await expect(page.getByRole("button", { name: "Import" })).toHaveCount(0);
+  await expect(page.getByRole("banner").locator(".read-only-badge")).toHaveText(
+    "Read-only",
+  );
   await reopenAfterReload(page, "Phone listed");
   await canvasReady(page);
   await expect(readOnlyNote(page)).toHaveText(NOTE_TEXT);

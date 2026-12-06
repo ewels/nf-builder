@@ -46,7 +46,7 @@ test("F-714 step 4 UX-30: a project with only README.md shows the Nothing select
 });
 
 for (const scheme of SCHEMES) {
-  test(`F-714 step 4 booting in ${scheme}: the palette shows the spinner and Loading components…, and the centre says Starting…`, async ({
+  test(`F-714 step 4 booting in ${scheme}: the welcome chrome shows with the centre saying Starting…, and no builder shell`, async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -61,18 +61,17 @@ for (const scheme of SCHEMES) {
       await route.continue();
     });
     await page.goto("./");
-    const palette = page.locator(".palette .state-loading");
-    await expect(palette).toBeVisible();
-    await expect(palette).toHaveAttribute("role", "status");
-    await expect(palette).toContainText("Loading components…");
-    await expect(palette.locator(".spinner")).toHaveCSS(
+    // before start settles the page is the welcome chrome with a Starting… centre, not the builder shell (ADR 0112)
+    const starting = page.locator("main.welcome .state-loading");
+    await expect(starting).toBeVisible();
+    await expect(starting).toHaveAttribute("role", "status");
+    await expect(starting).toContainText("Starting…");
+    await expect(starting.locator(".spinner")).toHaveCSS(
       "animation-name",
       "none",
     );
-    expect(await style(palette, "flex-direction")).toBe("column");
-    await expect(page.locator(".canvas-area .state-loading")).toContainText(
-      "Starting…",
-    );
+    expect(await style(starting, "flex-direction")).toBe("column");
+    await expect(page.locator(".palette")).toHaveCount(0);
     release();
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await createProjectInUi(page, "booted");

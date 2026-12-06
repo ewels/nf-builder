@@ -20,6 +20,7 @@ import {
   type WorkspaceActions,
   type WorkspaceState,
 } from "../canvas/canvas-store";
+import { forgetDrafts } from "../code/draft-registry";
 import {
   getEngine,
   onEngineChange,
@@ -236,6 +237,9 @@ export function createFilesStore(deps: {
         toast({ text: outcome.message, tone: "error", key: "files-change" });
         return outcome.message;
       }
+      // a refused draft of a file that is gone (or now has another path) no longer holds the page open
+      if (command.kind === "deleteFile" || command.kind === "moveFile")
+        forgetDrafts(command.path);
       if (reveal === "") get().select(null);
       else get().reveal(reveal);
       const step = outcome.history;

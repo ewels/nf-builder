@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   clearDrafts,
   draftCount,
+  forgetDrafts,
   markDraft,
   subscribeDrafts,
 } from "../src/code/draft-registry";
@@ -64,5 +65,19 @@ describe("IO-01 unsaved work", () => {
     expect(draftCount()).toBe(0);
     expect(calls).toBe(4);
     off();
+  });
+
+  it("IO-01: a deleted or renamed file's draft, or a folder's, is forgotten so the guard goes off", () => {
+    clearDrafts();
+    markDraft("modules/a.nf", true);
+    markDraft("modules/b.nf", true);
+    markDraft("modules2/c.nf", true);
+    markDraft("main.nf", true);
+    forgetDrafts("main.nf");
+    expect(draftCount()).toBe(3);
+    forgetDrafts("modules");
+    expect(draftCount()).toBe(1);
+    forgetDrafts("modules2/c.nf");
+    expect(draftCount()).toBe(0);
   });
 });
