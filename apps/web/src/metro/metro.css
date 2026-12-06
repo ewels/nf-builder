@@ -2,3 +2,49 @@
 .metro-dialog {
   max-height: 92vh;
 }
+
+/* the metro map tab (F-716): a pane that fills the panel body, a banner at the top, the map centred in a scrolling stage */
+.metro-pane-host {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.metro-pane {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+}
+
+.metro-banner {
+  position: absolute;
+  top: 16px;
+  left: 24px;
+  right: 24px;
+  z-index: 1;
+}
+
+.metro-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: auto;
+}
+
+.metro-stage > * {
+  margin: auto;
+}
+
+.metro-pane .metro-map-image {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.metro-drawing-hint {
+  display: block;
+}

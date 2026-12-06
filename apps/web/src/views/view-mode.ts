@@ -21,6 +21,9 @@ export const MARKDOWN_MODES: readonly ModeOption[] = [
   { mode: "code", label: "Code", key: "c" },
 ];
 
+/** The metro map shows its drawing where Markdown shows its preview (F-716). */
+export const METRO_MODES: readonly ModeOption[] = MARKDOWN_MODES;
+
 /** A config tab shows its form where a workflow tab shows the graph (F-601, UX-27). */
 export const CONFIG_MODES: readonly ModeOption[] = [
   { mode: "graph", label: "Form", key: "g" },
@@ -28,7 +31,7 @@ export const CONFIG_MODES: readonly ModeOption[] = [
   { mode: "code", label: "Code", key: "c" },
 ];
 
-/** The modes a tab offers (UX-27): Graph, Split, Code for a workflow; Form, Split, Code for a config, the schema or a module's meta.yml (F-602, F-604); Preview, Split, Code for Markdown; none for other files, which show code only. */
+/** The modes a tab offers (UX-27): Graph, Split, Code for a workflow; Form, Split, Code for a config, the schema or a module's meta.yml (F-602, F-604); Preview, Split, Code for Markdown and the metro map (F-716); none for other files, which show code only. */
 export function modesFor(
   kind: "workflow" | "file" | "config" | "schema" | "moduleSpec",
   path: string,
@@ -36,7 +39,12 @@ export function modesFor(
   if (kind === "workflow") return VIEW_MODES;
   if (kind === "config" || kind === "schema" || kind === "moduleSpec")
     return CONFIG_MODES;
-  return fileEditorOf(path) === "markdown" ? MARKDOWN_MODES : [];
+  const editor = fileEditorOf(path);
+  return editor === "markdown"
+    ? MARKDOWN_MODES
+    : editor === "metro"
+      ? METRO_MODES
+      : [];
 }
 
 /** The mode a tab shows: Graph only while the app is read-only, with the tab's own mode kept for when it widens (F-703, UX-04). */

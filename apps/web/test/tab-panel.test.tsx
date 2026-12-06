@@ -119,6 +119,31 @@ describe("F-208 tab panel", () => {
   });
 });
 
+describe("F-716 metro tab", () => {
+  const tab = fileTabFor("assets/metro_map.mmd");
+
+  it("F-716 step 4 UX-27 UX-04: a metro tab opens in Preview with a Preview, Split and Code toggle; read-only shows the pane only", () => {
+    expect(tab.mode).toBe("preview");
+    expect(shownFileMode(tab, false)).toBe("preview");
+    expect(shownFileMode({ ...tab, mode: "split" }, false)).toBe("split");
+    expect(shownFileMode({ ...tab, mode: "code" }, false)).toBe("code");
+    expect(shownFileMode({ ...tab, mode: "code" }, true)).toBe("preview");
+    const bar = renderToStaticMarkup(<PanelBar tab={tab} mode="preview" />);
+    expect(bar).toContain('id="view-mode-preview"');
+    expect(bar).toContain('id="view-mode-split"');
+    expect(bar).toContain('id="view-mode-code"');
+  });
+
+  it("F-716 step 4 UX-27: Preview lays out the pane alone, Split the pane then the code, Code the code alone", () => {
+    expect(html("preview")).not.toContain("code-pane");
+    const split = html("split");
+    expect(split.indexOf("canvas-area")).toBeLessThan(
+      split.indexOf("code-pane"),
+    );
+    expect(html("code")).not.toContain("canvas-area");
+  });
+});
+
 describe("F-506 registry read-only note", () => {
   const folder = { path: "modules/nf-core/fastqc", module: "nf-core/fastqc" };
 

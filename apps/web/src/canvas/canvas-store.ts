@@ -586,7 +586,7 @@ export function fileTabFor(path: string): WorkflowTab {
     workflow: null,
     label: fileLabel(path),
     title: path,
-    mode: fileEditorOf(path) === "markdown" ? "preview" : "code",
+    mode: fileEditorOf(path) === "code" ? "code" : "preview",
     readOnly: readOnlyReason(path),
   };
 }

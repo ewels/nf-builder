@@ -7,6 +7,7 @@ import { ConfigPane } from "../config/config-pane";
 import { fileEditorOf } from "../files/file-kinds";
 import { filesStore } from "../files/files-store";
 import { MarkdownPane } from "../markdown/markdown-pane";
+import { MetroPane } from "../metro/metro-pane";
 import { ModuleSpecPane } from "../module-spec/module-spec-pane";
 import { useProblems } from "../problems/problems-store";
 import { useReadOnly } from "../read-only/read-only-store";
@@ -57,8 +58,7 @@ export function shownFileMode(
   tab: WorkflowTab,
   readOnly: boolean,
 ): ViewMode | null {
-  if (fileEditorOf(tab.path) === "markdown")
-    return readOnly ? "preview" : tab.mode;
+  if (fileEditorOf(tab.path) !== "code") return readOnly ? "preview" : tab.mode;
   return readOnly ? null : "code";
 }
 
@@ -128,6 +128,11 @@ export function TabPanel(): JSX.Element {
               ) : tab.kind === "moduleSpec" ? (
                 <ModuleSpecPane
                   key={`spec:${session}:${tab.path}`}
+                  path={tab.path}
+                />
+              ) : tab.kind === "file" && fileEditorOf(tab.path) === "metro" ? (
+                <MetroPane
+                  key={`metro:${session}:${tab.path}`}
                   path={tab.path}
                 />
               ) : tab.kind === "file" ? (

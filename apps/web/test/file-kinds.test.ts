@@ -93,3 +93,12 @@ describe("F-605 file kinds", () => {
     expect(isPipelineSchema("package.json")).toBe(false);
   });
 });
+
+describe("F-716 metro map editor", () => {
+  it("F-716 step 4: fileEditorOf is 'metro' only for assets/metro_map.mmd", () => {
+    expect(fileEditorOf("assets/metro_map.mmd")).toBe("metro");
+    expect(fileEditorOf("metro_map.mmd")).toBe("code");
+    expect(fileEditorOf("docs/other.mmd")).toBe("code");
+    expect(fileEditorOf("README.md")).toBe("markdown");
+  });
+});
