@@ -1,4 +1,4 @@
-// The Changes tab's list (F-411, UX-63, ADR 0117 point 14): pure, so the order and the selection rule are tested without React (AR-31).
+// The Changes tab's list (F-411, UX-63, ADR 0119 point 2): pure, so the order and the selection rule are tested without React (AR-31).
 
 import type { ChangeList } from "@nf-builder/sources";
 

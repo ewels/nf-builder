@@ -36,7 +36,7 @@ export interface PushDialogProps {
   /** Opens the GitHub account dialog (F-410: the header control no longer does, for a linked project). */
   onAccount?(opener: HTMLElement): void;
   onClose(): void;
-  /** F-411: a changed path was chosen; the host closes the dialog and shows it in the Changes tab (ADR 0117 point 14). */
+  /** F-411: a changed path was chosen; the host closes the dialog and shows it in the Changes tab (ADR 0119 point 2). */
   onShowChange?(path: string): void;
 }
 
@@ -144,7 +144,6 @@ function Changes(props: {
   readonly prep: PushPreparation;
   /** Called with the chosen path; the paths are plain text without it. */
   onShow?(path: string): void;
-  readonly disabled: boolean;
   /** The id of the hint the path buttons point to. */
   readonly hintId: string;
 }): JSX.Element {
@@ -165,7 +164,6 @@ function Changes(props: {
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm push-path"
-                      disabled={props.disabled}
                       aria-describedby={props.hintId}
                       onClick={() => onShow(path)}
                     >
@@ -292,6 +290,7 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
+                disabled={phase.kind === "pushing"}
                 onClick={props.onRefresh}
               >
                 <RefreshIcon />
@@ -338,12 +337,7 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
             {prep.count === 0 ? (
               <p className="muted">There are no changes to push.</p>
             ) : null}
-            <Changes
-              prep={prep}
-              onShow={props.onShowChange}
-              disabled={phase.kind === "pushing"}
-              hintId={hintId}
-            />
+            <Changes prep={prep} onShow={props.onShowChange} hintId={hintId} />
             <label className="dialog-field" htmlFor={subjectId}>
               <span>Commit message</span>
               <input

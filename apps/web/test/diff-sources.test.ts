@@ -31,4 +31,14 @@ describe("F-411 diff sources", () => {
       diffSourcesFor("not a repo", {}).baseline("main.nf", signal),
     ).rejects.toThrow("isn't valid");
   });
+
+  it("F-411 step 1 UX-63: sources given a function read the latest SHAs at each call", async () => {
+    const { diffSourcesFor } = await import("../src/github/diff-sources");
+    let shas: Record<string, string> = { "x.md": "s2" };
+    const src = diffSourcesFor("o/n", () => shas);
+    const signal = new AbortController().signal;
+    expect(await src.baseline("late.md", signal)).toBeNull();
+    shas = { "late.md": "s2" };
+    expect(await src.baseline("late.md", signal)).toBe("base");
+  });
 });

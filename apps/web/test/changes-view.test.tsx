@@ -35,7 +35,9 @@ const props = (over: Partial<ChangesViewProps> = {}): ChangesViewProps => ({
   repo: "o/n",
   state: { kind: "ok", changes: list, count: 4 },
   selected,
-  focus: 0,
+  focus: false,
+  onFocused: vi.fn(),
+  onRetry: vi.fn(),
   onSelect: vi.fn(),
   onCommit: vi.fn(),
   renderDiff: (e) => <div data-testid="diff">{`${e.change}:${e.path}`}</div>,
@@ -101,16 +103,54 @@ describe("F-411 Changes view", () => {
     expect(button("Commit and push…")?.disabled).toBe(false);
   });
 
-  it("F-411 UX-63 WCAG-2.4.3: a rise in focus moves focus to the selected path", async () => {
-    await show(props({ focus: 0 }));
+  it("F-411 UX-63 WCAG-2.4.3: a pending focus moves focus to the selected path and reports it", async () => {
+    await show(props({ focus: false }));
     expect(document.activeElement).toBe(document.body);
-    await show(props({ focus: 1 }));
+    const p = await show(props({ focus: true }));
     expect(document.activeElement?.textContent).toBe("main.nf");
     expect(document.activeElement?.getAttribute("aria-current")).toBe("true");
-    (document.activeElement as HTMLElement).blur();
-    await show(props({ focus: 1 }));
+    expect(p.onFocused).toHaveBeenCalledTimes(1);
+  });
+
+  it("F-411 UX-63 WCAG-2.4.3: a pending focus while the list isn't shown waits, isn't reported, and lands once the list appears", async () => {
+    const loading = await show(
+      props({ focus: true, state: { kind: "loading" }, selected: null }),
+    );
+    expect(loading.onFocused).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(document.body);
-    await show(props({ focus: 2 }));
+    const p = await show(props({ focus: true }));
     expect(document.activeElement?.textContent).toBe("main.nf");
+    expect(p.onFocused).toHaveBeenCalledTimes(1);
+  });
+
+  it("F-411 UX-63: a failed read says so with a Retry button that calls onRetry", async () => {
+    const p = await show(props({ state: { kind: "failed" }, selected: null }));
+    expect(host.querySelector('[role="status"]')?.textContent).toContain(
+      "The changes couldn't be read.",
+    );
+    await act(async () => button("Retry")?.click());
+    expect(p.onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("F-411 UX-63 WCAG-4.1.3: one status element stays mounted while its text changes from Checking to No changes to the count", async () => {
+    await show(props({ state: { kind: "loading" }, selected: null }));
+    const status = host.querySelector('[role="status"]');
+    expect(status?.textContent).toBe("Checking the changes…");
+    await show(
+      props({ state: { kind: "ok", changes: none, count: 0 }, selected: null }),
+    );
+    expect(host.querySelectorAll('[role="status"]')).toHaveLength(1);
+    expect(host.querySelector('[role="status"]')).toBe(status);
+    expect(status?.textContent).toBe("No changes to push");
+    await show(props());
+    expect(host.querySelector('[role="status"]')).toBe(status);
+    expect(status?.textContent).toBe("4 changes");
+  });
+
+  it("F-411 UX-63: the tab's title is an h2 above the h3 groups", async () => {
+    await show(props());
+    expect(host.querySelector("h2.changes-title")?.textContent).toBe(
+      "4 changes to push to o/n",
+    );
   });
 });

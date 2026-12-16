@@ -127,14 +127,14 @@
 
 /* the footer's hint sits at the left, the buttons at the right */
 .dialog-hint {
-  margin-right: auto;
+  margin-inline-end: auto;
   align-self: center;
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
 
 .dialog-buttons .dialog-footer-start {
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 
 .dialog-field {
@@ -518,6 +518,8 @@
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
   text-align: left;
+  height: auto;
+  white-space: normal;
 }
 
 .push-repo {

@@ -38,4 +38,27 @@ describe("baseline texts", () => {
     await texts.text({ owner: "o", name: "other" }, "s");
     expect(readBlob).toHaveBeenCalledTimes(2);
   });
+
+  it("F-411 step 1 UX-63: aborting the first consumer mid-read doesn't cancel or evict the shared read; the second consumer gets it with one fetch", async () => {
+    let release: (b: ArrayBuffer) => void = () => {};
+    const readBlob = vi.fn(
+      (_r: unknown, _s: string, signal?: AbortSignal) =>
+        new Promise<ArrayBuffer>((resolve, reject) => {
+          release = resolve;
+          signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        }),
+    );
+    const texts = createBaselineTexts(
+      () => ({ readBlob }) as unknown as GithubClient,
+    );
+    const first = new AbortController();
+    const a = texts.text(repo, "s", first.signal);
+    const caught = a.catch((e: unknown) => e);
+    first.abort(new Error("gone"));
+    expect(await caught).toEqual(new Error("gone"));
+    const b = texts.text(repo, "s", new AbortController().signal);
+    release(bytes(0x61));
+    expect(await b).toEqual({ text: "a" });
+    expect(readBlob).toHaveBeenCalledTimes(1);
+  });
 });

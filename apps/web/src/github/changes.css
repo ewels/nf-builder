@@ -17,6 +17,8 @@
 
 .changes-title {
   margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
 }
 
 .changes-note {
@@ -27,7 +29,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: clamp(12rem, 30%, 16.25rem) minmax(0, 1fr);
   gap: var(--space-4);
 }
 

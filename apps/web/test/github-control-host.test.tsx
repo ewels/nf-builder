@@ -68,7 +68,7 @@ describe("F-410 step 1 UX-63: the header control", () => {
     expect(host.querySelectorAll("button")).toHaveLength(1);
     expect(button.textContent).toBe("Sync · 2 changes");
     expect(button.querySelector("svg.action-icon")).not.toBeNull();
-    // with changes to push it is the header's primary button (ADR 0117 point 13)
+    // with changes to push it is the header's primary button (ADR 0119 point 1)
     expect(button.classList.contains("btn-primary")).toBe(true);
     act(() => button.click());
     expect(githubSync().getState().push.open).toBe(true);

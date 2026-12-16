@@ -83,7 +83,7 @@ test.describe("F-410", () => {
     await importProject(page);
     await expect(accountButton(page)).toHaveCount(0);
     await expect(githubControl(page)).toHaveText("Sync · signed out");
-    // linked: Export .zip is no longer the primary button (ADR 0117 point 13)
+    // linked: Export .zip is no longer the primary button (ADR 0119 point 1)
     await expect(exportButton).toHaveClass(/\bbtn-ghost\b/);
     await expect(githubControl(page)).toHaveClass(/\bbtn-ghost\b/);
     await expect(githubControl(page)).toHaveAccessibleName(

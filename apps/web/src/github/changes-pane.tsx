@@ -1,6 +1,6 @@
-// The Changes tab (F-411, UX-63, ADR 0117 point 14): reads the sync, project and account stores and shows `ChangesView`. A lazy chunk,
+// The Changes tab (F-411, UX-63, ADR 0119 point 2): reads the sync, project and account stores and shows `ChangesView`. A lazy chunk,
 // so the main bundle gets neither it nor Monaco's diff (QA-01).
-import { type JSX, useEffect, useMemo } from "react";
+import { type JSX, useMemo, useRef } from "react";
 import { useProjects } from "../project/project-store";
 import { useGithubAccount } from "./account-store";
 import { pickChange } from "./changes-tab";
@@ -10,12 +10,10 @@ import { PushDiffLoader } from "./push-diff";
 import { githubSync, useGithubSync } from "./sync-store";
 import "./changes.css";
 
-/** The `focus` count already acted on, kept across the tab's mounts so switching back to the tab doesn't take focus again. */
-let handledFocus = 0;
-
 export default function ChangesPane(): JSX.Element {
   const current = useGithubSync((s) => s.current);
   const currentId = useGithubSync((s) => s.currentId);
+  const refreshFailed = useGithubSync((s) => s.refreshFailed);
   const selection = useGithubSync((s) => s.changes);
   const project = useProjects((s) => s.status.current);
   // the account changing (a sign-in) lets a failed baseline read try again
@@ -26,28 +24,34 @@ export default function ChangesPane(): JSX.Element {
   const ok = mine?.kind === "ok" ? mine : null;
   const entry = pickChange(ok?.changes ?? null, selection.path);
   const baselineShas = ok?.baselineShas;
+  // the loaders read the latest SHAs through a ref, so a recount after a save doesn't restart them
+  const shas = useRef(baselineShas);
+  shas.current = baselineShas;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `epoch` rebuilds the sources after a sign-in
   const sources = useMemo(
-    () => diffSourcesFor(repo, baselineShas ?? {}),
-    [repo, baselineShas, epoch],
+    () => diffSourcesFor(repo, () => shas.current ?? {}),
+    [repo, epoch],
   );
-  const pendingFocus = selection.focus > 0 && selection.focus !== handledFocus;
-  useEffect(() => {
-    handledFocus = selection.focus;
-  }, [selection.focus]);
 
+  // the tab only opens for a linked project: "not-linked" and a failed read both end in Retry
+  const failed =
+    mine?.kind === "not-linked" || (mine === null && refreshFailed);
   const state: ChangesState =
     ok !== null
       ? { kind: "ok", changes: ok.changes, count: ok.count }
       : mine !== null && mine.kind === "no-baseline"
         ? { kind: "no-baseline" }
-        : { kind: "loading" };
+        : failed
+          ? { kind: "failed" }
+          : { kind: "loading" };
   return (
     <ChangesView
       repo={repo}
       state={state}
       selected={entry}
-      focus={pendingFocus ? selection.focus : 0}
+      focus={selection.focusPending}
+      onFocused={() => githubSync().getState().consumeFocus()}
+      onRetry={() => void githubSync().getState().refresh()}
       onSelect={(path) => githubSync().getState().selectChange(path)}
       onCommit={(opener) => githubSync().getState().openPush(opener)}
       renderDiff={(e) => (

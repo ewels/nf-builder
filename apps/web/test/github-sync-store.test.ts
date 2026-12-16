@@ -92,22 +92,65 @@ describe("F-410 step 1 UX-63: the sync store", () => {
     t.stop();
   });
 
-  it("F-411 UX-63: selectChange sets the Changes tab's path and raises focus only when asked; opening another project clears it", async () => {
+  it("F-411 UX-63: selectChange sets the Changes tab's path and sets the one-shot focusPending only when asked; opening another project clears it", async () => {
     const t = setup();
     t.set(status("p"));
     await settle();
-    expect(t.sync.getState().changes).toEqual({ path: null, focus: 0 });
+    expect(t.sync.getState().changes).toEqual({
+      path: null,
+      focusPending: false,
+    });
     t.sync.getState().selectChange("main.nf");
-    expect(t.sync.getState().changes).toEqual({ path: "main.nf", focus: 0 });
+    expect(t.sync.getState().changes).toEqual({
+      path: "main.nf",
+      focusPending: false,
+    });
     t.sync.getState().selectChange("a.md", { focus: true });
-    expect(t.sync.getState().changes).toEqual({ path: "a.md", focus: 1 });
+    expect(t.sync.getState().changes).toEqual({
+      path: "a.md",
+      focusPending: true,
+    });
+    t.sync.getState().consumeFocus();
+    expect(t.sync.getState().changes.focusPending).toBe(false);
+    t.sync.getState().selectChange("a.md", { focus: true });
     // a save or a new source in the same project keeps the selection
     t.set(status("p", "saved", "b".repeat(40)));
     await settle();
     expect(t.sync.getState().changes.path).toBe("a.md");
     t.set(status("q"));
     await settle();
-    expect(t.sync.getState().changes).toEqual({ path: null, focus: 0 });
+    expect(t.sync.getState().changes).toEqual({
+      path: null,
+      focusPending: false,
+    });
+    t.stop();
+  });
+
+  it("F-411 UX-63 WCAG-2.4.3: a hand-off in the next project sets focusPending again after the project change cleared it", async () => {
+    const t = setup();
+    t.set(status("p"));
+    await settle();
+    t.sync.getState().selectChange("a.md", { focus: true });
+    t.sync.getState().consumeFocus();
+    t.set(status("q"));
+    await settle();
+    t.sync.getState().selectChange("b.md", { focus: true });
+    expect(t.sync.getState().changes).toEqual({
+      path: "b.md",
+      focusPending: true,
+    });
+    t.stop();
+  });
+
+  it("F-411 UX-63: a failed read sets refreshFailed, and a later good read clears it", async () => {
+    const t = setup();
+    t.changes.mockRejectedValueOnce(new Error("offline"));
+    t.set(status("p"));
+    await settle();
+    expect(t.sync.getState().refreshFailed).toBe(true);
+    await t.sync.getState().refresh();
+    expect(t.sync.getState().refreshFailed).toBe(false);
+    expect(t.sync.getState().current).toMatchObject({ count: 2 });
     t.stop();
   });
 

@@ -264,7 +264,7 @@ export function PushDialogHost(): JSX.Element | null {
           }}
           onClose={closePush}
           onShowChange={(path) => {
-            // the dialog closes to show the change in the Changes tab, which takes focus; the draft stays (WCAG 2.4.3, ADR 0117 point 14)
+            // the dialog closes to show the change in the Changes tab, which takes focus; the draft stays (WCAG 2.4.3, ADR 0119 point 2)
             closePush({ returnFocus: false, handOff: true });
             void openChanges(path);
           }}

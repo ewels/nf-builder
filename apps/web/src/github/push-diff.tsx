@@ -3,12 +3,11 @@
 import { type JSX, lazy, Suspense, useEffect, useState } from "react";
 import { LoadBoundary } from "../code/load-boundary";
 import { editorLanguageOf } from "../files/file-kinds";
+import type { ChangeKind } from "./changes-tab";
 
 const TextDiff = lazy(() => import("../code/text-diff"));
 
-export type { ChangeKind as DiffChange } from "./changes-tab";
-
-import type { ChangeKind as DiffChange } from "./changes-tab";
+export type DiffChange = ChangeKind;
 
 /** `null` for a side means "binary". */
 export function PushDiff(props: {

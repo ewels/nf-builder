@@ -59,7 +59,7 @@ afterEach(() => {
     currentId: null,
     remote: null,
     push: { open: false, opener: null, returnFocus: true, handOff: false },
-    changes: { path: null, focus: 0 },
+    changes: { path: null, focusPending: false },
   });
   canvasStore.setState({ summary: null, tabs: [], activeTab: null });
 });
@@ -162,14 +162,14 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     act(() => named("Commit and push").click());
     await flush();
     expect(document.body.textContent).toContain("The push didn't start");
-    const before = githubSync().getState().changes.focus;
+    expect(githubSync().getState().changes.focusPending).toBe(false);
     act(() => named("main.nf").click());
     await flush();
     await flush();
     expect(githubSync().getState().push.open).toBe(false);
     expect(document.querySelector("dialog")).toBeNull();
     expect(githubSync().getState().changes.path).toBe("main.nf");
-    expect(githubSync().getState().changes.focus).toBe(before + 1);
+    expect(githubSync().getState().changes.focusPending).toBe(true);
     expect(canvasStore.getState().tabs.map((t) => t.id)).toEqual([
       CHANGES_TAB_ID,
     ]);

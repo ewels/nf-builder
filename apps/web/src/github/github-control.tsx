@@ -1,4 +1,4 @@
-// The header's GitHub control (F-402, F-410, UX-63, ADR 0117 point 14): a sync icon and "Connect GitHub", "Connected via Studio" or the
+// The header's GitHub control (F-402, F-410, UX-63, ADR 0119 point 2): a sync icon and "Connect GitHub", "Connected via Studio" or the
 // login (opening the account dialog) with no project, "Not synced" for one that isn't linked; for a linked project one status control
 // (Sync · signed out, up to date, N changes, branch moved, check changes) that opens Commit and push, which links on to the account dialog.
 import { type JSX, useRef } from "react";
@@ -48,7 +48,7 @@ export function GithubAccountButton(props: {
 
 /**
  * The one control for a GitHub-linked project: its state in words, opening Commit and push (F-410, UX-63). With changes to push it is
- * the header's primary button, in Export .zip's place (ADR 0117 point 13).
+ * the header's primary button, in Export .zip's place (ADR 0119 point 1).
  */
 export function GithubStatusButton(props: {
   readonly view: ControlView;

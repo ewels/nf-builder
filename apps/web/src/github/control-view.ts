@@ -20,7 +20,7 @@ export interface ControlView {
   readonly ariaLabel: string;
   /** `account` opens the GitHub account dialog; `push` opens Commit and push. */
   readonly action: "account" | "push";
-  readonly tone: "neutral" | "accent" | "warning";
+  readonly tone: "neutral" | "warning";
 }
 
 export interface ControlInput {
@@ -45,7 +45,7 @@ export function accountName(mode: GithubMode, login: string | null): string {
     : "GitHub account (signed out)";
 }
 
-/** What each control says it opens, at the end of its accessible name (WCAG 2.5.3, ADR 0117 point 14). */
+/** What each control says it opens, at the end of its accessible name (WCAG 2.5.3, ADR 0119 point 2). */
 export const OPENS_ACCOUNT = "Opens the GitHub account dialog.";
 export const OPENS_PUSH = "Opens Commit and push.";
 
@@ -113,6 +113,6 @@ export function controlView(input: ControlInput): ControlView {
   )
     return make("moved", "Sync · branch moved", "warning");
   if (changes.count > 0)
-    return make("changes", `Sync · ${plural(changes.count)}`, "accent");
+    return make("changes", `Sync · ${plural(changes.count)}`, "neutral");
   return make("up-to-date", "Sync · up to date", "neutral");
 }

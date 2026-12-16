@@ -32,10 +32,12 @@ export interface GithubSyncState {
     /** The dialog closed to show a change, so the host keeps the draft. */
     readonly handOff: boolean;
   };
-  /** The Changes tab's selected path, memory only; `focus` goes up when the selected row should take focus (F-411). */
+  /** True when the last read of the open project's changes failed and nothing is shown for it (F-411). */
+  readonly refreshFailed: boolean;
+  /** The Changes tab's selected path, memory only; `focusPending` is a one-shot: the selected row should take focus (F-411). */
   readonly changes: {
     readonly path: string | null;
-    readonly focus: number;
+    readonly focusPending: boolean;
   };
 }
 
@@ -50,11 +52,13 @@ export interface GithubSyncActions {
     readonly returnFocus?: boolean;
     readonly handOff?: boolean;
   }): void;
-  /** Selects a path in the Changes tab; `focus` raises the focus counter. */
+  /** Selects a path in the Changes tab; `focus` sets the one-shot `focusPending`. */
   selectChange(
     path: string | null,
     options?: { readonly focus?: boolean },
   ): void;
+  /** Clears `focusPending` once the row has taken focus. */
+  consumeFocus(): void;
 }
 
 export type GithubSyncStore = StoreApi<GithubSyncState & GithubSyncActions>;
@@ -77,18 +81,21 @@ export function createGithubSyncStore(
     currentId: null,
     counts: null,
     remote: null,
+    refreshFailed: false,
     async refresh() {
       const id = deps.projects().getState().status.current?.id ?? null;
       if (id === null) {
-        set({ current: null, currentId: null });
+        set({ current: null, currentId: null, refreshFailed: false });
         return;
       }
       try {
         const current = await deps.workspace().changes(id);
         if (deps.projects().getState().status.current?.id === id)
-          set({ current, currentId: id });
+          set({ current, currentId: id, refreshFailed: false });
       } catch {
-        // the control keeps what it showed
+        // the control keeps what it showed; the Changes tab offers Retry when it has nothing
+        if (deps.projects().getState().status.current?.id === id)
+          set({ refreshFailed: true });
       }
     },
     async loadCounts() {
@@ -99,7 +106,7 @@ export function createGithubSyncStore(
       }
     },
     push: { open: false, opener: null, returnFocus: true, handOff: false },
-    changes: { path: null, focus: 0 },
+    changes: { path: null, focusPending: false },
     noteRemote(projectId, sourceSha, head) {
       set({ remote: { projectId, sourceSha, head } });
     },
@@ -127,9 +134,12 @@ export function createGithubSyncStore(
       set((s) => ({
         changes: {
           path,
-          focus: options?.focus ? s.changes.focus + 1 : s.changes.focus,
+          focusPending: options?.focus === true ? true : s.changes.focusPending,
         },
       }));
+    },
+    consumeFocus() {
+      set((s) => ({ changes: { ...s.changes, focusPending: false } }));
     },
   }));
 }
@@ -161,7 +171,11 @@ export function watchProjects(
     const projectChanged = project !== lastProject;
     const id = c?.id ?? "";
     // the Changes tab's selection belongs to one project
-    if (id !== lastId) sync.setState({ changes: { path: null, focus: 0 } });
+    if (id !== lastId)
+      sync.setState({
+        changes: { path: null, focusPending: false },
+        refreshFailed: false,
+      });
     lastId = id;
     lastProject = project;
     lastSave = save;
