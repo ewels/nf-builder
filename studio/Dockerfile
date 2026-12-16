@@ -1,4 +1,4 @@
-# Seqera Studios image (F-412, ADRs 0114 and 0115). Build from the repository root after `BASE_PATH=/ pnpm build`:
+# Seqera Studios image (F-412, ADRs 0115 and 0116). Build from the repository root after `BASE_PATH=/ pnpm build`:
 #   docker build -f studio/Dockerfile -t nf-builder-studio .
 # Every base is a literal tag plus its index digest, so Renovate can bump them.
 FROM public.cr.seqera.io/platform/connect-client:0.16.0@sha256:d444c6b5d8d3b72c5cdc2827ca2af6aef840722b1363922b63f6997afd973f93 AS connect

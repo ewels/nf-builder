@@ -123,7 +123,7 @@ const messageOf = (body: unknown): string => {
   return typeof m === "string" ? m.slice(0, 300) : "";
 };
 
-/** ADR 0113 point 8, ADR 0117 point 5: what a non-2xx answer to a write means. GitHub's message only classifies; `message` comes from a fixed table (QA-33). */
+/** ADR 0114 point 8, ADR 0118 point 5: what a non-2xx answer to a write means. GitHub's message only classifies; `message` comes from a fixed table (QA-33). */
 export function errorFromWrite(
   res: Response,
   body: unknown,
@@ -169,7 +169,7 @@ export function errorFromWrite(
       detail,
     );
   if (status === 422) {
-    // ADR 0117 point 5: any 422 on the fast-forward (not a fast-forward, a protected branch, a failed rule) is `not-fast-forward`; the
+    // ADR 0118 point 5: any 422 on the fast-forward (not a fast-forward, a protected branch, a failed rule) is `not-fast-forward`; the
     // caller looks at the branch again to tell a moved head from a refusal, and either way offers a new branch
     if (call === "update-ref")
       return new GithubError(

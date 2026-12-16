@@ -1,6 +1,6 @@
 import type { GithubBases } from "./urls.ts";
 
-/** The file a Studio image serves at the site root (F-412, ADR 0114). Every other host serves `{}` (ADR 0115). */
+/** The file a Studio image serves at the site root (F-412, ADR 0115). Every other host serves `{}` (ADR 0116). */
 export const STUDIO_RUNTIME_FILE = "nf-builder-runtime.json";
 
 export interface StudioRuntime {

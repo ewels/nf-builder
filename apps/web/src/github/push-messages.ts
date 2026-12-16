@@ -1,4 +1,4 @@
-// What the user reads when a push fails (F-409, ADR 0113 point 8). British English, sentence case. Every text is fixed or built from
+// What the user reads when a push fails (F-409, ADR 0114 point 8). British English, sentence case. Every text is fixed or built from
 // the repository name and numbers; GitHub's own words appear only for a `rejected` push, already sanitised by the client (QA-33).
 import { GithubError } from "@nf-builder/sources/github";
 
@@ -37,7 +37,7 @@ function when(error: GithubError): string {
 }
 
 /**
- * What a refused fast-forward means, from a second look at the branch (ADR 0117 point 5): GitHub answers 422 for a moved head and for a
+ * What a refused fast-forward means, from a second look at the branch (ADR 0118 point 5): GitHub answers 422 for a moved head and for a
  * protected branch alike. `moved` is true when the head moved, false when it didn't, null when the second look failed.
  */
 export function refusedFastForward(

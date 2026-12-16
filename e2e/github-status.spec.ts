@@ -83,7 +83,7 @@ test.describe("F-410", () => {
     await importProject(page);
     await expect(accountButton(page)).toHaveCount(0);
     await expect(githubControl(page)).toHaveText("Sync · signed out");
-    // linked: Export .zip is no longer the primary button (ADR 0119 point 1)
+    // linked: Export .zip is no longer the primary button (ADR 0120 point 1)
     await expect(exportButton).toHaveClass(/\bbtn-ghost\b/);
     await expect(githubControl(page)).toHaveClass(/\bbtn-ghost\b/);
     await expect(githubControl(page)).toHaveAccessibleName(
@@ -147,7 +147,7 @@ test.describe("F-410", () => {
     await expect(rows.nth(2)).not.toContainText("change");
   });
 
-  test("F-410 step 3 IO-01 ADR-0113: a reload asks only while the linked project has unpushed changes", async ({
+  test("F-410 step 3 IO-01 ADR-0114: a reload asks only while the linked project has unpushed changes", async ({
     page,
   }) => {
     const repo = pushRepo();

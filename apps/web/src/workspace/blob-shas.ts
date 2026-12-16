@@ -1,4 +1,4 @@
-// Blob SHA caches for the change list (F-408, ADR 0117 point 6). Nothing here is persisted.
+// Blob SHA caches for the change list (F-408, ADR 0118 point 6). Nothing here is persisted.
 import { gitBlobSha, storedBytes } from "@nf-builder/sources";
 import type { StoredFile } from "./types";
 

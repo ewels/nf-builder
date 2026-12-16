@@ -1,4 +1,4 @@
-// The Studio's runtime file (F-412, IO-19, ADR 0114, ADR 0115): read once at start-up from `nf-builder-runtime.json`.
+// The Studio's runtime file (F-412, IO-19, ADR 0115, ADR 0116): read once at start-up from `nf-builder-runtime.json`.
 // Every build serves `{}` there; only the Studio image names a same-origin GitHub proxy.
 import {
   parseStudioRuntime,

@@ -1,4 +1,4 @@
-// The Changes tab's contents (F-411, UX-63, ADR 0119 point 2): the changed files grouped as Added, Modified and Deleted on the left, the
+// The Changes tab's contents (F-411, UX-63, ADR 0120 point 2): the changed files grouped as Added, Modified and Deleted on the left, the
 // selected file's diff on the right, and Commit and push…. Presentational: `ChangesPane` reads the stores (AR-31).
 import type { ChangeList } from "@nf-builder/sources";
 import { type JSX, type ReactNode, useEffect, useRef } from "react";

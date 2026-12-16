@@ -1,4 +1,4 @@
-// Remembered settings (ADR 0116, IO-15): the keys the `settings` store may hold and the shape of each value. Worker-safe:
+// Remembered settings (ADR 0117, IO-15): the keys the `settings` store may hold and the shape of each value. Worker-safe:
 // it must not import `@nf-builder/sources/github`.
 
 export interface RememberedGithubAccount {

@@ -1,4 +1,4 @@
-// The Changes tab (F-411, UX-63, ADR 0119 point 2): reads the sync, project and account stores and shows `ChangesView`. A lazy chunk,
+// The Changes tab (F-411, UX-63, ADR 0120 point 2): reads the sync, project and account stores and shows `ChangesView`. A lazy chunk,
 // so the main bundle gets neither it nor Monaco's diff (QA-01).
 import { type JSX, useMemo, useRef } from "react";
 import { useProjects } from "../project/project-store";

@@ -1,4 +1,4 @@
-// Commit and push (F-409, IO-17, ADR 0113 point 5, ADR 0117): pure orchestration over a GithubClient. Nothing local is touched here.
+// Commit and push (F-409, IO-17, ADR 0114 point 5, ADR 0118): pure orchestration over a GithubClient. Nothing local is touched here.
 import {
   type BaselineMode,
   type PushFile,
@@ -36,7 +36,7 @@ export interface PushCheck {
   readonly branch: string | null;
 }
 
-/** ADR 0113 point 5.1: reads the branch head and compares it with `source.sha`. A 40-hex ref is a commit, never a branch. */
+/** ADR 0114 point 5.1: reads the branch head and compares it with `source.sha`. A 40-hex ref is a commit, never a branch. */
 export async function checkTarget(
   client: GithubClient,
   repo: RepoRef,
@@ -117,7 +117,7 @@ export interface PushOptions {
 }
 
 /**
- * ADR 0117 point 4: more write requests than this are refused (GitHub allows 500 content-generating requests an hour).
+ * ADR 0118 point 4: more write requests than this are refused (GitHub allows 500 content-generating requests an hour).
  * It counts the files plus 3 (tree, commit, ref).
  */
 const MAX_WRITE_REQUESTS = 400;
@@ -178,7 +178,7 @@ const aborted = () =>
     authenticated: true,
   });
 
-/** ADR 0113 points 5.2 to 5.5, ADR 0117. Throws GithubError. */
+/** ADR 0114 points 5.2 to 5.5, ADR 0118. Throws GithubError. */
 export async function pushChanges(
   client: GithubClient,
   req: PushRequest,

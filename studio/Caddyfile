@@ -1,4 +1,4 @@
-# The Studio image's web server (F-412, ADRs 0114 and 0115). Serves the built app, answers the runtime file and proxies
+# The Studio image's web server (F-412, ADRs 0115 and 0116). Serves the built app, answers the runtime file and proxies
 # the two GitHub hosts of ADR 0002, adding the user's token on the way out. studio/start.sh sets the NF_BUILDER_*
 # variables. There is deliberately no `log` directive (QA-33): nothing here may write a header to a log.
 {

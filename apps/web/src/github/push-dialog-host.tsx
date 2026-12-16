@@ -99,7 +99,7 @@ export function PushDialogHost(): JSX.Element | null {
         targetKept.current = true;
         if (!nameEdited.current) setBranchName(prep.preview);
         setPhase({ kind: "ready", prep });
-        // a legacy project's baseline was just built: the header and the unsaved-changes guard now have its count (ADR 0117)
+        // a legacy project's baseline was just built: the header and the unsaved-changes guard now have its count (ADR 0118)
         void githubSync().getState().refresh();
       },
       (error) => {
@@ -264,7 +264,7 @@ export function PushDialogHost(): JSX.Element | null {
           }}
           onClose={closePush}
           onShowChange={(path) => {
-            // the dialog closes to show the change in the Changes tab, which takes focus; the draft stays (WCAG 2.4.3, ADR 0119 point 2)
+            // the dialog closes to show the change in the Changes tab, which takes focus; the draft stays (WCAG 2.4.3, ADR 0120 point 2)
             closePush({ returnFocus: false, handOff: true });
             void openChanges(path);
           }}

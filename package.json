@@ -30,6 +30,7 @@
     "corpus:fetch": "node tools/corpus/src/cli.ts",
     "gen:grammar": "node scripts/gen-grammar.ts",
     "gen:catalogue": "node tools/spec-extract/src/cli.ts",
+    "gen:design": "node scripts/gen-design.ts",
     "gen:palette": "node scripts/gen-palette.ts",
     "docs:workflow": "node scripts/docs-workflow.ts",
     "gen:templates": "node scripts/gen-templates.ts",

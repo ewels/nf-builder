@@ -364,7 +364,7 @@ describe("GitHub client", () => {
       expect(noSha.kind).toBe("unexpected");
     });
 
-    it('F-402 ADR-0114: bases replace both origins (relative /github/api and /github/raw); a proxied client sends no Authorization, defaults to blobs, passes credentials "same-origin" when asked, and marks errors authenticated', async () => {
+    it('F-402 ADR-0115: bases replace both origins (relative /github/api and /github/raw); a proxied client sends no Authorization, defaults to blobs, passes credentials "same-origin" when asked, and marks errors authenticated', async () => {
       const bases = { api: "/github/api", raw: "/github/raw" };
       const f = fake((url) =>
         url.includes("/git/blobs/")

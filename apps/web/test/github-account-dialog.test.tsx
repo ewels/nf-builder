@@ -130,14 +130,14 @@ describe("F-402 GitHub account dialog", () => {
     expect(host.textContent).toContain("Remembered on this device.");
   });
 
-  it("F-402 ADR-0114 UX-63: in studio mode it says Using this Studio's GitHub token, with no field and no Sign out", async () => {
+  it("F-402 ADR-0115 UX-63: in studio mode it says Using this Studio's GitHub token, with no field and no Sign out", async () => {
     await show({ mode: "studio" });
     expect(host.textContent).toContain("Using this Studio's GitHub token.");
     expect(host.querySelector("input")).toBeNull();
     expect(button("Sign out")).toBeUndefined();
   });
 
-  it("F-412 ADR-0115: with studioHint the signed-out dialog keeps its token field and adds the GITHUB_TOKEN secret hint", async () => {
+  it("F-412 ADR-0116: with studioHint the signed-out dialog keeps its token field and adds the GITHUB_TOKEN secret hint", async () => {
     await show({ studioHint: true });
     expect(host.querySelector('input[type="password"]')).not.toBeNull();
     expect(host.textContent).toContain(

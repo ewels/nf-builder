@@ -1,4 +1,4 @@
-// The Commit and push dialog (F-409, IO-17, UX-63, ADR 0113 point 6): the changes, where they will go, the commit message, progress and
+// The Commit and push dialog (F-409, IO-17, UX-63, ADR 0114 point 6): the changes, where they will go, the commit message, progress and
 // the result. Presentational: `PushDialogHost` (push-dialog-host.tsx) reads the stores and drives the push (AR-31).
 import type { PushStep } from "@nf-builder/sources/github";
 import { type JSX, type RefObject, useEffect, useId, useRef } from "react";
@@ -36,7 +36,7 @@ export interface PushDialogProps {
   /** Opens the GitHub account dialog (F-410: the header control no longer does, for a linked project). */
   onAccount?(opener: HTMLElement): void;
   onClose(): void;
-  /** F-411: a changed path was chosen; the host closes the dialog and shows it in the Changes tab (ADR 0119 point 2). */
+  /** F-411: a changed path was chosen; the host closes the dialog and shows it in the Changes tab (ADR 0120 point 2). */
   onShowChange?(path: string): void;
 }
 

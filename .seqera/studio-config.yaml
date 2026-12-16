@@ -1,4 +1,4 @@
-# Seqera Studios: Add Studio > Import from a Git repository (ADR 0114). The image is built and published by the Studio image workflow.
+# Seqera Studios: Add Studio > Import from a Git repository (ADR 0115). The image is built and published by the Studio image workflow.
 schemaVersion: "0.0.1"
 kind: "studio-config"
 session:

@@ -3,7 +3,7 @@ import type { RepoRef } from "./repo.ts";
 export const API_ORIGIN = "https://api.github.com";
 export const RAW_ORIGIN = "https://raw.githubusercontent.com";
 
-/** Where API and raw requests go: no trailing slash; may be relative (Studio, ADR 0114). */
+/** Where API and raw requests go: no trailing slash; may be relative (Studio, ADR 0115). */
 export interface GithubBases {
   readonly api: string;
   readonly raw: string;
@@ -35,7 +35,7 @@ export const rawUrl = (
     .map(encodeURIComponent)
     .join("/")}`;
 
-/** One file by blob SHA, through the API (ADR 0009, ADR 0116). */
+/** One file by blob SHA, through the API (ADR 0009, ADR 0117). */
 export const blobUrl = (r: RepoRef, sha: string, b: GithubBases): string =>
   `${base(r, b)}/git/blobs/${sha}`;
 

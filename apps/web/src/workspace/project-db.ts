@@ -1,6 +1,6 @@
 // IndexedDB storage for projects (F-202, ADR 0002 as amended: no IndexedDB library). Two stores: `projects` (keyPath
 // `id`) and `files` (keyPath `[projectId, path]`). A file record holds `text` or, from schema v2, `bytes` (F-407,
-// ADR 0089). From schema v3 there are also `settings` (keyPath `key`, ADR 0116) and `baselines` (keyPath
+// ADR 0089). From schema v3 there are also `settings` (keyPath `key`, ADR 0117) and `baselines` (keyPath
 // `[projectId, path]`, a GitHub project's blob SHAs and modes, F-408). Every write is one transaction.
 import type { BaselineEntry } from "@nf-builder/sources";
 import type {
@@ -50,7 +50,7 @@ export interface ProjectDb {
   ): Promise<void>;
   /** One project's baseline entries; empty when it has none. */
   readBaseline(id: string): Promise<BaselineEntry[]>;
-  /** Legacy GitHub projects (ADR 0113 point 4): stores `entries` only while none are stored and `source.sha` is `sha`; false otherwise. */
+  /** Legacy GitHub projects (ADR 0114 point 4): stores `entries` only while none are stored and `source.sha` is `sha`; false otherwise. */
   adoptBaseline(
     id: string,
     sha: string,
@@ -70,7 +70,7 @@ export interface ProjectDb {
   deleteProject(id: string): Promise<void>;
   /** Writes every change and each touched project's `updatedAt` in one transaction; all or nothing. */
   saveFiles(changes: readonly FileChange[], now: number): Promise<void>;
-  /** One remembered setting's stored value, or undefined (ADR 0116). */
+  /** One remembered setting's stored value, or undefined (ADR 0117). */
   getSetting(key: string): Promise<unknown>;
   putSetting(key: string, value: unknown): Promise<void>;
   deleteSetting(key: string): Promise<void>;
@@ -100,7 +100,7 @@ export const MIGRATIONS: Record<
       at.continue();
     };
   },
-  // v2 records are valid v3 records: the step copies nothing (ADR 0116).
+  // v2 records are valid v3 records: the step copies nothing (ADR 0117).
   3: (db) => {
     db.createObjectStore("settings", { keyPath: "key" });
     db.createObjectStore("baselines", { keyPath: ["projectId", "path"] });

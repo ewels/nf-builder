@@ -1,4 +1,4 @@
-// The GitHub baseline (F-408, IO-16, ADR 0113, ADR 0117): blob SHAs of what was imported, and the change list against them.
+// The GitHub baseline (F-408, IO-16, ADR 0114, ADR 0118): blob SHAs of what was imported, and the change list against them.
 // Worker-safe: no import of `github/`.
 import { entryPath } from "../import/paths.ts";
 import { sha1Hex } from "./sha1.ts";
@@ -22,7 +22,7 @@ export interface ManagedChange {
   readonly path: string;
   readonly change: "added" | "modified" | "deleted";
 }
-/** Paths sorted by code unit. `managed` holds `.nf-builder/` paths (the layout sidecar): pushed, but not counted (ADR 0117 point 1). */
+/** Paths sorted by code unit. `managed` holds `.nf-builder/` paths (the layout sidecar): pushed, but not counted (ADR 0118 point 1). */
 export interface ChangeList {
   readonly added: readonly string[];
   readonly modified: readonly string[];
@@ -116,7 +116,7 @@ export function baselineFromTree(
 const modeOf = (mode: unknown): BaselineMode | null =>
   mode === "100644" || mode === "100755" ? mode : null;
 
-/** The mode of a file new to the baseline: executable under `bin/` and `resources/usr/bin/` (ADR 0057, ADR 0117 point 2). */
+/** The mode of a file new to the baseline: executable under `bin/` and `resources/usr/bin/` (ADR 0057, ADR 0118 point 2). */
 export function newFileMode(path: string): BaselineMode {
   return path.startsWith("bin/") || /(^|\/)resources\/usr\/bin\//.test(path)
     ? "100755"

@@ -14,7 +14,7 @@ export interface PlanCandidate {
   readonly path: string;
   readonly size: number | null;
   readonly kind: "file" | "symlink" | "submodule";
-  /** Git blob SHA, set for tree entries; unset for zip candidates (ADR 0116). */
+  /** Git blob SHA, set for tree entries; unset for zip candidates (ADR 0117). */
   readonly sha?: string;
 }
 

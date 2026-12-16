@@ -228,7 +228,7 @@ describe("F-408 workspace changes", () => {
     expect(s.hashes()).toBe(first + FILES.length);
   });
 
-  it("F-408 ADR-0113: a GitHub project without a baseline gives no-baseline; adoptBaseline restricts entries to local paths, then changes lists local files missing from the tree as added and never lists deletions", async () => {
+  it("F-408 ADR-0114: a GitHub project without a baseline gives no-baseline; adoptBaseline restricts entries to local paths, then changes lists local files missing from the tree as added and never lists deletions", async () => {
     const s = setup();
     await s.watching;
     const meta = await s.workspace.createProject({

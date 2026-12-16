@@ -43,7 +43,7 @@ test("F-311 step 1 LA-50 UX-46: describe GREET and its input in Configure and it
   await dialog
     .locator('[data-field="inputs.0.description"]')
     .fill("Who to greet");
-  // outputs are one line in Configure (ADR 0118): their description is edited in the Docs tab
+  // outputs are one line in Configure (ADR 0119): their description is edited in the Docs tab
   await expect(
     dialog.locator('[data-field="outputs.0.description"]'),
   ).toHaveCount(0);

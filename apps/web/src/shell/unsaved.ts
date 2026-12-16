@@ -4,7 +4,7 @@ import type { SaveState } from "../workspace/types";
 /**
  * True while something isn't in IndexedDB yet: a save pending or in flight (the 500 ms autosave debounce), a failed
  * save, or a Code view draft that was refused or is still waiting to be sent (ADR 0048; kept only in the editor). Changes the
- * open GitHub-linked project hasn't pushed count too (F-410, ADR 0113 point 7); the layout sidecar doesn't (ADR 0117 point 1).
+ * open GitHub-linked project hasn't pushed count too (F-410, ADR 0114 point 7); the layout sidecar doesn't (ADR 0118 point 1).
  */
 export function hasUnsavedWork(input: {
   readonly hasProject: boolean;

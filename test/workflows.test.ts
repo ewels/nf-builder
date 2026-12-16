@@ -811,7 +811,7 @@ describe("Studio image workflow (F-412)", () => {
     jobs: Record<string, Job>;
   };
 
-  it("F-412 ADR-0114: studio-image.yml runs on pull requests and main pushes with the studio, apps, packages, scripts and lockfile paths, and on dispatch", () => {
+  it("F-412 ADR-0115: studio-image.yml runs on pull requests and main pushes with the studio, apps, packages, scripts and lockfile paths, and on dispatch", () => {
     expect(Object.keys(workflow.on).sort()).toEqual([
       "pull_request",
       "push",
@@ -834,7 +834,7 @@ describe("Studio image workflow (F-412)", () => {
     }
   });
 
-  it("F-412 ADR-0114: top-level permissions are contents: read; only publish has packages: write and runs only on push to main; no job has contents: write", () => {
+  it("F-412 ADR-0115: top-level permissions are contents: read; only publish has packages: write and runs only on push to main; no job has contents: write", () => {
     expect(workflow.permissions).toEqual({ contents: "read" });
     expect(Object.keys(workflow.jobs).sort()).toEqual(["image", "publish"]);
     expect(text).not.toMatch(/contents: write/);
@@ -869,7 +869,7 @@ describe("Studio image workflow (F-412)", () => {
     expect(job).toContain("runs-on: ubuntu-24.04");
   });
 
-  it("F-412 ADR-0114: publish pushes ghcr.io/ewels/nf-builder-studio tagged with $GITHUB_SHA and latest, logging in with --password-stdin", () => {
+  it("F-412 ADR-0115: publish pushes ghcr.io/ewels/nf-builder-studio tagged with $GITHUB_SHA and latest, logging in with --password-stdin", () => {
     expect(text).toContain("IMAGE: ghcr.io/ewels/nf-builder-studio");
     const run = (workflow.jobs.publish?.steps ?? [])
       .map((step) => step.run ?? "")

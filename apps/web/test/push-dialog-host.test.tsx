@@ -97,7 +97,7 @@ const openDialog = async (view: React.ReactElement, use: object = client) => {
 };
 
 describe("F-409 F-410 F-411 push dialog host", () => {
-  it("F-410 UX-63 ADR-0117: after the push dialog adopts a legacy project's baseline the header shows its change count", async () => {
+  it("F-410 UX-63 ADR-0118: after the push dialog adopts a legacy project's baseline the header shows its change count", async () => {
     let adopted = false;
     const ok = {
       kind: "ok",
@@ -323,7 +323,7 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     );
   });
 
-  it("F-409 IO-17 UX-63 ADR-0117: a refused fast-forward on a branch that did not move says GitHub refused a direct commit (it may be protected), selects New branch and keeps the direct option enabled", async () => {
+  it("F-409 IO-17 UX-63 ADR-0118: a refused fast-forward on a branch that did not move says GitHub refused a direct commit (it may be protected), selects New branch and keeps the direct option enabled", async () => {
     const created: string[] = [];
     const github = pushable(() => SHA, created, false, true);
     await openDialog(<PushDialogHost />, github);
@@ -341,7 +341,7 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     expect(created).toEqual([]);
   });
 
-  it("F-409 IO-17 UX-63 ADR-0117: when the second look at the branch fails, the refused fast-forward says only that the branch wasn't updated", async () => {
+  it("F-409 IO-17 UX-63 ADR-0118: when the second look at the branch fails, the refused fast-forward says only that the branch wasn't updated", async () => {
     let fail = false;
     hooks.onUpdate = () => {
       fail = true;

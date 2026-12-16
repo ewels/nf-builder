@@ -1626,7 +1626,7 @@ describe("F-407 blocked upgrade", () => {
     ).toMatchObject({ ok: false, code: "stale" });
   });
 
-  describe("F-402 settings (ADR 0116)", () => {
+  describe("F-402 settings (ADR 0117)", () => {
     const TOKEN = "github_pat_F402_unit_fake_token";
     const account = { token: TOKEN, login: "octocat" };
 

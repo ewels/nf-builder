@@ -1,4 +1,4 @@
-// The GitHub account (F-402, IO-15, UX-63, ADR 0116): none, a token the user pasted, or a Studio's own token (ADR 0114). The
+// The GitHub account (F-402, IO-15, UX-63, ADR 0117): none, a token the user pasted, or a Studio's own token (ADR 0115). The
 // token lives in a closure inside the store factory and never in state, so snapshots and devtools can't hold it (QA-33).
 // Main thread only: the worker stores the remembered `{token, login}` but never sees the client.
 import {
@@ -28,7 +28,7 @@ export interface GithubAccountState {
   readonly mode: GithubMode;
   readonly login: string | null;
   readonly remembered: boolean;
-  /** A Studio without a GITHUB_TOKEN secret: behaves as Pages, and the dialog says how to add one (ADR 0115 point 5). */
+  /** A Studio without a GITHUB_TOKEN secret: behaves as Pages, and the dialog says how to add one (ADR 0116 point 5). */
   readonly studioHint: boolean;
   readonly dialogOpen: boolean;
   readonly opener: HTMLElement | null;
@@ -86,7 +86,7 @@ export function createGithubAccountStore(
       } catch {
         found = null;
       }
-      // Studio mode needs the Studio's token; without one the app behaves as on Pages (ADR 0115 point 5)
+      // Studio mode needs the Studio's token; without one the app behaves as on Pages (ADR 0116 point 5)
       studio = found?.tokenAvailable === true ? found : null;
       if (studio !== null) {
         set({ started: true, mode: "studio" });

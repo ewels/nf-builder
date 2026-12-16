@@ -49,7 +49,7 @@ describe("F-708 header brand and read-only badge", () => {
     expect(badge?.closest("button, a, [tabindex]")).toBeNull();
   });
 
-  it("F-410 UX-63 ADR-0117: for a project linked to GitHub, Export .zip is a ghost button, not the primary", () => {
+  it("F-410 UX-63 ADR-0118: for a project linked to GitHub, Export .zip is a ghost button, not the primary", () => {
     const host = document.createElement("div");
     host.innerHTML = renderToStaticMarkup(<AppHeader {...props} linked />);
     const exportButton = [

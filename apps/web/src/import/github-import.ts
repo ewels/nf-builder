@@ -62,7 +62,7 @@ export function download(
   return client.download(r.input.repo, r.listing.sha, plan.files, o);
 }
 
-/** The client for the current GitHub account: anonymous, a token, or a Studio proxy (ADR 0116). */
+/** The client for the current GitHub account: anonymous, a token, or a Studio proxy (ADR 0117). */
 export function githubClient(): GithubClient {
   return githubAccount().getState().client();
 }

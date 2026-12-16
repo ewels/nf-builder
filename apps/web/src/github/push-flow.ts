@@ -200,7 +200,7 @@ export type PushOutcome =
       readonly result: PushResult;
       readonly meta: ProjectMeta;
     }
-  /** GitHub took the push but nf-builder couldn't record it (ADR 0117 point 8). */
+  /** GitHub took the push but nf-builder couldn't record it (ADR 0118 point 8). */
   | {
       readonly kind: "pushed-unrecorded";
       readonly result: PushResult;

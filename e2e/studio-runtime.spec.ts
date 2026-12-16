@@ -1,4 +1,4 @@
-// F-412 (IO-19, IO-15, ADR 0114, ADR 0115): the app reads /nf-builder-runtime.json at start-up. A Studio's file names a
+// F-412 (IO-19, IO-15, ADR 0115, ADR 0116): the app reads /nf-builder-runtime.json at start-up. A Studio's file names a
 // same-origin GitHub proxy; the tests serve that file and the proxy with Playwright routes (the image is checked by CI).
 import { expect, type Page, test } from "@playwright/test";
 import { watchForCspViolations } from "./csp.ts";

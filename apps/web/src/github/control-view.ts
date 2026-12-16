@@ -1,4 +1,4 @@
-// What the header's GitHub control says and does (F-410, UX-63, ADR 0117 point 6): pure, so the states are tested without React (AR-31).
+// What the header's GitHub control says and does (F-410, UX-63, ADR 0118 point 6): pure, so the states are tested without React (AR-31).
 
 import type { GithubSource, ProjectChanges } from "../workspace/types";
 import type { GithubMode } from "./account-store";
@@ -45,7 +45,7 @@ export function accountName(mode: GithubMode, login: string | null): string {
     : "GitHub account (signed out)";
 }
 
-/** What each control says it opens, at the end of its accessible name (WCAG 2.5.3, ADR 0119 point 2). */
+/** What each control says it opens, at the end of its accessible name (WCAG 2.5.3, ADR 0120 point 2). */
 export const OPENS_ACCOUNT = "Opens the GitHub account dialog.";
 export const OPENS_PUSH = "Opens Commit and push.";
 

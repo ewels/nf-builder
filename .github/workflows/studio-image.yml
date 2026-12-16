@@ -1,4 +1,4 @@
-# Seqera Studios image (F-412, ADRs 0114 and 0115). Builds the site for the root base path, checks it, builds the
+# Seqera Studios image (F-412, ADRs 0115 and 0116). Builds the site for the root base path, checks it, builds the
 # image from it, smoke-tests the container against stub GitHub upstreams and, on main, pushes it to GHCR.
 # Plain docker commands: no third-party actions beyond the pinned ones the other workflows use.
 name: Studio image

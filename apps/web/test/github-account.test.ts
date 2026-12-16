@@ -139,7 +139,7 @@ describe("F-402 GitHub account store", () => {
     expect(store.getState()).toMatchObject({ mode: "none", login: null });
   });
 
-  it("F-402 QA-33 ADR-0113: a 401, a network failure and malformed text reject with messages that exclude the token, and nothing is written", async () => {
+  it("F-402 QA-33 ADR-0114: a 401, a network failure and malformed text reject with messages that exclude the token, and nothing is written", async () => {
     const bad = setup({
       user: () =>
         Response.json({ message: "Bad credentials" }, { status: 401 }),
@@ -190,7 +190,7 @@ describe("F-402 GitHub account store", () => {
     expect(store.getState().client().authenticated).toBe(true);
   });
 
-  it("F-402 ADR-0114: a studio runtime gives mode studio and a client on its bases with no Authorization header, blobs contents and credentials same-origin", async () => {
+  it("F-402 ADR-0115: a studio runtime gives mode studio and a client on its bases with no Authorization header, blobs contents and credentials same-origin", async () => {
     const { store, calls, workspace } = setup({
       runtime: async () => ({
         bases: { api: "/github/api", raw: "/github/raw" },
@@ -224,7 +224,7 @@ describe("F-402 GitHub account store", () => {
     );
   });
 
-  it("F-412 ADR-0115: a Studio without a token behaves as Pages: mode none, direct GitHub requests, a pasted token works, and the dialog gets the hint", async () => {
+  it("F-412 ADR-0116: a Studio without a token behaves as Pages: mode none, direct GitHub requests, a pasted token works, and the dialog gets the hint", async () => {
     const { store, calls } = setup({
       runtime: async () => ({
         bases: { api: "/github/api", raw: "/github/raw" },
@@ -243,7 +243,7 @@ describe("F-402 GitHub account store", () => {
     expect(store.getState().client().authenticated).toBe(true);
   });
 
-  it("F-412 ADR-0115: outside a Studio there is no hint", async () => {
+  it("F-412 ADR-0116: outside a Studio there is no hint", async () => {
     const { store } = setup({ runtime: async () => null });
     await store.getState().start();
     expect(store.getState().studioHint).toBe(false);

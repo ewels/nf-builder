@@ -2,7 +2,7 @@
 // - Every page starts <head> with the CSP <meta http-equiv>, then the no-referrer <meta>.
 // - Every asset URL in index.html sits under the base path, is not relative and exists.
 // - version.json carries a string commit and context.
-// - nf-builder-runtime.json parses and names no proxy: only a Studio image says otherwise (F-412, ADR 0115).
+// - nf-builder-runtime.json parses and names no proxy: only a Studio image says otherwise (F-412, ADR 0116).
 // The deployed check polls version.json until it shows the commit, then checks the served page and entry script.
 // Imports only node: built-ins and sibling scripts.
 import { existsSync, readFileSync } from "node:fs";

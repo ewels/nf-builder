@@ -1,6 +1,6 @@
 # nf-builder in Seqera Studios
 
-This folder builds a container image that serves nf-builder inside a Seqera Studio and lets the app push to GitHub with the Studio user's own token (ADRs 0114 and 0115). The image is `ghcr.io/ewels/nf-builder-studio`.
+This folder builds a container image that serves nf-builder inside a Seqera Studio and lets the app push to GitHub with the Studio user's own token (ADRs 0115 and 0116). The image is `ghcr.io/ewels/nf-builder-studio`.
 
 ## What is in the image
 

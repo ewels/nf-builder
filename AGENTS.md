@@ -16,7 +16,7 @@ Browser-only visual builder for Nextflow pipelines (TypeScript, React). What it 
    - set `passes: true` only if every step in the feature passed;
    - append to `progress.md`;
    - open a PR using the template;
-   - when CI is green and the reviewer has nothing blocking, squash-merge it, delete the branch, update local `main`, and start again at step 1. "CI green" means every job of the `CI` and `Scope guard` workflows passed on the PR head (ADRs 0015, 0040). The `Registry snapshot` workflow depends on a third party and is not a merge gate (ADR 0035). On a PR where the `Studio image` workflow runs (it is path-filtered), its jobs must pass too (ADR 0115).
+   - when CI is green and the reviewer has nothing blocking, squash-merge it, delete the branch, update local `main`, and start again at step 1. "CI green" means every job of the `CI` and `Scope guard` workflows passed on the PR head (ADRs 0015, 0040). The `Registry snapshot` workflow depends on a third party and is not a merge gate (ADR 0035). On a PR where the `Studio image` workflow runs (it is path-filtered), its jobs must pass too (ADR 0116).
 
 ## Commands
 
@@ -33,7 +33,7 @@ This table lists every root `package.json` script that `pnpm check` doesn't alre
 | `pnpm format` | Before `pnpm check`: apply Biome's formatting and safe fixes |
 | `pnpm check` | Before every commit: typecheck, Biome, unit tests, dependency-cruiser, ADR lint, `features.json` validation |
 | `pnpm check:budget` and `pnpm check:hosts` | After `pnpm build`, with the same `BASE_PATH`: QA-01 bundle budget and IO-41 host allow-list (ADR 0015) |
-| `pnpm studio:smoke --image <tag>` | After `BASE_PATH=/ pnpm build` and `docker build -f studio/Dockerfile -t <tag> .`: the Studio container smoke test against stub GitHub upstreams, with `--port <n>` for the host port (needs Docker; CI workflow `Studio image`, ADRs 0114 and 0115) |
+| `pnpm studio:smoke --image <tag>` | After `BASE_PATH=/ pnpm build` and `docker build -f studio/Dockerfile -t <tag> .`: the Studio container smoke test against stub GitHub upstreams, with `--port <n>` for the host port (needs Docker; CI workflow `Studio image`, ADRs 0115 and 0116) |
 | `pnpm check:site [<dir>]` | After `pnpm build` with `BASE_PATH=/nf-builder/` (as the CI `site` job does): every page starts `<head>` with the QA-30 policy meta, asset URLs sit under the base, `version.json` is valid; `--url <site> --commit <sha>` polls a deployed site (ADR 0040) |
 | `pnpm test:e2e -- --grep F-123` | The feature's end-to-end test |
 | `pnpm bench` | After `pnpm corpus:fetch`: sarek open time (QA-03) and edit p95 (QA-04) in the engine worker on Chromium; report in `.cache/reports/bench.{json,md}`; CI job `bench`, reported not gated |
@@ -46,6 +46,7 @@ This table lists every root `package.json` script that `pnpm check` doesn't alre
 | `pnpm gen:palette 26.10` | After editing `packages/lang-2610/palette.yaml`: regenerate `palette.json`; `--check` compares (a unit test runs it in `pnpm check`) |
 | `pnpm gen:schema-validator` | After bumping `ajv`: regenerate `packages/engine/src/generated/json-schema-2020-12.{js,d.ts}`, the precompiled 2020-12 meta-schema validator the schema builder uses (no `eval`, QA-30); `--check` compares (a unit test runs it in `pnpm check`) |
 | `pnpm docs:workflow --template <id>` | After editing `packages/lang-*/docs-publishing/`: writes the template with docs publishing into a git repo (default `.cache/docs-workflow/<id>`, `--dir`, `--version 26.10`) and runs the `run:` steps of its `docs.yml` verbatim up to the Pages artifact (needs Java 17+, uv and network for the language server jar and `uvx nf-docs`); with `$GITHUB_OUTPUT` set it writes `site=<dir>`; CI job `docs-workflow` |
+| `pnpm gen:design` | After editing `apps/web/src/tokens.css` or `docs/design/screens/`: regenerate the front matter of `DESIGN.md`, the style guide `docs/design/style-guide.html` (layout and words in `scripts/design-book.ts`) and `docs/design/token-reference.html`; `--pdf` also prints `docs/design/style-guide.pdf` with Chromium and fails if a page's content overflows; `--check` compares (a unit test runs it in `pnpm check`) |
 | `pnpm gen:templates 26.10` | After editing `packages/lang-*/templates/`: regenerate `packages/lang-2610/templates.json`; `--check` compares (a unit test runs it in `pnpm check`) |
 | `pnpm corpus:lint` | After `pnpm corpus:fetch`: `nextflow lint -o json` on each pinned pipeline and the malformed fixtures into `.cache/corpus-lint/` (needs Java; cached per pin and Nextflow version). The launcher is `--nextflow <path>`, else `NXF_LAUNCHER`, else the pinned dist at `.cache/nextflow/<version>/nextflow-<version>-dist` (version from `packages/lang-2610/upstream.json`). The comment dump `pnpm test:corpus` needs (`<id>.comments.json`) is written only with the pinned dist |
 | `pnpm test:corpus` | After `corpus:lint`, and when touching the parser, model, projection or printer: parse every corpus file, compare with lint, compare comment attachment with nf-lang, write `.cache/reports/parse-corpus.{json,md}`, `ast-corpus.{json,md}` and `round-trip.md` (lossless round trip, F-104), `model-corpus.md` (include resolution, F-105), `projection-corpus.md` (projection, F-106), `code-nodes-corpus.md` (code nodes, F-108), `legacy-projection.md` (legacy projection share, F-107), `undefined-names-corpus.md` (nf-lang's "is not defined" errors against ours, F-324), and check the config AST snapshots and ranges; `pnpm test:corpus config-ast -u` rewrites the snapshots after an intended AST change or a pin bump (about 4 minutes); `--shard=<i>/<n>` runs a share of the test files (CI runs four shards) |
@@ -88,6 +89,7 @@ Never edit these. Regenerate them.
 - `packages/lang-*/catalogue/*.json`: `pnpm gen:catalogue <version>` (CI job `catalogue` checks it)
 - `packages/engine/src/generated/**`: `pnpm gen:schema-validator`
 - `packages/lang-*/palette.json`: `pnpm gen:palette <version>` from the hand-edited `palette.yaml`
+- the YAML front matter of `DESIGN.md`, `docs/design/style-guide.{html,pdf}` and `docs/design/token-reference.html`: `pnpm gen:design --pdf` from `apps/web/src/tokens.css` (the body of `DESIGN.md` is hand-written)
 - `packages/lang-*/templates.json`: `pnpm gen:templates <version>` from the hand-edited `packages/lang-*/templates/` trees
 - `packages/lang-*/test/printer/formatted*/**`: `pnpm oracle --write-format`
 - `packages/engine/test/metro/**/*.svg`: `pnpm oracle --nf-metro <path> --write-metro`
@@ -114,6 +116,7 @@ If your change adds a dependency, moves a package boundary, changes a stored or 
 ## Conventions that tools don't enforce
 
 - UI copy and docs in British English, sentence case, no emoji.
+- Front-end work follows `DESIGN.md` (tokens, components, do's and don'ts); read it before changing `apps/web/`. `apps/web/test/design-lint.test.ts` enforces the parts a test can check.
 - React Flow node components are presentational. Logic belongs in `packages/engine` (AR-31).
 - Conventional Commits, with the package name as scope: `feat(engine): …`.
 

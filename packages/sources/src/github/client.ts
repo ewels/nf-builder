@@ -58,7 +58,7 @@ export interface GithubUser {
   readonly login: string;
 }
 
-/** One entry of a tree write; `sha: null` deletes the path (ADR 0117 point 3). */
+/** One entry of a tree write; `sha: null` deletes the path (ADR 0118 point 3). */
 export interface TreeWrite {
   readonly path: string;
   readonly mode: BaselineMode;
@@ -80,7 +80,7 @@ export interface GithubClient {
     files: readonly PlannedFile[],
     o?: DownloadOptions,
   ): Promise<DownloadedFile[]>;
-  /** GET {api}/user: checks a token (ADR 0113 point 2). */
+  /** GET {api}/user: checks a token (ADR 0114 point 2). */
   user(signal?: AbortSignal): Promise<GithubUser>;
   readonly authenticated: boolean;
   /** GET /repos/o/n. */
@@ -146,11 +146,11 @@ export interface GithubClientOptions {
   readonly fetch: FetchLike;
   /** Sent as `Authorization: Bearer <token>` on API requests only (IO-15). Never logged or copied into an error (QA-33). */
   readonly token?: string;
-  /** Default GITHUB_BASES; the Studio proxy passes same-origin bases (ADR 0114). */
+  /** Default GITHUB_BASES; the Studio proxy passes same-origin bases (ADR 0115). */
   readonly bases?: GithubBases;
   /** Requests are authenticated by someone else (the Studio proxy): errors are marked authenticated, no header is sent. */
   readonly proxied?: boolean;
-  /** Fetch credentials mode. Default "omit"; the Studio proxy uses "same-origin" (ADR 0115). */
+  /** Fetch credentials mode. Default "omit"; the Studio proxy uses "same-origin" (ADR 0116). */
   readonly credentials?: RequestCredentials;
   readonly concurrency?: number;
   readonly retryDelayMs?: number;

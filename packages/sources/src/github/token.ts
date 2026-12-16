@@ -1,4 +1,4 @@
-/** Where to create a fine-grained token. A link only: never fetched (ADR 0116). */
+/** Where to create a fine-grained token. A link only: never fetched (ADR 0117). */
 export const TOKEN_PAGE_URL =
   "https://github.com/settings/personal-access-tokens/new";
 

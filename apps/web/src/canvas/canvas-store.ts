@@ -646,7 +646,7 @@ export function moduleSpecTabFor(path: string): WorkflowTab {
 
 export const CHANGES_TAB_ID = "changes:";
 
-/** The Changes tab (F-411, UX-63, ADR 0119 point 2): one per project, with no file behind it. */
+/** The Changes tab (F-411, UX-63, ADR 0120 point 2): one per project, with no file behind it. */
 export function changesTabFor(): WorkflowTab {
   return {
     id: CHANGES_TAB_ID,

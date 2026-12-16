@@ -1,4 +1,4 @@
-// pnpm studio:smoke --image <tag> (F-412, ADRs 0114 and 0115): runs the Studio image against stub GitHub upstreams and
+// pnpm studio:smoke --image <tag> (F-412, ADRs 0115 and 0116): runs the Studio image against stub GitHub upstreams and
 // checks the site, the runtime file, the proxied headers, a clean SIGTERM stop and that the token leaks nowhere (QA-33).
 // connect-client cannot start outside Seqera, so the entrypoint is overridden with the start script.
 import { spawnSync } from "node:child_process";

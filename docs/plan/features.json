@@ -941,7 +941,7 @@
         "Docs oracle: nf-docs JSON for the result contains every description"
       ],
       "passes": true,
-      "notes": "From F-203: templates produce no LA-54 suggestion; the `lang-2610` template test checks doc comments until the engine does.From F-206: the details description is the doc comment's text before its first tag (`docSummary`); replace it with the comment parser and add per-port descriptions. From F-703: don't open the popup on double-click or Enter in read-only. From F-303 (ADR 0066): the Configure form edits the doc comment's text before its first tag (`description`) and keeps the tags verbatim (`docTags`); new comments are written `/**\\n * text\\n */`. Input renames in the popup leave `@param` tags stale until this feature keeps them in step; add per-port description fields to `configure-form.tsx`. Verified 2026-11-29 (ADR 0072): steps 1 and 2 by `e2e/doc-comments.spec.ts` against oracle cases `f311-doc-described` and `f311-doc-renamed` (byte for byte, also the engine golden test); step 3 by the same spec on `f311-doc-lists` and the engine details test (the details show the process and port descriptions, the stored files are unchanged); step 4 by `pnpm oracle --nf-docs` (nf-docs 0.4.0 with the pinned language server) on the two cases with `docs: {expect: ok}`, run in the CI `oracle` job with hashed requirements. Takes and emits are F-316's (note appended there). 2026-12-16: step 1 edits the output description in the Docs tab, as Configure outputs are one line since the maintainer's design pass (ADR 0118)."
+      "notes": "From F-203: templates produce no LA-54 suggestion; the `lang-2610` template test checks doc comments until the engine does.From F-206: the details description is the doc comment's text before its first tag (`docSummary`); replace it with the comment parser and add per-port descriptions. From F-703: don't open the popup on double-click or Enter in read-only. From F-303 (ADR 0066): the Configure form edits the doc comment's text before its first tag (`description`) and keeps the tags verbatim (`docTags`); new comments are written `/**\\n * text\\n */`. Input renames in the popup leave `@param` tags stale until this feature keeps them in step; add per-port description fields to `configure-form.tsx`. Verified 2026-11-29 (ADR 0072): steps 1 and 2 by `e2e/doc-comments.spec.ts` against oracle cases `f311-doc-described` and `f311-doc-renamed` (byte for byte, also the engine golden test); step 3 by the same spec on `f311-doc-lists` and the engine details test (the details show the process and port descriptions, the stored files are unchanged); step 4 by `pnpm oracle --nf-docs` (nf-docs 0.4.0 with the pinned language server) on the two cases with `docs: {expect: ok}`, run in the CI `oracle` job with hashed requirements. Takes and emits are F-316's (note appended there). 2026-12-16: step 1 edits the output description in the Docs tab, as Configure outputs are one line since the maintainer's design pass (ADR 0119)."
     },
     {
       "id": "F-312",
@@ -1269,7 +1269,7 @@
         "IO-10",
         "IO-15",
         "QA-33",
-        "ADR-0113"
+        "ADR-0114"
       ],
       "depends_on": [
         "F-401"
@@ -1280,7 +1280,7 @@
         "The token never appears in exports, backups, console output or error messages"
       ],
       "passes": true,
-      "notes": "Deferred past v0.1 by the maintainer on 2026-11-22 (ADR 0030); milestone M8 holds deferred features. From F-401: add the token field, an `Authorization` header (which preflights; S4 saw 204 with `*`) and the blobs API to `createGithubClient` in `@nf-builder/sources/github` (ADR 0057). Brought back into scope 2026-12-16 by the maintainer's GitHub sync request (ADR 0113, supersedes ADR 0030 for F-402): milestone M9; the token comes from the shared GitHub account dialog. Passes 2026-12-16 against the mocked GitHub (e2e/github-private.spec.ts, F-402 steps 1 to 3); the opt-in live test (F402_LIVE=1) waits for the maintainer's private test repository and token (#121)."
+      "notes": "Deferred past v0.1 by the maintainer on 2026-11-22 (ADR 0030); milestone M8 holds deferred features. From F-401: add the token field, an `Authorization` header (which preflights; S4 saw 204 with `*`) and the blobs API to `createGithubClient` in `@nf-builder/sources/github` (ADR 0057). Brought back into scope 2026-12-16 by the maintainer's GitHub sync request (ADR 0114, supersedes ADR 0030 for F-402): milestone M9; the token comes from the shared GitHub account dialog. Passes 2026-12-16 against the mocked GitHub (e2e/github-private.spec.ts, F-402 steps 1 to 3); the opt-in live test (F402_LIVE=1) waits for the maintainer's private test repository and token (#121)."
     },
     {
       "id": "F-718",
@@ -1754,7 +1754,7 @@
         "UX-60",
         "ADR-0102",
         "ADR-0103",
-        "ADR-0118"
+        "ADR-0119"
       ],
       "depends_on": [
         "F-709"
@@ -1769,7 +1769,7 @@
         "The Files tree highlights the active tab's file"
       ],
       "passes": true,
-      "notes": "Bugs 1 to 8 of the audit. The dialog frame fix (fixed head and footer, scrolling body) is the shared one in ui/dialog.css that F-711 and F-712 build on. 2026-12-16: step 3 follows the maintainer's record editor (ADR 0118)."
+      "notes": "Bugs 1 to 8 of the audit. The dialog frame fix (fixed head and footer, scrolling body) is the shared one in ui/dialog.css that F-711 and F-712 build on. 2026-12-16: step 3 follows the maintainer's record editor (ADR 0119)."
     },
     {
       "id": "F-711",
@@ -2103,7 +2103,7 @@
         "IO-16",
         "IO-13",
         "IO-04",
-        "ADR-0113"
+        "ADR-0114"
       ],
       "depends_on": [
         "F-402"
@@ -2114,7 +2114,7 @@
         "Export a backup and restore it: the restored project has the same baseline and change list"
       ],
       "passes": true,
-      "notes": "Passes 2026-12-16 (e2e/github-baseline.spec.ts, mocked GitHub; restore keeps local deletions, ADR 0117 point 9)."
+      "notes": "Passes 2026-12-16 (e2e/github-baseline.spec.ts, mocked GitHub; restore keeps local deletions, ADR 0118 point 9)."
     },
     {
       "id": "F-409",
@@ -2125,7 +2125,7 @@
         "IO-18",
         "UX-63",
         "QA-33",
-        "ADR-0113"
+        "ADR-0114"
       ],
       "depends_on": [
         "F-408"
@@ -2136,7 +2136,7 @@
         "A failed push (401, 403, network) leaves the project, baseline and source unchanged and shows the reason; the token appears in no request URL, console message or error text"
       ],
       "passes": true,
-      "notes": "Passes 2026-12-16 against the mocked GitHub and an in-memory fake remote (e2e/github-push.spec.ts, packages/sources/test/github/push.test.ts); the opt-in live test (F409_LIVE=1) waits for the maintainer (#121). 2026-12-16: step 2 reworded at the maintainer's request (no implicit new branch; the user names it), re-verified with the explicit target. Like GitHub's commit dialog (ADR 0117 point 12): a first push defaults to a new branch, later pushes to the branch last pushed to; commit message and extended description."
+      "notes": "Passes 2026-12-16 against the mocked GitHub and an in-memory fake remote (e2e/github-push.spec.ts, packages/sources/test/github/push.test.ts); the opt-in live test (F409_LIVE=1) waits for the maintainer (#121). 2026-12-16: step 2 reworded at the maintainer's request (no implicit new branch; the user names it), re-verified with the explicit target. Like GitHub's commit dialog (ADR 0118 point 12): a first push defaults to a new branch, later pushes to the branch last pushed to; commit message and extended description."
     },
     {
       "id": "F-410",
@@ -2145,7 +2145,7 @@
       "spec": [
         "UX-63",
         "IO-01",
-        "ADR-0113"
+        "ADR-0114"
       ],
       "depends_on": [
         "F-408"
@@ -2156,7 +2156,7 @@
         "With unpushed changes a reload asks first; after a push, or with no changes, it does not"
       ],
       "passes": true,
-      "notes": "Passes 2026-12-16 (e2e/github-status.spec.ts). For a linked project the account dialog is reached through Commit and push (ADR 0117 point 11). F-201 and F-714 baselines updated from CI run 49708793712. 2026-12-16: the control reads Connect GitHub, Not synced and Sync · … (ADR 0119 point 2)."
+      "notes": "Passes 2026-12-16 (e2e/github-status.spec.ts). For a linked project the account dialog is reached through Commit and push (ADR 0118 point 11). F-201 and F-714 baselines updated from CI run 49708793712. 2026-12-16: the control reads Connect GitHub, Not synced and Sync · … (ADR 0120 point 2)."
     },
     {
       "id": "F-411",
@@ -2164,7 +2164,7 @@
       "description": "Side-by-side diffs of changed files in a Changes tab opened from the push dialog.",
       "spec": [
         "UX-63",
-        "ADR-0113"
+        "ADR-0114"
       ],
       "depends_on": [
         "F-409"
@@ -2175,7 +2175,7 @@
         "The Changes tab lists the changed files as Added, Modified and Deleted and its Commit and push… button opens the dialog; after a push it says No changes to push, and opening another project closes it"
       ],
       "passes": true,
-      "notes": "Passes 2026-12-16 (e2e/github-diff.spec.ts); baseline SHAs come from the workspace, blobs are fetched once per repository and SHA. 2026-12-16: diffs moved from the dialog to a Changes tab and step 1 reworded, step 3 added (maintainer; ADR 0119 point 2)."
+      "notes": "Passes 2026-12-16 (e2e/github-diff.spec.ts); baseline SHAs come from the workspace, blobs are fetched once per repository and SHA. 2026-12-16: diffs moved from the dialog to a Changes tab and step 1 reworded, step 3 added (maintainer; ADR 0120 point 2)."
     },
     {
       "id": "F-412",
@@ -2185,7 +2185,7 @@
         "IO-19",
         "IO-15",
         "QA-33",
-        "ADR-0114"
+        "ADR-0115"
       ],
       "depends_on": [
         "F-402"

@@ -72,7 +72,7 @@ export function ImportSection(props: {
   readonly github: GithubImportView;
   readonly source: ImportSource;
   readonly busy: boolean;
-  /** The GitHub account the import uses (F-402, ADR 0116): there is no token field here, only this line. */
+  /** The GitHub account the import uses (F-402, ADR 0117): there is no token field here, only this line. */
   readonly account: {
     readonly mode: GithubMode;
     readonly login: string | null;

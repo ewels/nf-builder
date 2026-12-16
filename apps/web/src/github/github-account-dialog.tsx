@@ -1,4 +1,4 @@
-// The GitHub account dialog (F-402, IO-15, UX-63, ADR 0116): paste a token to sign in, or see who is signed in and sign out.
+// The GitHub account dialog (F-402, IO-15, UX-63, ADR 0117): paste a token to sign in, or see who is signed in and sign out.
 // `GithubAccountDialog` is presentational; `GithubAccountDialogHost` reads the account store (AR-31). The token field's text
 // is cleared on success and when the dialog closes.
 import { TOKEN_PAGE_URL } from "@nf-builder/sources/github";
@@ -13,7 +13,7 @@ export interface GithubAccountDialogProps {
   readonly mode: GithubMode;
   readonly login: string | null;
   readonly remembered: boolean;
-  /** In a Studio without a GITHUB_TOKEN secret (ADR 0115 point 5). */
+  /** In a Studio without a GITHUB_TOKEN secret (ADR 0116 point 5). */
   readonly studioHint: boolean;
   /** False while storage isn't ready: Remember on this device is disabled with a note (ADR 0044). */
   readonly canRemember: boolean;

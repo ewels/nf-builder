@@ -1,5 +1,5 @@
 // The backup zip's manifest, version 1 (F-406, IO-04, ADR 0087): names, folder rules and the reader for the manifest text.
-// A GitHub project may carry an optional `baseline` (F-408, ADR 0117 point 9): older readers ignore it, so the version stays 1.
+// A GitHub project may carry an optional `baseline` (F-408, ADR 0118 point 9): older readers ignore it, so the version stays 1.
 import { type BaselineEntry, validBaseline } from "../baseline/baseline.ts";
 import { exportSlug } from "../export/name.ts";
 import { entryPath } from "../import/paths.ts";

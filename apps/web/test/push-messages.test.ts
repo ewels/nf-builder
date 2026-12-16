@@ -10,7 +10,7 @@ const err = (
 ) => new GithubError(kind, `fixed text, not ${TOKEN}`, detail);
 
 describe("F-409 push problems", () => {
-  it("F-409 step 3 ADR-0113 QA-33: 401, 403/404 on a write, a workflow refusal, network and rate limit give the point 8 copy and no token", () => {
+  it("F-409 step 3 ADR-0114 QA-33: 401, 403/404 on a write, a workflow refusal, network and rate limit give the point 8 copy and no token", () => {
     const unauthorized = pushProblem(err("unauthorized"), ctx);
     expect(unauthorized.title).toBe("GitHub didn't accept the token");
     expect(unauthorized.message).toContain("Nothing was pushed.");
@@ -51,7 +51,7 @@ describe("F-409 push problems", () => {
       expect(JSON.stringify(p)).not.toContain(TOKEN);
   });
 
-  it("F-409 ADR-0117: a rejected push shows GitHub's sanitised message; any other error shows its status", () => {
+  it("F-409 ADR-0118: a rejected push shows GitHub's sanitised message; any other error shows its status", () => {
     const rejected = pushProblem(
       err("rejected", { status: 422, remoteMessage: "Protected branch" }),
       ctx,
@@ -68,7 +68,7 @@ describe("F-409 push problems", () => {
     );
   });
 
-  it("F-409 ADR-0117: an over-limit push shows its fixed message", () => {
+  it("F-409 ADR-0118: an over-limit push shows its fixed message", () => {
     const over = pushProblem(
       new GithubError(
         "rejected",

@@ -49,7 +49,7 @@ describe("F-409 default commit message", () => {
     expect(text).not.toContain("f20.txt");
   });
 
-  it("F-409 UX-63 ADR-0117: layout changes are named as canvas positions and a layout-only push still has a message", () => {
+  it("F-409 UX-63 ADR-0118: layout changes are named as canvas positions and a layout-only push still has a message", () => {
     expect(
       defaultCommitMessage(
         list({

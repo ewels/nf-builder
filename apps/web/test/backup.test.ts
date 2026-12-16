@@ -416,7 +416,7 @@ describe("F-406 workspace backup", () => {
     expect(list[1]?.baseline).toEqual([]);
   });
 
-  it("F-408 IO-04 ADR-0113: planRestore keeps the entry of a file deleted locally, drops the entries of files the restore skipped, and keeps only restored files' entries when the skip list was cut short", () => {
+  it("F-408 IO-04 ADR-0114: planRestore keeps the entry of a file deleted locally, drops the entries of files the restore skipped, and keeps only restored files' entries when the skip list was cut short", () => {
     const sha = "c".repeat(40);
     const github = { kind: "github" as const, repo: "o/n", ref: null, sha };
     const baseline = ["a.nf", "deleted.nf", "big.bin"].map((path) => ({

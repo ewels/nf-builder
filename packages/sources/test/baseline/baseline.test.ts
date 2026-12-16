@@ -34,7 +34,7 @@ const sha = (c: string) => c.repeat(40);
 afterEach(() => vi.unstubAllGlobals());
 
 describe("baseline", () => {
-  it("F-408 IO-16 ADR-0113: gitBlobSha matches git hash-object for the empty file, hello\\n and BOM+CRLF bytes, with crypto.subtle and with the sha1Hex fallback", async () => {
+  it("F-408 IO-16 ADR-0114: gitBlobSha matches git hash-object for the empty file, hello\\n and BOM+CRLF bytes, with crypto.subtle and with the sha1Hex fallback", async () => {
     for (const [, data, want] of VECTORS)
       expect(await gitBlobSha(data)).toBe(want);
     vi.stubGlobal("crypto", {});

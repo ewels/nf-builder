@@ -1,4 +1,4 @@
-// Shows a change in the Changes tab (F-411, UX-63, ADR 0119 point 2): selects the path, then opens the tab. The push dialog calls it
+// Shows a change in the Changes tab (F-411, UX-63, ADR 0120 point 2): selects the path, then opens the tab. The push dialog calls it
 // when a changed path is chosen.
 
 import { canvasStore, type WorkspaceActions } from "../canvas/canvas-store";

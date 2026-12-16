@@ -194,7 +194,7 @@ describe("F-409 push flow", () => {
     }
   });
 
-  it("F-408 ADR-0113: preparePush on a legacy project lists the tree at source.sha, adopts and reports adopted", async () => {
+  it("F-408 ADR-0114: preparePush on a legacy project lists the tree at source.sha, adopts and reports adopted", async () => {
     const t = await setup();
     (t.workspace.changes as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       kind: "no-baseline",

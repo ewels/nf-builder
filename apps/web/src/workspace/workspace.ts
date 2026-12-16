@@ -788,7 +788,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
 
     flush: () => serial(flushAll),
 
-    // Behind `ready` only, not the queue: a long project open must not delay reading the token at start (ADR 0116).
+    // Behind `ready` only, not the queue: a long project open must not delay reading the token at start (ADR 0117).
     readSetting: async (key) => {
       await ready;
       if (!db) return null;

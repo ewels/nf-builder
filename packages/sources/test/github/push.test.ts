@@ -169,7 +169,7 @@ describe("pushChanges", () => {
     expect(remote.branches().sort()).toEqual(["feature/my-edits", "main"]);
   });
 
-  it("F-409 IO-17 ADR-0113: a tag or 40-hex ref import always targets a new branch whose compare base is the default branch; a null ref resolves the default branch", async () => {
+  it("F-409 IO-17 ADR-0114: a tag or 40-hex ref import always targets a new branch whose compare base is the default branch; a null ref resolves the default branch", async () => {
     const { remote, client } = setup();
     const c = client();
     remote.addTag("v1.0");
@@ -200,7 +200,7 @@ describe("pushChanges", () => {
     });
   });
 
-  it("F-409 IO-17 ADR-0113: a fast-forward that loses the race (PATCH 422) throws not-fast-forward, creates no ref and leaves the branch alone", async () => {
+  it("F-409 IO-17 ADR-0114: a fast-forward that loses the race (PATCH 422) throws not-fast-forward, creates no ref and leaves the branch alone", async () => {
     const { remote, client } = setup();
     const real = remote.fetchFor();
     const racing: FetchLike = async (url, init) => {
@@ -301,7 +301,7 @@ describe("pushChanges", () => {
       ).not.toBeNull();
   });
 
-  it("F-409 IO-17 ADR-0117: a non-hex ref that is no branch and no tag is branch-gone (with the default branch as compare base); a null head for a tag stays not-a-branch", async () => {
+  it("F-409 IO-17 ADR-0118: a non-hex ref that is no branch and no tag is branch-gone (with the default branch as compare base); a null head for a tag stays not-a-branch", async () => {
     const { remote, client } = setup();
     remote.addTag("v1.0");
     const c = client();
@@ -322,7 +322,7 @@ describe("pushChanges", () => {
     ).toMatchObject({ reason: "not-a-branch" });
   });
 
-  it("F-409 IO-17 ADR-0117 point 5: a protected-branch 422 on the fast-forward PATCH throws not-fast-forward and leaves the branch alone", async () => {
+  it("F-409 IO-17 ADR-0118 point 5: a protected-branch 422 on the fast-forward PATCH throws not-fast-forward and leaves the branch alone", async () => {
     const { remote, client } = setup();
     const real = remote.fetchFor();
     const protectedMain: FetchLike = async (url, init) =>
@@ -341,7 +341,7 @@ describe("pushChanges", () => {
     expect(remote.branches()).toEqual(["main"]);
   });
 
-  it("F-409 IO-17 ADR-0117: every blob is sent as base64 of the stored bytes (text as UTF-8, CRLF and non-ASCII kept) and a deleted file keeps its baseline mode", async () => {
+  it("F-409 IO-17 ADR-0118: every blob is sent as base64 of the stored bytes (text as UTF-8, CRLF and non-ASCII kept) and a deleted file keeps its baseline mode", async () => {
     const { remote, client } = setup();
     const text = "caf\u00e9\r\nline\n";
     const run = await pushChanges(
@@ -432,7 +432,7 @@ describe("pushChanges", () => {
     ).toBe(`nf-builder/${day}-2`);
   });
 
-  it("F-409 ADR-0117 point 4: retry-after is honoured once per request; more than 400 write requests are refused before any write", async () => {
+  it("F-409 ADR-0118 point 4: retry-after is honoured once per request; more than 400 write requests are refused before any write", async () => {
     const { remote, client } = setup();
     const real = remote.fetchFor();
     let limited = 0;
@@ -471,7 +471,7 @@ describe("pushChanges", () => {
     expect(remote.requests.length).toBe(before);
   });
 
-  it("F-409 ADR-0117 point 5: with .github/workflows/ touched, a 403, 404 or 422 on the ref update is workflow-permission; without, 403 is no-write-access", async () => {
+  it("F-409 ADR-0118 point 5: with .github/workflows/ touched, a 403, 404 or 422 on the ref update is workflow-permission; without, 403 is no-write-access", async () => {
     for (const status of [403, 404, 422]) {
       const { remote, client } = setup();
       const real = remote.fetchFor();

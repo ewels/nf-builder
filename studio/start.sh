@@ -1,5 +1,5 @@
 #!/bin/sh
-# Entry command of the nf-builder Studio image (F-412, ADRs 0114 and 0115). Seqera's connect-client starts it with
+# Entry command of the nf-builder Studio image (F-412, ADRs 0115 and 0116). Seqera's connect-client starts it with
 # CONNECT_TOOL_PORT set. It hands the user's GitHub token to Caddy through the environment (Caddy puts it on upstream
 # requests, the browser never sees it) and execs Caddy so that Caddy receives SIGTERM. It never prints the token and never traces its commands.
 set -eu

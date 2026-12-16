@@ -153,7 +153,7 @@ export type ProjectChanges =
       readonly changes: ChangeList;
       /** The baseline blob SHA of each modified and deleted path, for the baseline side of a diff (F-411, IO-17). */
       readonly baselineShas: Readonly<Record<string, string>>;
-      /** Added, modified and deleted files; the layout sidecar isn't counted (ADR 0117 point 1). */
+      /** Added, modified and deleted files; the layout sidecar isn't counted (ADR 0118 point 1). */
       readonly count: number;
     };
 
@@ -331,7 +331,7 @@ export interface WorkspaceApi extends EngineApi {
   changes(projectId: string): Promise<ProjectChanges>;
   /** Counted changes per GitHub-linked project; null when it has no baseline yet. Unlinked projects have no entry. */
   changeCounts(): Promise<Readonly<Record<string, number | null>>>;
-  /** Legacy projects (ADR 0113 point 4): stores the tree entries for the paths the project has, then returns its changes. Stores nothing unless the project has no baseline and `sha` is its `source.sha`. */
+  /** Legacy projects (ADR 0114 point 4): stores the tree entries for the paths the project has, then returns its changes. Stores nothing unless the project has no baseline and `sha` is its `source.sha`. */
   adoptBaseline(
     projectId: string,
     sha: string,

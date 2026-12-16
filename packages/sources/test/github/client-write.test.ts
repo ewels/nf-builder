@@ -141,7 +141,7 @@ describe("GitHub client writes", () => {
     ]);
   });
 
-  it("F-409 ADR-0113: updateBranch maps 422 not-fast-forward, createBranch maps 422 exists; 401 is unauthorized; 403/404 on a write is no-write-access; a workflow refusal is workflow-permission", async () => {
+  it("F-409 ADR-0114: updateBranch maps 422 not-fast-forward, createBranch maps 422 exists; 401 is unauthorized; 403/404 on a write is no-write-access; a workflow refusal is workflow-permission", async () => {
     const reply = (status: number, message: string) =>
       createGithubClient({
         fetch: fake(() => json({ message }, status)).fetch,
@@ -171,7 +171,7 @@ describe("GitHub client writes", () => {
     expect(
       await kind(404, "Refusing to allow a PAT to create or update workflow"),
     ).toBe("workflow-permission");
-    // ADR 0117 point 5: any other 422 on the ref update also falls back to a new branch
+    // ADR 0118 point 5: any other 422 on the ref update also falls back to a new branch
     for (const message of [
       "Protected branch update failed for refs/heads/main.",
       "Required status check is expected",
@@ -249,7 +249,7 @@ describe("GitHub client writes", () => {
     }
   });
 
-  it("F-411 ADR-0116: readBlob GETs git/blobs/<sha> with the raw Accept, anonymously when there's no token", async () => {
+  it("F-411 ADR-0117: readBlob GETs git/blobs/<sha> with the raw Accept, anonymously when there's no token", async () => {
     const f = fake(() => new Response(new Uint8Array([1, 2, 3])));
     const bytes = await createGithubClient({ fetch: f.fetch }).readBlob(
       repo,

@@ -472,8 +472,8 @@ describe("F-407 schema v2 (ADR 0089)", () => {
 
 const PNG3 = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 7]);
 
-describe("F-402 schema v3 (ADR 0116)", () => {
-  it("F-402 IO-15 ADR-0113: version 3 has projects (id), files ([projectId, path]), settings (key) and baselines ([projectId, path]), and nothing else; DB_VERSION is 3", async () => {
+describe("F-402 schema v3 (ADR 0117)", () => {
+  it("F-402 IO-15 ADR-0114: version 3 has projects (id), files ([projectId, path]), settings (key) and baselines ([projectId, path]), and nothing else; DB_VERSION is 3", async () => {
     const { factory, db } = fresh();
     (await db).close();
     expect(DB_VERSION).toBe(3);
@@ -572,7 +572,7 @@ describe("F-402 schema v3 (ADR 0116)", () => {
   });
 });
 
-describe("F-408 baselines (ADR 0113, ADR 0117)", () => {
+describe("F-408 baselines (ADR 0114, ADR 0118)", () => {
   const sha = (c: string) => c.repeat(40);
   const source = (s: string) =>
     ({ kind: "github", repo: "o/n", ref: "main", sha: s }) as const;
@@ -650,7 +650,7 @@ describe("F-408 baselines (ADR 0113, ADR 0117)", () => {
     db.close();
   });
 
-  it("F-408 ADR-0113: adoptBaseline writes only when none is stored and source.sha matches", async () => {
+  it("F-408 ADR-0114: adoptBaseline writes only when none is stored and source.sha matches", async () => {
     const db = await fresh().db;
     await db.createProject(meta("a", { source: source(sha("1")) }), [
       { path: "m.nf", text: "1" },

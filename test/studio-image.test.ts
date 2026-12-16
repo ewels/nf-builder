@@ -131,7 +131,7 @@ const read = (file: string): string =>
 describe("studio/Caddyfile", () => {
   const caddyfile = read("studio/Caddyfile");
 
-  it("F-412 ADR-0114 ADR-0002: the Caddyfile turns admin off, listens on {$CONNECT_TOOL_PORT}, and its upstream defaults are exactly the API and raw origins in scripts/allow-list.ts", () => {
+  it("F-412 ADR-0115 ADR-0002: the Caddyfile turns admin off, listens on {$CONNECT_TOOL_PORT}, and its upstream defaults are exactly the API and raw origins in scripts/allow-list.ts", () => {
     expect(caddyfile).toMatch(/^\s*admin off$/m);
     expect(caddyfile).toMatch(/^http:\/\/:\{\$CONNECT_TOOL_PORT\} \{$/m);
     const defaults = [
@@ -176,7 +176,7 @@ describe("studio/Caddyfile", () => {
     expect(caddyfile).not.toMatch(/^\s*log\b/m);
   });
 
-  it("F-412 QA-33 ADR-0115: the proxy answers 403 unless Sec-Fetch-Site is same-origin, 405 unless the method is GET, HEAD, POST or PATCH, both before any request_header, and strips Access-Control-* from responses", () => {
+  it("F-412 QA-33 ADR-0116: the proxy answers 403 unless Sec-Fetch-Site is same-origin, 405 unless the method is GET, HEAD, POST or PATCH, both before any request_header, and strips Access-Control-* from responses", () => {
     const snippet = caddyfile.split(/^\(github_proxy\) \{$/m)[1] ?? "";
     const at = (needle: string): number => {
       const i = snippet.indexOf(needle);
@@ -215,7 +215,7 @@ describe("studio/Dockerfile", () => {
     .split("\n")
     .filter((l) => l.trim() !== "" && !l.startsWith("#"));
 
-  it('F-412 ADR-0114: the Dockerfile copies connect-client from public.cr.seqera.io/platform/connect-client:<x.y.z>@sha256:<64 hex>, runs /usr/bin/connect-client --install, sets LABEL io.seqera.connect.version to the same version, and has ENTRYPOINT ["/usr/bin/connect-client","--entrypoint"] and CMD the start script', () => {
+  it('F-412 ADR-0115: the Dockerfile copies connect-client from public.cr.seqera.io/platform/connect-client:<x.y.z>@sha256:<64 hex>, runs /usr/bin/connect-client --install, sets LABEL io.seqera.connect.version to the same version, and has ENTRYPOINT ["/usr/bin/connect-client","--entrypoint"] and CMD the start script', () => {
     const from = dockerfile.match(
       /^FROM public\.cr\.seqera\.io\/platform\/connect-client:(\d+\.\d+\.\d+)@sha256:[0-9a-f]{64} AS connect$/m,
     );
@@ -237,7 +237,7 @@ describe("studio/Dockerfile", () => {
     );
   });
 
-  it("F-412 ADR-0114: Caddy and the base image are pinned by version tag and sha256 digest; the Dockerfile copies apps/web/dist and runs no pnpm or network build step", () => {
+  it("F-412 ADR-0115: Caddy and the base image are pinned by version tag and sha256 digest; the Dockerfile copies apps/web/dist and runs no pnpm or network build step", () => {
     expect(dockerfile).toMatch(
       /^FROM caddy:\d+\.\d+\.\d+@sha256:[0-9a-f]{64} AS caddy$/m,
     );
@@ -269,7 +269,7 @@ describe("studio/Dockerfile", () => {
 });
 
 describe(".seqera/studio-config.yaml", () => {
-  it("F-412 IO-19 ADR-0114: imports the published image as a private Studio and configures nothing else", () => {
+  it("F-412 IO-19 ADR-0115: imports the published image as a private Studio and configures nothing else", () => {
     const config = parse(read(".seqera/studio-config.yaml")) as {
       schemaVersion: string;
       kind: string;

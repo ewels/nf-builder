@@ -1,0 +1,94 @@
+// Captures docs/design/screens/: the current app, 1440 x 900, light and dark. Run against a production build served
+// under /nf-builder/ (see docs/design/README.md). Reuses the e2e helpers.
+import { type Page, test } from "@playwright/test";
+import { canvasReady, layoutSettled, node, selectNode } from "../../../e2e/canvas.ts";
+import { expandPath, showFiles, treeRow } from "../../../e2e/files.ts";
+import { openPopupByDoubleClick } from "../../../e2e/popup.ts";
+import { appStarted } from "../../../e2e/projects.ts";
+import { createFromTemplate, openNewProjectDialog } from "../../../e2e/templates.ts";
+
+const OUT = process.env.SCREENS_DIR ?? "docs/design/screens";
+const shot = async (page: Page, name: string) => {
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${OUT}/${name}-${scheme}.png`, animations: "disabled", caret: "hide" });
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+};
+async function template(page: Page) {
+  await page.goto("./");
+  await appStarted(page);
+  await createFromTemplate(page, "Samplesheet to MultiQC", "rnaseq-lite", { metroMap: true, publishDocs: true });
+  await canvasReady(page);
+  await layoutSettled(page);
+}
+
+test.use({ actionTimeout: 10_000 });
+
+test("welcome and new project", async ({ page }) => {
+  await page.goto("./");
+  await appStarted(page);
+  await shot(page, "01-welcome");
+  const dialog = await openNewProjectDialog(page);
+  await dialog.getByRole("radio", { name: "From a template" }).check({ force: true });
+  await shot(page, "02-new-project");
+});
+
+test("builder and edit popup", async ({ page }) => {
+  await template(page);
+  await selectNode(page, "main.nf#/fastqc");
+  await shot(page, "03-builder");
+  await openPopupByDoubleClick(page, "main.nf#/fastqc");
+  const dialog = page.getByRole("dialog").first();
+  await dialog.waitFor();
+  await shot(page, "04-popup-process");
+  await dialog.getByRole("button", { name: "Add input" }).click();
+  await dialog.locator('[data-field="inputs.1.type"]').click();
+  await shot(page, "05-popup-type-suggestions");
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Add directive" }).scrollIntoViewIfNeeded();
+  await dialog.getByRole("button", { name: "Add directive" }).click();
+  await shot(page, "06-popup-directive-picker");
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click({ timeout: 2000 }).catch(() => {});
+  await page.getByRole("dialog").first().waitFor({ state: "hidden" });
+  await node(page, "main.nf#/:params").locator(".canvas-node-title").first().dblclick();
+  await shot(page, "07-popup-params");
+});
+
+test("palette, views and problems", async ({ page }) => {
+  await template(page);
+  await page.getByPlaceholder("Search components").fill("fast");
+  await shot(page, "08-palette-search");
+  await page.getByPlaceholder("Search components").fill("");
+  await page.getByRole("radio", { name: "Split" }).first().click();
+  await shot(page, "09-split-view");
+  await page.getByRole("radio", { name: "Graph" }).first().click();
+  await page.getByRole("button", { name: /suggestion|problem/i }).first().click();
+  await shot(page, "10-problems-panel");
+});
+
+test("files and forms", async ({ page }) => {
+  await template(page);
+  await showFiles(page);
+  for (const [path, name] of [
+    ["nextflow.config", "11-config-form"],
+    ["nextflow_schema.json", "12-schema-builder"],
+    ["modules/local/fastqc/main.nf", "13-module-code"],
+    ["assets/metro_map.mmd", "14-metro-map"],
+  ] as const) {
+    if (path.includes("/")) await expandPath(page, path);
+    await treeRow(page, path).dblclick();
+    await page.waitForTimeout(1500);
+    await shot(page, name);
+  }
+});
+
+test("read-only below 1024 px", async ({ page }) => {
+  await template(page);
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.waitForTimeout(1500);
+  await shot(page, "15-read-only");
+});
