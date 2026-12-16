@@ -765,3 +765,87 @@ describe("F-401 new project dialog, GitHub source", () => {
     expect(html).toContain(">Back</button>");
   });
 });
+
+describe("F-413 Create a GitHub repository option", () => {
+  const signedIn = { mode: "token", login: "octo" } as const;
+  const make = async () => ({}) as never;
+  const form = {
+    name: "RNA",
+    languageVersion: "26.10",
+    route: "blank" as const,
+    templateId: null,
+    publishDocs: false,
+    metroMap: false,
+    zip: EMPTY_ZIP,
+  };
+
+  it("F-413 step 1 UX-60 QA-10: Start blank and From a template show Create a GitHub repository unticked with its description; Import and Restore backup don't", () => {
+    for (const initialRoute of ["blank", "template"] as const) {
+      const html = dialog({
+        initialRoute,
+        account: signedIn,
+        onCreateRepository: make,
+      });
+      expect(html).toMatch(
+        /<input[^>]*type="checkbox"(?![^>]*checked)[^>]*aria-describedby="[^"]*"[^>]*\/?>\s*Create a GitHub repository/,
+      );
+      expect(html).toContain(
+        "Creates a repository on GitHub, links this project to it and opens Commit and push for the first commit.",
+      );
+      expect(html).not.toContain("Repository name");
+    }
+    for (const initialRoute of ["import", "restore"] as const)
+      expect(
+        dialog({
+          initialRoute,
+          account: signedIn,
+          onCreateRepository: make,
+        }),
+      ).not.toContain("Create a GitHub repository");
+  });
+
+  it("F-413 UX-60: without onCreateRepository the option isn't rendered", () => {
+    expect(dialog({ account: signedIn })).not.toContain(
+      "Create a GitHub repository",
+    );
+  });
+
+  it("F-413 step 4 UX-60: signed out, the option is disabled with a hint and a Sign in to GitHub… button", () => {
+    const html = dialog({ onCreateRepository: make });
+    expect(html).toMatch(
+      /<input[^>]*type="checkbox"[^>]*disabled=""[^>]*>\s*Create a GitHub repository/,
+    );
+    expect(html).toContain("Sign in to GitHub to create a repository.");
+    expect(html).toMatch(
+      /<button[^>]*class="btn btn-secondary btn-sm"[^>]*>Sign in to GitHub…<\/button>/,
+    );
+  });
+
+  it("F-413 UX-60: newProjectRequest refuses an empty or invalid owner or repository name and says which field", () => {
+    const repo = {
+      enabled: true,
+      owner: "octo",
+      name: "ok-name",
+      private: true,
+    };
+    expect(newProjectRequest({ ...form, repo }, list)).toMatchObject({
+      repository: { owner: "octo", name: "ok-name", private: true },
+    });
+    expect(
+      newProjectRequest({ ...form, repo: { ...repo, owner: "" } }, list),
+    ).toMatchObject({ field: "owner" });
+    expect(
+      newProjectRequest({ ...form, repo: { ...repo, name: "a b" } }, list),
+    ).toMatchObject({ field: "name" });
+    expect(
+      newProjectRequest({ ...form, repo: { ...repo, name: "" } }, list),
+    ).toMatchObject({ field: "name" });
+    // unticked, or not offered on Import: no repository, no check
+    expect(
+      newProjectRequest(
+        { ...form, repo: { ...repo, enabled: false, owner: "" } },
+        list,
+      ),
+    ).not.toHaveProperty("repository");
+  });
+});

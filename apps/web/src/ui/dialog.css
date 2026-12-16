@@ -435,6 +435,20 @@
   font-size: var(--text-sm);
 }
 
+/* the fields under "Create a GitHub repository" (F-413, UX-60) */
+.create-repo-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-left: 24px;
+}
+
+.create-repo-private {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 /* the Review step's summary (F-712, UX-61) */
 .import-badges {
   display: flex;

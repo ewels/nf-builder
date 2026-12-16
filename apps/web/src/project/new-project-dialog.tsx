@@ -3,7 +3,14 @@
 // (QA-10, QA-11) and inside a cross-origin frame (ADR 0044). An error shows inline and the dialog stays open.
 import { BLANK_TEMPLATE, type TemplateList } from "@nf-builder/engine";
 import { type ImportSummary, importProblem } from "@nf-builder/sources";
-import { type CreatedRepository, repoSlug } from "@nf-builder/sources/github";
+import {
+  type CreatedRepository,
+  ownerProblem,
+  ownsAsUser,
+  repoNameFor,
+  repoNameProblem,
+  repoSlug,
+} from "@nf-builder/sources/github";
 import {
   type FormEvent,
   type JSX,
@@ -13,6 +20,11 @@ import {
   useState,
 } from "react";
 import type { GithubMode } from "../github/account-store";
+import type { RepositoryChoice } from "../github/create-repo-flow";
+import {
+  type CreateRepoProblem,
+  createRepoProblem,
+} from "../github/create-repo-messages";
 import { BackupSummaryView } from "../import/backup-summary";
 import {
   githubImportProblem,
@@ -32,6 +44,7 @@ import {
   PROJECT_NAME_MAX,
 } from "../workspace/project-name";
 import type { ImportChoice } from "../workspace/types";
+import { CreateRepoOption, type RepoForm } from "./create-repo-option";
 import { ImportReview } from "./import-review";
 import {
   ImportSection,
@@ -63,6 +76,8 @@ export interface NewProjectRequest {
   readonly publishDocs: boolean;
   /** Generate metro map (F-607, UX-60): assets/metro_map.mmd, `manifest.diagram` and the README embed. Always false for an import. */
   readonly metroMap: boolean;
+  /** The repository to create first (F-413): the dialog creates it, then sends `github` instead. */
+  readonly repository?: RepositoryChoice;
   /** The repository GitHub created for this project (F-413, ADR 0125); the store links the project to it. */
   readonly github?: CreatedRepository;
 }
@@ -75,13 +90,21 @@ export interface NewProjectForm {
   readonly publishDocs: boolean;
   readonly metroMap: boolean;
   readonly zip: ZipImportState;
+  /** "Create a GitHub repository" (F-413); only read on Start blank and From a template. */
+  readonly repo?: RepoForm;
 }
 
 /** The request for a filled-in form, or the message to show when it can't be made. */
+/** A message, and the repository field it belongs on when it is about one (F-413). */
+export interface RequestError {
+  readonly error: string;
+  readonly field?: "owner" | "name";
+}
+
 export function newProjectRequest(
   form: NewProjectForm,
   list: TemplateList | null,
-): NewProjectRequest | { readonly error: string } {
+): NewProjectRequest | RequestError {
   const name = normaliseProjectName(form.name);
   if (name === null)
     return { error: `Enter a name of 1 to ${PROJECT_NAME_MAX} characters.` };
@@ -113,19 +136,29 @@ export function newProjectRequest(
     template = form.templateId;
   }
   if (template === null) return { error: "Choose a template." };
+  const { repo } = form;
+  let repository: RepositoryChoice | undefined;
+  if (repo?.enabled === true) {
+    const owner = ownerProblem(repo.owner);
+    if (owner !== null) return { error: owner, field: "owner" };
+    const repoName = repoNameProblem(repo.name);
+    if (repoName !== null) return { error: repoName, field: "name" };
+    repository = { owner: repo.owner, name: repo.name, private: repo.private };
+  }
   return {
     name,
     languageVersion: form.languageVersion,
     template,
     publishDocs: form.publishDocs,
     metroMap: form.metroMap,
+    ...(repository === undefined ? {} : { repository }),
   };
 }
 
 /** What Create does: send a request, show a message, or ask for the template list again after it failed. */
 export type SubmitOutcome =
   | { readonly request: NewProjectRequest }
-  | { readonly error: string }
+  | RequestError
   | { readonly reload: true };
 
 export function submitOutcome(
@@ -182,6 +215,13 @@ export interface NewProjectDialogProps {
   };
   /** Opens the GitHub account dialog on top of this one (F-402); `opener` gets focus back when it closes. */
   onSignIn?(opener: HTMLElement): void;
+  /** Creates the repository on GitHub (F-413, ADR 0125); the option "Create a GitHub repository" is offered only when this is given. Rejects with a `GithubError`. */
+  onCreateRepository?(
+    choice: RepositoryChoice,
+    signal: AbortSignal,
+  ): Promise<CreatedRepository>;
+  /** The signed-in account's login when the dialog doesn't know it (a Studio); null when it can't be read. */
+  onResolveOwner?(signal: AbortSignal): Promise<string | null>;
   onClose(): void;
 }
 
@@ -225,8 +265,49 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
     total: number;
   } | null>(null);
   const abort = useRef<AbortController | null>(null);
-  // closing the dialog (Escape, Cancel, a route change) aborts a download still running (plan 2.2)
+  // closing the dialog (Escape, Cancel, a route change) aborts a download, or a repository being created, still running (plan 2.2)
   useEffect(() => () => abort.current?.abort(), []);
+  const account = props.account ?? NO_ACCOUNT;
+  // "Create a GitHub repository" (F-413): what the user typed; Owner and name follow the account and the project name until edited
+  const [repo, setRepo] = useState({ enabled: false, private: true });
+  const [typedOwner, setTypedOwner] = useState<string | null>(null);
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const [resolvedOwner, setResolvedOwner] = useState<string | null>(null);
+  const [created, setCreated] = useState<CreatedRepository | null>(null);
+  const [repoProblem, setRepoProblem] = useState<Pick<
+    CreateRepoProblem,
+    "message" | "field"
+  > | null>(null);
+  const [creating, setCreating] = useState<string | null>(null);
+  const resolving = useRef<AbortController | null>(null);
+  useEffect(() => () => resolving.current?.abort(), []);
+  const repoForm: RepoForm = {
+    ...repo,
+    owner: typedOwner ?? account.login ?? resolvedOwner ?? "",
+    name: typedName ?? repoNameFor(name),
+  };
+  const changeRepo = (next: RepoForm, edited: { name?: boolean }) => {
+    setRepoProblem(null);
+    setRepo({ enabled: next.enabled, private: next.private });
+    if (next.owner !== repoForm.owner) setTypedOwner(next.owner);
+    if (edited.name === true) setTypedName(next.name);
+    // in a Studio the login is unknown: GET /user fills Owner when the option is first ticked (decision 5)
+    if (
+      next.enabled &&
+      !repo.enabled &&
+      repoForm.owner === "" &&
+      typedOwner === null &&
+      props.onResolveOwner !== undefined
+    ) {
+      resolving.current?.abort();
+      const controller = new AbortController();
+      resolving.current = controller;
+      void props.onResolveOwner(controller.signal).then((login) => {
+        if (login !== null && !controller.signal.aborted)
+          setResolvedOwner(login);
+      });
+    }
+  };
   // the repository's name becomes the project name while the field still holds the default or the last name taken from a repository
   const [autoRepoName, setAutoRepoName] = useState(DEFAULT_PROJECT_NAME);
   const repoName = githubProjectName(github.repo);
@@ -376,8 +457,21 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
       await submitGithub();
       return;
     }
+    const offered =
+      props.onCreateRepository !== undefined &&
+      account.mode !== "none" &&
+      (route === "blank" || route === "template");
     const outcome = submitOutcome(
-      { name, languageVersion, route, templateId, publishDocs, metroMap, zip },
+      {
+        name,
+        languageVersion,
+        route,
+        templateId,
+        publishDocs,
+        metroMap,
+        zip,
+        ...(offered ? { repo: repoForm } : {}),
+      },
       templates,
     );
     if ("reload" in outcome) {
@@ -386,7 +480,11 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
       return;
     }
     if ("error" in outcome) {
-      modal.setError(outcome.error);
+      if (outcome.field === undefined) modal.setError(outcome.error);
+      else {
+        modal.setError(null);
+        setRepoProblem({ message: outcome.error, field: outcome.field });
+      }
       return;
     }
     // Source goes on to Review; Create is pressed there (F-319)
@@ -394,7 +492,42 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
       goTo("review");
       return;
     }
-    await modal.run(() => props.onCreate(outcome.request));
+    const { repository, ...request } = outcome.request;
+    if (repository === undefined || props.onCreateRepository === undefined) {
+      await modal.run(() => props.onCreate(request));
+      return;
+    }
+    const createRepository = props.onCreateRepository;
+    // the repository first; if the project then fails, `created` is kept so a retry doesn't create it twice (ADR 0125 point 2)
+    await modal.run(async () => {
+      let made = created;
+      if (made === null) {
+        setRepoProblem(null);
+        const controller = new AbortController();
+        abort.current = controller;
+        setCreating(`${repository.owner}/${repository.name}`);
+        try {
+          made = await createRepository(repository, controller.signal);
+        } catch (failure) {
+          const problem = createRepoProblem(failure, {
+            owner: repository.owner,
+            name: repository.name,
+            org:
+              account.login !== null &&
+              !ownsAsUser(repository.owner, account.login),
+            studio: account.mode === "studio",
+          });
+          if (problem.field === null) throw new Error(problem.message);
+          // the message sits on its field, so the dialog's alert stays empty
+          setRepoProblem(problem);
+          throw new Error("");
+        } finally {
+          setCreating(null);
+        }
+        setCreated(made);
+      }
+      await props.onCreate({ ...request, github: made });
+    });
   };
 
   const primary =
@@ -483,7 +616,7 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
                 github={github}
                 source={source}
                 busy={modal.busy}
-                account={props.account ?? NO_ACCOUNT}
+                account={account}
                 onSource={chooseSource}
                 onSignIn={signIn}
               />
@@ -583,17 +716,30 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
                         .
                       </span>
                     </div>
+                    {props.onCreateRepository === undefined ? null : (
+                      <CreateRepoOption
+                        account={account}
+                        form={repoForm}
+                        created={created}
+                        problem={repoProblem}
+                        busy={modal.busy}
+                        onChange={changeRepo}
+                        onSignIn={signIn}
+                      />
+                    )}
                   </div>
                 )}
               </FormRow>
             ) : null}
             {/* one live region that stays in the page, so the progress is announced */}
             <p className="muted" role="status">
-              {modal.busy && githubSelected && progress !== null
-                ? progress.done < progress.total
-                  ? `Downloading ${progress.done} of ${progress.total} files…`
-                  : "Importing…"
-                : null}
+              {creating !== null
+                ? `Creating ${creating} on GitHub…`
+                : modal.busy && githubSelected && progress !== null
+                  ? progress.done < progress.total
+                    ? `Downloading ${progress.done} of ${progress.total} files…`
+                    : "Importing…"
+                  : null}
             </p>
             {modal.error && failure !== null && githubSelected ? (
               <ImportErrorNote

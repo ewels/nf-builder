@@ -6,6 +6,12 @@ import { createRef, type JSX, useEffect, useRef } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
 import { githubAccount, useGithubAccount } from "../github/account-store";
+import {
+  type CreateRepoDeps,
+  createRemoteRepository,
+  resolveOwner,
+} from "../github/create-repo-flow";
+import { githubSync } from "../github/sync-store";
 import { BackupReportDialog } from "../import/backup-summary";
 import { ImportReportDialog } from "../import/import-report-dialog";
 import { useGithubImport } from "../import/use-github-import";
@@ -18,12 +24,17 @@ import { ExportDialog } from "./export-dialog";
 import { focusTarget } from "./focus-target";
 import { NewProjectDialog } from "./new-project-dialog";
 import { DeleteProjectDialog, ProjectNameDialog } from "./project-dialogs";
-import { useProjects } from "./project-store";
+import { projectStore, useProjects } from "./project-store";
 import { ProjectSwitcher } from "./project-switcher";
 import { useTemplates } from "./templates";
 import { useZipImport } from "./zip-import";
 
 const languageVersions = installedPackVersions();
+
+const repoDeps: CreateRepoDeps = {
+  client: () => githubAccount().getState().client(),
+  login: () => githubAccount().getState().login,
+};
 
 async function previewMetro() {
   const result = await getEngine().metroPreview();
@@ -115,7 +126,18 @@ export function ProjectDialogs(): JSX.Element {
           onSignIn={(opener) => githubAccount().getState().openDialog(opener)}
           initialRoute={dialog.route}
           onRouteChange={setNewRoute}
-          onCreate={create}
+          onCreateRepository={(choice, signal) =>
+            createRemoteRepository(repoDeps, choice, signal)
+          }
+          onResolveOwner={(signal) => resolveOwner(repoDeps, signal)}
+          onCreate={async (request) => {
+            await create(request);
+            if (request.github === undefined) return;
+            // `create` opened the new project, so it is the open one; Commit and push starts on the direct option (ADR 0125)
+            const id = projectStore().getState().status.current?.id;
+            if (id !== undefined) githubSync().getState().markCreated(id);
+            githubSync().getState().openPush(null);
+          }}
           onRestore={restoreBackup}
           onClose={closeDialog}
         />
