@@ -161,6 +161,9 @@ describe("studio/Caddyfile", () => {
       ),
     ];
     expect(order).toEqual([...order].sort((a, b) => a - b));
+    // without route Caddy sorts the matched request_header first and the delete then removes the token (CI run 49691283881)
+    expect(snippet.indexOf("route {")).toBeGreaterThanOrEqual(0);
+    expect(snippet.indexOf("route {")).toBeLessThan(order[0] ?? -1);
     expect(snippet).toContain("header_up Host {upstream_hostport}");
     expect(snippet).toContain("header_down -Set-Cookie");
     expect(snippet).toContain("header_down -Authorization");

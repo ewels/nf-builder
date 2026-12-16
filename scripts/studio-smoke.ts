@@ -250,7 +250,7 @@ async function runScenario(
 
     if (first) {
       const config = JSON.parse(
-        docker("inspect", "--format", "{{json .Config}}", name).stdout,
+        docker("inspect", "--format", "{{json .Config}}", o.image).stdout,
       ) as { Entrypoint?: string[]; Labels?: Record<string, string> };
       if (
         JSON.stringify(config.Entrypoint) !==

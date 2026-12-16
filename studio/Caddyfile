@@ -8,15 +8,19 @@
 
 # Forwards to the upstream in {args[0]}. The browser's Authorization and cookies never leave the container.
 (github_proxy) {
-	@token expression `{env.NF_BUILDER_GITHUB_TOKEN} != ""`
-	request_header -Authorization
-	request_header -Cookie
-	request_header @token Authorization "Bearer {env.NF_BUILDER_GITHUB_TOKEN}"
-	reverse_proxy {args[0]} {
-		header_up Host {upstream_hostport}
-		header_up -X-Forwarded-For
-		header_down -Set-Cookie
-		header_down -Authorization
+	# route keeps these in the order written: Caddy would otherwise sort the matched request_header before the
+	# unmatched ones, and the -Authorization delete would remove the token just set.
+	route {
+		@token expression `{env.NF_BUILDER_GITHUB_TOKEN} != ""`
+		request_header -Authorization
+		request_header -Cookie
+		request_header @token Authorization "Bearer {env.NF_BUILDER_GITHUB_TOKEN}"
+		reverse_proxy {args[0]} {
+			header_up Host {upstream_hostport}
+			header_up -X-Forwarded-For
+			header_down -Set-Cookie
+			header_down -Authorization
+		}
 	}
 }
 
