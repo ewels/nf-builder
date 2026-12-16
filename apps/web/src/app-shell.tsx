@@ -8,6 +8,7 @@ import { useFileDropGuard } from "./files/drop";
 import { GithubAccountDialogHost } from "./github/github-account-dialog";
 import { GithubControlHost } from "./github/github-control";
 import { PushDialogHost } from "./github/push-dialog-host";
+import { repoPageUrl } from "./github/repo-page-url";
 import { HistoryControls } from "./history/history-controls";
 import { useHistoryKeys } from "./history/use-history-keys";
 import { COLLAPSED_WIDTH, useLayout } from "./layout/layout-store";
@@ -133,9 +134,12 @@ export function AppShell(): JSX.Element {
     started,
     status: projects,
   });
+  // linked to GitHub: View on GitHub replaces the header's Export .zip (UX-63, ADR 0123)
+  const source = projects.current?.source;
+  const githubUrl =
+    source?.kind === "github" ? repoPageUrl(source.repo, source.ref) : null;
   const rightWidth = right.collapsed ? COLLAPSED_WIDTH : right.width;
   const onNewProject = () => showDialog({ kind: "new", route: newRoute });
-  const onImport = () => showDialog({ kind: "new", route: "import" });
   // before `start` settles nothing is open yet: the welcome chrome with a Starting… centre, not the builder shell (ADR 0112)
   const starting = !started && !hasProject;
   if (welcome || starting)
@@ -143,7 +147,6 @@ export function AppShell(): JSX.Element {
       <div className="app-shell">
         <WelcomeHeader
           onNewProject={onNewProject}
-          onImport={onImport}
           readOnly={readOnly}
           github={<GithubControlHost />}
         />
@@ -180,7 +183,6 @@ export function AppShell(): JSX.Element {
         }
         history={readOnly ? null : <HistoryControls />}
         onNewProject={onNewProject}
-        onImport={onImport}
         onExport={() => showDialog({ kind: "export" })}
         onExportNow={() =>
           void exportProject(true).catch((error: unknown) =>
@@ -193,7 +195,7 @@ export function AppShell(): JSX.Element {
         }
         canExport={projects.current !== null && projects.opening === null}
         github={<GithubControlHost />}
-        linked={projects.current?.source?.kind === "github"}
+        githubUrl={githubUrl}
       />
       <div className="app-notices">
         <StorageNotice readOnly={readOnly} />

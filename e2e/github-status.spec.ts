@@ -83,8 +83,18 @@ test.describe("F-410", () => {
     await importProject(page);
     await expect(accountButton(page)).toHaveCount(0);
     await expect(githubControl(page)).toHaveText("Sync · signed out");
-    // linked: Export .zip is no longer the primary button, the Sync control is in every state (ADR 0121)
-    await expect(exportButton).toHaveClass(/\bbtn-ghost\b/);
+    // linked: no Export .zip, View on GitHub links to the repository, the Sync control is the primary button in every state (ADR 0121, ADR 0123)
+    await expect(exportButton).toHaveCount(0);
+    const viewOnGithub = page
+      .getByRole("banner")
+      .getByRole("link", { name: "View on GitHub" });
+    await expect(viewOnGithub).toHaveClass(/\bbtn-ghost\b/);
+    await expect(viewOnGithub).toHaveAttribute("target", "_blank");
+    await expect(viewOnGithub).toHaveAttribute("rel", "noopener noreferrer");
+    await expect(viewOnGithub).toHaveAttribute(
+      "href",
+      /^https:\/\/github\.com\/o\/n(\/tree\/.+)?$/,
+    );
     await expect(githubControl(page)).toHaveClass(/\bbtn-primary\b/);
     await expect(githubControl(page)).toHaveAccessibleName(
       /^Sync · signed out: GitHub repository o\/n\./,
@@ -109,7 +119,7 @@ test.describe("F-410", () => {
     await expect(githubControl(page)).toHaveText("Sync · 2 changes");
     // changes to push: the GitHub control is the header's primary button
     await expect(githubControl(page)).toHaveClass(/\bbtn-primary\b/);
-    await expect(exportButton).toHaveClass(/\bbtn-ghost\b/);
+    await expect(exportButton).toHaveCount(0);
     await expect(githubControl(page)).toHaveAccessibleName(
       "Sync · 2 changes: GitHub repository o/n. Opens Commit and push.",
     );

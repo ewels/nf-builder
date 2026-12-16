@@ -181,10 +181,13 @@ for (const scheme of SCHEMES) {
       "nf-builder",
     );
     await expect(banner).toContainText("No project open");
-    for (const name of ["New project…", "Import"]) {
-      const button = banner.getByRole("button", { name, exact: true });
-      await expect(button).toHaveClass(/btn-ghost/);
-    }
+    // ADR 0123: New project… only; importing is the dialog's Import route and the welcome page's Import card
+    await expect(
+      banner.getByRole("button", { name: "New project…", exact: true }),
+    ).toHaveClass(/btn-ghost/);
+    await expect(
+      banner.getByRole("button", { name: "Import", exact: true }),
+    ).toHaveCount(0);
     await expect(banner.getByRole("button", { name: /Theme/ })).toBeVisible();
     await expect(banner.locator(".project-switcher-button")).toHaveCount(0);
     await expect(

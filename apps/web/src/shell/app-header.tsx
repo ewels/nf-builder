@@ -1,6 +1,7 @@
 import { type JSX, type ReactNode, useState } from "react";
 import { ActionIcon } from "../ui/action-icons";
 import { Select } from "../ui/select";
+import { GlyphIcon } from "./icons";
 import { NextflowMark } from "./nextflow-mark";
 import { ThemeControl } from "./theme-control";
 
@@ -17,20 +18,18 @@ interface AppHeaderProps {
   readonly history: ReactNode;
   /** Opens the New project dialog on its last route (UX-01, UX-60). */
   readonly onNewProject: () => void;
-  /** Opens the New project dialog on its Import route: the one Import (UX-01, ADR 0071). */
-  readonly onImport: () => void;
   /** Opens the Export dialog (F-404, UX-62). */
   readonly onExport: () => void;
   /** Read-only: downloads the zip with the layout at once, with no dialog (F-717, UX-04, ADR 0103). */
   readonly onExportNow: () => void;
   /** A project is open (F-404). */
   readonly canExport: boolean;
-  /** Below 1024 px (F-703, UX-04): the mark, the switcher, a Read-only badge, Export .zip and the theme; no New project…, Import, save state or version selector. */
+  /** Below 1024 px (F-703, UX-04): the mark, the switcher, a Read-only badge, Export .zip and the theme; no New project…, save state or version selector. */
   readonly readOnly?: boolean;
   /** The GitHub account control (F-402, UX-63): after the last divider; not shown when read-only. */
   readonly github?: ReactNode;
-  /** The open project is linked to GitHub: Export .zip steps back to a ghost button and the Sync control is the primary button in every state (UX-63, ADR 0121). */
-  readonly linked?: boolean;
+  /** The repository page at the linked branch when the open project is linked to GitHub (UX-63, ADR 0123): View on GitHub takes the place of Export .zip, and the Sync control is the primary button in every state. Export is in the project switcher then. */
+  readonly githubUrl?: string | null;
 }
 
 function VersionPicker({
@@ -103,15 +102,13 @@ const Divider = (): JSX.Element => (
   <span className="header-divider" aria-hidden="true" />
 );
 
-/** The header with no project open (F-714, UX-01): the brand, "No project open", New project…, Import and the theme control only. */
+/** The header with no project open (F-714, UX-01): the brand, "No project open", New project… and the theme control only; there is no Import button, importing is in the New project dialog and the welcome page (UX-01, ADR 0123). */
 export function WelcomeHeader({
   onNewProject,
-  onImport,
   readOnly = false,
   github,
 }: {
   readonly onNewProject: () => void;
-  readonly onImport: () => void;
   readonly readOnly?: boolean;
   /** The GitHub account control (F-402, UX-63), before the theme control; not shown when read-only. */
   readonly github?: ReactNode;
@@ -137,9 +134,6 @@ export function WelcomeHeader({
           >
             New project…
           </button>
-          <button type="button" className="btn btn-ghost" onClick={onImport}>
-            Import
-          </button>
         </div>
       )}
       {readOnly ? null : github}
@@ -156,13 +150,12 @@ export function AppHeader({
   saveFailed,
   history,
   onNewProject,
-  onImport,
   onExport,
   onExportNow,
   canExport,
   readOnly = false,
   github,
-  linked = false,
+  githubUrl = null,
 }: AppHeaderProps): JSX.Element {
   if (readOnly)
     return (
@@ -203,18 +196,27 @@ export function AppHeader({
         <button type="button" className="btn btn-ghost" onClick={onNewProject}>
           New project…
         </button>
-        <button type="button" className="btn btn-ghost" onClick={onImport}>
-          Import
-        </button>
-        <button
-          type="button"
-          className={linked ? "btn btn-ghost" : "btn btn-primary"}
-          disabled={!canExport}
-          onClick={onExport}
-        >
-          <ActionIcon name="download" />
-          Export .zip
-        </button>
+        {githubUrl === null ? (
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!canExport}
+            onClick={onExport}
+          >
+            <ActionIcon name="download" />
+            Export .zip
+          </button>
+        ) : (
+          <a
+            className="btn btn-ghost"
+            href={githubUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <GlyphIcon name="external" size={16} />
+            View on GitHub
+          </a>
+        )}
       </div>
       <Divider />
       {github}

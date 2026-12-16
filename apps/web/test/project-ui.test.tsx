@@ -39,6 +39,8 @@ const switcher = (over: Partial<Parameters<typeof ProjectSwitcher>[0]> = {}) =>
       onClose={noop}
       onRename={noop}
       onDelete={noop}
+      onExport={noop}
+      canExport
       onExportAll={noop}
       onAddDocs={noop}
       {...over}
@@ -243,7 +245,6 @@ describe("F-202 project UI", () => {
         saveFailed="disk full"
         history={null}
         onNewProject={noop}
-        onImport={noop}
         onExport={noop}
         onExportNow={noop}
         canExport={false}

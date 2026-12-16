@@ -153,6 +153,11 @@ a.btn-secondary {
   text-decoration: none;
 }
 
+/* The header's View on GitHub link (UX-63, ADR 0123) looks like its ghost buttons, with no underline. */
+.header-actions a.btn-ghost {
+  text-decoration: none;
+}
+
 a.btn-primary,
 a.btn-primary:hover {
   color: var(--text-on-accent);

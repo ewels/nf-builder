@@ -57,6 +57,8 @@ export function ProjectSwitcherHost(): JSX.Element {
       onClose={() => void closeProject().catch(() => undefined)}
       onRename={() => showDialog({ kind: "rename" })}
       onDelete={() => showDialog({ kind: "delete" })}
+      onExport={() => showDialog({ kind: "export" })}
+      canExport={status.current !== null && status.opening === null}
       onExportAll={() => showDialog({ kind: "export-all" })}
       onAddDocs={() => showDialog({ kind: "add-docs" })}
       onAddMetro={() => showDialog({ kind: "add-metro" })}

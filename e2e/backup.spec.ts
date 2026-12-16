@@ -190,9 +190,14 @@ test("F-406 ADR-0056: read-only shows neither Import nor Export all projects", a
   await createFromTemplate(page, "Hello world", "Read only");
   await canvasReady(page);
   const header = page.getByRole("banner");
-  await expect(header.getByRole("button", { name: "Import" })).toBeVisible();
-  await page.setViewportSize(PHONE);
+  await expect(
+    header.getByRole("button", { name: "New project…" }),
+  ).toBeVisible();
   await expect(header.getByRole("button", { name: "Import" })).toHaveCount(0);
+  await page.setViewportSize(PHONE);
+  await expect(
+    header.getByRole("button", { name: "New project…" }),
+  ).toHaveCount(0);
   await switcher(page).click();
   await expect(page.locator(".project-panel")).toBeVisible();
   await expect(
