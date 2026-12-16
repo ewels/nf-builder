@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { controlView } from "../src/github/control-view";
 import {
   GithubAccountDialog,
   type GithubAccountDialogProps,
@@ -156,13 +157,19 @@ describe("F-402 GitHub account dialog", () => {
     expect(host.textContent).toContain("storage isn't available");
   });
 
-  it("F-402 UX-63 WCAG-2.5.3: the header button shows Connect GitHub or the login with the sync icon, and its accessible name contains the visible text", () => {
+  it("F-402 UX-63 WCAG-2.5.3: the header button shows Connect GitHub or the login with the GitHub mark, and its accessible name contains the visible text", () => {
     const render = (login: string | null) => {
       act(() =>
         root.render(
           <GithubAccountButton
-            mode={login === null ? "none" : "token"}
-            login={login}
+            view={controlView({
+              projectId: null,
+              source: null,
+              mode: login === null ? "none" : "token",
+              login,
+              changes: null,
+              remote: null,
+            })}
             onOpen={() => undefined}
           />,
         ),
@@ -171,7 +178,7 @@ describe("F-402 GitHub account dialog", () => {
     };
     const out = render(null);
     expect(out.textContent).toBe("Connect GitHub");
-    expect(out.querySelector("svg.action-icon")).not.toBeNull();
+    expect(out.querySelector("svg")?.getAttribute("data-icon")).toBe("github");
     expect(out.getAttribute("aria-label")).toBe(
       "Connect GitHub: GitHub account (signed out). Opens the GitHub account dialog.",
     );

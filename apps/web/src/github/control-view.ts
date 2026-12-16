@@ -20,7 +20,6 @@ export interface ControlView {
   readonly ariaLabel: string;
   /** `account` opens the GitHub account dialog; `push` opens Commit and push. */
   readonly action: "account" | "push";
-  readonly tone: "neutral" | "warning";
 }
 
 export interface ControlInput {
@@ -51,59 +50,50 @@ export const OPENS_PUSH = "Opens Commit and push.";
 
 function accountView(input: ControlInput): ControlView {
   const name = accountName(input.mode, input.login);
-  const base = { action: "account", tone: "neutral" } as const;
-  if (input.projectId !== null && input.source === null)
-    return {
-      ...base,
-      state: "not-linked",
-      label: "Not synced",
-      ariaLabel: `Not synced: this project isn't linked to a GitHub repository. ${name}. ${OPENS_ACCOUNT}`,
-    };
+  // a project without a repository keeps the account's words and says so in the accessible name only (ADR 0121 point 3)
+  const unlinked =
+    input.projectId !== null && input.source === null
+      ? " This project isn't linked to a GitHub repository."
+      : "";
+  const state = unlinked === "" ? "account" : "not-linked";
   // the visible text sits inside the accessible name (WCAG 2.5.3)
   if (input.login !== null)
     return {
-      ...base,
-      state: "account",
+      state,
+      action: "account",
       label: input.login,
-      ariaLabel: `${name}. ${OPENS_ACCOUNT}`,
+      ariaLabel: `${name}.${unlinked} ${OPENS_ACCOUNT}`,
     };
   const label =
     input.mode === "studio" ? "Connected via Studio" : "Connect GitHub";
   return {
-    ...base,
-    state: "account",
+    state,
+    action: "account",
     label,
-    ariaLabel: `${label}: ${name}. ${OPENS_ACCOUNT}`,
+    ariaLabel: `${label}: ${name}.${unlinked} ${OPENS_ACCOUNT}`,
   };
 }
 
 export function controlView(input: ControlInput): ControlView {
   const { source } = input;
   if (input.projectId === null || source === null) return accountView(input);
-  const make = (
-    state: ControlState,
-    label: string,
-    tone: ControlView["tone"],
-  ): ControlView => ({
+  const make = (state: ControlState, label: string): ControlView => ({
     state,
     label,
     ariaLabel: `${label}: GitHub repository ${source.repo}. ${OPENS_PUSH}`,
     action: "push",
-    tone,
   });
   const changes = input.changes;
-  if (input.mode === "none")
-    return make("signed-out", "Sync · signed out", "warning");
+  if (input.mode === "none") return make("signed-out", "Sync · signed out");
   if (changes === null || changes.kind === "not-linked")
     return {
       state: "unknown",
       label: "Sync",
       ariaLabel: `Sync: GitHub repository ${source.repo}, checking changes. ${OPENS_PUSH}`,
       action: "push",
-      tone: "neutral",
     };
   if (changes.kind === "no-baseline")
-    return make("no-baseline", "Sync · check changes", "neutral");
+    return make("no-baseline", "Sync · check changes");
   const remote = input.remote;
   if (
     remote !== null &&
@@ -111,8 +101,8 @@ export function controlView(input: ControlInput): ControlView {
     remote.sourceSha === source.sha &&
     remote.head !== source.sha
   )
-    return make("moved", "Sync · branch moved", "warning");
+    return make("moved", "Sync · branch moved");
   if (changes.count > 0)
-    return make("changes", `Sync · ${plural(changes.count)}`, "neutral");
-  return make("up-to-date", "Sync · up to date", "neutral");
+    return make("changes", `Sync · ${plural(changes.count)}`);
+  return make("up-to-date", "Sync · up to date");
 }

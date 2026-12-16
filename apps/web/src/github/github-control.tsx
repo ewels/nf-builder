@@ -1,6 +1,7 @@
-// The header's GitHub control (F-402, F-410, UX-63, ADR 0120 point 2): a sync icon and "Connect GitHub", "Connected via Studio" or the
-// login (opening the account dialog) with no project, "Not synced" for one that isn't linked; for a linked project one status control
-// (Sync · signed out, up to date, N changes, branch moved, check changes) that opens Commit and push, which links on to the account dialog.
+// The header's GitHub control (F-402, F-410, UX-63, ADR 0120 point 2, ADR 0121): the GitHub mark and "Connect GitHub", "Connected via
+// Studio" or the login (opening the account dialog) with no project, the same for one that isn't linked, its accessible name saying so (ADR 0121 point 3); for a linked
+// project one status control, the header's primary button in every state (Sync · signed out, up to date, N changes, branch moved, check
+// changes), that opens Commit and push, which links on to the account dialog.
 import { type JSX, useRef } from "react";
 import { useProjects } from "../project/project-store";
 import { ActionIcon } from "../ui/action-icons";
@@ -9,46 +10,30 @@ import { type ControlView, controlView } from "./control-view";
 import { useGithubSync } from "./sync-store";
 
 export function GithubAccountButton(props: {
-  readonly mode: GithubMode;
-  readonly login: string | null;
-  /** The visible text when it isn't the login or "Connect GitHub" ("Not synced" for a project without a repository, F-410). */
-  readonly text?: string;
-  /** The accessible name when it says more than the account (a project that isn't linked, F-410). */
-  readonly label?: string;
+  readonly view: ControlView;
   onOpen(opener: HTMLElement): void;
 }): JSX.Element {
   const ref = useRef<HTMLButtonElement>(null);
-  const view = controlView({
-    projectId: null,
-    source: null,
-    mode: props.mode,
-    login: props.login,
-    changes: null,
-    remote: null,
-  });
-  // the accessible name contains the visible text (WCAG 2.5.3)
-  const text = props.text ?? view.label;
-  const label = props.label ?? view.ariaLabel;
   return (
     <button
       ref={ref}
       type="button"
       className="btn btn-ghost github-control"
       data-action="account"
-      aria-label={label}
+      aria-label={props.view.ariaLabel}
       onClick={() => {
         if (ref.current) props.onOpen(ref.current);
       }}
     >
-      <ActionIcon name="sync" />
-      <span>{text}</span>
+      <ActionIcon name="github" />
+      <span>{props.view.label}</span>
     </button>
   );
 }
 
 /**
- * The one control for a GitHub-linked project: its state in words, opening Commit and push (F-410, UX-63). With changes to push it is
- * the header's primary button, in Export .zip's place (ADR 0120 point 1).
+ * The one control for a GitHub-linked project: its state in words, opening Commit and push (F-410, UX-63). It is the header's primary
+ * button in every state, in Export .zip's place (ADR 0121).
  */
 export function GithubStatusButton(props: {
   readonly view: ControlView;
@@ -59,11 +44,7 @@ export function GithubStatusButton(props: {
     <button
       ref={ref}
       type="button"
-      className={
-        props.view.state === "changes"
-          ? "btn btn-primary github-control"
-          : `btn btn-ghost github-control github-control-${props.view.tone}`
-      }
+      className="btn btn-primary github-control"
       data-state={props.view.state}
       data-action={props.view.action}
       aria-label={props.view.ariaLabel}
@@ -99,10 +80,7 @@ export function GithubControlHost(): JSX.Element {
   if (view.action === "account")
     return (
       <GithubAccountButton
-        mode={mode}
-        login={login}
-        text={view.label}
-        label={view.ariaLabel}
+        view={view}
         onOpen={(opener) => openDialog(opener)}
       />
     );

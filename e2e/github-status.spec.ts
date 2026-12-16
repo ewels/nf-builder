@@ -58,7 +58,7 @@ test.describe("F-410", () => {
     test.skip(testInfo.project.name !== "chromium", "mocked GitHub, Chromium");
   });
 
-  test("F-410 step 1 UX-63: the header control reads Not synced, Sync · signed out, Sync · up to date and Sync · 2 changes, and opens the matching dialog", async ({
+  test("F-410 step 1 UX-63: the header control reads the account, Sync · signed out, Sync · up to date and Sync · 2 changes, and opens the matching dialog", async ({
     page,
   }) => {
     await mockGithub(page, [pushRepo()], {}, { tokens: tokens() });
@@ -70,7 +70,7 @@ test.describe("F-410", () => {
       .getByRole("banner")
       .getByRole("button", { name: "Export .zip" });
     await expect(exportButton).toHaveClass(/\bbtn-primary\b/);
-    await expect(accountButton(page)).toHaveText("Not synced");
+    await expect(accountButton(page)).toHaveText("Connect GitHub");
     await expect(accountButton(page)).toHaveAccessibleName(
       /isn't linked to a GitHub repository/,
     );
@@ -83,9 +83,9 @@ test.describe("F-410", () => {
     await importProject(page);
     await expect(accountButton(page)).toHaveCount(0);
     await expect(githubControl(page)).toHaveText("Sync · signed out");
-    // linked: Export .zip is no longer the primary button (ADR 0120 point 1)
+    // linked: Export .zip is no longer the primary button, the Sync control is in every state (ADR 0121)
     await expect(exportButton).toHaveClass(/\bbtn-ghost\b/);
-    await expect(githubControl(page)).toHaveClass(/\bbtn-ghost\b/);
+    await expect(githubControl(page)).toHaveClass(/\bbtn-primary\b/);
     await expect(githubControl(page)).toHaveAccessibleName(
       /^Sync · signed out: GitHub repository o\/n\./,
     );
@@ -99,6 +99,7 @@ test.describe("F-410", () => {
     // signed in: up to date, then two changes
     await signInToGithub(page, FAKE_TOKEN);
     await expect(githubControl(page)).toHaveText("Sync · up to date");
+    await expect(githubControl(page)).toHaveClass(/\bbtn-primary\b/);
     await githubControl(page).click();
     await expect(pushDialog(page)).toContainText(
       "There are no changes to push.",

@@ -29,7 +29,7 @@ interface AppHeaderProps {
   readonly readOnly?: boolean;
   /** The GitHub account control (F-402, UX-63): after the last divider; not shown when read-only. */
   readonly github?: ReactNode;
-  /** The open project is linked to GitHub: Export .zip steps back to a ghost button and the GitHub control leads (UX-63, ADR 0120 point 1). */
+  /** The open project is linked to GitHub: Export .zip steps back to a ghost button and the Sync control is the primary button in every state (UX-63, ADR 0121). */
   readonly linked?: boolean;
 }
 

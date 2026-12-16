@@ -736,8 +736,3 @@ html.is-resizing body * {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
-/* The GitHub status control (F-410): a stale or signed-out state reads in the warning colour. */
-.github-control-warning {
-  color: var(--warning);
-}

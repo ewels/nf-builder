@@ -124,3 +124,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0118](0118-push-details.md) | Push details: layout changes don't count, executable new scripts, serial blob writes | Accepted (agent) |
 | [0119](0119-design-pass-fit-floor-and-record-outputs.md) | Record the maintainer's design pass: a 0.5 fit floor and record outputs in the record editor | Accepted (agent) |
 | [0120](0120-sync-wording-and-changes-tab.md) | Lead with Sync in a linked project and show diffs in a Changes tab | Accepted (agent) |
+| [0121](0121-sync-primary-and-github-mark.md) | Sync is primary in every linked state; an unlinked project shows the account control with the GitHub mark | Accepted (agent) |

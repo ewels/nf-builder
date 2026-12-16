@@ -33,7 +33,7 @@ const base = {
 } as const;
 
 describe("F-410 step 1 UX-63: controlView", () => {
-  it("F-410 UX-63: no project reads Connect GitHub, the login, or Connected via Studio; a project that isn't linked reads Not synced and opens the account dialog", () => {
+  it("F-410 UX-63: no project reads Connect GitHub, the login, or Connected via Studio; a project that isn't linked reads the same and says so in its accessible name, opening the account dialog", () => {
     const none = {
       ...base,
       projectId: null,
@@ -58,9 +58,22 @@ describe("F-410 step 1 UX-63: controlView", () => {
       changes: { kind: "not-linked" },
     });
     expect(b.action).toBe("account");
-    expect(b.label).toBe("Not synced");
-    expect(b.ariaLabel).toContain("isn't linked to a GitHub repository");
-    expect(b.ariaLabel.startsWith("Not synced: ")).toBe(true);
+    expect(b.state).toBe("not-linked");
+    expect(b.label).toBe("octo");
+    expect(b.ariaLabel).toBe(
+      "GitHub account (signed in as octo). This project isn't linked to a GitHub repository. Opens the GitHub account dialog.",
+    );
+    const c = controlView({
+      ...base,
+      source: null,
+      changes: null,
+      mode: "none",
+      login: null,
+    });
+    expect(c.label).toBe("Connect GitHub");
+    expect(c.ariaLabel).toBe(
+      "Connect GitHub: GitHub account (signed out). This project isn't linked to a GitHub repository. Opens the GitHub account dialog.",
+    );
   });
 
   it("F-410 UX-63: signed out, check changes, branch moved, N changes and up to date read Sync · …, in that precedence", () => {

@@ -68,8 +68,8 @@ describe("F-410 step 1 UX-63: the header control", () => {
     expect(host.querySelectorAll("button")).toHaveLength(1);
     expect(button.textContent).toBe("Sync · 2 changes");
     expect(button.querySelector("svg.action-icon")).not.toBeNull();
-    // with changes to push it is the header's primary button (ADR 0120 point 1)
     expect(button.classList.contains("btn-primary")).toBe(true);
+    expect(button.querySelector("svg")?.getAttribute("data-icon")).toBe("sync");
     act(() => button.click());
     expect(githubSync().getState().push.open).toBe(true);
     expect(githubAccount().getState().dialogOpen).toBe(false);
@@ -77,13 +77,101 @@ describe("F-410 step 1 UX-63: the header control", () => {
 
   it("F-410 UX-63: a project that isn't linked keeps the account button, which opens the account dialog and says so", () => {
     const button = show(false);
-    expect(button.textContent).toBe("Not synced");
+    expect(button.textContent).toBe("octo");
     expect(button.classList.contains("btn-ghost")).toBe(true);
-    expect(button.querySelector("svg.action-icon")).not.toBeNull();
-    expect(button.getAttribute("aria-label")).toContain("Not synced");
+    expect(button.querySelector("svg")?.getAttribute("data-icon")).toBe(
+      "github",
+    );
     expect(button.getAttribute("aria-label")).toContain("isn't linked");
     act(() => button.click());
     expect(githubSync().getState().push.open).toBe(false);
     expect(githubAccount().getState().dialogOpen).toBe(true);
+  });
+
+  it("F-410 UX-63: the account button shows the GitHub mark for Connect GitHub, the login and Connected via Studio, also for a project that isn't linked", () => {
+    const icon = () =>
+      host.querySelector("button svg")?.getAttribute("data-icon");
+    const render = (
+      mode: "none" | "token" | "studio",
+      login: string | null,
+    ) => {
+      act(() => {
+        githubAccount().setState({ mode, login });
+        root.render(<GithubControlHost />);
+      });
+      return host.querySelector("button") as HTMLButtonElement;
+    };
+    expect(render("none", null).textContent).toBe("Connect GitHub");
+    expect(icon()).toBe("github");
+    expect(render("token", "octo").textContent).toBe("octo");
+    expect(icon()).toBe("github");
+    expect(render("studio", null).textContent).toBe("Connected via Studio");
+    expect(icon()).toBe("github");
+    expect(host.querySelector("button path")?.getAttribute("fill")).toBe(
+      "currentColor",
+    );
+    show(false);
+    expect(host.querySelector("button")?.textContent).toBe("octo");
+    expect(icon()).toBe("github");
+  });
+
+  it("F-410 UX-63 ADR 0121: the status button is btn-primary in signed out, check changes, branch moved, changes and up to date", () => {
+    const states: [string, () => void][] = [
+      [
+        "Sync · signed out",
+        () => githubAccount().setState({ mode: "none", login: null }),
+      ],
+      [
+        "Sync · check changes",
+        () =>
+          githubSync().setState({
+            current: {
+              kind: "no-baseline",
+              source: meta(true).source as never,
+            },
+          }),
+      ],
+      [
+        "Sync · branch moved",
+        () =>
+          githubSync().setState({
+            remote: {
+              projectId: "p",
+              sourceSha: "a".repeat(40),
+              head: "b".repeat(40),
+            },
+          } as never),
+      ],
+      ["Sync · 2 changes", () => githubSync().setState({ remote: null })],
+      [
+        "Sync · up to date",
+        () =>
+          githubSync().setState({
+            remote: null,
+            current: {
+              kind: "ok",
+              source: meta(true).source as never,
+              changes: { added: [], modified: [], deleted: [], managed: [] },
+              baselineShas: {},
+              count: 0,
+            },
+          }),
+      ],
+    ];
+    for (const [label, arrange] of states) {
+      const button = show(true);
+      act(() => {
+        arrange();
+        root.render(<GithubControlHost />);
+      });
+      const now = host.querySelector("button") as HTMLButtonElement;
+      expect(now.textContent, label).toBe(label);
+      expect(now.classList.contains("btn-primary"), label).toBe(true);
+      expect(now.classList.contains("btn-ghost"), label).toBe(false);
+      expect(button.querySelector("svg")?.getAttribute("data-icon")).toBe(
+        "sync",
+      );
+      act(() => githubAccount().setState({ mode: "token", login: "octo" }));
+    }
   });
 });
