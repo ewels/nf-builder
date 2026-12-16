@@ -6,15 +6,16 @@ The design reference for nf-builder's interface. Start with [DESIGN.md](../../DE
 |---|---|
 | [`../../DESIGN.md`](../../DESIGN.md) | The rules, in the [design.md](https://github.com/google-labs-code/design.md) format. Its YAML front matter is generated from the tokens; its body is hand-written. |
 | [`components.md`](components.md) | States, sizes, keys and ARIA for each shared component. |
-| [`style-guide.html`](style-guide.html) | Every token and the shared components, rendered from the app's own stylesheets in light and dark, plus the screens. Open it from a checkout (it links `apps/web/src/*.css`). Generated. |
-| [`style-guide.pdf`](style-guide.pdf) | The same, printed (A4 landscape). Generated. |
+| [`style-guide.pdf`](style-guide.pdf) | The style guide: principles, colour, type, space, components with their states, voice, do's and don'ts, and the screens, as an A4 landscape book. Generated. |
+| [`style-guide.html`](style-guide.html) | The same pages as HTML, using the app's own stylesheets: open it from a checkout (it links `apps/web/src/`) and screenshot a page to compare with the app. Each page has an id, `#p1` to `#pN`. Generated. |
+| [`token-reference.html`](token-reference.html) | Every token in light and dark, with the shared components: for lookup, not for reading. Generated. |
 | [`screens/`](screens/) | The main screens of the app at 1440 by 900 (read-only at 900), light and dark. |
 
 The tokens live in `apps/web/src/tokens.css`. `apps/web/test/design-lint.test.ts` checks the rules a test can check (defined custom properties, colours and fonts only in `tokens.css`, no native `<select>` or `<datalist>`).
 
 ## Updating
 
-After changing tokens or the screens:
+After changing tokens, the screens or the style guide's pages (their layout and words are in `scripts/design-book.ts`):
 
 ```bash
 pnpm gen:design --pdf

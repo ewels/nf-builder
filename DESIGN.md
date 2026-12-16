@@ -344,7 +344,7 @@ components:
 
 # nf-builder design
 
-How the nf-builder interface looks, reads and behaves. Read this before changing anything under `apps/web/`. The front matter above is the token set in the [design.md](https://github.com/google-labs-code/design.md) format, generated from `apps/web/src/tokens.css` by `pnpm gen:design`; the prose below is the rules. The rendered reference is `@docs/design/style-guide.html` (and its PDF, `@docs/design/style-guide.pdf`), and `docs/design/screens/` shows every main screen in light and dark.
+How the nf-builder interface looks, reads and behaves. Read this before changing anything under `apps/web/`. The front matter above is the token set in the [design.md](https://github.com/google-labs-code/design.md) format, generated from `apps/web/src/tokens.css` by `pnpm gen:design`; the prose below is the rules. The style guide, `@docs/design/style-guide.html` (printed as `@docs/design/style-guide.pdf`), shows the principles, foundations and components rendered with the app's own stylesheets, and the screens; screenshot its pages to compare new work. `docs/design/token-reference.html` lists every token in both themes, and `docs/design/screens/` holds every main screen in light and dark.
 
 Where this file and a screenshot disagree, this file wins. Where this file and an accepted ADR disagree, the ADR wins until a new ADR supersedes it.
 
@@ -450,4 +450,4 @@ Don't:
 - Leave blank rows, duplicate Add buttons, or controls that only appear on hover.
 - Let a list, popover or tab strip spill out of its column or the window.
 - Use colour as the only signal, upper-case headings in forms, emoji, or US spelling.
-- Hand-edit the front matter of this file or `docs/design/style-guide.html`: both are generated.
+- Hand-edit the front matter of this file, `docs/design/style-guide.html` or `docs/design/token-reference.html`: they are generated (the style guide's layout and words live in `scripts/design-book.ts`).

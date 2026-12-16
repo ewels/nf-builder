@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "../scripts/check-common.ts";
+import { contrast, designBook } from "../scripts/design-book.ts";
 import {
   frontMatter,
   genDesign,
@@ -42,5 +43,24 @@ describe("gen:design", () => {
     expect(once.startsWith("---\n")).toBe(true);
     expect(once.endsWith("# Body\n\nText.\n")).toBe(true);
     expect(withFrontMatter(once, front)).toBe(once);
+  });
+
+  it("measures WCAG contrast for the colour pages", () => {
+    expect(contrast("#000000", "#ffffff")).toBe(21);
+    expect(contrast("#fff", "#fff")).toBe(1);
+    expect(contrast("rgb(0 0 0)", "#fff")).toBeNull();
+  });
+
+  it("gives every style guide page an id, a folio and the app's stylesheets", () => {
+    const html = designBook(
+      readTokens(REAL),
+      ["03-builder-light.png", "03-builder-dark.png"],
+      "../../apps/web/src/",
+    );
+    const pages = html.match(/<section class="page/g) ?? [];
+    expect(pages.length).toBeGreaterThan(10);
+    expect(html).toContain(`id="p${pages.length}"`);
+    expect(html).toContain('href="../../apps/web/src/tokens.css"');
+    expect(html).toContain('href="../../apps/web/src/popup/popup.css"');
   });
 });
