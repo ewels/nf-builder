@@ -1323,3 +1323,9 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Decisions: ADR 0113 point 5, ADR 0117 points 5, 8 and 12 (explicit target; stored GitHub source gains optional `pushed`, kept in backups), IO-17, UX-63, F-409 step 2 reworded. ADRs 0114 and 0115 follow Seqera's git-import and user-secret docs (registry template, not a Seqera-side Dockerfile build: the build context is `.seqera/`, 10 MB at most, the app is about 26 MB). [ADR 0118](../adr/0118-design-pass-fit-floor-and-record-outputs.md) records the maintainer's design pass: 0.5 fit floor (supersedes 0.85 in ADRs 0103 and 0106), record outputs in the record editor (F-710 step 3), output descriptions in the Docs tab (UX-46, F-311 step 1).
 - State: `pnpm check` green; GitHub e2e green on Chromium against the mocked GitHub.
 - Blockers: unchanged (#121), its Studio check now uses the git import.
+
+## 2026-12-16 · GitHub sync UI pass · Claude (autonomous)
+- Did: maintainer feedback on the push UI. For a linked project Export .zip is a ghost button and the GitHub control is primary while there are changes to push; the control carries a sync icon and names the action ("Connect GitHub", "Not synced", "Sync · 2 changes", "Sync · up to date"); the push dialog's account and re-check buttons are proper small buttons; diffs leave the dialog for a closable Changes tab; after a push a success note, Close on the left, and View commit and Start a pull request as footer buttons. The two Push to options stack one per row.
+- Decisions: ADR 0117 points 13 (pushing leads in a linked project, amends UX-01) and 14 (sync wording, Changes tab, done state); UX-63, UX-20 and UX-04 amended; F-411 description and step 1 reworded, step 3 added.
+- State: see the PR; header baselines change with the control's text and come from CI.
+- Blockers: unchanged (#121).
