@@ -31,7 +31,7 @@ Without the secret the app still works, but it behaves as on GitHub Pages: you p
 
 The image `ghcr.io/ewels/nf-builder-studio:latest` can also be used directly as a custom container image.
 
-Maintainer note: make the GHCR package `nf-builder-studio` public, so Seqera Platform can pull it without credentials.
+The package is public, so Seqera Platform pulls it without registry credentials.
 
 ## What "Using this Studio's GitHub token" means
 
