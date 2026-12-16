@@ -1335,3 +1335,9 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Decisions: [ADR 0120](../adr/0120-sync-wording-and-changes-tab.md) (pushing leads in a linked project, amending UX-01; sync wording, Changes tab, done state, amending ADR 0118 point 11 and ADR 0117 point 5); UX-63, UX-20 and UX-04 amended; F-411 description and step 1 reworded, step 3 added. [ADR 0121](../adr/0121-sync-primary-and-github-mark.md): the Sync control is primary in every linked state, the account states carry GitHub's mark, and an unlinked project shows the account control instead of "Not synced" (maintainer follow-up); [ADR 0122](../adr/0122-not-linked-label.md): it reads "Not linked" once GitHub is connected. [ADR 0123](../adr/0123-header-without-import-and-view-on-github.md): the header drops Import; a linked project shows View on GitHub instead of Export .zip, which moves to the project switcher; F-713 step 2 and F-714 step 1 reworded. [ADR 0124](../adr/0124-sync-primary-only-with-changes.md): Sync is primary only with changes to push, secondary otherwise. This branch's ADRs were renumbered from 0113–0119 to 0114–0120 after main took 0113 (#122).
 - State: see the PR; header baselines change with the control's text and come from CI.
 - Blockers: unchanged (#121).
+
+## 2026-12-16 · Studio image published · Claude (maintainer-directed)
+- Did: #120's first `Studio image` run on `main` failed pulling the Debian base image (Docker Hub 429); a re-run of the failed jobs built, smoke-tested and pushed `ghcr.io/ewels/nf-builder-studio:latest`. The package is public (an anonymous pull of `latest` succeeds), so `studio/README.md` drops its maintainer note.
+- Decisions: none.
+- State: `.seqera/studio-config.yaml` (registry image, `isPrivate: true`) matches Seqera's current schema; nothing else to configure.
+- Blockers: #121 keeps the live push test and one run in a real Studio.
