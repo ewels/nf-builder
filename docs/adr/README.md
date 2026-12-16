@@ -116,3 +116,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0110](0110-meta-yml-files-and-metro-view.md) | Build the meta.yml form, Files view and metro map to the MetaYml and FilesMetro artboards | Accepted (agent) |
 | [0111](0111-problems-code-views-and-read-only.md) | Build the problems panel, code views and read-only view to the Problems, CodeViews and ReadOnly artboards | Accepted (agent) |
 | [0112](0112-welcome-on-every-load-and-unload-warning.md) | Show the welcome page on every load and warn before leaving unsaved work | Accepted (agent) |
+| [0113](0113-design-md-and-style-guide.md) | Keep the design reference in DESIGN.md and a generated style guide | Accepted (agent) |

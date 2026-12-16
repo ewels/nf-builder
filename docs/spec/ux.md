@@ -1,6 +1,6 @@
 # User interface
 
-Mockup: [docs/mockup](../mockup/README.md). Where the mockup and this file disagree, this file wins.
+Design reference: [DESIGN.md](../../DESIGN.md) and the [style guide](../design/style-guide.html). Where they and this file disagree about behaviour, this file wins.
 
 ## Layout
 

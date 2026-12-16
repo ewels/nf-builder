@@ -14,7 +14,7 @@ Load only the file your task needs. Requirement IDs (for example `UX-12`) are st
 | [files.md](files.md) | Editors for `nextflow.config`, `nextflow_schema.json`, `meta.yml` and other files |
 | [quality.md](quality.md) | Performance budgets, accessibility, browser support, security |
 
-Mockup (six screens): [docs/mockup](../mockup/README.md)
+Design reference: [DESIGN.md](../../DESIGN.md), with the [style guide](../design/style-guide.html) and [screens](../design/screens/)
 
 ## Glossary
 

@@ -1311,3 +1311,9 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Decisions: [ADR 0112](../adr/0112-welcome-on-every-load-and-unload-warning.md) supersedes ADR 0108 point 2's reload line; UX-04, UX-60 and IO-01 amended.
 - State: e2e tests that relied on a reload reopening the project open it from the welcome page; outcomes unchanged.
 - Blockers: none. Next: F-704 and F-705 after the maintainer's testing session.
+
+## 2026-12-16 · Design reference: DESIGN.md and style guide · Claude (maintainer-directed)
+- Did: root `DESIGN.md` in the design.md format (generated token front matter, hand-written rules); `pnpm gen:design` generates its front matter, `docs/design/style-guide.html` and, with `--pdf`, `docs/design/style-guide.pdf`; `docs/design/components.md` keeps the per-component states, keys and ARIA; `docs/design/screens/` has 15 current screens in light and dark with the capture spec and config; `apps/web/test/design-lint.test.ts` enforces defined custom properties, colours and fonts only in `tokens.css`, and no native `<select>` or `<datalist>`. Removed the old hand-off (artboards, captures, audit, reference CSS) and `docs/mockup/`, which linked a design canvas outside the repository and showed the old interface.
+- Decisions: [ADR 0113](../adr/0113-design-md-and-style-guide.md). The maintainer's design pass before this (commits on `main`, 2026-12-15 and 16) was pushed directly at their request; its e2e and visual baseline updates are still to do.
+- State: `pnpm check` green.
+- Blockers: none.

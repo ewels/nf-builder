@@ -1,0 +1,18 @@
+// Playwright config for screens.cap.ts (see docs/design/README.md). Renamed to .txt so the type check skips it.
+import { defineConfig } from "@playwright/test";
+
+const executablePath = process.env.PW_CHROMIUM_EXECUTABLE;
+export default defineConfig({
+  testDir: ".",
+  testMatch: /screens\.cap\.ts/,
+  timeout: 240_000,
+  workers: 2,
+  reporter: "list",
+  use: {
+    baseURL: process.env.SCREENS_BASE_URL ?? "http://127.0.0.1:4180/nf-builder/",
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: 1,
+    colorScheme: "light",
+    ...(executablePath ? { launchOptions: { executablePath } } : {}),
+  },
+});

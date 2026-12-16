@@ -45,6 +45,7 @@ This table lists every root `package.json` script that `pnpm check` doesn't alre
 | `pnpm gen:palette 26.10` | After editing `packages/lang-2610/palette.yaml`: regenerate `palette.json`; `--check` compares (a unit test runs it in `pnpm check`) |
 | `pnpm gen:schema-validator` | After bumping `ajv`: regenerate `packages/engine/src/generated/json-schema-2020-12.{js,d.ts}`, the precompiled 2020-12 meta-schema validator the schema builder uses (no `eval`, QA-30); `--check` compares (a unit test runs it in `pnpm check`) |
 | `pnpm docs:workflow --template <id>` | After editing `packages/lang-*/docs-publishing/`: writes the template with docs publishing into a git repo (default `.cache/docs-workflow/<id>`, `--dir`, `--version 26.10`) and runs the `run:` steps of its `docs.yml` verbatim up to the Pages artifact (needs Java 17+, uv and network for the language server jar and `uvx nf-docs`); with `$GITHUB_OUTPUT` set it writes `site=<dir>`; CI job `docs-workflow` |
+| `pnpm gen:design` | After editing `apps/web/src/tokens.css` or `docs/design/screens/`: regenerate the front matter of `DESIGN.md` and `docs/design/style-guide.html`; `--pdf` also prints `docs/design/style-guide.pdf` with Chromium; `--check` compares (a unit test runs it in `pnpm check`) |
 | `pnpm gen:templates 26.10` | After editing `packages/lang-*/templates/`: regenerate `packages/lang-2610/templates.json`; `--check` compares (a unit test runs it in `pnpm check`) |
 | `pnpm corpus:lint` | After `pnpm corpus:fetch`: `nextflow lint -o json` on each pinned pipeline and the malformed fixtures into `.cache/corpus-lint/` (needs Java; cached per pin and Nextflow version). The launcher is `--nextflow <path>`, else `NXF_LAUNCHER`, else the pinned dist at `.cache/nextflow/<version>/nextflow-<version>-dist` (version from `packages/lang-2610/upstream.json`). The comment dump `pnpm test:corpus` needs (`<id>.comments.json`) is written only with the pinned dist |
 | `pnpm test:corpus` | After `corpus:lint`, and when touching the parser, model, projection or printer: parse every corpus file, compare with lint, compare comment attachment with nf-lang, write `.cache/reports/parse-corpus.{json,md}`, `ast-corpus.{json,md}` and `round-trip.md` (lossless round trip, F-104), `model-corpus.md` (include resolution, F-105), `projection-corpus.md` (projection, F-106), `code-nodes-corpus.md` (code nodes, F-108), `legacy-projection.md` (legacy projection share, F-107), `undefined-names-corpus.md` (nf-lang's "is not defined" errors against ours, F-324), and check the config AST snapshots and ranges; `pnpm test:corpus config-ast -u` rewrites the snapshots after an intended AST change or a pin bump (about 4 minutes); `--shard=<i>/<n>` runs a share of the test files (CI runs four shards) |
@@ -87,6 +88,7 @@ Never edit these. Regenerate them.
 - `packages/lang-*/catalogue/*.json`: `pnpm gen:catalogue <version>` (CI job `catalogue` checks it)
 - `packages/engine/src/generated/**`: `pnpm gen:schema-validator`
 - `packages/lang-*/palette.json`: `pnpm gen:palette <version>` from the hand-edited `palette.yaml`
+- the YAML front matter of `DESIGN.md`, `docs/design/style-guide.html` and `docs/design/style-guide.pdf`: `pnpm gen:design --pdf` from `apps/web/src/tokens.css` (the body of `DESIGN.md` is hand-written)
 - `packages/lang-*/templates.json`: `pnpm gen:templates <version>` from the hand-edited `packages/lang-*/templates/` trees
 - `packages/lang-*/test/printer/formatted*/**`: `pnpm oracle --write-format`
 - `packages/engine/test/metro/**/*.svg`: `pnpm oracle --nf-metro <path> --write-metro`
@@ -113,6 +115,7 @@ If your change adds a dependency, moves a package boundary, changes a stored or 
 ## Conventions that tools don't enforce
 
 - UI copy and docs in British English, sentence case, no emoji.
+- Front-end work follows `DESIGN.md` (tokens, components, do's and don'ts); read it before changing `apps/web/`. `apps/web/test/design-lint.test.ts` enforces the parts a test can check.
 - React Flow node components are presentational. Logic belongs in `packages/engine` (AR-31).
 - Conventional Commits, with the package name as scope: `feat(engine): …`.
 
