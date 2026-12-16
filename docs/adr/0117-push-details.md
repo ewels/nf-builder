@@ -25,8 +25,9 @@ Opening a project writes `.nf-builder/layout.json`, so every imported project wo
 6. **When state is known.** Change counts are computed in the worker (SHA-1 over stored bytes, cached per path and dropped when a file changes; a hand-written SHA-1 where `crypto.subtle` is missing, ADR 0044). "Branch moved" is known only after a head check, made when the dialog opens and on Refresh; nothing polls. A legacy project without a baseline builds one when the dialog opens; until then the header says "Check changes".
 7. **Push scope and copy.** Push is for the open project only. Branch names use the local date. The compare link for a tag or commit import uses the repository's default branch as base. Welcome page rows add "· N changes" or "· no changes". A signed-out user can open the dialog, which offers sign-in instead of Commit and push. A local file at a remote path that was never imported overwrites it.
 8. **Recording a push.** If GitHub accepted the push but storing the new baseline fails, the dialog still shows the links with a warning; the next push goes to a new branch (its parent no longer matches).
-9. **Backups** keep manifest version 1 and add an optional per-project `baseline`, limited on restore to the files restored.
+9. **Backups** keep manifest version 1 and add an optional per-project `baseline`. A restore keeps every baseline entry except those of files it skipped under IO-12, so a local deletion not yet pushed survives; when a skip list was cut short at its cap, only entries for restored files are kept (a deletion may be forgotten, never invented).
 10. **Live tests** for push wait for the maintainer's test repository and token (opt-in `F409_LIVE=1`), as for F-402.
+11. **One header control.** With no project open, or a project not linked to GitHub, the header shows the account button (reading "Not linked" for an open unlinked project), which opens the GitHub account dialog. For a linked project it shows the project's status (Signed out, Check changes, Branch moved, N changes, Up to date) and opens Commit and push, whose "GitHub account…" button opens the account dialog. Amends ADR 0116 point 5.
 
 ## Consequences
 
