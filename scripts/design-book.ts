@@ -354,7 +354,7 @@ ${note([
       `<code>--motion-medium</code> ${esc(shared("motion-medium"))}: panels and popovers.`,
       "Both are 0 under reduced motion. Nothing moves on its own.",
     ])}</div>
-<div><h3 class="caps">Elevation</h3><div class="shadow-grid">${[
+<div><h3 class="caps">Elevation</h3><div class="shadow-grid" data-raster>${[
       ["1", "Nodes"],
       ["2", "Canvas toolbars"],
       ["3", "Menus, lists, toasts"],
@@ -390,7 +390,7 @@ ${note([
     `<div class="two-col">
 ${card(
   "Variants and states",
-  `<div class="matrix"><span></span><span class="matrix-head">Rest</span><span class="matrix-head">Hover</span><span class="matrix-head">Focus</span><span class="matrix-head">Disabled</span>
+  `<div class="matrix" data-raster><span></span><span class="matrix-head">Rest</span><span class="matrix-head">Hover</span><span class="matrix-head">Focus</span><span class="matrix-head">Disabled</span>
 ${btnRow("Primary", "Create")}${btnRow("Secondary", "Cancel")}${btnRow("Ghost", "Back")}${btnRow("Danger", "Delete")}</div>`,
   [
     "Primary: the one action that finishes the task (Apply, Create project).",
@@ -891,7 +891,7 @@ code, .mono { font-family: var(--font-mono); font-size: 0.92em; font-variant-lig
 .radius-row { gap: 14px; align-items: flex-start; }
 .radius-item { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-sm); width: 22mm; }
 .radius-box { width: 52px; height: 40px; border: 1px solid var(--border-strong); background: var(--surface-2); margin-bottom: 4px; }
-.shadow-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 6px; }
+.shadow-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 12px 14px 30px; margin: -8px 0 -24px; background: var(--surface); }
 .shadow-card { padding: 12px; border-radius: var(--radius-2); background: var(--surface); display: flex; flex-direction: column; font-size: var(--text-sm); color: var(--text-muted); }
 .btn.is-focus { box-shadow: var(--focus-ring); }
 input.is-focus-input { border-color: var(--focus) !important; box-shadow: 0 0 0 1px var(--focus); }
@@ -901,7 +901,7 @@ input.is-focus-input { border-color: var(--focus) !important; box-shadow: 0 0 0 
 .spec > h2 { margin: 0; font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); }
 .spec-body { display: flex; flex-direction: column; gap: 8px; }
 .spec .notes { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); }
-.matrix { display: grid; grid-template-columns: 22mm repeat(4, auto); gap: 10px 12px; align-items: center; justify-content: start; }
+.matrix { background: var(--surface); padding: 6px; margin: -6px; display: grid; grid-template-columns: 22mm repeat(4, auto); gap: 10px 12px; align-items: center; justify-content: start; }
 .matrix-head { font-size: var(--text-xs); color: var(--text-subtle); }
 .matrix-label { font-size: var(--text-sm); color: var(--text-muted); }
 .btn-primary.is-hover { background: var(--accent-hover); }

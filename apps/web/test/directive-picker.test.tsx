@@ -179,4 +179,23 @@ describe("F-303 directive summaries", () => {
       ),
     ).toBe("Define the number of CPUs");
   });
+
+  it("F-303 UX-41: an e.g. or i.e. aside doesn't cut a summary short", async () => {
+    const { shortSummary } = await import("../src/popup/directive-picker");
+    expect(
+      shortSummary(
+        "The `accelerator` directive allows you to request hardware accelerators (e.g. GPUs) for the task execution.",
+      ),
+    ).toBe("Request hardware accelerators for the task execution");
+    expect(
+      shortSummary(
+        "The `echo` directive allows you to print the process standard output to Nextflow's standard output, i.e. the console.",
+      ),
+    ).toBe("Print the process standard output to Nextflow's standard output");
+    expect(
+      shortSummary(
+        "The `memory` directive allows you to define how much memory is required by each task. Can be a string (e.g. `8 GB`).",
+      ),
+    ).toBe("Define how much memory is required by each task");
+  });
 });

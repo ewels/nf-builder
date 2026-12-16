@@ -483,9 +483,33 @@ async function printPdf(root: string): Promise<void> {
     executablePath ? { executablePath } : {},
   );
   try {
-    const page = await browser.newPage();
+    const page = await browser.newPage({ deviceScaleFactor: 2 });
     await page.goto(`file://${join(root, GUIDE)}`);
     await page.evaluate("document.fonts.ready");
+    // Chromium writes blurred box shadows into a PDF as soft masks, which some viewers draw as grey boxes. Elements
+    // marked data-raster (the elevation specimen) print as a picture of themselves; every other blurred shadow is dropped.
+    const rasters = page.locator("[data-raster]");
+    while ((await rasters.count()) > 0) {
+      const png = (
+        await rasters.first().screenshot({ animations: "disabled" })
+      ).toString("base64");
+      await page.evaluate(`(() => {
+        const box = document.querySelector("[data-raster]");
+        const img = document.createElement("img");
+        img.src = "data:image/png;base64,${png}";
+        img.style.cssText = "display:block;width:" + box.offsetWidth + "px;height:" + box.offsetHeight + "px;margin:" + getComputedStyle(box).margin;
+        box.replaceWith(img);
+      })()`);
+    }
+    await page.evaluate(`for (const el of document.querySelectorAll(".page *")) {
+      const shadows = getComputedStyle(el).boxShadow;
+      if (shadows === "none") continue;
+      const blurred = shadows.split(/,(?![^(]*\\))/).some((s) => {
+        const lengths = s.replace(/rgba?\\([^)]*\\)/g, "").match(/-?[\\d.]+px/g) ?? [];
+        return parseFloat(lengths[2] ?? "0") > 0;
+      });
+      if (blurred) el.style.boxShadow = "none";
+    }`);
     await page.emulateMedia({ media: "print" });
     // Each page of the book has a fixed size: content that doesn't fit would be cut off in the PDF.
     const overflowing =
