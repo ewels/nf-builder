@@ -188,7 +188,6 @@ export function createGithubAccountStore(
           fetch: deps.fetch,
           bases: studio.bases,
           proxied: true,
-          contents: "blobs",
           credentials: "same-origin",
         });
       return createGithubClient(

@@ -22,7 +22,7 @@ export interface Stub {
 }
 
 /** A stand-in for api.github.com or raw.githubusercontent.com: records every request and answers 200. */
-export function startStub(_name: "api" | "raw"): Promise<Stub> {
+export function startStub(): Promise<Stub> {
   const requests: StubRequest[] = [];
   const server = createServer((req, res) => {
     requests.push({
@@ -172,8 +172,8 @@ async function runScenario(
 ): Promise<string[]> {
   const problems: string[] = [];
   const fail = (m: string) => problems.push(`[${s.name}] ${m}`);
-  const api = await startStub("api");
-  const raw = await startStub("raw");
+  const api = await startStub();
+  const raw = await startStub();
   const name = `nf-builder-studio-smoke-${randomBytes(4).toString("hex")}`;
   const site = `http://127.0.0.1:${o.port}/`;
   const responses: { label: string; text: string }[] = [];

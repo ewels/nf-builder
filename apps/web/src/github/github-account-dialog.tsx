@@ -34,8 +34,6 @@ export function GithubAccountDialog(
   const [remember, setRemember] = useState(false);
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  // the pasted text is dropped when the dialog goes
-  useEffect(() => () => setToken(""), []);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

@@ -59,7 +59,6 @@ const githubView = (
   over: Partial<GithubImportView> = {},
 ): GithubImportView => ({
   state: { status: "idle" },
-  identity: "",
   repo: "",
   ref: "",
   setRepo: () => undefined,

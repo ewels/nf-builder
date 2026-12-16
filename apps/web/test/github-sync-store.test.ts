@@ -24,6 +24,7 @@ const ok = (n: number): ProjectChanges => ({
   kind: "ok",
   source: source("a".repeat(40)),
   changes: { added: [], modified: [], deleted: [], managed: [] },
+  baselineShas: {},
   count: n,
 });
 

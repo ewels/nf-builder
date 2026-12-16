@@ -16,6 +16,7 @@ const ok = (count: number) =>
     kind: "ok",
     source,
     changes: { ...none, modified: Array(count).fill("main.nf") },
+    baselineShas: {},
     count,
   }) as const;
 const base = {
@@ -42,6 +43,8 @@ describe("F-410 step 1 UX-63: controlView", () => {
       changes: { kind: "not-linked" },
     });
     expect(b.action).toBe("account");
+    expect(b.label).toBe("Not linked");
+    expect(b.ariaLabel.toLowerCase()).toContain(b.label.toLowerCase());
     expect(b.ariaLabel).toContain("This project isn't linked");
     expect(b.ariaLabel.startsWith("GitHub account")).toBe(true);
   });

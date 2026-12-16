@@ -5,7 +5,7 @@ import type { StoredFile } from "./types";
 export interface BlobShaCache {
   /** The open project: per-path SHAs, filled lazily, dropped by `forget`. */
   readonly open: {
-    reset(projectId: string | null): void;
+    reset(): void;
     forget(paths: Iterable<string>): void;
     sha(
       path: string,
@@ -16,7 +16,7 @@ export interface BlobShaCache {
   stored(
     projectId: string,
     updatedAt: number,
-    files: () => Promise<readonly StoredFile[]>,
+    files: readonly StoredFile[],
   ): Promise<ReadonlyMap<string, string>>;
   drop(projectId: string): void;
 }
@@ -51,8 +51,7 @@ export function createBlobShaCache(
       const have = stored.get(projectId);
       if (have?.updatedAt === updatedAt) return have.shas;
       const shas = new Map<string, string>();
-      for (const f of await files())
-        shas.set(f.path, await hash(storedBytes(f)));
+      for (const f of files) shas.set(f.path, await hash(storedBytes(f)));
       stored.set(projectId, { updatedAt, shas });
       return shas;
     },

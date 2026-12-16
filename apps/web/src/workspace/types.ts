@@ -151,6 +151,8 @@ export type ProjectChanges =
       readonly kind: "ok";
       readonly source: GithubSource;
       readonly changes: ChangeList;
+      /** The baseline blob SHA of each modified and deleted path, for the baseline side of a diff (F-411, IO-17). */
+      readonly baselineShas: Readonly<Record<string, string>>;
       /** Added, modified and deleted files; the layout sidecar isn't counted (ADR 0117 point 1). */
       readonly count: number;
     };

@@ -372,7 +372,7 @@ export async function openProjectDb(
     },
 
     createProject: (meta, files, baseline) =>
-      insert([{ meta, files, ...(baseline ? { baseline } : {}) }]),
+      insert([{ meta, files, baseline }]),
 
     createProjects: (list) => insert(list),
 

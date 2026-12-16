@@ -148,8 +148,6 @@ export interface GithubClientOptions {
   readonly token?: string;
   /** Default GITHUB_BASES; the Studio proxy passes same-origin bases (ADR 0114). */
   readonly bases?: GithubBases;
-  /** "raw": raw host (F-401). "blobs": one API request per file. Default: "blobs" when `token` is set or `proxied` is true, else "raw". */
-  readonly contents?: "raw" | "blobs";
   /** Requests are authenticated by someone else (the Studio proxy): errors are marked authenticated, no header is sent. */
   readonly proxied?: boolean;
   /** Fetch credentials mode. Default "omit"; the Studio proxy uses "same-origin" (ADR 0115). */
@@ -178,15 +176,26 @@ export function treeCandidates(entries: readonly TreeEntry[]): PlanCandidate[] {
   return out;
 }
 
+const JSON_ACCEPT = "application/vnd.github+json";
+
 export function createGithubClient(o: GithubClientOptions): GithubClient {
   const bases = o.bases ?? GITHUB_BASES;
   const authenticated = o.token !== undefined || o.proxied === true;
-  const contents = o.contents ?? (authenticated ? "blobs" : "raw");
+  // one API request per file when requests are authenticated, else the raw host (F-401)
+  const contents = authenticated ? "blobs" : "raw";
   const credentials = o.credentials ?? "omit";
   const concurrency = o.concurrency ?? 8;
   const retryDelayMs = o.retryDelayMs ?? 1000;
   const sleep =
     o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+
+  const readJson = async (res: Response): Promise<unknown> => {
+    try {
+      return await res.json();
+    } catch {
+      return null;
+    }
+  };
 
   async function get(
     url: string,
@@ -230,21 +239,16 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
     call: WriteCall,
     signal: AbortSignal | undefined,
   ): Promise<unknown> {
+    const headers: Record<string, string> = {
+      Accept: JSON_ACCEPT,
+      "Content-Type": "application/json",
+      ...(o.token === undefined ? {} : { Authorization: `Bearer ${o.token}` }),
+    };
     let res: Response;
     try {
       res = await o.fetch(url, {
         method,
-        headers:
-          o.token !== undefined
-            ? {
-                Accept: "application/vnd.github+json",
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${o.token}`,
-              }
-            : {
-                Accept: "application/vnd.github+json",
-                "Content-Type": "application/json",
-              },
+        headers,
         body: JSON.stringify(payload),
         credentials,
         ...(signal === undefined ? {} : { signal }),
@@ -255,12 +259,7 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
         throw new GithubError("aborted", "Cancelled.", detail);
       throw new GithubError("network", "Couldn't reach GitHub.", detail);
     }
-    let body: unknown = null;
-    try {
-      body = await res.json();
-    } catch {
-      body = null;
-    }
+    const body = await readJson(res);
     if (!res.ok) {
       const token = o.token;
       const message = (body as { message?: unknown } | null)?.message;
@@ -280,14 +279,6 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
         authenticated,
       });
     return sha;
-  };
-
-  const readJson = async (res: Response): Promise<unknown> => {
-    try {
-      return await res.json();
-    } catch {
-      return null;
-    }
   };
 
   const base64 = (bytes: Uint8Array): string => {
@@ -324,7 +315,7 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
   ): Promise<TreeEntry[]> {
     const res = await get(
       treeUrl(r, sha, bases),
-      "application/vnd.github+json",
+      JSON_ACCEPT,
       "api",
       null,
       signal,
@@ -360,19 +351,8 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
   }
 
   async function user(signal?: AbortSignal): Promise<GithubUser> {
-    const res = await get(
-      userUrl(bases),
-      "application/vnd.github+json",
-      "api",
-      null,
-      signal,
-    );
-    let body: unknown;
-    try {
-      body = await res.json();
-    } catch {
-      body = null;
-    }
+    const res = await get(userUrl(bases), JSON_ACCEPT, "api", null, signal);
+    const body = await readJson(res);
     const login = (body as { login?: unknown } | null)?.login;
     if (typeof login !== "string" || login === "")
       throw new GithubError("unexpected", "GitHub returned no user.", {
@@ -506,8 +486,6 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
     if (state.failure !== null) throw state.failure;
     return results;
   }
-
-  const JSON_ACCEPT = "application/vnd.github+json";
 
   return {
     async repository(r, signal) {

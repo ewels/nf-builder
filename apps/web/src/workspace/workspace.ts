@@ -230,11 +230,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     }
     const stored = await store.readProject(meta.id);
     if (!stored) return null;
-    return shas.stored(
-      meta.id,
-      stored.project.updatedAt,
-      async () => stored.files,
-    );
+    return shas.stored(meta.id, stored.project.updatedAt, stored.files);
   };
 
   const metaOf = (id: string): ProjectMeta | undefined =>
@@ -253,7 +249,19 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     const local = await localShas(meta);
     if (local === null) throw new Error("That project no longer exists.");
     const changes = diffBaseline(local, baseline);
-    return { kind: "ok", source, changes, count: changeCount(changes) };
+    const shaOfPath = new Map(baseline.map((e) => [e.path, e.sha]));
+    const baselineShas: Record<string, string> = {};
+    for (const path of [...changes.modified, ...changes.deleted]) {
+      const sha = shaOfPath.get(path);
+      if (sha !== undefined) baselineShas[path] = sha;
+    }
+    return {
+      kind: "ok",
+      source,
+      changes,
+      baselineShas,
+      count: changeCount(changes),
+    };
   };
 
   const flushAll = async () => (db ? autosaver.flush() : status.save);
@@ -390,7 +398,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
       serial(async () => {
         await flushAll();
         currentId = null;
-        shas.open.reset(null);
+        shas.open.reset();
         push({ current: null, openError: null });
         return engine.open(request, onProgress);
       }),
@@ -400,7 +408,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
         await flushAll();
         await engine.close();
         currentId = null;
-        shas.open.reset(null);
+        shas.open.reset();
         push({ current: null });
       }),
 
@@ -605,7 +613,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
         const stored = await store.readProject(id);
         if (!stored) throw new Error("That project no longer exists.");
         currentId = null;
-        shas.open.reset(null);
+        shas.open.reset();
         push({
           current: null,
           openError: null,
@@ -620,7 +628,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
           const touched =
             (await store.touchProject(id, now())) ?? stored.project;
           currentId = id;
-          shas.open.reset(id);
+          shas.open.reset();
           push({
             current: touched,
             opening: null,
@@ -661,7 +669,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
         if (currentId === id) {
           await engine.close();
           currentId = null;
-          shas.open.reset(null);
+          shas.open.reset();
           push({ current: null });
         }
         await store.deleteProject(id);

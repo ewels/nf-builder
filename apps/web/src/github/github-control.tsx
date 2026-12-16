@@ -4,26 +4,22 @@
 import { type JSX, useRef } from "react";
 import { useProjects } from "../project/project-store";
 import { type GithubMode, useGithubAccount } from "./account-store";
-import { type ControlView, controlView } from "./control-view";
+import { accountName, type ControlView, controlView } from "./control-view";
 import { useGithubSync } from "./sync-store";
 
 export function GithubAccountButton(props: {
   readonly mode: GithubMode;
   readonly login: string | null;
+  /** The visible text when it isn't the login ("Not linked" for a project without a repository, F-410). */
+  readonly text?: string;
   /** The accessible name when it says more than the account (a project that isn't linked, F-410). */
   readonly label?: string;
   onOpen(opener: HTMLElement): void;
 }): JSX.Element {
   const ref = useRef<HTMLButtonElement>(null);
-  const text = props.login ?? "GitHub";
+  const text = props.text ?? props.login ?? "GitHub";
   // the accessible name contains the visible text (WCAG 2.5.3)
-  const label =
-    props.label ??
-    (props.login === null
-      ? props.mode === "studio"
-        ? "GitHub account (using this Studio's token)"
-        : "GitHub account (signed out)"
-      : `GitHub account (signed in as ${props.login})`);
+  const label = props.label ?? accountName(props.mode, props.login);
   return (
     <button
       ref={ref}
@@ -85,6 +81,7 @@ export function GithubControlHost(): JSX.Element {
       <GithubAccountButton
         mode={mode}
         login={login}
+        text={view.label}
         label={view.ariaLabel}
         onOpen={(opener) => openDialog(opener)}
       />

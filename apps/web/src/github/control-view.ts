@@ -37,19 +37,23 @@ export interface ControlInput {
 
 const plural = (n: number): string => `${n} ${n === 1 ? "change" : "changes"}`;
 
+/** The account's name for assistive technology: who is signed in, or how the app gets its token (F-402). */
+export function accountName(mode: GithubMode, login: string | null): string {
+  if (login !== null) return `GitHub account (signed in as ${login})`;
+  return mode === "studio"
+    ? "GitHub account (using this Studio's token)"
+    : "GitHub account (signed out)";
+}
+
 function accountView(input: ControlInput): ControlView {
-  const name =
-    input.login === null
-      ? input.mode === "studio"
-        ? "GitHub account (using this Studio's token)"
-        : "GitHub account (signed out)"
-      : `GitHub account (signed in as ${input.login})`;
-  const linked = input.projectId !== null && input.source === null;
+  const name = accountName(input.mode, input.login);
+  const unlinked = input.projectId !== null && input.source === null;
   return {
-    state: linked ? "not-linked" : "account",
-    label: input.login ?? "GitHub",
-    ariaLabel: linked
-      ? `${name}. This project isn't linked to a GitHub repository.`
+    state: unlinked ? "not-linked" : "account",
+    // the visible text sits inside the accessible name (WCAG 2.5.3)
+    label: unlinked ? "Not linked" : (input.login ?? "GitHub"),
+    ariaLabel: unlinked
+      ? `${name}: not linked. This project isn't linked to a GitHub repository.`
       : name,
     action: "account",
     tone: "neutral",

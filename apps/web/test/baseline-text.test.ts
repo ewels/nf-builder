@@ -27,18 +27,15 @@ describe("baseline texts", () => {
     expect(readBlob).toHaveBeenCalledTimes(3);
   });
 
-  it("F-411 step 1 UX-63: binary content gives { binary: true }; shaOf lists a commit's tree once", async () => {
+  it("F-411 step 1 UX-63: binary content gives { binary: true }, and text() fetches once per (repo, sha)", async () => {
     const readBlob = vi.fn().mockResolvedValue(bytes(0x61, 0x00, 0x62));
-    const listTree = vi.fn().mockResolvedValue([
-      { path: "a.nf", type: "blob", sha: "x1", mode: "100644", size: 1 },
-      { path: "d", type: "tree", sha: "x2", mode: "040000", size: null },
-    ]);
     const texts = createBaselineTexts(
-      () => ({ readBlob, listTree }) as unknown as GithubClient,
+      () => ({ readBlob }) as unknown as GithubClient,
     );
     expect(await texts.text(repo, "s")).toEqual({ binary: true });
-    expect(await texts.shaOf(repo, "c", "a.nf")).toBe("x1");
-    expect(await texts.shaOf(repo, "c", "d")).toBeNull();
-    expect(listTree).toHaveBeenCalledTimes(1);
+    expect(await texts.text(repo, "s")).toEqual({ binary: true });
+    expect(readBlob).toHaveBeenCalledTimes(1);
+    await texts.text({ owner: "o", name: "other" }, "s");
+    expect(readBlob).toHaveBeenCalledTimes(2);
   });
 });

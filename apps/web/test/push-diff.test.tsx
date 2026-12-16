@@ -42,25 +42,13 @@ const show = async (el: React.ReactElement) => {
 describe("PushDiff", () => {
   it("F-411 step 2 UX-63: an added file diffs against an empty original, a deleted one against an empty modified", async () => {
     await show(
-      <PushDiff
-        path="a.nf"
-        change="added"
-        original=""
-        modified="new"
-        problem={null}
-      />,
+      <PushDiff path="a.nf" change="added" original="" modified="new" />,
     );
     const added = host.querySelector("[data-testid=stub]");
     expect(added?.getAttribute("data-original")).toBe("");
     expect(added?.getAttribute("data-modified")).toBe("new");
     await show(
-      <PushDiff
-        path="a.nf"
-        change="deleted"
-        original="old"
-        modified=""
-        problem={null}
-      />,
+      <PushDiff path="a.nf" change="deleted" original="old" modified="" />,
     );
     const gone = host.querySelector("[data-testid=stub]");
     expect(gone?.getAttribute("data-original")).toBe("old");
@@ -69,13 +57,7 @@ describe("PushDiff", () => {
 
   it("F-411 step 2 UX-63: a binary file shows the no-diff note", async () => {
     await show(
-      <PushDiff
-        path="a.bin"
-        change="modified"
-        original={null}
-        modified="x"
-        problem={null}
-      />,
+      <PushDiff path="a.bin" change="modified" original={null} modified="x" />,
     );
     expect(host.textContent).toContain("Binary file");
     expect(host.querySelector("[data-testid=stub]")).toBeNull();

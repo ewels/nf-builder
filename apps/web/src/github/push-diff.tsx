@@ -8,21 +8,14 @@ const TextDiff = lazy(() => import("../code/text-diff"));
 
 export type DiffChange = "added" | "modified" | "deleted";
 
-/** `null` for a side means "binary"; `problem` replaces the diff while set. */
+/** `null` for a side means "binary". */
 export function PushDiff(props: {
   readonly path: string;
   readonly change: DiffChange;
   readonly original: string | null;
   readonly modified: string | null;
-  readonly problem: string | null;
 }): JSX.Element {
-  const { path, change, original, modified, problem } = props;
-  if (problem !== null)
-    return (
-      <p className="muted" role="status">
-        {problem}
-      </p>
-    );
+  const { path, change, original, modified } = props;
   if (original === null || modified === null)
     return (
       <p className="muted" role="status">
@@ -36,8 +29,8 @@ export function PushDiff(props: {
           <TextDiff
             name={path}
             language={editorLanguageOf(path)}
-            original={change === "added" ? "" : original}
-            modified={change === "deleted" ? "" : modified}
+            original={original}
+            modified={modified}
             label={`Changes to ${path}`}
           />
         </Suspense>
@@ -127,7 +120,6 @@ export function PushDiffLoader(props: {
       change={change}
       original={state.original}
       modified={state.modified}
-      problem={null}
     />
   );
 }

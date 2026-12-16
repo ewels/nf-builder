@@ -27,7 +27,7 @@ const sizeOf = (f: { text?: string; bytes?: Uint8Array }): number =>
 /** A stored project's record for the manifest: the folder is added by the writer. */
 export function backupMeta(
   project: ProjectMeta,
-  baseline: readonly BaselineEntry[] = [],
+  baseline: readonly BaselineEntry[],
 ): Omit<BackupProject, "folder"> {
   const { id, name, languageVersion, createdAt, updatedAt, openedAt, source } =
     project;

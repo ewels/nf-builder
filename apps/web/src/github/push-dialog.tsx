@@ -9,30 +9,9 @@ import { type JSX, type ReactNode, useId, useState } from "react";
 import { useModal } from "../project/project-dialogs";
 import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import type { PushPreparation } from "./push-flow";
-import type { PushProblem } from "./push-messages";
+import { type PushPhase, prepOf } from "./push-phase";
 
 type ChangeKind = "added" | "modified" | "deleted";
-
-export type PushPhase =
-  | { readonly kind: "loading" }
-  | { readonly kind: "ready"; readonly prep: PushPreparation }
-  | {
-      readonly kind: "pushing";
-      readonly step: PushStep;
-      readonly done: number;
-      readonly total: number;
-    }
-  | {
-      readonly kind: "done";
-      readonly result: PushResult;
-      /** Why the push couldn't be recorded locally, when it couldn't. */
-      readonly unrecorded: string | null;
-    }
-  | {
-      readonly kind: "failed";
-      readonly problem: PushProblem;
-      readonly prep: PushPreparation | null;
-    };
 
 export interface PushDialogProps {
   readonly repo: string;
@@ -98,6 +77,8 @@ function Changes(props: {
   readonly selected: { path: string; change: ChangeKind } | null;
   onSelect(entry: { path: string; change: ChangeKind } | null): void;
   readonly selectable: boolean;
+  /** The id of the element that holds the selected path's diff. */
+  readonly diffId: string;
 }): JSX.Element {
   const { changes } = props.prep;
   return (
@@ -115,7 +96,8 @@ function Changes(props: {
                     <button
                       type="button"
                       className="btn btn-ghost push-path"
-                      aria-pressed={props.selected?.path === path}
+                      aria-expanded={props.selected?.path === path}
+                      aria-controls={props.diffId}
                       onClick={() =>
                         props.onSelect(
                           props.selected?.path === path
@@ -147,18 +129,14 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
   const ids = useId();
   const titleId = `${ids}-title`;
   const messageId = `${ids}-message`;
+  const diffId = `${ids}-diff`;
   const [selected, setSelected] = useState<{
     path: string;
     change: ChangeKind;
   } | null>(null);
   const close = () => modal.ref.current?.close();
   const { phase } = props;
-  const prep =
-    phase.kind === "ready"
-      ? phase.prep
-      : phase.kind === "failed"
-        ? phase.prep
-        : null;
+  const prep = prepOf(phase);
   const empty = props.message.trim() === "";
   const canPush =
     prep !== null && prep.check !== null && prep.count > 0 && !empty;
@@ -288,8 +266,11 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
               selected={selected}
               onSelect={setSelected}
               selectable={props.renderDiff !== undefined}
+              diffId={diffId}
             />
-            {selected !== null ? props.renderDiff?.(selected) : null}
+            <div id={diffId}>
+              {selected !== null ? props.renderDiff?.(selected) : null}
+            </div>
             <label className="dialog-field" htmlFor={messageId}>
               <span>Commit message</span>
               <textarea

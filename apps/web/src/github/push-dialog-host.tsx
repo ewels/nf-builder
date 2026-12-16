@@ -17,7 +17,6 @@ import { focusTarget } from "../project/focus-target";
 import { useProjects } from "../project/project-store";
 import { githubAccount, useGithubAccount } from "./account-store";
 import { createBaselineTexts } from "./baseline-text";
-import type { PushPhase } from "./push-dialog";
 import { type DiffSources, PushDiffLoader } from "./push-diff";
 import {
   type PushFlowDeps,
@@ -26,6 +25,7 @@ import {
   runPush,
 } from "./push-flow";
 import { pushProblem } from "./push-messages";
+import { type PushPhase, prepOf } from "./push-phase";
 import { githubSync, useGithubSync } from "./sync-store";
 
 const PushDialog = lazy(() =>
@@ -43,12 +43,7 @@ const diffSources = (prep: PushPreparation): DiffSources => {
     async baseline(path, signal) {
       if ("error" in parsed)
         throw new Error("The repository name isn't valid.");
-      const sha = await baselineTexts.shaOf(
-        parsed.repo,
-        prep.source.sha,
-        path,
-        signal,
-      );
+      const sha = prep.baselineShas[path] ?? null;
       if (sha === null) return null;
       const got = await baselineTexts.text(parsed.repo, sha, signal);
       return "text" in got ? got.text : "binary";
@@ -60,9 +55,6 @@ const diffSources = (prep: PushPreparation): DiffSources => {
     },
   };
 };
-
-const prepOf = (p: PushPhase): PushPreparation | null =>
-  p.kind === "ready" || p.kind === "failed" ? p.prep : null;
 
 const deps = (): PushFlowDeps => ({
   workspace: getEngine,
@@ -106,6 +98,8 @@ export function PushDialogHost(): JSX.Element | null {
         if (abort.signal.aborted) return;
         if (!edited.current) setMessage(prep.message);
         setPhase({ kind: "ready", prep });
+        // a legacy project's baseline was just built: the header and the unsaved-changes guard now have its count (ADR 0117)
+        void githubSync().getState().refresh();
       },
       (error) => {
         if (abort.signal.aborted) return;
@@ -161,10 +155,10 @@ export function PushDialogHost(): JSX.Element | null {
       });
   }, [phase, message]);
 
-  const readyPrep = phase.kind === "ready" ? phase.prep : null;
+  const phasePrep = prepOf(phase);
   const sources = useMemo(
-    () => (readyPrep === null ? null : diffSources(readyPrep)),
-    [readyPrep],
+    () => (phasePrep === null ? null : diffSources(phasePrep)),
+    [phasePrep],
   );
 
   if (!open || projectId === null) return null;

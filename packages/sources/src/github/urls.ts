@@ -18,14 +18,11 @@ const base = (r: RepoRef, b: GithubBases): string =>
 export const commitUrl = (
   r: RepoRef,
   ref: string | null,
-  b: GithubBases = GITHUB_BASES,
+  b: GithubBases,
 ): string => `${base(r, b)}/commits/${encodeURIComponent(ref ?? "HEAD")}`;
 
-export const treeUrl = (
-  r: RepoRef,
-  sha: string,
-  b: GithubBases = GITHUB_BASES,
-): string => `${base(r, b)}/git/trees/${sha}?recursive=1`;
+export const treeUrl = (r: RepoRef, sha: string, b: GithubBases): string =>
+  `${base(r, b)}/git/trees/${sha}?recursive=1`;
 
 export const rawUrl = (
   r: RepoRef,
@@ -39,67 +36,50 @@ export const rawUrl = (
     .join("/")}`;
 
 /** One file by blob SHA, through the API (ADR 0009, ADR 0116). */
-export const blobUrl = (
-  r: RepoRef,
-  sha: string,
-  b: GithubBases = GITHUB_BASES,
-): string => `${base(r, b)}/git/blobs/${sha}`;
+export const blobUrl = (r: RepoRef, sha: string, b: GithubBases): string =>
+  `${base(r, b)}/git/blobs/${sha}`;
 
-export const userUrl = (b: GithubBases = GITHUB_BASES): string =>
-  `${b.api}/user`;
+export const userUrl = (b: GithubBases): string => `${b.api}/user`;
 
 const segments = (name: string): string =>
   name.split("/").map(encodeURIComponent).join("/");
 
-export const repoUrl = (r: RepoRef, b: GithubBases = GITHUB_BASES): string =>
-  base(r, b);
+export const repoUrl = (r: RepoRef, b: GithubBases): string => base(r, b);
 
 export const branchRefUrl = (
   r: RepoRef,
   branch: string,
-  b: GithubBases = GITHUB_BASES,
+  b: GithubBases,
 ): string => `${base(r, b)}/git/ref/heads/${segments(branch)}`;
 
-export const tagRefUrl = (
-  r: RepoRef,
-  tag: string,
-  b: GithubBases = GITHUB_BASES,
-): string => `${base(r, b)}/git/ref/tags/${segments(tag)}`;
+export const tagRefUrl = (r: RepoRef, tag: string, b: GithubBases): string =>
+  `${base(r, b)}/git/ref/tags/${segments(tag)}`;
 
 export const matchingBranchesUrl = (
   r: RepoRef,
   prefix: string,
-  b: GithubBases = GITHUB_BASES,
+  b: GithubBases,
 ): string => `${base(r, b)}/git/matching-refs/heads/${segments(prefix)}`;
 
-export const gitCommitUrl = (
-  r: RepoRef,
-  sha: string,
-  b: GithubBases = GITHUB_BASES,
-): string => `${base(r, b)}/git/commits/${sha}`;
+export const gitCommitUrl = (r: RepoRef, sha: string, b: GithubBases): string =>
+  `${base(r, b)}/git/commits/${sha}`;
 
-export const gitCommitsUrl = (
-  r: RepoRef,
-  b: GithubBases = GITHUB_BASES,
-): string => `${base(r, b)}/git/commits`;
+export const gitCommitsUrl = (r: RepoRef, b: GithubBases): string =>
+  `${base(r, b)}/git/commits`;
 
-export const gitBlobsUrl = (
-  r: RepoRef,
-  b: GithubBases = GITHUB_BASES,
-): string => `${base(r, b)}/git/blobs`;
+export const gitBlobsUrl = (r: RepoRef, b: GithubBases): string =>
+  `${base(r, b)}/git/blobs`;
 
-export const gitTreesUrl = (
-  r: RepoRef,
-  b: GithubBases = GITHUB_BASES,
-): string => `${base(r, b)}/git/trees`;
+export const gitTreesUrl = (r: RepoRef, b: GithubBases): string =>
+  `${base(r, b)}/git/trees`;
 
-export const refsUrl = (r: RepoRef, b: GithubBases = GITHUB_BASES): string =>
+export const refsUrl = (r: RepoRef, b: GithubBases): string =>
   `${base(r, b)}/git/refs`;
 
 export const updateBranchUrl = (
   r: RepoRef,
   branch: string,
-  b: GithubBases = GITHUB_BASES,
+  b: GithubBases,
 ): string => `${base(r, b)}/git/refs/heads/${segments(branch)}`;
 
 /** Web links opened in a new tab, never fetched; github.com even in a Studio. */

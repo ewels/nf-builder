@@ -20,7 +20,6 @@ const zip: ZipImportView = {
 };
 const github: GithubImportView = {
   state: { status: "idle" },
-  identity: "",
   repo: "",
   ref: "",
   setRepo: () => undefined,

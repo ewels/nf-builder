@@ -114,7 +114,7 @@ export interface PushOptions {
  * ADR 0117 point 4: more write requests than this are refused (GitHub allows 500 content-generating requests an hour).
  * It counts the files plus 3 (tree, commit, ref) and excludes up to 5 createBranch attempts.
  */
-export const MAX_WRITE_REQUESTS = 400;
+const MAX_WRITE_REQUESTS = 400;
 const MAX_RETRY_AFTER_SECONDS = 120;
 const BRANCH_ATTEMPTS = 5;
 
@@ -134,7 +134,7 @@ export function firstFreeBranch(taken: readonly string[], date: Date): string {
   return branchName(date, n);
 }
 
-const isWorkflowPath = (p: string) => p.startsWith(".github/workflows/");
+export const isWorkflowPath = (p: string) => p.startsWith(".github/workflows/");
 
 const aborted = () =>
   new GithubError("aborted", "Cancelled.", {
@@ -187,7 +187,6 @@ export async function pushChanges(
   }
 
   // 1. blobs, one at a time
-  const blobs = new Map<string, string>();
   progress?.("blobs", 0, req.files.length);
   let done = 0;
   for (const file of req.files) {
@@ -200,7 +199,6 @@ export async function pushChanges(
         `GitHub stored ${file.path} differently. Nothing was pushed.`,
         { authenticated: true },
       );
-    blobs.set(file.path, sha);
     done += 1;
     progress?.("blobs", done, req.files.length);
   }
@@ -219,7 +217,7 @@ export async function pushChanges(
           path: f.path,
           mode: f.mode,
           type: "blob" as const,
-          sha: blobs.get(f.path) ?? f.sha,
+          sha: f.sha,
         })),
         ...req.deleted.map(({ path, mode }) => ({
           path,

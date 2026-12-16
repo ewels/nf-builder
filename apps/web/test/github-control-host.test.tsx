@@ -53,6 +53,7 @@ const show = (linked: boolean) => {
         kind: "ok",
         source: meta(true).source as never,
         changes: { added: [], modified: ["a"], deleted: [], managed: [] },
+        baselineShas: {},
         count: 2,
       },
     });
@@ -73,7 +74,10 @@ describe("F-410 step 1 UX-63: the header control", () => {
 
   it("F-410 UX-63: a project that isn't linked keeps the account button, which opens the account dialog and says so", () => {
     const button = show(false);
-    expect(button.textContent).toBe("octo");
+    expect(button.textContent).toBe("Not linked");
+    expect(button.getAttribute("aria-label")?.toLowerCase()).toContain(
+      "not linked",
+    );
     expect(button.getAttribute("aria-label")).toContain("isn't linked");
     act(() => button.click());
     expect(githubSync().getState().push.open).toBe(false);

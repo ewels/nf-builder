@@ -1,15 +1,12 @@
 // The steps behind the Commit and push dialog (F-409, IO-17, IO-18): prepare (changes, baseline for a legacy project, head check),
 // then push and record. No React; the dialog host drives it.
-import {
-  baselineFromTree,
-  type ChangeList,
-  changeCount,
-} from "@nf-builder/sources";
+import { baselineFromTree, type ChangeList } from "@nf-builder/sources";
 import {
   checkTarget,
   firstFreeBranch,
   type GithubClient,
   GithubError,
+  isWorkflowPath,
   type PushCheck,
   type PushResult,
   type PushStep,
@@ -38,6 +35,8 @@ export interface PushPreparation {
   readonly projectId: string;
   readonly source: GithubSource;
   readonly changes: ChangeList;
+  /** The baseline blob SHA of each modified and deleted path (F-411). */
+  readonly baselineShas: Readonly<Record<string, string>>;
   readonly count: number;
   /** A baseline was just built from source.sha for a legacy project: files deleted before nf-builder tracked changes are missing. */
   readonly adopted: boolean;
@@ -57,7 +56,7 @@ const repoOf = (source: GithubSource) => {
 };
 
 const touchesWorkflows = (paths: readonly string[]): boolean =>
-  paths.some((p) => p.startsWith(".github/workflows/"));
+  paths.some(isWorkflowPath);
 
 /** Why the head couldn't be read, in words that fit a check rather than a push. */
 function checkProblem(error: unknown, client: GithubClient): PushProblem {
@@ -107,7 +106,7 @@ export async function preparePush(
   }
   if (result.kind !== "ok")
     throw new Error("This project isn't linked to a GitHub repository.");
-  const { source, changes } = result;
+  const { source, changes, baselineShas } = result;
   let check: PushCheck | null = null;
   let problem: PushProblem | null = null;
   let preview: string | null = null;
@@ -129,7 +128,8 @@ export async function preparePush(
     projectId,
     source,
     changes,
-    count: changeCount(changes),
+    baselineShas,
+    count: result.count,
     adopted,
     check,
     checkProblem: problem,
@@ -174,11 +174,8 @@ export async function runPush(
       "Check the branch first, then push.",
     );
   const plan = await workspace.pushPlan(prep.projectId);
-  if (!("ok" in plan) || plan.ok !== true)
-    return fail(
-      "The push didn't start",
-      `${"message" in plan ? plan.message : "The project couldn't be read."} Nothing was pushed.`,
-    );
+  if (!plan.ok)
+    return fail("The push didn't start", `${plan.message} Nothing was pushed.`);
   if (plan.source.sha !== source.sha)
     return fail(
       "The project changed",

@@ -159,6 +159,24 @@ describe("F-408 workspace changes", () => {
     expect(names(await s.workspace.changes(meta.id))).toEqual(expected);
   });
 
+  it("F-411 IO-17: changes carry the baseline SHA of each modified and deleted path", async () => {
+    const s = setup();
+    const meta = await imported(s);
+    await s.workspace.openProject(meta.id);
+    ok(await s.workspace.writeFiles([{ path: "main.nf", text: "edited\n" }]));
+    ok(await s.workspace.writeFiles([{ path: "data/s1.txt", text: null }]));
+    ok(await s.workspace.writeFiles([{ path: "new.nf", text: "n\n" }]));
+    const r = okChanges(await s.workspace.changes(meta.id));
+    const sha = async (path: string) =>
+      gitBlobSha(
+        (FILES.find((f) => f.path === path) as { data: Uint8Array }).data,
+      );
+    expect(r.baselineShas).toEqual({
+      "main.nf": await sha("main.nf"),
+      "data/s1.txt": await sha("data/s1.txt"),
+    });
+  });
+
   it("F-408 IO-16: the layout sidecar is listed as managed and not counted", async () => {
     const s = setup();
     const meta = await imported(s);

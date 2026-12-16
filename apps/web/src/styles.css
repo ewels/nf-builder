@@ -737,7 +737,11 @@ html.is-resizing body * {
   text-overflow: ellipsis;
 }
 
-/* The GitHub status control (F-410): a changed or stale state reads in the warning colour. */
+/* The GitHub status control (F-410): unpushed changes read in the accent colour, a stale or signed-out state in the warning colour. */
+.github-control-accent {
+  color: var(--accent);
+}
+
 .github-control-warning {
   color: var(--warning);
 }

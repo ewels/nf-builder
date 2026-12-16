@@ -1,5 +1,5 @@
 // The commit message the push dialog starts with (F-409, UX-63). The user can edit it; it is required and trimmed.
-import type { ChangeList } from "@nf-builder/sources";
+import { type ChangeList, changeCount } from "@nf-builder/sources";
 
 const CAP = 20;
 const LAYOUT = "Layout: canvas positions";
@@ -13,8 +13,7 @@ const group = (label: string, paths: readonly string[]): string | null => {
 
 /** One change: "Update main.nf", "Add docs/usage.md" or "Delete old.nf". Several: "Update 4 files", then a list per group. */
 export function defaultCommitMessage(changes: ChangeList): string {
-  const counted =
-    changes.added.length + changes.modified.length + changes.deleted.length;
+  const counted = changeCount(changes);
   const layout = changes.managed.length > 0 ? LAYOUT : null;
   if (counted === 0) return "Update canvas layout";
   let subject: string;

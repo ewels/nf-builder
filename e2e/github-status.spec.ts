@@ -66,6 +66,7 @@ test.describe("F-410", () => {
     await appStarted(page);
     // a project that isn't linked: the account button, which says so
     await createProjectInUi(page, "Blank");
+    await expect(accountButton(page)).toHaveText("Not linked");
     await expect(accountButton(page)).toHaveAccessibleName(
       /isn't linked to a GitHub repository/,
     );

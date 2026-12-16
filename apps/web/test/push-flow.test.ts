@@ -42,7 +42,9 @@ async function setup(
     sha: remote.initialCommit,
   };
   const changes: ChangeList = { ...noChanges, modified: ["main.nf"] };
-  const queue = over.changes ?? [{ kind: "ok", source, changes, count: 1 }];
+  const queue = over.changes ?? [
+    { kind: "ok", source, changes, baselineShas: {}, count: 1 },
+  ];
   const plan: PushPlan = {
     ok: true,
     source,
@@ -66,7 +68,13 @@ async function setup(
     ),
     adoptBaseline: vi.fn(
       async (_id: string, _sha: string, _e: readonly BaselineEntry[]) =>
-        ({ kind: "ok", source, changes, count: 1 }) as ProjectChanges,
+        ({
+          kind: "ok",
+          source,
+          changes,
+          baselineShas: {},
+          count: 1,
+        }) as ProjectChanges,
     ),
     pushPlan: vi.fn(async () => plan),
     recordPush: vi.fn(async (_id: string, push: unknown) => {

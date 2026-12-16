@@ -39,6 +39,7 @@ const prep = (over: Partial<PushPreparation> = {}): PushPreparation => ({
   projectId: "p",
   source: { kind: "github", repo: "o/n", ref: "main", sha: "a".repeat(40) },
   changes,
+  baselineShas: {},
   count: 4,
   adopted: false,
   check: {

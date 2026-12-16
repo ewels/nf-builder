@@ -95,7 +95,7 @@ describe("scripts/studio-smoke.ts", () => {
   });
 
   it("F-412: startStub records method, URL and headers of a real request and closes", async () => {
-    const stub = await startStub("api");
+    const stub = await startStub();
     await new Promise<void>((resolve, reject) => {
       const req = request(
         {
