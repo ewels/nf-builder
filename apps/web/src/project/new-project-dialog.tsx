@@ -22,8 +22,8 @@ import {
 import type { GithubMode } from "../github/account-store";
 import type { RepositoryChoice } from "../github/create-repo-flow";
 import {
-  type CreateRepoProblem,
   createRepoProblem,
+  type RepoFieldProblem,
 } from "../github/create-repo-messages";
 import { BackupSummaryView } from "../import/backup-summary";
 import {
@@ -94,13 +94,13 @@ export interface NewProjectForm {
   readonly repo?: RepoForm;
 }
 
-/** The request for a filled-in form, or the message to show when it can't be made. */
 /** A message, and the repository field it belongs on when it is about one (F-413). */
 export interface RequestError {
   readonly error: string;
   readonly field?: "owner" | "name";
 }
 
+/** The request for a filled-in form, or the message to show when it can't be made. */
 export function newProjectRequest(
   form: NewProjectForm,
   list: TemplateList | null,
@@ -200,7 +200,8 @@ export interface NewProjectDialogProps {
   readonly useZipImport: () => ZipImportView;
   /** The GitHub import hook (`useGithubImport`): its listing is dropped when the dialog closes. */
   readonly useGithubImport: () => GithubImportView;
-  onCreate(request: NewProjectRequest): Promise<void>;
+  /** `signal` aborts when the dialog closes: a project not yet stored must then not be (F-413). */
+  onCreate(request: NewProjectRequest, signal: AbortSignal): Promise<void>;
   /** Restores the staged backup as new projects (F-406). */
   onRestore(id: string): Promise<void>;
   /** Downloads, stores and opens a reviewed repository (F-401). Rejects with a `GithubError` or an `Error`. */
@@ -274,23 +275,34 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
   const [typedName, setTypedName] = useState<string | null>(null);
   const [resolvedOwner, setResolvedOwner] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedRepository | null>(null);
-  const [repoProblem, setRepoProblem] = useState<Pick<
-    CreateRepoProblem,
-    "message" | "field"
-  > | null>(null);
-  const [creating, setCreating] = useState<string | null>(null);
+  const [repoProblem, setRepoProblem] = useState<
+    (RepoFieldProblem & { readonly signIn: boolean }) | null
+  >(null);
+  const [repoStep, setRepoStep] = useState<{
+    readonly step: "creating" | "reading";
+    readonly slug: string;
+  } | null>(null);
   const resolving = useRef<AbortController | null>(null);
   useEffect(() => () => resolving.current?.abort(), []);
-  const repoForm: RepoForm = {
-    ...repo,
-    owner: typedOwner ?? account.login ?? resolvedOwner ?? "",
-    name: typedName ?? repoNameFor(name),
-  };
-  const changeRepo = (next: RepoForm, edited: { name?: boolean }) => {
+  // once GitHub has created the repository its owner, name and visibility are fixed
+  const repoForm: RepoForm =
+    created === null
+      ? {
+          ...repo,
+          owner: typedOwner ?? account.login ?? resolvedOwner ?? "",
+          name: typedName ?? repoNameFor(name),
+        }
+      : {
+          enabled: repo.enabled,
+          owner: created.owner,
+          name: created.name,
+          private: created.private,
+        };
+  const changeRepo = (next: RepoForm) => {
     setRepoProblem(null);
     setRepo({ enabled: next.enabled, private: next.private });
     if (next.owner !== repoForm.owner) setTypedOwner(next.owner);
-    if (edited.name === true) setTypedName(next.name);
+    if (next.name !== repoForm.name) setTypedName(next.name);
     // in a Studio the login is unknown: GET /user fills Owner when the option is first ticked (decision 5)
     if (
       next.enabled &&
@@ -457,8 +469,10 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
       await submitGithub();
       return;
     }
+    const createRepository = props.onCreateRepository;
     const offered =
-      props.onCreateRepository !== undefined &&
+      createRepository !== undefined &&
+      created === null &&
       account.mode !== "none" &&
       (route === "blank" || route === "template");
     const outcome = submitOutcome(
@@ -483,7 +497,11 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
       if (outcome.field === undefined) modal.setError(outcome.error);
       else {
         modal.setError(null);
-        setRepoProblem({ message: outcome.error, field: outcome.field });
+        setRepoProblem({
+          message: outcome.error,
+          field: outcome.field,
+          signIn: false,
+        });
       }
       return;
     }
@@ -493,21 +511,29 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
       return;
     }
     const { repository, ...request } = outcome.request;
-    if (repository === undefined || props.onCreateRepository === undefined) {
-      await modal.run(() => props.onCreate(request));
+    // one controller for the whole submit: closing the dialog aborts the repository creation and the read that follows it
+    const controller = new AbortController();
+    abort.current = controller;
+    const { signal } = controller;
+    if (created === null && repository === undefined) {
+      await modal.run(() => props.onCreate(request, signal));
       return;
     }
-    const createRepository = props.onCreateRepository;
     // the repository first; if the project then fails, `created` is kept so a retry doesn't create it twice (ADR 0125 point 2)
     await modal.run(async () => {
       let made = created;
-      if (made === null) {
+      if (
+        made === null &&
+        repository !== undefined &&
+        createRepository !== undefined
+      ) {
         setRepoProblem(null);
-        const controller = new AbortController();
-        abort.current = controller;
-        setCreating(`${repository.owner}/${repository.name}`);
+        setRepoStep({
+          step: "creating",
+          slug: `${repository.owner}/${repository.name}`,
+        });
         try {
-          made = await createRepository(repository, controller.signal);
+          made = await createRepository(repository, signal);
         } catch (failure) {
           const problem = createRepoProblem(failure, {
             owner: repository.owner,
@@ -517,16 +543,23 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
               !ownsAsUser(repository.owner, account.login),
             studio: account.mode === "studio",
           });
-          if (problem.field === null) throw new Error(problem.message);
-          // the message sits on its field, so the dialog's alert stays empty
+          if (problem.field === null && !problem.signIn)
+            throw new Error(problem.message);
+          // the message sits on its field (or beside Sign in), so the dialog's alert stays empty
           setRepoProblem(problem);
           throw new Error("");
         } finally {
-          setCreating(null);
+          setRepoStep(null);
         }
         setCreated(made);
       }
-      await props.onCreate({ ...request, github: made });
+      if (made === null) return;
+      setRepoStep({ step: "reading", slug: made.fullName });
+      try {
+        await props.onCreate({ ...request, github: made }, signal);
+      } finally {
+        setRepoStep(null);
+      }
     });
   };
 
@@ -724,6 +757,7 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
                         problem={repoProblem}
                         busy={modal.busy}
                         onChange={changeRepo}
+                        signIn={repoProblem?.signIn === true}
                         onSignIn={signIn}
                       />
                     )}
@@ -733,8 +767,10 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
             ) : null}
             {/* one live region that stays in the page, so the progress is announced */}
             <p className="muted" role="status">
-              {creating !== null
-                ? `Creating ${creating} on GitHub…`
+              {repoStep !== null
+                ? repoStep.step === "creating"
+                  ? `Creating ${repoStep.slug} on GitHub…`
+                  : `Reading ${repoStep.slug} from GitHub…`
                 : modal.busy && githubSelected && progress !== null
                   ? progress.done < progress.total
                     ? `Downloading ${progress.done} of ${progress.total} files…`

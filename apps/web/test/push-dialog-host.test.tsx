@@ -124,6 +124,34 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     expect(control.textContent).toBe("Sync · 2 changes");
   });
 
+  it("F-413 UX-63: a push dialog opened with no opener (right after creating a repository) returns focus to the header Sync button when it closes (WCAG 2.4.3)", async () => {
+    engine.current = {
+      changes: async () => ({
+        kind: "ok",
+        source,
+        changes: { ...noChanges, modified: ["main.nf"] },
+        baselineShas: { "main.nf": "b1" },
+        count: 1,
+      }),
+    };
+    await openDialog(
+      <>
+        <GithubControlHost />
+        <PushDialogHost />
+      </>,
+    );
+    expect(githubSync().getState().push.opener).toBeNull();
+    await vi.waitFor(() =>
+      expect(document.querySelector("dialog")).not.toBeNull(),
+    );
+    act(() => githubSync().getState().closePush());
+    await flush();
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(document.activeElement).toBe(
+      document.querySelector(".github-control"),
+    );
+  });
+
   it("F-411 UX-63: after a failed push a changed path still closes the dialog and opens the Changes tab on that file, without returning focus to the header control", async () => {
     const ok = {
       kind: "ok",

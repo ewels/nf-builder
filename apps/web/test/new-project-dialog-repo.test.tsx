@@ -194,6 +194,7 @@ describe("F-413 Create a GitHub repository in the dialog", () => {
     );
     expect(onCreate).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Untitled project", github: created }),
+      expect.any(AbortSignal),
     );
     expect(onCreate.mock.calls[0]?.[0]).not.toHaveProperty("repository");
     expect(calls).toEqual(["repo", "create"]);
@@ -275,5 +276,147 @@ describe("F-413 Create a GitHub repository in the dialog", () => {
     await submit();
     expect(onCreateRepository).not.toHaveBeenCalled();
     expect(field("Repository name").getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("F-413 UX-60: closing the dialog while onCreate reads the repository aborts the signal onCreate received; while it reads, the live region says Reading <owner/name> from GitHub…", async () => {
+    let signal: AbortSignal | undefined;
+    const onCreate = vi.fn(
+      (_request: NewProjectRequest, s: AbortSignal) =>
+        new Promise<void>(() => {
+          signal = s;
+        }),
+    );
+    mount({ onCreate });
+    tick("Create a GitHub repository");
+    // the read never ends, so the submit helper (which waits for it) can't be awaited
+    act(() => {
+      host
+        .querySelector("form")
+        ?.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        );
+    });
+    await flush();
+    expect(
+      [...host.querySelectorAll("[role=status]")].map((p) => p.textContent),
+    ).toContain("Reading octo/Untitled-project from GitHub…");
+    expect(signal?.aborted).toBe(false);
+    act(() => root.unmount());
+    root = createRoot(host);
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it("F-413 UX-60: once the repository is created, Owner, Repository name and Private come from it, not from the project name, and a retry skips the repository validation", async () => {
+    const onCreateRepository = vi.fn(async () => created);
+    const onCreate = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("couldn't read it yet"))
+      .mockResolvedValueOnce(undefined);
+    mount({ onCreateRepository, onCreate });
+    tick("Create a GitHub repository");
+    await submit();
+    type(field("Name"), "é ü");
+    expect(field("Repository name").value).toBe("Untitled-project");
+    expect(field("Owner").value).toBe("octo");
+    expect(field("Private").checked).toBe(true);
+    await submit();
+    expect(onCreateRepository).toHaveBeenCalledTimes(1);
+    expect(onCreate).toHaveBeenCalledTimes(2);
+    expect(onCreate.mock.calls[1]?.[0]).toMatchObject({ github: created });
+  });
+
+  it("F-413 UX-60: after a 401 outside a Studio, the option shows the message with a Sign in to GitHub… button that calls onSignIn; in a Studio there is no button", async () => {
+    const onSignIn = vi.fn();
+    const onCreate = vi.fn(async () => undefined);
+    const refuse = async () => {
+      throw new GithubError("unauthorized", "no", { status: 401 });
+    };
+    mount({ onCreateRepository: refuse, onCreate, onSignIn });
+    tick("Create a GitHub repository");
+    await submit();
+    expect(onCreate).not.toHaveBeenCalled();
+    const alert = host.querySelector(".create-repo-fields [role=alert]");
+    expect(alert?.textContent).toContain("GitHub didn't accept the token.");
+    const button = [...host.querySelectorAll("button")].find(
+      (b) => b.textContent === "Sign in to GitHub…",
+    ) as HTMLButtonElement;
+    act(() => button.click());
+    expect(onSignIn).toHaveBeenCalledWith(button);
+    act(() => root.unmount());
+    root = createRoot(host);
+    mount({
+      account: { mode: "studio", login: "octo" },
+      onCreateRepository: refuse,
+      onCreate,
+      onSignIn,
+    });
+    tick("Create a GitHub repository");
+    await submit();
+    expect(
+      [...host.querySelectorAll("button")].some(
+        (b) => b.textContent === "Sign in to GitHub…",
+      ),
+    ).toBe(false);
+    expect(host.querySelector(".dialog-error")?.textContent).toContain(
+      "GitHub didn't accept the token.",
+    );
+  });
+
+  it("F-413 UX-60: a rejected repository shows as the dialog's alert, and on Repository name only when GitHub's errors[] names the name field", async () => {
+    mount({
+      onCreateRepository: async () => {
+        throw new GithubError("rejected", "x", { remoteMessage: "Try again" });
+      },
+    });
+    tick("Create a GitHub repository");
+    await submit();
+    expect(host.querySelector(".dialog-error")?.textContent).toBe(
+      "GitHub refused the repository: Try again. Nothing was created.",
+    );
+    expect(field("Repository name").getAttribute("aria-invalid")).not.toBe(
+      "true",
+    );
+    act(() => root.unmount());
+    root = createRoot(host);
+    mount({
+      onCreateRepository: async () => {
+        throw new GithubError("rejected", "x", {
+          remoteMessage: "Too long.",
+          remoteField: "name",
+        });
+      },
+    });
+    tick("Create a GitHub repository");
+    await submit();
+    expect(field("Repository name").getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("F-413 QA-10: signed out, the checkbox is described by the hint too; the Created … on GitHub. live region is in the page from the start, empty until the repository exists", async () => {
+    mount({ account: { mode: "none", login: null } });
+    const box = field("Create a GitHub repository");
+    const hint = [...host.querySelectorAll("p")].find((p) =>
+      p.textContent?.startsWith("Sign in to GitHub to create"),
+    );
+    expect(hint?.id).toBeTruthy();
+    expect(box.getAttribute("aria-describedby")?.split(" ")).toContain(
+      hint?.id,
+    );
+    act(() => root.unmount());
+    root = createRoot(host);
+    mount({
+      onCreate: async () => {
+        throw new Error("later");
+      },
+    });
+    const live = () =>
+      [...host.querySelectorAll("p[role=status]")].filter(
+        (p) => p.closest(".dialog-option") !== null,
+      )[0] as HTMLElement;
+    const before = live();
+    expect(before.textContent).toBe("");
+    tick("Create a GitHub repository");
+    await submit();
+    expect(live()).toBe(before);
+    expect(before.textContent).toBe("Created octo/Untitled-project on GitHub.");
   });
 });

@@ -934,6 +934,39 @@ describe("F-413 project store create with a repository", () => {
     expect(f.calls).toContain("openProject:new");
   });
 
+  it("F-413 UX-60: closing the dialog during the repository read (the signal aborts) stores no project, opens nothing and resolves null, whether the read finishes or fails", async () => {
+    const controller = new AbortController();
+    const f = fixture(ready(), undefined, undefined, {
+      sleep: async () => undefined,
+    });
+    reading(f).listTree.mockImplementation(async () => {
+      controller.abort();
+      return [readme];
+    });
+    expect(
+      await f.store
+        .getState()
+        .create({ ...request("Pipe"), github: created }, controller.signal),
+    ).toBeNull();
+    expect(f.workspace.createProject).not.toHaveBeenCalled();
+    expect(f.calls).not.toContain("openProject:new");
+
+    const second = new AbortController();
+    const g = fixture(ready(), undefined, undefined, {
+      sleep: async () => undefined,
+    });
+    reading(g).branchHead.mockImplementation(async () => {
+      second.abort();
+      throw new GithubError("aborted", "Cancelled.");
+    });
+    expect(
+      await g.store
+        .getState()
+        .create({ ...request("Pipe"), github: created }, second.signal),
+    ).toBeNull();
+    expect(g.workspace.createProject).not.toHaveBeenCalled();
+  });
+
   it('F-413 IO-22: when reading the new repository fails, create rejects with "Created <slug> on GitHub, but couldn\'t read it yet…" and creates no project', async () => {
     const f = fixture(ready(), undefined, undefined, {
       sleep: async () => undefined,

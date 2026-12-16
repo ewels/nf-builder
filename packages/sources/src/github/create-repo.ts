@@ -38,7 +38,6 @@ export const ownsAsUser = (owner: string, login: string): boolean =>
 
 interface WaitOptions {
   readonly attempts?: number;
-  readonly delayMs?: number;
   sleep?(ms: number): Promise<void>;
   readonly signal?: AbortSignal;
 }
@@ -54,7 +53,7 @@ async function retrying<T>(
   const attempts = o.attempts ?? 5;
   const sleep =
     o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  let delay = o.delayMs ?? 500;
+  let delay = 500;
   let last: GithubError = new GithubError("empty", "Empty repository.");
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
@@ -87,7 +86,7 @@ export async function waitForBranchHead(
 export async function readCreatedRepository(
   client: GithubClient,
   created: CreatedRepository,
-  o: { sleep?(ms: number): Promise<void>; signal?: AbortSignal } = {},
+  o: WaitOptions = {},
 ): Promise<{ readonly sha: string; readonly entries: readonly TreeEntry[] }> {
   const repo = { owner: created.owner, name: created.name };
   const sha = await waitForBranchHead(client, repo, created.defaultBranch, o);

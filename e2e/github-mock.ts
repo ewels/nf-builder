@@ -293,6 +293,7 @@ export async function mockGithub(
       const name = body.name ?? "";
       const holder = org ?? login;
       const slug = `${holder}/${name}`;
+      const isPrivate = body.private === true;
       if (known.some((r) => r.repo.toLowerCase() === slug.toLowerCase()))
         return fulfil(
           route,
@@ -321,20 +322,20 @@ export async function mockGithub(
           const bytes = remote.blobBytes(sha);
           return bytes === null ? null : Buffer.from(bytes);
         },
-        private: body.private === true,
+        private: isPrivate,
         remote,
       });
       log.created.push({
         repo: slug,
         remote,
-        private: body.private === true,
+        private: isPrivate,
       });
       return fulfil(
         route,
         json(201, {
           name,
           full_name: slug,
-          private: body.private === true,
+          private: isPrivate,
           default_branch: "main",
           owner: { login: holder },
           html_url: `https://github.com/${slug}`,

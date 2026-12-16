@@ -3,7 +3,6 @@ import type { PlanCandidate, PlannedFile } from "../import/plan.ts";
 import {
   errorFromResponse,
   errorFromWrite,
-  errorMessagesOf,
   GithubError,
   type WriteCall,
 } from "./errors.ts";
@@ -257,6 +256,11 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
     return res;
   }
 
+  const clean = (text: string): string =>
+    o.token === undefined || o.token === ""
+      ? text
+      : text.split(o.token).join("[token]");
+
   /** A write: JSON in, JSON out. Errors carry no token and none of GitHub's text except `remoteMessage` (QA-33). */
   async function send(
     method: "POST" | "PATCH",
@@ -287,19 +291,24 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
     }
     const body = await readJson(res);
     if (!res.ok) {
-      const token = o.token;
-      const message = (body as { message?: unknown } | null)?.message;
-      const clean = (text: string): string =>
-        token !== undefined && token !== ""
-          ? text.split(token).join("[token]")
-          : text;
+      // with a token, GitHub's words are cleaned of it before anything truncates them (QA-33)
+      const raw = body as { message?: unknown; errors?: unknown } | null;
       const safe =
-        token !== undefined && token !== "" && typeof message === "string"
-          ? {
-              message: clean(message),
-              errors: errorMessagesOf(body).map((m) => ({ message: clean(m) })),
-            }
-          : body;
+        o.token === undefined || o.token === ""
+          ? body
+          : {
+              message:
+                typeof raw?.message === "string" ? clean(raw.message) : "",
+              errors: (Array.isArray(raw?.errors) ? raw.errors : [])
+                .map(
+                  (e: unknown) => e as { message?: unknown; field?: unknown },
+                )
+                .filter((e) => typeof e?.message === "string")
+                .map((e) => ({
+                  message: clean(e.message as string),
+                  ...(typeof e.field === "string" ? { field: e.field } : {}),
+                })),
+            };
       throw errorFromWrite(res, safe, call, authenticated);
     }
     return body;

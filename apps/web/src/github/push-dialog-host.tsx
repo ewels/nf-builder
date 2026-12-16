@@ -75,11 +75,8 @@ export function PushDialogHost(): JSX.Element | null {
   const fresh =
     createdHere &&
     !(current?.source?.kind === "github" && current.source.pushed === true);
-  const startFresh = useRef<{ active: boolean; name: string }>({
-    active: false,
-    name: "",
-  });
-  startFresh.current = { active: fresh, name: current?.name ?? "" };
+  const freshName = useRef<string | null>(null);
+  freshName.current = fresh ? (current?.name ?? "") : null;
   const repo = current?.source?.kind === "github" ? current.source.repo : "";
 
   useEffect(() => {
@@ -98,10 +95,10 @@ export function PushDialogHost(): JSX.Element | null {
     preparePush(deps(), projectId, abort.signal).then(
       (prep) => {
         if (abort.signal.aborted) return;
-        const created = startFresh.current;
+        const created = freshName.current;
         if (!edited.current) {
-          if (created.active) {
-            setSubject(createdCommitSubject(created.name));
+          if (created !== null) {
+            setSubject(createdCommitSubject(created));
             setDescription("");
             edited.current = true;
           } else {
@@ -114,7 +111,7 @@ export function PushDialogHost(): JSX.Element | null {
         const kept = targetKept.current;
         setTarget((chosen) =>
           !kept
-            ? created.active && canFastForward(prep)
+            ? created !== null && canFastForward(prep)
               ? "branch"
               : defaultTarget(prep)
             : chosen === "branch" && !canFastForward(prep)

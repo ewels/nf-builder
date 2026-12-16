@@ -338,6 +338,17 @@ describe("GitHub client create repository", () => {
     );
     expect(other.kind).toBe("rejected");
     expect(other.remoteMessage).toBe("name is too long");
+    expect(other.remoteField).toBeNull();
+    const named = await kind(
+      json(
+        {
+          message: "Repository creation failed.",
+          errors: [{ field: "name", message: "name is too long" }],
+        },
+        422,
+      ),
+    );
+    expect(named.remoteField).toBe("name");
     expect((await kind(json({ message: "Bad" }, 401))).kind).toBe(
       "unauthorized",
     );
@@ -373,6 +384,25 @@ describe("GitHub client create repository", () => {
       ),
     );
     expect(only.remoteMessage).toBe("bad [token]");
+  });
+
+  it("F-413 QA-33: a token straddling character 300 of errors[].message, and a non-string message beside errors[], leave no token fragment in remoteMessage", async () => {
+    const fragment = TOKEN.slice(0, 8);
+    const straddling = `${"x".repeat(290)}${TOKEN}`;
+    for (const body of [
+      { message: "Validation Failed", errors: [{ message: straddling }] },
+      { message: 42, errors: [{ message: straddling }] },
+    ]) {
+      const f = fake(() => json(body, 422));
+      const error = await rejection(
+        createGithubClient({ fetch: f.fetch, token: TOKEN }).createRepository(
+          request,
+        ),
+      );
+      expect(error.kind).toBe("rejected");
+      expect(error.remoteMessage).toContain("[token]");
+      expect(error.remoteMessage).not.toContain(fragment);
+    }
   });
 
   it("F-413 IO-22: a 201 without full_name or default_branch is unexpected", async () => {

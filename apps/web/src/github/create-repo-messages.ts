@@ -19,54 +19,59 @@ export interface CreateRepoContext {
 
 const NOTHING = "Nothing was created.";
 
+/** The part of a problem a field shows (F-413). */
+export type RepoFieldProblem = Pick<CreateRepoProblem, "message" | "field">;
+
 export function createRepoProblem(
   error: unknown,
   ctx: CreateRepoContext,
 ): CreateRepoProblem {
-  const alert = (text: string, signIn = false): CreateRepoProblem => ({
-    message: `${text} ${NOTHING}`,
-    field: null,
-    signIn,
-  });
+  const problem = (
+    text: string,
+    field: CreateRepoProblem["field"] = null,
+    signIn = false,
+  ): CreateRepoProblem => ({ message: `${text} ${NOTHING}`, field, signIn });
   if (!(error instanceof GithubError))
-    return alert("Couldn't create the repository.");
+    return problem("Couldn't create the repository.");
   switch (error.kind) {
     case "repo-exists":
-      return {
-        message: `${ctx.owner}/${ctx.name} already exists on GitHub. Choose another repository name. ${NOTHING}`,
-        field: "name",
-        signIn: false,
-      };
-    case "repo-create-refused": {
-      const text = ctx.studio
-        ? "This Studio's token can't create repositories. Give the token in the Studio's GITHUB_TOKEN secret Repository creation: Read and write, then start the Studio again."
-        : ctx.org
-          ? `Couldn't create a repository in ${ctx.owner}. Check that ${ctx.owner} is an organisation you can create repositories in, and that the token's resource owner is ${ctx.owner} with Repository creation: Read and write.`
-          : "This token can't create repositories. Edit the token on GitHub and give it Repository creation: Read and write, then try again.";
-      return { message: `${text} ${NOTHING}`, field: "owner", signIn: false };
-    }
+      return problem(
+        `${ctx.owner}/${ctx.name} already exists on GitHub. Choose another repository name.`,
+        "name",
+      );
+    case "repo-create-refused":
+      return problem(
+        ctx.studio
+          ? "This Studio's token can't create repositories. Give the Studio's GITHUB_TOKEN secret the Repository creation: Read and write permission, then restart the Studio."
+          : ctx.org
+            ? `Couldn't create a repository in ${ctx.owner}. Check that ${ctx.owner} is an organisation you can create repositories in, and that the token's resource owner is ${ctx.owner} with Repository creation: Read and write.`
+            : "This token can't create repositories. Edit the token on GitHub and give it Repository creation: Read and write, then try again.",
+        "owner",
+      );
     case "unauthorized":
-      return alert(
+      return problem(
         "GitHub didn't accept the token. Sign in again with a new token.",
+        null,
         !ctx.studio,
       );
     case "network":
-      return alert(
+      return problem(
         "Couldn't reach GitHub. Check your connection and try again.",
       );
     case "rate-limited":
     case "refused":
-      return alert(`GitHub is limiting requests. Try again ${when(error)}.`);
-    case "rejected":
-      return {
-        message: `GitHub refused the repository: ${error.remoteMessage ?? "no reason given."} ${NOTHING}`,
-        field: "name",
-        signIn: false,
-      };
+      return problem(`GitHub is limiting requests. Try again ${when(error)}.`);
+    case "rejected": {
+      const said = error.remoteMessage ?? "no reason given";
+      return problem(
+        `GitHub refused the repository: ${/[.!?]$/.test(said) ? said : `${said}.`}`,
+        error.remoteField === "name" ? "name" : null,
+      );
+    }
     case "aborted":
-      return alert("Cancelled.");
+      return problem("Cancelled.");
     default:
-      return alert(
+      return problem(
         `GitHub answered with an error${error.status === null ? "" : ` (HTTP ${error.status})`}.`,
       );
   }

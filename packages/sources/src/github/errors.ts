@@ -28,6 +28,7 @@ export interface GithubErrorDetail {
   readonly path?: string | null;
   readonly authenticated?: boolean;
   readonly remoteMessage?: string | null;
+  readonly remoteField?: string | null;
 }
 
 export class GithubError extends Error {
@@ -42,6 +43,8 @@ export class GithubError extends Error {
   readonly authenticated: boolean;
   /** GitHub's own words for a refused write (kind "rejected" only), with the token removed by the client. Never part of `message`. */
   readonly remoteMessage: string | null;
+  /** The request field GitHub's first `errors[]` entry names (kind "rejected" only), e.g. "name". */
+  readonly remoteField: string | null;
 
   constructor(
     kind: GithubErrorKind,
@@ -58,6 +61,7 @@ export class GithubError extends Error {
     this.path = detail.path ?? null;
     this.authenticated = detail.authenticated ?? false;
     this.remoteMessage = detail.remoteMessage ?? null;
+    this.remoteField = detail.remoteField ?? null;
   }
 }
 
@@ -188,9 +192,18 @@ export function errorFromWrite(
       );
     if (status === 422) {
       const first = texts[1] ?? text;
+      const errors = (body as { errors?: unknown } | null)?.errors;
+      const entry = Array.isArray(errors)
+        ? (errors.find(
+            (e) =>
+              typeof (e as { message?: unknown } | null)?.message === "string",
+          ) as { field?: unknown } | undefined)
+        : undefined;
+      const named = entry?.field;
       return new GithubError("rejected", "GitHub rejected the repository.", {
         ...detail,
         remoteMessage: first === "" ? null : first,
+        remoteField: typeof named === "string" ? named.slice(0, 40) : null,
       });
     }
   }

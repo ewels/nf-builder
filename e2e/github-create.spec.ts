@@ -134,7 +134,6 @@ test.describe("F-413", () => {
     await signInToGithub(page, FAKE_TOKEN);
     const dialog = await createWithRepository(page, {
       route: "template",
-      template: "Hello world",
       name: "f413-template",
       publishDocs: false,
     });

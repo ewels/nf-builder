@@ -16,6 +16,7 @@ import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
 import { toast } from "../ui/toast-store";
 import {
   INITIAL_STATUS,
+  type NewProjectLink,
   type RestoredBackup,
   type WorkspaceApi,
   type WorkspaceStatus,
@@ -76,8 +77,11 @@ export interface GithubImportRun {
 
 interface ProjectActions {
   start(): Promise<void>;
-  /** Creates and opens the project; resolves to its id. */
-  create(request: NewProjectRequest): Promise<string>;
+  /** Creates and opens the project; resolves to its id, or to null when `signal` aborted while the new repository was being read: nothing is stored then (F-413). */
+  create(
+    request: NewProjectRequest,
+    signal?: AbortSignal,
+  ): Promise<string | null>;
   showDialog(dialog: ProjectDialog): void;
   /** The New project dialog moved to this route. */
   setNewRoute(route: NewProjectRoute): void;
@@ -298,16 +302,24 @@ export function createProjectStore(
         set({ dialog: null });
       },
 
-      async create(request) {
+      async create(request, signal) {
         refuseWhenReadOnly();
         const workspace = deps.workspace();
         // read before storing anything, so the source and the baseline land in the one transaction (ADR 0125 point 2)
-        const github =
-          request.github === undefined
-            ? undefined
-            : await linkFor(deps.github(), request.github, {
-                ...(deps.sleep === undefined ? {} : { sleep: deps.sleep }),
-              });
+        let github: NewProjectLink | undefined;
+        if (request.github !== undefined) {
+          try {
+            github = await linkFor(deps.github(), request.github, {
+              sleep: deps.sleep,
+              signal,
+            });
+          } catch (error) {
+            if (signal?.aborted === true) return null;
+            throw error;
+          }
+          // the dialog closed during the read: store nothing, open nothing
+          if (signal?.aborted === true) return null;
+        }
         const meta = await workspace.createProject({
           ...(github === undefined ? {} : { github }),
           name: request.name,

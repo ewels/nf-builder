@@ -5,15 +5,12 @@ import {
   type CreatedRepository,
   type GithubClient,
   ownsAsUser,
+  type RepositoryRequest,
   readCreatedRepository,
 } from "@nf-builder/sources/github";
 import type { NewProjectLink } from "../workspace/types";
 
-export interface RepositoryChoice {
-  readonly owner: string;
-  readonly name: string;
-  readonly private: boolean;
-}
+export type RepositoryChoice = Omit<RepositoryRequest, "org">;
 
 export interface CreateRepoDeps {
   client(): GithubClient;
@@ -71,7 +68,7 @@ export async function linkFor(
       source: { kind: "github", repo: created.fullName, ref: null, sha },
       baseline: baselineFromTree(
         entries,
-        entries.filter((e) => e.type === "blob").map((e) => e.path),
+        entries.map((e) => e.path),
       ),
     };
   } catch (error) {

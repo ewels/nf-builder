@@ -45,17 +45,17 @@ export function GithubStatusButton(props: {
   readonly view: ControlView;
   onOpen(opener: HTMLElement): void;
 }): JSX.Element {
-  const ref = githubControlButton;
   return (
     <button
-      ref={ref}
+      ref={githubControlButton}
       type="button"
       className={`btn ${props.view.state === "changes" ? "btn-primary" : "btn-secondary"} github-control`}
       data-state={props.view.state}
       data-action={props.view.action}
       aria-label={props.view.ariaLabel}
       onClick={() => {
-        if (ref.current) props.onOpen(ref.current);
+        if (githubControlButton.current)
+          props.onOpen(githubControlButton.current);
       }}
     >
       <ActionIcon name="sync" />

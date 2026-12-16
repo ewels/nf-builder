@@ -2222,8 +2222,8 @@
         "Signed out, the option is unavailable and offers Sign in to GitHub…",
         "The GitHub account dialog asks for Contents, Workflows and Repository creation: Read and write, says Repository creation is needed only to create new repositories, and its token link opens GitHub's new-token page prefilled with those three permissions"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Passes 2026-12-16 (e2e/github-create.spec.ts) against the mocked GitHub; live checks of the name-taken text and selected-repository tokens wait for the maintainer (#121)."
     }
   ]
 }

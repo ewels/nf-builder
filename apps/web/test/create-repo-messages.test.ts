@@ -34,7 +34,9 @@ describe("F-413 create repository messages", () => {
       new GithubError("repo-create-refused", "x"),
       { ...ctx, studio: true },
     );
-    expect(studio.message).toContain("GITHUB_TOKEN");
+    expect(studio.message).toBe(
+      "This Studio's token can't create repositories. Give the Studio's GITHUB_TOKEN secret the Repository creation: Read and write permission, then restart the Studio. Nothing was created.",
+    );
 
     expect(
       createRepoProblem(new GithubError("unauthorized", "x"), ctx),
@@ -52,8 +54,21 @@ describe("F-413 create repository messages", () => {
       }),
       ctx,
     );
-    expect(rejected.field).toBe("name");
-    expect(rejected.message).toContain("name is reserved [token]");
+    expect(rejected.field).toBeNull();
+    expect(rejected.message).toBe(
+      "GitHub refused the repository: name is reserved [token]. Nothing was created.",
+    );
+    const named = createRepoProblem(
+      new GithubError("rejected", "x", {
+        remoteMessage: "Name is too long.",
+        remoteField: "name",
+      }),
+      ctx,
+    );
+    expect(named.field).toBe("name");
+    expect(named.message).toBe(
+      "GitHub refused the repository: Name is too long. Nothing was created.",
+    );
 
     const all = [
       exists,

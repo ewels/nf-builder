@@ -3,7 +3,7 @@
 import type { CreatedRepository } from "@nf-builder/sources/github";
 import { type JSX, useId } from "react";
 import type { GithubMode } from "../github/account-store";
-import type { CreateRepoProblem } from "../github/create-repo-messages";
+import type { RepoFieldProblem } from "../github/create-repo-messages";
 import { FormRow } from "../ui/form-row";
 
 export interface RepoForm {
@@ -14,17 +14,16 @@ export interface RepoForm {
 }
 
 export interface CreateRepoOptionProps {
-  readonly account: {
-    readonly mode: GithubMode;
-    readonly login: string | null;
-  };
+  readonly account: { readonly mode: GithubMode };
   readonly form: RepoForm;
   /** The repository GitHub has already created: the fields are read-only and say so. */
   readonly created: CreatedRepository | null;
   /** A refusal or a validation message, shown on its field. */
-  readonly problem: Pick<CreateRepoProblem, "message" | "field"> | null;
+  readonly problem: RepoFieldProblem | null;
+  /** The problem is a refused token: offer Sign in to GitHub… beside it. */
+  readonly signIn: boolean;
   readonly busy: boolean;
-  onChange(next: RepoForm, edited: { name?: boolean }): void;
+  onChange(next: RepoForm): void;
   onSignIn(opener: HTMLElement): void;
 }
 
@@ -32,6 +31,7 @@ export function CreateRepoOption(props: CreateRepoOptionProps): JSX.Element {
   const { form, created, problem } = props;
   const id = useId();
   const descriptionId = `${id}-description`;
+  const hintId = `${id}-hint`;
   const signedOut = props.account.mode === "none";
   const locked = props.busy || created !== null;
   return (
@@ -42,9 +42,11 @@ export function CreateRepoOption(props: CreateRepoOptionProps): JSX.Element {
           checked={form.enabled && !signedOut}
           disabled={signedOut || locked}
           onChange={(event) =>
-            props.onChange({ ...form, enabled: event.target.checked }, {})
+            props.onChange({ ...form, enabled: event.target.checked })
           }
-          aria-describedby={descriptionId}
+          aria-describedby={
+            signedOut ? `${descriptionId} ${hintId}` : descriptionId
+          }
         />
         Create a GitHub repository
       </label>
@@ -54,7 +56,9 @@ export function CreateRepoOption(props: CreateRepoOptionProps): JSX.Element {
       </span>
       {signedOut ? (
         <div className="import-account">
-          <p className="muted">Sign in to GitHub to create a repository.</p>
+          <p className="muted" id={hintId}>
+            Sign in to GitHub to create a repository.
+          </p>
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -65,13 +69,29 @@ export function CreateRepoOption(props: CreateRepoOptionProps): JSX.Element {
           </button>
         </div>
       ) : null}
+      {/* stays in the page, empty until the repository exists, so its text is announced */}
+      <p className="muted" role="status">
+        {created === null ? null : `Created ${created.fullName} on GitHub.`}
+      </p>
       {form.enabled && !signedOut ? (
         <div className="create-repo-fields">
-          {created === null ? null : (
-            <p className="muted" role="status">
-              Created {created.fullName} on GitHub.
-            </p>
-          )}
+          {problem?.field === null ? (
+            <div className="import-account">
+              <p className="dialog-error" role="alert">
+                {problem.message}
+              </p>
+              {props.signIn ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={props.busy}
+                  onClick={(event) => props.onSignIn(event.currentTarget)}
+                >
+                  Sign in to GitHub…
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           <FormRow
             label="Owner"
             required
@@ -92,7 +112,7 @@ export function CreateRepoOption(props: CreateRepoOptionProps): JSX.Element {
                 spellCheck={false}
                 autoComplete="off"
                 onChange={(event) =>
-                  props.onChange({ ...form, owner: event.target.value }, {})
+                  props.onChange({ ...form, owner: event.target.value })
                 }
               />
             )}
@@ -116,10 +136,7 @@ export function CreateRepoOption(props: CreateRepoOptionProps): JSX.Element {
                 spellCheck={false}
                 autoComplete="off"
                 onChange={(event) =>
-                  props.onChange(
-                    { ...form, name: event.target.value },
-                    { name: true },
-                  )
+                  props.onChange({ ...form, name: event.target.value })
                 }
               />
             )}
@@ -130,7 +147,7 @@ export function CreateRepoOption(props: CreateRepoOptionProps): JSX.Element {
               checked={form.private}
               disabled={locked}
               onChange={(event) =>
-                props.onChange({ ...form, private: event.target.checked }, {})
+                props.onChange({ ...form, private: event.target.checked })
               }
             />
             Private
