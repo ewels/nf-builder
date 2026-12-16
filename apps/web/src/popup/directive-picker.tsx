@@ -38,7 +38,10 @@ export function shortSummary(summary: string): string {
       "Define ",
     )
     .replace(/^the\s+\S+\s+directive\s+allows\s+the\s+usage\s+of\s+/i, "Use ");
-  const sentence = s.split(/(?<=[.;:])\s/)[0] ?? s;
+  // "e.g." and "i.e." end no sentence; their asides are dropped from the one-line summary
+  const sentence = (s.split(/(?<=[.;:])(?<!\b[ei]\.[ge]\.)\s/)[0] ?? s)
+    .replace(/\s*\((?:e\.g\.|i\.e\.)[^)]*\)/g, "")
+    .replace(/,?\s*\b(?:e\.g\.|i\.e\.).*$/, "");
   const words = sentence.replace(/[.;:]$/, "");
   return words.length > 0
     ? `${words[0]?.toUpperCase()}${words.slice(1)}`
