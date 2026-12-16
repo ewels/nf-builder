@@ -28,7 +28,7 @@ interface AppHeaderProps {
   readonly readOnly?: boolean;
   /** The GitHub account control (F-402, UX-63): after the last divider; not shown when read-only. */
   readonly github?: ReactNode;
-  /** The repository page at the linked branch when the open project is linked to GitHub (UX-63, ADR 0123): View on GitHub takes the place of Export .zip, and the Sync control is the primary button in every state. Export is in the project switcher then. */
+  /** The repository page at the linked branch when the open project is linked to GitHub (UX-63, ADR 0123): View on GitHub takes the place of Export .zip, and the Sync control is the primary button only when there are changes to push (ADR 0124). Export is in the project switcher then. */
   readonly githubUrl?: string | null;
 }
 

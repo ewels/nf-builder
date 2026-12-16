@@ -127,3 +127,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0121](0121-sync-primary-and-github-mark.md) | Sync is primary in every linked state; an unlinked project shows the account control with the GitHub mark | Accepted (agent) |
 | [0122](0122-not-linked-label.md) | An unlinked project says "Not linked" when GitHub is connected | Accepted (agent) |
 | [0123](0123-header-without-import-and-view-on-github.md) | The header drops Import, and a linked project shows View on GitHub instead of Export .zip | Accepted (agent) |
+| [0124](0124-sync-primary-only-with-changes.md) | Sync is primary only with changes to push | Accepted (agent) |

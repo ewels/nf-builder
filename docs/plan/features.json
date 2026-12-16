@@ -2156,7 +2156,7 @@
         "With unpushed changes a reload asks first; after a push, or with no changes, it does not"
       ],
       "passes": true,
-      "notes": "Passes 2026-12-16 (e2e/github-status.spec.ts). For a linked project the account dialog is reached through Commit and push (ADR 0118 point 11). F-201 and F-714 baselines updated from CI run 49708793712. 2026-12-16: the control reads Connect GitHub, Not synced and Sync · … (ADR 0120 point 2). The Sync control is primary in every linked state the account states carry the GitHub mark, and an unlinked project shows the account control instead of Not synced (maintainer; ADR 0121), reading Not linked once GitHub is connected (ADR 0122). A linked project's header shows View on GitHub instead of Export .zip, which moves to the project switcher (maintainer; ADR 0123)."
+      "notes": "Passes 2026-12-16 (e2e/github-status.spec.ts). For a linked project the account dialog is reached through Commit and push (ADR 0118 point 11). F-201 and F-714 baselines updated from CI run 49708793712. 2026-12-16: the control reads Connect GitHub, Not synced and Sync · … (ADR 0120 point 2). The Sync control is primary in every linked state the account states carry the GitHub mark, and an unlinked project shows the account control instead of Not synced (maintainer; ADR 0121), reading Not linked once GitHub is connected (ADR 0122). A linked project's header shows View on GitHub instead of Export .zip, which moves to the project switcher (maintainer; ADR 0123). Sync is primary only with changes to push, secondary otherwise (maintainer; ADR 0124)."
     },
     {
       "id": "F-411",

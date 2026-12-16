@@ -115,7 +115,7 @@ describe("F-410 step 1 UX-63: the header control", () => {
     expect(icon()).toBe("github");
   });
 
-  it("F-410 UX-63 ADR 0121: the status button is btn-primary in signed out, check changes, branch moved, changes and up to date", () => {
+  it("F-410 UX-63 ADR 0124: the status button is btn-primary only for changes and btn-secondary in signed out, check changes, branch moved and up to date", () => {
     const states: [string, () => void][] = [
       [
         "Sync · signed out",
@@ -166,7 +166,10 @@ describe("F-410 step 1 UX-63: the header control", () => {
       });
       const now = host.querySelector("button") as HTMLButtonElement;
       expect(now.textContent, label).toBe(label);
-      expect(now.classList.contains("btn-primary"), label).toBe(true);
+      const primary = label === "Sync · 2 changes";
+      expect(now.classList.contains("btn-primary"), label).toBe(primary);
+      expect(now.classList.contains("btn-secondary"), label).toBe(!primary);
+      expect(now.disabled, label).toBe(false);
       expect(now.classList.contains("btn-ghost"), label).toBe(false);
       expect(button.querySelector("svg")?.getAttribute("data-icon")).toBe(
         "sync",

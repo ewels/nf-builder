@@ -83,7 +83,7 @@ test.describe("F-410", () => {
     await importProject(page);
     await expect(accountButton(page)).toHaveCount(0);
     await expect(githubControl(page)).toHaveText("Sync · signed out");
-    // linked: no Export .zip, View on GitHub links to the repository, the Sync control is the primary button in every state (ADR 0121, ADR 0123)
+    // linked: no Export .zip, View on GitHub links to the repository, the Sync control is secondary unless there are changes to push (ADR 0123, ADR 0124)
     await expect(exportButton).toHaveCount(0);
     const viewOnGithub = page
       .getByRole("banner")
@@ -95,7 +95,8 @@ test.describe("F-410", () => {
       "href",
       /^https:\/\/github\.com\/o\/n(\/tree\/.+)?$/,
     );
-    await expect(githubControl(page)).toHaveClass(/\bbtn-primary\b/);
+    await expect(githubControl(page)).toHaveClass(/\bbtn-secondary\b/);
+    await expect(githubControl(page)).not.toHaveClass(/\bbtn-primary\b/);
     await expect(githubControl(page)).toHaveAccessibleName(
       /^Sync · signed out: GitHub repository o\/n\./,
     );
@@ -109,7 +110,8 @@ test.describe("F-410", () => {
     // signed in: up to date, then two changes
     await signInToGithub(page, FAKE_TOKEN);
     await expect(githubControl(page)).toHaveText("Sync · up to date");
-    await expect(githubControl(page)).toHaveClass(/\bbtn-primary\b/);
+    await expect(githubControl(page)).toHaveClass(/\bbtn-secondary\b/);
+    await expect(githubControl(page)).not.toHaveClass(/\bbtn-primary\b/);
     await githubControl(page).click();
     await expect(pushDialog(page)).toContainText(
       "There are no changes to push.",

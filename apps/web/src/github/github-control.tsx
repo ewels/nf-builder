@@ -1,7 +1,8 @@
-// The header's GitHub control (F-402, F-410, UX-63, ADR 0120 point 2, ADR 0121): the GitHub mark and "Connect GitHub", "Connected via
+// The header's GitHub control (F-402, F-410, UX-63, ADR 0120 point 2, ADR 0121, ADR 0124): the GitHub mark and "Connect GitHub", "Connected via
 // Studio" or the login (opening the account dialog) with no project, the same for one that isn't linked, its accessible name saying so (ADR 0121 point 3); for a linked
-// project one status control, the header's primary button in every state (Sync · signed out, up to date, N changes, branch moved, check
-// changes), that opens Commit and push, which links on to the account dialog.
+// project one status control (Sync · signed out, up to date, N changes, branch moved, check changes), primary only when there are changes to push and
+// secondary otherwise (ADR 0124, superseding ADR 0121 point 1), enabled in every state, that opens Commit and push, which links on to the account
+// dialog.
 import { type JSX, useRef } from "react";
 import { useProjects } from "../project/project-store";
 import { ActionIcon } from "../ui/action-icons";
@@ -32,8 +33,9 @@ export function GithubAccountButton(props: {
 }
 
 /**
- * The one control for a GitHub-linked project: its state in words, opening Commit and push (F-410, UX-63). It is the header's primary
- * button in every state, in Export .zip's place (ADR 0121).
+ * The one control for a GitHub-linked project: its state in words, opening Commit and push (F-410, UX-63). It takes Export .zip's place
+ * (ADR 0121); it is the header's primary button only when there are changes to push (state "changes") and a secondary button in every other
+ * state, and it stays enabled in every state (ADR 0124, superseding ADR 0121 point 1).
  */
 export function GithubStatusButton(props: {
   readonly view: ControlView;
@@ -44,7 +46,7 @@ export function GithubStatusButton(props: {
     <button
       ref={ref}
       type="button"
-      className="btn btn-primary github-control"
+      className={`btn ${props.view.state === "changes" ? "btn-primary" : "btn-secondary"} github-control`}
       data-state={props.view.state}
       data-action={props.view.action}
       aria-label={props.view.ariaLabel}
