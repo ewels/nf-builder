@@ -158,7 +158,13 @@ export function createGithubAccountStore(
     },
 
     async signOut() {
+      // Forget the token now, but report signed out only once the remembered copy is gone: a reload in between
+      // would otherwise read it back and sign in again (IO-15).
       token = null;
+      await deps
+        .workspace()
+        .deleteSetting("github.account")
+        .catch(() => undefined);
       set({
         mode: studio === null ? "none" : "studio",
         login: null,
@@ -166,10 +172,6 @@ export function createGithubAccountStore(
         rememberFailed: null,
         epoch: get().epoch + 1,
       });
-      await deps
-        .workspace()
-        .deleteSetting("github.account")
-        .catch(() => undefined);
     },
 
     openDialog(opener) {

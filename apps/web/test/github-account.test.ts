@@ -120,6 +120,25 @@ describe("F-402 GitHub account store", () => {
     });
   });
 
+  it("F-402 step 2 IO-15: signOut keeps showing the sign-in until the remembered token is deleted, so a reload straight after can't restore it", async () => {
+    const { store, workspace } = setup();
+    await store.getState().signIn(TOKEN, true);
+    let finish: () => void = () => {};
+    vi.mocked(workspace.deleteSetting).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const out = store.getState().signOut();
+    await Promise.resolve();
+    expect(store.getState().login).toBe("octocat");
+    expect(store.getState().client().authenticated).toBe(false);
+    finish();
+    await out;
+    expect(store.getState()).toMatchObject({ mode: "none", login: null });
+  });
+
   it("F-402 QA-33 ADR-0113: a 401, a network failure and malformed text reject with messages that exclude the token, and nothing is written", async () => {
     const bad = setup({
       user: () =>
