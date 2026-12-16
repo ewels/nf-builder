@@ -17,9 +17,11 @@ import type {
   SkipGroup,
 } from "@nf-builder/sources";
 
+import type { SettingKey, Settings } from "./settings";
+
 export type { GithubSource, ProjectSource };
 
-/** A project record as stored in IndexedDB (schema v2). `source` is optional and additive: no version bump (F-401). Times are milliseconds since the epoch. */
+/** A project record as stored in IndexedDB (schema v3). `source` is optional and additive: no version bump (F-401). Times are milliseconds since the epoch. */
 export interface ProjectMeta {
   readonly id: string;
   readonly name: string;
@@ -278,4 +280,10 @@ export interface WorkspaceApi extends EngineApi {
   /** The number of files in each stored project, counted from the keys; `.nf-builder/` is left out and an empty project has no entry (F-714, UX-60). */
   projectFileCounts(): Promise<Readonly<Record<string, number>>>;
   flush(): Promise<SaveState>;
+  /** A remembered setting, or null when absent, malformed or storage is unavailable (IO-15). */
+  readSetting<K extends SettingKey>(key: K): Promise<Settings[K] | null>;
+  /** Rejects with the storage message when storage is unavailable. */
+  writeSetting<K extends SettingKey>(key: K, value: Settings[K]): Promise<void>;
+  /** Resolves when nothing is stored or storage is unavailable. */
+  deleteSetting(key: SettingKey): Promise<void>;
 }

@@ -92,8 +92,8 @@ describe("GitHub client", () => {
     const client = createGithubClient({ fetch: fake(() => tree()).fetch });
     const entries = await client.listTree(repo, SHA);
     expect(treeCandidates(entries)).toEqual([
-      { path: "bin/x.py", size: 3, kind: "file" },
-      { path: "link", size: 4, kind: "symlink" },
+      { path: "bin/x.py", size: 3, kind: "file", sha: "b" },
+      { path: "link", size: 4, kind: "symlink", sha: "l" },
       { path: "mod", size: null, kind: "submodule" },
     ]);
     const truncated = createGithubClient({
@@ -271,6 +271,262 @@ describe("GitHub client", () => {
       );
       expect(e.kind).toBe("aborted");
       expect(f.calls.length).toBeLessThanOrEqual(8);
+    });
+  });
+
+  describe("F-402 token, blobs and proxy", () => {
+    const TOKEN = "github_pat_F402_unit_fake_token";
+    const BLOB = "a".repeat(40);
+    const one = [{ path: "a.txt", size: 3, sha: BLOB }];
+    const bytes = () => new Response(new Uint8Array([1, 2, 3]));
+
+    it('F-402 step 1 IO-15 ADR-0009: with a token every API request carries Authorization: Bearer <token> and credentials omit; without one the init is exactly {headers: {Accept}, credentials: "omit"}', async () => {
+      const f = fake((url) =>
+        url.includes("/commits/") ? new Response(SHA) : tree(),
+      );
+      await createGithubClient({ fetch: f.fetch, token: TOKEN }).list({
+        repo,
+        ref: null,
+      });
+      expect(f.calls.map((c) => c.init)).toEqual([
+        {
+          headers: {
+            Accept: "application/vnd.github.sha",
+            Authorization: `Bearer ${TOKEN}`,
+          },
+          credentials: "omit",
+        },
+        {
+          headers: {
+            Accept: "application/vnd.github+json",
+            Authorization: `Bearer ${TOKEN}`,
+          },
+          credentials: "omit",
+        },
+      ]);
+      const anon = fake(() => new Response(SHA));
+      await createGithubClient({ fetch: anon.fetch }).resolveRef(repo, null);
+      expect(anon.calls[0]?.init).toEqual({
+        headers: { Accept: "application/vnd.github.sha" },
+        credentials: "omit",
+      });
+    });
+
+    it("F-402 step 1 IO-10 ADR-0009: with a token, download reads each planned file from git/blobs/<blob sha> with Accept application/vnd.github.raw+json, makes no raw.githubusercontent.com request, keeps 8 in flight and checks sizes", async () => {
+      let flying = 0;
+      let peak = 0;
+      const many = Array.from({ length: 20 }, (_, i) => ({
+        path: `f/${i}.txt`,
+        size: 3,
+        sha: String(i).padStart(40, "0"),
+      }));
+      const f = fake(async () => {
+        flying += 1;
+        peak = Math.max(peak, flying);
+        await new Promise((r) => setTimeout(r, 2));
+        flying -= 1;
+        return bytes();
+      });
+      const client = createGithubClient({ fetch: f.fetch, token: TOKEN });
+      expect(client.authenticated).toBe(true);
+      const out = await client.download(repo, SHA, many);
+      expect(out).toHaveLength(20);
+      expect(peak).toBe(8);
+      expect(f.calls.map((c) => c.url)).toEqual(
+        many.map(
+          (m) =>
+            `https://api.github.com/repos/nf-core/fetchngs/git/blobs/${m.sha}`,
+        ),
+      );
+      expect(f.calls.some((c) => c.url.includes("raw.githubusercontent"))).toBe(
+        false,
+      );
+      expect(f.calls[0]?.init.headers).toEqual({
+        Accept: "application/vnd.github.raw+json",
+        Authorization: `Bearer ${TOKEN}`,
+      });
+      const short = fake(() => new Response(new Uint8Array([1])));
+      const e = await kindOf(
+        createGithubClient({ fetch: short.fetch, token: TOKEN }).download(
+          repo,
+          SHA,
+          one,
+        ),
+      );
+      expect([e.kind, e.path]).toEqual(["incomplete", "a.txt"]);
+      const noSha = await kindOf(
+        createGithubClient({ fetch: f.fetch, token: TOKEN }).download(
+          repo,
+          SHA,
+          [{ path: "a.txt", size: 3 }],
+        ),
+      );
+      expect(noSha.kind).toBe("unexpected");
+    });
+
+    it('F-402 ADR-0114: bases replace both origins (relative /github/api and /github/raw); a proxied client sends no Authorization, defaults to blobs, passes credentials "same-origin" when asked, and marks errors authenticated', async () => {
+      const bases = { api: "/github/api", raw: "/github/raw" };
+      const f = fake((url) =>
+        url.includes("/git/blobs/")
+          ? bytes()
+          : url.includes("/commits/")
+            ? new Response(SHA)
+            : new Response("{}", { status: 404 }),
+      );
+      const proxied = createGithubClient({
+        fetch: f.fetch,
+        bases,
+        proxied: true,
+        credentials: "same-origin",
+      });
+      expect(proxied.authenticated).toBe(true);
+      await proxied.download(repo, SHA, one);
+      await proxied.resolveRef(repo, null);
+      expect(f.calls.map((c) => c.url)).toEqual([
+        `/github/api/repos/nf-core/fetchngs/git/blobs/${BLOB}`,
+        "/github/api/repos/nf-core/fetchngs/commits/HEAD",
+      ]);
+      for (const c of f.calls) {
+        expect(c.init.credentials).toBe("same-origin");
+        expect(Object.keys(c.init.headers ?? {})).toEqual(["Accept"]);
+      }
+      const e = await kindOf(proxied.listTree(repo, SHA));
+      expect([e.kind, e.authenticated]).toEqual(["not-found", true]);
+      const anon = createGithubClient({ fetch: f.fetch, bases });
+      await anon.download(repo, SHA, one).catch(() => undefined);
+      expect(f.calls.at(-1)?.url).toBe(
+        `/github/raw/nf-core/fetchngs/${SHA}/a.txt`,
+      );
+      const a = await kindOf(anon.listTree(repo, SHA));
+      expect([anon.authenticated, a.authenticated]).toEqual([false, false]);
+    });
+
+    it("F-402 IO-15: user() GETs {api}/user and returns the login; 401 is unauthorized; a body without a string login is unexpected", async () => {
+      const f = fake(() => Response.json({ login: "octocat", id: 1 }));
+      const got = await createGithubClient({
+        fetch: f.fetch,
+        token: TOKEN,
+      }).user();
+      expect(got).toEqual({ login: "octocat" });
+      expect(f.calls.map((c) => c.url)).toEqual([
+        "https://api.github.com/user",
+      ]);
+      const denied = createGithubClient({
+        fetch: fake(() => new Response("{}", { status: 401 })).fetch,
+        token: TOKEN,
+      });
+      const e = await kindOf(denied.user());
+      expect([e.kind, e.status, e.authenticated]).toEqual([
+        "unauthorized",
+        401,
+        true,
+      ]);
+      for (const body of [{ login: 3 }, { name: "x" }, null]) {
+        const odd = createGithubClient({
+          fetch: fake(() => Response.json(body)).fetch,
+          token: TOKEN,
+        });
+        expect((await kindOf(odd.user())).kind).toBe("unexpected");
+      }
+    });
+
+    it("F-402 IO-14: a blob 404 is a download error naming the path; a 5xx is retried once; a 401 during download is unauthorized and not retried", async () => {
+      const slept: number[] = [];
+      const make = (fetch: FetchLike) =>
+        createGithubClient({
+          fetch,
+          token: TOKEN,
+          sleep: async (ms) => {
+            slept.push(ms);
+          },
+        });
+      const missing = fake(() => new Response("", { status: 404 }));
+      const m = await kindOf(make(missing.fetch).download(repo, SHA, one));
+      expect([m.kind, m.path, m.status, missing.calls.length]).toEqual([
+        "download",
+        "a.txt",
+        404,
+        1,
+      ]);
+      const flaky = fake((_, n) =>
+        n === 1 ? new Response("", { status: 502 }) : bytes(),
+      );
+      await make(flaky.fetch).download(repo, SHA, one);
+      expect(flaky.calls).toHaveLength(2);
+      const dead = fake(() => new Response("", { status: 500 }));
+      const d = await kindOf(make(dead.fetch).download(repo, SHA, one));
+      expect([d.kind, dead.calls.length]).toEqual(["download", 2]);
+      const denied = fake(() => new Response("", { status: 401 }));
+      const u = await kindOf(make(denied.fetch).download(repo, SHA, one));
+      expect([u.kind, denied.calls.length]).toEqual(["unauthorized", 1]);
+      const limited = fake(
+        () =>
+          new Response("", {
+            status: 403,
+            headers: { "x-ratelimit-remaining": "0" },
+          }),
+      );
+      expect(
+        (await kindOf(make(limited.fetch).download(repo, SHA, one))).kind,
+      ).toBe("rate-limited");
+    });
+
+    it("F-402 step 3 QA-33: no error from any path has the token in its message, stack, JSON.stringify or fields", async () => {
+      const leak = (e: GithubError) => {
+        const text = [
+          e.message,
+          e.stack ?? "",
+          JSON.stringify(e),
+          JSON.stringify(Object.entries(e)),
+        ].join("\n");
+        expect(text).not.toContain(TOKEN);
+      };
+      const withToken = (fetch: FetchLike) =>
+        createGithubClient({ fetch, token: TOKEN, sleep: async () => {} });
+      const responses: Response[] = [];
+      const failures: Array<() => Promise<unknown>> = [];
+      for (const [status, headers] of [
+        [401, {}],
+        [403, {}],
+        [403, { "x-ratelimit-remaining": "0" }],
+        [404, {}],
+        [409, {}],
+        [422, {}],
+        [500, {}],
+      ] as const) {
+        const res = () => new Response("{}", { status, headers });
+        responses.push(res());
+        failures.push(() => withToken(fake(res).fetch).resolveRef(repo, null));
+        failures.push(() => withToken(fake(res).fetch).user());
+        failures.push(() =>
+          withToken(fake(res).fetch).download(repo, SHA, one),
+        );
+      }
+      failures.push(() =>
+        withToken(async () => {
+          throw new TypeError(`Failed to fetch ${TOKEN}`);
+        }).resolveRef(repo, null),
+      );
+      failures.push(() =>
+        withToken(async () => {
+          throw new DOMException(TOKEN, "AbortError");
+        }).user(),
+      );
+      failures.push(() =>
+        withToken(async () => {
+          throw new Error(TOKEN);
+        }).download(repo, SHA, one),
+      );
+      failures.push(() =>
+        withToken(fake(() => Response.json({ tree: "x" })).fetch).listTree(
+          repo,
+          SHA,
+        ),
+      );
+      failures.push(() =>
+        withToken(fake(() => Response.json({ login: 1 })).fetch).user(),
+      );
+      for (const run of failures) leak(await kindOf(run()));
     });
   });
 });

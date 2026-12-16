@@ -1,7 +1,15 @@
 import type { PlanCandidate, PlannedFile } from "../import/plan.ts";
 import { errorFromResponse, GithubError } from "./errors.ts";
 import type { RepoInput, RepoRef } from "./repo.ts";
-import { commitUrl, rawUrl, treeUrl } from "./urls.ts";
+import {
+  blobUrl,
+  commitUrl,
+  GITHUB_BASES,
+  type GithubBases,
+  rawUrl,
+  treeUrl,
+  userUrl,
+} from "./urls.ts";
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -30,6 +38,10 @@ export interface DownloadOptions {
   onProgress?(done: number, total: number): void;
 }
 
+export interface GithubUser {
+  readonly login: string;
+}
+
 export interface GithubClient {
   resolveRef(
     r: RepoRef,
@@ -44,10 +56,23 @@ export interface GithubClient {
     files: readonly PlannedFile[],
     o?: DownloadOptions,
   ): Promise<DownloadedFile[]>;
+  /** GET {api}/user: checks a token (ADR 0113 point 2). */
+  user(signal?: AbortSignal): Promise<GithubUser>;
+  readonly authenticated: boolean;
 }
 
 export interface GithubClientOptions {
   readonly fetch: FetchLike;
+  /** Sent as `Authorization: Bearer <token>` on API requests only (IO-15). Never logged or copied into an error (QA-33). */
+  readonly token?: string;
+  /** Default GITHUB_BASES; the Studio proxy passes same-origin bases (ADR 0114). */
+  readonly bases?: GithubBases;
+  /** "raw": raw host (F-401). "blobs": one API request per file. Default: "blobs" when `token` is set or `proxied` is true, else "raw". */
+  readonly contents?: "raw" | "blobs";
+  /** Requests are authenticated by someone else (the Studio proxy): errors are marked authenticated, no header is sent. */
+  readonly proxied?: boolean;
+  /** Fetch credentials mode. Default "omit"; the Studio proxy uses "same-origin" (ADR 0115). */
+  readonly credentials?: RequestCredentials;
   readonly concurrency?: number;
   readonly retryDelayMs?: number;
   sleep?(ms: number): Promise<void>;
@@ -66,12 +91,17 @@ export function treeCandidates(entries: readonly TreeEntry[]): PlanCandidate[] {
         path: e.path,
         size: e.size,
         kind: e.mode === "120000" ? "symlink" : "file",
+        sha: e.sha,
       });
   }
   return out;
 }
 
 export function createGithubClient(o: GithubClientOptions): GithubClient {
+  const bases = o.bases ?? GITHUB_BASES;
+  const authenticated = o.token !== undefined || o.proxied === true;
+  const contents = o.contents ?? (authenticated ? "blobs" : "raw");
+  const credentials = o.credentials ?? "omit";
   const concurrency = o.concurrency ?? 8;
   const retryDelayMs = o.retryDelayMs ?? 1000;
   const sleep =
@@ -87,19 +117,27 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
     let res: Response;
     try {
       res = await o.fetch(url, {
-        headers: { Accept: accept },
-        credentials: "omit",
+        headers:
+          o.token !== undefined && host === "api"
+            ? { Accept: accept, Authorization: `Bearer ${o.token}` }
+            : { Accept: accept },
+        credentials,
         ...(signal === undefined ? {} : { signal }),
       });
     } catch (error) {
       if (isAbort(error) || signal?.aborted === true)
-        throw new GithubError("aborted", "Cancelled.", { host, path });
+        throw new GithubError("aborted", "Cancelled.", {
+          host,
+          path,
+          authenticated,
+        });
       throw new GithubError("network", "Couldn't reach GitHub.", {
         host,
         path,
+        authenticated,
       });
     }
-    if (!res.ok) throw errorFromResponse(res, host, path);
+    if (!res.ok) throw errorFromResponse(res, host, path, authenticated);
     return res;
   }
 
@@ -109,7 +147,7 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
     signal?: AbortSignal,
   ): Promise<string> {
     const res = await get(
-      commitUrl(r, ref),
+      commitUrl(r, ref, bases),
       "application/vnd.github.sha",
       "api",
       null,
@@ -129,7 +167,7 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
     signal?: AbortSignal,
   ): Promise<TreeEntry[]> {
     const res = await get(
-      treeUrl(r, sha),
+      treeUrl(r, sha, bases),
       "application/vnd.github+json",
       "api",
       null,
@@ -165,26 +203,85 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
     });
   }
 
+  async function user(signal?: AbortSignal): Promise<GithubUser> {
+    const res = await get(
+      userUrl(bases),
+      "application/vnd.github+json",
+      "api",
+      null,
+      signal,
+    );
+    let body: unknown;
+    try {
+      body = await res.json();
+    } catch {
+      body = null;
+    }
+    const login = (body as { login?: unknown } | null)?.login;
+    if (typeof login !== "string" || login === "")
+      throw new GithubError("unexpected", "GitHub returned no user.", {
+        authenticated,
+      });
+    return { login };
+  }
+
+  /** A blob request that fails for any reason but auth, rate limit or network is a failed download of that path. */
+  const blobFailure = (error: unknown, path: string): unknown => {
+    if (
+      contents === "blobs" &&
+      error instanceof GithubError &&
+      error.host === "api" &&
+      ["not-found", "refused", "no-such-ref", "empty", "unexpected"].includes(
+        error.kind,
+      )
+    )
+      return new GithubError("download", `HTTP ${error.status}`, {
+        host: "api",
+        status: error.status,
+        path,
+        authenticated,
+      });
+    return error;
+  };
+
   async function fetchOne(
     r: RepoRef,
     sha: string,
     file: PlannedFile,
     signal: AbortSignal,
   ): Promise<DownloadedFile> {
-    const url = rawUrl(r, sha, file.path);
+    const blobs = contents === "blobs";
+    const host = blobs ? "api" : "raw";
+    if (blobs && file.sha === undefined)
+      throw new GithubError("unexpected", `${file.path} has no blob SHA.`, {
+        host,
+        path: file.path,
+        authenticated,
+      });
+    const url = blobs
+      ? blobUrl(r, file.sha ?? "", bases)
+      : rawUrl(r, sha, file.path, bases);
     for (let attempt = 0; ; attempt += 1) {
       try {
-        const res = await get(url, "*/*", "raw", file.path, signal);
+        const res = await get(
+          url,
+          blobs ? "application/vnd.github.raw+json" : "*/*",
+          host,
+          file.path,
+          signal,
+        );
         const incomplete = () =>
           new GithubError("incomplete", `${file.path} is incomplete.`, {
-            host: "raw",
+            host,
             path: file.path,
+            authenticated,
           });
         // no content-length check: a cross-origin response hides content-encoding, so the header may count encoded bytes; only the decoded size is checked
         const bytes = await res.arrayBuffer();
         if (bytes.byteLength !== file.size) throw incomplete();
         return { path: file.path, bytes };
-      } catch (error) {
+      } catch (raw) {
+        const error = blobFailure(raw, file.path);
         const retryable =
           error instanceof GithubError &&
           (error.kind === "network" ||
@@ -222,7 +319,10 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
         if (file === undefined) return;
         try {
           if (inner.signal.aborted)
-            throw new GithubError("aborted", "Cancelled.", { host: "raw" });
+            throw new GithubError("aborted", "Cancelled.", {
+              host: contents === "blobs" ? "api" : "raw",
+              authenticated,
+            });
           results[index] = await fetchOne(r, sha, file, inner.signal);
           done += 1;
           opts.onProgress?.(done, files.length);
@@ -230,7 +330,10 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
           const e =
             error instanceof GithubError
               ? error
-              : new GithubError("unexpected", String(error), { host: "raw" });
+              : new GithubError("unexpected", "Unexpected error.", {
+                  host: contents === "blobs" ? "api" : "raw",
+                  authenticated,
+                });
           // The first real failure wins over the aborts it causes.
           record(e);
           inner.abort();
@@ -257,5 +360,7 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
       return { repo: input.repo, ref: input.ref, sha, entries };
     },
     download,
+    user,
+    authenticated,
   };
 }

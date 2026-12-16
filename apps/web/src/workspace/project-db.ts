@@ -1,10 +1,11 @@
 // IndexedDB storage for projects (F-202, ADR 0002 as amended: no IndexedDB library). Two stores: `projects` (keyPath
 // `id`) and `files` (keyPath `[projectId, path]`). A file record holds `text` or, from schema v2, `bytes` (F-407,
-// ADR 0089). Every write is one transaction.
+// ADR 0089). From schema v3 there are also `settings` (keyPath `key`, ADR 0116) and `baselines` (keyPath
+// `[projectId, path]`, empty until F-408). Every write is one transaction.
 import type { FileChange, ProjectMeta, StoredFile } from "./types";
 
 export const DB_NAME = "nf-builder";
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 export const BLOCKED_MESSAGE =
   "Close other nf-builder tabs to finish updating.";
@@ -42,6 +43,10 @@ export interface ProjectDb {
   deleteProject(id: string): Promise<void>;
   /** Writes every change and each touched project's `updatedAt` in one transaction; all or nothing. */
   saveFiles(changes: readonly FileChange[], now: number): Promise<void>;
+  /** One remembered setting's stored value, or undefined (ADR 0116). */
+  getSetting(key: string): Promise<unknown>;
+  putSetting(key: string, value: unknown): Promise<void>;
+  deleteSetting(key: string): Promise<void>;
   close(): void;
 }
 
@@ -67,6 +72,11 @@ export const MIGRATIONS: Record<
       }
       at.continue();
     };
+  },
+  // v2 records are valid v3 records: the step copies nothing (ADR 0116).
+  3: (db) => {
+    db.createObjectStore("settings", { keyPath: "key" });
+    db.createObjectStore("baselines", { keyPath: ["projectId", "path"] });
   },
 };
 
@@ -291,6 +301,28 @@ export async function openProjectDb(
           if (meta) tx.objectStore("projects").put({ ...meta, updatedAt: now });
         tx.commit?.();
       });
+    },
+
+    async getSetting(key) {
+      const tx = db.transaction("settings");
+      const record = await req<{ key: string; value: unknown } | undefined>(
+        tx.objectStore("settings").get(key),
+      );
+      return record?.value;
+    },
+
+    async putSetting(key, value) {
+      const tx = db.transaction("settings", "readwrite");
+      const committed = done(tx);
+      tx.objectStore("settings").put({ key, value });
+      await committed;
+    },
+
+    async deleteSetting(key) {
+      const tx = db.transaction("settings", "readwrite");
+      const committed = done(tx);
+      tx.objectStore("settings").delete(key);
+      await committed;
     },
 
     close: () => db.close(),

@@ -10,7 +10,8 @@ export type GithubErrorKind =
   | "download"
   | "incomplete"
   | "unexpected"
-  | "aborted";
+  | "aborted"
+  | "unauthorized";
 
 export interface GithubErrorDetail {
   readonly host?: "api" | "raw";
@@ -18,6 +19,7 @@ export interface GithubErrorDetail {
   readonly resetAt?: number | null;
   readonly retryAfterSeconds?: number | null;
   readonly path?: string | null;
+  readonly authenticated?: boolean;
 }
 
 export class GithubError extends Error {
@@ -28,6 +30,8 @@ export class GithubError extends Error {
   readonly resetAt: number | null;
   readonly retryAfterSeconds: number | null;
   readonly path: string | null;
+  /** The request carried a token or was authenticated by a proxy. */
+  readonly authenticated: boolean;
 
   constructor(
     kind: GithubErrorKind,
@@ -42,6 +46,7 @@ export class GithubError extends Error {
     this.resetAt = detail.resetAt ?? null;
     this.retryAfterSeconds = detail.retryAfterSeconds ?? null;
     this.path = detail.path ?? null;
+    this.authenticated = detail.authenticated ?? false;
   }
 }
 
@@ -57,9 +62,10 @@ export function errorFromResponse(
   res: Response,
   host: "api" | "raw",
   path: string | null = null,
+  authenticated = false,
 ): GithubError {
   const status = res.status;
-  const detail = { host, status, path };
+  const detail = { host, status, path, authenticated };
   if (host === "raw") {
     if (status === 429)
       return new GithubError(
@@ -69,6 +75,12 @@ export function errorFromResponse(
       );
     return new GithubError("download", `HTTP ${status}`, detail);
   }
+  if (status === 401)
+    return new GithubError(
+      "unauthorized",
+      "GitHub didn't accept the token.",
+      detail,
+    );
   if (status === 403 || status === 429) {
     const reset = number(res, "x-ratelimit-reset");
     if (number(res, "x-ratelimit-remaining") === 0)

@@ -23,6 +23,7 @@ import { backupMeta, backupStatsOf, planRestore } from "./backup";
 import { createImportStager } from "./import-stage";
 import type { ProjectDb } from "./project-db";
 import { normaliseProjectName } from "./project-name";
+import { parseSetting } from "./settings";
 import {
   type AddChoice,
   type AddPreviewResult,
@@ -601,5 +602,20 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
       serial(async () => Object.fromEntries(await needDb().fileCounts())),
 
     flush: () => serial(flushAll),
+
+    // Behind `ready` only, not the queue: a long project open must not delay reading the token at start (ADR 0116).
+    readSetting: async (key) => {
+      await ready;
+      if (!db) return null;
+      return parseSetting(key, await db.getSetting(key));
+    },
+    writeSetting: async (key, value) => {
+      await ready;
+      await needDb().putSetting(key, value);
+    },
+    deleteSetting: async (key) => {
+      await ready;
+      if (db) await db.deleteSetting(key);
+    },
   };
 }

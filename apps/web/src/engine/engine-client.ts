@@ -101,6 +101,9 @@ export function connectEngine(
     renameProject: (id, name) => race(remote.renameProject(id, name)),
     deleteProject: (id) => race(remote.deleteProject(id)),
     projectFileCounts: () => race(remote.projectFileCounts()),
+    readSetting: (key) => race(remote.readSetting(key)),
+    writeSetting: (key, value) => race(remote.writeSetting(key, value)),
+    deleteSetting: (key) => race(remote.deleteSetting(key)),
     flush: () => race(remote.flush()),
     dispose: () => remote[releaseProxy](),
   };

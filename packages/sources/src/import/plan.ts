@@ -14,11 +14,14 @@ export interface PlanCandidate {
   readonly path: string;
   readonly size: number | null;
   readonly kind: "file" | "symlink" | "submodule";
+  /** Git blob SHA, set for tree entries; unset for zip candidates (ADR 0116). */
+  readonly sha?: string;
 }
 
 export interface PlannedFile {
   readonly path: string;
   readonly size: number;
+  readonly sha?: string;
 }
 
 export interface LimitBreach {
@@ -70,10 +73,17 @@ export function planImport(
     ignore,
   });
   const sizes = new Map(mapped.map((c) => [c.path, c.size]));
-  const files = selectFiles(mapped, parseIgnore(ignore)).map((f) => ({
-    path: f.path,
-    size: sizes.get(f.path) ?? 0,
-  }));
+  const shas = new Map(candidates.map((c) => [c.path, c.sha]));
+  const files = selectFiles(mapped, parseIgnore(ignore)).map(
+    (f): PlannedFile => {
+      const sha = shas.get(f.path);
+      return {
+        path: f.path,
+        size: sizes.get(f.path) ?? 0,
+        ...(sha === undefined ? {} : { sha }),
+      };
+    },
+  );
   const breaches: LimitBreach[] = [];
   if (list.files > IMPORT_LIMITS.maxEntries)
     breaches.push({
