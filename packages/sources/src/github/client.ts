@@ -306,7 +306,9 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
                 .filter((e) => typeof e?.message === "string")
                 .map((e) => ({
                   message: clean(e.message as string),
-                  ...(typeof e.field === "string" ? { field: e.field } : {}),
+                  ...(typeof e.field === "string"
+                    ? { field: clean(e.field) }
+                    : {}),
                 })),
             };
       throw errorFromWrite(res, safe, call, authenticated);

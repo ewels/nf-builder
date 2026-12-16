@@ -132,9 +132,12 @@ export function ProjectDialogs(): JSX.Element {
           onResolveOwner={(signal) => resolveOwner(repoDeps, signal)}
           onCreate={async (request, signal) => {
             const id = await create(request, signal);
-            // null: the dialog closed during the read and nothing was stored (F-413). The signal can't tell, because creating the
-            // project closes the dialog and so aborts it too.
-            if (id === null || request.github === undefined) return;
+            // null: the dialog closed during the read and nothing was stored (F-413). The signal can't tell, because modal.run
+            // calls onClose once this resolves, and closing the dialog aborts it too. Throwing an AbortError keeps that stale run
+            // from closing a dialog the user opened later.
+            if (id === null)
+              throw new DOMException("The dialog was closed.", "AbortError");
+            if (request.github === undefined) return;
             // Commit and push starts on the direct option for the new project (ADR 0125)
             githubSync().getState().markCreated(id);
             githubSync().getState().openPush(null);

@@ -515,7 +515,10 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
     const controller = new AbortController();
     abort.current = controller;
     const { signal } = controller;
-    if (created === null && repository === undefined) {
+    // a created repository is linked only on the routes that offer the option (ADR 0125 points 1 and 8)
+    const linking =
+      created !== null && (route === "blank" || route === "template");
+    if (!linking && repository === undefined) {
       await modal.run(() => props.onCreate(request, signal));
       return;
     }

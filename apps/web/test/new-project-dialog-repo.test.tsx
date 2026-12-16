@@ -268,6 +268,54 @@ describe("F-413 Create a GitHub repository in the dialog", () => {
     expect(onCreate.mock.calls[1]?.[0]).toMatchObject({ github: created });
   });
 
+  it("F-413 IO-22 UX-60: after the repository was created and the read failed, switching to Import (zip) and creating sends no github link (ADR 0125 points 1 and 8)", async () => {
+    const onCreate = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("couldn't read it yet."))
+      .mockResolvedValueOnce(undefined);
+    const readyZip = {
+      ...zip,
+      state: {
+        status: "ready",
+        name: "x.zip",
+        id: "stage-1",
+        ignore: "",
+        updating: false,
+        backup: null,
+        summary: {
+          source: "x.zip",
+          stripped: "x",
+          files: 1,
+          bytes: 10,
+          skipped: [],
+          ignore: "",
+          ignoreProblems: [],
+        },
+      } as never,
+    };
+    mount({ onCreate, useZipImport: () => readyZip });
+    tick("Create a GitHub repository");
+    await submit();
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    act(() => (field("Import") ?? field("Import (zip)"))?.click());
+    await submit();
+    await submit();
+    expect(onCreate).toHaveBeenCalledTimes(2);
+    expect(onCreate.mock.calls[1]?.[0]).not.toHaveProperty("github");
+  });
+
+  it("F-413 UX-60: when onCreate is cancelled with an AbortError the dialog shows no alert and is not closed by the stale run", async () => {
+    const onClose = vi.fn();
+    const onCreate = vi
+      .fn()
+      .mockRejectedValue(new DOMException("closed", "AbortError"));
+    mount({ onCreate, onClose });
+    await submit();
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(host.querySelector(".dialog-error")?.textContent ?? "").toBe("");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("F-413 UX-60: an invalid repository name stops Create project on that field before anything is created", async () => {
     const onCreateRepository = vi.fn(async () => created);
     mount({ onCreateRepository });
