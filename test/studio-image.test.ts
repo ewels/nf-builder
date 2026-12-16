@@ -9,6 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { parse } from "yaml";
 import { ALLOWED_ORIGINS } from "../scripts/allow-list.ts";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 
@@ -75,8 +76,11 @@ describe("studio/start.sh", () => {
     });
   });
 
-  it("F-412 IO-19: start.sh falls back to GH_TOKEN, and GITHUB_TOKEN wins when both are set", () => {
-    const fallback = runStart({ CONNECT_TOOL_PORT: "8080", GH_TOKEN: "gh-1" });
+  it("F-412 IO-19: start.sh takes GH_TOKEN first, falls back to GITHUB_TOKEN, as Git does", () => {
+    const fallback = runStart({
+      CONNECT_TOOL_PORT: "8080",
+      GITHUB_TOKEN: "gh-1",
+    });
     expect(fallback.caddy?.token).toBe("gh-1");
     expect(fallback.caddy?.runtime).toContain('"token":true');
     const both = runStart({
@@ -84,7 +88,7 @@ describe("studio/start.sh", () => {
       GITHUB_TOKEN: "first",
       GH_TOKEN: "second",
     });
-    expect(both.caddy?.token).toBe("first");
+    expect(both.caddy?.token).toBe("second");
   });
 
   it('F-412 IO-19: with neither variable start.sh writes "token":false and an empty NF_BUILDER_GITHUB_TOKEN', () => {
@@ -260,6 +264,38 @@ describe("studio/Dockerfile", () => {
       "!apps/web/dist",
       "!studio/Caddyfile",
       "!studio/start.sh",
+    ]);
+  });
+});
+
+describe(".seqera/studio-config.yaml", () => {
+  it("F-412 IO-19 ADR-0114: imports the published image as a private Studio and configures nothing else", () => {
+    const config = parse(read(".seqera/studio-config.yaml")) as {
+      schemaVersion: string;
+      kind: string;
+      session: {
+        template: { kind: string; registry: string };
+        management: Record<string, unknown>;
+      };
+    };
+    const workflow = parse(read(".github/workflows/studio-image.yml")) as {
+      env: { IMAGE: string };
+    };
+    expect(config.schemaVersion).toBe("0.0.1");
+    expect(config.kind).toBe("studio-config");
+    expect(config.session.template.kind).toBe("registry");
+    expect(config.session.template.registry).toBe(
+      `${workflow.env.IMAGE}:latest`,
+    );
+    expect(config.session.management.isPrivate).toBe(true);
+    expect(Object.keys(config.session).sort()).toEqual([
+      "management",
+      "template",
+    ]);
+    expect(Object.keys(config.session.management)).toEqual(["isPrivate"]);
+    expect(Object.keys(config.session.template).sort()).toEqual([
+      "kind",
+      "registry",
     ]);
   });
 });

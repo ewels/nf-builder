@@ -9,7 +9,7 @@ if [ -z "${CONNECT_TOOL_PORT:-}" ]; then
   exit 1
 fi
 
-token=${GITHUB_TOKEN:-${GH_TOKEN:-}}
+token=${GH_TOKEN:-${GITHUB_TOKEN:-}}
 token=$(printf '%s' "$token" | tr -d ' \r\n')
 
 if [ -n "$token" ]; then

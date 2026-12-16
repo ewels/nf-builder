@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - studio/**
+      - .seqera/**
       - apps/**
       - packages/**
       - scripts/**
@@ -18,6 +19,7 @@ on:
     branches: [main]
     paths:
       - studio/**
+      - .seqera/**
       - apps/**
       - packages/**
       - scripts/**

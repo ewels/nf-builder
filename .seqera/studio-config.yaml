@@ -1,0 +1,9 @@
+# Seqera Studios: Add Studio > Import from a Git repository (ADR 0114). The image is built and published by the Studio image workflow.
+schemaVersion: "0.0.1"
+kind: "studio-config"
+session:
+  template:
+    kind: "registry"
+    registry: "ghcr.io/ewels/nf-builder-studio:latest"
+  management:
+    isPrivate: true # user secrets (GITHUB_TOKEN) reach private Studios only

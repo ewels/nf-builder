@@ -822,6 +822,7 @@ describe("Studio image workflow (F-412)", () => {
       const paths = workflow.on[trigger]?.paths ?? [];
       for (const path of [
         "studio/**",
+        ".seqera/**",
         "apps/**",
         "packages/**",
         "scripts/**",
