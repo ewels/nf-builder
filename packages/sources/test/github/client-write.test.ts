@@ -47,8 +47,8 @@ describe("GitHub client writes", () => {
           : json({ sha: SHA }, 201),
     );
     const c = createGithubClient({ fetch: f.fetch, token: TOKEN });
-    await c.createBlob(repo, { text: "hi" });
-    await c.createBlob(repo, { bytes: new Uint8Array([0, 255, 1]) });
+    await c.createBlob(repo, new TextEncoder().encode("hi"));
+    await c.createBlob(repo, new Uint8Array([0, 255, 1]));
     await c.createTree(repo, "b".repeat(40), [
       { path: "a", mode: "100644", type: "blob", sha: SHA },
       { path: "b", mode: "100644", type: "blob", sha: null },
@@ -77,7 +77,7 @@ describe("GitHub client writes", () => {
         Authorization: `Bearer ${TOKEN}`,
       });
     const bodies = f.calls.map((x) => JSON.parse(String(x.init.body)));
-    expect(bodies[0]).toEqual({ content: "hi", encoding: "utf-8" });
+    expect(bodies[0]).toEqual({ content: "aGk=", encoding: "base64" });
     expect(bodies[1]).toEqual({ content: "AP8B", encoding: "base64" });
     expect(bodies[2]).toEqual({
       base_tree: "b".repeat(40),
@@ -92,6 +92,21 @@ describe("GitHub client writes", () => {
       ref: "refs/heads/nf-builder/2026-12-16-1",
       sha: SHA,
     });
+  });
+
+  it("F-409 IO-17: tagExists is true on 200 and false on 404, per-segment encoded", async () => {
+    const f = fake((c) =>
+      c.url.endsWith("/tags/rel/v1")
+        ? json({ ref: "refs/tags/rel/v1" })
+        : json({ message: "Not Found" }, 404),
+    );
+    const c = createGithubClient({ fetch: f.fetch });
+    expect(await c.tagExists(repo, "rel/v1")).toBe(true);
+    expect(await c.tagExists(repo, "nope")).toBe(false);
+    expect(f.calls.map((x) => x.url)).toEqual([
+      "https://api.github.com/repos/o/n/git/ref/tags/rel/v1",
+      "https://api.github.com/repos/o/n/git/ref/tags/nope",
+    ]);
   });
 
   it("F-409 IO-17: branchHead is null on 404; branchesWithPrefix strips refs/heads/; commitTree returns tree.sha", async () => {
@@ -143,8 +158,11 @@ describe("GitHub client writes", () => {
       await reply(422, "Reference already exists").createBranch(repo, "b", SHA),
     ).toBe("exists");
     const kind = async (status: number, message = "x") =>
-      (await rejection(reply(status, message).createBlob(repo, { text: "a" })))
-        .kind;
+      (
+        await rejection(
+          reply(status, message).createBlob(repo, new Uint8Array([97])),
+        )
+      ).kind;
     expect(await kind(401)).toBe("unauthorized");
     expect(await kind(403)).toBe("no-write-access");
     expect(await kind(404)).toBe("no-write-access");
@@ -153,22 +171,32 @@ describe("GitHub client writes", () => {
     expect(
       await kind(404, "Refusing to allow a PAT to create or update workflow"),
     ).toBe("workflow-permission");
-    // other 422 on the ref update is rejected, not a fast-forward
-    const other = await rejection(
-      reply(422, "Required status check is expected").updateBranch(
-        repo,
-        "main",
-        SHA,
-      ),
-    );
-    expect(other.kind).toBe("rejected");
-    expect(other.remoteMessage).toBe("Required status check is expected");
+    // ADR 0117 point 5: any other 422 on the ref update also falls back to a new branch
+    for (const message of [
+      "Protected branch update failed for refs/heads/main.",
+      "Required status check is expected",
+    ])
+      expect(await reply(422, message).updateBranch(repo, "main", SHA)).toBe(
+        "not-fast-forward",
+      );
+    // but a 422 about workflows is still a permission problem
+    expect(
+      (
+        await rejection(
+          reply(422, "refusing to update workflow files").updateBranch(
+            repo,
+            "main",
+            SHA,
+          ),
+        )
+      ).kind,
+    ).toBe("workflow-permission");
     // a secondary rate limit is not "no write access"
     const limited = await rejection(
       createGithubClient({
         fetch: fake(() => json({}, 403, { "retry-after": "7" })).fetch,
         token: TOKEN,
-      }).createBlob(repo, { text: "a" }),
+      }).createBlob(repo, new Uint8Array([97])),
     );
     expect(limited.kind).toBe("refused");
     expect(limited.retryAfterSeconds).toBe(7);
@@ -194,7 +222,7 @@ describe("GitHub client writes", () => {
     for (const fetch of cases) {
       const c = createGithubClient({ fetch, token: TOKEN });
       for (const run of [
-        () => c.createBlob(repo, { text: "a" }),
+        () => c.createBlob(repo, new Uint8Array([97])),
         () => c.createTree(repo, "t", []),
         () => c.createCommit(repo, { message: "m", tree: "t", parents: [] }),
         () => c.updateBranch(repo, "main", SHA),

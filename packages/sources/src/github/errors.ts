@@ -169,7 +169,8 @@ export function errorFromWrite(
       detail,
     );
   if (status === 422) {
-    if (call === "update-ref" && /fast.?forward/.test(lower))
+    // ADR 0117 point 5: any 422 on the fast-forward (not a fast-forward, a protected branch, a failed rule) falls back to a new branch
+    if (call === "update-ref")
       return new GithubError(
         "not-fast-forward",
         "The branch moved on GitHub.",

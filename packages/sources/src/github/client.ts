@@ -21,6 +21,7 @@ import {
   rawUrl,
   refsUrl,
   repoUrl,
+  tagRefUrl,
   treeUrl,
   updateBranchUrl,
   userUrl,
@@ -101,9 +102,12 @@ export interface GithubClient {
   ): Promise<string[]>;
   /** The tree SHA of a commit. */
   commitTree(r: RepoRef, commit: string, signal?: AbortSignal): Promise<string>;
+  /** Whether a tag called `tag` exists. */
+  tagExists(r: RepoRef, tag: string, signal?: AbortSignal): Promise<boolean>;
+  /** Always base64 of exactly these bytes, so the blob SHA is the one computed locally. */
   createBlob(
     r: RepoRef,
-    content: { readonly text: string } | { readonly bytes: Uint8Array },
+    bytes: Uint8Array,
     signal?: AbortSignal,
   ): Promise<string>;
   createTree(
@@ -578,13 +582,25 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
         "tree",
       );
     },
-    async createBlob(r, content, signal) {
-      const payload =
-        "text" in content
-          ? { content: content.text, encoding: "utf-8" }
-          : { content: base64(content.bytes), encoding: "base64" };
+    async tagExists(r, tag, signal) {
+      try {
+        await get(tagRefUrl(r, tag, bases), JSON_ACCEPT, "api", null, signal);
+        return true;
+      } catch (error) {
+        if (error instanceof GithubError && error.kind === "not-found")
+          return false;
+        throw error;
+      }
+    },
+    async createBlob(r, bytes, signal) {
       return shaOf(
-        await send("POST", gitBlobsUrl(r, bases), payload, "blob", signal),
+        await send(
+          "POST",
+          gitBlobsUrl(r, bases),
+          { content: base64(bytes), encoding: "base64" },
+          "blob",
+          signal,
+        ),
         "blob",
       );
     },

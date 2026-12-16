@@ -172,6 +172,25 @@ describe("studio/Caddyfile", () => {
     expect(caddyfile).not.toMatch(/^\s*log\b/m);
   });
 
+  it("F-412 QA-33 ADR-0115: the proxy answers 403 unless Sec-Fetch-Site is same-origin, 405 unless the method is GET, HEAD, POST or PATCH, both before any request_header, and strips Access-Control-* from responses", () => {
+    const snippet = caddyfile.split(/^\(github_proxy\) \{$/m)[1] ?? "";
+    const at = (needle: string): number => {
+      const i = snippet.indexOf(needle);
+      expect(i, needle).toBeGreaterThanOrEqual(0);
+      return i;
+    };
+    const xsite = at("@xsite not header Sec-Fetch-Site same-origin");
+    const respondXsite = at("respond @xsite 403");
+    const bad = at("@badmethod not method GET HEAD POST PATCH");
+    const respondBad = at("respond @badmethod 405");
+    const firstRequestHeader = at("request_header -Authorization");
+    const order = [xsite, respondXsite, bad, respondBad];
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(respondBad).toBeLessThan(firstRequestHeader);
+    expect(snippet.indexOf("route {")).toBeLessThan(xsite);
+    expect(snippet).toContain("header_down -Access-Control-*");
+  });
+
   it("F-412 IO-19: /nf-builder-runtime.json is answered from NF_BUILDER_RUNTIME_JSON as application/json with no-store, and other /github/ paths get 404", () => {
     const runtime =
       caddyfile
