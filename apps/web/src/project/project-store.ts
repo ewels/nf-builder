@@ -76,7 +76,8 @@ export interface GithubImportRun {
 
 interface ProjectActions {
   start(): Promise<void>;
-  create(request: NewProjectRequest): Promise<void>;
+  /** Creates and opens the project; resolves to its id. */
+  create(request: NewProjectRequest): Promise<string>;
   showDialog(dialog: ProjectDialog): void;
   /** The New project dialog moved to this route. */
   setNewRoute(route: NewProjectRoute): void;
@@ -321,7 +322,7 @@ export function createProjectStore(
         void checkUsage();
         await openAndShow(meta.id);
         const summary = request.importSummary;
-        if (request.import === undefined) return;
+        if (request.import === undefined) return meta.id;
         const count = summary?.files;
         toast({
           text:
@@ -341,6 +342,7 @@ export function createProjectStore(
               project: await projectReport(deps.workspace()),
             },
           });
+        return meta.id;
       },
 
       async open(id) {

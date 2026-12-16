@@ -913,7 +913,11 @@ describe("F-413 project store create with a repository", () => {
     g.branchHead
       .mockRejectedValueOnce(new GithubError("not-found", "gone"))
       .mockResolvedValue(HEAD);
-    await f.store.getState().create({ ...request("Pipe"), github: created });
+    const id = await f.store
+      .getState()
+      .create({ ...request("Pipe"), github: created });
+    // the caller needs the id: the status pushed by the worker may not have arrived yet (F-413 e2e)
+    expect(id).toBe("new");
     expect(sleep).toHaveBeenCalledTimes(1);
     expect(f.workspace.createProject).toHaveBeenCalledWith(
       expect.objectContaining({

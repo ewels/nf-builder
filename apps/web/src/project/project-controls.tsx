@@ -24,7 +24,7 @@ import { ExportDialog } from "./export-dialog";
 import { focusTarget } from "./focus-target";
 import { NewProjectDialog } from "./new-project-dialog";
 import { DeleteProjectDialog, ProjectNameDialog } from "./project-dialogs";
-import { projectStore, useProjects } from "./project-store";
+import { useProjects } from "./project-store";
 import { ProjectSwitcher } from "./project-switcher";
 import { useTemplates } from "./templates";
 import { useZipImport } from "./zip-import";
@@ -131,11 +131,10 @@ export function ProjectDialogs(): JSX.Element {
           }
           onResolveOwner={(signal) => resolveOwner(repoDeps, signal)}
           onCreate={async (request) => {
-            await create(request);
+            const id = await create(request);
             if (request.github === undefined) return;
-            // `create` opened the new project, so it is the open one; Commit and push starts on the direct option (ADR 0125)
-            const id = projectStore().getState().status.current?.id;
-            if (id !== undefined) githubSync().getState().markCreated(id);
+            // Commit and push starts on the direct option for the new project (ADR 0125)
+            githubSync().getState().markCreated(id);
             githubSync().getState().openPush(null);
           }}
           onRestore={restoreBackup}
