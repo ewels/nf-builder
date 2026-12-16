@@ -458,6 +458,31 @@
 }
 
 /* the Commit and push dialog (F-409) */
+.push-target {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.push-target legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+.push-target > label:not(.dialog-field) {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.push-target .dialog-error {
+  margin: 0;
+}
+
 .push-changes {
   max-height: 14em;
   overflow-y: auto;

@@ -141,6 +141,12 @@ test.describe("F-409", () => {
     // like GitHub's dialog: a project nf-builder hasn't pushed starts on the new branch
     await expect(newBranchOption(page)).toBeChecked();
     await expect(directOption(page)).toBeEnabled();
+    // the two options stack, one per row, as in GitHub's dialog
+    const direct = await directOption(page).boundingBox();
+    const fresh = await newBranchOption(page).boundingBox();
+    expect(fresh?.y ?? 0).toBeGreaterThan(
+      (direct?.y ?? 0) + (direct?.height ?? 0),
+    );
     await expect(dialog).toContainText("Added (2)");
     await expect(dialog).toContainText("Modified (1)");
     await expect(dialog).toContainText("Deleted (1)");
