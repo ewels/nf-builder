@@ -55,7 +55,7 @@ export function CreateRepoOption(props: CreateRepoOptionProps): JSX.Element {
         Commit and push for the first commit.
       </span>
       {signedOut ? (
-        <div className="import-account">
+        <div className="create-repo-signin">
           <p className="muted" id={hintId}>
             Sign in to GitHub to create a repository.
           </p>
@@ -76,7 +76,7 @@ export function CreateRepoOption(props: CreateRepoOptionProps): JSX.Element {
       {form.enabled && !signedOut ? (
         <div className="create-repo-fields">
           {problem?.field === null ? (
-            <div className="import-account">
+            <div className="create-repo-signin">
               <p className="dialog-error" role="alert">
                 {problem.message}
               </p>
