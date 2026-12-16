@@ -33,7 +33,7 @@ const base = {
 } as const;
 
 describe("F-410 step 1 UX-63: controlView", () => {
-  it("F-410 UX-63: no project reads Connect GitHub, the login, or Connected via Studio; a project that isn't linked reads the same and says so in its accessible name, opening the account dialog", () => {
+  it("F-410 UX-63: no project reads Connect GitHub, the login, or Connected via Studio; a project that isn't linked reads Not linked when signed in or in a Studio and Connect GitHub when signed out, opening the account dialog", () => {
     const none = {
       ...base,
       projectId: null,
@@ -59,9 +59,21 @@ describe("F-410 step 1 UX-63: controlView", () => {
     });
     expect(b.action).toBe("account");
     expect(b.state).toBe("not-linked");
-    expect(b.label).toBe("octo");
+    expect(b.label).toBe("Not linked");
     expect(b.ariaLabel).toBe(
-      "GitHub account (signed in as octo). This project isn't linked to a GitHub repository. Opens the GitHub account dialog.",
+      "Not linked: this project isn't linked to a GitHub repository. GitHub account (signed in as octo). Opens the GitHub account dialog.",
+    );
+    const d = controlView({
+      ...base,
+      source: null,
+      changes: null,
+      mode: "studio",
+      login: null,
+    });
+    expect(d.state).toBe("not-linked");
+    expect(d.label).toBe("Not linked");
+    expect(d.ariaLabel).toBe(
+      "Not linked: this project isn't linked to a GitHub repository. GitHub account (using this Studio's token). Opens the GitHub account dialog.",
     );
     const c = controlView({
       ...base,

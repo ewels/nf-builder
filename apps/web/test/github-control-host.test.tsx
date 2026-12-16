@@ -77,7 +77,7 @@ describe("F-410 step 1 UX-63: the header control", () => {
 
   it("F-410 UX-63: a project that isn't linked keeps the account button, which opens the account dialog and says so", () => {
     const button = show(false);
-    expect(button.textContent).toBe("octo");
+    expect(button.textContent).toBe("Not linked");
     expect(button.classList.contains("btn-ghost")).toBe(true);
     expect(button.querySelector("svg")?.getAttribute("data-icon")).toBe(
       "github",
@@ -88,7 +88,7 @@ describe("F-410 step 1 UX-63: the header control", () => {
     expect(githubAccount().getState().dialogOpen).toBe(true);
   });
 
-  it("F-410 UX-63: the account button shows the GitHub mark for Connect GitHub, the login and Connected via Studio, also for a project that isn't linked", () => {
+  it("F-410 UX-63: the account button shows the GitHub mark for Connect GitHub, the login and Connected via Studio, and Not linked for a project that isn't linked", () => {
     const icon = () =>
       host.querySelector("button svg")?.getAttribute("data-icon");
     const render = (
@@ -111,7 +111,7 @@ describe("F-410 step 1 UX-63: the header control", () => {
       "currentColor",
     );
     show(false);
-    expect(host.querySelector("button")?.textContent).toBe("octo");
+    expect(host.querySelector("button")?.textContent).toBe("Not linked");
     expect(icon()).toBe("github");
   });
 

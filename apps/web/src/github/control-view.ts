@@ -50,13 +50,19 @@ export const OPENS_PUSH = "Opens Commit and push.";
 
 function accountView(input: ControlInput): ControlView {
   const name = accountName(input.mode, input.login);
-  // a project without a repository keeps the account's words and says so in the accessible name only (ADR 0121 point 3)
-  const unlinked =
-    input.projectId !== null && input.source === null
-      ? " This project isn't linked to a GitHub repository."
-      : "";
-  const state = unlinked === "" ? "account" : "not-linked";
-  // the visible text sits inside the accessible name (WCAG 2.5.3)
+  const open = input.projectId !== null && input.source === null;
+  // an open project without a repository, for a signed-in user or in a Studio, reads "Not linked" (ADR 0122, which replaces ADR 0121 point 3's account label); the visible text starts the accessible name (WCAG 2.5.3)
+  if (open && (input.login !== null || input.mode === "studio"))
+    return {
+      state: "not-linked",
+      action: "account",
+      label: "Not linked",
+      ariaLabel: `Not linked: this project isn't linked to a GitHub repository. ${name}. ${OPENS_ACCOUNT}`,
+    };
+  const unlinked = open
+    ? " This project isn't linked to a GitHub repository."
+    : "";
+  const state = open ? "not-linked" : "account";
   if (input.login !== null)
     return {
       state,
