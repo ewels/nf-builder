@@ -19,6 +19,8 @@ import { githubAccount, useGithubAccount } from "./account-store";
 import { createBaselineTexts } from "./baseline-text";
 import { type DiffSources, PushDiffLoader } from "./push-diff";
 import {
+  defaultTarget,
+  freeBranchName,
   type PushFlowDeps,
   type PushPreparation,
   preparePush,
@@ -75,6 +77,9 @@ export function PushDialogHost(): JSX.Element | null {
   const [phase, setPhase] = useState<PushPhase>({ kind: "loading" });
   const [message, setMessage] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [target, setTarget] = useState<"branch" | "new-branch">("branch");
+  const [branchName, setBranchName] = useState("");
+  const nameEdited = useRef(false);
   const edited = useRef(false);
   const alive = useRef(true);
   const projectId = current?.id ?? null;
@@ -97,6 +102,8 @@ export function PushDialogHost(): JSX.Element | null {
       (prep) => {
         if (abort.signal.aborted) return;
         if (!edited.current) setMessage(prep.message);
+        setTarget(defaultTarget(prep));
+        if (!nameEdited.current) setBranchName(prep.preview);
         setPhase({ kind: "ready", prep });
         // a legacy project's baseline was just built: the header and the unsaved-changes guard now have its count (ADR 0117)
         void githubSync().getState().refresh();
@@ -123,7 +130,10 @@ export function PushDialogHost(): JSX.Element | null {
 
   // a closed dialog forgets the message the user edited
   useEffect(() => {
-    if (!open) edited.current = false;
+    if (!open) {
+      edited.current = false;
+      nameEdited.current = false;
+    }
   }, [open]);
 
   // focus goes back to what opened the dialog (WCAG 2.4.3)
@@ -138,13 +148,43 @@ export function PushDialogHost(): JSX.Element | null {
     if (prep === null) return;
     const total = prep.count;
     setPhase({ kind: "pushing", step: "blobs", done: 0, total });
-    const outcome = await runPush(deps(), prep, message, {
+    const choice =
+      target === "branch"
+        ? ({ kind: "branch" } as const)
+        : ({ kind: "new-branch", name: branchName.trim() } as const);
+    const outcome = await runPush(deps(), prep, message, choice, {
       onProgress: (step: PushStep, done: number, of: number) => {
         if (alive.current) setPhase({ kind: "pushing", step, done, total: of });
       },
     });
     if (!alive.current) return;
-    if (outcome.kind === "failed")
+    if (outcome.kind === "failed" && outcome.problem.code === "ref-exists") {
+      // keep the name and the choice; the field takes focus
+      setPhase({ kind: "ready", prep, problem: outcome.problem });
+    } else if (
+      outcome.kind === "failed" &&
+      outcome.problem.code === "not-fast-forward"
+    ) {
+      // the branch moved: look again, then offer a new branch with a fresh free name
+      const problem = outcome.problem;
+      try {
+        const fresh = await preparePush(deps(), prep.projectId);
+        if (!alive.current) return;
+        nameEdited.current = false;
+        setBranchName(fresh.preview);
+        setTarget("new-branch");
+        setPhase({ kind: "ready", prep: fresh, problem });
+      } catch {
+        if (!alive.current) return;
+        const preview = await freeBranchName(deps(), prep.source).catch(
+          () => prep.preview,
+        );
+        if (!alive.current) return;
+        setBranchName(preview);
+        setTarget("new-branch");
+        setPhase({ kind: "ready", prep, problem });
+      }
+    } else if (outcome.kind === "failed")
       setPhase({ kind: "failed", problem: outcome.problem, prep });
     else
       setPhase({
@@ -153,7 +193,7 @@ export function PushDialogHost(): JSX.Element | null {
         unrecorded:
           outcome.kind === "pushed-unrecorded" ? outcome.reason : null,
       });
-  }, [phase, message]);
+  }, [phase, message, target, branchName]);
 
   const phasePrep = prepOf(phase);
   const sources = useMemo(
@@ -173,6 +213,13 @@ export function PushDialogHost(): JSX.Element | null {
           onMessage={(text) => {
             edited.current = true;
             setMessage(text);
+          }}
+          target={target}
+          branchName={branchName}
+          onTarget={setTarget}
+          onBranchName={(name) => {
+            nameEdited.current = true;
+            setBranchName(name);
           }}
           onPush={() => void push()}
           onRefresh={() => setAttempt((n) => n + 1)}

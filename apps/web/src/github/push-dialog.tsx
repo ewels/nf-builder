@@ -1,14 +1,24 @@
 // The Commit and push dialog (F-409, IO-17, UX-63, ADR 0113 point 6): the changes, where they will go, the commit message, progress and
 // the result. Presentational: `PushDialogHost` (push-dialog-host.tsx) reads the stores and drives the push (AR-31).
+import type { PushStep } from "@nf-builder/sources/github";
 import {
-  firstFreeBranch,
-  type PushResult,
-  type PushStep,
-} from "@nf-builder/sources/github";
-import { type JSX, type ReactNode, useId, useState } from "react";
+  type JSX,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useModal } from "../project/project-dialogs";
 import { DialogFooter, DialogHead } from "../ui/dialog-frame";
-import type { PushPreparation } from "./push-flow";
+import {
+  branchOptionProblem,
+  canFastForward,
+  choiceProblem,
+  importedBranch,
+  type PushPreparation,
+} from "./push-flow";
 import { type PushPhase, prepOf } from "./push-phase";
 
 type ChangeKind = "added" | "modified" | "deleted";
@@ -18,8 +28,11 @@ export interface PushDialogProps {
   readonly phase: PushPhase;
   readonly signedIn: boolean;
   readonly message: string;
-  /** The date the previewed branch name uses; default now. */
-  readonly previewDate?: Date;
+  /** Where the push goes (F-409): the imported branch, or a new branch named `branchName`. */
+  readonly target: "branch" | "new-branch";
+  readonly branchName: string;
+  onTarget(target: "branch" | "new-branch"): void;
+  onBranchName(name: string): void;
   onMessage(text: string): void;
   onPush(): void;
   /** Checks the branch again. */
@@ -57,19 +70,78 @@ const STEP_TEXT = (step: PushStep, done: number, total: number): string => {
   }
 };
 
-function targetText(prep: PushPreparation, date: Date): string | null {
-  const target = prep.check?.target;
-  if (target === undefined) return null;
-  if (target.kind === "branch") return `Pushes to ${target.branch}.`;
-  const name = prep.preview ?? firstFreeBranch([], date);
-  switch (target.reason) {
-    case "moved":
-      return `${target.compareBase} has moved on GitHub since this project last matched it. A new branch, ${name}, will be created so you can open a pull request.`;
-    case "branch-gone":
-      return `${prep.check?.branch ?? "The branch"} no longer exists on GitHub. A new branch, ${name}, will be created so you can open a pull request.`;
-    case "not-a-branch":
-      return "This project was imported at a tag or commit, so a new branch will be created.";
-  }
+function PushTo(props: {
+  readonly prep: PushPreparation;
+  readonly target: "branch" | "new-branch";
+  readonly branchName: string;
+  readonly disabled: boolean;
+  /** The name is taken: mark the field and say why. */
+  readonly nameTaken: boolean;
+  readonly inputRef: RefObject<HTMLInputElement | null>;
+  onTarget(target: "branch" | "new-branch"): void;
+  onBranchName(name: string): void;
+}): JSX.Element {
+  const ids = useId();
+  const { prep } = props;
+  const imported = importedBranch(prep);
+  const fastForward = canFastForward(prep);
+  const why = branchOptionProblem(prep);
+  const nameProblem =
+    props.target === "new-branch"
+      ? choiceProblem(prep, { kind: "new-branch", name: props.branchName })
+      : null;
+  const problemId = `${ids}-problem`;
+  const whyId = `${ids}-why`;
+  return (
+    <fieldset className="push-target" disabled={props.disabled}>
+      <legend>Push to</legend>
+      <label>
+        <input
+          type="radio"
+          name={`${ids}-target`}
+          checked={props.target === "branch"}
+          disabled={!fastForward}
+          aria-describedby={why === null ? undefined : whyId}
+          onChange={() => props.onTarget("branch")}
+        />{" "}
+        {imported ?? "The imported branch"}
+      </label>
+      {why !== null ? (
+        <p className="dialog-error" id={whyId}>
+          {why}
+        </p>
+      ) : null}
+      <label>
+        <input
+          type="radio"
+          name={`${ids}-target`}
+          checked={props.target === "new-branch"}
+          onChange={() => props.onTarget("new-branch")}
+        />{" "}
+        New branch
+      </label>
+      <label className="dialog-field" htmlFor={`${ids}-name`}>
+        <span>Branch name</span>
+        <input
+          id={`${ids}-name`}
+          ref={props.inputRef}
+          type="text"
+          value={props.branchName}
+          disabled={props.target !== "new-branch"}
+          spellCheck={false}
+          autoComplete="off"
+          aria-invalid={nameProblem !== null || props.nameTaken}
+          aria-describedby={nameProblem === null ? undefined : problemId}
+          onChange={(event) => props.onBranchName(event.target.value)}
+        />
+      </label>
+      {nameProblem !== null ? (
+        <p className="dialog-error" id={problemId}>
+          {nameProblem}
+        </p>
+      ) : null}
+    </fieldset>
+  );
 }
 
 function Changes(props: {
@@ -139,7 +211,17 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
   const prep = prepOf(phase);
   const empty = props.message.trim() === "";
   const canPush =
-    prep !== null && prep.check !== null && prep.count > 0 && !empty;
+    prep !== null &&
+    prep.check !== null &&
+    prep.count > 0 &&
+    !empty &&
+    choiceProblem(
+      prep,
+      props.target === "branch"
+        ? { kind: "branch" }
+        : { kind: "new-branch", name: props.branchName },
+    ) === null;
+  const nameInput = useRef<HTMLInputElement | null>(null);
 
   let status = "";
   if (phase.kind === "loading") status = "Checking the changes…";
@@ -154,8 +236,13 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
     phase.kind === "failed"
       ? phase.problem
       : phase.kind === "ready"
-        ? phase.prep.checkProblem
+        ? (phase.problem ?? phase.prep.checkProblem)
         : null;
+  const nameTaken = problem?.code === "ref-exists";
+  // a name that already exists keeps the field and puts the cursor in it
+  useEffect(() => {
+    if (nameTaken) nameInput.current?.focus();
+  }, [nameTaken]);
   const retry = () => {
     if (phase.kind === "failed" && phase.prep?.check) props.onPush();
     else props.onRefresh();
@@ -170,8 +257,6 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
     </button>
   );
 
-  const target =
-    prep !== null ? targetText(prep, props.previewDate ?? new Date()) : null;
   return (
     <dialog
       ref={modal.ref}
@@ -214,12 +299,6 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
                 {`Pushed, but nf-builder couldn't record it: ${phase.unrecorded} The next push will go to a new branch.`}
               </p>
             ) : null}
-            {phase.result.fellBack ? (
-              <p className="muted">
-                The branch moved on GitHub while pushing, so the commit went to
-                a new branch.
-              </p>
-            ) : null}
             <p className="push-links">
               <a href={phase.result.commitUrl} target="_blank" rel="noreferrer">
                 View the commit on GitHub
@@ -241,17 +320,26 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
         ) : null}
         {prep !== null && phase.kind !== "done" ? (
           <>
-            {target !== null ? (
-              <p>
-                {target}{" "}
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={props.onRefresh}
-                >
-                  Refresh
-                </button>
-              </p>
+            <p>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={props.onRefresh}
+              >
+                Refresh
+              </button>
+            </p>
+            {prep.check !== null ? (
+              <PushTo
+                prep={prep}
+                target={props.target}
+                branchName={props.branchName}
+                disabled={phase.kind === "pushing"}
+                nameTaken={nameTaken}
+                inputRef={nameInput}
+                onTarget={props.onTarget}
+                onBranchName={props.onBranchName}
+              />
             ) : null}
             {prep.adopted ? (
               <p className="muted">

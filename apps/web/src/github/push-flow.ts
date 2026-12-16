@@ -2,6 +2,7 @@
 // then push and record. No React; the dialog host drives it.
 import { baselineFromTree, type ChangeList } from "@nf-builder/sources";
 import {
+  branchNameProblem,
   checkTarget,
   firstFreeBranch,
   type GithubClient,
@@ -43,8 +44,8 @@ export interface PushPreparation {
   /** Null when the head couldn't be read (signed out on a private repository, or offline): push stays disabled with the reason. */
   readonly check: PushCheck | null;
   readonly checkProblem: PushProblem | null;
-  /** The branch a push to a new branch would take now ("nf-builder/2026-12-16-2"), else null; the push looks again when it runs. */
-  readonly preview: string | null;
+  /** The first free "nf-builder/<date>-<n>" name now: what the New branch field starts with. */
+  readonly preview: string;
   readonly message: string;
 }
 
@@ -82,6 +83,64 @@ function checkProblem(error: unknown, client: GithubClient): PushProblem {
   };
 }
 
+/** Where the user chose to push (F-409, IO-17): the imported branch, or a new branch with this name. */
+export type PushChoice =
+  | { readonly kind: "branch" }
+  | { readonly kind: "new-branch"; readonly name: string };
+
+/** The first free "nf-builder/<local date>-<n>" name; a failed lookup gives "-1". */
+export async function freeBranchName(
+  deps: PushFlowDeps,
+  source: GithubSource,
+  signal?: AbortSignal,
+): Promise<string> {
+  const date = deps.now();
+  const day = firstFreeBranch([], date).replace(/-1$/, "-");
+  const taken = await deps
+    .client()
+    .branchesWithPrefix(repoOf(source), day, signal)
+    .catch(() => []);
+  return firstFreeBranch(taken, date);
+}
+
+/** The imported branch can be fast-forwarded. */
+export const canFastForward = (prep: PushPreparation): boolean =>
+  prep.check?.target.kind === "branch";
+
+/** Why the imported branch can't be pushed to, else null. */
+export function branchOptionProblem(prep: PushPreparation): string | null {
+  const target = prep.check?.target;
+  if (target === undefined || target.kind === "branch") return null;
+  const branch = prep.check?.branch ?? "The branch";
+  switch (target.reason) {
+    case "moved":
+      return `${target.compareBase} has changed on GitHub since this project was imported or last pushed, so it can't be updated without a merge. Push to a new branch and open a pull request instead.`;
+    case "branch-gone":
+      return `${branch} no longer exists on GitHub.`;
+    case "not-a-branch":
+      return "This project was imported at a tag or commit, so it has no branch to update.";
+  }
+}
+
+/** The imported branch's name when there is one: a new branch can't take it. */
+export const importedBranch = (prep: PushPreparation): string | null =>
+  prep.check?.branch ?? null;
+
+/** Why the choice can't be pushed, else null. */
+export function choiceProblem(
+  prep: PushPreparation,
+  choice: PushChoice,
+): string | null {
+  if (choice.kind === "branch")
+    return canFastForward(prep) ? null : (branchOptionProblem(prep) ?? "");
+  return branchNameProblem(choice.name, importedBranch(prep));
+}
+
+/** The branch is the default when it can be fast-forwarded; otherwise New branch. */
+export const defaultTarget = (
+  prep: PushPreparation,
+): "branch" | "new-branch" => (canFastForward(prep) ? "branch" : "new-branch");
+
 export async function preparePush(
   deps: PushFlowDeps,
   projectId: string,
@@ -109,21 +168,13 @@ export async function preparePush(
   const { source, changes, baselineShas } = result;
   let check: PushCheck | null = null;
   let problem: PushProblem | null = null;
-  let preview: string | null = null;
   try {
     check = await checkTarget(client, repoOf(source), source, signal);
     deps.noteRemote?.(projectId, source.sha, check.head);
   } catch (error) {
     problem = checkProblem(error, client);
   }
-  if (check?.target.kind === "new-branch") {
-    const date = deps.now();
-    const day = firstFreeBranch([], date).replace(/-1$/, "-");
-    const taken = await client
-      .branchesWithPrefix(repoOf(source), day, signal)
-      .catch(() => []);
-    preview = firstFreeBranch(taken, date);
-  }
+  const preview = await freeBranchName(deps, source, signal);
   return {
     projectId,
     source,
@@ -156,6 +207,7 @@ export async function runPush(
   deps: PushFlowDeps,
   prep: PushPreparation,
   message: string,
+  choice: PushChoice,
   o: {
     signal?: AbortSignal;
     onProgress?(step: PushStep, done: number, total: number): void;
@@ -173,6 +225,12 @@ export async function runPush(
       "The branch hasn't been checked",
       "Check the branch first, then push.",
     );
+  const problem = choiceProblem(prep, choice);
+  if (problem !== null)
+    return fail(
+      "That branch can't be pushed to",
+      `${problem === "" ? "Choose a branch." : problem} Nothing was pushed.`,
+    );
   const plan = await workspace.pushPlan(prep.projectId);
   if (!plan.ok)
     return fail("The push didn't start", `${plan.message} Nothing was pushed.`);
@@ -189,12 +247,22 @@ export async function runPush(
         repo: repoOf(source),
         repoSlug: source.repo,
         base: source.sha,
-        check: prep.check,
+        target:
+          choice.kind === "branch"
+            ? { kind: "branch", branch: prep.check.branch ?? "" }
+            : {
+                kind: "new-branch",
+                branch: choice.name,
+                compareBase:
+                  prep.check.target.kind === "branch"
+                    ? prep.check.target.branch
+                    : prep.check.target.compareBase,
+              },
         files: plan.files,
         deleted: plan.deletedFiles,
         message: message.trim(),
       },
-      { signal: o.signal, now: deps.now, onProgress: o.onProgress },
+      { signal: o.signal, onProgress: o.onProgress },
     );
   } catch (error) {
     return {
@@ -206,6 +274,8 @@ export async function runPush(
           ...plan.deleted,
         ]),
         studio,
+        branch:
+          choice.kind === "branch" ? (prep.check.branch ?? "") : choice.name,
       }),
     };
   }

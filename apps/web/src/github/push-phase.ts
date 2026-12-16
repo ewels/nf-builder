@@ -5,7 +5,12 @@ import type { PushProblem } from "./push-messages";
 
 export type PushPhase =
   | { readonly kind: "loading" }
-  | { readonly kind: "ready"; readonly prep: PushPreparation }
+  | {
+      readonly kind: "ready";
+      readonly prep: PushPreparation;
+      /** Why the last push didn't happen, when the user is choosing another branch (F-409). */
+      readonly problem?: PushProblem;
+    }
   | {
       readonly kind: "pushing";
       readonly step: PushStep;

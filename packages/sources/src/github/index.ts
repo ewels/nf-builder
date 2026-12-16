@@ -10,11 +10,13 @@ export type { GithubErrorKind } from "./errors.ts";
 export { GithubError } from "./errors.ts";
 export type {
   PushCheck,
+  PushDestination,
   PushFile,
   PushResult,
   PushStep,
 } from "./push.ts";
 export {
+  branchNameProblem,
   checkTarget,
   firstFreeBranch,
   isWorkflowPath,

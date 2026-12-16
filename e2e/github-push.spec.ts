@@ -108,7 +108,7 @@ test.describe("F-409", () => {
     const id = await openLinkedProject(page);
     await editProject(page, id);
     const dialog = await openPushDialog(page);
-    await expect(dialog).toContainText("Pushes to main.");
+    await expect(dialog.getByRole("radio", { name: "main" })).toBeChecked();
     await expect(dialog).toContainText("Added (2)");
     await expect(dialog).toContainText("Modified (1)");
     await expect(dialog).toContainText("Deleted (1)");
@@ -170,41 +170,83 @@ test.describe("F-409", () => {
     });
   });
 
-  test("F-409 step 2 IO-17 UX-63: with the branch moved and a branch of the day taken, the push creates the next free branch and links to the comparison", async ({
+  test("F-409 step 2 IO-17 UX-63: with the branch moved, the dialog says so, disables the branch and prefills the next free name; the user names their own branch, pushes, and gets the comparison link", async ({
     page,
   }) => {
     const day = new Date(2026, 11, 16, 12, 0, 0);
     await page.clock.setFixedTime(day);
     const repo = pushRepo();
     repo.remote.addBranch(`nf-builder/${localDate(day)}-1`);
-    await mockGithub(page, [repo], {}, { tokens: tokens() });
+    const log = await mockGithub(page, [repo], {}, { tokens: tokens() });
     const id = await openLinkedProject(page);
     await editProject(page, id);
     const moved = repo.remote.moveBranch("main");
-    const name = `nf-builder/${localDate(day)}-2`;
     const dialog = await openPushDialog(page);
-    await expect(dialog).toContainText("main has moved on GitHub");
     await expect(dialog).toContainText(
-      `A new branch, ${name}, will be created`,
+      "main has changed on GitHub since this project was imported or last pushed, so it can't be updated without a merge. Push to a new branch and open a pull request instead.",
     );
-    await pushWith(page, "To a branch");
-    await expect(dialog).toContainText(`Pushed to the new branch ${name}.`);
+    await expect(dialog.getByRole("radio", { name: "main" })).toBeDisabled();
+    await expect(
+      dialog.getByRole("radio", { name: "New branch" }),
+    ).toBeChecked();
+    const field = dialog.getByLabel("Branch name");
+    await expect(field).toHaveValue(`nf-builder/${localDate(day)}-2`);
+    // nothing is pushed until the user clicks
+    expect(log.writes).toEqual([]);
+
+    await field.fill("feature/my-edits");
+    await pushWith(page, "To my branch");
+    await expect(dialog).toContainText(
+      "Pushed to the new branch feature/my-edits.",
+    );
     await expect(
       dialog.getByRole("link", { name: "Open a pull request on GitHub" }),
     ).toHaveAttribute(
       "href",
-      `https://github.com/o/n/compare/main...${name}?expand=1`,
+      "https://github.com/o/n/compare/main...feature/my-edits?expand=1",
     );
+    const refs = log.writes.filter(
+      (w) => w.method === "POST" && w.path.endsWith("/git/refs"),
+    );
+    expect(refs.map((w) => (w.body as { ref: string }).ref)).toEqual([
+      "refs/heads/feature/my-edits",
+    ]);
     expect(repo.remote.headOf("main")).toBe(moved);
-    const head = repo.remote.headOf(name) as string;
+    const head = repo.remote.headOf("feature/my-edits") as string;
     expect(repo.remote.parentsOf(head)).toEqual([repo.sha]);
     const source = (await stored(page)).projects[0]?.source;
     expect(source).toEqual({
       kind: "github",
       repo: PUSH_REPO,
-      ref: name,
+      ref: "feature/my-edits",
       sha: head,
     });
+  });
+
+  test("F-409 IO-17 UX-63: with the branch unchanged, picking New branch pushes only the new ref and leaves the branch alone", async ({
+    page,
+  }) => {
+    const day = new Date(2026, 11, 16, 12, 0, 0);
+    await page.clock.setFixedTime(day);
+    const repo = pushRepo();
+    const log = await mockGithub(page, [repo], {}, { tokens: tokens() });
+    const id = await openLinkedProject(page);
+    await editProject(page, id);
+    const dialog = await openPushDialog(page);
+    await expect(dialog.getByRole("radio", { name: "main" })).toBeChecked();
+    await dialog.getByRole("radio", { name: "New branch" }).check();
+    const name = `nf-builder/${localDate(day)}-1`;
+    await expect(dialog.getByLabel("Branch name")).toHaveValue(name);
+    await pushWith(page, "Side branch");
+    await expect(dialog).toContainText(`Pushed to the new branch ${name}.`);
+    expect(repo.remote.headOf("main")).toBe(repo.sha);
+    expect(repo.remote.headOf(name)).not.toBe(repo.sha);
+    expect(log.writes.some((w) => w.method === "PATCH")).toBe(false);
+    expect(
+      log.writes.filter(
+        (w) => w.method === "POST" && w.path.endsWith("/git/refs"),
+      ),
+    ).toHaveLength(1);
   });
 
   test("F-409 step 3 IO-18 QA-33: a 401 on blobs, a 403 on trees and a network failure on commits each show their message, leave the project, its files and baseline unchanged, and never show the token", async ({

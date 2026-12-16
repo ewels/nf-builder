@@ -9,7 +9,14 @@ import {
   createFakeRemote,
   type FakeRemote,
 } from "../../../packages/sources/test/fixtures/github/fake-remote";
-import { preparePush, runPush } from "../src/github/push-flow";
+import {
+  branchOptionProblem,
+  choiceProblem,
+  defaultTarget,
+  type PushChoice,
+  preparePush,
+  runPush,
+} from "../src/github/push-flow";
 import type {
   GithubSource,
   ProjectChanges,
@@ -24,6 +31,7 @@ const noChanges: ChangeList = {
   deleted: [],
   managed: [],
 };
+const BRANCH: PushChoice = { kind: "branch" };
 const FILES = { "main.nf": { text: "a\n" }, "old.nf": { text: "b\n" } };
 
 async function setup(
@@ -104,7 +112,7 @@ describe("F-409 push flow", () => {
     expect(prep.check?.target).toEqual({ kind: "branch", branch: "main" });
     expect(prep.message).toBe("Update main.nf");
     const progress: string[] = [];
-    const out = await runPush(t.deps, prep, "  Edit it  ", {
+    const out = await runPush(t.deps, prep, "  Edit it  ", BRANCH, {
       onProgress: (step) => progress.push(step),
     });
     expect(out.kind).toBe("pushed");
@@ -145,6 +153,7 @@ describe("F-409 push flow", () => {
       },
       prep,
       "m",
+      BRANCH,
       {},
     );
     expect(out.kind).toBe("failed");
@@ -162,7 +171,7 @@ describe("F-409 push flow", () => {
           token: TOKEN,
         }),
     };
-    const out2 = await runPush(down, p2, "m", {});
+    const out2 = await runPush(down, p2, "m", BRANCH, {});
     expect(out2.kind).toBe("failed");
     if (out2.kind === "failed") {
       expect(out2.problem.title).toBe("Couldn't reach GitHub");
@@ -174,7 +183,7 @@ describe("F-409 push flow", () => {
   it("F-409 IO-18: a push that succeeds remotely but fails to record returns pushed-unrecorded with the links", async () => {
     const t = await setup({ recordFails: true });
     const prep = await preparePush(t.deps, "p");
-    const out = await runPush(t.deps, prep, "m", {});
+    const out = await runPush(t.deps, prep, "m", BRANCH, {});
     expect(out.kind).toBe("pushed-unrecorded");
     if (out.kind === "pushed-unrecorded") {
       expect(out.reason).toContain("Storage is full.");
@@ -217,14 +226,113 @@ describe("F-409 push flow", () => {
     const prep = await preparePush(t.deps, "p");
     expect(prep.check?.target.kind).toBe("new-branch");
     expect(t.noted).toEqual([["p", t.source.sha, t.remote.headOf("main")]]);
-    // the branch name the push would take: 1 is taken
-    expect(prep.preview).toBe("nf-builder/2026-12-16-1");
-    t.remote.addBranch("nf-builder/2026-12-16-1");
-    expect((await preparePush(t.deps, "p")).preview).toBe(
-      "nf-builder/2026-12-16-2",
-    );
+  });
+
+  it("F-409 IO-17: preparePush always prefills the first free nf-builder/<date>-<n> name, and defaults to the branch only when it can be fast-forwarded", async () => {
     const same = await setup();
-    expect((await preparePush(same.deps, "p")).preview).toBeNull();
+    const ok = await preparePush(same.deps, "p");
+    expect(ok.preview).toBe("nf-builder/2026-12-16-1");
+    expect(defaultTarget(ok)).toBe("branch");
+    expect(branchOptionProblem(ok)).toBeNull();
+    const t = await setup();
+    t.remote.moveBranch("main");
+    t.remote.addBranch("nf-builder/2026-12-16-1");
+    const moved = await preparePush(t.deps, "p");
+    expect(moved.preview).toBe("nf-builder/2026-12-16-2");
+    expect(defaultTarget(moved)).toBe("new-branch");
+    expect(branchOptionProblem(moved)).toBe(
+      "main has changed on GitHub since this project was imported or last pushed, so it can't be updated without a merge. Push to a new branch and open a pull request instead.",
+    );
+    const tag = await setup({ ref: "v1" });
+    tag.remote.addTag("v1");
+    const tagged = await preparePush(tag.deps, "p");
+    expect(branchOptionProblem(tagged)).toBe(
+      "This project was imported at a tag or commit, so it has no branch to update.",
+    );
+    const gone = await setup({ ref: "deleted" });
+    expect(branchOptionProblem(await preparePush(gone.deps, "p"))).toBe(
+      "deleted no longer exists on GitHub.",
+    );
+  });
+
+  it("F-409 IO-17: choiceProblem refuses the disabled branch, an invalid name and the imported branch's name", async () => {
+    const t = await setup();
+    const ok = await preparePush(t.deps, "p");
+    expect(choiceProblem(ok, BRANCH)).toBeNull();
+    expect(
+      choiceProblem(ok, { kind: "new-branch", name: "feature/x" }),
+    ).toBeNull();
+    expect(choiceProblem(ok, { kind: "new-branch", name: "" })).toBe(
+      "Enter a branch name.",
+    );
+    expect(choiceProblem(ok, { kind: "new-branch", name: "main" })).toContain(
+      "imported branch",
+    );
+    t.remote.moveBranch("main");
+    const moved = await preparePush(t.deps, "p");
+    expect(choiceProblem(moved, BRANCH)).toContain("has changed on GitHub");
+  });
+
+  it("F-409 IO-17: choosing New branch with the fast-forward possible pushes only the new ref, records it as the project's ref and leaves main alone", async () => {
+    const t = await setup();
+    const prep = await preparePush(t.deps, "p");
+    const out = await runPush(
+      t.deps,
+      prep,
+      "m",
+      {
+        kind: "new-branch",
+        name: "feature/my-edits",
+      },
+      {},
+    );
+    expect(out.kind).toBe("pushed");
+    if (out.kind !== "pushed") return;
+    expect(out.result).toMatchObject({
+      branch: "feature/my-edits",
+      created: true,
+      compareUrl:
+        "https://github.com/o/n/compare/main...feature/my-edits?expand=1",
+    });
+    expect(t.remote.headOf("main")).toBe(t.source.sha);
+    expect(t.remote.headOf("feature/my-edits")).toBe(out.result.commit);
+    expect(t.recorded).toMatchObject([{ ref: "feature/my-edits" }]);
+  });
+
+  it("F-409 IO-17: a refused fast-forward fails with not-fast-forward naming the branch, records nothing and creates no ref; an existing name fails with ref-exists naming it", async () => {
+    const t = await setup();
+    const prep = await preparePush(t.deps, "p");
+    t.remote.moveBranch("main");
+    const refused = await runPush(t.deps, prep, "m", BRANCH, {});
+    expect(refused).toMatchObject({
+      kind: "failed",
+      problem: {
+        code: "not-fast-forward",
+        message:
+          "main changed on GitHub while pushing, so it wasn't updated. Push to a new branch instead.",
+      },
+    });
+    expect(t.remote.branches()).toEqual(["main"]);
+    t.remote.addBranch("taken");
+    const exists = await runPush(
+      t.deps,
+      prep,
+      "m",
+      {
+        kind: "new-branch",
+        name: "taken",
+      },
+      {},
+    );
+    expect(exists).toMatchObject({
+      kind: "failed",
+      problem: {
+        code: "ref-exists",
+        message:
+          "A branch named taken already exists on GitHub. Choose another name.",
+      },
+    });
+    expect(t.workspace.recordPush).not.toHaveBeenCalled();
   });
 
   it("F-409 UX-63 IO-15: a head that can't be read leaves check null with the reason, and signed out says to sign in", async () => {

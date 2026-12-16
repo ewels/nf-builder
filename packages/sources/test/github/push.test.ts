@@ -3,8 +3,10 @@ import { createGithubClient, type FetchLike } from "../../src/github/client";
 import type { GithubError } from "../../src/github/errors";
 import {
   branchName,
+  branchNameProblem,
   checkTarget,
   firstFreeBranch,
+  type PushDestination,
   type PushFile,
   type PushRequest,
   pushChanges,
@@ -49,13 +51,13 @@ const file = (
 
 const request = (
   remote: FakeRemote,
-  check: PushRequest["check"],
+  target: PushDestination,
   over: Partial<PushRequest> = {},
 ): PushRequest => ({
   repo,
   repoSlug: "o/n",
   base: remote.initialCommit,
-  check,
+  target,
   files: [
     file("main.nf", "new\n"),
     file("docs/usage.md", "usage\n"),
@@ -71,11 +73,12 @@ const request = (
   ...over,
 });
 
-const branchCheck: PushRequest["check"] = {
-  target: { kind: "branch", branch: "main" },
-  head: null,
-  branch: "main",
-};
+const branchCheck: PushDestination = { kind: "branch", branch: "main" };
+const newBranch = (branch: string, compareBase = "main"): PushDestination => ({
+  kind: "new-branch",
+  branch,
+  compareBase,
+});
 
 describe("pushChanges", () => {
   it("F-409 step 1 IO-17: with the head at source.sha, one commit parented on it whose tree has the edited and added files, drops the deleted one, keeps unimported files and the baseline modes, and the branch fast-forwards with force false", async () => {
@@ -86,13 +89,10 @@ describe("pushChanges", () => {
       sha: remote.initialCommit,
     });
     expect(check.target).toEqual({ kind: "branch", branch: "main" });
-    const result = await pushChanges(c, request(remote, check), {
-      now: () => date,
-    });
+    const result = await pushChanges(c, request(remote, branchCheck));
     expect(result).toMatchObject({
       branch: "main",
       created: false,
-      fellBack: false,
       compareUrl: null,
       commitUrl: `https://github.com/o/n/commit/${result.commit}`,
     });
@@ -140,10 +140,8 @@ describe("pushChanges", () => {
     ]);
   });
 
-  it("F-409 step 2 IO-17: with the head moved, checkTarget says new-branch moved; the push creates nf-builder/<date>-<first free n> (1 and 2 taken -> 3) and returns the compare URL against the branch", async () => {
+  it("F-409 step 2 IO-17: with the head moved, checkTarget says new-branch moved; the push creates exactly the branch the user named and returns the compare URL against the branch", async () => {
     const { remote, client } = setup();
-    remote.addBranch(branchName(date, 1));
-    remote.addBranch(branchName(date, 2));
     const moved = remote.moveBranch("main");
     const c = client();
     const check = await checkTarget(c, repo, {
@@ -155,16 +153,20 @@ describe("pushChanges", () => {
       head: moved,
       branch: "main",
     });
-    const result = await pushChanges(c, request(remote, check), {
-      now: () => date,
+    const result = await pushChanges(
+      c,
+      request(remote, newBranch("feature/my-edits")),
+    );
+    expect(result).toMatchObject({
+      branch: "feature/my-edits",
+      created: true,
     });
-    expect(result.branch).toBe(`nf-builder/${day}-3`);
-    expect(result).toMatchObject({ created: true, fellBack: false });
     expect(result.compareUrl).toBe(
-      `https://github.com/o/n/compare/main...nf-builder/${day}-3?expand=1`,
+      "https://github.com/o/n/compare/main...feature/my-edits?expand=1",
     );
     expect(remote.headOf("main")).toBe(moved);
-    expect(remote.headOf(result.branch)).toBe(result.commit);
+    expect(remote.headOf("feature/my-edits")).toBe(result.commit);
+    expect(remote.branches().sort()).toEqual(["feature/my-edits", "main"]);
   });
 
   it("F-409 IO-17 ADR-0113: a tag or 40-hex ref import always targets a new branch whose compare base is the default branch; a null ref resolves the default branch", async () => {
@@ -181,9 +183,10 @@ describe("pushChanges", () => {
         compareBase: "main",
       });
       expect(check.head).toBeNull();
-      const result = await pushChanges(c, request(remote, check), {
-        now: () => date,
-      });
+      const result = await pushChanges(
+        c,
+        request(remote, newBranch(`nf-builder/${day}-${ref.length}`)),
+      );
       expect(result.compareUrl).toContain("/compare/main...nf-builder/");
     }
     const none = await checkTarget(c, repo, {
@@ -197,36 +200,100 @@ describe("pushChanges", () => {
     });
   });
 
-  it("F-409 IO-17 ADR-0113: a fast-forward that loses the race (PATCH 422) falls back to a new branch; a branch name taken between list and create moves to n+1", async () => {
+  it("F-409 IO-17 ADR-0113: a fast-forward that loses the race (PATCH 422) throws not-fast-forward, creates no ref and leaves the branch alone", async () => {
     const { remote, client } = setup();
-    // the branch moves after the head check, before the PATCH
     const real = remote.fetchFor();
-    let raced = false;
     const racing: FetchLike = async (url, init) => {
-      if (init.method === "PATCH" && !raced) {
-        raced = true;
-        remote.moveBranch("main");
-      }
-      if (
-        init.method === "POST" &&
-        url.endsWith("/git/refs") &&
-        !remote.branches().includes(branchName(date, 1))
-      )
-        remote.addBranch(branchName(date, 1)); // taken between list and create
+      if (init.method === "PATCH") remote.moveBranch("main");
       return real(url, init);
     };
-    const c = client(racing);
-    const result = await pushChanges(c, request(remote, branchCheck), {
-      now: () => date,
-    });
-    expect(result).toMatchObject({
-      created: true,
-      fellBack: true,
-      branch: `nf-builder/${day}-2`,
-    });
-    expect(result.compareUrl).toBe(
-      `https://github.com/o/n/compare/main...nf-builder/${day}-2?expand=1`,
+    const moved = () => remote.headOf("main");
+    await expect(
+      pushChanges(client(racing), request(remote, branchCheck)),
+    ).rejects.toMatchObject({ kind: "not-fast-forward" });
+    expect(moved()).not.toBe(remote.initialCommit);
+    expect(remote.branches()).toEqual(["main"]);
+    expect(
+      remote.requests.some(
+        (r) => r.method === "POST" && r.path.endsWith("/git/refs"),
+      ),
+    ).toBe(false);
+  });
+
+  it("F-409 IO-17: a new-branch push creates exactly the named branch with one POST git/refs and leaves main untouched", async () => {
+    const { remote, client } = setup();
+    const result = await pushChanges(
+      client(),
+      request(remote, newBranch("nf-builder/mine")),
     );
+    expect(result).toMatchObject({
+      branch: "nf-builder/mine",
+      created: true,
+    });
+    const posts = remote.requests.filter(
+      (r) => r.method === "POST" && r.path.endsWith("/git/refs"),
+    );
+    expect(posts.map((r) => r.body)).toEqual([
+      { ref: "refs/heads/nf-builder/mine", sha: result.commit },
+    ]);
+    expect(remote.headOf("main")).toBe(remote.initialCommit);
+    expect(remote.requests.some((r) => r.method === "PATCH")).toBe(false);
+  });
+
+  it("F-409 IO-17: a name that exists on GitHub throws ref-exists, with no retry under another name and nothing updated", async () => {
+    const { remote, client } = setup();
+    remote.addBranch(branchName(date, 1));
+    await expect(
+      pushChanges(client(), request(remote, newBranch(branchName(date, 1)))),
+    ).rejects.toMatchObject({ kind: "ref-exists" });
+    expect(remote.branches().sort()).toEqual(["main", branchName(date, 1)]);
+    expect(remote.headOf("main")).toBe(remote.initialCommit);
+    expect(
+      remote.requests.filter(
+        (r) => r.method === "POST" && r.path.endsWith("/git/refs"),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("F-409 IO-17: branchNameProblem accepts ordinary names and rejects empty, invalid ref names and the imported branch", () => {
+    for (const ok of [
+      "feature/my-edits",
+      `nf-builder/${day}-1`,
+      "a.b",
+      "x@y",
+      "release-1.0",
+    ])
+      expect(branchNameProblem(ok, "main")).toBeNull();
+    expect(branchNameProblem("", "main")).toBe("Enter a branch name.");
+    expect(branchNameProblem("main", "main")).toContain("imported branch");
+    expect(branchNameProblem("main", null)).toBeNull();
+    for (const bad of [
+      "a b",
+      "a\tb",
+      "a~b",
+      "a^b",
+      "a:b",
+      "a?b",
+      "a*b",
+      "a[b",
+      "a\\b",
+      "a..b",
+      "a@{b",
+      "@",
+      "-a",
+      "/a",
+      "a//b",
+      "a/",
+      "a.",
+      "a.lock",
+      "x/.hidden",
+      ".hidden",
+      "a\u007fb",
+    ])
+      expect(
+        branchNameProblem(bad, "main"),
+        JSON.stringify(bad),
+      ).not.toBeNull();
   });
 
   it("F-409 IO-17 ADR-0117: a non-hex ref that is no branch and no tag is branch-gone (with the default branch as compare base); a null head for a tag stays not-a-branch", async () => {
@@ -250,7 +317,7 @@ describe("pushChanges", () => {
     ).toMatchObject({ reason: "not-a-branch" });
   });
 
-  it("F-409 IO-17 ADR-0117 point 5: a protected-branch 422 on the fast-forward PATCH ends on a new branch", async () => {
+  it("F-409 IO-17 ADR-0117 point 5: a protected-branch 422 on the fast-forward PATCH throws not-fast-forward and leaves the branch alone", async () => {
     const { remote, client } = setup();
     const real = remote.fetchFor();
     const protectedMain: FetchLike = async (url, init) =>
@@ -262,17 +329,11 @@ describe("pushChanges", () => {
             { status: 422, headers: { "content-type": "application/json" } },
           )
         : real(url, init);
-    const result = await pushChanges(
-      client(protectedMain),
-      request(remote, branchCheck),
-      { now: () => date },
-    );
-    expect(result).toMatchObject({
-      created: true,
-      fellBack: true,
-      branch: `nf-builder/${day}-1`,
-    });
+    await expect(
+      pushChanges(client(protectedMain), request(remote, branchCheck)),
+    ).rejects.toMatchObject({ kind: "not-fast-forward" });
     expect(remote.headOf("main")).toBe(remote.initialCommit);
+    expect(remote.branches()).toEqual(["main"]);
   });
 
   it("F-409 IO-17 ADR-0117: every blob is sent as base64 of the stored bytes (text as UTF-8, CRLF and non-ASCII kept) and a deleted file keeps its baseline mode", async () => {
@@ -342,9 +403,7 @@ describe("pushChanges", () => {
           return real(url, init);
         };
         await expect(
-          pushChanges(client(failing), request(remote, branchCheck), {
-            now: () => date,
-          }),
+          pushChanges(client(failing), request(remote, branchCheck)),
         ).rejects.toMatchObject({ kind });
         expect(remote.headOf("main")).toBe(remote.initialCommit);
         expect(remote.branches()).toEqual(["main"]);
@@ -415,7 +474,7 @@ describe("pushChanges", () => {
         init.method === "PATCH"
           ? Response.json(
               {
-                // a 422 without "workflow" in it is a fast-forward problem and falls back to a new branch (point 5)
+                // a 422 without "workflow" in it is a fast-forward problem (not-fast-forward)
                 message:
                   status === 422
                     ? "refusing to allow a token to update workflow"

@@ -48,7 +48,7 @@ const prep = (over: Partial<PushPreparation> = {}): PushPreparation => ({
     branch: "main",
   },
   checkProblem: null,
-  preview: null,
+  preview: "nf-builder/2026-12-16-1",
   message: "Update 4 files",
   ...over,
 });
@@ -57,7 +57,10 @@ const props = (over: Partial<PushDialogProps> = {}): PushDialogProps => ({
   phase: { kind: "ready", prep: prep() },
   signedIn: true,
   message: "Update 4 files",
-  previewDate: new Date(2026, 11, 16),
+  target: "branch",
+  branchName: "nf-builder/2026-12-16-1",
+  onTarget: vi.fn(),
+  onBranchName: vi.fn(),
   onMessage: vi.fn(),
   onPush: vi.fn(),
   onRefresh: vi.fn(),
@@ -80,7 +83,13 @@ describe("F-409 push dialog", () => {
     await show(props());
     expect(host.querySelector("h2")?.textContent).toBe("Commit and push");
     expect(text()).toContain("o/n");
-    expect(text()).toContain("Pushes to main.");
+    expect(host.querySelector("legend")?.textContent).toBe("Push to");
+    const radios = [
+      ...host.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    ];
+    expect(radios.map((r) => r.checked)).toEqual([true, false]);
+    expect(radios[0]?.closest("label")?.textContent).toContain("main");
+    expect(radios[1]?.closest("label")?.textContent).toContain("New branch");
     expect(text()).toContain("Added (1)");
     expect(text()).toContain("Modified (2)");
     expect(text()).toContain("Deleted (1)");
@@ -91,53 +100,7 @@ describe("F-409 push dialog", () => {
     expect(button("Commit and push")?.disabled).toBe(false);
   });
 
-  it("F-409 step 2 UX-63 IO-17: a moved branch says a new branch will be created, naming it", async () => {
-    await show(
-      props({
-        phase: {
-          kind: "ready",
-          prep: prep({
-            check: {
-              target: {
-                kind: "new-branch",
-                reason: "moved",
-                compareBase: "main",
-              },
-              head: "b".repeat(40),
-              branch: "main",
-            },
-          }),
-        },
-      }),
-    );
-    expect(text()).toContain("main has moved on GitHub");
-    expect(text()).toContain("nf-builder/2026-12-16-1");
-    const tag = await (async () => {
-      await show(
-        props({
-          phase: {
-            kind: "ready",
-            prep: prep({
-              check: {
-                target: {
-                  kind: "new-branch",
-                  reason: "not-a-branch",
-                  compareBase: "main",
-                },
-                head: null,
-                branch: null,
-              },
-            }),
-          },
-        }),
-      );
-      return text();
-    })();
-    expect(tag).toContain(
-      "This project was imported at a tag or commit, so a new branch will be created.",
-    );
-  });
-
+  // (see "Push to" below for the moved, tag and deleted-branch cases)
   it("F-409 UX-63 IO-15: signed out, the push button is Sign in to GitHub…", async () => {
     const p = await show(props({ signedIn: false }));
     expect(button("Commit and push")).toBeUndefined();
@@ -172,7 +135,6 @@ describe("F-409 push dialog", () => {
             commit: "c".repeat(40),
             branch: "main",
             created: false,
-            fellBack: false,
             commitUrl: `https://github.com/o/n/commit/${"c".repeat(40)}`,
             compareUrl: null,
           },
@@ -193,7 +155,6 @@ describe("F-409 push dialog", () => {
             commit: "c".repeat(40),
             branch: "nf-builder/2026-12-16-2",
             created: true,
-            fellBack: false,
             commitUrl: "https://github.com/o/n/commit/x",
             compareUrl:
               "https://github.com/o/n/compare/main...nf-builder/2026-12-16-2?expand=1",
@@ -245,5 +206,164 @@ describe("F-409 push dialog", () => {
       }),
     );
     expect(button("Commit and push")?.disabled).toBe(true);
+  });
+});
+
+const movedPrep = (): PushPreparation =>
+  prep({
+    check: {
+      target: { kind: "new-branch", reason: "moved", compareBase: "main" },
+      head: "b".repeat(40),
+      branch: "main",
+    },
+  });
+const radios = () => [
+  ...host.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+];
+const nameField = () =>
+  host.querySelector('input[type="text"]') as HTMLInputElement;
+const typeInto = async (input: HTMLInputElement, value: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+describe("F-409 push dialog: Push to", () => {
+  it("F-409 step 2 UX-63 IO-17: a moved branch disables the branch option with the reason, selects New branch and shows the prefilled name", async () => {
+    await show(
+      props({
+        phase: { kind: "ready", prep: movedPrep() },
+        target: "new-branch",
+      }),
+    );
+    const [branch, fresh] = radios();
+    expect(branch?.disabled).toBe(true);
+    expect(fresh?.checked).toBe(true);
+    expect(text()).toContain(
+      "main has changed on GitHub since this project was imported or last pushed, so it can't be updated without a merge. Push to a new branch and open a pull request instead.",
+    );
+    expect(branch?.getAttribute("aria-describedby")).not.toBeNull();
+    expect(nameField().value).toBe("nf-builder/2026-12-16-1");
+    expect(nameField().disabled).toBe(false);
+    expect(button("Commit and push")?.disabled).toBe(false);
+  });
+
+  it("F-409 UX-63 IO-17: a tag or commit import and a deleted branch say why the branch can't be updated", async () => {
+    const tag = prep({
+      check: {
+        target: {
+          kind: "new-branch",
+          reason: "not-a-branch",
+          compareBase: "main",
+        },
+        head: null,
+        branch: null,
+      },
+    });
+    await show(
+      props({ phase: { kind: "ready", prep: tag }, target: "new-branch" }),
+    );
+    expect(text()).toContain(
+      "This project was imported at a tag or commit, so it has no branch to update.",
+    );
+    const gone = prep({
+      check: {
+        target: {
+          kind: "new-branch",
+          reason: "branch-gone",
+          compareBase: "main",
+        },
+        head: null,
+        branch: "dev",
+      },
+    });
+    await show(
+      props({ phase: { kind: "ready", prep: gone }, target: "new-branch" }),
+    );
+    expect(text()).toContain("dev no longer exists on GitHub.");
+  });
+
+  it("F-409 IO-17: with the fast-forward possible both options are enabled, and picking New branch or editing the name calls back", async () => {
+    const p = await show(props());
+    const [branch, fresh] = radios();
+    expect(branch?.disabled).toBe(false);
+    expect(fresh?.disabled).toBe(false);
+    expect(nameField().disabled).toBe(true);
+    await act(async () => fresh?.click());
+    expect(p.onTarget).toHaveBeenCalledWith("new-branch");
+    await show({ ...p, target: "new-branch" });
+    expect(nameField().disabled).toBe(false);
+    await typeInto(nameField(), "feature/my-edits");
+    expect(p.onBranchName).toHaveBeenCalledWith("feature/my-edits");
+  });
+
+  it("F-409 UX-63 IO-17: an invalid name shows the reason under the field with aria-invalid and aria-describedby and disables Commit and push; the imported branch's name points to the other option", async () => {
+    await show(props({ target: "new-branch", branchName: "a b" }));
+    const field = nameField();
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    const described = document.getElementById(
+      field.getAttribute("aria-describedby") ?? "",
+    );
+    expect(described?.textContent).toBe(
+      "A branch name can't contain spaces or control characters.",
+    );
+    expect(button("Commit and push")?.disabled).toBe(true);
+    await show(props({ target: "new-branch", branchName: "" }));
+    expect(text()).toContain("Enter a branch name.");
+    expect(button("Commit and push")?.disabled).toBe(true);
+    await show(props({ target: "new-branch", branchName: "main" }));
+    expect(text()).toContain("That is the imported branch.");
+    expect(button("Commit and push")?.disabled).toBe(true);
+    await show(props({ target: "new-branch", branchName: "feature/x" }));
+    expect(nameField().getAttribute("aria-invalid")).toBe("false");
+    expect(button("Commit and push")?.disabled).toBe(false);
+  });
+
+  it("F-409 IO-17: after a refused fast-forward the ready phase shows the error with New branch selected; after an existing name the field is invalid and focused", async () => {
+    const problem = {
+      title: "The branch changed while pushing",
+      message:
+        "main changed on GitHub while pushing, so it wasn't updated. Push to a new branch instead.",
+      retry: false,
+      signIn: false,
+      code: "not-fast-forward" as const,
+    };
+    await show(
+      props({
+        phase: { kind: "ready", prep: movedPrep(), problem },
+        target: "new-branch",
+        branchName: "nf-builder/2026-12-16-2",
+      }),
+    );
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      "main changed on GitHub while pushing",
+    );
+    expect(radios()[1]?.checked).toBe(true);
+    expect(nameField().value).toBe("nf-builder/2026-12-16-2");
+    await show(
+      props({
+        phase: {
+          kind: "ready",
+          prep: prep(),
+          problem: {
+            title: "That branch already exists",
+            message:
+              "A branch named feature/x already exists on GitHub. Choose another name.",
+            retry: false,
+            signIn: false,
+            code: "ref-exists",
+          },
+        },
+        target: "new-branch",
+        branchName: "feature/x",
+      }),
+    );
+    expect(text()).toContain("A branch named feature/x already exists");
+    expect(nameField().value).toBe("feature/x");
+    expect(nameField().getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(nameField());
   });
 });

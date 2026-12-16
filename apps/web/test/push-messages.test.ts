@@ -79,4 +79,25 @@ describe("F-409 push problems", () => {
     );
     expect(over.message).toContain("Push fewer files at a time, or use git.");
   });
+
+  it("F-409 IO-17: not-fast-forward and ref-exists name the branches and ask for a new branch or another name", () => {
+    const stale = pushProblem(err("not-fast-forward", {}), {
+      ...ctx,
+      branch: "main",
+    });
+    expect(stale).toMatchObject({
+      code: "not-fast-forward",
+      message:
+        "main changed on GitHub while pushing, so it wasn't updated. Push to a new branch instead.",
+    });
+    const taken = pushProblem(err("ref-exists", {}), {
+      ...ctx,
+      branch: "feature/x",
+    });
+    expect(taken).toMatchObject({
+      code: "ref-exists",
+      message:
+        "A branch named feature/x already exists on GitHub. Choose another name.",
+    });
+  });
 });

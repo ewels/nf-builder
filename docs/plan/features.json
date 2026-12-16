@@ -2131,11 +2131,11 @@
       ],
       "steps": [
         "With the branch unchanged, Commit and push sends one commit whose tree holds the edits and keeps skipped files and modes, fast-forwards the branch, and the change list is empty after",
-        "With the branch moved on GitHub, the dialog says a new branch will be created; the push creates `nf-builder/<date>-<n>` and links to the compare page",
+        "With the branch moved on GitHub, the dialog says it can't update the branch and offers a new branch with a prefilled `nf-builder/<date>-<n>` name the user can change; the push creates that branch and links to the compare page. With the branch unchanged the user can still choose a new branch; nothing falls back to another target on its own",
         "A failed push (401, 403, network) leaves the project, baseline and source unchanged and shows the reason; the token appears in no request URL, console message or error text"
       ],
       "passes": true,
-      "notes": "Passes 2026-12-16 against the mocked GitHub and an in-memory fake remote (e2e/github-push.spec.ts, packages/sources/test/github/push.test.ts); the opt-in live test (F409_LIVE=1) waits for the maintainer (#121)."
+      "notes": "Passes 2026-12-16 against the mocked GitHub and an in-memory fake remote (e2e/github-push.spec.ts, packages/sources/test/github/push.test.ts); the opt-in live test (F409_LIVE=1) waits for the maintainer (#121). 2026-12-16: step 2 reworded at the maintainer's request (no implicit new branch; the user names it), re-verified with the explicit target."
     },
     {
       "id": "F-410",

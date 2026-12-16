@@ -66,6 +66,7 @@ const client = {
   authenticated: true,
   repository: async () => ({ defaultBranch: "main" }),
   branchHead: async () => SHA,
+  branchesWithPrefix: async () => [],
   listTree: async () => [],
   readBlob: async () => new TextEncoder().encode("baseline text").buffer,
 };
@@ -73,7 +74,7 @@ const flush = () =>
   act(async () => {
     await new Promise((r) => setTimeout(r, 0));
   });
-const openDialog = async (view: React.ReactElement) => {
+const openDialog = async (view: React.ReactElement, use: object = client) => {
   act(() => {
     projectStore().setState({
       status: { ...INITIAL_STATUS, current: meta },
@@ -81,7 +82,7 @@ const openDialog = async (view: React.ReactElement) => {
     githubAccount().setState({
       mode: "token",
       login: "octo",
-      client: () => client as never,
+      client: () => use as never,
     });
     root.render(view);
   });
@@ -155,5 +156,104 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     expect(stub?.getAttribute("data-original")).toBe("baseline text");
     expect(stub?.getAttribute("data-modified")).toBe("current text");
     expect(named("main.nf").getAttribute("aria-expanded")).toBe("true");
+  });
+
+  const pushable = (
+    branchHead: () => string,
+    created: string[],
+    exists = false,
+  ) => {
+    engine.current = {
+      changes: async () => ({
+        kind: "ok",
+        source,
+        changes: { ...noChanges, modified: ["main.nf"] },
+        baselineShas: { "main.nf": "b1" },
+        count: 1,
+      }),
+      pushPlan: async () => ({
+        ok: true,
+        source,
+        changes: { ...noChanges, modified: ["main.nf"] },
+        files: [],
+        deleted: [],
+        deletedFiles: [],
+      }),
+      recordPush: async () => ({ id: "p" }),
+    };
+    return {
+      ...client,
+      branchHead: async () => branchHead(),
+      commitTree: async () => "t0",
+      createTree: async () => "t1",
+      createCommit: async () => ({ sha: "c".repeat(40) }),
+      updateBranch: async () => "not-fast-forward",
+      createBranch: async (_r: unknown, name: string) => {
+        created.push(name);
+        return exists ? "exists" : "created";
+      },
+    };
+  };
+  const named = (n: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.textContent?.trim() === n,
+    ) as HTMLButtonElement;
+  const radios = () => [
+    ...document.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+  ];
+  const nameField = () =>
+    document.querySelector('input[type="text"]') as HTMLInputElement;
+
+  it("F-409 IO-17 UX-63: a refused fast-forward shows the error, looks again, and returns to ready with New branch selected and a fresh free name; the second click pushes there", async () => {
+    let head = SHA;
+    const created: string[] = [];
+    const github = pushable(() => head, created);
+    await openDialog(<PushDialogHost />, github);
+    expect(radios().map((r) => r.checked)).toEqual([true, false]);
+    head = "b".repeat(40); // main moves after the check
+    act(() => named("Commit and push").click());
+    await flush();
+    await flush();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      "main changed on GitHub while pushing, so it wasn't updated. Push to a new branch instead.",
+    );
+    expect(created).toEqual([]);
+    expect(radios().map((r) => r.checked)).toEqual([false, true]);
+    expect(radios()[0]?.disabled).toBe(true);
+    expect(nameField().value).toMatch(/^nf-builder\/\d{4}-\d{2}-\d{2}-1$/);
+    const name = nameField().value;
+    act(() => named("Commit and push").click());
+    await flush();
+    await flush();
+    expect(created).toEqual([name]);
+    expect(document.body.textContent).toContain(
+      `Pushed to the new branch ${name}.`,
+    );
+  });
+
+  it("F-409 IO-17 UX-63: choosing New branch and an existing name shows ref-exists, keeps the name and focuses the field; another name then pushes", async () => {
+    const created: string[] = [];
+    const github = pushable(() => SHA, created, true);
+    await openDialog(<PushDialogHost />, github);
+    act(() => radios()[1]?.click());
+    await flush();
+    act(() => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set?.call(nameField(), "feature/taken");
+      nameField().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await flush();
+    act(() => named("Commit and push").click());
+    await flush();
+    await flush();
+    expect(created).toEqual(["feature/taken"]);
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      "A branch named feature/taken already exists on GitHub. Choose another name.",
+    );
+    expect(nameField().value).toBe("feature/taken");
+    expect(radios()[1]?.checked).toBe(true);
+    expect(document.activeElement).toBe(nameField());
   });
 });

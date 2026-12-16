@@ -9,6 +9,8 @@ export interface PushProblem {
   readonly retry: boolean;
   /** Offer Sign in to GitHub…. */
   readonly signIn: boolean;
+  /** Tells the dialog how to go on: back to ready with a new branch to choose (F-409). */
+  readonly code?: "not-fast-forward" | "ref-exists";
 }
 
 export interface PushProblemContext {
@@ -16,6 +18,8 @@ export interface PushProblemContext {
   /** The change set touches `.github/workflows/`. */
   readonly touchesWorkflows: boolean;
   readonly studio: boolean;
+  /** The branch the push targeted: the imported branch, or the new branch name. */
+  readonly branch?: string;
 }
 
 const NOTHING = "Nothing was pushed.";
@@ -112,10 +116,19 @@ export function pushProblem(
       };
     case "ref-exists":
       return {
-        title: "Couldn't create a branch",
-        message: `GitHub already has the branch names tried. Try again. ${NOTHING}`,
-        retry: true,
+        title: "That branch already exists",
+        message: `A branch named ${context.branch ?? "that"} already exists on GitHub. Choose another name.`,
+        retry: false,
         signIn: false,
+        code: "ref-exists",
+      };
+    case "not-fast-forward":
+      return {
+        title: "The branch changed while pushing",
+        message: `${context.branch ?? "The branch"} changed on GitHub while pushing, so it wasn't updated. Push to a new branch instead.`,
+        retry: false,
+        signIn: false,
+        code: "not-fast-forward",
       };
     default:
       return error.status === null
