@@ -194,7 +194,7 @@ export async function runPush(
         base: source.sha,
         check: prep.check,
         files: plan.files,
-        deleted: plan.deleted,
+        deleted: plan.deletedFiles,
         message: message.trim(),
       },
       { signal: o.signal, now: deps.now, onProgress: o.onProgress },
