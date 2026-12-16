@@ -87,13 +87,13 @@ test.describe("F-410", () => {
     await expect(exportButton).toHaveCount(0);
     const viewOnGithub = page
       .getByRole("banner")
-      .getByRole("link", { name: "View on GitHub" });
+      .getByRole("link", { name: /^View on GitHub/ });
     await expect(viewOnGithub).toHaveClass(/\bbtn-ghost\b/);
     await expect(viewOnGithub).toHaveAttribute("target", "_blank");
     await expect(viewOnGithub).toHaveAttribute("rel", "noopener noreferrer");
     await expect(viewOnGithub).toHaveAttribute(
       "href",
-      /^https:\/\/github\.com\/o\/n(\/tree\/.+)?$/,
+      "https://github.com/o/n",
     );
     await expect(githubControl(page)).toHaveClass(/\bbtn-secondary\b/);
     await expect(githubControl(page)).not.toHaveClass(/\bbtn-primary\b/);
@@ -139,6 +139,7 @@ test.describe("F-410", () => {
     await appStarted(page);
     await createProjectInUi(page, "Blank");
     await signInToGithub(page, FAKE_TOKEN);
+    await expect(accountButton(page)).toHaveText("Not linked");
     await importProject(page);
     await importProject(page);
     await editTwoFiles(page);

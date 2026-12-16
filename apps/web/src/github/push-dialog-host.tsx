@@ -23,7 +23,6 @@ import {
   freeBranchName,
   importedBranch,
   type PushFlowDeps,
-  type PushPreparation,
   preparePush,
   runPush,
 } from "./push-flow";

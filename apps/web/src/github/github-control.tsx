@@ -1,12 +1,13 @@
 // The header's GitHub control (F-402, F-410, UX-63, ADR 0120 point 2, ADR 0121, ADR 0124): the GitHub mark and "Connect GitHub", "Connected via
-// Studio" or the login (opening the account dialog) with no project, the same for one that isn't linked, its accessible name saying so (ADR 0121 point 3); for a linked
+// Studio" or the login (opening the account dialog) with no project; a project that isn't linked reads "Not linked" once an account or Studio token is
+// connected and "Connect GitHub" otherwise (ADR 0122); for a linked
 // project one status control (Sync · signed out, up to date, N changes, branch moved, check changes), primary only when there are changes to push and
 // secondary otherwise (ADR 0124, superseding ADR 0121 point 1), enabled in every state, that opens Commit and push, which links on to the account
 // dialog.
 import { type JSX, useRef } from "react";
 import { useProjects } from "../project/project-store";
 import { ActionIcon } from "../ui/action-icons";
-import { type GithubMode, useGithubAccount } from "./account-store";
+import { useGithubAccount } from "./account-store";
 import { type ControlView, controlView } from "./control-view";
 import { useGithubSync } from "./sync-store";
 
@@ -33,9 +34,9 @@ export function GithubAccountButton(props: {
 }
 
 /**
- * The one control for a GitHub-linked project: its state in words, opening Commit and push (F-410, UX-63). It takes Export .zip's place
- * (ADR 0121); it is the header's primary button only when there are changes to push (state "changes") and a secondary button in every other
- * state, and it stays enabled in every state (ADR 0124, superseding ADR 0121 point 1).
+ * The one control for a GitHub-linked project: its state in words, opening Commit and push (F-410, UX-63). For a linked project View on GitHub takes Export .zip's
+ * place (ADR 0123); this control is the header's primary button only when there are changes to push (state "changes") and a secondary button in
+ * every other state, and it stays enabled in every state (ADR 0124, superseding ADR 0121 point 1).
  */
 export function GithubStatusButton(props: {
   readonly view: ControlView;

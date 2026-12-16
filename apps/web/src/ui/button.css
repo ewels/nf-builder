@@ -158,6 +158,10 @@ a.btn-secondary {
   text-decoration: none;
 }
 
+.header-actions a.btn-ghost:hover {
+  color: var(--text);
+}
+
 a.btn-primary,
 a.btn-primary:hover {
   color: var(--text-on-accent);

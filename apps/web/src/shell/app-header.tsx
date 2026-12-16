@@ -215,6 +215,7 @@ export function AppHeader({
           >
             <GlyphIcon name="external" size={16} />
             View on GitHub
+            <span className="visually-hidden"> (opens in a new tab)</span>
           </a>
         )}
       </div>

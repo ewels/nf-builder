@@ -55,7 +55,7 @@ describe("F-708 header brand and read-only badge", () => {
       <AppHeader {...props} githubUrl={url} />,
     );
     const link = host.querySelector<HTMLAnchorElement>(".header-actions > a");
-    expect(link?.textContent).toBe("View on GitHub");
+    expect(link?.textContent).toBe("View on GitHub (opens in a new tab)");
     expect(link?.getAttribute("href")).toBe(url);
     expect(link?.getAttribute("target")).toBe("_blank");
     expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
