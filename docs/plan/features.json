@@ -2136,7 +2136,7 @@
         "A failed push (401, 403, network) leaves the project, baseline and source unchanged and shows the reason; the token appears in no request URL, console message or error text"
       ],
       "passes": true,
-      "notes": "Passes 2026-12-16 against the mocked GitHub and an in-memory fake remote (e2e/github-push.spec.ts, packages/sources/test/github/push.test.ts); the opt-in live test (F409_LIVE=1) waits for the maintainer (#121). 2026-12-16: step 2 reworded at the maintainer's request (no implicit new branch; the user names it), re-verified with the explicit target."
+      "notes": "Passes 2026-12-16 against the mocked GitHub and an in-memory fake remote (e2e/github-push.spec.ts, packages/sources/test/github/push.test.ts); the opt-in live test (F409_LIVE=1) waits for the maintainer (#121). 2026-12-16: step 2 reworded at the maintainer's request (no implicit new branch; the user names it), re-verified with the explicit target. Like GitHub's commit dialog (ADR 0117 point 12): a first push defaults to a new branch, later pushes to the branch last pushed to; commit message and extended description."
     },
     {
       "id": "F-410",

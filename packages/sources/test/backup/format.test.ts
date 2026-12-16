@@ -153,6 +153,32 @@ describe("backup format", () => {
     expect(validSource({ kind: "zip", name: 3 })).toBeNull();
   });
 
+  it("F-409 IO-17: a GitHub source keeps pushed: true, drops other values of it, and reads without it as not pushed", () => {
+    expect(
+      validSource({ kind: "github", repo: "o/r", ref: "b", sha, pushed: true }),
+    ).toEqual({ kind: "github", repo: "o/r", ref: "b", sha, pushed: true });
+    for (const pushed of [undefined, false, "yes"])
+      expect(
+        validSource({ kind: "github", repo: "o/r", ref: "b", sha, pushed }),
+      ).toEqual({ kind: "github", repo: "o/r", ref: "b", sha });
+    const result = parseBackupManifest(
+      manifest({}, [
+        project({
+          source: { kind: "github", repo: "o/r", ref: "b", sha, pushed: true },
+        }),
+      ]),
+      NOW,
+    );
+    if (result.kind !== "backup") throw new Error(result.kind);
+    expect(result.manifest.projects[0]?.source).toEqual({
+      kind: "github",
+      repo: "o/r",
+      ref: "b",
+      sha,
+      pushed: true,
+    });
+  });
+
   it("F-406: a folder with /, .., a control character, or a case-insensitive duplicate makes the manifest damaged", () => {
     const bad = (folders: string[]) =>
       parseBackupManifest(

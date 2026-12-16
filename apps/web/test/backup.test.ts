@@ -335,6 +335,23 @@ describe("F-406 workspace backup", () => {
     });
   });
 
+  it("F-409 IO-17: backupMeta keeps source.pushed for a pushed GitHub project and adds none for one without it", () => {
+    const sha = "c".repeat(40);
+    const meta = {
+      id: "p",
+      name: "P",
+      languageVersion: version,
+      createdAt: 1,
+      updatedAt: 2,
+      openedAt: 3,
+    };
+    const github = { kind: "github" as const, repo: "o/n", ref: "b", sha };
+    expect(
+      backupMeta({ ...meta, source: { ...github, pushed: true } }, []).source,
+    ).toEqual({ ...github, pushed: true });
+    expect(backupMeta({ ...meta, source: github }, []).source).toEqual(github);
+  });
+
   it("F-408 IO-04: backupMeta adds a sorted baseline only for GitHub sources; planRestore carries it filtered to the restored paths", () => {
     const sha = "c".repeat(40);
     const meta = {

@@ -17,6 +17,8 @@ export type GithubSource = {
   readonly ref: string | null;
   /** The resolved 40-character commit SHA. */
   readonly sha: string;
+  /** True once nf-builder has pushed this project (F-409); absent on an import and in older records. */
+  readonly pushed?: boolean;
 };
 
 export type ProjectSource =
@@ -90,11 +92,13 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export function validSource(value: unknown): ProjectSource | null {
   if (!isRecord(value)) return null;
   if (value.kind === "github") {
-    const { repo, ref, sha } = value;
+    const { repo, ref, sha, pushed } = value;
     if (typeof repo !== "string" || repo === "") return null;
     if (ref !== null && typeof ref !== "string") return null;
     if (typeof sha !== "string" || !SHA1.test(sha)) return null;
-    return { kind: "github", repo, ref, sha };
+    return pushed === true
+      ? { kind: "github", repo, ref, sha, pushed }
+      : { kind: "github", repo, ref, sha };
   }
   if (value.kind === "zip") {
     const { name, sha256 } = value;

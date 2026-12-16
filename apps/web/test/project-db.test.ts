@@ -674,7 +674,7 @@ describe("F-408 baselines (ADR 0113, ADR 0117)", () => {
     db.close();
   });
 
-  it("F-409 IO-18: recordPush sets source.sha and ref, puts written and deletes deleted in one transaction, and refuses (writing nothing) when source.sha moved", async () => {
+  it("F-409 IO-18: recordPush sets source.sha and ref and pushed, puts written and deletes deleted in one transaction, and refuses (writing nothing) when source.sha moved", async () => {
     const db = await fresh().db;
     await db.createProject(
       meta("a", { source: source(sha("1")), updatedAt: 55 }),
@@ -698,7 +698,12 @@ describe("F-408 baselines (ADR 0113, ADR 0117)", () => {
     expect(await db.readBaseline("a")).toHaveLength(2);
 
     const next = await db.recordPush("a", push);
-    expect(next.source).toEqual({ ...source(sha("4")), ref: push.ref });
+    expect(next.source).toEqual({
+      ...source(sha("4")),
+      ref: push.ref,
+      pushed: true,
+    });
+    expect(source(sha("1"))).not.toHaveProperty("pushed");
     expect(next.updatedAt).toBe(55);
     expect((await db.readProject("a"))?.project).toEqual(next);
     expect((await db.readBaseline("a")).map((e) => e.path)).toEqual([

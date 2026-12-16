@@ -162,11 +162,14 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     branchHead: () => string,
     created: string[],
     exists = false,
+    pushed = false,
+    messages: string[] = [],
   ) => {
+    const linked = pushed ? { ...source, pushed: true as const } : source;
     engine.current = {
       changes: async () => ({
         kind: "ok",
-        source,
+        source: linked,
         changes: { ...noChanges, modified: ["main.nf"] },
         baselineShas: { "main.nf": "b1" },
         count: 1,
@@ -186,7 +189,10 @@ describe("F-409 F-410 F-411 push dialog host", () => {
       branchHead: async () => branchHead(),
       commitTree: async () => "t0",
       createTree: async () => "t1",
-      createCommit: async () => ({ sha: "c".repeat(40) }),
+      createCommit: async (_r: unknown, c: { message: string }) => {
+        messages.push(c.message);
+        return { sha: "c".repeat(40) };
+      },
       updateBranch: async () => "not-fast-forward",
       createBranch: async (_r: unknown, name: string) => {
         created.push(name);
@@ -202,13 +208,16 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     ...document.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
   ];
   const nameField = () =>
-    document.querySelector('input[type="text"]') as HTMLInputElement;
+    document.querySelector(
+      ".push-target input[type='text']",
+    ) as HTMLInputElement;
 
   it("F-409 IO-17 UX-63: a refused fast-forward shows the error, looks again, and returns to ready with New branch selected and a fresh free name; the second click pushes there", async () => {
     let head = SHA;
     const created: string[] = [];
-    const github = pushable(() => head, created);
+    const github = pushable(() => head, created, false, true);
     await openDialog(<PushDialogHost />, github);
+    // a project nf-builder has pushed before defaults to its branch
     expect(radios().map((r) => r.checked)).toEqual([true, false]);
     head = "b".repeat(40); // main moves after the check
     act(() => named("Commit and push").click());
@@ -235,8 +244,9 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     const created: string[] = [];
     const github = pushable(() => SHA, created, true);
     await openDialog(<PushDialogHost />, github);
-    act(() => radios()[1]?.click());
-    await flush();
+    // never pushed: New branch is the default even though the branch can be fast-forwarded
+    expect(radios().map((r) => r.checked)).toEqual([false, true]);
+    expect(radios()[0]?.disabled).toBe(false);
     act(() => {
       Object.getOwnPropertyDescriptor(
         HTMLInputElement.prototype,
@@ -255,5 +265,36 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     expect(nameField().value).toBe("feature/taken");
     expect(radios()[1]?.checked).toBe(true);
     expect(document.activeElement).toBe(nameField());
+  });
+
+  it("F-409 UX-63: the default message fills Commit message with its first line and Extended description with the rest; the commit gets both, and Commit and push is disabled while the subject is blank", async () => {
+    const messages: string[] = [];
+    const github = pushable(() => SHA, [], false, false, messages);
+    await openDialog(<PushDialogHost />, github);
+    const subject = () =>
+      document.querySelector("input[type='text']") as HTMLInputElement;
+    const area = () =>
+      document.querySelector("textarea") as HTMLTextAreaElement;
+    expect(subject().value).toBe("Update main.nf");
+    expect(area().value).toBe("");
+    const type = (el: HTMLInputElement | HTMLTextAreaElement, v: string) =>
+      act(() => {
+        Object.getOwnPropertyDescriptor(
+          Object.getPrototypeOf(el),
+          "value",
+        )?.set?.call(el, v);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    type(subject(), "  Fix the thing  ");
+    type(area(), "  Because it was broken.\nTwice.  ");
+    act(() => radios()[0]?.click());
+    act(() => named("Commit and push").click());
+    await flush();
+    await flush();
+    expect(messages).toEqual([
+      "Fix the thing\n\nBecause it was broken.\nTwice.",
+    ]);
+    type(subject(), "   ");
+    expect(named("Commit and push").disabled).toBe(true);
   });
 });

@@ -136,10 +136,15 @@ export function choiceProblem(
   return branchNameProblem(choice.name, importedBranch(prep));
 }
 
-/** The branch is the default when it can be fast-forwarded; otherwise New branch. */
+/**
+ * Like GitHub's Commit changes dialog (F-409): the first push from nf-builder defaults to a new branch, so a pull request is the
+ * natural next step; once nf-builder has pushed the project, later pushes default to the branch it last pushed to, when that can be
+ * fast-forwarded, so the user doesn't get a new branch for every commit.
+ */
 export const defaultTarget = (
   prep: PushPreparation,
-): "branch" | "new-branch" => (canFastForward(prep) ? "branch" : "new-branch");
+): "branch" | "new-branch" =>
+  prep.source.pushed === true && canFastForward(prep) ? "branch" : "new-branch";
 
 export async function preparePush(
   deps: PushFlowDeps,

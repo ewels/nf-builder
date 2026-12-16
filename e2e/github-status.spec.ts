@@ -176,7 +176,7 @@ test.describe("F-410", () => {
 
     // pushed: no question again
     await githubControl(page).click();
-    await pushWith(page, "Unpushed edit");
+    await pushWith(page, "Unpushed edit", { direct: true });
     await expect(pushDialog(page)).toContainText("Pushed to main.");
     await pushDialog(page)
       .locator(".btn-primary", { hasText: "Close" })

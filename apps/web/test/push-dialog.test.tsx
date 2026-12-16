@@ -56,12 +56,14 @@ const props = (over: Partial<PushDialogProps> = {}): PushDialogProps => ({
   repo: "o/n",
   phase: { kind: "ready", prep: prep() },
   signedIn: true,
-  message: "Update 4 files",
+  subject: "Update 4 files",
+  description: "Added: docs/usage.md",
   target: "branch",
   branchName: "nf-builder/2026-12-16-1",
   onTarget: vi.fn(),
   onBranchName: vi.fn(),
-  onMessage: vi.fn(),
+  onSubject: vi.fn(),
+  onDescription: vi.fn(),
   onPush: vi.fn(),
   onRefresh: vi.fn(),
   onSignIn: vi.fn(),
@@ -88,15 +90,36 @@ describe("F-409 push dialog", () => {
       ...host.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
     ];
     expect(radios.map((r) => r.checked)).toEqual([true, false]);
-    expect(radios[0]?.closest("label")?.textContent).toContain("main");
-    expect(radios[1]?.closest("label")?.textContent).toContain("New branch");
+    expect(radios[0]?.closest("label")?.textContent?.trim()).toBe(
+      "Commit directly to the main branch",
+    );
+    expect(
+      radios[0]?.closest("label")?.querySelector("code")?.textContent,
+    ).toBe("main");
+    expect(radios[1]?.closest("label")?.textContent?.trim()).toBe(
+      "Create a new branch for this commit and start a pull request",
+    );
+    // GitHub's order: message, description, then where it goes
+    const order = [
+      ...host.querySelectorAll("label.dialog-field span, legend"),
+    ].map((e) => e.textContent);
+    expect(order).toEqual([
+      "Commit message",
+      "Extended description",
+      "Push to",
+    ]);
     expect(text()).toContain("Added (1)");
     expect(text()).toContain("Modified (2)");
     expect(text()).toContain("Deleted (1)");
     expect(text()).toContain("docs/usage.md");
     expect(text()).toContain("Layout (canvas positions)");
+    const subject = host.querySelector(
+      'input[type="text"]',
+    ) as HTMLInputElement;
+    expect(subject.required).toBe(true);
+    expect(subject.value).toBe("Update 4 files");
     const area = host.querySelector("textarea") as HTMLTextAreaElement;
-    expect(area.value).toBe("Update 4 files");
+    expect(area.value).toBe("Added: docs/usage.md");
     expect(button("Commit and push")?.disabled).toBe(false);
   });
 
@@ -117,7 +140,7 @@ describe("F-409 push dialog", () => {
     expect(onAccount).toHaveBeenCalledWith(entry);
   });
 
-  it("F-409 UX-63: progress is announced in a status region; done shows View the commit on GitHub, and on a new branch Open a pull request with the compare URL", async () => {
+  it("F-409 UX-63: progress is announced in a status region; done shows View the commit on GitHub, and on a new branch Start a pull request with the compare URL", async () => {
     await show(
       props({
         phase: { kind: "pushing", step: "blobs", done: 2, total: 3 },
@@ -169,10 +192,10 @@ describe("F-409 push dialog", () => {
     expect(
       (host.querySelector('a[href*="/compare/"]') as HTMLAnchorElement)
         .textContent,
-    ).toBe("Open a pull request on GitHub");
+    ).toBe("Start a pull request");
   });
 
-  it("F-409 step 3 UX-63: a failure shows the alert with Retry; Commit and push is disabled with an empty message or no changes", async () => {
+  it("F-409 step 3 UX-63: a failure shows the alert with Retry; Commit and push is disabled with a blank commit message (an empty description is fine) or no changes", async () => {
     const p = await show(
       props({
         phase: {
@@ -192,8 +215,10 @@ describe("F-409 push dialog", () => {
     );
     await act(async () => button("Retry")?.click());
     expect(p.onPush).toHaveBeenCalled();
-    await show(props({ message: "   " }));
+    await show(props({ subject: "   " }));
     expect(button("Commit and push")?.disabled).toBe(true);
+    await show(props({ description: "" }));
+    expect(button("Commit and push")?.disabled).toBe(false);
     await show(
       props({
         phase: {
@@ -221,7 +246,7 @@ const radios = () => [
   ...host.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
 ];
 const nameField = () =>
-  host.querySelector('input[type="text"]') as HTMLInputElement;
+  host.querySelector(".push-target input[type='text']") as HTMLInputElement;
 const typeInto = async (input: HTMLInputElement, value: string) =>
   act(async () => {
     Object.getOwnPropertyDescriptor(
@@ -286,16 +311,37 @@ describe("F-409 push dialog: Push to", () => {
     expect(text()).toContain("dev no longer exists on GitHub.");
   });
 
+  it("F-409 UX-63: typing in the commit message and the extended description calls back with each field's text", async () => {
+    const p = await show(props());
+    const subject = host.querySelector(
+      'input[type="text"]',
+    ) as HTMLInputElement;
+    await typeInto(subject, "Fix it");
+    expect(p.onSubject).toHaveBeenCalledWith("Fix it");
+    const area = host.querySelector("textarea") as HTMLTextAreaElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      )?.set?.call(area, "More");
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(p.onDescription).toHaveBeenCalledWith("More");
+  });
+
   it("F-409 IO-17: with the fast-forward possible both options are enabled, and picking New branch or editing the name calls back", async () => {
     const p = await show(props());
     const [branch, fresh] = radios();
     expect(branch?.disabled).toBe(false);
     expect(fresh?.disabled).toBe(false);
-    expect(nameField().disabled).toBe(true);
+    expect(host.querySelector(".push-target input[type='text']")).toBeNull();
     await act(async () => fresh?.click());
     expect(p.onTarget).toHaveBeenCalledWith("new-branch");
     await show({ ...p, target: "new-branch" });
     expect(nameField().disabled).toBe(false);
+    expect(
+      host.querySelector(".push-target label.dialog-field")?.textContent,
+    ).toBe("Branch name");
     await typeInto(nameField(), "feature/my-edits");
     expect(p.onBranchName).toHaveBeenCalledWith("feature/my-edits");
   });

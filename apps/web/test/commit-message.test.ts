@@ -1,6 +1,10 @@
 import type { ChangeList } from "@nf-builder/sources";
 import { describe, expect, it } from "vitest";
-import { defaultCommitMessage } from "../src/github/commit-message";
+import {
+  defaultCommitMessage,
+  joinCommitMessage,
+  splitCommitMessage,
+} from "../src/github/commit-message";
 
 const list = (over: Partial<ChangeList>): ChangeList => ({
   added: [],
@@ -61,5 +65,37 @@ describe("F-409 default commit message", () => {
         }),
       ),
     ).toBe("Update main.nf\n\nLayout: canvas positions");
+  });
+});
+
+describe("F-409 commit message fields", () => {
+  it("F-409 UX-63: the default message splits into the subject line and the description after the blank line", () => {
+    const text = defaultCommitMessage(
+      list({
+        added: ["a.nf"],
+        modified: ["b.nf"],
+        managed: [{ path: "l", change: "modified" }],
+      }),
+    );
+    const { subject, description } = splitCommitMessage(text);
+    expect(subject).toBe("Update 2 files");
+    expect(description).toBe(
+      "Added: a.nf\nModified: b.nf\nLayout: canvas positions",
+    );
+    expect(splitCommitMessage("Update main.nf")).toEqual({
+      subject: "Update main.nf",
+      description: "",
+    });
+  });
+
+  it("F-409 UX-63: joining gives the trimmed subject alone, or subject, a blank line and the trimmed description", () => {
+    expect(joinCommitMessage(" Fix it ", "")).toBe("Fix it");
+    expect(joinCommitMessage("Fix it", " \n  ")).toBe("Fix it");
+    expect(joinCommitMessage("Fix it", "\n More.\nTwice. \n")).toBe(
+      "Fix it\n\nMore.\nTwice.",
+    );
+    const text = defaultCommitMessage(list({ added: ["a.nf", "b.nf"] }));
+    const { subject, description } = splitCommitMessage(text);
+    expect(joinCommitMessage(subject, description)).toBe(text);
   });
 });

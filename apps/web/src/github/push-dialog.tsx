@@ -27,13 +27,16 @@ export interface PushDialogProps {
   readonly repo: string;
   readonly phase: PushPhase;
   readonly signedIn: boolean;
-  readonly message: string;
+  /** The commit message's first line (required) and the extended description (optional). */
+  readonly subject: string;
+  readonly description: string;
   /** Where the push goes (F-409): the imported branch, or a new branch named `branchName`. */
   readonly target: "branch" | "new-branch";
   readonly branchName: string;
   onTarget(target: "branch" | "new-branch"): void;
   onBranchName(name: string): void;
-  onMessage(text: string): void;
+  onSubject(text: string): void;
+  onDescription(text: string): void;
   onPush(): void;
   /** Checks the branch again. */
   onRefresh(): void;
@@ -104,7 +107,8 @@ function PushTo(props: {
           aria-describedby={why === null ? undefined : whyId}
           onChange={() => props.onTarget("branch")}
         />{" "}
-        {imported ?? "The imported branch"}
+        Commit directly to the{" "}
+        {imported === null ? "imported" : <code>{imported}</code>} branch
       </label>
       {why !== null ? (
         <p className="dialog-error" id={whyId}>
@@ -118,27 +122,30 @@ function PushTo(props: {
           checked={props.target === "new-branch"}
           onChange={() => props.onTarget("new-branch")}
         />{" "}
-        New branch
+        Create a new branch for this commit and start a pull request
       </label>
-      <label className="dialog-field" htmlFor={`${ids}-name`}>
-        <span>Branch name</span>
-        <input
-          id={`${ids}-name`}
-          ref={props.inputRef}
-          type="text"
-          value={props.branchName}
-          disabled={props.target !== "new-branch"}
-          spellCheck={false}
-          autoComplete="off"
-          aria-invalid={nameProblem !== null || props.nameTaken}
-          aria-describedby={nameProblem === null ? undefined : problemId}
-          onChange={(event) => props.onBranchName(event.target.value)}
-        />
-      </label>
-      {nameProblem !== null ? (
-        <p className="dialog-error" id={problemId}>
-          {nameProblem}
-        </p>
+      {props.target === "new-branch" ? (
+        <>
+          <label className="dialog-field" htmlFor={`${ids}-name`}>
+            <span>Branch name</span>
+            <input
+              id={`${ids}-name`}
+              ref={props.inputRef}
+              type="text"
+              value={props.branchName}
+              spellCheck={false}
+              autoComplete="off"
+              aria-invalid={nameProblem !== null || props.nameTaken}
+              aria-describedby={nameProblem === null ? undefined : problemId}
+              onChange={(event) => props.onBranchName(event.target.value)}
+            />
+          </label>
+          {nameProblem !== null ? (
+            <p className="dialog-error" id={problemId}>
+              {nameProblem}
+            </p>
+          ) : null}
+        </>
       ) : null}
     </fieldset>
   );
@@ -200,7 +207,8 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
   const modal = useModal(props.onClose);
   const ids = useId();
   const titleId = `${ids}-title`;
-  const messageId = `${ids}-message`;
+  const subjectId = `${ids}-subject`;
+  const descriptionId = `${ids}-description`;
   const diffId = `${ids}-diff`;
   const [selected, setSelected] = useState<{
     path: string;
@@ -209,7 +217,7 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
   const close = () => modal.ref.current?.close();
   const { phase } = props;
   const prep = prepOf(phase);
-  const empty = props.message.trim() === "";
+  const empty = props.subject.trim() === "";
   const canPush =
     prep !== null &&
     prep.check !== null &&
@@ -311,7 +319,7 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
                     target="_blank"
                     rel="noreferrer"
                   >
-                    Open a pull request on GitHub
+                    Start a pull request
                   </a>
                 </>
               ) : null}
@@ -329,18 +337,6 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
                 Refresh
               </button>
             </p>
-            {prep.check !== null ? (
-              <PushTo
-                prep={prep}
-                target={props.target}
-                branchName={props.branchName}
-                disabled={phase.kind === "pushing"}
-                nameTaken={nameTaken}
-                inputRef={nameInput}
-                onTarget={props.onTarget}
-                onBranchName={props.onBranchName}
-              />
-            ) : null}
             {prep.adopted ? (
               <p className="muted">
                 {`Changes are compared with commit ${prep.source.sha.slice(0, 7)}. Files deleted before nf-builder tracked changes aren't included.`}
@@ -359,17 +355,41 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
             <div id={diffId}>
               {selected !== null ? props.renderDiff?.(selected) : null}
             </div>
-            <label className="dialog-field" htmlFor={messageId}>
+            <label className="dialog-field" htmlFor={subjectId}>
               <span>Commit message</span>
-              <textarea
-                id={messageId}
-                rows={4}
-                value={props.message}
+              <input
+                id={subjectId}
+                type="text"
+                required
+                value={props.subject}
                 disabled={phase.kind === "pushing"}
                 spellCheck
-                onChange={(event) => props.onMessage(event.target.value)}
+                onChange={(event) => props.onSubject(event.target.value)}
               />
             </label>
+            <label className="dialog-field" htmlFor={descriptionId}>
+              <span>Extended description</span>
+              <textarea
+                id={descriptionId}
+                rows={4}
+                value={props.description}
+                disabled={phase.kind === "pushing"}
+                spellCheck
+                onChange={(event) => props.onDescription(event.target.value)}
+              />
+            </label>
+            {prep.check !== null ? (
+              <PushTo
+                prep={prep}
+                target={props.target}
+                branchName={props.branchName}
+                disabled={phase.kind === "pushing"}
+                nameTaken={nameTaken}
+                inputRef={nameInput}
+                onTarget={props.onTarget}
+                onBranchName={props.onBranchName}
+              />
+            ) : null}
           </>
         ) : null}
         {problem !== null ? (

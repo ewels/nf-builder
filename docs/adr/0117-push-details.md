@@ -29,6 +29,8 @@ Opening a project writes `.nf-builder/layout.json`, so every imported project wo
 10. **Live tests** for push wait for the maintainer's test repository and token (opt-in `F409_LIVE=1`), as for F-402.
 11. **One header control.** With no project open, or a project not linked to GitHub, the header shows the account button (reading "Not linked" for an open unlinked project), which opens the GitHub account dialog. For a linked project it shows the project's status (Signed out, Check changes, Branch moved, N changes, Up to date) and opens Commit and push, whose "GitHub account…" button opens the account dialog. Amends ADR 0116 point 5.
 
+12. **Like GitHub's commit dialog** (maintainer, 2026-12-16). The dialog has a single-line "Commit message" and an optional "Extended description" (prefilled from the default message's subject and body; the commit message is the subject, a blank line and the description when there is one), then "Commit directly to the `<branch>` branch" and "Create a new branch for this commit and start a pull request" with its "Branch name". A project's first push from nf-builder defaults to a new branch; once nf-builder has pushed it, later pushes default to the branch it last pushed to (the project's `source.ref`) while that can be fast-forwarded, so each commit doesn't make a new branch. The stored GitHub source gains an optional `pushed: true`, set by a recorded push and kept in backups; records without it read as never pushed. This changes a stored and exported format.
+
 ## Consequences
 
 - An imported project shows no changes until the user edits pipeline files.

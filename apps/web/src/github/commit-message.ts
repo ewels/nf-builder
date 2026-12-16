@@ -1,4 +1,4 @@
-// The commit message the push dialog starts with (F-409, UX-63). The user can edit it; it is required and trimmed.
+// The commit message the push dialog starts with (F-409, UX-63). The user edits the subject (required, trimmed) and the extended description (optional) in two fields.
 import { type ChangeList, changeCount } from "@nf-builder/sources";
 
 const CAP = 20;
@@ -38,4 +38,26 @@ export function defaultCommitMessage(changes: ChangeList): string {
   }
   const rest = [...lines, layout].filter((l): l is string => l !== null);
   return rest.length === 0 ? subject : `${subject}\n\n${rest.join("\n")}`;
+}
+
+/** Splits a message into its first line and the text after the blank line that follows it. */
+export function splitCommitMessage(text: string): {
+  readonly subject: string;
+  readonly description: string;
+} {
+  const newline = text.indexOf("\n");
+  if (newline === -1) return { subject: text, description: "" };
+  return {
+    subject: text.slice(0, newline),
+    description: text.slice(newline + 1).replace(/^\s*\n/, ""),
+  };
+}
+
+/** The commit's message: the subject alone, or the subject, a blank line and the description (trimmed) when there is one. */
+export function joinCommitMessage(
+  subject: string,
+  description: string,
+): string {
+  const body = description.trim();
+  return body === "" ? subject.trim() : `${subject.trim()}\n\n${body}`;
 }

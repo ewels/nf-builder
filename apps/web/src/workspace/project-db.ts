@@ -346,7 +346,12 @@ export async function openProjectDb(
           );
         next = {
           ...meta,
-          source: { ...meta.source, sha: push.sha, ref: push.ref },
+          source: {
+            ...meta.source,
+            sha: push.sha,
+            ref: push.ref,
+            pushed: true,
+          },
         };
         tx.objectStore("projects").put(next);
         const baselines = tx.objectStore("baselines");

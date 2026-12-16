@@ -11,6 +11,7 @@ import {
 } from "../../../packages/sources/test/fixtures/github/fake-remote";
 import {
   branchOptionProblem,
+  canFastForward,
   choiceProblem,
   defaultTarget,
   type PushChoice,
@@ -40,6 +41,7 @@ async function setup(
     recordFails?: boolean;
     token?: string;
     ref?: string | null;
+    pushed?: boolean;
   } = {},
 ) {
   const remote: FakeRemote = createFakeRemote({ repo: "o/n", files: FILES });
@@ -48,6 +50,7 @@ async function setup(
     repo: "o/n",
     ref: over.ref === undefined ? "main" : over.ref,
     sha: remote.initialCommit,
+    ...(over.pushed ? { pushed: true } : {}),
   };
   const changes: ChangeList = { ...noChanges, modified: ["main.nf"] };
   const queue = over.changes ?? [
@@ -228,11 +231,12 @@ describe("F-409 push flow", () => {
     expect(t.noted).toEqual([["p", t.source.sha, t.remote.headOf("main")]]);
   });
 
-  it("F-409 IO-17: preparePush always prefills the first free nf-builder/<date>-<n> name, and defaults to the branch only when it can be fast-forwarded", async () => {
+  it("F-409 IO-17: preparePush always prefills the first free nf-builder/<date>-<n> name; a never-pushed project defaults to a new branch even when the branch can be fast-forwarded", async () => {
     const same = await setup();
     const ok = await preparePush(same.deps, "p");
     expect(ok.preview).toBe("nf-builder/2026-12-16-1");
-    expect(defaultTarget(ok)).toBe("branch");
+    expect(canFastForward(ok)).toBe(true);
+    expect(defaultTarget(ok)).toBe("new-branch");
     expect(branchOptionProblem(ok)).toBeNull();
     const t = await setup();
     t.remote.moveBranch("main");
@@ -253,6 +257,19 @@ describe("F-409 push flow", () => {
     expect(branchOptionProblem(await preparePush(gone.deps, "p"))).toBe(
       "deleted no longer exists on GitHub.",
     );
+  });
+
+  it("F-409 IO-17 UX-63: a project nf-builder has pushed defaults to its branch when it can be fast-forwarded, and to a new branch (branch option unavailable) when it moved", async () => {
+    const t = await setup({ pushed: true, ref: "nf-builder/2026-12-16-1" });
+    t.remote.addBranch("nf-builder/2026-12-16-1", t.source.sha);
+    const ok = await preparePush(t.deps, "p");
+    expect(canFastForward(ok)).toBe(true);
+    expect(defaultTarget(ok)).toBe("branch");
+    const moved = await setup({ pushed: true });
+    moved.remote.moveBranch("main");
+    const stale = await preparePush(moved.deps, "p");
+    expect(canFastForward(stale)).toBe(false);
+    expect(defaultTarget(stale)).toBe("new-branch");
   });
 
   it("F-409 IO-17: choiceProblem refuses the disabled branch, an invalid name and the imported branch's name", async () => {

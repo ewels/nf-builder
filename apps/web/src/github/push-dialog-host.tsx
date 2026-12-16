@@ -17,6 +17,7 @@ import { focusTarget } from "../project/focus-target";
 import { useProjects } from "../project/project-store";
 import { githubAccount, useGithubAccount } from "./account-store";
 import { createBaselineTexts } from "./baseline-text";
+import { joinCommitMessage, splitCommitMessage } from "./commit-message";
 import { type DiffSources, PushDiffLoader } from "./push-diff";
 import {
   defaultTarget,
@@ -75,7 +76,8 @@ export function PushDialogHost(): JSX.Element | null {
   const mode = useGithubAccount((s) => s.mode);
   const epoch = useGithubAccount((s) => s.epoch);
   const [phase, setPhase] = useState<PushPhase>({ kind: "loading" });
-  const [message, setMessage] = useState("");
+  const [subject, setSubject] = useState("");
+  const [description, setDescription] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [target, setTarget] = useState<"branch" | "new-branch">("branch");
   const [branchName, setBranchName] = useState("");
@@ -101,7 +103,11 @@ export function PushDialogHost(): JSX.Element | null {
     preparePush(deps(), projectId, abort.signal).then(
       (prep) => {
         if (abort.signal.aborted) return;
-        if (!edited.current) setMessage(prep.message);
+        if (!edited.current) {
+          const split = splitCommitMessage(prep.message);
+          setSubject(split.subject);
+          setDescription(split.description);
+        }
         setTarget(defaultTarget(prep));
         if (!nameEdited.current) setBranchName(prep.preview);
         setPhase({ kind: "ready", prep });
@@ -152,11 +158,18 @@ export function PushDialogHost(): JSX.Element | null {
       target === "branch"
         ? ({ kind: "branch" } as const)
         : ({ kind: "new-branch", name: branchName.trim() } as const);
-    const outcome = await runPush(deps(), prep, message, choice, {
-      onProgress: (step: PushStep, done: number, of: number) => {
-        if (alive.current) setPhase({ kind: "pushing", step, done, total: of });
+    const outcome = await runPush(
+      deps(),
+      prep,
+      joinCommitMessage(subject, description),
+      choice,
+      {
+        onProgress: (step: PushStep, done: number, of: number) => {
+          if (alive.current)
+            setPhase({ kind: "pushing", step, done, total: of });
+        },
       },
-    });
+    );
     if (!alive.current) return;
     if (outcome.kind === "failed" && outcome.problem.code === "ref-exists") {
       // keep the name and the choice; the field takes focus
@@ -193,7 +206,7 @@ export function PushDialogHost(): JSX.Element | null {
         unrecorded:
           outcome.kind === "pushed-unrecorded" ? outcome.reason : null,
       });
-  }, [phase, message, target, branchName]);
+  }, [phase, subject, description, target, branchName]);
 
   const phasePrep = prepOf(phase);
   const sources = useMemo(
@@ -209,10 +222,15 @@ export function PushDialogHost(): JSX.Element | null {
           repo={repo}
           phase={phase}
           signedIn={mode !== "none"}
-          message={message}
-          onMessage={(text) => {
+          subject={subject}
+          description={description}
+          onSubject={(text) => {
             edited.current = true;
-            setMessage(text);
+            setSubject(text);
+          }}
+          onDescription={(text) => {
+            edited.current = true;
+            setDescription(text);
           }}
           target={target}
           branchName={branchName}

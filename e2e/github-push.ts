@@ -79,9 +79,31 @@ export async function openPushDialog(page: Page): Promise<Locator> {
   return dialog;
 }
 
-/** Sets the message and presses Commit and push. */
-export async function pushWith(page: Page, message: string): Promise<void> {
+/** The "Commit directly to the <branch> branch" radio. */
+export const directOption = (page: Page, branch = "main"): Locator =>
+  pushDialog(page).getByRole("radio", {
+    name: `Commit directly to the ${branch} branch`,
+  });
+
+/** The "Create a new branch for this commit and start a pull request" radio. */
+export const newBranchOption = (page: Page): Locator =>
+  pushDialog(page).getByRole("radio", {
+    name: "Create a new branch for this commit and start a pull request",
+  });
+
+/**
+ * Sets the commit message (and the extended description when given) and presses Commit and push. The dialog starts on the new-branch
+ * option for a project nf-builder hasn't pushed; `direct` picks "Commit directly to the main branch" first.
+ */
+export async function pushWith(
+  page: Page,
+  message: string,
+  o: { direct?: boolean; description?: string } = {},
+): Promise<void> {
   const dialog = pushDialog(page);
+  if (o.direct) await directOption(page).check();
   await dialog.getByLabel("Commit message").fill(message);
+  if (o.description !== undefined)
+    await dialog.getByLabel("Extended description").fill(o.description);
   await dialog.getByRole("button", { name: "Commit and push" }).click();
 }
