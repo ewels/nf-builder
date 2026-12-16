@@ -123,7 +123,7 @@ test("F-305 step 1 UX-41 LA-24 LA-25 LA-26: for each kind, changing a property t
 
   await test.step("chain: the map closure", async () => {
     await openPopupByDoubleClick(page, CHAIN);
-    const form = dialog(page, "Edit operator chain");
+    const form = dialog(page, "Edit map");
     await expect(form).toBeVisible();
     await expect(form.locator('[data-field="steps.0.operator"]')).toHaveValue(
       "map",
@@ -138,7 +138,7 @@ test("F-305 step 1 UX-41 LA-24 LA-25 LA-26: for each kind, changing a property t
 
   await test.step("factory: a changed literal and a new one", async () => {
     await openPopupByDoubleClick(page, FACTORY);
-    const form = dialog(page, "Edit channel factory");
+    const form = dialog(page, "Edit channel.of");
     await expect(form).toBeVisible();
     await expect(form.locator('[data-field="factory"]')).toHaveValue("of");
     await form.locator('[data-field="arguments.1.value"]').fill("Salut");
@@ -177,7 +177,7 @@ test("F-305 step 2 LA-24: the map closure is edited in a Monaco field inside the
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await start(page, "popup-closure");
   await openPopupByDoubleClick(page, CHAIN);
-  const form = dialog(page, "Edit operator chain");
+  const form = dialog(page, "Edit map");
   await expect(form).toBeVisible();
   const field = form.locator('[data-field="steps.0.closure"]');
   await expect(field.locator(".monaco-editor")).toBeVisible();
@@ -198,7 +198,7 @@ test("F-305 UX-43 UX-44: the Code tab of a chain shows its expression and applie
   await start(page, "popup-code-chain");
   const before = await historyStatus(page);
   await openPopupByDoubleClick(page, CHAIN);
-  const form = dialog(page, "Edit operator chain");
+  const form = dialog(page, "Edit map");
   await expect(form).toBeVisible();
   await form.getByRole("tab", { name: "Code" }).click();
   await expect(form.locator(".code-tab .monaco-editor")).toBeVisible();

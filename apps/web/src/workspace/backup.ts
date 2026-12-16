@@ -1,6 +1,7 @@
 // Backup helpers for the workspace (F-406, IO-04): what Export all would write, what a staged backup would restore,
 // and the projects a restore stores. Pure: the workspace does the reading and writing.
 import type { ProjectFile } from "@nf-builder/engine";
+import type { BaselineEntry } from "@nf-builder/sources";
 import type { BackupProject } from "@nf-builder/sources/export";
 import type {
   BackupRead,
@@ -26,6 +27,7 @@ const sizeOf = (f: { text?: string; bytes?: Uint8Array }): number =>
 /** A stored project's record for the manifest: the folder is added by the writer. */
 export function backupMeta(
   project: ProjectMeta,
+  baseline: readonly BaselineEntry[],
 ): Omit<BackupProject, "folder"> {
   const { id, name, languageVersion, createdAt, updatedAt, openedAt, source } =
     project;
@@ -37,6 +39,13 @@ export function backupMeta(
     updatedAt,
     openedAt,
     ...(source === undefined ? {} : { source }),
+    ...(source?.kind === "github" && baseline.length > 0
+      ? {
+          baseline: [...baseline].sort((a, b) =>
+            a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
+          ),
+        }
+      : {}),
   };
 }
 
@@ -122,10 +131,18 @@ export function planRestore(
   read: BackupRead,
   options: { installed: readonly string[]; newId: () => string },
 ): {
-  readonly list: { meta: ProjectMeta; files: readonly ProjectFile[] }[];
+  readonly list: {
+    meta: ProjectMeta;
+    files: readonly ProjectFile[];
+    baseline: readonly BaselineEntry[];
+  }[];
   readonly report: RestoredBackup;
 } {
-  const list: { meta: ProjectMeta; files: readonly ProjectFile[] }[] = [];
+  const list: {
+    meta: ProjectMeta;
+    files: readonly ProjectFile[];
+    baseline: readonly BaselineEntry[];
+  }[] = [];
   const skipped: { name: string; reason: string }[] = [];
   const restored: RestoredProject[] = [];
   for (const p of read.projects) {
@@ -136,6 +153,18 @@ export function planRestore(
     }
     restored.push(p);
     const { entry } = p;
+    // Keep every baseline entry but those of files the restore skipped (limits): a file skipped must never be pushed as a deletion,
+    // while a file deleted locally and not yet pushed keeps its entry, so the deletion survives. A skip list cut short at its cap
+    // can't say which entries are skipped, so then only entries for restored files stay (a deletion may be forgotten, never invented).
+    const stored = new Set(p.files.map((f) => f.path));
+    const skippedPaths = new Set(p.skipped.flatMap((g) => g.paths));
+    const cut = p.skipped.some((g) => g.count > g.paths.length);
+    const baseline =
+      entry.source?.kind === "github"
+        ? (entry.baseline ?? []).filter((e) =>
+            cut ? stored.has(e.path) : !skippedPaths.has(e.path),
+          )
+        : [];
     list.push({
       meta: {
         id: options.newId(),
@@ -147,6 +176,7 @@ export function planRestore(
         ...(entry.source === undefined ? {} : { source: entry.source }),
       },
       files: p.files,
+      baseline,
     });
   }
   return {

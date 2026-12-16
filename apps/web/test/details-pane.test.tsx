@@ -9,7 +9,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { DetailsContent } from "../src/canvas/canvas-store";
 import { DetailsHeaderView } from "../src/details/details-header";
-import { DetailsBody, diagnosticsAt } from "../src/details/details-pane";
+import {
+  ChangesDetailsView,
+  DetailsBody,
+  diagnosticsAt,
+} from "../src/details/details-pane";
 import { DiagnosticList } from "../src/details/diagnostic-list";
 import { NodeDetailsView } from "../src/details/node-details";
 import { readable } from "../src/details/port-list";
@@ -1067,5 +1071,15 @@ describe("F-715 schema details", () => {
     expect(rows).toContain("<dt>Columns</dt><dd>4, 2 required</dd>");
     expect(rows).not.toContain("Groups");
     expect(rows).toContain("nextflow_schema.json");
+  });
+});
+
+describe("F-411 details for the Changes tab", () => {
+  it("F-411 UX-63: the Changes tab's details name the repository and give no node hint", () => {
+    const html = renderToStaticMarkup(<ChangesDetailsView repo="o/n" />);
+    expect(html).toContain("Changes to push to GitHub");
+    expect(html).toContain("o/n");
+    expect(html).not.toContain("Nothing selected");
+    expect(html).not.toContain("Tab");
   });
 });

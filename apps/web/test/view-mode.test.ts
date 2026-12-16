@@ -133,4 +133,8 @@ describe("F-716 metro modes", () => {
     ).toEqual(["Preview", "Split", "Code"]);
     expect(modesFor("file", "docs/flow.mmd")).toEqual([]);
   });
+
+  it('F-411 UX-27: modesFor("changes") is empty, so the panel bar has no toggle', () => {
+    expect(modesFor("changes", "")).toEqual([]);
+  });
 });

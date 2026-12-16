@@ -178,9 +178,12 @@ test("F-711 step 6 UX-44 QA-11: dragging the grip and Alt+ArrowUp reorder rows; 
   await page.keyboard.press("Alt+ArrowUp");
   expect(await values()).toEqual(["third", "sample", "name"]);
   await expect(dialog.locator('[data-field="inputs.1.name"]')).toBeFocused();
-  await expect(dialog.locator('[aria-live="polite"]').first()).toHaveText(
-    "Moved input sample to position 2 of 3",
-  );
+  // the row lists' announcers (the Combobox's live region has a role)
+  await expect(
+    dialog
+      .locator("div.visually-hidden[aria-live='polite']:not([role])")
+      .first(),
+  ).toHaveText("Moved input sample to position 2 of 3");
   await expect(dialog.getByRole("button", { name: /^Move / })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Apply" }).click();
   await expect(dialog).toHaveCount(0);

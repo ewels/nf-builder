@@ -2,6 +2,7 @@
 // - Every page starts <head> with the CSP <meta http-equiv>, then the no-referrer <meta>.
 // - Every asset URL in index.html sits under the base path, is not relative and exists.
 // - version.json carries a string commit and context.
+// - nf-builder-runtime.json parses and names no proxy: only a Studio image says otherwise (F-412, ADR 0116).
 // The deployed check polls version.json until it shows the commit, then checks the served page and entry script.
 // Imports only node: built-ins and sibling scripts.
 import { existsSync, readFileSync } from "node:fs";
@@ -203,6 +204,28 @@ export function checkSiteDir(
         });
     } catch {
       problems.push({ file: versionFile, message: "not valid JSON" });
+    }
+  const runtimeFile = join(dir, "nf-builder-runtime.json");
+  if (!existsSync(runtimeFile))
+    problems.push({
+      file: runtimeFile,
+      message: "nf-builder-runtime.json not found",
+    });
+  else
+    try {
+      const r: unknown = JSON.parse(readFileSync(runtimeFile, "utf8"));
+      if (typeof r !== "object" || r === null || Array.isArray(r))
+        problems.push({
+          file: runtimeFile,
+          message: "nf-builder-runtime.json must be a JSON object",
+        });
+      else if ("github" in r)
+        problems.push({
+          file: runtimeFile,
+          message: "nf-builder-runtime.json names a proxy; only a Studio does",
+        });
+    } catch {
+      problems.push({ file: runtimeFile, message: "not valid JSON" });
     }
   return { ok: problems.length === 0, problems };
 }

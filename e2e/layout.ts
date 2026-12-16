@@ -61,6 +61,8 @@ export async function openStoredProject(
     },
     { files, version },
   );
+  // let the welcome page finish loading its lazy chunks: WebKit reports a load that a reload aborts as a console error
+  await page.waitForLoadState("networkidle");
   await page.reload();
   await reopenAfterReload(page);
   await canvasReady(page);

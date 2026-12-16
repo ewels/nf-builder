@@ -1,0 +1,56 @@
+# The Studio image's web server (F-412, ADRs 0115 and 0116). Serves the built app, answers the runtime file and proxies
+# the two GitHub hosts of ADR 0002, adding the user's token on the way out. studio/start.sh sets the NF_BUILDER_*
+# variables. There is deliberately no `log` directive (QA-33): nothing here may write a header to a log.
+{
+	admin off
+	auto_https off
+}
+
+# Forwards to the upstream in {args[0]}. The browser's Authorization and cookies never leave the container.
+(github_proxy) {
+	# route keeps these in the order written: Caddy would otherwise sort the matched request_header before the
+	# unmatched ones, and the -Authorization delete would remove the token just set.
+	route {
+		# A cross-site page must not be able to use the Studio's token (F-412, QA-33): browsers send Sec-Fetch-Site on
+		# every request, and only the app's own origin may use the proxy. No CORS headers are passed back either.
+		@xsite not header Sec-Fetch-Site same-origin
+		respond @xsite 403
+		@badmethod not method GET HEAD POST PATCH
+		respond @badmethod 405
+		@token expression `{env.NF_BUILDER_GITHUB_TOKEN} != ""`
+		request_header -Authorization
+		request_header -Cookie
+		request_header @token Authorization "Bearer {env.NF_BUILDER_GITHUB_TOKEN}"
+		reverse_proxy {args[0]} {
+			header_up Host {upstream_hostport}
+			header_up -X-Forwarded-For
+			header_down -Set-Cookie
+			header_down -Authorization
+			header_down -Access-Control-*
+		}
+	}
+}
+
+http://:{$CONNECT_TOOL_PORT} {
+	handle /nf-builder-runtime.json {
+		header Content-Type application/json
+		header Cache-Control no-store
+		respond "{env.NF_BUILDER_RUNTIME_JSON}" 200
+	}
+
+	# GITHUB_*_UPSTREAM exist only for the container smoke test (scripts/studio-smoke.ts).
+	handle_path /github/api/* {
+		import github_proxy {$GITHUB_API_UPSTREAM:https://api.github.com}
+	}
+	handle_path /github/raw/* {
+		import github_proxy {$GITHUB_RAW_UPSTREAM:https://raw.githubusercontent.com}
+	}
+	handle /github/* {
+		respond 404
+	}
+
+	handle {
+		root * /srv/nf-builder
+		file_server
+	}
+}

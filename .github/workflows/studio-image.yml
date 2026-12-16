@@ -1,0 +1,134 @@
+# Seqera Studios image (F-412, ADRs 0115 and 0116). Builds the site for the root base path, checks it, builds the
+# image from it, smoke-tests the container against stub GitHub upstreams and, on main, pushes it to GHCR.
+# Plain docker commands: no third-party actions beyond the pinned ones the other workflows use.
+name: Studio image
+
+on:
+  pull_request:
+    paths:
+      - studio/**
+      - .seqera/**
+      - apps/**
+      - packages/**
+      - scripts/**
+      - package.json
+      - pnpm-lock.yaml
+      - .github/actions/setup/**
+      - .github/workflows/studio-image.yml
+  push:
+    branches: [main]
+    paths:
+      - studio/**
+      - .seqera/**
+      - apps/**
+      - packages/**
+      - scripts/**
+      - package.json
+      - pnpm-lock.yaml
+      - .github/actions/setup/**
+      - .github/workflows/studio-image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-image-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/ewels/nf-builder-studio
+
+jobs:
+  image:
+    name: Build and smoke-test the Studio image (IO-19)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Restore the metro map runtime (F-607, ADR 0097)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/metro-runtime
+          key: metro-runtime-v1-${{ hashFiles('scripts/metro-runtime.json') }}
+      - name: Look for the registry snapshot branch
+        id: snapshot
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+          REPO_URL: https://github.com/${{ github.repository }}.git
+        run: |
+          set +e
+          git ls-remote --exit-code --heads "$REPO_URL" registry-snapshot > /dev/null
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          elif [ "$status" -eq 2 ]; then
+            echo "No registry-snapshot branch yet: the image is built without /registry/."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            exit "$status"
+          fi
+      - name: Check out the registry snapshot
+        if: steps.snapshot.outputs.present == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: registry-snapshot
+          path: .cache/registry-snapshot
+          persist-credentials: false
+      - name: Build the site for the root base path
+        env:
+          BASE_PATH: /
+          SITE_CONTEXT: studio
+          # Absolute: Vite runs in apps/web, where a relative directory would not resolve.
+          REGISTRY_SNAPSHOT_DIR: ${{ steps.snapshot.outputs.present == 'true' && format('{0}/.cache/registry-snapshot', github.workspace) || '' }}
+        run: pnpm build
+      - name: Check the built site (QA-30)
+        env:
+          BASE_PATH: /
+        run: pnpm check:site
+      - name: Build the image
+        run: docker build -f studio/Dockerfile -t nf-builder-studio:ci .
+      - name: Smoke-test the container
+        run: pnpm studio:smoke --image nf-builder-studio:ci
+      - name: Save the image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker save nf-builder-studio:ci | gzip > studio-image.tar.gz
+      - name: Upload the image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: studio-image
+          path: studio-image.tar.gz
+          retention-days: 1
+
+  publish:
+    name: Push the image to GHCR
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Download the image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: studio-image
+      - name: Push the image
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker load < studio-image.tar.gz
+          docker tag nf-builder-studio:ci "$IMAGE:$GITHUB_SHA"
+          docker tag nf-builder-studio:ci "$IMAGE:latest"
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
+          docker logout ghcr.io

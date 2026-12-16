@@ -1,4 +1,6 @@
 // The backup zip's manifest, version 1 (F-406, IO-04, ADR 0087): names, folder rules and the reader for the manifest text.
+// A GitHub project may carry an optional `baseline` (F-408, ADR 0118 point 9): older readers ignore it, so the version stays 1.
+import { type BaselineEntry, validBaseline } from "../baseline/baseline.ts";
 import { exportSlug } from "../export/name.ts";
 import { entryPath } from "../import/paths.ts";
 
@@ -15,6 +17,8 @@ export type GithubSource = {
   readonly ref: string | null;
   /** The resolved 40-character commit SHA. */
   readonly sha: string;
+  /** True once nf-builder has pushed this project (F-409); absent on an import and in older records. */
+  readonly pushed?: boolean;
 };
 
 export type ProjectSource =
@@ -38,6 +42,8 @@ export interface BackupProject {
   readonly updatedAt: number;
   readonly openedAt: number;
   readonly source?: ProjectSource;
+  /** Blob SHAs and modes at `source.sha`; only with a GitHub source (F-408). */
+  readonly baseline?: readonly BaselineEntry[];
 }
 
 export interface BackupManifest {
@@ -86,11 +92,13 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export function validSource(value: unknown): ProjectSource | null {
   if (!isRecord(value)) return null;
   if (value.kind === "github") {
-    const { repo, ref, sha } = value;
+    const { repo, ref, sha, pushed } = value;
     if (typeof repo !== "string" || repo === "") return null;
     if (ref !== null && typeof ref !== "string") return null;
     if (typeof sha !== "string" || !SHA1.test(sha)) return null;
-    return { kind: "github", repo, ref, sha };
+    return pushed === true
+      ? { kind: "github", repo, ref, sha, pushed }
+      : { kind: "github", repo, ref, sha };
   }
   if (value.kind === "zip") {
     const { name, sha256 } = value;
@@ -165,7 +173,16 @@ export function parseBackupManifest(
           `${name === "" ? entry.folder : name}: unrecognised source`,
         );
         projects.push(project);
-      } else projects.push({ ...project, source });
+      } else {
+        // An invalid baseline is dropped silently: the project restores without one (the legacy path).
+        const baseline =
+          source.kind === "github" ? validBaseline(entry.baseline) : null;
+        projects.push({
+          ...project,
+          source,
+          ...(baseline === null ? {} : { baseline }),
+        });
+      }
     }
   }
   return {

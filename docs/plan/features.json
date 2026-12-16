@@ -935,13 +935,13 @@
         "F-303"
       ],
       "steps": [
-        "Describe a process, one input and one output in Configure, Apply: the declaration has a Groovydoc block with the text, `@param` and `@return` lines",
+        "Describe a process and one input in Configure and one output in the Docs tab, Apply: the declaration has a Groovydoc block with the text, `@param` and `@return` lines",
         "Rename the input: its `@param` tag is renamed",
         "Open a legacy fixture using `Inputs:`/`Outputs:` lists: descriptions show in details; nothing is rewritten until edited",
         "Docs oracle: nf-docs JSON for the result contains every description"
       ],
       "passes": true,
-      "notes": "From F-203: templates produce no LA-54 suggestion; the `lang-2610` template test checks doc comments until the engine does.From F-206: the details description is the doc comment's text before its first tag (`docSummary`); replace it with the comment parser and add per-port descriptions. From F-703: don't open the popup on double-click or Enter in read-only. From F-303 (ADR 0066): the Configure form edits the doc comment's text before its first tag (`description`) and keeps the tags verbatim (`docTags`); new comments are written `/**\\n * text\\n */`. Input renames in the popup leave `@param` tags stale until this feature keeps them in step; add per-port description fields to `configure-form.tsx`. Verified 2026-11-29 (ADR 0072): steps 1 and 2 by `e2e/doc-comments.spec.ts` against oracle cases `f311-doc-described` and `f311-doc-renamed` (byte for byte, also the engine golden test); step 3 by the same spec on `f311-doc-lists` and the engine details test (the details show the process and port descriptions, the stored files are unchanged); step 4 by `pnpm oracle --nf-docs` (nf-docs 0.4.0 with the pinned language server) on the two cases with `docs: {expect: ok}`, run in the CI `oracle` job with hashed requirements. Takes and emits are F-316's (note appended there)."
+      "notes": "From F-203: templates produce no LA-54 suggestion; the `lang-2610` template test checks doc comments until the engine does.From F-206: the details description is the doc comment's text before its first tag (`docSummary`); replace it with the comment parser and add per-port descriptions. From F-703: don't open the popup on double-click or Enter in read-only. From F-303 (ADR 0066): the Configure form edits the doc comment's text before its first tag (`description`) and keeps the tags verbatim (`docTags`); new comments are written `/**\\n * text\\n */`. Input renames in the popup leave `@param` tags stale until this feature keeps them in step; add per-port description fields to `configure-form.tsx`. Verified 2026-11-29 (ADR 0072): steps 1 and 2 by `e2e/doc-comments.spec.ts` against oracle cases `f311-doc-described` and `f311-doc-renamed` (byte for byte, also the engine golden test); step 3 by the same spec on `f311-doc-lists` and the engine details test (the details show the process and port descriptions, the stored files are unchanged); step 4 by `pnpm oracle --nf-docs` (nf-docs 0.4.0 with the pinned language server) on the two cases with `docs: {expect: ok}`, run in the CI `oracle` job with hashed requirements. Takes and emits are F-316's (note appended there). 2026-12-16: step 1 edits the output description in the Docs tab, as Configure outputs are one line since the maintainer's design pass (ADR 0119)."
     },
     {
       "id": "F-312",
@@ -1129,7 +1129,7 @@
         "Press Enter on a code node: a toast says \"Code nodes have no Configure form yet.\" and clears, and the details header shows no notice"
       ],
       "passes": true,
-      "notes": "Plan: `docs/plan/handoff/plan-mvp-feedback.md` (branch B; section 8 settles its open points; ADR 0071). Builds in parallel with F-318; don't edit `configure-form.tsx`, `config/*`, `registry/*` or `files-panel.tsx`. Don't run in parallel with F-406 (`app-header.tsx`, `project-store.ts`); F-406 later detects a backup zip on the Import route, so Import keeps one meaning. Toasts must show above modal dialogs (top layer); verify it in e2e, and until then toast a dialog's outcome after it closes. No toast for autosave; failed saves raise an error toast. Links to github.com need `scripts/non-fetched-urls.ts` entries (nf-docs, Open on GitHub, the issues page). Existing tests in the plan's section 1.3 change their locators, never their assertions. Check `pnpm check:budget` after build (QA-01). Visual polish waits for the design pass: shared components in `apps/web/src/ui/`, minimal CSS. Step 6 retargeted on 2026-11-29 from a params node to a code node (ADR 0084, `scope-change`): F-305 gave params nodes a Configure form, so the toast now names a node that still has none; its e2e test and the context-menu unit test follow."
+      "notes": "Plan: `docs/plan/handoff/plan-mvp-feedback.md` (branch B; section 8 settles its open points; ADR 0071). Builds in parallel with F-318; don't edit `configure-form.tsx`, `config/*`, `registry/*` or `files-panel.tsx`. Don't run in parallel with F-406 (`app-header.tsx`, `project-store.ts`); F-406 later detects a backup zip on the Import route, so Import keeps one meaning. Toasts must show above modal dialogs (top layer); verify it in e2e, and until then toast a dialog's outcome after it closes. No toast for autosave; failed saves raise an error toast. Links to github.com need `scripts/non-fetched-urls.ts` entries (nf-docs, Open on GitHub, the issues page). Existing tests in the plan's section 1.3 change their locators, never their assertions. Check `pnpm check:budget` after build (QA-01). Visual polish waits for the design pass: shared components in `apps/web/src/ui/`, minimal CSS. Step 6 retargeted on 2026-11-29 from a params node to a code node (ADR 0084, `scope-change`): F-305 gave params nodes a Configure form, so the toast now names a node that still has none; its e2e test and the context-menu unit test follow. 2026-12-16: the header Import is removed; importing is the New project dialog's Import route or the welcome page's Import card (ADR 0123)."
     },
     {
       "id": "F-320",
@@ -1263,23 +1263,24 @@
     },
     {
       "id": "F-402",
-      "milestone": "M8",
+      "milestone": "M9",
       "description": "Import a private GitHub repo with a token held in memory by default; optional remember-on-device.",
       "spec": [
         "IO-10",
         "IO-15",
-        "QA-33"
+        "QA-33",
+        "ADR-0114"
       ],
       "depends_on": [
         "F-401"
       ],
       "steps": [
-        "Import from a private test repo with a fine-grained token",
+        "Import from a private test repo with a fine-grained token (end-to-end against a mocked GitHub; a live private repo once the maintainer provides one)",
         "Reload: the token is gone unless remember was ticked",
-        "The token never appears in exports or console output"
+        "The token never appears in exports, backups, console output or error messages"
       ],
-      "passes": false,
-      "notes": "Deferred past v0.1 by the maintainer on 2026-11-22 (ADR 0030); milestone M8 holds deferred features. From F-401: add the token field, an `Authorization` header (which preflights; S4 saw 204 with `*`) and the blobs API to `createGithubClient` in `@nf-builder/sources/github` (ADR 0057)."
+      "passes": true,
+      "notes": "Deferred past v0.1 by the maintainer on 2026-11-22 (ADR 0030); milestone M8 holds deferred features. From F-401: add the token field, an `Authorization` header (which preflights; S4 saw 204 with `*`) and the blobs API to `createGithubClient` in `@nf-builder/sources/github` (ADR 0057). Brought back into scope 2026-12-16 by the maintainer's GitHub sync request (ADR 0114, supersedes ADR 0030 for F-402): milestone M9; the token comes from the shared GitHub account dialog. Passes 2026-12-16 against the mocked GitHub (e2e/github-private.spec.ts, F-402 steps 1 to 3); the opt-in live test (F402_LIVE=1) waits for the maintainer's private test repository and token (#121)."
     },
     {
       "id": "F-718",
@@ -1752,7 +1753,8 @@
         "UX-41",
         "UX-60",
         "ADR-0102",
-        "ADR-0103"
+        "ADR-0103",
+        "ADR-0119"
       ],
       "depends_on": [
         "F-709"
@@ -1760,14 +1762,14 @@
       "steps": [
         "The directive picker and the Directives section stay inside the edit popup at 1440×900 and 1024×768, in light and dark",
         "Every dialog, the edit popup included, keeps its head and footer in view while its body scrolls, at 1440×900 and 1024×700; Cancel and the primary are visible in the New project template and import routes",
-        "A record output (Samplesheet to MultiQC, FASTQC) shows read-only like a record input, with no empty name and type fields and no single-line field holding newlines",
+        "A record output (Samplesheet to MultiQC, FASTQC) shows in the record editor like a record input, with no empty name and type fields and no single-line field holding newlines",
         "After Graph, Split, Graph the graph is refitted to the full pane: no node is cut off",
         "\"Open nextflow.config\", \"Add take\", \"Add emit\" and the schema \"Remove <name>\" use the shared button classes in light and dark, also before the config chunk loads",
         "Schema parameter rows keep their move arrows and group select on one line at 1440 px; meta.yml tool fields show each label beside its field in a grid with values not cut off",
         "The Files tree highlights the active tab's file"
       ],
       "passes": true,
-      "notes": "Bugs 1 to 8 of the audit. The dialog frame fix (fixed head and footer, scrolling body) is the shared one in ui/dialog.css that F-711 and F-712 build on."
+      "notes": "Bugs 1 to 8 of the audit. The dialog frame fix (fixed head and footer, scrolling body) is the shared one in ui/dialog.css that F-711 and F-712 build on. 2026-12-16: step 3 follows the maintainer's record editor (ADR 0119)."
     },
     {
       "id": "F-711",
@@ -1850,14 +1852,14 @@
       ],
       "steps": [
         "The builder with a process selected matches the Builder artboard in light and the BuilderDark artboard in dark",
-        "Header: New project… and Import as ghost buttons, a primary \"Export .zip\" with a download icon, \"✓ Saved in this browser\" with Undo and Redo icon buttons beside it, \"Nextflow\" before the version, a plain project switcher with a chevron, dividers between groups, a theme icon button with a menu for Light, Dark and System, and the storage-persistence message as a banner instead of header text",
+        "Header: New project… as a ghost button, a primary \"Export .zip\" with a download icon (no Import button, ADR 0123), \"✓ Saved in this browser\" with Undo and Redo icon buttons beside it, \"Nextflow\" before the version, a plain project switcher with a chevron, dividers between groups, a theme icon button with a menu for Light, Dark and System, and the storage-persistence message as a banner instead of header text",
         "Palette: search with a search icon, the `/` key hint and the placeholder \"Search components\"; letter badges (P, W, A, p, o) in the kind tints; Processes, Workflows and Params & outputs open by default; the registry block reads \"Registry\" and \"Type to search modules and plugins. Snapshot from <date>.\"; the Components and Files switch spans the column",
         "Canvas: a + button in the tab strip; the breadcrumb shows \"<file> / <workflow>\" with the plugin strip beside it; the view-mode control floats at the canvas's top right; node badges sit inside the strip; nodes use the anatomy in ADR 0103 and both templates open with readable labels; the minimap is smaller with kind-tinted nodes and the selection in the selection colour; the React Flow attribution as ADR 0103 decides; context menu items have icons, separators, keys and Delete in the danger colour",
         "Details pane: kind tile, name and subtitle (\"Typed process · local module\"); a definition list for File, Label, Container and Tag; input and output cards with the link right-aligned on the name line and the description under it; a status note (\"✓ Valid for Nextflow 26.10\" or the problem count); the status bar shows the `nextflow.enable.types = true` hint when types are on",
         "@visual baselines for the builder with a process selected, light and dark, and for both templates' initial fit are compared side by side with the Builder and BuilderDark PNGs before merge"
       ],
       "passes": true,
-      "notes": "Audit: Builder. ADR 0103 decides the node anatomy and fit zoom (revisits ADR 0101 Metrics) and the attribution. The grouped type-ahead palette search from the component spec is not adopted: the palette stays a filter (UX-11, UX-14, UX-15; ADR 0103). From F-710: the canvas min zoom is 0.2 so a Split pane can fit a template graph; the 0.85 fit floor from ADR 0103 applies to the first fit and Fit view, not the refit after Split (F-710 step 4 keeps every node inside the pane). Run expectNoAxeViolations (F-701's e2e/a11y.ts) on the screens it changes. Built on feat/F-713; settled points and differences in ADR 0106. Baselines from CI run 47618284774 are committed (67ed238). Follow-ups after review: the details header has Edit, Code and More icon buttons with Copy and Delete in More (ADR 0106 point 15); canvas dots are 2 px, tabs start with a glyph, port descriptions render code spans (point 16). Compared side by side with the Builder artboards on 2026-12-06 (CI run 47618284774 and the follow-up); differences fixed or recorded in ADR 0106 point 17; passes true."
+      "notes": "Audit: Builder. ADR 0103 decides the node anatomy and fit zoom (revisits ADR 0101 Metrics) and the attribution. The grouped type-ahead palette search from the component spec is not adopted: the palette stays a filter (UX-11, UX-14, UX-15; ADR 0103). From F-710: the canvas min zoom is 0.2 so a Split pane can fit a template graph; the 0.85 fit floor from ADR 0103 applies to the first fit and Fit view, not the refit after Split (F-710 step 4 keeps every node inside the pane). Run expectNoAxeViolations (F-701's e2e/a11y.ts) on the screens it changes. Built on feat/F-713; settled points and differences in ADR 0106. Baselines from CI run 47618284774 are committed (67ed238). Follow-ups after review: the details header has Edit, Code and More icon buttons with Copy and Delete in More (ADR 0106 point 15); canvas dots are 2 px, tabs start with a glyph, port descriptions render code spans (point 16). Compared side by side with the Builder artboards on 2026-12-06 (CI run 47618284774 and the follow-up); differences fixed or recorded in ADR 0106 point 17; passes true. 2026-12-16: step 2 reworded, the header has no Import button (maintainer; ADR 0123)."
     },
     {
       "id": "F-714",
@@ -1877,14 +1879,14 @@
         "F-712"
       ],
       "steps": [
-        "The welcome matches the Welcome artboard in light and dark: a page of its own between a slim header (mark, \"No project open\", New project…, Import, theme) and the status bar; the large mark, \"Welcome to nf-builder\" and three cards (Start blank, From a template, Import, each with icon, title and one line); the line \"Your projects never leave this browser unless you export them. Clearing site data deletes them.\"",
+        "The welcome matches the Welcome artboard in light and dark: a page of its own between a slim header (mark, \"No project open\", New project…, theme; no Import button, ADR 0123) and the status bar; the large mark, \"Welcome to nf-builder\" and three cards (Start blank, From a template, Import, each with icon, title and one line); the line \"Your projects never leave this browser unless you export them. Clearing site data deletes them.\"",
         "A \"Projects in this browser\" card lists each project with name, last opened, file count and Open, with \"Back up all projects\" and \"Restore backup\"; the welcome is reachable with projects present (closing the last tab or from the project switcher)",
         "With no project the status bar shows \"Nextflow 26.10\" and the storage used",
         "States match the States artboard in light and dark: the empty workflow (\"This workflow is empty\", the hint and \"Search components\"), nothing selected (icon tile and hint), registry with no query (counts of modules and plugins), no results (search tile, title and hint), booting (spinner), and the GitHub import error as a danger alert with \"Change repository\" and \"Open on GitHub\"",
         "@visual baselines for the welcome and each state, light and dark, are compared side by side with the Welcome and States PNGs before merge"
       ],
       "passes": true,
-      "notes": "Audit: Welcome, Empty, loading and error states. Skeleton bars and new Retry and Reload actions stay out (ADR 0102). Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes. Done (PR #114): baselines from CI run 47634898137 compared with Schema-light/dark.png; differences recorded in ADR 0109. Correction: the \"Done (PR #114)\" note above belongs to F-715. F-714 done (PR #115): baselines from CI run 47645174227 compared with Welcome-light/dark.png and States-light/dark.png; differences recorded in ADR 0108."
+      "notes": "Audit: Welcome, Empty, loading and error states. Skeleton bars and new Retry and Reload actions stay out (ADR 0102). Run expectNoAxeViolations (F-701's e2e/a11y.ts, once merged) on the screens this feature changes. Done (PR #114): baselines from CI run 47634898137 compared with Schema-light/dark.png; differences recorded in ADR 0109. Correction: the \"Done (PR #114)\" note above belongs to F-715. F-714 done (PR #115): baselines from CI run 47645174227 compared with Welcome-light/dark.png and States-light/dark.png; differences recorded in ADR 0108. 2026-12-16: step 1 reworded, the slim header has no Import button (maintainer; ADR 0123)."
     },
     {
       "id": "F-715",
@@ -2092,6 +2094,108 @@
       ],
       "passes": true,
       "notes": "Split from F-403 on 2026-11-23 (ADR 0053): v0.1 projects hold text files only and imports skip binary files; deferred past v0.1 (ADR 0030). From F-605 (2026-11-28, ADR 0059, `scope-change`): step 4 is F-605's step 2, moved here because v0.1 projects hold text files only. Route a binary path in `openPath` to the notice, not to `readFile` and a file tab. From F-404 (2026-11-28, ADR 0062): export writes text through `TextEncoder`; write stored binary files' bytes unchanged once they are stored, and drop the dialog's skipped-files note for them. Pulled into v0.1 by the maintainer, 2026-11-28 (ADR 0071). From F-406 (2026-12-04, ADR 0087): the backup writer (`zipBackup`, shared entries with `zipProject`) and `readBackup`/`createProjects` carry text only; once binaries are stored, the backup must carry their bytes (test \"F-406 F-407: backup round-trips a png\"). From F-504 (ADR 0088): registry bundles with base64 (binary) files are refused; with binaries stored, lifting that refusal is a small follow-up (the bytes `create` patch). Verified 2026-12-04: steps 1-4 by `e2e/binary-files.spec.ts` (F-407); backups carry binaries (\"F-406 F-407\" tests); ADR 0089. UX-16 adds of binary files remain skipped (follow-up)."
+    },
+    {
+      "id": "F-408",
+      "milestone": "M9",
+      "description": "GitHub baseline and change list: imports store each file's blob SHA and mode; the worker computes added, modified and deleted files against it.",
+      "spec": [
+        "IO-16",
+        "IO-13",
+        "IO-04",
+        "ADR-0114"
+      ],
+      "depends_on": [
+        "F-402"
+      ],
+      "steps": [
+        "Import a repository (mocked GitHub): every imported file's stored baseline SHA equals the tree listing's blob SHA, and the change list is empty",
+        "Edit one file, add one and delete one: the change list shows exactly those three, and files the import skipped are not listed",
+        "Export a backup and restore it: the restored project has the same baseline and change list"
+      ],
+      "passes": true,
+      "notes": "Passes 2026-12-16 (e2e/github-baseline.spec.ts, mocked GitHub; restore keeps local deletions, ADR 0118 point 9)."
+    },
+    {
+      "id": "F-409",
+      "milestone": "M9",
+      "description": "Commit and push dialog: one commit on the linked branch when it fast-forwards, otherwise a new branch with a pull request link.",
+      "spec": [
+        "IO-17",
+        "IO-18",
+        "UX-63",
+        "QA-33",
+        "ADR-0114"
+      ],
+      "depends_on": [
+        "F-408"
+      ],
+      "steps": [
+        "With the branch unchanged, Commit and push sends one commit whose tree holds the edits and keeps skipped files and modes, fast-forwards the branch, and the change list is empty after",
+        "With the branch moved on GitHub, the dialog says it can't update the branch and offers a new branch with a prefilled `nf-builder/<date>-<n>` name the user can change; the push creates that branch and links to the compare page. With the branch unchanged the user can still choose a new branch; nothing falls back to another target on its own",
+        "A failed push (401, 403, network) leaves the project, baseline and source unchanged and shows the reason; the token appears in no request URL, console message or error text"
+      ],
+      "passes": true,
+      "notes": "Passes 2026-12-16 against the mocked GitHub and an in-memory fake remote (e2e/github-push.spec.ts, packages/sources/test/github/push.test.ts); the opt-in live test (F409_LIVE=1) waits for the maintainer (#121). 2026-12-16: step 2 reworded at the maintainer's request (no implicit new branch; the user names it), re-verified with the explicit target. Like GitHub's commit dialog (ADR 0118 point 12): a first push defaults to a new branch, later pushes to the branch last pushed to; commit message and extended description."
+    },
+    {
+      "id": "F-410",
+      "milestone": "M9",
+      "description": "GitHub status in the header and welcome page, and the leave warning for unpushed changes.",
+      "spec": [
+        "UX-63",
+        "IO-01",
+        "ADR-0114"
+      ],
+      "depends_on": [
+        "F-408"
+      ],
+      "steps": [
+        "The header control shows not linked, signed out, up to date and 'N changes' for the matching projects, and opens the push dialog",
+        "The welcome page lists each linked project's change count",
+        "With unpushed changes a reload asks first; after a push, or with no changes, it does not"
+      ],
+      "passes": true,
+      "notes": "Passes 2026-12-16 (e2e/github-status.spec.ts). For a linked project the account dialog is reached through Commit and push (ADR 0118 point 11). F-201 and F-714 baselines updated from CI run 49708793712. 2026-12-16: the control reads Connect GitHub, Not synced and Sync · … (ADR 0120 point 2). The Sync control is primary in every linked state the account states carry the GitHub mark, and an unlinked project shows the account control instead of Not synced (maintainer; ADR 0121), reading Not linked once GitHub is connected (ADR 0122). A linked project's header shows View on GitHub instead of Export .zip, which moves to the project switcher (maintainer; ADR 0123). Sync is primary only with changes to push, secondary otherwise (maintainer; ADR 0124)."
+    },
+    {
+      "id": "F-411",
+      "milestone": "M9",
+      "description": "Side-by-side diffs of changed files in a Changes tab opened from the push dialog.",
+      "spec": [
+        "UX-63",
+        "ADR-0114"
+      ],
+      "depends_on": [
+        "F-409"
+      ],
+      "steps": [
+        "Choosing a modified file in the push dialog closes it and opens the Changes tab on that file with a Monaco diff of the baseline text against the current text, the baseline fetched once per file",
+        "An added file shows an empty left side and a deleted file an empty right side",
+        "The Changes tab lists the changed files as Added, Modified and Deleted and its Commit and push… button opens the dialog; after a push it says No changes to push, and opening another project closes it"
+      ],
+      "passes": true,
+      "notes": "Passes 2026-12-16 (e2e/github-diff.spec.ts); baseline SHAs come from the workspace, blobs are fetched once per repository and SHA. 2026-12-16: diffs moved from the dialog to a Changes tab and step 1 reworded, step 3 added (maintainer; ADR 0120 point 2)."
+    },
+    {
+      "id": "F-412",
+      "milestone": "M9",
+      "description": "Seqera Studios image: Caddy serves the app and proxies GitHub with the container's token; the app detects it at runtime.",
+      "spec": [
+        "IO-19",
+        "IO-15",
+        "QA-33",
+        "ADR-0115"
+      ],
+      "depends_on": [
+        "F-402"
+      ],
+      "steps": [
+        "The `studio-image` workflow builds the image; in the container smoke test the app loads, `nf-builder-runtime.json` is served, and a proxied request reaches a stub upstream with the token while no response carries it",
+        "With a runtime file naming a proxy, the app's GitHub calls go to its own origin with no Authorization header and the account dialog says it uses the Studio's token; without the file the app behaves as on Pages"
+      ],
+      "passes": true,
+      "notes": "Passes 2026-12-16: step 1 by the Studio image CI job (build and container smoke test against stub upstreams), step 2 by e2e/studio-runtime.spec.ts. A run in a real Seqera Studio and a public GHCR package wait for the maintainer (#121)."
     }
   ]
 }

@@ -9,7 +9,11 @@ import { zipBackup } from "@nf-builder/sources/export";
 import { IMPORT_LIMITS } from "@nf-builder/sources/import";
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
-import { backupStatsOf } from "../src/workspace/backup";
+import {
+  backupMeta,
+  backupStatsOf,
+  planRestore,
+} from "../src/workspace/backup";
 import { openProjectDb, type ProjectDb } from "../src/workspace/project-db";
 import { createWorkspace } from "../src/workspace/workspace";
 
@@ -329,5 +333,136 @@ describe("F-406 workspace backup", () => {
       overFiles: false,
       overBytes: false,
     });
+  });
+
+  it("F-409 IO-17: backupMeta keeps source.pushed for a pushed GitHub project and adds none for one without it", () => {
+    const sha = "c".repeat(40);
+    const meta = {
+      id: "p",
+      name: "P",
+      languageVersion: version,
+      createdAt: 1,
+      updatedAt: 2,
+      openedAt: 3,
+    };
+    const github = { kind: "github" as const, repo: "o/n", ref: "b", sha };
+    expect(
+      backupMeta({ ...meta, source: { ...github, pushed: true } }, []).source,
+    ).toEqual({ ...github, pushed: true });
+    expect(backupMeta({ ...meta, source: github }, []).source).toEqual(github);
+  });
+
+  it("F-408 IO-04: backupMeta adds a sorted baseline only for GitHub sources; planRestore carries it filtered to the restored paths", () => {
+    const sha = "c".repeat(40);
+    const meta = {
+      id: "p",
+      name: "P",
+      languageVersion: version,
+      createdAt: 1,
+      updatedAt: 2,
+      openedAt: 3,
+    };
+    const baseline = [
+      { path: "z.nf", sha, mode: "100644" as const },
+      { path: "a.nf", sha, mode: "100644" as const },
+      { path: "skipped.txt", sha, mode: "100644" as const },
+    ];
+    const github = { kind: "github" as const, repo: "o/n", ref: null, sha };
+    expect(
+      backupMeta({ ...meta, source: github }, baseline).baseline?.map(
+        (e) => e.path,
+      ),
+    ).toEqual(["a.nf", "skipped.txt", "z.nf"]);
+    expect(backupMeta({ ...meta, source: github }, [])).not.toHaveProperty(
+      "baseline",
+    );
+    expect(
+      backupMeta({ ...meta, source: { kind: "zip", name: "x.zip" } }, baseline),
+    ).not.toHaveProperty("baseline");
+    expect(backupMeta(meta, baseline)).not.toHaveProperty("baseline");
+
+    const project = (source: typeof github | undefined) => ({
+      entry: {
+        folder: "P",
+        ...meta,
+        ...(source === undefined ? {} : { source, baseline }),
+      },
+      files: [
+        { path: "a.nf", text: "a" },
+        { path: "z.nf", text: "z" },
+      ],
+      skipped: [],
+    });
+    const { list } = planRestore(
+      {
+        manifest: {
+          format: "nf-builder-backup",
+          version: 1,
+          createdAt: "",
+          projects: [],
+        },
+        projects: [project(github), project(undefined)],
+        unlisted: [],
+        droppedSources: [],
+      },
+      { installed: [version], newId: () => "n" },
+    );
+    // "skipped.txt" is in the baseline but not in the restored files: deleted locally, so its entry stays
+    expect(list[0]?.baseline.map((e) => e.path)).toEqual([
+      "z.nf",
+      "a.nf",
+      "skipped.txt",
+    ]);
+    expect(list[1]?.baseline).toEqual([]);
+  });
+
+  it("F-408 IO-04 ADR-0114: planRestore keeps the entry of a file deleted locally, drops the entries of files the restore skipped, and keeps only restored files' entries when the skip list was cut short", () => {
+    const sha = "c".repeat(40);
+    const github = { kind: "github" as const, repo: "o/n", ref: null, sha };
+    const baseline = ["a.nf", "deleted.nf", "big.bin"].map((path) => ({
+      path,
+      sha,
+      mode: "100644" as const,
+    }));
+    const run = (skipped: { count: number; paths: string[] }[]) =>
+      planRestore(
+        {
+          manifest: {
+            format: "nf-builder-backup",
+            version: 1,
+            createdAt: "",
+            projects: [],
+          },
+          projects: [
+            {
+              entry: {
+                id: "p",
+                folder: "P",
+                name: "P",
+                languageVersion: version,
+                createdAt: 1,
+                updatedAt: 2,
+                openedAt: 3,
+                source: github,
+                baseline,
+              },
+              files: [{ path: "a.nf", text: "a" }],
+              skipped: skipped.map((g) => ({
+                reason: "too-large" as const,
+                bytes: 0,
+                ...g,
+              })),
+            },
+          ],
+          unlisted: [],
+          droppedSources: [],
+        },
+        { installed: [version], newId: () => "n" },
+      ).list[0]?.baseline.map((e) => e.path);
+    expect(run([{ count: 1, paths: ["big.bin"] }])).toEqual([
+      "a.nf",
+      "deleted.nf",
+    ]);
+    expect(run([{ count: 5, paths: ["big.bin"] }])).toEqual(["a.nf"]);
   });
 });

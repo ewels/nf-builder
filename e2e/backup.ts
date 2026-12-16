@@ -12,7 +12,7 @@ import {
   readStoredDatabase,
   switcher,
 } from "./projects.ts";
-import { canvasNodeIds } from "./templates.ts";
+import { canvasNodeIds, openNewProjectDialog } from "./templates.ts";
 
 /** Opens Export all projects… in the switcher panel and downloads the backup. */
 export async function exportAll(
@@ -61,17 +61,15 @@ export async function clearStorage(page: Page): Promise<void> {
   expect(db.stores.files?.records).toEqual([]);
 }
 
-/** Header Import, the backup chosen, "Restore <expected> projects", and the report closed. */
+/** New project… on its Import route (UX-01, ADR 0123), the backup chosen, "Restore <expected> projects", and the report closed. */
 export async function restoreBackup(
   root: Page | FrameLocator,
   path: string,
   expected: number,
 ): Promise<void> {
-  await root
-    .getByRole("banner")
-    .getByRole("button", { name: "Import" })
-    .click();
-  const dialog = root.getByRole("dialog");
+  const dialog = await openNewProjectDialog(root);
+  await dialog.getByRole("radio", { name: "Import" }).check();
+  await dialog.getByRole("radio", { name: "Zip file" }).check();
   await dialog.getByLabel("Zip file to import").setInputFiles(path);
   await dialog
     .getByRole("button", {

@@ -157,17 +157,15 @@ for (const scheme of SCHEMES)
     expect(at("saved")).toBeLessThan(at("Undo"));
     expect(at("Undo")).toBeLessThan(at("Redo"));
     expect(at("Redo")).toBeLessThan(at("New project"));
-    expect(at("New project")).toBeLessThan(at("Import"));
-    expect(at("Import")).toBeLessThan(at("Export"));
+    expect(at("New project")).toBeLessThan(at("Export"));
+    expect(at("Import")).toBe(-1);
     expect(at("Export")).toBeLessThan(names.lastIndexOf("|"));
     expect(names.indexOf("|")).not.toBe(names.lastIndexOf("|"));
     expect(at("Theme")).toBe(names.length - 1);
     await expect(
       header.getByRole("button", { name: "New project…" }),
     ).toHaveClass(/\bbtn-ghost\b/);
-    await expect(header.getByRole("button", { name: "Import" })).toHaveClass(
-      /\bbtn-ghost\b/,
-    );
+    await expect(header.getByRole("button", { name: "Import" })).toHaveCount(0);
     const exportButton = header.getByRole("button", { name: "Export .zip" });
     await expect(exportButton).toHaveClass(/\bbtn-primary\b/);
     await expect(exportButton.locator("svg")).toBeVisible();
@@ -444,8 +442,10 @@ for (const scheme of SCHEMES)
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     await openThemed(page, scheme);
     const dot = page.locator("circle.react-flow__background-pattern").first();
-    // a 2 px dot at 100%, scaled by the zoom (0.85 at the floor); the default was 1 px
-    expect(Number(await dot.getAttribute("r"))).toBeGreaterThanOrEqual(0.8);
+    // the dot radius is zoom x size / 2 with size 2, so it equals the zoom (the dot is 2 px across at 100%, scaled down to the 0.5 fit floor)
+    const radius = Number(await dot.getAttribute("r"));
+    expect(radius).toBeGreaterThanOrEqual(0.5 - 0.001);
+    expect(Math.abs(radius - (await viewportZoom(page)))).toBeLessThan(0.01);
     await expect(dot).toHaveCSS(
       "fill",
       await tokenColour(page, "--canvas-dot"),

@@ -1,4 +1,5 @@
 import { type Zippable, zipSync } from "fflate";
+import { newFileMode } from "../baseline/baseline.ts";
 
 /** A text file, or a binary one written unchanged (F-407, ADR 0089). */
 export type ExportEntry =
@@ -24,9 +25,7 @@ const PLAIN = 0o100644;
  * https://docs.seqera.io/nextflow/modules/developing-modules (module binaries).
  */
 export function exportMode(path: string): number {
-  return path.startsWith("bin/") || /(^|\/)resources\/usr\/bin\//.test(path)
-    ? EXECUTABLE
-    : PLAIN;
+  return newFileMode(path) === "100755" ? EXECUTABLE : PLAIN;
 }
 
 /** Adds each file under `folder`, text as UTF-8 and binary files unchanged, with its Unix mode; shared by single exports and backups (ADR 0062). */

@@ -192,7 +192,9 @@ export function createFilesStore(deps: {
     /** The file of the active tab, or null. */
     const activePath = (): string | null => {
       const { tabs, activeTab } = canvas.getState();
-      return tabs.find((t) => t.id === activeTab)?.path ?? null;
+      const tab = tabs.find((t) => t.id === activeTab);
+      // the Changes tab has no file (F-411)
+      return tab === undefined || tab.kind === "changes" ? null : tab.path;
     };
 
     canvas.subscribe((state, before) => {

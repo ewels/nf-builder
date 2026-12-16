@@ -184,7 +184,7 @@ test("F-303 step 4 UX-42: there is no control for changing kind", async ({
   const others = dialog.locator('[role="combobox"]:not(.directive-picker *)');
   expect(
     await others.evaluateAll((els) =>
-      els.every((el) => el.hasAttribute("list")),
+      els.every((el) => el.closest(".suggest-field") !== null),
     ),
   ).toBe(true);
 });

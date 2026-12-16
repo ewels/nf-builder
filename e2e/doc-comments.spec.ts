@@ -30,7 +30,7 @@ const ofFixture = (all: Record<string, string>, dir: string) =>
     Object.entries(all).filter(([path]) => path in files(dir)),
   );
 
-test("F-311 step 1 LA-50 UX-46: describe GREET, its input and its output in Configure, Apply: the module equals f311-doc-described", async ({
+test("F-311 step 1 LA-50 UX-46: describe GREET and its input in Configure and its output in Docs, Apply: the module equals f311-doc-described", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -43,6 +43,11 @@ test("F-311 step 1 LA-50 UX-46: describe GREET, its input and its output in Conf
   await dialog
     .locator('[data-field="inputs.0.description"]')
     .fill("Who to greet");
+  // outputs are one line in Configure (ADR 0119): their description is edited in the Docs tab
+  await expect(
+    dialog.locator('[data-field="outputs.0.description"]'),
+  ).toHaveCount(0);
+  await dialog.getByRole("tab", { name: "Docs" }).click();
   await dialog
     .locator('[data-field="outputs.0.description"]')
     .fill("The greeting file");

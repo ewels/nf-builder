@@ -140,7 +140,7 @@ test("F-201 step 1 UX-02 UX-70: Enter on a separator collapses its column and mo
   ).toHaveAttribute("aria-expanded", "true");
 });
 
-test("F-201 UX-01: the header shows the project switcher, save state, New project…, Import, Export and a Nextflow version selector listing the installed packs", async ({
+test("F-201 UX-01: the header shows the project switcher, save state, New project… and Export, no Import, and a Nextflow version selector listing the installed packs", async ({
   page,
 }) => {
   await page.goto("./");
@@ -156,15 +156,13 @@ test("F-201 UX-01: the header shows the project switcher, save state, New projec
     header.getByRole("button", { name: "New project…" }),
   ).toBeEnabled();
   await expect(header.getByRole("button", { name: "Export" })).toBeEnabled();
-  // F-319: Import opens the New project dialog on its Import route
-  const importButton = header.getByRole("button", { name: "Import" });
-  await expect(importButton).toBeEnabled();
-  await importButton.click();
-  await expect(
-    page
-      .getByRole("dialog", { name: "New project" })
-      .getByRole("radio", { name: "Import" }),
-  ).toBeChecked();
+  // UX-01, ADR 0123: no Import button in the header; importing is the New project dialog's Import route
+  await expect(header.getByRole("button", { name: "Import" })).toHaveCount(0);
+  await header.getByRole("button", { name: "New project…" }).click();
+  await page
+    .getByRole("dialog", { name: "New project" })
+    .getByRole("radio", { name: "Import" })
+    .check();
   await expect(header.getByText("Saved in this browser")).toBeVisible();
   // the open New project dialog sits inside the header and has a version select of its own, named by its label
   const select = header.locator(

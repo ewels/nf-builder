@@ -1,7 +1,8 @@
 import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { fileTabFor } from "../src/canvas/canvas-store";
+import { changesTabFor, fileTabFor } from "../src/canvas/canvas-store";
+import { GLYPH_PATHS } from "../src/shell/icons";
 import { TabStripView } from "../src/shell/tab-strip";
 
 const noop = () => undefined;
@@ -181,5 +182,22 @@ describe("F-307 workflow tab strip", () => {
     expect(tabs[1]).toMatch(
       /<svg[^>]*>.*?M4 2h5l3 3v9H4z.*?<\/svg><span class="workflow-tab-label">nextflow\.config/,
     );
+  });
+});
+
+describe("F-411 tab strip", () => {
+  it("F-411 UX-20: the Changes tab has the sync glyph, a close mark and aria-keyshortcuts Delete", () => {
+    const html = renderToStaticMarkup(
+      TabStripView({
+        tabs: [changesTabFor()],
+        activeTab: changesTabFor().id,
+        onSelect: noop,
+        onClose: noop,
+      }),
+    );
+    expect(html).toContain(">Changes</span>");
+    expect(html).toContain('aria-keyshortcuts="Delete"');
+    expect(html).toContain("workflow-tab-close");
+    expect(html).toContain(GLYPH_PATHS.sync);
   });
 });

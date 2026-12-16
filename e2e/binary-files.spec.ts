@@ -84,7 +84,7 @@ test("F-407 step 3: v1 database migrates to v2; a v1 open is refused", async ({
   await reopenAfterReload(page, "Old one");
   await expect(switcher(page)).toContainText("Old");
   const db = await readStoredDatabase(page);
-  expect(db.version).toBe(2);
+  expect(db.version).toBe(3);
   expect(
     ((db.stores.projects?.records ?? []) as { id: string }[])
       .map((p) => p.id)

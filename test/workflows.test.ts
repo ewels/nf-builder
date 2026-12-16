@@ -228,6 +228,7 @@ describe("CI workflows", () => {
       jobOf("site"),
       jobOf("bench"),
       pages,
+      read(join(WORKFLOWS, "studio-image.yml")),
     ]) {
       expect(job).toContain("path: .cache/metro-runtime");
       expect(job).toContain("hashFiles('scripts/metro-runtime.json')");
@@ -785,5 +786,110 @@ describe("Pages workflow", () => {
       expect(content, file).not.toContain("NETLIFY_BUILD_HOOK");
       expect(content, file).not.toContain("REGISTRY_SNAPSHOT_TOKEN");
     }
+  });
+});
+
+describe("Studio image workflow (F-412)", () => {
+  const file = join(WORKFLOWS, "studio-image.yml");
+  const text = read(file);
+  type Step = {
+    name?: string;
+    run?: string;
+    uses?: string;
+    with?: Record<string, unknown>;
+  };
+  type Job = {
+    if?: string;
+    needs?: string;
+    "timeout-minutes"?: number;
+    permissions?: Record<string, string>;
+    steps: Step[];
+  };
+  const workflow = parse(text) as {
+    on: Record<string, { paths?: string[]; branches?: string[] } | null>;
+    permissions: Record<string, string>;
+    jobs: Record<string, Job>;
+  };
+
+  it("F-412 ADR-0115: studio-image.yml runs on pull requests and main pushes with the studio, apps, packages, scripts and lockfile paths, and on dispatch", () => {
+    expect(Object.keys(workflow.on).sort()).toEqual([
+      "pull_request",
+      "push",
+      "workflow_dispatch",
+    ]);
+    expect(workflow.on.push?.branches).toEqual(["main"]);
+    for (const trigger of ["pull_request", "push"]) {
+      const paths = workflow.on[trigger]?.paths ?? [];
+      for (const path of [
+        "studio/**",
+        ".seqera/**",
+        "apps/**",
+        "packages/**",
+        "scripts/**",
+        "package.json",
+        "pnpm-lock.yaml",
+        ".github/workflows/studio-image.yml",
+      ])
+        expect(paths, `${trigger} ${path}`).toContain(path);
+    }
+  });
+
+  it("F-412 ADR-0115: top-level permissions are contents: read; only publish has packages: write and runs only on push to main; no job has contents: write", () => {
+    expect(workflow.permissions).toEqual({ contents: "read" });
+    expect(Object.keys(workflow.jobs).sort()).toEqual(["image", "publish"]);
+    expect(text).not.toMatch(/contents: write/);
+    expect(workflow.jobs.image?.permissions?.["packages"]).toBeUndefined();
+    expect(workflow.jobs.publish?.permissions).toEqual({
+      contents: "read",
+      packages: "write",
+    });
+    expect(workflow.jobs.publish?.needs).toBe("image");
+    expect(workflow.jobs.publish?.if).toBe(
+      "github.event_name == 'push' && github.ref == 'refs/heads/main'",
+    );
+  });
+
+  it("F-412 ADR-0040 ADR-0097: the image job restores .cache/metro-runtime, builds with BASE_PATH: / and runs pnpm check:site before docker build -f studio/Dockerfile, then pnpm studio:smoke", () => {
+    const job =
+      text.split(/^ {2}image:\s*$/m)[1]?.split(/^ {2}publish:\s*$/m)[0] ?? "";
+    const at = stepIndex(job);
+    const order = [
+      at("uses: ./.github/actions/setup"),
+      at("path: .cache/metro-runtime"),
+      at("ref: registry-snapshot"),
+      at("run: pnpm build"),
+      at("run: pnpm check:site"),
+      at("docker build -f studio/Dockerfile"),
+      at("run: pnpm studio:smoke --image nf-builder-studio:ci"),
+    ];
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(job).toContain("hashFiles('scripts/metro-runtime.json')");
+    expect(job.match(/BASE_PATH: \/$/gm)).toHaveLength(2);
+    expect(job).toContain("SITE_CONTEXT: studio");
+    expect(job).toContain("runs-on: ubuntu-24.04");
+  });
+
+  it("F-412 ADR-0115: publish pushes ghcr.io/ewels/nf-builder-studio tagged with $GITHUB_SHA and latest, logging in with --password-stdin", () => {
+    expect(text).toContain("IMAGE: ghcr.io/ewels/nf-builder-studio");
+    const run = (workflow.jobs.publish?.steps ?? [])
+      .map((step) => step.run ?? "")
+      .join("\n");
+    expect(run).toContain("--password-stdin");
+    expect(run).toContain('docker push "$IMAGE:$GITHUB_SHA"');
+    expect(run).toContain('docker push "$IMAGE:latest"');
+    expect(run).toContain("docker logout ghcr.io");
+    expect(run).toContain("docker load");
+  });
+
+  it("F-412: no expression appears in a run: line of studio-image.yml, and every job sets timeout-minutes and persist-credentials: false", () => {
+    for (const [name, job] of Object.entries(workflow.jobs)) {
+      expect(job["timeout-minutes"], name).toBeGreaterThan(0);
+      for (const step of job.steps) {
+        if (step.run !== undefined) expect(step.run, name).not.toContain("${{");
+        if (step.uses?.startsWith("actions/checkout@"))
+          expect(step.with?.["persist-credentials"], name).toBe(false);
+      }
+    }
+    expect(text).not.toMatch(/uses: docker\//);
   });
 });

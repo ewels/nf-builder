@@ -10,7 +10,13 @@ export type GithubErrorKind =
   | "download"
   | "incomplete"
   | "unexpected"
-  | "aborted";
+  | "aborted"
+  | "unauthorized"
+  | "no-write-access"
+  | "workflow-permission"
+  | "not-fast-forward"
+  | "ref-exists"
+  | "rejected";
 
 export interface GithubErrorDetail {
   readonly host?: "api" | "raw";
@@ -18,6 +24,8 @@ export interface GithubErrorDetail {
   readonly resetAt?: number | null;
   readonly retryAfterSeconds?: number | null;
   readonly path?: string | null;
+  readonly authenticated?: boolean;
+  readonly remoteMessage?: string | null;
 }
 
 export class GithubError extends Error {
@@ -28,6 +36,10 @@ export class GithubError extends Error {
   readonly resetAt: number | null;
   readonly retryAfterSeconds: number | null;
   readonly path: string | null;
+  /** The request carried a token or was authenticated by a proxy. */
+  readonly authenticated: boolean;
+  /** GitHub's own words for a refused write (kind "rejected" only), with the token removed by the client. Never part of `message`. */
+  readonly remoteMessage: string | null;
 
   constructor(
     kind: GithubErrorKind,
@@ -42,6 +54,8 @@ export class GithubError extends Error {
     this.resetAt = detail.resetAt ?? null;
     this.retryAfterSeconds = detail.retryAfterSeconds ?? null;
     this.path = detail.path ?? null;
+    this.authenticated = detail.authenticated ?? false;
+    this.remoteMessage = detail.remoteMessage ?? null;
   }
 }
 
@@ -57,9 +71,10 @@ export function errorFromResponse(
   res: Response,
   host: "api" | "raw",
   path: string | null = null,
+  authenticated = false,
 ): GithubError {
   const status = res.status;
-  const detail = { host, status, path };
+  const detail = { host, status, path, authenticated };
   if (host === "raw") {
     if (status === 429)
       return new GithubError(
@@ -69,6 +84,12 @@ export function errorFromResponse(
       );
     return new GithubError("download", `HTTP ${status}`, detail);
   }
+  if (status === 401)
+    return new GithubError(
+      "unauthorized",
+      "GitHub didn't accept the token.",
+      detail,
+    );
   if (status === 403 || status === 429) {
     const reset = number(res, "x-ratelimit-reset");
     if (number(res, "x-ratelimit-remaining") === 0)
@@ -87,5 +108,86 @@ export function errorFromResponse(
     return new GithubError("empty", "Empty repository.", detail);
   if (status === 422)
     return new GithubError("no-such-ref", "No such ref.", detail);
+  return new GithubError("unexpected", `HTTP ${status}`, detail);
+}
+
+export type WriteCall =
+  | "blob"
+  | "tree"
+  | "commit"
+  | "update-ref"
+  | "create-ref";
+
+const messageOf = (body: unknown): string => {
+  const m = (body as { message?: unknown } | null)?.message;
+  return typeof m === "string" ? m.slice(0, 300) : "";
+};
+
+/** ADR 0114 point 8, ADR 0118 point 5: what a non-2xx answer to a write means. GitHub's message only classifies; `message` comes from a fixed table (QA-33). */
+export function errorFromWrite(
+  res: Response,
+  body: unknown,
+  call: WriteCall,
+  authenticated: boolean,
+): GithubError {
+  const status = res.status;
+  const detail = { host: "api" as const, status, path: null, authenticated };
+  const text = messageOf(body);
+  const lower = text.toLowerCase();
+  if (status === 401)
+    return new GithubError(
+      "unauthorized",
+      "GitHub didn't accept the token.",
+      detail,
+    );
+  if (status === 403 || status === 429) {
+    const retryAfterSeconds = number(res, "retry-after");
+    if (number(res, "x-ratelimit-remaining") === 0) {
+      const reset = number(res, "x-ratelimit-reset");
+      return new GithubError("rate-limited", "Rate limit used up.", {
+        ...detail,
+        resetAt: reset === null ? null : reset * 1000,
+        retryAfterSeconds,
+      });
+    }
+    if (retryAfterSeconds !== null || status === 429)
+      return new GithubError("refused", "GitHub refused the request.", {
+        ...detail,
+        retryAfterSeconds,
+      });
+  }
+  if ([403, 404, 422].includes(status) && lower.includes("workflow"))
+    return new GithubError(
+      "workflow-permission",
+      "The token needs the Workflows permission.",
+      detail,
+    );
+  if (status === 403 || status === 404)
+    return new GithubError(
+      "no-write-access",
+      "The token can't write to this repository.",
+      detail,
+    );
+  if (status === 422) {
+    // ADR 0118 point 5: any 422 on the fast-forward (not a fast-forward, a protected branch, a failed rule) is `not-fast-forward`; the
+    // caller looks at the branch again to tell a moved head from a refusal, and either way offers a new branch
+    if (call === "update-ref")
+      return new GithubError(
+        "not-fast-forward",
+        "The branch moved on GitHub.",
+        detail,
+      );
+    if (call === "create-ref" && lower.includes("already exists"))
+      return new GithubError(
+        "ref-exists",
+        "The branch already exists.",
+        detail,
+      );
+  }
+  if (status >= 400 && status < 500)
+    return new GithubError("rejected", "GitHub rejected the push.", {
+      ...detail,
+      remoteMessage: text === "" ? null : text,
+    });
   return new GithubError("unexpected", `HTTP ${status}`, detail);
 }

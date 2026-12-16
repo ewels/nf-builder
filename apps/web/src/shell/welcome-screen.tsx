@@ -36,6 +36,8 @@ interface WelcomeScreenProps {
   readonly projects: readonly ProjectMeta[];
   /** The number of files in each stored project; null until loaded (the rows then read without a count). */
   readonly fileCounts: Readonly<Record<string, number>> | null;
+  /** Counted changes of each GitHub-linked project; null (or a missing entry) shows no count (F-410, UX-63). */
+  readonly changeCounts?: Readonly<Record<string, number | null>> | null;
   readonly now: Date;
   /** Opens the New project dialog on this route: the same dialog and route chooser as the header's (UX-01). */
   readonly onNew: (route: NewProjectRoute) => void;
@@ -111,6 +113,7 @@ function StartCard({
 export function WelcomeScreen({
   projects,
   fileCounts,
+  changeCounts = null,
   now,
   onNew,
   onOpen,
@@ -172,6 +175,7 @@ export function WelcomeScreen({
                       fileCounts?.[project.id] ??
                         (fileCounts === null ? undefined : 0),
                       now,
+                      changeCounts?.[project.id],
                     )}
                   </div>
                 </div>

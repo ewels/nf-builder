@@ -12,7 +12,6 @@ const props = {
   saveFailed: null,
   history: null,
   onNewProject: () => undefined,
-  onImport: () => undefined,
   onExport: () => undefined,
   onExportNow: () => undefined,
   canExport: true,
@@ -49,7 +48,33 @@ describe("F-708 header brand and read-only badge", () => {
     expect(badge?.closest("button, a, [tabindex]")).toBeNull();
   });
 
-  it("F-713 step 2 UX-01: ghost, ghost, primary Export .zip with svg; Undo and Redo icon buttons beside the save state; two dividers", () => {
+  it("F-410 UX-63 ADR-0123: for a project linked to GitHub, View on GitHub is a ghost link that opens the repository in a new tab and there is no Export .zip", () => {
+    const url = "https://github.com/acme/rnaseq/tree/main";
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <AppHeader {...props} githubUrl={url} />,
+    );
+    const link = host.querySelector<HTMLAnchorElement>(".header-actions > a");
+    expect(link?.textContent).toBe("View on GitHub (opens in a new tab)");
+    expect(link?.getAttribute("href")).toBe(url);
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(link?.className).toBe("btn btn-ghost");
+    expect(link?.querySelector("svg")).not.toBeNull();
+    expect(host.textContent).not.toContain("Export .zip");
+    expect(host.querySelector(".btn-primary")).toBeNull();
+  });
+
+  it("UX-01 ADR-0123: neither the project header nor the slim header has an Import button", () => {
+    expect(header(false).textContent).not.toContain("Import");
+    const slim = document.createElement("div");
+    slim.innerHTML = renderToStaticMarkup(
+      <WelcomeHeader onNewProject={props.onNewProject} />,
+    );
+    expect(slim.textContent).not.toContain("Import");
+  });
+
+  it("F-713 step 2 UX-01: ghost New project…, primary Export .zip with svg; Undo and Redo icon buttons beside the save state; two dividers", () => {
     const history = (
       <div className="history-controls">
         <button type="button" aria-label="Undo" />
@@ -64,15 +89,13 @@ describe("F-708 header brand and read-only badge", () => {
     const buttons = [...host.querySelectorAll(".header-actions > button")];
     expect(buttons.map((b) => b.textContent)).toEqual([
       "New project…",
-      "Import",
       "Export .zip",
     ]);
     expect(buttons.map((b) => b.className)).toEqual([
       "btn btn-ghost",
-      "btn btn-ghost",
       "btn btn-primary",
     ]);
-    expect(buttons[2]?.querySelector("svg")).not.toBeNull();
+    expect(buttons[1]?.querySelector("svg")).not.toBeNull();
     expect(host.querySelectorAll(".header-divider")).toHaveLength(2);
     const save = host.querySelector(".save-state");
     expect(save?.textContent).toBe("Saved in this browser");
@@ -158,13 +181,10 @@ describe("F-708 header brand and read-only badge", () => {
 });
 
 describe("F-714 slim header", () => {
-  it('F-714 step 1 UX-01: the slim header has the mark, "No project open", New project…, Import and Theme, and no switcher, save state, Undo, Export or version', () => {
+  it('F-714 step 1 UX-01: the slim header has the mark, "No project open", New project… and Theme, and no switcher, save state, Undo, Export or version', () => {
     const host = document.createElement("div");
     host.innerHTML = renderToStaticMarkup(
-      <WelcomeHeader
-        onNewProject={props.onNewProject}
-        onImport={props.onImport}
-      />,
+      <WelcomeHeader onNewProject={props.onNewProject} />,
     );
     expect(host.querySelector(".brand svg")?.getAttribute("aria-label")).toBe(
       "Nextflow",
@@ -176,7 +196,7 @@ describe("F-714 slim header", () => {
     const buttons = [...host.querySelectorAll("button")].map(
       (b) => b.textContent,
     );
-    expect(buttons).toEqual(["New project…", "Import", ""]);
+    expect(buttons).toEqual(["New project…", ""]);
     expect(
       [...host.querySelectorAll(".header-actions button")].every((b) =>
         b.classList.contains("btn-ghost"),
@@ -191,5 +211,49 @@ describe("F-714 slim header", () => {
     ])
       expect(host.querySelector(absent), absent).toBeNull();
     expect(host.textContent).not.toContain("Export");
+  });
+});
+
+describe("F-402 header GitHub control", () => {
+  const github = (
+    <button type="button" className="gh-slot">
+      GitHub
+    </button>
+  );
+  const order = (host: HTMLElement) =>
+    [...(host.querySelector("header")?.children ?? [])].map(
+      (el) => el.className.split(" ")[0],
+    );
+  it("F-402 UX-63: the github slot sits after the last divider and before the version picker in the full header, before Theme in the slim header, and not at all in the read-only header", () => {
+    const full = document.createElement("div");
+    full.innerHTML = renderToStaticMarkup(
+      <AppHeader {...props} github={github} />,
+    );
+    const o = order(full);
+    expect(o.lastIndexOf("header-divider")).toBeLessThan(o.indexOf("gh-slot"));
+    expect(o.indexOf("gh-slot")).toBeLessThan(o.indexOf("version-picker"));
+
+    const slim = document.createElement("div");
+    slim.innerHTML = renderToStaticMarkup(
+      <WelcomeHeader onNewProject={() => undefined} github={github} />,
+    );
+    const slimChildren = [...(slim.querySelector("header")?.children ?? [])];
+    const at = slimChildren.findIndex((el) => el.className === "gh-slot");
+    expect(at).toBeGreaterThan(0);
+    expect(
+      slimChildren[at + 1]?.querySelector(".theme-control"),
+    ).not.toBeNull();
+    expect(slimChildren).toHaveLength(at + 2);
+
+    const readOnly = document.createElement("div");
+    readOnly.innerHTML = renderToStaticMarkup(
+      <AppHeader {...props} readOnly github={github} />,
+    );
+    expect(readOnly.querySelector(".gh-slot")).toBeNull();
+    const slimReadOnly = document.createElement("div");
+    slimReadOnly.innerHTML = renderToStaticMarkup(
+      <WelcomeHeader onNewProject={() => undefined} readOnly github={github} />,
+    );
+    expect(slimReadOnly.querySelector(".gh-slot")).toBeNull();
   });
 });

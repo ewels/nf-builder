@@ -20,6 +20,10 @@ interface ProjectSwitcherProps {
   readonly onClose: () => void;
   readonly onRename: () => void;
   readonly onDelete: () => void;
+  /** Opens the Export dialog, the one the header's Export .zip opens (F-404, UX-62, ADR 0123). */
+  readonly onExport: () => void;
+  /** An export is possible: a project is open and not still opening (F-404). */
+  readonly canExport: boolean;
   readonly onExportAll: () => void;
   /** Opens the Add docs publishing dialog for the open project (F-606, FI-43). */
   readonly onAddDocs: () => void;
@@ -172,6 +176,14 @@ export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
                 Add metro map…
               </button>
             )}
+            <button
+              type="button"
+              className="project-item"
+              disabled={!p.canExport}
+              onClick={act(p.onExport)}
+            >
+              Export project…
+            </button>
             <button
               type="button"
               className="project-item"

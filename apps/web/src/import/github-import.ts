@@ -6,7 +6,6 @@ import {
   planImport,
 } from "@nf-builder/sources";
 import {
-  createGithubClient,
   type DownloadedFile,
   type GithubClient,
   GithubError,
@@ -16,6 +15,7 @@ import {
   repoSlug,
   treeCandidates,
 } from "@nf-builder/sources/github";
+import { githubAccount } from "../github/account-store";
 import {
   DEFAULT_PROJECT_NAME,
   normaliseProjectName,
@@ -62,11 +62,9 @@ export function download(
   return client.download(r.input.repo, r.listing.sha, plan.files, o);
 }
 
-/** The client the page uses; `fetch` is looked up on each call so a test can replace it. */
+/** The client for the current GitHub account: anonymous, a token, or a Studio proxy (ADR 0117). */
 export function githubClient(): GithubClient {
-  return createGithubClient({
-    fetch: (url, init) => globalThis.fetch(url, init),
-  });
+  return githubAccount().getState().client();
 }
 
 /** The default project name for a repository field: the repository's name, or null while the text isn't a repository. */

@@ -16,7 +16,7 @@ Browser-only visual builder for Nextflow pipelines (TypeScript, React). What it 
    - set `passes: true` only if every step in the feature passed;
    - append to `progress.md`;
    - open a PR using the template;
-   - when CI is green and the reviewer has nothing blocking, squash-merge it, delete the branch, update local `main`, and start again at step 1. "CI green" means every job of the `CI` and `Scope guard` workflows passed on the PR head (ADRs 0015, 0040). The `Registry snapshot` workflow depends on a third party and is not a merge gate (ADR 0035).
+   - when CI is green and the reviewer has nothing blocking, squash-merge it, delete the branch, update local `main`, and start again at step 1. "CI green" means every job of the `CI` and `Scope guard` workflows passed on the PR head (ADRs 0015, 0040). The `Registry snapshot` workflow depends on a third party and is not a merge gate (ADR 0035). On a PR where the `Studio image` workflow runs (it is path-filtered), its jobs must pass too (ADR 0116).
 
 ## Commands
 
@@ -33,6 +33,7 @@ This table lists every root `package.json` script that `pnpm check` doesn't alre
 | `pnpm format` | Before `pnpm check`: apply Biome's formatting and safe fixes |
 | `pnpm check` | Before every commit: typecheck, Biome, unit tests, dependency-cruiser, ADR lint, `features.json` validation |
 | `pnpm check:budget` and `pnpm check:hosts` | After `pnpm build`, with the same `BASE_PATH`: QA-01 bundle budget and IO-41 host allow-list (ADR 0015) |
+| `pnpm studio:smoke --image <tag>` | After `BASE_PATH=/ pnpm build` and `docker build -f studio/Dockerfile -t <tag> .`: the Studio container smoke test against stub GitHub upstreams, with `--port <n>` for the host port (needs Docker; CI workflow `Studio image`, ADRs 0115 and 0116) |
 | `pnpm check:site [<dir>]` | After `pnpm build` with `BASE_PATH=/nf-builder/` (as the CI `site` job does): every page starts `<head>` with the QA-30 policy meta, asset URLs sit under the base, `version.json` is valid; `--url <site> --commit <sha>` polls a deployed site (ADR 0040) |
 | `pnpm test:e2e -- --grep F-123` | The feature's end-to-end test |
 | `pnpm bench` | After `pnpm corpus:fetch`: sarek open time (QA-03) and edit p95 (QA-04) in the engine worker on Chromium; report in `.cache/reports/bench.{json,md}`; CI job `bench`, reported not gated |

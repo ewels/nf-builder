@@ -1,8 +1,9 @@
 import { outermostRegistryFolder, readOnlyReason } from "@nf-builder/engine";
-import type { JSX, ReactNode } from "react";
+import { type JSX, lazy, type ReactNode, Suspense } from "react";
 import { CanvasHost } from "../canvas/canvas-host";
 import { useWorkspace, type WorkflowTab } from "../canvas/canvas-store";
 import { CodePane } from "../code/code-pane";
+import { LoadBoundary } from "../code/load-boundary";
 import { ConfigPane } from "../config/config-pane";
 import { fileEditorOf } from "../files/file-kinds";
 import { filesStore } from "../files/files-store";
@@ -42,6 +43,11 @@ export function PanelLayout({
   );
 }
 
+const ChangesPane = lazy(() => import("../github/changes-pane"));
+
+export const READ_ONLY_CHANGES_NOTE =
+  "The changes show on screens 1024 px or wider.";
+
 export const READ_ONLY_FILE_NOTE =
   "This file opens in the code view on screens 1024 px or wider.";
 
@@ -77,23 +83,24 @@ export function TabPanel(): JSX.Element {
   const reason = readOnlyReason(tab.path, registry);
   const folder =
     reason === "registry" ? outermostRegistryFolder(tab.path, registry) : null;
-  const code = (
-    <CodePane
-      key={`code:${session}:${tab.path}`}
-      path={tab.path}
-      readOnly={reason}
-      registry={folder}
-      onLocalCopy={
-        folder === null || readOnly
-          ? undefined
-          : () =>
-              void filesStore.getState().makeLocalCopy(folder.path, {
-                folder: "",
-                session,
-              })
-      }
-    />
-  );
+  const code =
+    tab.kind === "changes" ? null : (
+      <CodePane
+        key={`code:${session}:${tab.path}`}
+        path={tab.path}
+        readOnly={reason}
+        registry={folder}
+        onLocalCopy={
+          folder === null || readOnly
+            ? undefined
+            : () =>
+                void filesStore.getState().makeLocalCopy(folder.path, {
+                  folder: "",
+                  session,
+                })
+        }
+      />
+    );
   return (
     <div
       className="tab-panel"
@@ -105,11 +112,21 @@ export function TabPanel(): JSX.Element {
     >
       <PanelBar tab={tab} mode={mode} />
       <div className="panel-body">
-        {(tab.kind === "file" && fileMode === null) ||
-        ((tab.kind === "config" ||
-          tab.kind === "schema" ||
-          tab.kind === "moduleSpec") &&
-          readOnly) ? (
+        {tab.kind === "changes" ? (
+          readOnly ? (
+            <p className="read-only-file-note">{READ_ONLY_CHANGES_NOTE}</p>
+          ) : (
+            <LoadBoundary message="The changes couldn't load.">
+              <Suspense fallback={null}>
+                <ChangesPane key={`changes:${session}`} />
+              </Suspense>
+            </LoadBoundary>
+          )
+        ) : (tab.kind === "file" && fileMode === null) ||
+          ((tab.kind === "config" ||
+            tab.kind === "schema" ||
+            tab.kind === "moduleSpec") &&
+            readOnly) ? (
           <ReadOnlyFileNote />
         ) : (
           <PanelLayout

@@ -27,6 +27,7 @@ import {
   problemsStore,
   useProblems,
 } from "../problems/problems-store";
+import { useProjects } from "../project/project-store";
 import { useReadOnly } from "../read-only/read-only-store";
 import {
   useRegistryStatus,
@@ -41,6 +42,19 @@ import type { RegistryDetailsView } from "./registry-details";
 import { SchemaDetails } from "./schema-details";
 import { SelectionSummary } from "./selection-summary";
 import { WorkflowSummaryView } from "./workflow-summary";
+
+/** The details of the Changes tab (F-411, UX-63): no node is selectable there, so no node hint. */
+export function ChangesDetailsView({
+  repo,
+}: {
+  readonly repo: string | null;
+}): JSX.Element {
+  return (
+    <EmptyState icon="info" title="Changes to push to GitHub">
+      {repo === null ? "This project isn't linked to a repository." : repo}
+    </EmptyState>
+  );
+}
 
 /** The details body for the canvas content, the selection and the worker's details (UX-30, UX-31). */
 export function DetailsBody({
@@ -206,6 +220,11 @@ export function DetailsPane(): JSX.Element {
   const openFile = useWorkspace((s) => s.openFile);
   const apply = useWorkspace((s) => s.apply);
   const file = useWorkspace((s) => s.tabs.find((t) => t.id === s.activeTab));
+  const linkedRepo = useProjects((s) =>
+    s.status.current?.source?.kind === "github"
+      ? s.status.current.source.repo
+      : null,
+  );
   const status = useProblems((s) => s.status);
   const revision = useProblems((s) => s.revision);
   const list = useProblems((s) => s.diagnostics);
@@ -260,6 +279,7 @@ export function DetailsPane(): JSX.Element {
                     session: canvasStore.getState().session,
                   }),
         };
+  if (file?.kind === "changes") return <ChangesDetailsView repo={linkedRepo} />;
   if (configPath !== null) return <ConfigDetails path={configPath} />;
   if (file?.kind === "schema") return <SchemaDetails path={file.path} />;
   if (file?.kind === "file" || file?.kind === "moduleSpec")

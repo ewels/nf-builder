@@ -117,3 +117,14 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0111](0111-problems-code-views-and-read-only.md) | Build the problems panel, code views and read-only view to the Problems, CodeViews and ReadOnly artboards | Accepted (agent) |
 | [0112](0112-welcome-on-every-load-and-unload-warning.md) | Show the welcome page on every load and warn before leaving unsaved work | Accepted (agent) |
 | [0113](0113-design-md-and-style-guide.md) | Keep the design reference in DESIGN.md and a generated style guide | Accepted (agent) |
+| [0114](0114-push-to-github.md) | Commit and push project changes to GitHub with a pasted token and the REST git data API | Accepted (agent) |
+| [0115](0115-seqera-studios-image.md) | Ship a Seqera Studios image that serves the app and proxies GitHub with the Studio's token | Accepted (agent) |
+| [0116](0116-studio-image-details.md) | Studio image details: build in CI, a default runtime file, and the Studio mode only with a token | Accepted (agent) |
+| [0117](0117-github-account-token.md) | One GitHub account per browser: schema v3, a remembered token and login, and blobs whenever signed in | Accepted (agent) |
+| [0118](0118-push-details.md) | Push details: layout changes don't count, executable new scripts, serial blob writes | Accepted (agent) |
+| [0119](0119-design-pass-fit-floor-and-record-outputs.md) | Record the maintainer's design pass: a 0.5 fit floor and record outputs in the record editor | Accepted (agent) |
+| [0120](0120-sync-wording-and-changes-tab.md) | Lead with Sync in a linked project and show diffs in a Changes tab | Accepted (agent) |
+| [0121](0121-sync-primary-and-github-mark.md) | Sync is primary in every linked state; an unlinked project shows the account control with the GitHub mark | Accepted (agent) |
+| [0122](0122-not-linked-label.md) | An unlinked project says "Not linked" when GitHub is connected | Accepted (agent) |
+| [0123](0123-header-without-import-and-view-on-github.md) | The header drops Import, and a linked project shows View on GitHub instead of Export .zip | Accepted (agent) |
+| [0124](0124-sync-primary-only-with-changes.md) | Sync is primary only with changes to push | Accepted (agent) |

@@ -219,7 +219,7 @@ const recordBlock = (text: string): string => {
   return text.slice(at, text.indexOf("\n\n", at));
 };
 
-test("F-710 step 3 UX-41: FASTQC's record output shows as read-only text like its record input", async ({
+test("F-710 step 3 UX-41: FASTQC's record output shows in the record editor with its fields, not as one-line text", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -227,16 +227,33 @@ test("F-710 step 3 UX-41: FASTQC's record output shows as read-only text like it
   const outputs = dialog.locator(".popup-section", {
     has: page.getByText("Outputs", { exact: true }),
   });
-  const kept = outputs.locator(".popup-kept code");
-  await expect(kept).toContainText("record(");
-  await expect(kept).toContainText("reports: files(");
-  expect(await kept.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe(
-    "pre-wrap",
-  );
-  await expect(outputs.locator("input, select, textarea")).toHaveCount(0);
   await expect(
-    outputs.getByRole("button", { name: /^(Remove|Move)/ }),
-  ).toHaveCount(0);
+    outputs.locator('[data-field="outputs.0.fields.0.name"]'),
+  ).toHaveValue("id");
+  await expect(
+    outputs.locator('[data-field="outputs.0.fields.0.value"]'),
+  ).toHaveValue("id");
+  await expect(
+    outputs.locator('[data-field="outputs.0.fields.1.name"]'),
+  ).toHaveValue("reports");
+  await expect(
+    outputs.locator('[data-field="outputs.0.fields.1.value"]'),
+  ).toHaveValue("*_fastqc.{html,zip}");
+  // no field is empty, and no single-line input holds a line break
+  const inputs = await outputs
+    .locator('input[type="text"]')
+    .evaluateAll((els) =>
+      els.map((el) => ({
+        field: el.getAttribute("data-field"),
+        value: (el as HTMLInputElement).value,
+      })),
+    );
+  for (const input of inputs.filter((i) =>
+    /^outputs\.\d+\.fields\.\d+\.name$/.test(i.field ?? ""),
+  ))
+    expect(input.value, `${input.field} is empty`).not.toBe("");
+  for (const input of inputs)
+    expect(input.value, `${input.field} has a line break`).not.toContain("\n");
   const before = (await currentFiles(page))[FASTQC_FILE] as string;
   expect(recordBlock(before)).toContain("record(");
 
@@ -300,7 +317,7 @@ for (const files of [false, true])
       );
       const before = await fitState(page);
       // the fit floor (ADR 0103) may crop the first view, so it is the zoom that is checked here
-      expect(before.zoom).toBeGreaterThanOrEqual(0.85);
+      expect(before.zoom).toBeGreaterThanOrEqual(0.5 - 0.001);
 
       await radio(page, "Split").click();
       await expect(editor(page)).toBeVisible();

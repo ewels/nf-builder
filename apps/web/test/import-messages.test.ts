@@ -21,7 +21,7 @@ describe("F-401 import messages", () => {
       "Only github.com repositories can be imported.",
     );
     expect(msg(kind("not-found"))).toBe(
-      "nf-core/fetchngs wasn't found on GitHub. Check the name. Private repositories can't be imported yet.",
+      "nf-core/fetchngs wasn't found on GitHub. Check the name, or sign in if it's private.",
     );
     expect(msg(kind("no-such-ref"))).toBe(
       "nf-core/fetchngs has no branch, tag or commit called 1.99.0.",
@@ -72,6 +72,34 @@ describe("F-401 import messages", () => {
   });
 });
 
+describe("F-402 import messages with an account", () => {
+  const view = (e: unknown) => importErrorView(e, ctx);
+  it("F-402 IO-10 IO-14: not found suggests signing in when signed out and the token's access when signed in; unauthorized says the token was refused and offers sign-in; an authenticated rate limit doesn't mention 60 requests", () => {
+    const signedIn = kind("not-found", "x", { authenticated: true });
+    expect(view(signedIn).message).toBe(
+      "nf-core/fetchngs wasn't found, or your token can't read it. Check the name and the token's repository access.",
+    );
+    expect(view(signedIn).actions).toEqual(["change-repo", "open-on-github"]);
+    const refused = view(kind("unauthorized", "x", { status: 401 }));
+    expect(refused).toEqual({
+      title: "GitHub didn't accept the token",
+      message:
+        "Your GitHub token is invalid, expired or revoked. Nothing was imported. Sign in again with a new token.",
+      actions: ["sign-in"],
+    });
+    const limited = kind("rate-limited", "x", {
+      resetAt: Date.UTC(2026, 10, 28, 14, 5, 0),
+      authenticated: true,
+    });
+    expect(msg(limited)).not.toContain("60 requests");
+    expect(msg(limited)).toContain("limit");
+    expect(msg(limited)).toContain("Try again after");
+    expect(msg(kind("rate-limited", "x", { authenticated: true }))).toContain(
+      "Try again in a few minutes.",
+    );
+  });
+});
+
 describe("F-319 import error actions", () => {
   const actions = (e: unknown) => importErrorView(e, ctx).actions;
   it("F-319 UX-61 IO-14: each GitHub error kind maps to its actions", () => {
@@ -85,6 +113,7 @@ describe("F-319 import error actions", () => {
       expect(actions(kind(k)), k).toEqual(["retry"]);
     expect(actions(kind("not-found"))).toEqual([
       "change-repo",
+      "sign-in",
       "open-on-github",
     ]);
     expect(actions(kind("no-such-ref"))).toEqual([
@@ -105,7 +134,7 @@ describe("F-319 import error actions", () => {
     const view = (e: unknown) => importErrorView(e, ctx);
     expect(view(kind("not-found"))).toMatchObject({
       title: "Repository not found",
-      actions: ["change-repo", "open-on-github"],
+      actions: ["change-repo", "sign-in", "open-on-github"],
     });
     expect(view(kind("no-such-ref"))).toMatchObject({
       title: "Branch, tag or commit not found",

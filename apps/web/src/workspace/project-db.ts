@@ -1,10 +1,17 @@
 // IndexedDB storage for projects (F-202, ADR 0002 as amended: no IndexedDB library). Two stores: `projects` (keyPath
 // `id`) and `files` (keyPath `[projectId, path]`). A file record holds `text` or, from schema v2, `bytes` (F-407,
-// ADR 0089). Every write is one transaction.
-import type { FileChange, ProjectMeta, StoredFile } from "./types";
+// ADR 0089). From schema v3 there are also `settings` (keyPath `key`, ADR 0117) and `baselines` (keyPath
+// `[projectId, path]`, a GitHub project's blob SHAs and modes, F-408). Every write is one transaction.
+import type { BaselineEntry } from "@nf-builder/sources";
+import type {
+  FileChange,
+  ProjectMeta,
+  RecordedPush,
+  StoredFile,
+} from "./types";
 
 export const DB_NAME = "nf-builder";
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 export const BLOCKED_MESSAGE =
   "Close other nf-builder tabs to finish updating.";
@@ -23,13 +30,34 @@ export interface ProjectDb {
   readProject(
     id: string,
   ): Promise<{ project: ProjectMeta; files: StoredFile[] } | null>;
-  createProject(meta: ProjectMeta, files: readonly StoredFile[]): Promise<void>;
-  /** Every project with its files, from one read transaction so the copy is consistent (F-406). Most recently opened first. */
-  readAllProjects(): Promise<{ project: ProjectMeta; files: StoredFile[] }[]>;
+  /** With a `baseline`, the project and its baseline are stored in the same transaction (F-408). */
+  createProject(
+    meta: ProjectMeta,
+    files: readonly StoredFile[],
+    baseline?: readonly BaselineEntry[],
+  ): Promise<void>;
+  /** Every project with its files and baseline, from one read transaction so the copy is consistent (F-406). Most recently opened first. */
+  readAllProjects(): Promise<
+    { project: ProjectMeta; files: StoredFile[]; baseline: BaselineEntry[] }[]
+  >;
   /** Stores several projects in one transaction: all or nothing (F-406). */
   createProjects(
-    list: readonly { meta: ProjectMeta; files: readonly StoredFile[] }[],
+    list: readonly {
+      meta: ProjectMeta;
+      files: readonly StoredFile[];
+      baseline?: readonly BaselineEntry[];
+    }[],
   ): Promise<void>;
+  /** One project's baseline entries; empty when it has none. */
+  readBaseline(id: string): Promise<BaselineEntry[]>;
+  /** Legacy GitHub projects (ADR 0114 point 4): stores `entries` only while none are stored and `source.sha` is `sha`; false otherwise. */
+  adoptBaseline(
+    id: string,
+    sha: string,
+    entries: readonly BaselineEntry[],
+  ): Promise<boolean>;
+  /** IO-18: in one transaction, checks `source.sha` is `push.from`, sets `source` to `{sha, ref}`, puts `written` and deletes `deleted` in the baseline. Throws when the project or the expected SHA is gone. `updatedAt` is left alone: pushing is not an edit. */
+  recordPush(id: string, push: RecordedPush): Promise<ProjectMeta>;
   renameProject(
     id: string,
     name: string,
@@ -42,6 +70,10 @@ export interface ProjectDb {
   deleteProject(id: string): Promise<void>;
   /** Writes every change and each touched project's `updatedAt` in one transaction; all or nothing. */
   saveFiles(changes: readonly FileChange[], now: number): Promise<void>;
+  /** One remembered setting's stored value, or undefined (ADR 0117). */
+  getSetting(key: string): Promise<unknown>;
+  putSetting(key: string, value: unknown): Promise<void>;
+  deleteSetting(key: string): Promise<void>;
   close(): void;
 }
 
@@ -67,6 +99,11 @@ export const MIGRATIONS: Record<
       }
       at.continue();
     };
+  },
+  // v2 records are valid v3 records: the step copies nothing (ADR 0117).
+  3: (db) => {
+    db.createObjectStore("settings", { keyPath: "key" });
+    db.createObjectStore("baselines", { keyPath: ["projectId", "path"] });
   },
 };
 
@@ -96,6 +133,8 @@ const done = (tx: IDBTransaction): Promise<void> =>
 
 /** Every key of one project's files: `[id, path]` sorts below `[id, []]` because arrays sort after strings. */
 const filesOf = (id: string) => IDBKeyRange.bound([id], [id, []]);
+
+const WITH_BASELINES = ["projects", "files", "baselines"];
 
 export async function openProjectDb(
   factory: IDBFactory,
@@ -136,11 +175,12 @@ export async function openProjectDb(
   const readMeta = (tx: IDBTransaction, id: string) =>
     req<ProjectMeta | undefined>(tx.objectStore("projects").get(id));
 
-  /** Runs `body` in one readwrite transaction over both stores; a throw aborts it, so nothing is written. */
+  /** Runs `body` in one readwrite transaction over `stores`; a throw aborts it, so nothing is written. */
   const write = async (
     body: (tx: IDBTransaction) => Promise<void> | void,
+    stores: string[] = ["projects", "files"],
   ): Promise<void> => {
-    const tx = db.transaction(["projects", "files"], "readwrite");
+    const tx = db.transaction(stores, "readwrite");
     const committed = done(tx);
     try {
       await body(tx);
@@ -175,15 +215,34 @@ export async function openProjectDb(
   };
 
   const insert = (
-    list: readonly { meta: ProjectMeta; files: readonly StoredFile[] }[],
+    list: readonly {
+      meta: ProjectMeta;
+      files: readonly StoredFile[];
+      baseline?: readonly BaselineEntry[];
+    }[],
   ): Promise<void> =>
-    write((tx) => {
-      for (const { meta, files } of list) {
-        tx.objectStore("projects").add(meta);
-        for (const f of files)
-          tx.objectStore("files").put({ projectId: meta.id, ...f });
-      }
-    });
+    write(
+      (tx) => {
+        for (const { meta, files, baseline } of list) {
+          tx.objectStore("projects").add(meta);
+          for (const f of files)
+            tx.objectStore("files").put({ projectId: meta.id, ...f });
+          for (const e of baseline ?? [])
+            tx.objectStore("baselines").put({ projectId: meta.id, ...e });
+        }
+      },
+      list.some((l) => l.baseline?.length) ? WITH_BASELINES : undefined,
+    );
+
+  const baselineOf = async (
+    tx: IDBTransaction,
+    id: string,
+  ): Promise<BaselineEntry[]> =>
+    (
+      await req<(BaselineEntry & { projectId: string })[]>(
+        tx.objectStore("baselines").getAll(filesOf(id)),
+      )
+    ).map(({ path, sha, mode }) => ({ path, sha, mode }));
 
   return {
     async listProjects() {
@@ -209,8 +268,8 @@ export async function openProjectDb(
     },
 
     async readAllProjects() {
-      const tx = db.transaction(["projects", "files"]);
-      const [projects, stored] = await Promise.all([
+      const tx = db.transaction(["projects", "files", "baselines"]);
+      const [projects, stored, baselines] = await Promise.all([
         req<ProjectMeta[]>(tx.objectStore("projects").getAll()),
         req<
           {
@@ -220,7 +279,17 @@ export async function openProjectDb(
             bytes?: Uint8Array;
           }[]
         >(tx.objectStore("files").getAll()),
+        req<(BaselineEntry & { projectId: string })[]>(
+          tx.objectStore("baselines").getAll(),
+        ),
       ]);
+      const baselineBy = new Map<string, BaselineEntry[]>();
+      for (const { projectId, path, sha, mode } of baselines) {
+        const entry = { path, sha, mode };
+        const have = baselineBy.get(projectId);
+        if (have) have.push(entry);
+        else baselineBy.set(projectId, [entry]);
+      }
       const byProject = new Map<string, StoredFile[]>();
       for (const { projectId, path, text, bytes } of stored) {
         const file: StoredFile = bytes
@@ -235,7 +304,62 @@ export async function openProjectDb(
         .map((project) => ({
           project,
           files: byProject.get(project.id) ?? [],
+          baseline: baselineBy.get(project.id) ?? [],
         }));
+    },
+
+    async readBaseline(id) {
+      return baselineOf(db.transaction("baselines"), id);
+    },
+
+    async adoptBaseline(id, sha, entries) {
+      const tx = db.transaction(["projects", "baselines"], "readwrite");
+      const committed = done(tx);
+      const meta = await readMeta(tx, id);
+      const have = await req<IDBValidKey[]>(
+        tx.objectStore("baselines").getAllKeys(filesOf(id), 1),
+      );
+      if (
+        !meta ||
+        meta.source?.kind !== "github" ||
+        meta.source.sha !== sha ||
+        have.length > 0
+      ) {
+        tx.abort();
+        await committed.catch(() => undefined);
+        return false;
+      }
+      for (const e of entries)
+        tx.objectStore("baselines").put({ projectId: id, ...e });
+      await committed;
+      return true;
+    },
+
+    async recordPush(id, push) {
+      let next: ProjectMeta | undefined;
+      await write(async (tx) => {
+        const meta = await readMeta(tx, id);
+        if (!meta) throw new Error("This project was deleted in another tab.");
+        if (meta.source?.kind !== "github" || meta.source.sha !== push.from)
+          throw new Error(
+            "This project's GitHub source changed in another tab.",
+          );
+        next = {
+          ...meta,
+          source: {
+            ...meta.source,
+            sha: push.sha,
+            ref: push.ref,
+            pushed: true,
+          },
+        };
+        tx.objectStore("projects").put(next);
+        const baselines = tx.objectStore("baselines");
+        for (const e of push.written) baselines.put({ projectId: id, ...e });
+        for (const path of push.deleted) baselines.delete([id, path]);
+        tx.commit?.();
+      }, WITH_BASELINES);
+      return next as ProjectMeta;
     },
 
     async fileCounts() {
@@ -252,7 +376,8 @@ export async function openProjectDb(
       return counts;
     },
 
-    createProject: (meta, files) => insert([{ meta, files }]),
+    createProject: (meta, files, baseline) =>
+      insert([{ meta, files, baseline }]),
 
     createProjects: (list) => insert(list),
 
@@ -265,7 +390,8 @@ export async function openProjectDb(
       write((tx) => {
         tx.objectStore("projects").delete(id);
         tx.objectStore("files").delete(filesOf(id));
-      }),
+        tx.objectStore("baselines").delete(filesOf(id));
+      }, WITH_BASELINES),
 
     async saveFiles(changes, now) {
       if (changes.length === 0) return;
@@ -291,6 +417,28 @@ export async function openProjectDb(
           if (meta) tx.objectStore("projects").put({ ...meta, updatedAt: now });
         tx.commit?.();
       });
+    },
+
+    async getSetting(key) {
+      const tx = db.transaction("settings");
+      const record = await req<{ key: string; value: unknown } | undefined>(
+        tx.objectStore("settings").get(key),
+      );
+      return record?.value;
+    },
+
+    async putSetting(key, value) {
+      const tx = db.transaction("settings", "readwrite");
+      const committed = done(tx);
+      tx.objectStore("settings").put({ key, value });
+      await committed;
+    },
+
+    async deleteSetting(key) {
+      const tx = db.transaction("settings", "readwrite");
+      const committed = done(tx);
+      tx.objectStore("settings").delete(key);
+      await committed;
     },
 
     close: () => db.close(),

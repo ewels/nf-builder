@@ -101,6 +101,7 @@ test("F-701 QA-11 UX-25 UX-51: Connect… 'New input on COUNT' on f320-drop-star
   const dialog = await openConnect(page, SOURCE);
   await page.keyboard.press("Tab");
   await dialog.getByRole("listbox").focus();
+  await expect(dialog.getByRole("option").first()).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await expect(dialog.getByRole("option", { selected: true })).toContainText(
     "New input on COUNT",

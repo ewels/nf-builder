@@ -4,6 +4,7 @@
 import { DEFAULT_IGNORE, type ImportPlan } from "@nf-builder/sources";
 import { parseRepoInput, repoSlug } from "@nf-builder/sources/github";
 import { useEffect, useRef, useState } from "react";
+import { useGithubAccount } from "../github/account-store";
 import {
   githubClient,
   review as listRepository,
@@ -59,6 +60,16 @@ export function useGithubImport(): GithubImportView {
     controller.current?.abort();
     setState({ status: "idle" });
   };
+  // a Review made with one identity is never downloaded with another: signing in or out drops the listing
+  const identity = useGithubAccount((s) => s.identity());
+  const seen = useRef(identity);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `edited` only touches refs and a state setter; `identity` is the trigger
+  useEffect(() => {
+    if (seen.current === identity) return;
+    seen.current = identity;
+    listed.current = null;
+    edited();
+  }, [identity]);
   return {
     state,
     repo,

@@ -86,6 +86,8 @@ export const GLYPH_PATHS = {
   warning: "M8 2l6.5 11.5h-13zM8 6.5v3M8 11.5v.5",
   alert: "M8 2a6 6 0 110 12A6 6 0 018 2zM8 5v3.5M8 11v.5",
   external: "M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5",
+  // two curved arrows: the GitHub sync control (UX-63)
+  sync: "M13 6.5A5 5 0 0 0 3.6 5M3 9.5A5 5 0 0 0 12.4 11M3.5 2.5V5H6M12.5 13.5V11H10",
   template:
     "M4 2.5h8A1.5 1.5 0 0113.5 4v8a1.5 1.5 0 01-1.5 1.5H4A1.5 1.5 0 012.5 12V4A1.5 1.5 0 014 2.5zM2.5 6.5h11M6.5 6.5v7",
 } as const;

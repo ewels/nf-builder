@@ -2,7 +2,7 @@
 // of IO-03. Nothing starts at import. Storage trouble (no API, a refusal, an unreachable worker) shows up as state, never
 // as an exception, so the app also works in a cross-origin frame (ADR 0044).
 import { installedPackVersions, type ProjectSummary } from "@nf-builder/engine";
-import type { ImportPlan } from "@nf-builder/sources";
+import { baselineFromTree, type ImportPlan } from "@nf-builder/sources";
 import { type GithubClient, repoSlug } from "@nf-builder/sources/github";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
@@ -375,6 +375,10 @@ export function createProjectStore(
           languageVersion: run.languageVersion,
           source,
           files,
+          baseline: baselineFromTree(
+            listing.entries,
+            files.map((f) => f.path),
+          ),
         });
         void askPersistence();
         void checkUsage();
@@ -492,7 +496,7 @@ export function createProjectStore(
 
 let store: StoreApi<ProjectUiState & ProjectActions> | undefined;
 
-function projectStore() {
+export function projectStore() {
   store ??= createProjectStore({
     workspace: getEngine,
     github: githubClient,

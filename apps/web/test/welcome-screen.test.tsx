@@ -152,6 +152,31 @@ describe("F-319 F-714 welcome screen", () => {
     );
   });
 
+  it("F-410 step 2 UX-63: a linked project's row reads · 2 changes or · no changes, and a project without a count shows none", () => {
+    const host = mount(
+      <WelcomeScreen
+        {...none}
+        fileCounts={{ a: 3, b: 3, c: 3, d: 3 }}
+        changeCounts={{ a: 2, b: 0, d: null }}
+        projects={[
+          meta("a", "A", 40),
+          meta("b", "B", 30),
+          meta("c", "C", 20),
+          meta("d", "D", 10),
+        ]}
+        onNew={() => undefined}
+        onOpen={() => undefined}
+      />,
+    );
+    const lines = [...host.querySelectorAll(".welcome-project-text .hint")].map(
+      (e) => e.textContent ?? "",
+    );
+    expect(lines[0]).toMatch(/· 3 files · 2 changes$/);
+    expect(lines[1]).toMatch(/· 3 files · no changes$/);
+    expect(lines[2]).toMatch(/· 3 files$/);
+    expect(lines[3]).toMatch(/· 3 files$/);
+  });
+
   it("F-319 UX-60: projects are listed by last opened, newest first, and Open opens one", () => {
     const onOpen = vi.fn();
     const host = mount(

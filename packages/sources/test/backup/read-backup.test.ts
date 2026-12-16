@@ -232,4 +232,24 @@ describe("readBackup", () => {
       code: "damaged-backup",
     });
   });
+
+  it("F-408 step 3 IO-04: a GitHub project's baseline round-trips through zipBackup and readBackup; the manifest version stays 1", () => {
+    const sha = "b".repeat(40);
+    const baseline = [{ path: "main.nf", sha, mode: "100644" as const }];
+    const bytes = zipBackup(
+      [
+        {
+          meta: meta("Gh", {
+            source: { kind: "github", repo: "o/n", ref: "main", sha },
+            baseline,
+          }),
+          files: [{ path: "main.nf", text: "x\n" }],
+        },
+      ],
+      { now: NOW },
+    ).bytes;
+    const b = backupOf(bytes);
+    expect(b.manifest.version).toBe(1);
+    expect(b.projects[0]?.entry.baseline).toEqual(baseline);
+  });
 });

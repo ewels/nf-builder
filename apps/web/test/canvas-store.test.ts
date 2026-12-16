@@ -14,6 +14,8 @@ import {
 } from "@nf-builder/engine";
 import { describe, expect, it } from "vitest";
 import {
+  CHANGES_TAB_ID,
+  changesTabFor,
   closesTab,
   configTabFor,
   createCanvasStore,
@@ -376,6 +378,49 @@ describe("F-205 canvas store", () => {
       workflows: [],
     });
     expect(store.getState().summary).toBeNull();
+  });
+});
+
+describe("F-411 Changes tab", () => {
+  it("F-411 UX-20 UX-63: openChanges opens one closable Changes tab and makes it active; a second call focuses it; an edit keeps it; opening another project drops it", async () => {
+    const wf = [ref("main.nf", null)];
+    const { engine } = fake(wf);
+    const store = createCanvasStore(() => engine);
+    // no project, no tab
+    await store.getState().openChanges();
+    expect(store.getState().tabs).toEqual([]);
+    await store.getState().show(summaryOf(wf));
+    await store.getState().openChanges();
+    expect(store.getState().tabs.map((t) => t.id)).toEqual([
+      "main.nf#",
+      CHANGES_TAB_ID,
+    ]);
+    expect(store.getState().activeTab).toBe(CHANGES_TAB_ID);
+    expect(changesTabFor().kind).toBe("changes");
+    expect(store.getState().content.status).toBe("empty");
+    await store.getState().selectTab("main.nf#");
+    await store.getState().openChanges();
+    expect(store.getState().tabs).toHaveLength(2);
+    expect(store.getState().activeTab).toBe(CHANGES_TAB_ID);
+    // an edit that moves and deletes files leaves it alone
+    await store.getState().changed({
+      revision: 2,
+      files: [{ path: "main.nf", text: null }],
+      moves: [{ from: "main.nf", to: "other.nf" }],
+      remodelled: [],
+      history: EMPTY_HISTORY,
+      workflows: wf,
+    } as never);
+    expect(store.getState().tabs.map((t) => t.id)).toContain(CHANGES_TAB_ID);
+    expect(store.getState().activeTab).toBe(CHANGES_TAB_ID);
+    // closable
+    await store.getState().closeTab(CHANGES_TAB_ID);
+    expect(store.getState().tabs.map((t) => t.id)).not.toContain(
+      CHANGES_TAB_ID,
+    );
+    await store.getState().openChanges();
+    await store.getState().show(summaryOf(wf));
+    expect(store.getState().tabs.map((t) => t.id)).toEqual(["main.nf#"]);
   });
 });
 

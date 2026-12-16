@@ -50,7 +50,7 @@ describe("@nf-builder/web", () => {
     ]);
     expect(html.indexOf("</header>")).toBeLessThan(html.indexOf("<aside"));
   });
-  it("UX-01 LA-02: the header has the project switcher, save state, New project…, Import and Export, and a Nextflow version selector listing exactly the engine's installed packs", () => {
+  it("UX-01 LA-02: the header has the project switcher, save state, New project… and Export (no Import, ADR 0123), and a Nextflow version selector listing exactly the engine's installed packs", () => {
     const html = renderToStaticMarkup(<AppShell />);
     const header = /<header[\s\S]*<\/header>/.exec(html)?.[0] ?? "";
     expect(header).toContain("No project");
@@ -58,8 +58,8 @@ describe("@nf-builder/web", () => {
     expect(header).toMatch(
       /<button(?![^>]*disabled)[^>]*>New project…<\/button>/,
     );
-    // Export is disabled with no project (F-404); Import opens the dialog on its Import route (F-319, UX-01)
-    expect(header).toMatch(/<button(?![^>]*disabled)[^>]*>Import<\/button>/);
+    // Export is disabled with no project (F-404); there is no Import button: importing is in New project… (UX-01, ADR 0123)
+    expect(header).not.toContain("Import");
     expect(header).toMatch(
       /<button[^>]*disabled[^>]*>(<svg.*?<\/svg>)?Export \.zip<\/button>/,
     );
@@ -81,7 +81,6 @@ describe("@nf-builder/web", () => {
       saveFailed: null,
       history: null,
       onNewProject,
-      onImport: () => undefined,
       onExport: () => undefined,
       onExportNow: () => undefined,
       canExport: false,
@@ -106,39 +105,22 @@ describe("@nf-builder/web", () => {
     expect(onNewProject).toHaveBeenCalledTimes(1);
   });
 
-  it("F-319 UX-01: Import is enabled and opens the New project dialog on its Import route", () => {
-    const onImport = vi.fn();
-    const tree = AppHeader({
-      languageVersions: ["26.10"],
-      projectControls: null,
-      saveLabel: "Saved",
-      saved: true,
-      saveFailed: null,
-      history: null,
-      onNewProject: () => undefined,
-      onImport,
-      onExport: () => undefined,
-      onExportNow: () => undefined,
-      canExport: false,
-    });
-    const found: { disabled?: boolean; onClick?: () => void }[] = [];
-    const walk = (node: unknown): void => {
-      if (Array.isArray(node)) {
-        node.forEach(walk);
-        return;
-      }
-      if (typeof node !== "object" || node === null) return;
-      const props = (node as { props?: Record<string, unknown> }).props;
-      if (!props) return;
-      if (props.children === "Import")
-        found.push(props as { onClick?: () => void });
-      walk(props.children);
-    };
-    walk(tree);
-    expect(found).toHaveLength(1);
-    expect(found[0]?.disabled).toBeFalsy();
-    found[0]?.onClick?.();
-    expect(onImport).toHaveBeenCalledTimes(1);
+  it("F-319 UX-01 ADR-0123: the header has no Import button: it is in the New project dialog and the welcome page", () => {
+    const html = renderToStaticMarkup(
+      AppHeader({
+        languageVersions: ["26.10"],
+        projectControls: null,
+        saveLabel: "Saved",
+        saved: true,
+        saveFailed: null,
+        history: null,
+        onNewProject: () => undefined,
+        onExport: () => undefined,
+        onExportNow: () => undefined,
+        canExport: false,
+      }),
+    );
+    expect(html).not.toContain("Import");
   });
 
   it("UX-02: each side column has a vertical separator with its value, limits and aria-controls naming the column", () => {
@@ -276,7 +258,6 @@ describe("F-703 shell", () => {
         saveFailed: null,
         history: null,
         onNewProject: () => undefined,
-        onImport: () => undefined,
         onExport: () => undefined,
         onExportNow: () => undefined,
         canExport: false,
@@ -324,7 +305,6 @@ describe("F-404 header Export", () => {
     saveFailed: null,
     history: null,
     onNewProject: () => undefined,
-    onImport: () => undefined,
   };
   it("F-404 F-717 UX-62: Export is disabled with no project and enabled with one; read-only renders the small secondary Export .zip that downloads at once (ADR 0056, ADR 0103)", () => {
     const off = renderToStaticMarkup(

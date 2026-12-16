@@ -30,10 +30,12 @@ export const CONFIG_MODES: readonly ModeOption[] = [
 
 /** The modes a tab offers (UX-27): Graph, Split, Code for a workflow; Form, Split, Code for a config, the schema or a module's meta.yml (F-602, F-604); Preview, Split, Code for Markdown and the metro map (F-716); none for other files, which show code only. */
 export function modesFor(
-  kind: "workflow" | "file" | "config" | "schema" | "moduleSpec",
+  kind: "workflow" | "file" | "config" | "schema" | "moduleSpec" | "changes",
   path: string,
 ): readonly ModeOption[] {
   if (kind === "workflow") return VIEW_MODES;
+  // the Changes tab has no file behind it, so no view to switch (F-411)
+  if (kind === "changes") return [];
   if (kind === "config" || kind === "schema" || kind === "moduleSpec")
     return CONFIG_MODES;
   // Markdown and the metro map (F-716) both show a preview

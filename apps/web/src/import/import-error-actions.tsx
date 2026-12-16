@@ -17,6 +17,8 @@ interface ImportErrorNoteProps {
   readonly onChangeRepo?: () => void;
   readonly onChangeRef?: () => void;
   readonly onAddIgnore?: () => void;
+  /** Gets the Sign in button, which takes focus back when the account dialog closes. */
+  readonly onSignIn?: (opener: HTMLElement) => void;
 }
 
 export function ImportErrorNote({
@@ -26,14 +28,20 @@ export function ImportErrorNote({
   onChangeRepo,
   onChangeRef,
   onAddIgnore,
+  onSignIn,
 }: ImportErrorNoteProps): JSX.Element {
   // one row per action: its label and what it does, a handler (a button) or a link; absent when there is nothing to act on
   const table: Record<
     ImportErrorAction,
-    { label: string; run?: () => void; href?: string | null }
+    {
+      label: string;
+      run?: (opener: HTMLElement) => void;
+      href?: string | null;
+    }
   > = {
     retry: { label: "Try again", run: onRetry },
     "change-repo": { label: "Change repository", run: onChangeRepo },
+    "sign-in": { label: "Sign in to GitHub…", run: onSignIn },
     "change-ref": { label: "Change branch or tag", run: onChangeRef },
     "add-ignore": { label: "Add ignore patterns", run: onAddIgnore },
     "open-on-github": { label: "Open on GitHub", href: repoUrl(repo) },
@@ -75,7 +83,7 @@ export function ImportErrorNote({
                 className="btn btn-secondary btn-sm"
                 key={action}
                 type="button"
-                onClick={run}
+                onClick={(event) => run(event.currentTarget)}
               >
                 {label}
               </button>

@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page, Route } from "@playwright/test";
+import type { FakeRemote } from "../packages/sources/test/fixtures/github/fake-remote.ts";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { corpusDir, pinnedSha } from "./zips.ts";
 
@@ -26,6 +27,12 @@ export interface MockRepo {
   readonly tree: unknown;
   /** A file's bytes, or null for a 404. */
   raw(path: string): Buffer | null;
+  /** A private repository answers 404 to requests without a valid token and to every raw request (F-402). */
+  readonly private?: boolean;
+  /** A blob's bytes by git blob SHA, or null (F-402). */
+  blob?(sha: string): Buffer | null;
+  /** The git data API behind the repository, for reading branches and pushing (F-408, F-409): its requests are answered by the fake. */
+  readonly remote?: FakeRemote;
 }
 
 export interface GithubLog {
@@ -34,19 +41,32 @@ export interface GithubLog {
   /** Raw requests as the decoded path inside the repository. */
   readonly raw: string[];
   readonly unexpected: string[];
+  /** The Authorization header of each API request that had one (F-402). */
+  readonly authorized: string[];
+  /** Raw requests that carried an Authorization header: always 0 for a correct client (S4, F-402). */
+  rawWithAuthorization: number;
+  /** Requests that change something (every method but GET), as method, path and parsed body (F-409). */
+  readonly writes: { method: string; path: string; body: unknown }[];
 }
 
 export interface Reply {
   readonly status: number;
   readonly headers?: Record<string, string>;
   readonly body?: string | Buffer;
+  /** Fails the request as a network error does (F-409). */
+  readonly abort?: boolean;
 }
 
 export interface Overrides {
   /** Replaces an API answer: return undefined to answer as usual. */
-  api?(pathAndQuery: string): Reply | undefined;
+  api?(pathAndQuery: string, method?: string): Reply | undefined;
   /** May wait (return a promise) to hold a download open. */
   raw?(path: string): Reply | undefined | Promise<Reply | undefined>;
+}
+
+export interface MockOptions {
+  /** Token to login: the tokens `/user` and private repositories accept. Read on every request, so a test can revoke one. */
+  readonly tokens?: Record<string, string>;
 }
 
 /** The git blob SHA-1 of some bytes. */
@@ -83,12 +103,14 @@ export function repoFromFiles(
     });
   entries.sort((a, b) => ((a.path as string) < (b.path as string) ? -1 : 1));
   const byPath = new Map(files.map((f) => [f.path, f.bytes]));
+  const bySha = new Map(files.map((f) => [blobSha(f.bytes), f.bytes]));
   return {
     repo,
     refs: { HEAD: sha },
     sha,
     tree: { sha, truncated: false, tree: entries },
     raw: (path) => byPath.get(path) ?? null,
+    blob: (id) => bySha.get(id) ?? null,
   };
 }
 
@@ -109,6 +131,12 @@ export function fetchngsRepo(): MockRepo {
     refs: { "1.13.0": tree.sha, HEAD: tree.sha },
     sha: tree.sha,
     tree,
+    blob(id) {
+      const hit = (
+        tree as unknown as { tree: { path: string; sha: string }[] }
+      ).tree.find((e) => e.sha === id);
+      return hit ? this.raw(hit.path) : null;
+    },
     raw(path) {
       try {
         return readFileSync(join(dir, path));
@@ -192,23 +220,118 @@ export async function mockGithub(
   page: Page,
   repos: readonly MockRepo[],
   overrides: Overrides = {},
+  options: MockOptions = {},
 ): Promise<GithubLog> {
-  const log: GithubLog = { api: [], raw: [], unexpected: [] };
-  await page.route("https://api.github.com/**", (route) => {
+  const log: GithubLog = {
+    api: [],
+    raw: [],
+    unexpected: [],
+    authorized: [],
+    rawWithAuthorization: 0,
+    writes: [],
+  };
+  await page.route("https://api.github.com/**", async (route) => {
     const url = new URL(route.request().url());
     const key = `${url.pathname}${url.search}`;
     log.api.push(key);
-    const over = overrides.api?.(key);
+    const auth = await route.request().headerValue("authorization");
+    if (auth !== null) log.authorized.push(auth);
+    const method = route.request().method();
+    if (method !== "GET")
+      log.writes.push({
+        method,
+        path: url.pathname,
+        body: route.request().postDataJSON(),
+      });
+    const over = overrides.api?.(key, method);
+    if (over?.abort === true) return route.abort("failed");
     if (over) return fulfil(route, over, API_HEADERS);
-    const m = /^\/repos\/([^/]+\/[^/]+)\/(commits|git\/trees)\/(.+)$/.exec(
-      url.pathname,
-    );
+    const token = auth?.startsWith("Bearer ") ? auth.slice(7) : null;
+    const login = token === null ? undefined : options.tokens?.[token];
+    // a token GitHub doesn't know is refused on any request
+    if (auth !== null && login === undefined)
+      return fulfil(
+        route,
+        json(401, { message: "Bad credentials" }),
+        API_HEADERS,
+      );
+    if (url.pathname === "/user")
+      return login === undefined
+        ? fulfil(route, json(401, { message: "Bad credentials" }), API_HEADERS)
+        : fulfil(route, json(200, { login }), API_HEADERS);
+    // a repository with a fake remote answers branches, commits and every write itself (F-408, F-409)
+    const target = /^\/repos\/([^/]+\/[^/]+)(\/.*)?$/.exec(url.pathname);
+    const owner = repos.find((r) => r.repo === target?.[1]);
+    const rest = target?.[2] ?? "";
+    if (
+      owner?.remote !== undefined &&
+      (method !== "GET" ||
+        rest === "" ||
+        /^\/git\/(ref|matching-refs|commits)\//.test(rest))
+    ) {
+      if (owner.private === true && login === undefined)
+        return fulfil(route, json(404, { message: "Not Found" }), API_HEADERS);
+      if (method !== "GET" && login === undefined)
+        return fulfil(
+          route,
+          json(401, { message: "Requires authentication" }),
+          API_HEADERS,
+        );
+      const answer = owner.remote.handle({
+        method,
+        path: `${url.pathname}${url.search}`,
+        headers: { authorization: auth ?? undefined },
+        body: route.request().postDataJSON() ?? undefined,
+      });
+      return fulfil(
+        route,
+        answer.body instanceof Uint8Array
+          ? {
+              status: answer.status,
+              headers: answer.headers,
+              body: Buffer.from(answer.body),
+            }
+          : {
+              status: answer.status,
+              headers: {
+                "content-type": "application/json; charset=utf-8",
+                ...answer.headers,
+              },
+              body: JSON.stringify(answer.body),
+            },
+        API_HEADERS,
+      );
+    }
+    const m =
+      /^\/repos\/([^/]+\/[^/]+)\/(commits|git\/trees|git\/blobs)\/(.+)$/.exec(
+        url.pathname,
+      );
     const repo = repos.find((r) => r.repo === m?.[1]);
     if (!m || !repo) {
       log.unexpected.push(key);
       return fulfil(route, json(404, { message: "Not Found" }), API_HEADERS);
     }
+    // like GitHub, a private repository doesn't exist for a caller without access
+    if (repo.private === true && login === undefined)
+      return fulfil(route, json(404, { message: "Not Found" }), API_HEADERS);
     const id = decodeURIComponent(m[3] ?? "");
+    if (m[2] === "git/blobs") {
+      const accept = await route.request().headerValue("accept");
+      const bytes = repo.blob?.(id) ?? null;
+      if (accept !== "application/vnd.github.raw+json" || bytes === null) {
+        log.unexpected.push(key);
+        return fulfil(route, json(404, { message: "Not Found" }), API_HEADERS);
+      }
+      return fulfil(
+        route,
+        {
+          status: 200,
+          headers: { "content-type": "application/octet-stream" },
+          body: bytes,
+        },
+        API_HEADERS,
+      );
+    }
     if (m[2] === "commits") {
       const sha = repo.refs[id];
       return sha
@@ -226,10 +349,13 @@ export async function mockGithub(
     const [owner, name, sha, ...rest] = url.pathname.split("/").slice(1);
     const path = rest.map(decodeURIComponent).join("/");
     log.raw.push(path);
+    if ((await route.request().headerValue("authorization")) !== null)
+      log.rawWithAuthorization += 1;
     const over = await overrides.raw?.(path);
     if (over) return fulfil(route, over, RAW_HEADERS);
     const repo = repos.find((r) => r.repo === `${owner}/${name}`);
-    const bytes = repo && sha === repo.sha ? repo.raw(path) : null;
+    const bytes =
+      repo && repo.private !== true && sha === repo.sha ? repo.raw(path) : null;
     if (bytes === null || bytes === undefined) {
       log.unexpected.push(url.pathname);
       return fulfil(

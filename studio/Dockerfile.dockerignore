@@ -1,0 +1,5 @@
+# BuildKit reads this next to studio/Dockerfile. The build context is the repository root; only these paths go in.
+*
+!apps/web/dist
+!studio/Caddyfile
+!studio/start.sh

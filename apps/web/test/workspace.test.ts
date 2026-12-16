@@ -1225,6 +1225,7 @@ describe("F-401 workspace import", () => {
         { path: "main.nf", bytes: text("\uFEFFworkflow {\r\n}\r\n") },
         { path: "notes.txt", bytes: bytes(0x61, 0xe9) },
       ],
+      baseline: [],
     });
     expect(imported.meta.source).toEqual(source);
     const db = await s.reader();
@@ -1240,7 +1241,13 @@ describe("F-401 workspace import", () => {
   it("F-401 IO-14: importProject refuses duplicate or unsafe paths, a bad name or an unknown version, and then stores nothing", async () => {
     const s = setup();
     await s.watching;
-    const base = { name: "X", languageVersion: version, source, files: [] };
+    const base = {
+      name: "X",
+      languageVersion: version,
+      source,
+      files: [],
+      baseline: [],
+    };
     const file = (path: string) => ({ path, bytes: text("x") });
     for (const bad of [
       { ...base, files: [file("a.nf"), file("a.nf")] },
@@ -1259,7 +1266,12 @@ describe("F-401 workspace import", () => {
   it("F-401 IO-12: importProject refuses a file over 1 MB, more than 20,000 files or more than 200 MB in all, and stores nothing", async () => {
     const s = setup();
     await s.watching;
-    const base = { name: "X", languageVersion: version, source };
+    const base = {
+      name: "X",
+      languageVersion: version,
+      source,
+      baseline: [],
+    };
     const shared = new ArrayBuffer(1_000_000);
     const small = new ArrayBuffer(1);
     const many = (n: number, bytes: ArrayBuffer) =>
@@ -1355,7 +1367,12 @@ describe("F-407 workspace binary files (ADR 0089)", () => {
     await s.watching;
     const sha = "a".repeat(40);
     const source = { kind: "github", repo: "o/r", ref: null, sha } as const;
-    const base = { name: "X", languageVersion: version, source };
+    const base = {
+      name: "X",
+      languageVersion: version,
+      source,
+      baseline: [],
+    };
     const imported = await s.workspace.importProject({
       ...base,
       files: [
@@ -1607,5 +1624,81 @@ describe("F-407 blocked upgrade", () => {
     expect(
       await s.workspace.setMetroSvg({ mmd: "old\n", svg: "<svg/>" }),
     ).toMatchObject({ ok: false, code: "stale" });
+  });
+
+  describe("F-402 settings (ADR 0117)", () => {
+    const TOKEN = "github_pat_F402_unit_fake_token";
+    const account = { token: TOKEN, login: "octocat" };
+
+    it("F-402 IO-15: readSetting is null when absent or malformed; writeSetting then readSetting round-trips github.account; deleteSetting removes it", async () => {
+      const factory = new IDBFactory();
+      const s = setup(factory);
+      expect(await s.workspace.readSetting("github.account")).toBeNull();
+      await s.workspace.writeSetting("github.account", account);
+      expect(await s.workspace.readSetting("github.account")).toEqual(account);
+      await s.workspace.deleteSetting("github.account");
+      expect(await s.workspace.readSetting("github.account")).toBeNull();
+      const db = await openProjectDb(factory);
+      await db.putSetting("github.account", { token: 3 });
+      db.close();
+      expect(await s.workspace.readSetting("github.account")).toBeNull();
+    });
+
+    it("F-402 IO-15 ADR-0044: with storage unavailable readSetting gives null, deleteSetting resolves and writeSetting rejects with the storage message", async () => {
+      const workspace = createWorkspace({
+        engine: createEngineService(),
+        openDb: () => Promise.reject(new Error("blocked by policy")),
+      });
+      expect(await workspace.readSetting("github.account")).toBeNull();
+      await expect(
+        workspace.deleteSetting("github.account"),
+      ).resolves.toBeUndefined();
+      await expect(
+        workspace.writeSetting("github.account", account),
+      ).rejects.toThrow(/blocked by policy/);
+    });
+
+    it("F-402 step 3 QA-33 IO-04 IO-20: with a remembered token, no entry of the exportAll backup or the exportProject zip contains the token", async () => {
+      const s = setup();
+      const factory = new IDBFactory();
+      const workspace = createWorkspace({
+        engine: createEngineService(),
+        openDb: () => openProjectDb(factory),
+        now: () => Date.UTC(2026, 11, 16),
+      });
+      await workspace.watch(() => undefined);
+      const meta = await workspace.createProject({
+        name: "P",
+        languageVersion: version,
+        files,
+      });
+      await workspace.openProject(meta.id);
+      await workspace.writeSetting("github.account", account);
+      const needle = new TextEncoder().encode(TOKEN);
+      const contains = (bytes: Uint8Array): boolean => {
+        for (let i = 0; i + needle.length <= bytes.length; i += 1)
+          if (needle.every((b, j) => bytes[i + j] === b)) return true;
+        return false;
+      };
+      /** Every entry's bytes, looking inside nested zips too. */
+      const entriesOf = (bytes: Uint8Array): Uint8Array[] => {
+        const out: Uint8Array[] = [];
+        for (const [name, data] of Object.entries(unzipSync(bytes))) {
+          out.push(new TextEncoder().encode(name), data);
+          if (name.endsWith(".zip")) out.push(...entriesOf(data));
+        }
+        return out;
+      };
+      const project = await workspace.exportProject({ layout: true });
+      if (!project.ok) throw new Error(project.message);
+      const backup = await workspace.exportAll();
+      if (!backup.ok) throw new Error(backup.message);
+      for (const zip of [project.bytes, backup.bytes]) {
+        expect(contains(zip)).toBe(false);
+        const entries = entriesOf(zip);
+        expect(entries.length).toBeGreaterThan(0);
+        expect(entries.some(contains)).toBe(false);
+      }
+    });
   });
 });

@@ -146,3 +146,28 @@ input[type="file"]:disabled::file-selector-button {
   border-color: transparent;
   cursor: not-allowed;
 }
+
+/* An anchor styled as a primary or secondary button (the push dialog's links): no underline, and a:hover would otherwise turn the text accent on accent. A ghost anchor keeps the link underline. */
+a.btn-primary,
+a.btn-secondary {
+  text-decoration: none;
+}
+
+/* The header's View on GitHub link (UX-63, ADR 0123) looks like its ghost buttons, with no underline. */
+.header-actions a.btn-ghost {
+  text-decoration: none;
+}
+
+.header-actions a.btn-ghost:hover {
+  color: var(--text);
+}
+
+a.btn-primary,
+a.btn-primary:hover {
+  color: var(--text-on-accent);
+}
+
+a.btn-secondary,
+a.btn-secondary:hover {
+  color: var(--text);
+}

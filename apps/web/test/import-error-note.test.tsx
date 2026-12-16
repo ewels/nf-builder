@@ -68,3 +68,27 @@ describe("F-714 import error note", () => {
     expect(host.querySelector('[role="alert"]')).not.toBeNull();
   });
 });
+
+describe("F-402 import error note sign-in", () => {
+  it("F-402 UX-63 IO-10: Sign in to GitHub… is a button that calls onSignIn, and is left out when there is no handler", () => {
+    const onSignIn = vi.fn();
+    const withSignIn: ImportErrorView = {
+      ...view,
+      actions: ["change-repo", "sign-in", "open-on-github"],
+    };
+    const host = render(
+      <ImportErrorNote
+        view={withSignIn}
+        repo="nf-core/rnaseqq"
+        onSignIn={onSignIn}
+      />,
+    );
+    const button = [...host.querySelectorAll("button")].find(
+      (b) => b.textContent === "Sign in to GitHub…",
+    );
+    act(() => button?.click());
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+    const bare = render(<ImportErrorNote view={withSignIn} repo="" />);
+    expect(bare.textContent).not.toContain("Sign in to GitHub");
+  });
+});
