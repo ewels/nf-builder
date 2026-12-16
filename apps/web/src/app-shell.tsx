@@ -5,6 +5,8 @@ import { useClipboardKeys } from "./canvas/use-clipboard-keys";
 import { DetailsHeader } from "./details/details-header";
 import { DetailsPane } from "./details/details-pane";
 import { useFileDropGuard } from "./files/drop";
+import { GithubAccountDialogHost } from "./github/github-account-dialog";
+import { GithubControlHost } from "./github/github-control";
 import { HistoryControls } from "./history/history-controls";
 import { useHistoryKeys } from "./history/use-history-keys";
 import { COLLAPSED_WIDTH, useLayout } from "./layout/layout-store";
@@ -141,6 +143,7 @@ export function AppShell(): JSX.Element {
           onNewProject={onNewProject}
           onImport={onImport}
           readOnly={readOnly}
+          github={<GithubControlHost />}
         />
         <div className="app-notices">
           <StorageNotice readOnly={readOnly} />
@@ -154,6 +157,7 @@ export function AppShell(): JSX.Element {
           </main>
         )}
         <ProjectDialogs />
+        <GithubAccountDialogHost />
         <ToastRegion />
         <WelcomeStatusBar
           languageVersion={languageVersions[0]}
@@ -186,6 +190,7 @@ export function AppShell(): JSX.Element {
           )
         }
         canExport={projects.current !== null && projects.opening === null}
+        github={<GithubControlHost />}
       />
       <div className="app-notices">
         <StorageNotice readOnly={readOnly} />
@@ -228,6 +233,7 @@ export function AppShell(): JSX.Element {
       </div>
       <PopupHost />
       <ProjectDialogs />
+      <GithubAccountDialogHost />
       <ToastRegion />
       <StatusBar
         diagnostics={diagnostics}

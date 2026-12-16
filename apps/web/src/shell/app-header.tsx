@@ -27,6 +27,8 @@ interface AppHeaderProps {
   readonly canExport: boolean;
   /** Below 1024 px (F-703, UX-04): the mark, the switcher, a Read-only badge, Export .zip and the theme; no New project…, Import, save state or version selector. */
   readonly readOnly?: boolean;
+  /** The GitHub account control (F-402, UX-63): after the last divider; not shown when read-only. */
+  readonly github?: ReactNode;
 }
 
 function VersionPicker({
@@ -104,10 +106,13 @@ export function WelcomeHeader({
   onNewProject,
   onImport,
   readOnly = false,
+  github,
 }: {
   readonly onNewProject: () => void;
   readonly onImport: () => void;
   readonly readOnly?: boolean;
+  /** The GitHub account control (F-402, UX-63), before the theme control; not shown when read-only. */
+  readonly github?: ReactNode;
 }): JSX.Element {
   return (
     <header className="app-header">
@@ -135,6 +140,7 @@ export function WelcomeHeader({
           </button>
         </div>
       )}
+      {readOnly ? null : github}
       <ThemeControl />
     </header>
   );
@@ -153,6 +159,7 @@ export function AppHeader({
   onExportNow,
   canExport,
   readOnly = false,
+  github,
 }: AppHeaderProps): JSX.Element {
   if (readOnly)
     return (
@@ -207,6 +214,7 @@ export function AppHeader({
         </button>
       </div>
       <Divider />
+      {github}
       <VersionPicker languageVersions={languageVersions} />
       <ThemeControl />
     </header>

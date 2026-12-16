@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { GithubMode } from "../github/account-store";
 import { BackupSummaryView } from "../import/backup-summary";
 import {
   githubImportProblem,
@@ -172,11 +173,21 @@ export interface NewProjectDialogProps {
     run: GithubImportRun,
     o: { signal: AbortSignal; onProgress(done: number, total: number): void },
   ): Promise<void>;
+  /** The GitHub account the import uses; none when not given (F-402). */
+  readonly account?: {
+    readonly mode: GithubMode;
+    readonly login: string | null;
+  };
+  /** Opens the GitHub account dialog on top of this one (F-402); `opener` gets focus back when it closes. */
+  onSignIn?(opener: HTMLElement): void;
   onClose(): void;
 }
 
+const NO_ACCOUNT = { mode: "none", login: null } as const;
+
 export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
   const modal = useModal(props.onClose);
+  const signIn = (opener: HTMLElement) => props.onSignIn?.(opener);
   const ids = useId();
   const titleId = `${ids}-title`;
   const [name, setName] = useState(DEFAULT_PROJECT_NAME);
@@ -470,7 +481,9 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
                 github={github}
                 source={source}
                 busy={modal.busy}
+                account={props.account ?? NO_ACCOUNT}
                 onSource={chooseSource}
+                onSignIn={signIn}
               />
             ) : null}
             {reviewing ? (
@@ -588,6 +601,7 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
                 onRetry={() => void submitGithub()}
                 onChangeRef={() => goTo("source", '[data-field="ref"]')}
                 onAddIgnore={() => goTo("review", ".import-ignore")}
+                onSignIn={signIn}
               />
             ) : modal.error ? (
               <p className="dialog-error" role="alert">

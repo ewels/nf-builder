@@ -193,3 +193,56 @@ describe("F-714 slim header", () => {
     expect(host.textContent).not.toContain("Export");
   });
 });
+
+describe("F-402 header GitHub control", () => {
+  const github = (
+    <button type="button" className="gh-slot">
+      GitHub
+    </button>
+  );
+  const order = (host: HTMLElement) =>
+    [...(host.querySelector("header")?.children ?? [])].map(
+      (el) => el.className.split(" ")[0],
+    );
+  it("F-402 UX-63: the github slot sits after the last divider and before the version picker in the full header, before Theme in the slim header, and not at all in the read-only header", () => {
+    const full = document.createElement("div");
+    full.innerHTML = renderToStaticMarkup(
+      <AppHeader {...props} github={github} />,
+    );
+    const o = order(full);
+    expect(o.lastIndexOf("header-divider")).toBeLessThan(o.indexOf("gh-slot"));
+    expect(o.indexOf("gh-slot")).toBeLessThan(o.indexOf("version-picker"));
+
+    const slim = document.createElement("div");
+    slim.innerHTML = renderToStaticMarkup(
+      <WelcomeHeader
+        onNewProject={() => undefined}
+        onImport={() => undefined}
+        github={github}
+      />,
+    );
+    const slimChildren = [...(slim.querySelector("header")?.children ?? [])];
+    const at = slimChildren.findIndex((el) => el.className === "gh-slot");
+    expect(at).toBeGreaterThan(0);
+    expect(
+      slimChildren[at + 1]?.querySelector(".theme-control"),
+    ).not.toBeNull();
+    expect(slimChildren).toHaveLength(at + 2);
+
+    const readOnly = document.createElement("div");
+    readOnly.innerHTML = renderToStaticMarkup(
+      <AppHeader {...props} readOnly github={github} />,
+    );
+    expect(readOnly.querySelector(".gh-slot")).toBeNull();
+    const slimReadOnly = document.createElement("div");
+    slimReadOnly.innerHTML = renderToStaticMarkup(
+      <WelcomeHeader
+        onNewProject={() => undefined}
+        onImport={() => undefined}
+        readOnly
+        github={github}
+      />,
+    );
+    expect(slimReadOnly.querySelector(".gh-slot")).toBeNull();
+  });
+});

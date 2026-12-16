@@ -5,6 +5,7 @@ import { GithubError } from "@nf-builder/sources/github";
 export type ImportErrorAction =
   | "retry"
   | "change-repo"
+  | "sign-in"
   | "open-on-github"
   | "change-ref"
   | "add-ignore"
@@ -58,7 +59,15 @@ export function importErrorView(
       return {
         title: "Repository not found",
         message,
-        actions: ["change-repo", "open-on-github"],
+        actions: error.authenticated
+          ? ["change-repo", "open-on-github"]
+          : ["change-repo", "sign-in", "open-on-github"],
+      };
+    case "unauthorized":
+      return {
+        title: "GitHub didn't accept the token",
+        message,
+        actions: ["sign-in"],
       };
     case "no-such-ref":
       return {
@@ -91,7 +100,11 @@ function messageOf(
         ? "Only github.com repositories can be imported."
         : "Enter a repository as owner/name or a github.com address.";
     case "not-found":
-      return `${ctx.repo} wasn't found on GitHub. Check the name. Private repositories can't be imported yet.`;
+      return error.authenticated
+        ? `${ctx.repo} wasn't found, or your token can't read it. Check the name and the token's repository access.`
+        : `${ctx.repo} wasn't found on GitHub. Check the name, or sign in if it's private.`;
+    case "unauthorized":
+      return "Your GitHub token is invalid, expired or revoked. Nothing was imported. Sign in again with a new token.";
     case "no-such-ref":
       return `${ctx.repo} has no branch, tag or commit called ${ctx.ref ?? "HEAD"}.`;
     case "empty":
@@ -99,7 +112,11 @@ function messageOf(
     case "rate-limited":
       if (error.host === "raw")
         return "GitHub is limiting downloads right now. Nothing was imported. Try again in a few minutes.";
-      return `GitHub's limit of 60 requests an hour without signing in is used up for this network. ${
+      return `${
+        error.authenticated
+          ? "GitHub's request limit for your token is used up."
+          : "GitHub's limit of 60 requests an hour without signing in is used up for this network."
+      } ${
         error.resetAt === null
           ? "Try again in a few minutes."
           : `Try again after ${new Date(error.resetAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.`

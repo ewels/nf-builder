@@ -16,6 +16,12 @@ const PROJECT = "nf-builder";
 export const NON_FETCHED_URLS: readonly NonFetchedUrl[] = [
   {
     match: "exact",
+    url: "https://github.com/settings/personal-access-tokens/new",
+    reason:
+      "TOKEN_PAGE_URL: the link in the GitHub account dialog (F-402); the user opens it in a new tab, the app never fetches it",
+  },
+  {
+    match: "exact",
     url: "http://www.w3.org/2000/svg",
     reason: "SVG namespace URI used by React DOM; an identifier, never fetched",
   },

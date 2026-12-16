@@ -2,6 +2,7 @@
 // source (Zip file or GitHub) and its inputs; the summary is the Review step (`import-review.tsx`, F-319). Presentational;
 // the state is in `zip-import.ts` and `use-github-import.ts` (AR-31).
 import { type JSX, useRef } from "react";
+import type { GithubMode } from "../github/account-store";
 import { ImportErrorNote } from "../import/import-error-actions";
 import type { GithubImportView } from "../import/use-github-import";
 import { FormRow } from "../ui/form-row";
@@ -71,7 +72,14 @@ export function ImportSection(props: {
   readonly github: GithubImportView;
   readonly source: ImportSource;
   readonly busy: boolean;
+  /** The GitHub account the import uses (F-402, ADR 0116): there is no token field here, only this line. */
+  readonly account: {
+    readonly mode: GithubMode;
+    readonly login: string | null;
+  };
   onSource(source: ImportSource): void;
+  /** Opens the GitHub account dialog; `opener` gets focus back when it closes. */
+  onSignIn(opener: HTMLElement): void;
 }): JSX.Element {
   const gh = props.github;
   const refInput = useRef<HTMLInputElement>(null);
@@ -109,6 +117,25 @@ export function ImportSection(props: {
           />
         )}
       </FormRow>
+      <div className="import-account">
+        <p className="muted">
+          {props.account.mode === "studio"
+            ? "Using this Studio's GitHub token."
+            : props.account.mode === "token" && props.account.login !== null
+              ? `Signed in to GitHub as ${props.account.login}.`
+              : "Public repositories only. Sign in to import a private one."}
+        </p>
+        {props.account.mode === "none" ? (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={props.busy}
+            onClick={(event) => props.onSignIn(event.currentTarget)}
+          >
+            Sign in to GitHub…
+          </button>
+        ) : null}
+      </div>
       <p className="muted" role="status">
         {gh.state.status === "checking" ? `Checking ${gh.state.slug}…` : null}
       </p>
@@ -122,6 +149,7 @@ export function ImportSection(props: {
             repoInput.current?.select();
           }}
           onChangeRef={() => refInput.current?.focus()}
+          onSignIn={props.onSignIn}
         />
       ) : null}
     </>

@@ -5,6 +5,7 @@ import { installedPackVersions, METRO_MMD_PATH } from "@nf-builder/engine";
 import { createRef, type JSX, useEffect, useRef } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
+import { githubAccount, useGithubAccount } from "../github/account-store";
 import { BackupReportDialog } from "../import/backup-summary";
 import { ImportReportDialog } from "../import/import-report-dialog";
 import { useGithubImport } from "../import/use-github-import";
@@ -86,6 +87,8 @@ export function ProjectDialogs(): JSX.Element {
   const regenerateMetroMap = useProjects((s) => s.regenerateMetroMap);
   const setNewRoute = useProjects((s) => s.setNewRoute);
   const closeDialog = useProjects((s) => s.closeDialog);
+  const accountMode = useGithubAccount((s) => s.mode);
+  const accountLogin = useGithubAccount((s) => s.login);
   // a dialog's own unmount can't restore focus, so put it back on the element that opened it once the dialog has gone
   // (WCAG 2.4.3). The store recorded that element when the dialog was requested, before the dialog took focus; if it has
   // left the page, the switcher's button gets focus.
@@ -106,6 +109,8 @@ export function ProjectDialogs(): JSX.Element {
           useZipImport={useZipImport}
           useGithubImport={useGithubImport}
           onImportGithub={importGithub}
+          account={{ mode: accountMode, login: accountLogin }}
+          onSignIn={(opener) => githubAccount().getState().openDialog(opener)}
           initialRoute={dialog.route}
           onRouteChange={setNewRoute}
           onCreate={create}
