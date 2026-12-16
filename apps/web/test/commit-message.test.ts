@@ -91,8 +91,12 @@ describe("F-409 commit message fields", () => {
   it("F-409 UX-63: joining gives the trimmed subject alone, or subject, a blank line and the trimmed description", () => {
     expect(joinCommitMessage(" Fix it ", "")).toBe("Fix it");
     expect(joinCommitMessage("Fix it", " \n  ")).toBe("Fix it");
-    expect(joinCommitMessage("Fix it", "\n More.\nTwice. \n")).toBe(
+    expect(joinCommitMessage("Fix it", "\n\nMore.\nTwice. \n")).toBe(
       "Fix it\n\nMore.\nTwice.",
+    );
+    // indentation on the first content line survives (a list, a code block)
+    expect(joinCommitMessage("Fix it", " \n    indented\n  - item  \n\n")).toBe(
+      "Fix it\n\n    indented\n  - item",
     );
     const text = defaultCommitMessage(list({ added: ["a.nf", "b.nf"] }));
     const { subject, description } = splitCommitMessage(text);

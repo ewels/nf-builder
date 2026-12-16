@@ -20,14 +20,16 @@ import { createBaselineTexts } from "./baseline-text";
 import { joinCommitMessage, splitCommitMessage } from "./commit-message";
 import { type DiffSources, PushDiffLoader } from "./push-diff";
 import {
+  canFastForward,
   defaultTarget,
   freeBranchName,
+  importedBranch,
   type PushFlowDeps,
   type PushPreparation,
   preparePush,
   runPush,
 } from "./push-flow";
-import { pushProblem } from "./push-messages";
+import { pushProblem, refusedFastForward } from "./push-messages";
 import { type PushPhase, prepOf } from "./push-phase";
 import { githubSync, useGithubSync } from "./sync-store";
 
@@ -82,6 +84,7 @@ export function PushDialogHost(): JSX.Element | null {
   const [target, setTarget] = useState<"branch" | "new-branch">("branch");
   const [branchName, setBranchName] = useState("");
   const nameEdited = useRef(false);
+  const targetKept = useRef(false);
   const edited = useRef(false);
   const alive = useRef(true);
   const projectId = current?.id ?? null;
@@ -108,7 +111,16 @@ export function PushDialogHost(): JSX.Element | null {
           setSubject(split.subject);
           setDescription(split.description);
         }
-        setTarget(defaultTarget(prep));
+        // the first check picks the default; later ones keep the user's choice unless it became impossible
+        const kept = targetKept.current;
+        setTarget((chosen) =>
+          !kept
+            ? defaultTarget(prep)
+            : chosen === "branch" && !canFastForward(prep)
+              ? "new-branch"
+              : chosen,
+        );
+        targetKept.current = true;
         if (!nameEdited.current) setBranchName(prep.preview);
         setPhase({ kind: "ready", prep });
         // a legacy project's baseline was just built: the header and the unsaved-changes guard now have its count (ADR 0117)
@@ -139,6 +151,7 @@ export function PushDialogHost(): JSX.Element | null {
     if (!open) {
       edited.current = false;
       nameEdited.current = false;
+      targetKept.current = false;
     }
   }, [open]);
 
@@ -178,15 +191,31 @@ export function PushDialogHost(): JSX.Element | null {
       outcome.kind === "failed" &&
       outcome.problem.code === "not-fast-forward"
     ) {
-      // the branch moved: look again, then offer a new branch with a fresh free name
-      const problem = outcome.problem;
+      // GitHub refused the fast-forward: look again to tell a moved head from a protected branch, then offer a new branch with a fresh
+      // free name
       try {
         const fresh = await preparePush(deps(), prep.projectId);
         if (!alive.current) return;
+        const target = fresh.check?.target;
+        const moved =
+          target === undefined
+            ? null
+            : target.kind === "branch"
+              ? false
+              : target.reason === "moved"
+                ? true
+                : null;
         nameEdited.current = false;
         setBranchName(fresh.preview);
         setTarget("new-branch");
-        setPhase({ kind: "ready", prep: fresh, problem });
+        setPhase({
+          kind: "ready",
+          prep: fresh,
+          problem: refusedFastForward(
+            importedBranch(fresh) ?? importedBranch(prep),
+            moved,
+          ),
+        });
       } catch {
         if (!alive.current) return;
         const preview = await freeBranchName(deps(), prep.source).catch(
@@ -195,7 +224,11 @@ export function PushDialogHost(): JSX.Element | null {
         if (!alive.current) return;
         setBranchName(preview);
         setTarget("new-branch");
-        setPhase({ kind: "ready", prep, problem });
+        setPhase({
+          kind: "ready",
+          prep,
+          problem: refusedFastForward(importedBranch(prep), null),
+        });
       }
     } else if (outcome.kind === "failed")
       setPhase({ kind: "failed", problem: outcome.problem, prep });
@@ -238,6 +271,12 @@ export function PushDialogHost(): JSX.Element | null {
           onBranchName={(name) => {
             nameEdited.current = true;
             setBranchName(name);
+            // a new name is no longer the taken one
+            setPhase((p) =>
+              p.kind === "ready" && p.problem?.code === "ref-exists"
+                ? { kind: "ready", prep: p.prep }
+                : p,
+            );
           }}
           onPush={() => void push()}
           onRefresh={() => setAttempt((n) => n + 1)}

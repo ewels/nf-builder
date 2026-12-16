@@ -53,11 +53,11 @@ export function splitCommitMessage(text: string): {
   };
 }
 
-/** The commit's message: the subject alone, or the subject, a blank line and the description (trimmed) when there is one. */
+/** The commit's message: the subject alone, or the subject, a blank line and the description when there is one. The description keeps its indentation: only leading and trailing blank lines and trailing whitespace go. */
 export function joinCommitMessage(
   subject: string,
   description: string,
 ): string {
-  const body = description.trim();
+  const body = description.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
   return body === "" ? subject.trim() : `${subject.trim()}\n\n${body}`;
 }

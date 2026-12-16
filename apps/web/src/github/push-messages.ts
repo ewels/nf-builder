@@ -36,6 +36,39 @@ function when(error: GithubError): string {
   return `in ${Math.round(s / 60)} minutes`;
 }
 
+/**
+ * What a refused fast-forward means, from a second look at the branch (ADR 0117 point 5): GitHub answers 422 for a moved head and for a
+ * protected branch alike. `moved` is true when the head moved, false when it didn't, null when the second look failed.
+ */
+export function refusedFastForward(
+  branch: string | null,
+  moved: boolean | null,
+): PushProblem {
+  const name = branch ?? "The branch";
+  const base = {
+    retry: false,
+    signIn: false,
+    code: "not-fast-forward",
+  } as const;
+  if (moved === true)
+    return {
+      ...base,
+      title: "The branch changed while pushing",
+      message: `${name} changed on GitHub while pushing, so it wasn't updated. Push to a new branch instead.`,
+    };
+  if (moved === false)
+    return {
+      ...base,
+      title: "GitHub refused to update the branch",
+      message: `GitHub didn't accept a direct commit to ${name}; it may be protected. Push to a new branch and open a pull request instead.`,
+    };
+  return {
+    ...base,
+    title: "Couldn't update the branch",
+    message: `${name} wasn't updated. Push to a new branch instead.`,
+  };
+}
+
 export function pushProblem(
   error: unknown,
   context: PushProblemContext,

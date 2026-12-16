@@ -262,6 +262,8 @@ describe("pushChanges", () => {
       "a.b",
       "x@y",
       "release-1.0",
+      "feature/HEAD",
+      "locked/lock",
     ])
       expect(branchNameProblem(ok, "main")).toBeNull();
     expect(branchNameProblem("", "main")).toBe("Enter a branch name.");
@@ -286,6 +288,9 @@ describe("pushChanges", () => {
       "a/",
       "a.",
       "a.lock",
+      "a.lock/b",
+      "x/y.lock/z",
+      "HEAD",
       "x/.hidden",
       ".hidden",
       "a\u007fb",

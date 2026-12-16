@@ -162,7 +162,9 @@ export function branchNameProblem(
   if (name.startsWith("/") || name.endsWith("/") || name.includes("//"))
     return bad("start or end with /, or contain //");
   if (name.endsWith(".")) return bad("end with a dot");
-  if (name.endsWith(".lock")) return bad("end with .lock");
+  if (name === "HEAD") return bad("be HEAD");
+  if (name.split("/").some((part) => part.endsWith(".lock")))
+    return bad("have a part that ends with .lock");
   if (name.split("/").some((part) => part.startsWith(".")))
     return bad("have a part that starts with a dot");
   return null;

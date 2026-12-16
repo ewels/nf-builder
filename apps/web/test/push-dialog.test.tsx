@@ -189,6 +189,9 @@ describe("F-409 push dialog", () => {
       "Pushed to the new branch nf-builder/2026-12-16-2",
     );
     expect(text()).toContain("couldn't record it: Storage is full.");
+    expect(text()).toContain(
+      "The next push can't update the imported branch directly, so the dialog will offer a new branch.",
+    );
     expect(
       (host.querySelector('a[href*="/compare/"]') as HTMLAnchorElement)
         .textContent,
@@ -389,6 +392,8 @@ describe("F-409 push dialog: Push to", () => {
     );
     expect(radios()[1]?.checked).toBe(true);
     expect(nameField().value).toBe("nf-builder/2026-12-16-2");
+    // the cursor goes to the name, as after a name that is taken
+    expect(document.activeElement).toBe(nameField());
     await show(
       props({
         phase: {
@@ -411,5 +416,23 @@ describe("F-409 push dialog: Push to", () => {
     expect(nameField().value).toBe("feature/x");
     expect(nameField().getAttribute("aria-invalid")).toBe("true");
     expect(document.activeElement).toBe(nameField());
+    // the field is described by the alert that says the name is taken
+    const described = (
+      nameField().getAttribute("aria-describedby") ?? ""
+    ).split(" ");
+    expect(
+      described.map((id) => document.getElementById(id)?.textContent),
+    ).toContainEqual(
+      expect.stringContaining(
+        "A branch named feature/x already exists on GitHub. Choose another name.",
+      ),
+    );
+  });
+
+  it("F-409 UX-63: the lone button that checks the branch again is named Check the branch again, not Refresh", async () => {
+    const p = await show(props());
+    expect(button("Refresh")).toBeUndefined();
+    await act(async () => button("Check the branch again")?.click());
+    expect(p.onRefresh).toHaveBeenCalledTimes(1);
   });
 });

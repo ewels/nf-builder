@@ -158,6 +158,15 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     expect(named("main.nf").getAttribute("aria-expanded")).toBe("true");
   });
 
+  const hooks: { onUpdate?: () => void } = {};
+  const setValue = (el: HTMLInputElement, v: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set?.call(el, v);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
   const pushable = (
     branchHead: () => string,
     created: string[],
@@ -193,7 +202,10 @@ describe("F-409 F-410 F-411 push dialog host", () => {
         messages.push(c.message);
         return { sha: "c".repeat(40) };
       },
-      updateBranch: async () => "not-fast-forward",
+      updateBranch: async () => {
+        hooks.onUpdate?.();
+        return "not-fast-forward";
+      },
       createBranch: async (_r: unknown, name: string) => {
         created.push(name);
         return exists ? "exists" : "created";
@@ -230,6 +242,8 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     expect(radios().map((r) => r.checked)).toEqual([false, true]);
     expect(radios()[0]?.disabled).toBe(true);
     expect(nameField().value).toMatch(/^nf-builder\/\d{4}-\d{2}-\d{2}-1$/);
+    // the cursor goes to the name
+    expect(document.activeElement).toBe(nameField());
     const name = nameField().value;
     act(() => named("Commit and push").click());
     await flush();
@@ -238,6 +252,78 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     expect(document.body.textContent).toContain(
       `Pushed to the new branch ${name}.`,
     );
+  });
+
+  it("F-409 IO-17 UX-63 ADR-0117: a refused fast-forward on a branch that did not move says GitHub refused a direct commit (it may be protected), selects New branch and keeps the direct option enabled", async () => {
+    const created: string[] = [];
+    const github = pushable(() => SHA, created, false, true);
+    await openDialog(<PushDialogHost />, github);
+    act(() => named("Commit and push").click());
+    await flush();
+    await flush();
+    const alert = document.querySelector('[role="alert"]')?.textContent ?? "";
+    expect(alert).toContain("GitHub refused to update the branch");
+    expect(alert).toContain(
+      "GitHub didn't accept a direct commit to main; it may be protected. Push to a new branch and open a pull request instead.",
+    );
+    expect(radios().map((r) => r.checked)).toEqual([false, true]);
+    expect(radios()[0]?.disabled).toBe(false);
+    expect(document.activeElement).toBe(nameField());
+    expect(created).toEqual([]);
+  });
+
+  it("F-409 IO-17 UX-63 ADR-0117: when the second look at the branch fails, the refused fast-forward says only that the branch wasn't updated", async () => {
+    let fail = false;
+    hooks.onUpdate = () => {
+      fail = true;
+    };
+    const github = pushable(
+      () => {
+        if (fail) throw new Error("offline");
+        return SHA;
+      },
+      [],
+      false,
+      true,
+    );
+    await openDialog(<PushDialogHost />, github);
+    act(() => named("Commit and push").click());
+    await flush();
+    await flush();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      "main wasn't updated. Push to a new branch instead.",
+    );
+    // with no head to compare, the push options wait for the next check
+    expect(radios()).toEqual([]);
+  });
+
+  it("F-409 UX-63: Check the branch again keeps New branch and the typed name when the direct option is still possible, and switches to New branch when it no longer is", async () => {
+    let head = SHA;
+    const github = pushable(() => head, [], false, true);
+    await openDialog(<PushDialogHost />, github);
+    expect(radios().map((r) => r.checked)).toEqual([true, false]);
+    // the user chose New branch on purpose: a second look keeps it
+    act(() => radios()[1]?.click());
+    await flush();
+    setValue(nameField(), "feature/mine");
+    act(() => named("Check the branch again").click());
+    await flush();
+    await flush();
+    expect(radios().map((r) => r.checked)).toEqual([false, true]);
+    expect(nameField().value).toBe("feature/mine");
+    // back on the direct option, then the branch moves: it is no longer possible
+    act(() => radios()[0]?.click());
+    expect(radios()[0]?.checked).toBe(true);
+    act(() => named("Check the branch again").click());
+    await flush();
+    await flush();
+    expect(radios().map((r) => r.checked)).toEqual([true, false]);
+    head = "b".repeat(40);
+    act(() => named("Check the branch again").click());
+    await flush();
+    await flush();
+    expect(radios()[0]?.disabled).toBe(true);
+    expect(radios().map((r) => r.checked)).toEqual([false, true]);
   });
 
   it("F-409 IO-17 UX-63: choosing New branch and an existing name shows ref-exists, keeps the name and focuses the field; another name then pushes", async () => {
@@ -265,6 +351,22 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     expect(nameField().value).toBe("feature/taken");
     expect(radios()[1]?.checked).toBe(true);
     expect(document.activeElement).toBe(nameField());
+    // the field is described by the message, and editing the name clears it
+    const described = (nameField().getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent ?? "");
+    expect(described.join(" ")).toContain("already exists on GitHub");
+    setValue(nameField(), "feature/free");
+    await flush();
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(nameField().getAttribute("aria-invalid")).toBe("false");
+    expect(nameField().getAttribute("aria-describedby")).toBeNull();
+    // the same fake still says the name exists: the push reaches the new name
+    act(() => named("Commit and push").click());
+    await flush();
+    await flush();
+    expect(created).toEqual(["feature/taken", "feature/free"]);
+    expect(nameField().value).toBe("feature/free");
   });
 
   it("F-409 UX-63: the default message fills Commit message with its first line and Extended description with the rest; the commit gets both, and Commit and push is disabled while the subject is blank", async () => {
@@ -292,7 +394,7 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     await flush();
     await flush();
     expect(messages).toEqual([
-      "Fix the thing\n\nBecause it was broken.\nTwice.",
+      "Fix the thing\n\n  Because it was broken.\nTwice.",
     ]);
     type(subject(), "   ");
     expect(named("Commit and push").disabled).toBe(true);

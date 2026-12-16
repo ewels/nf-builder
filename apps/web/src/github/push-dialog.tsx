@@ -80,6 +80,8 @@ function PushTo(props: {
   readonly disabled: boolean;
   /** The name is taken: mark the field and say why. */
   readonly nameTaken: boolean;
+  /** The id of the alert that says the name is taken. */
+  readonly takenId: string;
   readonly inputRef: RefObject<HTMLInputElement | null>;
   onTarget(target: "branch" | "new-branch"): void;
   onBranchName(name: string): void;
@@ -95,6 +97,13 @@ function PushTo(props: {
       : null;
   const problemId = `${ids}-problem`;
   const whyId = `${ids}-why`;
+  const describedBy =
+    [
+      nameProblem === null ? null : problemId,
+      props.nameTaken ? props.takenId : null,
+    ]
+      .filter((id) => id !== null)
+      .join(" ") || undefined;
   return (
     <fieldset className="push-target" disabled={props.disabled}>
       <legend>Push to</legend>
@@ -136,7 +145,7 @@ function PushTo(props: {
               spellCheck={false}
               autoComplete="off"
               aria-invalid={nameProblem !== null || props.nameTaken}
-              aria-describedby={nameProblem === null ? undefined : problemId}
+              aria-describedby={describedBy}
               onChange={(event) => props.onBranchName(event.target.value)}
             />
           </label>
@@ -247,10 +256,17 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
         ? (phase.problem ?? phase.prep.checkProblem)
         : null;
   const nameTaken = problem?.code === "ref-exists";
-  // a name that already exists keeps the field and puts the cursor in it
+  // a name that already exists, or a refused fast-forward, goes back to the form with a new branch to name: the cursor goes to the field
+  const refocus =
+    phase.kind === "ready" &&
+    (phase.problem?.code === "ref-exists" ||
+      phase.problem?.code === "not-fast-forward")
+      ? phase.problem
+      : null;
   useEffect(() => {
-    if (nameTaken) nameInput.current?.focus();
-  }, [nameTaken]);
+    if (refocus !== null) nameInput.current?.focus();
+  }, [refocus]);
+  const alertId = `${ids}-alert`;
   const retry = () => {
     if (phase.kind === "failed" && phase.prep?.check) props.onPush();
     else props.onRefresh();
@@ -304,7 +320,7 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
           <>
             {phase.unrecorded !== null ? (
               <p className="dialog-warning">
-                {`Pushed, but nf-builder couldn't record it: ${phase.unrecorded} The next push will go to a new branch.`}
+                {`Pushed, but nf-builder couldn't record it: ${phase.unrecorded} The next push can't update the imported branch directly, so the dialog will offer a new branch.`}
               </p>
             ) : null}
             <p className="push-links">
@@ -334,7 +350,7 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
                 className="btn btn-ghost"
                 onClick={props.onRefresh}
               >
-                Refresh
+                Check the branch again
               </button>
             </p>
             {prep.adopted ? (
@@ -385,6 +401,7 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
                 branchName={props.branchName}
                 disabled={phase.kind === "pushing"}
                 nameTaken={nameTaken}
+                takenId={alertId}
                 inputRef={nameInput}
                 onTarget={props.onTarget}
                 onBranchName={props.onBranchName}
@@ -393,7 +410,7 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
           </>
         ) : null}
         {problem !== null ? (
-          <div className="dialog-error" role="alert">
+          <div className="dialog-error" role="alert" id={alertId}>
             <p>
               <strong>{problem.title}</strong>
             </p>

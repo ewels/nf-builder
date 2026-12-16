@@ -169,7 +169,8 @@ export function errorFromWrite(
       detail,
     );
   if (status === 422) {
-    // ADR 0117 point 5: any 422 on the fast-forward (not a fast-forward, a protected branch, a failed rule) falls back to a new branch
+    // ADR 0117 point 5: any 422 on the fast-forward (not a fast-forward, a protected branch, a failed rule) is `not-fast-forward`; the
+    // caller looks at the branch again to tell a moved head from a refusal, and either way offers a new branch
     if (call === "update-ref")
       return new GithubError(
         "not-fast-forward",
