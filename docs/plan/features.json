@@ -1263,23 +1263,24 @@
     },
     {
       "id": "F-402",
-      "milestone": "M8",
+      "milestone": "M9",
       "description": "Import a private GitHub repo with a token held in memory by default; optional remember-on-device.",
       "spec": [
         "IO-10",
         "IO-15",
-        "QA-33"
+        "QA-33",
+        "ADR-0113"
       ],
       "depends_on": [
         "F-401"
       ],
       "steps": [
-        "Import from a private test repo with a fine-grained token",
+        "Import from a private test repo with a fine-grained token (end-to-end against a mocked GitHub; a live private repo once the maintainer provides one)",
         "Reload: the token is gone unless remember was ticked",
-        "The token never appears in exports or console output"
+        "The token never appears in exports, backups, console output or error messages"
       ],
       "passes": false,
-      "notes": "Deferred past v0.1 by the maintainer on 2026-11-22 (ADR 0030); milestone M8 holds deferred features. From F-401: add the token field, an `Authorization` header (which preflights; S4 saw 204 with `*`) and the blobs API to `createGithubClient` in `@nf-builder/sources/github` (ADR 0057)."
+      "notes": "Deferred past v0.1 by the maintainer on 2026-11-22 (ADR 0030); milestone M8 holds deferred features. From F-401: add the token field, an `Authorization` header (which preflights; S4 saw 204 with `*`) and the blobs API to `createGithubClient` in `@nf-builder/sources/github` (ADR 0057). Brought back into scope 2026-12-16 by the maintainer's GitHub sync request (ADR 0113, supersedes ADR 0030 for F-402): milestone M9; the token comes from the shared GitHub account dialog."
     },
     {
       "id": "F-718",
@@ -2092,6 +2093,107 @@
       ],
       "passes": true,
       "notes": "Split from F-403 on 2026-11-23 (ADR 0053): v0.1 projects hold text files only and imports skip binary files; deferred past v0.1 (ADR 0030). From F-605 (2026-11-28, ADR 0059, `scope-change`): step 4 is F-605's step 2, moved here because v0.1 projects hold text files only. Route a binary path in `openPath` to the notice, not to `readFile` and a file tab. From F-404 (2026-11-28, ADR 0062): export writes text through `TextEncoder`; write stored binary files' bytes unchanged once they are stored, and drop the dialog's skipped-files note for them. Pulled into v0.1 by the maintainer, 2026-11-28 (ADR 0071). From F-406 (2026-12-04, ADR 0087): the backup writer (`zipBackup`, shared entries with `zipProject`) and `readBackup`/`createProjects` carry text only; once binaries are stored, the backup must carry their bytes (test \"F-406 F-407: backup round-trips a png\"). From F-504 (ADR 0088): registry bundles with base64 (binary) files are refused; with binaries stored, lifting that refusal is a small follow-up (the bytes `create` patch). Verified 2026-12-04: steps 1-4 by `e2e/binary-files.spec.ts` (F-407); backups carry binaries (\"F-406 F-407\" tests); ADR 0089. UX-16 adds of binary files remain skipped (follow-up)."
+    },
+    {
+      "id": "F-408",
+      "milestone": "M9",
+      "description": "GitHub baseline and change list: imports store each file's blob SHA and mode; the worker computes added, modified and deleted files against it.",
+      "spec": [
+        "IO-16",
+        "IO-13",
+        "IO-04",
+        "ADR-0113"
+      ],
+      "depends_on": [
+        "F-402"
+      ],
+      "steps": [
+        "Import a repository (mocked GitHub): every imported file's stored baseline SHA equals the tree listing's blob SHA, and the change list is empty",
+        "Edit one file, add one and delete one: the change list shows exactly those three, and files the import skipped are not listed",
+        "Export a backup and restore it: the restored project has the same baseline and change list"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "F-409",
+      "milestone": "M9",
+      "description": "Commit and push dialog: one commit on the linked branch when it fast-forwards, otherwise a new branch with a pull request link.",
+      "spec": [
+        "IO-17",
+        "IO-18",
+        "UX-63",
+        "QA-33",
+        "ADR-0113"
+      ],
+      "depends_on": [
+        "F-408"
+      ],
+      "steps": [
+        "With the branch unchanged, Commit and push sends one commit whose tree holds the edits and keeps skipped files and modes, fast-forwards the branch, and the change list is empty after",
+        "With the branch moved on GitHub, the dialog says a new branch will be created; the push creates `nf-builder/<date>-<n>` and links to the compare page",
+        "A failed push (401, 403, network) leaves the project, baseline and source unchanged and shows the reason; the token appears in no request URL, console message or error text"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "F-410",
+      "milestone": "M9",
+      "description": "GitHub status in the header and welcome page, and the leave warning for unpushed changes.",
+      "spec": [
+        "UX-63",
+        "IO-01",
+        "ADR-0113"
+      ],
+      "depends_on": [
+        "F-408"
+      ],
+      "steps": [
+        "The header control shows not linked, signed out, up to date and 'N changes' for the matching projects, and opens the push dialog",
+        "The welcome page lists each linked project's change count",
+        "With unpushed changes a reload asks first; after a push, or with no changes, it does not"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "F-411",
+      "milestone": "M9",
+      "description": "Side-by-side diffs of changed files in the push dialog.",
+      "spec": [
+        "UX-63",
+        "ADR-0113"
+      ],
+      "depends_on": [
+        "F-409"
+      ],
+      "steps": [
+        "Opening a modified file in the push dialog shows a Monaco diff of the baseline text against the current text, fetched once per file",
+        "An added file shows an empty left side and a deleted file an empty right side"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "F-412",
+      "milestone": "M9",
+      "description": "Seqera Studios image: Caddy serves the app and proxies GitHub with the container's token; the app detects it at runtime.",
+      "spec": [
+        "IO-19",
+        "IO-15",
+        "QA-33",
+        "ADR-0114"
+      ],
+      "depends_on": [
+        "F-402"
+      ],
+      "steps": [
+        "The `studio-image` workflow builds the image; in the container smoke test the app loads, `nf-builder-runtime.json` is served, and a proxied request reaches a stub upstream with the token while no response carries it",
+        "With a runtime file naming a proxy, the app's GitHub calls go to its own origin with no Authorization header and the account dialog says it uses the Studio's token; without the file the app behaves as on Pages"
+      ],
+      "passes": false,
+      "notes": ""
     }
   ]
 }
