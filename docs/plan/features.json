@@ -1753,7 +1753,8 @@
         "UX-41",
         "UX-60",
         "ADR-0102",
-        "ADR-0103"
+        "ADR-0103",
+        "ADR-0118"
       ],
       "depends_on": [
         "F-709"
@@ -1761,14 +1762,14 @@
       "steps": [
         "The directive picker and the Directives section stay inside the edit popup at 1440×900 and 1024×768, in light and dark",
         "Every dialog, the edit popup included, keeps its head and footer in view while its body scrolls, at 1440×900 and 1024×700; Cancel and the primary are visible in the New project template and import routes",
-        "A record output (Samplesheet to MultiQC, FASTQC) shows read-only like a record input, with no empty name and type fields and no single-line field holding newlines",
+        "A record output (Samplesheet to MultiQC, FASTQC) shows in the record editor like a record input, with no empty name and type fields and no single-line field holding newlines",
         "After Graph, Split, Graph the graph is refitted to the full pane: no node is cut off",
         "\"Open nextflow.config\", \"Add take\", \"Add emit\" and the schema \"Remove <name>\" use the shared button classes in light and dark, also before the config chunk loads",
         "Schema parameter rows keep their move arrows and group select on one line at 1440 px; meta.yml tool fields show each label beside its field in a grid with values not cut off",
         "The Files tree highlights the active tab's file"
       ],
       "passes": true,
-      "notes": "Bugs 1 to 8 of the audit. The dialog frame fix (fixed head and footer, scrolling body) is the shared one in ui/dialog.css that F-711 and F-712 build on."
+      "notes": "Bugs 1 to 8 of the audit. The dialog frame fix (fixed head and footer, scrolling body) is the shared one in ui/dialog.css that F-711 and F-712 build on. 2026-12-16: step 3 follows the maintainer's record editor (ADR 0118)."
     },
     {
       "id": "F-711",
