@@ -128,3 +128,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0122](0122-not-linked-label.md) | An unlinked project says "Not linked" when GitHub is connected | Accepted (agent) |
 | [0123](0123-header-without-import-and-view-on-github.md) | The header drops Import, and a linked project shows View on GitHub instead of Export .zip | Accepted (agent) |
 | [0124](0124-sync-primary-only-with-changes.md) | Sync is primary only with changes to push | Accepted (agent) |
+| [0125](0125-create-github-repository.md) | Create a GitHub repository from the New project dialog, and ask for the permissions syncing needs | Accepted (agent) |

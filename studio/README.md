@@ -17,7 +17,7 @@ Seqera requires, in the workspace: the Maintain role or above, Data Explorer ena
 ### Add your GitHub token (optional)
 
 1. In the user menu, open Secrets and add a user secret named `GITHUB_TOKEN` (or `GH_TOKEN`; `start.sh` takes `GH_TOKEN` first, as Git does).
-2. Use a fine-grained personal access token with Contents: read and write on the repositories you want to push to. Add Workflows if you push `.github/workflows/` files.
+2. Use a fine-grained personal access token with Contents and Workflows: Read and write on the repositories you sync (nf-builder projects publish docs through `.github/workflows/`). To create new repositories from nf-builder, also give it Repository creation: Read and write.
 
 Seqera passes a user secret to a Studio session as an environment variable only when all of these hold: the workspace belongs to an organisation and you are a participant in it, the Studio is private and you created and started it, and the compute environment is AWS Batch, AWS Cloud, Seqera Compute or Google Cloud. Seqera notes that user secrets in Studio sessions are not yet available in every workspace.
 
