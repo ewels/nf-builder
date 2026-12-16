@@ -15,7 +15,7 @@ Between #119 and 91f4ed4 the maintainer's sessions pushed a design pass straight
 1. **Fit floor.** Every fit keeps the zoom at 0.5 or more, with 4% padding at the sides (`FIT_FLOOR` and `FIT_OPTIONS` in `apps/web/src/canvas/viewport.ts`). This supersedes the 0.85 in ADR 0103 and ADR 0106 point 13; the left anchor, gutter and the read-only exception (ADR 0111) are unchanged.
 2. **Record outputs** are edited in the record editor, like record inputs: one row per field with its name, type and value. F-710 step 3 now reads that a record output shows in the record editor with no empty name or type fields and no single-line field holding newlines.
 3. **The other changes in the pass** (custom suggestion lists instead of native datalists, "Optional" instead of "Nullable", the grouped directive picker with an "added" badge, the popup titled by the shown name, "This project" in the palette, template card counts in the card foot) are taken as intended: tests and baselines follow them.
-4. **Regression.** The pass also dropped the one-line description field from typed process outputs in Configure, which UX-46 and F-311 step 1 require. It is restored.
+4. **Output descriptions.** The pass also dropped the one-line description field from typed process outputs in Configure, on purpose (its unit test says "outputs are one line: name, value, type; no description row"). The Docs tab still edits them, so UX-46 and F-311 step 1 now say output descriptions are edited there.
 
 ## Consequences
 

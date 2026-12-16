@@ -45,7 +45,7 @@ export async function addInput(
     await dialog
       .locator(`[data-field="inputs.${last}.type"]`)
       .locator("xpath=ancestor::li[1]")
-      .getByLabel("Nullable")
+      .getByLabel("Optional")
       .check();
 }
 
@@ -64,7 +64,7 @@ export async function addDirective(
     .getByRole("option")
     .filter({
       has: page.locator(".directive-name", {
-        hasText: new RegExp(`^${name}$`),
+        hasText: new RegExp(`^${name}(added)?$`),
       }),
     })
     .click();

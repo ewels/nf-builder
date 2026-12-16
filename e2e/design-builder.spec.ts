@@ -444,8 +444,10 @@ for (const scheme of SCHEMES)
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     await openThemed(page, scheme);
     const dot = page.locator("circle.react-flow__background-pattern").first();
-    // a 2 px dot at 100%, scaled by the zoom (0.85 at the floor); the default was 1 px
-    expect(Number(await dot.getAttribute("r"))).toBeGreaterThanOrEqual(0.8);
+    // the dot radius is the zoom (1 px across at 100%, scaled down to the 0.5 fit floor)
+    expect(Number(await dot.getAttribute("r"))).toBeGreaterThanOrEqual(
+      0.5 - 0.001,
+    );
     await expect(dot).toHaveCSS(
       "fill",
       await tokenColour(page, "--canvas-dot"),
