@@ -100,6 +100,10 @@ export function connectEngine(
     openProject: (id) => race(remote.openProject(id)),
     renameProject: (id, name) => race(remote.renameProject(id, name)),
     deleteProject: (id) => race(remote.deleteProject(id)),
+    changes: (projectId) => race(remote.changes(projectId)),
+    changeCounts: () => race(remote.changeCounts()),
+    adoptBaseline: (projectId, sha, entries) =>
+      race(remote.adoptBaseline(projectId, sha, entries)),
     projectFileCounts: () => race(remote.projectFileCounts()),
     readSetting: (key) => race(remote.readSetting(key)),
     writeSetting: (key, value) => race(remote.writeSetting(key, value)),

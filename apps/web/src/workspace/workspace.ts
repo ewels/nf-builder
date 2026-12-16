@@ -18,8 +18,16 @@ import {
   projectTreeOf,
   templateFiles,
 } from "@nf-builder/engine";
+import {
+  type BaselineEntry,
+  changeCount,
+  diffBaseline,
+  storedBytes,
+  validBaseline,
+} from "@nf-builder/sources";
 import { createAutosaver, type Timer } from "./autosave";
 import { backupMeta, backupStatsOf, planRestore } from "./backup";
+import { createBlobShaCache } from "./blob-shas";
 import { createImportStager } from "./import-stage";
 import type { ProjectDb } from "./project-db";
 import { normaliseProjectName } from "./project-name";
@@ -34,6 +42,7 @@ import {
   INITIAL_STATUS,
   type NewProject,
   type OpenedProject,
+  type ProjectChanges,
   type ProjectMeta,
   type ProjectSource,
   type RestoredBackup,
@@ -52,6 +61,8 @@ interface WorkspaceOptions {
   readonly now?: () => number;
   readonly newId?: () => string;
   readonly timer?: Timer;
+  /** Git blob SHA of some bytes; for tests that count hashing (F-408). Default: `gitBlobSha`. */
+  readonly hash?: (bytes: Uint8Array) => Promise<string>;
   /** Loads the zip writer; the default is a dynamic import, so it is a separate worker chunk (F-404). */
   readonly loadExport?: () => Promise<
     typeof import("@nf-builder/sources/export")
@@ -79,6 +90,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
   const now = options.now ?? (() => Date.now());
   const newId = options.newId ?? randomId;
   const importer = createImportStager();
+  const shas = createBlobShaCache(options.hash);
   const loadExport =
     options.loadExport ?? (() => import("@nf-builder/sources/export"));
 
@@ -162,6 +174,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     serial(async () => {
       const result = await call();
       if (!("files" in result)) return result;
+      shas.open.forget(result.files.map((f) => f.path));
       if (currentId) autosaver.record(currentId, result.files);
       return withoutBytes(result) as R;
     });
@@ -192,6 +205,54 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     return { chosen, listed, plan };
   };
 
+  /** The local blob SHA of every file of a project: the open one from the engine, others from storage (F-408). */
+  const localShas = async (
+    meta: ProjectMeta,
+  ): Promise<ReadonlyMap<string, string> | null> => {
+    const store = needDb();
+    if (currentId === meta.id) {
+      const listed = await engine.listFiles();
+      if (!("ok" in listed)) {
+        const out = new Map<string, string>();
+        for (const { path, binary } of listed.files) {
+          const sha = await shas.open.sha(path, async () => {
+            if (binary) return engine.readBytes(path);
+            const text = await engine.readFile(path);
+            return text === null ? null : storedBytes({ text });
+          });
+          if (sha !== null) out.set(path, sha);
+        }
+        return out;
+      }
+    }
+    const stored = await store.readProject(meta.id);
+    if (!stored) return null;
+    return shas.stored(
+      meta.id,
+      stored.project.updatedAt,
+      async () => stored.files,
+    );
+  };
+
+  const metaOf = (id: string): ProjectMeta | undefined =>
+    status.current?.id === id
+      ? status.current
+      : status.projects.find((p) => p.id === id);
+
+  /** Changes against a stored baseline; `null` baseline entries means none (F-408). */
+  const changesOf = async (id: string): Promise<ProjectChanges> => {
+    const meta = metaOf(id);
+    if (!meta) throw new Error("That project no longer exists.");
+    const { source } = meta;
+    if (source?.kind !== "github") return { kind: "not-linked" };
+    const baseline = await needDb().readBaseline(id);
+    if (baseline.length === 0) return { kind: "no-baseline", source };
+    const local = await localShas(meta);
+    if (local === null) throw new Error("That project no longer exists.");
+    const changes = diffBaseline(local, baseline);
+    return { kind: "ok", source, changes, count: changeCount(changes) };
+  };
+
   const flushAll = async () => (db ? autosaver.flush() : status.save);
 
   return {
@@ -216,8 +277,8 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
         const { zipBackup, backupFileName } = await loadExport();
         const time = new Date(now());
         const { bytes, files } = zipBackup(
-          all.map(({ project, files }) => ({
-            meta: backupMeta(project),
+          all.map(({ project, files, baseline }) => ({
+            meta: backupMeta(project, baseline),
             files,
           })),
           { now: time },
@@ -326,6 +387,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
       serial(async () => {
         await flushAll();
         currentId = null;
+        shas.open.reset(null);
         push({ current: null, openError: null });
         return engine.open(request, onProgress);
       }),
@@ -335,6 +397,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
         await flushAll();
         await engine.close();
         currentId = null;
+        shas.open.reset(null);
         push({ current: null });
       }),
 
@@ -514,6 +577,9 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
             );
           else files.push({ path: f.path, bytes: data });
         }
+        const baseline = validBaseline(input.baseline);
+        if (baseline === null || baseline.some((e) => !seen.has(e.path)))
+          throw new Error("The import's baseline is not valid.");
         const time = now();
         const meta: ProjectMeta = {
           id: newId(),
@@ -524,7 +590,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
           openedAt: time,
           source,
         };
-        await store.createProject(meta, files);
+        await store.createProject(meta, files, baseline);
         await refresh();
         return { meta };
       }),
@@ -536,6 +602,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
         const stored = await store.readProject(id);
         if (!stored) throw new Error("That project no longer exists.");
         currentId = null;
+        shas.open.reset(null);
         push({
           current: null,
           openError: null,
@@ -550,6 +617,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
           const touched =
             (await store.touchProject(id, now())) ?? stored.project;
           currentId = id;
+          shas.open.reset(id);
           push({
             current: touched,
             opening: null,
@@ -586,9 +654,11 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
       serial(async () => {
         const store = needDb();
         autosaver.discard(id);
+        shas.drop(id);
         if (currentId === id) {
           await engine.close();
           currentId = null;
+          shas.open.reset(null);
           push({ current: null });
         }
         await store.deleteProject(id);
@@ -596,6 +666,35 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
           projects: await store.listProjects(),
           ...(status.openError?.project.id === id ? { openError: null } : {}),
         });
+      }),
+
+    changes: (id) => serial(() => changesOf(id)),
+
+    changeCounts: () =>
+      serial(async () => {
+        const out: Record<string, number | null> = {};
+        for (const meta of status.projects) {
+          if (meta.source?.kind !== "github") continue;
+          const result = await changesOf(meta.id);
+          out[meta.id] = result.kind === "ok" ? result.count : null;
+        }
+        return out;
+      }),
+
+    adoptBaseline: (id, sha, entries) =>
+      serial(async (): Promise<ProjectChanges> => {
+        const meta = metaOf(id);
+        if (!meta) throw new Error("That project no longer exists.");
+        if (meta.source?.kind === "github" && meta.source.sha === sha) {
+          const local = await localShas(meta);
+          const kept: BaselineEntry[] = local
+            ? entries.filter((e) => local.has(e.path))
+            : [];
+          const valid = validBaseline(kept);
+          if (valid === null) throw new Error("The baseline is not valid.");
+          if (valid.length > 0) await needDb().adoptBaseline(id, sha, valid);
+        }
+        return changesOf(id);
       }),
 
     projectFileCounts: () =>

@@ -1,4 +1,5 @@
 export type { GithubSource, ProjectSource } from "./backup/format.ts";
+export * from "./baseline/index.ts";
 export * from "./import/index.ts";
 export type { BundleTree } from "./registry/bundle.ts";
 export { bundleFilesOf, bundleUrl, resolveBundles } from "./registry/bundle.ts";

@@ -10,6 +10,8 @@ import type {
   ProjectSummary,
 } from "@nf-builder/engine";
 import type {
+  BaselineEntry,
+  ChangeList,
   GithubSource,
   ImportRefusal,
   ImportSummary,
@@ -19,7 +21,7 @@ import type {
 
 import type { SettingKey, Settings } from "./settings";
 
-export type { GithubSource, ProjectSource };
+export type { BaselineEntry, ChangeList, GithubSource, ProjectSource };
 
 /** A project record as stored in IndexedDB (schema v3). `source` is optional and additive: no version bump (F-401). Times are milliseconds since the epoch. */
 export interface ProjectMeta {
@@ -129,7 +131,21 @@ export interface ImportProject {
   readonly languageVersion: string;
   readonly source: GithubSource;
   readonly files: readonly ImportFile[];
+  /** Blob SHA and mode of each imported file at `source.sha`, from the tree listing (F-408); every path must be among `files`. */
+  readonly baseline: readonly BaselineEntry[];
 }
+
+/** One project's changes against its GitHub baseline (F-408, IO-16). */
+export type ProjectChanges =
+  | { readonly kind: "not-linked" }
+  | { readonly kind: "no-baseline"; readonly source: GithubSource }
+  | {
+      readonly kind: "ok";
+      readonly source: GithubSource;
+      readonly changes: ChangeList;
+      /** Added, modified and deleted files; the layout sidecar isn't counted (ADR 0117 point 1). */
+      readonly count: number;
+    };
 
 export interface ImportedProject {
   readonly meta: ProjectMeta;
@@ -277,6 +293,16 @@ export interface WorkspaceApi extends EngineApi {
   openProject(id: string): Promise<OpenedProject>;
   renameProject(id: string, name: string): Promise<ProjectMeta>;
   deleteProject(id: string): Promise<void>;
+  /** IO-16: the changes of one project against its baseline. The open project is read from the engine (unsaved edits included), others from storage. */
+  changes(projectId: string): Promise<ProjectChanges>;
+  /** Counted changes per GitHub-linked project; null when it has no baseline yet. Unlinked projects have no entry. */
+  changeCounts(): Promise<Readonly<Record<string, number | null>>>;
+  /** Legacy projects (ADR 0113 point 4): stores the tree entries for the paths the project has, then returns its changes. Stores nothing unless the project has no baseline and `sha` is its `source.sha`. */
+  adoptBaseline(
+    projectId: string,
+    sha: string,
+    entries: readonly BaselineEntry[],
+  ): Promise<ProjectChanges>;
   /** The number of files in each stored project, counted from the keys; `.nf-builder/` is left out and an empty project has no entry (F-714, UX-60). */
   projectFileCounts(): Promise<Readonly<Record<string, number>>>;
   flush(): Promise<SaveState>;

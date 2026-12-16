@@ -571,3 +571,141 @@ describe("F-402 schema v3 (ADR 0116)", () => {
     db.close();
   });
 });
+
+describe("F-408 baselines (ADR 0113, ADR 0117)", () => {
+  const sha = (c: string) => c.repeat(40);
+  const source = (s: string) =>
+    ({ kind: "github", repo: "o/n", ref: "main", sha: s }) as const;
+  const entry = (path: string, c: string) => ({
+    path,
+    sha: sha(c),
+    mode: "100644" as const,
+  });
+  const baselines = (factory: IDBFactory) =>
+    raw(
+      factory,
+      (d) =>
+        new Promise<unknown[]>((resolve, reject) => {
+          const r = d
+            .transaction("baselines")
+            .objectStore("baselines")
+            .getAll();
+          r.onsuccess = () => resolve(r.result);
+          r.onerror = () => reject(r.error);
+        }),
+    );
+
+  it("F-408 step 1 IO-16: createProject with a baseline stores {projectId, path, sha, mode} in the same transaction; readBaseline returns it; a failed create stores neither", async () => {
+    const { factory, db: opening } = fresh();
+    const db = await opening;
+    await db.createProject(
+      meta("a", { source: source(sha("1")) }),
+      [{ path: "m.nf", text: "1" }],
+      [entry("m.nf", "2")],
+    );
+    expect(await db.readBaseline("a")).toEqual([entry("m.nf", "2")]);
+    expect(await baselines(factory)).toEqual([
+      { projectId: "a", ...entry("m.nf", "2") },
+    ]);
+    await expect(
+      db.createProject(
+        meta("a"),
+        [{ path: "x.nf", text: "x" }],
+        [entry("x.nf", "3")],
+      ),
+    ).rejects.toBeDefined();
+    expect(await db.readBaseline("a")).toEqual([entry("m.nf", "2")]);
+    expect((await db.readProject("a"))?.files).toEqual([
+      { path: "m.nf", text: "1" },
+    ]);
+    expect(await db.readBaseline("none")).toEqual([]);
+    db.close();
+  });
+
+  it("F-408 IO-16: deleteProject removes the project's baselines and leaves others", async () => {
+    const db = await fresh().db;
+    await db.createProject(meta("a"), [], [entry("m.nf", "1")]);
+    await db.createProject(meta("ab"), [], [entry("m.nf", "2")]);
+    await db.deleteProject("a");
+    expect(await db.readBaseline("a")).toEqual([]);
+    expect(await db.readBaseline("ab")).toEqual([entry("m.nf", "2")]);
+    db.close();
+  });
+
+  it("F-408 step 3 IO-04: readAllProjects returns each project's baseline from the same read; createProjects stores them all", async () => {
+    const db = await fresh().db;
+    await db.createProjects([
+      {
+        meta: meta("a", { openedAt: 2 }),
+        files: [],
+        baseline: [entry("m.nf", "1")],
+      },
+      { meta: meta("b", { openedAt: 1 }), files: [] },
+    ]);
+    const all = await db.readAllProjects();
+    expect(all.map((p) => [p.project.id, p.baseline])).toEqual([
+      ["a", [entry("m.nf", "1")]],
+      ["b", []],
+    ]);
+    db.close();
+  });
+
+  it("F-408 ADR-0113: adoptBaseline writes only when none is stored and source.sha matches", async () => {
+    const db = await fresh().db;
+    await db.createProject(meta("a", { source: source(sha("1")) }), [
+      { path: "m.nf", text: "1" },
+    ]);
+    await db.createProject(meta("z"), []);
+    expect(await db.adoptBaseline("a", sha("9"), [entry("m.nf", "2")])).toBe(
+      false,
+    );
+    expect(await db.adoptBaseline("z", sha("1"), [entry("m.nf", "2")])).toBe(
+      false,
+    );
+    expect(await db.adoptBaseline("missing", sha("1"), [])).toBe(false);
+    expect(await db.readBaseline("a")).toEqual([]);
+    expect(await db.adoptBaseline("a", sha("1"), [entry("m.nf", "2")])).toBe(
+      true,
+    );
+    expect(await db.adoptBaseline("a", sha("1"), [entry("m.nf", "3")])).toBe(
+      false,
+    );
+    expect(await db.readBaseline("a")).toEqual([entry("m.nf", "2")]);
+    db.close();
+  });
+
+  it("F-409 IO-18: recordPush sets source.sha and ref, puts written and deletes deleted in one transaction, and refuses (writing nothing) when source.sha moved", async () => {
+    const db = await fresh().db;
+    await db.createProject(
+      meta("a", { source: source(sha("1")), updatedAt: 55 }),
+      [{ path: "m.nf", text: "1" }],
+      [entry("m.nf", "2"), entry("old.nf", "3")],
+    );
+    const push = {
+      from: sha("1"),
+      sha: sha("4"),
+      ref: "nf-builder/2026-12-16-1",
+      written: [entry("m.nf", "5"), entry("new.nf", "6")],
+      deleted: ["old.nf"],
+    };
+    await expect(
+      db.recordPush("a", { ...push, from: sha("8") }),
+    ).rejects.toThrow();
+    await expect(db.recordPush("missing", push)).rejects.toThrow();
+    expect((await db.readProject("a"))?.project.source).toEqual(
+      source(sha("1")),
+    );
+    expect(await db.readBaseline("a")).toHaveLength(2);
+
+    const next = await db.recordPush("a", push);
+    expect(next.source).toEqual({ ...source(sha("4")), ref: push.ref });
+    expect(next.updatedAt).toBe(55);
+    expect((await db.readProject("a"))?.project).toEqual(next);
+    expect((await db.readBaseline("a")).map((e) => e.path)).toEqual([
+      "m.nf",
+      "new.nf",
+    ]);
+    expect((await db.readBaseline("a"))[0]?.sha).toBe(sha("5"));
+    db.close();
+  });
+});
