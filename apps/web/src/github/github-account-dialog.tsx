@@ -93,8 +93,10 @@ export function GithubAccountDialog(
           />
         </label>
         <p className="muted">
-          A fine-grained token with Contents: read access to the repositories
-          you want to import.{" "}
+          A fine-grained token with Contents, Workflows and Repository creation:
+          Read and write. Contents and Workflows are for the repositories you
+          sync; Repository creation is needed only to create new repositories
+          from nf-builder.{" "}
           <a href={TOKEN_PAGE_URL} target="_blank" rel="noreferrer">
             Create a token on GitHub
           </a>

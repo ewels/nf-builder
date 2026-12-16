@@ -1,6 +1,6 @@
 /** Where to create a fine-grained token. A link only: never fetched (ADR 0117). */
 export const TOKEN_PAGE_URL =
-  "https://github.com/settings/personal-access-tokens/new";
+  "https://github.com/settings/personal-access-tokens/new?name=nf-builder&description=Sync%20Nextflow%20pipelines%20from%20nf-builder&contents=write&workflows=write&repository_creation=write";
 
 /**
  * Why pasted text can't be a token, or null. Trims; refuses empty text, inner whitespace and anything

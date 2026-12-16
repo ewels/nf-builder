@@ -3,6 +3,7 @@ import type { PlanCandidate, PlannedFile } from "../import/plan.ts";
 import {
   errorFromResponse,
   errorFromWrite,
+  errorMessagesOf,
   GithubError,
   type WriteCall,
 } from "./errors.ts";
@@ -18,12 +19,14 @@ import {
   gitCommitUrl,
   gitTreesUrl,
   matchingBranchesUrl,
+  orgReposUrl,
   rawUrl,
   refsUrl,
   repoUrl,
   tagRefUrl,
   treeUrl,
   updateBranchUrl,
+  userReposUrl,
   userUrl,
 } from "./urls.ts";
 
@@ -64,6 +67,24 @@ export interface TreeWrite {
   readonly mode: BaselineMode;
   readonly type: "blob";
   readonly sha: string | null;
+}
+
+/** Where and how to create a repository (ADR 0125). */
+export interface RepositoryRequest {
+  readonly owner: string;
+  /** true: POST /orgs/{owner}/repos; false: POST /user/repos. */
+  readonly org: boolean;
+  readonly name: string;
+  readonly private: boolean;
+}
+
+export interface CreatedRepository {
+  readonly owner: string;
+  readonly name: string;
+  /** "owner/name", what a project's source stores. */
+  readonly fullName: string;
+  readonly defaultBranch: string;
+  readonly private: boolean;
 }
 
 export interface GithubClient {
@@ -140,6 +161,11 @@ export interface GithubClient {
   ): Promise<"created" | "exists">;
   /** One blob's bytes by SHA (F-411 diffs). */
   readBlob(r: RepoRef, sha: string, signal?: AbortSignal): Promise<ArrayBuffer>;
+  /** POST with {name, private, auto_init: true}; never hash_algorithm (ADR 0125). */
+  createRepository(
+    r: RepositoryRequest,
+    signal?: AbortSignal,
+  ): Promise<CreatedRepository>;
 }
 
 export interface GithubClientOptions {
@@ -263,9 +289,16 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
     if (!res.ok) {
       const token = o.token;
       const message = (body as { message?: unknown } | null)?.message;
+      const clean = (text: string): string =>
+        token !== undefined && token !== ""
+          ? text.split(token).join("[token]")
+          : text;
       const safe =
         token !== undefined && token !== "" && typeof message === "string"
-          ? { message: message.split(token).join("[token]") }
+          ? {
+              message: clean(message),
+              errors: errorMessagesOf(body).map((m) => ({ message: clean(m) })),
+            }
           : body;
       throw errorFromWrite(res, safe, call, authenticated);
     }
@@ -647,6 +680,41 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
           return "exists";
         throw error;
       }
+    },
+    async createRepository(r, signal) {
+      const body = await send(
+        "POST",
+        r.org ? orgReposUrl(r.owner, bases) : userReposUrl(bases),
+        { name: r.name, private: r.private, auto_init: true },
+        "create-repo",
+        signal,
+      );
+      const b = body as {
+        name?: unknown;
+        full_name?: unknown;
+        default_branch?: unknown;
+        private?: unknown;
+        owner?: { login?: unknown } | null;
+      } | null;
+      const login = b?.owner?.login;
+      if (
+        typeof b?.full_name !== "string" ||
+        !/^[^/]+\/[^/]+$/.test(b.full_name) ||
+        typeof b.default_branch !== "string" ||
+        b.default_branch === "" ||
+        typeof login !== "string" ||
+        login === ""
+      )
+        throw new GithubError("unexpected", "GitHub returned no repository.", {
+          authenticated,
+        });
+      return {
+        owner: login,
+        name: b.full_name.split("/")[1] ?? r.name,
+        fullName: b.full_name,
+        defaultBranch: b.default_branch,
+        private: typeof b.private === "boolean" ? b.private : r.private,
+      };
     },
     async readBlob(r, sha, signal) {
       const res = await get(

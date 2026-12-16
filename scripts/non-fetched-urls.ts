@@ -16,9 +16,9 @@ const PROJECT = "nf-builder";
 export const NON_FETCHED_URLS: readonly NonFetchedUrl[] = [
   {
     match: "exact",
-    url: "https://github.com/settings/personal-access-tokens/new",
+    url: "https://github.com/settings/personal-access-tokens/new?name=nf-builder&description=Sync%20Nextflow%20pipelines%20from%20nf-builder&contents=write&workflows=write&repository_creation=write",
     reason:
-      "TOKEN_PAGE_URL: the link in the GitHub account dialog (F-402); the user opens it in a new tab, the app never fetches it",
+      "TOKEN_PAGE_URL: the link in the GitHub account dialog (F-402, F-413), prefilled with the token name and permissions; the user opens it in a new tab, the app never fetches it",
   },
   {
     match: "exact",

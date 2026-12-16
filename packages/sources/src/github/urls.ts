@@ -44,6 +44,11 @@ export const userUrl = (b: GithubBases): string => `${b.api}/user`;
 const segments = (name: string): string =>
   name.split("/").map(encodeURIComponent).join("/");
 
+export const userReposUrl = (b: GithubBases): string => `${b.api}/user/repos`;
+
+export const orgReposUrl = (org: string, b: GithubBases): string =>
+  `${b.api}/orgs/${encodeURIComponent(org)}/repos`;
+
 export const repoUrl = (r: RepoRef, b: GithubBases): string => base(r, b);
 
 export const branchRefUrl = (

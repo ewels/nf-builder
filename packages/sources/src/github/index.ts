@@ -1,11 +1,22 @@
 // Main thread only (QA-30, ADR 0040): the document fetches and passes the worker data.
 export type {
+  CreatedRepository,
   DownloadedFile,
   FetchLike,
   GithubClient,
   RepoListing,
+  RepositoryRequest,
+  TreeEntry,
 } from "./client.ts";
 export { createGithubClient, treeCandidates } from "./client.ts";
+export {
+  ownerProblem,
+  ownsAsUser,
+  readCreatedRepository,
+  repoNameFor,
+  repoNameProblem,
+  waitForBranchHead,
+} from "./create-repo.ts";
 export type { GithubErrorKind } from "./errors.ts";
 export { GithubError } from "./errors.ts";
 export type {

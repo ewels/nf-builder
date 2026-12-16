@@ -23,4 +23,20 @@ describe("token text", () => {
     }
     expect(TOKEN_PAGE_URL).toMatch(/^https:\/\/github\.com\//);
   });
+
+  it("F-413 step 5 IO-15: TOKEN_PAGE_URL opens github.com/settings/personal-access-tokens/new with name=nf-builder, a description, contents=write, workflows=write and repository_creation=write, and no administration parameter", () => {
+    const url = new URL(TOKEN_PAGE_URL);
+    expect(`${url.origin}${url.pathname}`).toBe(
+      "https://github.com/settings/personal-access-tokens/new",
+    );
+    const q = url.searchParams;
+    expect(q.get("name")).toBe("nf-builder");
+    expect(q.get("description")).toBe(
+      "Sync Nextflow pipelines from nf-builder",
+    );
+    expect(q.get("contents")).toBe("write");
+    expect(q.get("workflows")).toBe("write");
+    expect(q.get("repository_creation")).toBe("write");
+    expect([...q.keys()].some((k) => /admin/i.test(k))).toBe(false);
+  });
 });
