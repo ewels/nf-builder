@@ -1326,6 +1326,6 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 
 ## 2026-12-16 · GitHub sync UI pass · Claude (autonomous)
 - Did: maintainer feedback on the push UI. For a linked project Export .zip is a ghost button and the GitHub control is primary while there are changes to push; the control carries a sync icon and names the action ("Connect GitHub", "Not synced", "Sync · 2 changes", "Sync · up to date"); the push dialog's account and re-check buttons are proper small buttons; diffs leave the dialog for a closable Changes tab; after a push a success note, Close on the left, and View commit and Start a pull request as footer buttons. The two Push to options stack one per row.
-- Decisions: ADR 0117 points 13 (pushing leads in a linked project, amends UX-01) and 14 (sync wording, Changes tab, done state); UX-63, UX-20 and UX-04 amended; F-411 description and step 1 reworded, step 3 added.
+- Decisions: [ADR 0119](../adr/0119-sync-wording-and-changes-tab.md) (pushing leads in a linked project, amending UX-01; sync wording, Changes tab, done state, amending ADR 0117 point 11 and ADR 0116 point 5); UX-63, UX-20 and UX-04 amended; F-411 description and step 1 reworded, step 3 added.
 - State: see the PR; header baselines change with the control's text and come from CI.
 - Blockers: unchanged (#121).

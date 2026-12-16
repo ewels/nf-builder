@@ -2156,7 +2156,7 @@
         "With unpushed changes a reload asks first; after a push, or with no changes, it does not"
       ],
       "passes": true,
-      "notes": "Passes 2026-12-16 (e2e/github-status.spec.ts). For a linked project the account dialog is reached through Commit and push (ADR 0117 point 11). F-201 and F-714 baselines updated from CI run 49708793712. 2026-12-16: the control reads Connect GitHub, Not synced and Sync · … (ADR 0117 point 14)."
+      "notes": "Passes 2026-12-16 (e2e/github-status.spec.ts). For a linked project the account dialog is reached through Commit and push (ADR 0117 point 11). F-201 and F-714 baselines updated from CI run 49708793712. 2026-12-16: the control reads Connect GitHub, Not synced and Sync · … (ADR 0119 point 2)."
     },
     {
       "id": "F-411",
@@ -2175,7 +2175,7 @@
         "The Changes tab lists the changed files as Added, Modified and Deleted and its Commit and push… button opens the dialog; after a push it says No changes to push, and opening another project closes it"
       ],
       "passes": true,
-      "notes": "Passes 2026-12-16 (e2e/github-diff.spec.ts); baseline SHAs come from the workspace, blobs are fetched once per repository and SHA. 2026-12-16: diffs moved from the dialog to a Changes tab and step 1 reworded, step 3 added (maintainer; ADR 0117 point 14)."
+      "notes": "Passes 2026-12-16 (e2e/github-diff.spec.ts); baseline SHAs come from the workspace, blobs are fetched once per repository and SHA. 2026-12-16: diffs moved from the dialog to a Changes tab and step 1 reworded, step 3 added (maintainer; ADR 0119 point 2)."
     },
     {
       "id": "F-412",
