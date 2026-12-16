@@ -5,10 +5,11 @@
 
 ## Context
 
-Between #119 and 91f4ed4 the maintainer's sessions pushed a design pass straight to `main` (4c7edc2, b371569, cc5a73e, 73076bc, c9886ac) without updating the end-to-end tests or visual baselines, and `main`'s CI has been red since 771ca60. The maintainer asked, on 2026-12-16, for all CI to be fixed, including these failures. A researcher traced each failure: most are stale tests and baselines after intended changes, one is a regression. Two of the intended changes contradict accepted ADRs and a feature step:
+Between #119 and 91f4ed4 the maintainer's sessions pushed a design pass straight to `main` (4c7edc2, b371569, cc5a73e, 73076bc, c9886ac) without updating the end-to-end tests or visual baselines, and `main`'s CI has been red since 771ca60. The maintainer asked, on 2026-12-16, for all CI to be fixed, including these failures. A researcher traced each failure: they are stale tests and baselines after intended changes, plus two test-side flakes. Three of the intended changes contradict accepted ADRs, the spec or a feature step:
 
 - the fit floor dropped from 0.85 (ADR 0103, ADR 0106 point 13) to 0.5 with 4% side padding (b371569: "so a template's whole graph shows beside both panes");
-- record outputs moved from a read-only view to the editable record editor (4c7edc2), while F-710 step 3 says a record output "shows read-only like a record input".
+- record outputs moved from a read-only view to the editable record editor (4c7edc2), while F-710 step 3 says a record output "shows read-only like a record input";
+- typed process outputs lost their one-line description field in Configure (4c7edc2), which UX-46 and F-311 step 1 asked for.
 
 ## Decision
 

@@ -12,14 +12,14 @@ The token never reaches the browser. Caddy removes any `Authorization` header an
 
 ## Set up the Studio
 
-Seqera requires, in the workspace: the Maintain role or above, Data Explorer enabled, and Git credentials configured for github.com (as Seqera requires, even for a public repository).
+Seqera requires, in the workspace: the Maintain role or above, Data Explorer enabled, and Git credentials configured for github.com (Seqera's prerequisites for importing a Studio from a Git repository).
 
 ### Add your GitHub token (optional)
 
 1. In the user menu, open Secrets and add a user secret named `GITHUB_TOKEN` (or `GH_TOKEN`; `start.sh` takes `GH_TOKEN` first, as Git does).
 2. Use a fine-grained personal access token with Contents: read and write on the repositories you want to push to. Add Workflows if you push `.github/workflows/` files.
 
-Seqera passes a user secret to a Studio session as an environment variable only when all of these hold: the workspace belongs to an organisation, the Studio is private and you created and started it, and the compute environment is AWS Batch, AWS Cloud, Seqera Compute or Google Cloud.
+Seqera passes a user secret to a Studio session as an environment variable only when all of these hold: the workspace belongs to an organisation and you are a participant in it, the Studio is private and you created and started it, and the compute environment is AWS Batch, AWS Cloud, Seqera Compute or Google Cloud. Seqera notes that user secrets in Studio sessions are not yet available in every workspace.
 
 Without the secret the app still works, but it behaves as on GitHub Pages: you paste a token into the account dialog, and it goes straight from the browser to GitHub.
 
