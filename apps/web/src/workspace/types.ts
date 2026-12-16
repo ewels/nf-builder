@@ -114,6 +114,14 @@ export interface AddPreview {
 
 export type AddPreviewResult = AddPreview | ImportRefusal | EngineRefusal;
 
+/** A repository created for the new project (F-413, ADR 0125): the worker stores the source and keeps the baseline entries for the files it creates. */
+export interface NewProjectLink {
+  /** `ref: null` (the default branch) and `sha`: the repository's starting commit. */
+  readonly source: GithubSource;
+  /** Every blob of the starting tree. */
+  readonly baseline: readonly BaselineEntry[];
+}
+
 export interface NewProject {
   readonly name: string;
   readonly languageVersion: string;
@@ -126,6 +134,8 @@ export interface NewProject {
   readonly metroMap?: boolean;
   /** A staged zip import (F-403): the worker copies its selected files, so `files` must be empty and there is no `template`. */
   readonly import?: ImportChoice;
+  /** A new GitHub repository to link the project to (F-413): needs a template (or the blank start), no `files` and no `import`. */
+  readonly github?: NewProjectLink;
 }
 
 /** A downloaded file: raw bytes, decoded in the worker so a BOM and line endings survive (F-401). */

@@ -25,7 +25,7 @@ export interface PushProblemContext {
 const NOTHING = "Nothing was pushed.";
 const pad = (n: number) => String(n).padStart(2, "0");
 
-function when(error: GithubError): string {
+export function when(error: GithubError): string {
   if (error.resetAt !== null) {
     const d = new Date(error.resetAt);
     return `after ${pad(d.getHours())}:${pad(d.getMinutes())}`;

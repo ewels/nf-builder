@@ -32,6 +32,8 @@ export interface GithubSyncState {
     /** The dialog closed to show a change, so the host keeps the draft. */
     readonly handOff: boolean;
   };
+  /** Ids of projects created with a new repository in this session: until their first push the push dialog starts on the direct option (F-413, ADR 0125 point 4). Memory only. */
+  readonly createdWithRepo: ReadonlySet<string>;
   /** True when the last read of the open project's changes failed and nothing is shown for it (F-411). */
   readonly refreshFailed: boolean;
   /** The Changes tab's selected path, memory only; `focusPending` is a one-shot: the selected row should take focus (F-411). */
@@ -47,6 +49,8 @@ export interface GithubSyncActions {
   /** Reads the counts for the welcome page; a failure keeps the ones shown. */
   loadCounts(): Promise<void>;
   noteRemote(projectId: string, sourceSha: string, head: string | null): void;
+  /** Records that this project was created with a new repository (F-413). */
+  markCreated(projectId: string): void;
   openPush(opener?: HTMLElement | null): void;
   closePush(options?: {
     readonly returnFocus?: boolean;
@@ -82,6 +86,12 @@ export function createGithubSyncStore(
     counts: null,
     remote: null,
     refreshFailed: false,
+    createdWithRepo: new Set<string>(),
+    markCreated(projectId) {
+      set((s) => ({
+        createdWithRepo: new Set([...s.createdWithRepo, projectId]),
+      }));
+    },
     async refresh() {
       const id = deps.projects().getState().status.current?.id ?? null;
       if (id === null) {

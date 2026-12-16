@@ -1,5 +1,5 @@
 import type { ImportPlan } from "@nf-builder/sources";
-import type { GithubClient } from "@nf-builder/sources/github";
+import { type GithubClient, GithubError } from "@nf-builder/sources/github";
 import { describe, expect, it, vi } from "vitest";
 import { canvasStore } from "../src/canvas/canvas-store";
 import type { Review } from "../src/import/github-import";
@@ -873,5 +873,73 @@ describe("F-406 project store restore", () => {
     );
     await f.store.getState().restoreBackup("s");
     expect(f.workspace.openProject).not.toHaveBeenCalled();
+  });
+});
+
+describe("F-413 project store create with a repository", () => {
+  const created = {
+    owner: "octo",
+    name: "pipe",
+    fullName: "octo/pipe",
+    defaultBranch: "main",
+    private: true,
+  };
+  const HEAD = "c".repeat(40);
+  const readme = {
+    path: "README.md",
+    mode: "100644",
+    type: "blob",
+    sha: "d".repeat(40),
+    size: 3,
+  };
+  const dir = {
+    path: "docs",
+    mode: "040000",
+    type: "tree",
+    sha: "e".repeat(40),
+    size: null,
+  };
+  const reading = (f: ReturnType<typeof fixture>) =>
+    Object.assign(f.github, {
+      branchHead: vi.fn(async () => HEAD),
+      commitTree: vi.fn(async () => "t".repeat(40)),
+      listTree: vi.fn(async () => [readme, dir]),
+    });
+
+  it("F-413 step 1 IO-13: create with a created repository reads the head (retrying a 404), lists the tree, then creates the project with the link and opens it", async () => {
+    const sleep = vi.fn(async () => undefined);
+    const f = fixture(ready(), undefined, undefined, { sleep });
+    const g = reading(f);
+    g.branchHead
+      .mockRejectedValueOnce(new GithubError("not-found", "gone"))
+      .mockResolvedValue(HEAD);
+    await f.store.getState().create({ ...request("Pipe"), github: created });
+    expect(sleep).toHaveBeenCalledTimes(1);
+    expect(f.workspace.createProject).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "Pipe",
+        template: "blank",
+        github: {
+          source: { kind: "github", repo: "octo/pipe", ref: null, sha: HEAD },
+          baseline: [
+            { path: "README.md", sha: "d".repeat(40), mode: "100644" },
+          ],
+        },
+      }),
+    );
+    expect(f.calls).toContain("openProject:new");
+  });
+
+  it('F-413 IO-22: when reading the new repository fails, create rejects with "Created <slug> on GitHub, but couldn\'t read it yet…" and creates no project', async () => {
+    const f = fixture(ready(), undefined, undefined, {
+      sleep: async () => undefined,
+    });
+    reading(f).branchHead.mockRejectedValue(new GithubError("network", "down"));
+    await expect(
+      f.store.getState().create({ ...request("Pipe"), github: created }),
+    ).rejects.toThrow(
+      "Created octo/pipe on GitHub, but couldn't read it yet. Press Create project to try again.",
+    );
+    expect(f.workspace.createProject).not.toHaveBeenCalled();
   });
 });

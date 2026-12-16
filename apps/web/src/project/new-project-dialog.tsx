@@ -3,7 +3,7 @@
 // (QA-10, QA-11) and inside a cross-origin frame (ADR 0044). An error shows inline and the dialog stays open.
 import { BLANK_TEMPLATE, type TemplateList } from "@nf-builder/engine";
 import { type ImportSummary, importProblem } from "@nf-builder/sources";
-import { repoSlug } from "@nf-builder/sources/github";
+import { type CreatedRepository, repoSlug } from "@nf-builder/sources/github";
 import {
   type FormEvent,
   type JSX,
@@ -63,6 +63,8 @@ export interface NewProjectRequest {
   readonly publishDocs: boolean;
   /** Generate metro map (F-607, UX-60): assets/metro_map.mmd, `manifest.diagram` and the README embed. Always false for an import. */
   readonly metroMap: boolean;
+  /** The repository GitHub created for this project (F-413, ADR 0125); the store links the project to it. */
+  readonly github?: CreatedRepository;
 }
 
 export interface NewProjectForm {

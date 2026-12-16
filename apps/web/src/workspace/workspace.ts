@@ -496,8 +496,18 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
           throw new Error("Publish docs can't be combined with an import.");
         if (input.import !== undefined && input.metroMap === true)
           throw new Error("A metro map can't be added during an import.");
+        if (
+          input.github !== undefined &&
+          (input.import !== undefined ||
+            input.files.length > 0 ||
+            input.template === undefined)
+        )
+          throw new Error(
+            "A repository link needs a template, with no import or files.",
+          );
         let files = input.files;
         let source: ProjectSource | undefined;
+        let baseline: BaselineEntry[] | undefined;
         if (input.import !== undefined) {
           const staged = await importer.backup(input.import.id);
           if (staged !== null && !("ok" in staged))
@@ -519,6 +529,30 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
               metroMap: input.metroMap === true,
             },
           );
+        if (input.github !== undefined) {
+          const link = input.github.source;
+          if (
+            link.kind !== "github" ||
+            !/^[0-9a-f]{40}$/.test(link.sha) ||
+            link.repo === ""
+          )
+            throw new Error("The repository link's source is not valid.");
+          const valid = validBaseline(input.github.baseline);
+          if (valid === null)
+            throw new Error("The repository link's baseline is not valid.");
+          const created = new Set(files.map((f) => f.path));
+          baseline = valid.filter((e) => created.has(e.path));
+          if (baseline.length === 0)
+            throw new Error(
+              "The new repository shares no file with the project.",
+            );
+          source = {
+            kind: "github",
+            repo: link.repo,
+            ref: link.ref,
+            sha: link.sha,
+          };
+        }
         const time = now();
         const meta: ProjectMeta = {
           id: newId(),
@@ -529,7 +563,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
           openedAt: time,
           ...(source === undefined ? {} : { source }),
         };
-        await store.createProject(meta, files);
+        await store.createProject(meta, files, baseline);
         if (input.import !== undefined) importer.discard(input.import.id);
         await refresh();
         return meta;

@@ -11,6 +11,7 @@ import { openProjectDb, type ProjectDb } from "../src/workspace/project-db";
 import type {
   BaselineEntry,
   ImportProject,
+  NewProjectLink,
   ProjectChanges,
   WorkspaceStatus,
 } from "../src/workspace/types";
@@ -487,5 +488,105 @@ describe("F-408 workspace changes", () => {
       modified: ["docs/usage.md"],
       deleted: [],
     });
+  });
+});
+
+describe("F-413 workspace create with a repository link", () => {
+  const linkBaseline = async (
+    extra: BaselineEntry[] = [],
+    readme = "# starting readme\n",
+  ): Promise<BaselineEntry[]> => [
+    {
+      path: "README.md",
+      sha: await gitBlobSha(enc(readme)),
+      mode: "100644",
+    },
+    ...extra,
+  ];
+  const link = async (over: Partial<NewProjectLink> = {}) => ({
+    source: { kind: "github", repo: "o/new", ref: null, sha: SHA } as const,
+    baseline: await linkBaseline(),
+    ...over,
+  });
+
+  it("F-413 IO-13 IO-16: createProject with a link stores source {github, repo, ref: null, sha} and keeps only the baseline entries for files the template created; changes lists the template's README.md as modified and the other files as added", async () => {
+    const s = setup();
+    await s.watching;
+    const extra: BaselineEntry[] = [
+      { path: "not-in-template.txt", sha: "b".repeat(40), mode: "100644" },
+    ];
+    const meta = await s.workspace.createProject({
+      name: "Linked",
+      languageVersion: version,
+      files: [],
+      template: "hello-world",
+      github: await link({ baseline: await linkBaseline(extra) }),
+    });
+    expect(meta.source).toEqual({
+      kind: "github",
+      repo: "o/new",
+      ref: null,
+      sha: SHA,
+    });
+    expect((await s.db().readBaseline(meta.id)).map((e) => e.path)).toEqual([
+      "README.md",
+    ]);
+    const { changes } = okChanges(await s.workspace.changes(meta.id));
+    expect(changes.modified).toEqual(["README.md"]);
+    expect(changes.added).toContain("main.nf");
+    expect(changes.deleted).toEqual([]);
+  });
+
+  it("F-413 IO-13: createProject refuses a link with an import, with files, with an invalid SHA, or with no baseline entry in common, and stores nothing", async () => {
+    const s = setup();
+    await s.watching;
+    const base = {
+      name: "Linked",
+      languageVersion: version,
+      files: [] as { path: string; text: string }[],
+      template: "hello-world",
+    };
+    const refused = async (
+      input: Parameters<typeof s.workspace.createProject>[0],
+    ) => {
+      await expect(s.workspace.createProject(input)).rejects.toThrow();
+    };
+    await refused({
+      ...base,
+      template: undefined,
+      import: { id: "x", ignore: "" },
+      github: await link(),
+    });
+    await refused({
+      ...base,
+      template: undefined,
+      files: [{ path: "a.nf", text: "" }],
+      github: await link(),
+    });
+    await refused({
+      ...base,
+      github: await link({
+        source: { kind: "github", repo: "o/new", ref: null, sha: "xyz" },
+      }),
+    });
+    await refused({
+      ...base,
+      github: await link({
+        source: { kind: "github", repo: "", ref: null, sha: SHA },
+      }),
+    });
+    await refused({
+      ...base,
+      github: await link({
+        baseline: [{ path: "other.txt", sha: "b".repeat(40), mode: "100644" }],
+      }),
+    });
+    await refused({
+      ...base,
+      github: await link({
+        baseline: [{ path: "README.md", sha: "nope", mode: "100644" }],
+      }),
+    });
+    expect(await s.db().listProjects()).toEqual([]);
   });
 });
