@@ -482,6 +482,13 @@
   text-align: left;
 }
 
+.push-diff {
+  position: relative;
+  height: min(40vh, 22rem);
+  margin-block: var(--space-2);
+  border: 1px solid var(--border);
+}
+
 .push-links {
   display: flex;
   gap: var(--space-4);

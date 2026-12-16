@@ -1,12 +1,13 @@
 // Drives the Commit and push dialog (F-409): reads the sync, account and project stores, prepares the push when the dialog opens and
 // whenever the account changes, and runs it. The dialog itself is a lazy chunk, so the main bundle gets only this host (QA-01).
-import type { PushStep } from "@nf-builder/sources/github";
+import { type PushStep, parseRepoInput } from "@nf-builder/sources/github";
 import {
   type JSX,
   lazy,
   Suspense,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -15,7 +16,9 @@ import { getEngine } from "../engine/engine-client";
 import { focusTarget } from "../project/focus-target";
 import { useProjects } from "../project/project-store";
 import { githubAccount, useGithubAccount } from "./account-store";
+import { createBaselineTexts } from "./baseline-text";
 import type { PushPhase } from "./push-dialog";
+import { type DiffSources, PushDiffLoader } from "./push-diff";
 import {
   type PushFlowDeps,
   type PushPreparation,
@@ -28,6 +31,35 @@ import { githubSync, useGithubSync } from "./sync-store";
 const PushDialog = lazy(() =>
   import("./push-dialog").then((m) => ({ default: m.PushDialog })),
 );
+
+// baseline texts live for the session (F-411)
+const baselineTexts = createBaselineTexts(() =>
+  githubAccount().getState().client(),
+);
+
+const diffSources = (prep: PushPreparation): DiffSources => {
+  const parsed = parseRepoInput(prep.source.repo, "");
+  return {
+    async baseline(path, signal) {
+      if ("error" in parsed)
+        throw new Error("The repository name isn't valid.");
+      const sha = await baselineTexts.shaOf(
+        parsed.repo,
+        prep.source.sha,
+        path,
+        signal,
+      );
+      if (sha === null) return null;
+      const got = await baselineTexts.text(parsed.repo, sha, signal);
+      return "text" in got ? got.text : "binary";
+    },
+    async current(path) {
+      const text = await getEngine().readFile(path);
+      if (text !== null) return text;
+      return (await getEngine().readBytes(path)) === null ? null : "binary";
+    },
+  };
+};
 
 const prepOf = (p: PushPhase): PushPreparation | null =>
   p.kind === "ready" || p.kind === "failed" ? p.prep : null;
@@ -129,6 +161,12 @@ export function PushDialogHost(): JSX.Element | null {
       });
   }, [phase, message]);
 
+  const readyPrep = phase.kind === "ready" ? phase.prep : null;
+  const sources = useMemo(
+    () => (readyPrep === null ? null : diffSources(readyPrep)),
+    [readyPrep],
+  );
+
   if (!open || projectId === null) return null;
   return (
     <LoadBoundary message={null} onFail={closePush}>
@@ -146,6 +184,18 @@ export function PushDialogHost(): JSX.Element | null {
           onRefresh={() => setAttempt((n) => n + 1)}
           onSignIn={(from) => githubAccount().getState().openDialog(from)}
           onClose={closePush}
+          renderDiff={
+            sources === null
+              ? undefined
+              : (entry) => (
+                  <PushDiffLoader
+                    key={entry.path}
+                    path={entry.path}
+                    change={entry.change}
+                    sources={sources}
+                  />
+                )
+          }
         />
       </Suspense>
     </LoadBoundary>
