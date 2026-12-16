@@ -182,7 +182,6 @@ describe("F-402 GitHub account store", () => {
     expect(workspace.readSetting).not.toHaveBeenCalled();
     expect(store.getState()).toMatchObject({
       mode: "studio",
-      studioToken: true,
     });
     const client = store.getState().client();
     expect(client.authenticated).toBe(true);
@@ -204,6 +203,31 @@ describe("F-402 GitHub account store", () => {
     await expect(store.getState().signIn(TOKEN, false)).rejects.toThrow(
       /Studio/,
     );
+  });
+
+  it("F-412 ADR-0115: a Studio without a token behaves as Pages: mode none, direct GitHub requests, a pasted token works, and the dialog gets the hint", async () => {
+    const { store, calls } = setup({
+      runtime: async () => ({
+        bases: { api: "/github/api", raw: "/github/raw" },
+        tokenAvailable: false,
+      }),
+    });
+    await store.getState().start();
+    expect(store.getState()).toMatchObject({
+      mode: "none",
+      studioHint: true,
+    });
+    await store.getState().signIn(TOKEN, false);
+    expect(calls[0]?.url).toBe("https://api.github.com/user");
+    expect(headersOf(calls[0] as Call).Authorization).toBe(`Bearer ${TOKEN}`);
+    expect(store.getState().mode).toBe("token");
+    expect(store.getState().client().authenticated).toBe(true);
+  });
+
+  it("F-412 ADR-0115: outside a Studio there is no hint", async () => {
+    const { store } = setup({ runtime: async () => null });
+    await store.getState().start();
+    expect(store.getState().studioHint).toBe(false);
   });
 
   it("F-402 IO-10: identity() changes on sign in and sign out", async () => {

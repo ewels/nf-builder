@@ -13,7 +13,8 @@ export interface GithubAccountDialogProps {
   readonly mode: GithubMode;
   readonly login: string | null;
   readonly remembered: boolean;
-  readonly studioToken: boolean;
+  /** In a Studio without a GITHUB_TOKEN secret (ADR 0115 point 5). */
+  readonly studioHint: boolean;
   /** False while storage isn't ready: Remember on this device is disabled with a note (ADR 0044). */
   readonly canRemember: boolean;
   readonly rememberFailed: string | null;
@@ -62,11 +63,7 @@ export function GithubAccountDialog(
   const signedIn = props.mode === "token" && props.login !== null;
   const body =
     props.mode === "studio" ? (
-      <p>
-        {props.studioToken
-          ? "Using this Studio's GitHub token."
-          : "Using this Studio's GitHub access. It has no token, so only public repositories can be imported."}
-      </p>
+      <p>Using this Studio's GitHub token.</p>
     ) : signedIn ? (
       <>
         <p>
@@ -121,6 +118,12 @@ export function GithubAccountDialog(
             held until you reload this page.
           </p>
         )}
+        {props.studioHint ? (
+          <p className="muted">
+            Add a GITHUB_TOKEN user secret to this Studio to use your GitHub
+            account without pasting a token.
+          </p>
+        ) : null}
       </>
     );
 
@@ -190,7 +193,7 @@ export function GithubAccountDialogHost(): JSX.Element | null {
   const mode = useGithubAccount((s) => s.mode);
   const login = useGithubAccount((s) => s.login);
   const remembered = useGithubAccount((s) => s.remembered);
-  const studioToken = useGithubAccount((s) => s.studioToken);
+  const studioHint = useGithubAccount((s) => s.studioHint);
   const rememberFailed = useGithubAccount((s) => s.rememberFailed);
   const signIn = useGithubAccount((s) => s.signIn);
   const signOut = useGithubAccount((s) => s.signOut);
@@ -208,7 +211,7 @@ export function GithubAccountDialogHost(): JSX.Element | null {
       mode={mode}
       login={login}
       remembered={remembered}
-      studioToken={studioToken}
+      studioHint={studioHint}
       canRemember={canRemember}
       rememberFailed={rememberFailed}
       onSignIn={(token, remember) => signIn(token, remember)}

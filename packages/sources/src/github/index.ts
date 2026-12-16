@@ -11,6 +11,12 @@ export type { GithubErrorKind } from "./errors.ts";
 export { GithubError } from "./errors.ts";
 export type { RepoInput, RepoRef } from "./repo.ts";
 export { parseRepoInput, repoSlug } from "./repo.ts";
+export type { StudioRuntime } from "./runtime.ts";
+export {
+  parseStudioRuntime,
+  STUDIO_RUNTIME_FILE,
+  studioGithubBases,
+} from "./runtime.ts";
 export { TOKEN_PAGE_URL, tokenProblem } from "./token.ts";
 export type { GithubBases } from "./urls.ts";
 export { GITHUB_BASES } from "./urls.ts";

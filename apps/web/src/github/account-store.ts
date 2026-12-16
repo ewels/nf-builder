@@ -13,6 +13,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { getEngine } from "../engine/engine-client";
 import type { WorkspaceApi } from "../workspace/types";
 import { signInErrorMessage } from "./account-messages";
+import { studioGithub } from "./studio-runtime";
 
 export type GithubMode = "none" | "token" | "studio";
 
@@ -27,7 +28,8 @@ export interface GithubAccountState {
   readonly mode: GithubMode;
   readonly login: string | null;
   readonly remembered: boolean;
-  readonly studioToken: boolean;
+  /** A Studio without a GITHUB_TOKEN secret: behaves as Pages, and the dialog says how to add one (ADR 0115 point 5). */
+  readonly studioHint: boolean;
   readonly dialogOpen: boolean;
   readonly opener: HTMLElement | null;
   /** Set when sign-in worked but the token couldn't be stored. */
@@ -71,24 +73,23 @@ export function createGithubAccountStore(
     mode: "none",
     login: null,
     remembered: false,
-    studioToken: false,
+    studioHint: false,
     dialogOpen: false,
     opener: null,
     rememberFailed: null,
     epoch: 0,
 
     async start() {
+      let found: StudioGithub | null = null;
       try {
-        studio = (await deps.runtime?.()) ?? null;
+        found = (await deps.runtime?.()) ?? null;
       } catch {
-        studio = null;
+        found = null;
       }
+      // Studio mode needs the Studio's token; without one the app behaves as on Pages (ADR 0115 point 5)
+      studio = found?.tokenAvailable === true ? found : null;
       if (studio !== null) {
-        set({
-          started: true,
-          mode: "studio",
-          studioToken: studio.tokenAvailable,
-        });
+        set({ started: true, mode: "studio" });
         return;
       }
       let saved = null;
@@ -103,6 +104,7 @@ export function createGithubAccountStore(
         mode: saved === null ? "none" : "token",
         login: saved?.login ?? null,
         remembered: saved !== null,
+        studioHint: found !== null,
         epoch: get().epoch + 1,
       });
     },
@@ -205,6 +207,7 @@ let store: GithubAccountStore | undefined;
 export function githubAccount(): GithubAccountStore {
   store ??= createGithubAccountStore({
     workspace: getEngine,
+    runtime: studioGithub,
     fetch: (url, init) => globalThis.fetch(url, init),
   });
   return store;

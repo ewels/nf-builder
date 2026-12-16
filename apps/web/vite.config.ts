@@ -3,6 +3,7 @@ import { defineConfig } from "vite";
 import { basePath } from "../../scripts/base-path.ts";
 import { metroRuntime } from "../../scripts/metro-runtime-site.ts";
 import { registrySnapshot } from "../../scripts/registry-snapshot-site.ts";
+import { runtimeJson } from "../../scripts/runtime-json.ts";
 import { securityPolicyMeta } from "../../scripts/security-policy-meta.ts";
 import { versionJson } from "../../scripts/version-json.ts";
 import { workerManifest } from "../../scripts/worker-manifest.ts";
@@ -19,6 +20,7 @@ export default defineConfig({
   plugins: [
     react(),
     versionJson(process.env),
+    runtimeJson(),
     securityPolicyMeta(),
     registrySnapshot(process.env),
     metroRuntime(process.env),

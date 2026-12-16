@@ -35,7 +35,7 @@ const base = (): GithubAccountDialogProps => ({
   mode: "none",
   login: null,
   remembered: false,
-  studioToken: false,
+  studioHint: false,
   canRemember: true,
   rememberFailed: null,
   onSignIn: vi.fn(async () => undefined),
@@ -131,10 +131,20 @@ describe("F-402 GitHub account dialog", () => {
   });
 
   it("F-402 ADR-0114 UX-63: in studio mode it says Using this Studio's GitHub token, with no field and no Sign out", async () => {
-    await show({ mode: "studio", studioToken: true });
+    await show({ mode: "studio" });
     expect(host.textContent).toContain("Using this Studio's GitHub token.");
     expect(host.querySelector("input")).toBeNull();
     expect(button("Sign out")).toBeUndefined();
+  });
+
+  it("F-412 ADR-0115: with studioHint the signed-out dialog keeps its token field and adds the GITHUB_TOKEN secret hint", async () => {
+    await show({ studioHint: true });
+    expect(host.querySelector('input[type="password"]')).not.toBeNull();
+    expect(host.textContent).toContain(
+      "Add a GITHUB_TOKEN user secret to this Studio to use your GitHub account without pasting a token.",
+    );
+    await show({ studioHint: false });
+    expect(host.textContent).not.toContain("GITHUB_TOKEN");
   });
 
   it("F-402 IO-15 ADR-0044: Remember is disabled with a note when storage is unavailable", async () => {

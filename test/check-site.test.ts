@@ -40,7 +40,7 @@ const GOOD = page(`${policyMetaHtml()}${CHARSET}${TAIL}`);
 
 function makeSite(
   files: Record<string, string>,
-  opts: { version?: boolean } = {},
+  opts: { version?: boolean; runtime?: boolean } = {},
 ): string {
   const dir = mkdtempSync(join(tmpdir(), "nf-builder-site-"));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
@@ -51,6 +51,7 @@ function makeSite(
     ...(opts.version === false
       ? {}
       : { "version.json": '{"commit":"abc","context":"production"}' }),
+    ...(opts.runtime === false ? {} : { "nf-builder-runtime.json": "{}" }),
     ...files,
   };
   for (const [name, content] of Object.entries(all)) {
@@ -62,6 +63,28 @@ function makeSite(
 }
 
 describe("check:site static", () => {
+  it.each([
+    ["is missing", undefined],
+    ["is not JSON", "{"],
+    ["is not an object", "[]"],
+    ["names a proxy", '{"github":{"proxy":"/github/","token":true}}'],
+  ])(
+    "F-412 IO-19: checkSiteDir fails when nf-builder-runtime.json %s",
+    (_name, text) => {
+      const dir = makeSite(
+        text === undefined ? {} : { "nf-builder-runtime.json": text },
+        { runtime: text !== undefined },
+      );
+      const result = checkSiteDir(dir, BASE);
+      expect(result.ok).toBe(false);
+      expect(
+        result.problems.some((p) =>
+          p.file?.endsWith("nf-builder-runtime.json"),
+        ),
+      ).toBe(true);
+    },
+  );
+
   it("F-011 step 2 QA-30: checkSiteDir passes a build whose every page starts <head> with the CSP then the referrer meta, with assets under the base and a version.json", () => {
     // Vite pretty-prints the tags it injects, so whitespace between them is allowed.
     const vite = page(`\n    ${CSP}\n    ${REFERRER}\n\n    ${CHARSET}${TAIL}`);
