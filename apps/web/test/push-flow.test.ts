@@ -1,0 +1,236 @@
+import {
+  type BaselineEntry,
+  type ChangeList,
+  gitBlobSha,
+} from "@nf-builder/sources";
+import { createGithubClient } from "@nf-builder/sources/github";
+import { describe, expect, it, vi } from "vitest";
+import {
+  createFakeRemote,
+  type FakeRemote,
+} from "../../../packages/sources/test/fixtures/github/fake-remote";
+import { preparePush, runPush } from "../src/github/push-flow";
+import type {
+  GithubSource,
+  ProjectChanges,
+  PushPlan,
+  WorkspaceApi,
+} from "../src/workspace/types";
+
+const TOKEN = "f409-flow-token";
+const noChanges: ChangeList = {
+  added: [],
+  modified: [],
+  deleted: [],
+  managed: [],
+};
+const FILES = { "main.nf": { text: "a\n" }, "old.nf": { text: "b\n" } };
+
+async function setup(
+  over: {
+    changes?: ProjectChanges[];
+    recordFails?: boolean;
+    token?: string;
+    ref?: string | null;
+  } = {},
+) {
+  const remote: FakeRemote = createFakeRemote({ repo: "o/n", files: FILES });
+  const source: GithubSource = {
+    kind: "github",
+    repo: "o/n",
+    ref: over.ref === undefined ? "main" : over.ref,
+    sha: remote.initialCommit,
+  };
+  const changes: ChangeList = { ...noChanges, modified: ["main.nf"] };
+  const queue = over.changes ?? [{ kind: "ok", source, changes, count: 1 }];
+  const plan: PushPlan = {
+    ok: true,
+    source,
+    changes,
+    files: [
+      {
+        path: "main.nf",
+        mode: "100644",
+        sha: await gitBlobSha(new TextEncoder().encode("a2\n")),
+        text: "a2\n",
+      },
+    ],
+    deleted: ["old.nf"],
+    deletedFiles: [{ path: "old.nf", mode: "100644" }],
+  };
+  const recorded: unknown[] = [];
+  const workspace = {
+    changes: vi.fn(
+      async () =>
+        (queue.length > 1 ? queue.shift() : queue[0]) as ProjectChanges,
+    ),
+    adoptBaseline: vi.fn(
+      async (_id: string, _sha: string, _e: readonly BaselineEntry[]) =>
+        ({ kind: "ok", source, changes, count: 1 }) as ProjectChanges,
+    ),
+    pushPlan: vi.fn(async () => plan),
+    recordPush: vi.fn(async (_id: string, push: unknown) => {
+      if (over.recordFails) throw new Error("Storage is full.");
+      recorded.push(push);
+      return { id: "p" } as never;
+    }),
+  } as unknown as WorkspaceApi;
+  const client = createGithubClient({
+    fetch: remote.fetchFor(),
+    token: over.token ?? TOKEN,
+  });
+  const noted: unknown[] = [];
+  const deps = {
+    workspace: () => workspace,
+    client: () => client,
+    now: () => new Date(2026, 11, 16),
+    noteRemote: (...a: unknown[]) => noted.push(a),
+  };
+  return { remote, source, workspace, deps, recorded, noted, plan };
+}
+
+describe("F-409 push flow", () => {
+  it("F-409 step 1 IO-17 IO-18: runPush pushes the plan and records {from, sha, ref, written, deleted}", async () => {
+    const t = await setup();
+    const prep = await preparePush(t.deps, "p");
+    expect(prep.check?.target).toEqual({ kind: "branch", branch: "main" });
+    expect(prep.message).toBe("Update main.nf");
+    const progress: string[] = [];
+    const out = await runPush(t.deps, prep, "  Edit it  ", {
+      onProgress: (step) => progress.push(step),
+    });
+    expect(out.kind).toBe("pushed");
+    if (out.kind !== "pushed") return;
+    expect(t.remote.headOf("main")).toBe(out.result.commit);
+    expect(t.remote.messageOf(out.result.commit)).toBe("Edit it");
+    expect(t.remote.parentsOf(out.result.commit)).toEqual([t.source.sha]);
+    expect(t.recorded).toEqual([
+      {
+        from: t.source.sha,
+        sha: out.result.commit,
+        ref: "main",
+        written: [
+          {
+            path: "main.nf",
+            sha: await gitBlobSha(new TextEncoder().encode("a2\n")),
+            mode: "100644",
+          },
+        ],
+        deleted: ["old.nf"],
+      },
+    ]);
+    expect(progress).toContain("ref");
+  });
+
+  it("F-409 step 3 IO-18: on every failure runPush never calls recordPush and returns the problem", async () => {
+    const bad = await setup();
+    const prep = await preparePush(bad.deps, "p");
+    // GitHub refuses the token: nothing is recorded
+    const out = await runPush(
+      {
+        ...bad.deps,
+        client: () =>
+          createGithubClient({
+            fetch: async () => new Response("{}", { status: 401 }),
+            token: TOKEN,
+          }),
+      },
+      prep,
+      "m",
+      {},
+    );
+    expect(out.kind).toBe("failed");
+    expect(bad.recorded).toEqual([]);
+    expect(bad.workspace.recordPush).not.toHaveBeenCalled();
+    const network = await setup();
+    const p2 = await preparePush(network.deps, "p");
+    const down = {
+      ...network.deps,
+      client: () =>
+        createGithubClient({
+          fetch: async () => {
+            throw new TypeError("offline");
+          },
+          token: TOKEN,
+        }),
+    };
+    const out2 = await runPush(down, p2, "m", {});
+    expect(out2.kind).toBe("failed");
+    if (out2.kind === "failed") {
+      expect(out2.problem.title).toBe("Couldn't reach GitHub");
+      expect(JSON.stringify(out2)).not.toContain(TOKEN);
+    }
+    expect(network.workspace.recordPush).not.toHaveBeenCalled();
+  });
+
+  it("F-409 IO-18: a push that succeeds remotely but fails to record returns pushed-unrecorded with the links", async () => {
+    const t = await setup({ recordFails: true });
+    const prep = await preparePush(t.deps, "p");
+    const out = await runPush(t.deps, prep, "m", {});
+    expect(out.kind).toBe("pushed-unrecorded");
+    if (out.kind === "pushed-unrecorded") {
+      expect(out.reason).toContain("Storage is full.");
+      expect(out.result.commitUrl).toContain(out.result.commit);
+    }
+  });
+
+  it("F-408 ADR-0113: preparePush on a legacy project lists the tree at source.sha, adopts and reports adopted", async () => {
+    const t = await setup();
+    (t.workspace.changes as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      kind: "no-baseline",
+      source: t.source,
+    });
+    const tree = Object.keys(FILES).map((path) => ({
+      path,
+      mode: "100644",
+      type: "blob" as const,
+      sha: "1".repeat(40),
+      size: 1,
+    }));
+    const client = createGithubClient({
+      fetch: t.remote.fetchFor(),
+      token: TOKEN,
+    });
+    const prep = await preparePush(
+      { ...t.deps, client: () => ({ ...client, listTree: async () => tree }) },
+      "p",
+    );
+    expect(prep.adopted).toBe(true);
+    expect(t.workspace.adoptBaseline).toHaveBeenCalledTimes(1);
+    const call = (t.workspace.adoptBaseline as ReturnType<typeof vi.fn>).mock
+      .calls[0] as [string, string, BaselineEntry[]];
+    expect(call[1]).toBe(t.source.sha);
+    expect(call[2].map((e) => e.path).sort()).toEqual(["main.nf", "old.nf"]);
+  });
+
+  it("F-410 UX-63: preparePush notes the head, so the control shows Branch moved", async () => {
+    const t = await setup();
+    t.remote.moveBranch("main");
+    const prep = await preparePush(t.deps, "p");
+    expect(prep.check?.target.kind).toBe("new-branch");
+    expect(t.noted).toEqual([["p", t.source.sha, t.remote.headOf("main")]]);
+    // the branch name the push would take: 1 is taken
+    expect(prep.preview).toBe("nf-builder/2026-12-16-1");
+    t.remote.addBranch("nf-builder/2026-12-16-1");
+    expect((await preparePush(t.deps, "p")).preview).toBe(
+      "nf-builder/2026-12-16-2",
+    );
+    const same = await setup();
+    expect((await preparePush(same.deps, "p")).preview).toBeNull();
+  });
+
+  it("F-409 UX-63 IO-15: a head that can't be read leaves check null with the reason, and signed out says to sign in", async () => {
+    const t = await setup();
+    const signedOut = {
+      ...t.deps,
+      client: () =>
+        createGithubClient({
+          fetch: async () => new Response("{}", { status: 404 }),
+        }),
+    };
+    const prep = await preparePush(signedOut, "p");
+    expect(prep.check).toBeNull();
+    expect(prep.checkProblem?.signIn).toBe(true);
+    expect(prep.checkProblem?.message).toContain("Sign in");
+  });
+});

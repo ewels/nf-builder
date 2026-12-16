@@ -1,0 +1,125 @@
+// What the user reads when a push fails (F-409, ADR 0113 point 8). British English, sentence case. Every text is fixed or built from
+// the repository name and numbers; GitHub's own words appear only for a `rejected` push, already sanitised by the client (QA-33).
+import { GithubError } from "@nf-builder/sources/github";
+
+export interface PushProblem {
+  readonly title: string;
+  readonly message: string;
+  /** Offer Retry: it runs the whole push again. */
+  readonly retry: boolean;
+  /** Offer Sign in to GitHub…. */
+  readonly signIn: boolean;
+}
+
+export interface PushProblemContext {
+  readonly repo: string;
+  /** The change set touches `.github/workflows/`. */
+  readonly touchesWorkflows: boolean;
+  readonly studio: boolean;
+}
+
+const NOTHING = "Nothing was pushed.";
+const pad = (n: number) => String(n).padStart(2, "0");
+
+function when(error: GithubError): string {
+  if (error.resetAt !== null) {
+    const d = new Date(error.resetAt);
+    return `after ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  const s = error.retryAfterSeconds;
+  if (s === null) return "in a few minutes";
+  if (s < 90) return `in ${Math.max(1, Math.round(s))} seconds`;
+  return `in ${Math.round(s / 60)} minutes`;
+}
+
+export function pushProblem(
+  error: unknown,
+  context: PushProblemContext,
+): PushProblem {
+  const generic = (status: number | null, message?: string): PushProblem => ({
+    title: "The push didn't finish",
+    message:
+      message ??
+      (status === null
+        ? `GitHub answered with an error. ${NOTHING}`
+        : `GitHub answered with an error (HTTP ${status}). ${NOTHING}`),
+    retry: false,
+    signIn: false,
+  });
+  if (!(error instanceof GithubError)) return generic(null);
+  const workflow: PushProblem = {
+    title: "Pushing workflow files needs the Workflows permission",
+    message: `This push changes files in .github/workflows/. Give the token Workflows: Read and write, then try again. ${NOTHING}`,
+    retry: false,
+    signIn: false,
+  };
+  switch (error.kind) {
+    case "unauthorized":
+      return {
+        title: "GitHub didn't accept the token",
+        message: `Your GitHub token is invalid, expired or revoked. ${NOTHING} Sign in again with a new token.`,
+        retry: false,
+        signIn: !context.studio,
+      };
+    case "workflow-permission":
+      return workflow;
+    case "no-write-access":
+    case "rejected":
+      if (
+        context.touchesWorkflows &&
+        error.status !== null &&
+        [403, 404, 422].includes(error.status)
+      )
+        return workflow;
+      if (error.kind === "no-write-access")
+        return {
+          title: `The token can't write to ${context.repo}`,
+          message: `Give the token access to ${context.repo} with Contents: Read and write, then try again. ${NOTHING}`,
+          retry: false,
+          signIn: false,
+        };
+      if (error.remoteMessage !== null)
+        return {
+          title: "GitHub refused the push",
+          message: `GitHub said: ${error.remoteMessage} ${NOTHING}`,
+          retry: false,
+          signIn: false,
+        };
+      return error.status === null
+        ? generic(null, error.message)
+        : generic(error.status);
+    case "network":
+      return {
+        title: "Couldn't reach GitHub",
+        message: `Check your connection and try again. ${NOTHING}`,
+        retry: true,
+        signIn: false,
+      };
+    case "rate-limited":
+    case "refused":
+      return {
+        title: "GitHub is limiting requests",
+        message: `Try again ${when(error)}. ${NOTHING}`,
+        retry: true,
+        signIn: false,
+      };
+    case "aborted":
+      return {
+        title: "The push was cancelled",
+        message: NOTHING,
+        retry: true,
+        signIn: false,
+      };
+    case "ref-exists":
+      return {
+        title: "Couldn't create a branch",
+        message: `GitHub already has the branch names tried. Try again. ${NOTHING}`,
+        retry: true,
+        signIn: false,
+      };
+    default:
+      return error.status === null
+        ? generic(null, error.kind === "unexpected" ? error.message : undefined)
+        : generic(error.status);
+  }
+}

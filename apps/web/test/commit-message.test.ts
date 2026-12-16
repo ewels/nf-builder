@@ -1,0 +1,65 @@
+import type { ChangeList } from "@nf-builder/sources";
+import { describe, expect, it } from "vitest";
+import { defaultCommitMessage } from "../src/github/commit-message";
+
+const list = (over: Partial<ChangeList>): ChangeList => ({
+  added: [],
+  modified: [],
+  deleted: [],
+  managed: [],
+  ...over,
+});
+
+describe("F-409 default commit message", () => {
+  it("F-409 UX-63: one added, modified or deleted file gives a one-line message", () => {
+    expect(defaultCommitMessage(list({ added: ["docs/usage.md"] }))).toBe(
+      "Add docs/usage.md",
+    );
+    expect(defaultCommitMessage(list({ modified: ["main.nf"] }))).toBe(
+      "Update main.nf",
+    );
+    expect(defaultCommitMessage(list({ deleted: ["old.nf"] }))).toBe(
+      "Delete old.nf",
+    );
+  });
+
+  it("F-409 UX-63: several files give a subject and a list per group", () => {
+    expect(
+      defaultCommitMessage(
+        list({
+          added: ["a.nf", "b.nf"],
+          modified: ["main.nf"],
+          deleted: ["c"],
+        }),
+      ),
+    ).toBe(
+      "Update 4 files\n\nAdded: a.nf, b.nf\nModified: main.nf\nDeleted: c",
+    );
+  });
+
+  it("F-409 UX-63: a group is capped at 20 paths then says how many more", () => {
+    const added = Array.from({ length: 23 }, (_, i) => `f${i}.txt`);
+    const text = defaultCommitMessage(list({ added }));
+    expect(text.split("\n")[0]).toBe("Update 23 files");
+    expect(text).toContain("f19.txt and 3 more");
+    expect(text).not.toContain("f20.txt");
+  });
+
+  it("F-409 UX-63 ADR-0117: layout changes are named as canvas positions and a layout-only push still has a message", () => {
+    expect(
+      defaultCommitMessage(
+        list({
+          managed: [{ path: ".nf-builder/layout.json", change: "added" }],
+        }),
+      ),
+    ).toBe("Update canvas layout");
+    expect(
+      defaultCommitMessage(
+        list({
+          modified: ["main.nf"],
+          managed: [{ path: ".nf-builder/layout.json", change: "modified" }],
+        }),
+      ),
+    ).toBe("Update main.nf\n\nLayout: canvas positions");
+  });
+});

@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page, Route } from "@playwright/test";
+import type { FakeRemote } from "../packages/sources/test/fixtures/github/fake-remote.ts";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { corpusDir, pinnedSha } from "./zips.ts";
 
@@ -30,6 +31,8 @@ export interface MockRepo {
   readonly private?: boolean;
   /** A blob's bytes by git blob SHA, or null (F-402). */
   blob?(sha: string): Buffer | null;
+  /** The git data API behind the repository, for reading branches and pushing (F-408, F-409): its requests are answered by the fake. */
+  readonly remote?: FakeRemote;
 }
 
 export interface GithubLog {
@@ -42,17 +45,21 @@ export interface GithubLog {
   readonly authorized: string[];
   /** Raw requests that carried an Authorization header: always 0 for a correct client (S4, F-402). */
   rawWithAuthorization: number;
+  /** Requests that change something (every method but GET), as method, path and parsed body (F-409). */
+  readonly writes: { method: string; path: string; body: unknown }[];
 }
 
 export interface Reply {
   readonly status: number;
   readonly headers?: Record<string, string>;
   readonly body?: string | Buffer;
+  /** Fails the request as a network error does (F-409). */
+  readonly abort?: boolean;
 }
 
 export interface Overrides {
   /** Replaces an API answer: return undefined to answer as usual. */
-  api?(pathAndQuery: string): Reply | undefined;
+  api?(pathAndQuery: string, method?: string): Reply | undefined;
   /** May wait (return a promise) to hold a download open. */
   raw?(path: string): Reply | undefined | Promise<Reply | undefined>;
 }
@@ -221,6 +228,7 @@ export async function mockGithub(
     unexpected: [],
     authorized: [],
     rawWithAuthorization: 0,
+    writes: [],
   };
   await page.route("https://api.github.com/**", async (route) => {
     const url = new URL(route.request().url());
@@ -228,7 +236,15 @@ export async function mockGithub(
     log.api.push(key);
     const auth = await route.request().headerValue("authorization");
     if (auth !== null) log.authorized.push(auth);
-    const over = overrides.api?.(key);
+    const method = route.request().method();
+    if (method !== "GET")
+      log.writes.push({
+        method,
+        path: url.pathname,
+        body: route.request().postDataJSON(),
+      });
+    const over = overrides.api?.(key, method);
+    if (over?.abort === true) return route.abort("failed");
     if (over) return fulfil(route, over, API_HEADERS);
     const token = auth?.startsWith("Bearer ") ? auth.slice(7) : null;
     const login = token === null ? undefined : options.tokens?.[token];
@@ -243,6 +259,49 @@ export async function mockGithub(
       return login === undefined
         ? fulfil(route, json(401, { message: "Bad credentials" }), API_HEADERS)
         : fulfil(route, json(200, { login }), API_HEADERS);
+    // a repository with a fake remote answers branches, commits and every write itself (F-408, F-409)
+    const target = /^\/repos\/([^/]+\/[^/]+)(\/.*)?$/.exec(url.pathname);
+    const owner = repos.find((r) => r.repo === target?.[1]);
+    const rest = target?.[2] ?? "";
+    if (
+      owner?.remote !== undefined &&
+      (method !== "GET" ||
+        rest === "" ||
+        /^\/git\/(ref|matching-refs|commits)\//.test(rest))
+    ) {
+      if (owner.private === true && login === undefined)
+        return fulfil(route, json(404, { message: "Not Found" }), API_HEADERS);
+      if (method !== "GET" && login === undefined)
+        return fulfil(
+          route,
+          json(401, { message: "Requires authentication" }),
+          API_HEADERS,
+        );
+      const answer = owner.remote.handle({
+        method,
+        path: `${url.pathname}${url.search}`,
+        headers: { authorization: auth ?? undefined },
+        body: route.request().postDataJSON() ?? undefined,
+      });
+      return fulfil(
+        route,
+        answer.body instanceof Uint8Array
+          ? {
+              status: answer.status,
+              headers: answer.headers,
+              body: Buffer.from(answer.body),
+            }
+          : {
+              status: answer.status,
+              headers: {
+                "content-type": "application/json; charset=utf-8",
+                ...answer.headers,
+              },
+              body: JSON.stringify(answer.body),
+            },
+        API_HEADERS,
+      );
+    }
     const m =
       /^\/repos\/([^/]+\/[^/]+)\/(commits|git\/trees|git\/blobs)\/(.+)$/.exec(
         url.pathname,

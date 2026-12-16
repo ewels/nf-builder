@@ -11,6 +11,7 @@ import type {
 } from "@nf-builder/engine";
 import type {
   BaselineEntry,
+  BaselineMode,
   ChangeList,
   GithubSource,
   ImportRefusal,
@@ -161,6 +162,11 @@ export interface PushPlan {
   readonly changes: ChangeList;
   readonly files: readonly PushFile[];
   readonly deleted: readonly string[];
+  /** The same paths with their baseline modes, for the tree write. */
+  readonly deletedFiles: readonly {
+    readonly path: string;
+    readonly mode: BaselineMode;
+  }[];
 }
 
 /** A push GitHub accepted, to be stored in one transaction (IO-18). */

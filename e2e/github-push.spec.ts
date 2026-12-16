@@ -1,0 +1,289 @@
+import { expect, type Page, test } from "@playwright/test";
+import { canvasReady } from "./canvas.ts";
+import { watchForCspViolations } from "./csp.ts";
+import { FAKE_TOKEN, signInToGithub, tokens } from "./github-account.ts";
+import { importFromGithub, reportDialog } from "./github-import.ts";
+import { mockGithub, type Reply } from "./github-mock.ts";
+import {
+  openPushDialog,
+  PUSH_REPO,
+  pushDialog,
+  pushRepo,
+  pushWith,
+} from "./github-push.ts";
+import { appStarted, readStoredDatabase, saveState } from "./projects.ts";
+
+interface StoredProject {
+  id: string;
+  source?: { kind: string; repo: string; ref: string | null; sha: string };
+}
+interface Baseline {
+  projectId: string;
+  path: string;
+  sha: string;
+  mode: string;
+}
+type Changes =
+  | {
+      kind: "ok";
+      changes: { added: string[]; modified: string[]; deleted: string[] };
+      count: number;
+    }
+  | { kind: "no-baseline" | "not-linked" };
+
+async function stored(page: Page) {
+  const db = await readStoredDatabase(page);
+  return {
+    projects: (db.stores.projects?.records ?? []) as StoredProject[],
+    files: db.stores.files?.records ?? [],
+    baselines: (db.stores.baselines?.records ?? []) as Baseline[],
+  };
+}
+
+const changesOf = (page: Page, id: string): Promise<Changes> =>
+  page.evaluate(
+    (projectId) =>
+      (
+        window as unknown as {
+          nfBuilderEngine: { changes(id: string): Promise<Changes> };
+        }
+      ).nfBuilderEngine.changes(projectId),
+    id,
+  );
+
+/** Signs in, imports the repository and closes the report; the project is open. */
+async function openLinkedProject(page: Page) {
+  await page.goto("./");
+  await appStarted(page);
+  await signInToGithub(page, FAKE_TOKEN);
+  const dialog = await importFromGithub(page, PUSH_REPO, "");
+  await dialog.waitFor({ state: "hidden" });
+  const report = reportDialog(page);
+  await expect(report).toBeVisible({ timeout: 30_000 });
+  await report.getByRole("button", { name: "Done" }).click();
+  await canvasReady(page);
+  return ((await stored(page)).projects[0] as StoredProject).id;
+}
+
+/** Edits main.nf, adds two files and deletes one, through the workspace, then waits for the save. */
+async function editProject(page: Page, id: string) {
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        nfBuilderEngine: {
+          writeFiles(
+            f: { path: string; text: string | null }[],
+          ): Promise<unknown>;
+        };
+      }
+    ).nfBuilderEngine.writeFiles([
+      { path: "main.nf", text: "// pushed\n" },
+      { path: "added.md", text: "new\n" },
+      { path: "bin/run.sh", text: "#!/bin/sh\necho run\n" },
+      { path: "docs/usage.md", text: null },
+    ]),
+  );
+  await expect
+    .poll(async () => {
+      const c = await changesOf(page, id);
+      return c.kind === "ok" ? c.count : -1;
+    })
+    .toBe(4);
+  await expect(saveState(page)).toContainText("Saved");
+}
+
+const localDate = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+test.describe("F-409", () => {
+  test.beforeEach(({ browserName: _b }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "mocked GitHub, Chromium");
+  });
+
+  test("F-409 step 1 IO-17 IO-18 UX-63: signed in, edit, add and delete, then open the dialog from the header and push", async ({
+    page,
+  }) => {
+    const repo = pushRepo();
+    const log = await mockGithub(page, [repo], {}, { tokens: tokens() });
+    const id = await openLinkedProject(page);
+    await editProject(page, id);
+    const dialog = await openPushDialog(page);
+    await expect(dialog).toContainText("Pushes to main.");
+    await expect(dialog).toContainText("Added (2)");
+    await expect(dialog).toContainText("Modified (1)");
+    await expect(dialog).toContainText("Deleted (1)");
+    await expect(dialog.getByLabel("Commit message")).toHaveValue(
+      /^Update 4 files/,
+    );
+    await pushWith(page, "Edit, add and delete");
+    await expect(dialog).toContainText("Pushed to main.");
+    await expect(
+      dialog.getByRole("link", { name: "View the commit on GitHub" }),
+    ).toHaveAttribute(
+      "href",
+      /^https:\/\/github\.com\/o\/n\/commit\/[0-9a-f]{40}$/,
+    );
+
+    // GitHub: one commit on the imported commit, with the new tree
+    const head = repo.remote.headOf("main") as string;
+    expect(head).not.toBe(repo.sha);
+    expect(repo.remote.parentsOf(head)).toEqual([repo.sha]);
+    expect(repo.remote.messageOf(head)).toBe("Edit, add and delete");
+    const tree = repo.remote.treeOf(head);
+    const before = repo.remote.treeOf(repo.sha);
+    expect(tree.has("docs/usage.md")).toBe(false);
+    expect(tree.has("work/stale.txt")).toBe(true);
+    expect(tree.has("data/s1.txt")).toBe(true);
+    expect(tree.get("bin/hello.sh")?.mode).toBe("100755");
+    expect(tree.get("bin/run.sh")?.mode).toBe("100755");
+    expect(tree.get("added.md")?.mode).toBe("100644");
+    expect(repo.remote.blobText(tree.get("main.nf")?.sha ?? "")).toBe(
+      "// pushed\n",
+    );
+    expect(tree.get("crlf.txt")).toEqual(before.get("crlf.txt"));
+    expect(tree.get("notes.txt")).toEqual(before.get("notes.txt"));
+    const patch = log.writes.find((w) => w.method === "PATCH");
+    expect(patch?.path).toBe("/repos/o/n/git/refs/heads/main");
+    expect(patch?.body).toEqual({ sha: head, force: false });
+
+    // here: the source and the baseline are the commit, and nothing is left to push
+    const after = await stored(page);
+    expect(after.projects[0]?.source).toEqual({
+      kind: "github",
+      repo: PUSH_REPO,
+      ref: "main",
+      sha: head,
+    });
+    const mine = after.baselines.filter((b) => b.projectId === id);
+    expect(mine.find((b) => b.path === "main.nf")?.sha).toBe(
+      tree.get("main.nf")?.sha,
+    );
+    expect(mine.some((b) => b.path === "docs/usage.md")).toBe(false);
+    expect(mine.find((b) => b.path === "bin/run.sh")?.mode).toBe("100755");
+    const now = await changesOf(page, id);
+    expect(now.kind === "ok" && now.count).toBe(0);
+    expect(now.kind === "ok" && now.changes).toEqual({
+      added: [],
+      modified: [],
+      deleted: [],
+      managed: [],
+    });
+  });
+
+  test("F-409 step 2 IO-17 UX-63: with the branch moved and a branch of the day taken, the push creates the next free branch and links to the comparison", async ({
+    page,
+  }) => {
+    const day = new Date(2026, 11, 16, 12, 0, 0);
+    await page.clock.setFixedTime(day);
+    const repo = pushRepo();
+    repo.remote.addBranch(`nf-builder/${localDate(day)}-1`);
+    await mockGithub(page, [repo], {}, { tokens: tokens() });
+    const id = await openLinkedProject(page);
+    await editProject(page, id);
+    const moved = repo.remote.moveBranch("main");
+    const name = `nf-builder/${localDate(day)}-2`;
+    const dialog = await openPushDialog(page);
+    await expect(dialog).toContainText("main has moved on GitHub");
+    await expect(dialog).toContainText(
+      `A new branch, ${name}, will be created`,
+    );
+    await pushWith(page, "To a branch");
+    await expect(dialog).toContainText(`Pushed to the new branch ${name}.`);
+    await expect(
+      dialog.getByRole("link", { name: "Open a pull request on GitHub" }),
+    ).toHaveAttribute(
+      "href",
+      `https://github.com/o/n/compare/main...${name}?expand=1`,
+    );
+    expect(repo.remote.headOf("main")).toBe(moved);
+    const head = repo.remote.headOf(name) as string;
+    expect(repo.remote.parentsOf(head)).toEqual([repo.sha]);
+    const source = (await stored(page)).projects[0]?.source;
+    expect(source).toEqual({
+      kind: "github",
+      repo: PUSH_REPO,
+      ref: name,
+      sha: head,
+    });
+  });
+
+  test("F-409 step 3 IO-18 QA-33: a 401 on blobs, a 403 on trees and a network failure on commits each show their message, leave the project, its files and baseline unchanged, and never show the token", async ({
+    page,
+  }) => {
+    const seen: string[] = [];
+    page.on("request", (r) => seen.push(r.url()));
+    page.on("console", (m) => seen.push(m.text()));
+    page.on("pageerror", (e) => seen.push(e.message));
+    const repo = pushRepo();
+    const failed = { blobs: false, trees: false, commits: false };
+    const json = (status: number, message: string): Reply => ({
+      status,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ message }),
+    });
+    await mockGithub(
+      page,
+      [repo],
+      {
+        api(key, method) {
+          if (method !== "POST") return undefined;
+          if (key.endsWith("/git/blobs") && !failed.blobs) {
+            failed.blobs = true;
+            return json(401, "Bad credentials");
+          }
+          if (key.endsWith("/git/trees") && !failed.trees) {
+            failed.trees = true;
+            return json(
+              403,
+              "Resource not accessible by personal access token",
+            );
+          }
+          if (key.endsWith("/git/commits") && !failed.commits) {
+            failed.commits = true;
+            return { status: 0, abort: true };
+          }
+          return undefined;
+        },
+      },
+      { tokens: tokens() },
+    );
+    const id = await openLinkedProject(page);
+    await editProject(page, id);
+    const dialog = await openPushDialog(page);
+    const snapshot = await stored(page);
+    const alert = dialog.getByRole("alert");
+    const push = dialog.getByRole("button", { name: "Commit and push" });
+
+    await push.click();
+    await expect(alert).toContainText("GitHub didn't accept the token");
+    await expect(alert).toContainText("Nothing was pushed.");
+    await push.click();
+    await expect(alert).toContainText("The token can't write to o/n");
+    await push.click();
+    await expect(alert).toContainText("Couldn't reach GitHub");
+    await expect(alert.getByRole("button", { name: "Retry" })).toBeVisible();
+
+    expect(await stored(page)).toEqual(snapshot);
+    expect(repo.remote.headOf("main")).toBe(repo.sha);
+    // Retry runs the whole push again and now works
+    await alert.getByRole("button", { name: "Retry" }).click();
+    await expect(dialog).toContainText("Pushed to main.");
+    for (const text of seen) expect(text).not.toContain(FAKE_TOKEN);
+    await expect(pushDialog(page)).not.toContainText(FAKE_TOKEN);
+  });
+
+  test("F-409 QA-30: a push logs no CSP violation and no console error", async ({
+    page,
+  }) => {
+    const watch = await watchForCspViolations(page);
+    const repo = pushRepo();
+    await mockGithub(page, [repo], {}, { tokens: tokens() });
+    const id = await openLinkedProject(page);
+    await editProject(page, id);
+    const dialog = await openPushDialog(page);
+    await pushWith(page, "Quiet");
+    await expect(dialog).toContainText("Pushed to main.");
+    expect(await watch.violations()).toEqual([]);
+    expect(watch.consoleErrors).toEqual([]);
+  });
+});

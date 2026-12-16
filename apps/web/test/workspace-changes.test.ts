@@ -365,6 +365,7 @@ describe("F-408 workspace changes", () => {
     expect(plan.ok).toBe(true);
     expect(plan.source).toEqual(source);
     expect(plan.deleted).toEqual(["data/s1.txt"]);
+    expect(plan.deletedFiles.map((d) => d.path)).toEqual(["data/s1.txt"]);
     const byPath = new Map(plan.files.map((f) => [f.path, f]));
     expect([...byPath.keys()].sort()).toEqual([
       ".nf-builder/layout.json",

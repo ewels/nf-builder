@@ -757,7 +757,11 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
             .filter((m) => m.change === "deleted")
             .map((m) => m.path),
         ];
-        return { ok: true, source, changes, files, deleted };
+        const deletedFiles = deleted.map((path) => ({
+          path,
+          mode: modes.get(path) ?? ("100644" as const),
+        }));
+        return { ok: true, source, changes, files, deleted, deletedFiles };
       }),
 
     recordPush: (id, recorded) =>

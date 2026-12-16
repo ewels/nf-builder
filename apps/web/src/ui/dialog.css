@@ -456,3 +456,39 @@
   gap: var(--space-2);
   padding-top: 6px;
 }
+
+/* the Commit and push dialog (F-409) */
+.push-changes {
+  max-height: 14em;
+  overflow-y: auto;
+  margin: var(--space-2) 0;
+}
+
+.push-group h3 {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--text-md);
+}
+
+.push-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.push-path {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.push-links {
+  display: flex;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.dialog-field textarea {
+  width: 100%;
+  resize: vertical;
+}

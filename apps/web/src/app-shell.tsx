@@ -7,6 +7,7 @@ import { DetailsPane } from "./details/details-pane";
 import { useFileDropGuard } from "./files/drop";
 import { GithubAccountDialogHost } from "./github/github-account-dialog";
 import { GithubControlHost } from "./github/github-control";
+import { PushDialogHost } from "./github/push-dialog-host";
 import { HistoryControls } from "./history/history-controls";
 import { useHistoryKeys } from "./history/use-history-keys";
 import { COLLAPSED_WIDTH, useLayout } from "./layout/layout-store";
@@ -234,6 +235,7 @@ export function AppShell(): JSX.Element {
       <PopupHost />
       <ProjectDialogs />
       <GithubAccountDialogHost />
+      <PushDialogHost />
       <ToastRegion />
       <StatusBar
         diagnostics={diagnostics}
