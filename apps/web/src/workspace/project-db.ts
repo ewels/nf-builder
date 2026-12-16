@@ -3,7 +3,12 @@
 // ADR 0089). From schema v3 there are also `settings` (keyPath `key`, ADR 0116) and `baselines` (keyPath
 // `[projectId, path]`, a GitHub project's blob SHAs and modes, F-408). Every write is one transaction.
 import type { BaselineEntry } from "@nf-builder/sources";
-import type { FileChange, ProjectMeta, StoredFile } from "./types";
+import type {
+  FileChange,
+  ProjectMeta,
+  RecordedPush,
+  StoredFile,
+} from "./types";
 
 export const DB_NAME = "nf-builder";
 export const DB_VERSION = 3;
@@ -18,14 +23,6 @@ export class StorageVersionError extends Error {
     );
     this.name = "StorageVersionError";
   }
-}
-
-export interface RecordedPush {
-  readonly from: string;
-  readonly sha: string;
-  readonly ref: string;
-  readonly written: readonly BaselineEntry[];
-  readonly deleted: readonly string[];
 }
 
 export interface ProjectDb {

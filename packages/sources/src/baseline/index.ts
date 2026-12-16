@@ -3,6 +3,7 @@ export type {
   BaselineMode,
   ChangeList,
   ManagedChange,
+  PushFile,
 } from "./baseline.ts";
 export {
   baselineFromTree,

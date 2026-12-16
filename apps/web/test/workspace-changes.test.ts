@@ -12,6 +12,7 @@ import type {
   BaselineEntry,
   ImportProject,
   ProjectChanges,
+  WorkspaceStatus,
 } from "../src/workspace/types";
 import { createWorkspace } from "../src/workspace/workspace";
 
@@ -338,6 +339,134 @@ describe("F-408 workspace changes", () => {
     expect(await reload.workspace.changeCounts()).toEqual({
       [a.id]: 1,
       legacy: null,
+    });
+  });
+
+  it("F-409 IO-18: pushPlan flushes, returns texts, bytes, local SHAs and modes (baseline, or newFileMode for added files); it refuses when the save failed", async () => {
+    const s = setup();
+    const meta = await imported(s);
+    await s.workspace.openProject(meta.id);
+    ok(
+      await s.workspace.writeFiles([
+        { path: "main.nf", text: "edited\n" },
+        { path: "bin/run.sh", text: "#!/bin/sh\necho\n" },
+        { path: "bin/new.sh", text: "#!/bin/sh\n" },
+        { path: "docs/usage.md", text: "usage\n" },
+        { path: ".nf-builder/layout.json", text: "{}" },
+      ]),
+    );
+    ok(
+      await s.workspace.apply(
+        { kind: "deleteFile", path: "data/s1.txt" },
+        await revision(s),
+      ),
+    );
+    const plan = ok(await s.workspace.pushPlan(meta.id));
+    expect(plan.ok).toBe(true);
+    expect(plan.source).toEqual(source);
+    expect(plan.deleted).toEqual(["data/s1.txt"]);
+    const byPath = new Map(plan.files.map((f) => [f.path, f]));
+    expect([...byPath.keys()].sort()).toEqual([
+      ".nf-builder/layout.json",
+      "bin/new.sh",
+      "bin/run.sh",
+      "docs/usage.md",
+      "main.nf",
+    ]);
+    expect(byPath.get("main.nf")).toMatchObject({
+      text: "edited\n",
+      mode: "100644",
+      sha: await gitBlobSha(enc("edited\n")),
+    });
+    expect(byPath.get("bin/run.sh")?.mode).toBe("100755");
+    expect(byPath.get("bin/new.sh")?.mode).toBe("100755");
+    expect(byPath.get("docs/usage.md")?.mode).toBe("100644");
+    // the flush happened: storage already holds the edit
+    expect(
+      (await s.db().readProject(meta.id))?.files.find(
+        (f) => f.path === "main.nf",
+      ),
+    ).toMatchObject({ text: "edited\n" });
+    // a binary file that differs from its baseline is returned as bytes
+    const base = await importInput();
+    const bin = setup();
+    await bin.watching;
+    const bm = (
+      await bin.workspace.importProject({
+        ...base,
+        baseline: base.baseline.map((e) =>
+          e.path === "logo.png" ? { ...e, sha: "0".repeat(40) } : e,
+        ),
+      })
+    ).meta;
+    await bin.workspace.openProject(bm.id);
+    const again = ok(await bin.workspace.pushPlan(bm.id));
+    const logo = again.files.find((f) => f.path === "logo.png");
+    expect(logo?.text).toBeUndefined();
+    expect([...(logo?.bytes ?? [])]).toEqual([...PNG]);
+    expect(logo?.sha).toBe(await gitBlobSha(PNG));
+
+    // a failed save refuses
+    const other = new IDBFactory();
+    const t = setup(other);
+    const m = await imported(t);
+    await t.workspace.openProject(m.id);
+    const side = await openProjectDb(other);
+    await side.deleteProject(m.id);
+    side.close();
+    ok(await t.workspace.writeFiles([{ path: "main.nf", text: "x\n" }]));
+    const refused = await t.workspace.pushPlan(m.id);
+    expect(refused).toMatchObject({ ok: false, code: "invalid" });
+  });
+
+  it("F-409 IO-18: recordPush updates current and projects in the status; changes is empty afterwards for pushed files and still lists an edit made after pushPlan", async () => {
+    const s = setup();
+    const meta = await imported(s);
+    await s.workspace.openProject(meta.id);
+    ok(
+      await s.workspace.writeFiles([
+        { path: "main.nf", text: "edited\n" },
+        { path: "docs/usage.md", text: "usage\n" },
+      ]),
+    );
+    ok(
+      await s.workspace.apply(
+        { kind: "deleteFile", path: "data/s1.txt" },
+        await revision(s),
+      ),
+    );
+    const plan = ok(await s.workspace.pushPlan(meta.id));
+    // an edit after the plan was made is not part of the push
+    ok(
+      await s.workspace.writeFiles([
+        { path: "docs/usage.md", text: "later\n" },
+      ]),
+    );
+    const NEW = "b".repeat(40);
+    const stored = await s.workspace.recordPush(meta.id, {
+      from: SHA,
+      sha: NEW,
+      ref: "nf-builder/2026-12-16-1",
+      written: plan.files.map((f) => ({
+        path: f.path,
+        sha: f.sha,
+        mode: f.mode,
+      })),
+      deleted: plan.deleted,
+    });
+    expect(stored.source).toMatchObject({
+      sha: NEW,
+      ref: "nf-builder/2026-12-16-1",
+    });
+    const status: WorkspaceStatus = await s.workspace.watch(() => undefined);
+    expect(status.current).toMatchObject({ source: { sha: NEW } });
+    expect(status.projects.find((p) => p.id === meta.id)?.source).toMatchObject(
+      { sha: NEW },
+    );
+    expect(names(await s.workspace.changes(meta.id))).toEqual({
+      added: [],
+      modified: ["docs/usage.md"],
+      deleted: [],
     });
   });
 });

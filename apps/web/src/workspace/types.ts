@@ -16,12 +16,19 @@ import type {
   ImportRefusal,
   ImportSummary,
   ProjectSource,
+  PushFile,
   SkipGroup,
 } from "@nf-builder/sources";
 
 import type { SettingKey, Settings } from "./settings";
 
-export type { BaselineEntry, ChangeList, GithubSource, ProjectSource };
+export type {
+  BaselineEntry,
+  ChangeList,
+  GithubSource,
+  ProjectSource,
+  PushFile,
+};
 
 /** A project record as stored in IndexedDB (schema v3). `source` is optional and additive: no version bump (F-401). Times are milliseconds since the epoch. */
 export interface ProjectMeta {
@@ -146,6 +153,25 @@ export type ProjectChanges =
       /** Added, modified and deleted files; the layout sidecar isn't counted (ADR 0117 point 1). */
       readonly count: number;
     };
+
+/** What a push needs from the open project (F-409): its added and modified files with contents, local SHAs and modes, and the deleted baseline paths. */
+export interface PushPlan {
+  readonly ok: true;
+  readonly source: GithubSource;
+  readonly changes: ChangeList;
+  readonly files: readonly PushFile[];
+  readonly deleted: readonly string[];
+}
+
+/** A push GitHub accepted, to be stored in one transaction (IO-18). */
+export interface RecordedPush {
+  /** The `source.sha` the push started from; the record is refused when it has moved. */
+  readonly from: string;
+  readonly sha: string;
+  readonly ref: string;
+  readonly written: readonly BaselineEntry[];
+  readonly deleted: readonly string[];
+}
 
 export interface ImportedProject {
   readonly meta: ProjectMeta;
@@ -303,6 +329,10 @@ export interface WorkspaceApi extends EngineApi {
     sha: string,
     entries: readonly BaselineEntry[],
   ): Promise<ProjectChanges>;
+  /** F-409: flushes autosave (refusing when the save failed), then returns the contents of every added and modified file with its local blob SHA and mode. Open project only. */
+  pushPlan(projectId: string): Promise<PushPlan | EngineRefusal>;
+  /** IO-18: records a push in one transaction (source, written and deleted baseline entries) and pushes the new `current` and `projects`. Rejects when the project's `source.sha` is no longer `push.from`. */
+  recordPush(projectId: string, push: RecordedPush): Promise<ProjectMeta>;
   /** The number of files in each stored project, counted from the keys; `.nf-builder/` is left out and an empty project has no entry (F-714, UX-60). */
   projectFileCounts(): Promise<Readonly<Record<string, number>>>;
   flush(): Promise<SaveState>;

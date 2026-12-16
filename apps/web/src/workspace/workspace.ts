@@ -22,6 +22,7 @@ import {
   type BaselineEntry,
   changeCount,
   diffBaseline,
+  newFileMode,
   storedBytes,
   validBaseline,
 } from "@nf-builder/sources";
@@ -45,6 +46,8 @@ import {
   type ProjectChanges,
   type ProjectMeta,
   type ProjectSource,
+  type PushFile,
+  type PushPlan,
   type RestoredBackup,
   type WorkspaceApi,
   type WorkspaceStatus,
@@ -695,6 +698,77 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
           if (valid.length > 0) await needDb().adoptBaseline(id, sha, valid);
         }
         return changesOf(id);
+      }),
+
+    pushPlan: (id) =>
+      serial(async (): Promise<PushPlan | EngineRefusal> => {
+        const store = needDb();
+        const saved = await flushAll();
+        if (saved.status === "failed")
+          return invalid(
+            `The project couldn't be saved: ${saved.error ?? "unknown error"}`,
+            null,
+          );
+        const meta = metaOf(id);
+        if (!meta || currentId !== id)
+          return invalid("Open the project to push it.", null);
+        const { source } = meta;
+        if (source?.kind !== "github")
+          return invalid("This project isn't linked to GitHub.", null);
+        const baseline = await store.readBaseline(id);
+        if (baseline.length === 0)
+          return invalid("Check the project's changes first.", null);
+        const local = await localShas(meta);
+        if (local === null)
+          return invalid("That project no longer exists.", null);
+        const changes = diffBaseline(local, baseline);
+        const modes = new Map(baseline.map((e) => [e.path, e.mode]));
+        const listed = await engine.listFiles();
+        const binary = new Set(
+          "ok" in listed
+            ? []
+            : listed.files.filter((f) => f.binary).map((f) => f.path),
+        );
+        const paths = [
+          ...changes.added,
+          ...changes.modified,
+          ...changes.managed
+            .filter((m) => m.change !== "deleted")
+            .map((m) => m.path),
+        ];
+        const files: PushFile[] = [];
+        for (const path of paths) {
+          const sha = local.get(path);
+          if (sha === undefined) continue;
+          const mode = modes.get(path) ?? newFileMode(path);
+          if (binary.has(path)) {
+            const bytes = await engine.readBytes(path);
+            if (bytes === null) continue;
+            files.push({ path, mode, sha, bytes });
+          } else {
+            const text = await engine.readFile(path);
+            if (text === null) continue;
+            files.push({ path, mode, sha, text });
+          }
+        }
+        const deleted = [
+          ...changes.deleted,
+          ...changes.managed
+            .filter((m) => m.change === "deleted")
+            .map((m) => m.path),
+        ];
+        return { ok: true, source, changes, files, deleted };
+      }),
+
+    recordPush: (id, recorded) =>
+      serial(async (): Promise<ProjectMeta> => {
+        const store = needDb();
+        const next = await store.recordPush(id, recorded);
+        push({
+          projects: await store.listProjects(),
+          ...(currentId === id ? { current: next } : {}),
+        });
+        return next;
       }),
 
     projectFileCounts: () =>

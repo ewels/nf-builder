@@ -10,6 +10,14 @@ export interface BaselineEntry {
   readonly sha: string;
   readonly mode: BaselineMode;
 }
+/** One file of a push (F-409): its contents, the local git blob SHA-1 and the mode to write it with. */
+export interface PushFile {
+  readonly path: string;
+  readonly mode: BaselineMode;
+  readonly sha: string;
+  readonly text?: string;
+  readonly bytes?: Uint8Array;
+}
 export interface ManagedChange {
   readonly path: string;
   readonly change: "added" | "modified" | "deleted";
