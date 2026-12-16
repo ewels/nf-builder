@@ -145,6 +145,14 @@ describe("F-409 push dialog", () => {
     expect(p.onSignIn).toHaveBeenCalledWith(signIn);
   });
 
+  it("F-410 UX-63: a GitHub account entry opens the account dialog, so the header control needn't", async () => {
+    const onAccount = vi.fn();
+    await show(props({ onAccount }));
+    const entry = button("GitHub account…") as HTMLButtonElement;
+    await act(async () => entry.click());
+    expect(onAccount).toHaveBeenCalledWith(entry);
+  });
+
   it("F-409 UX-63: progress is announced in a status region; done shows View the commit on GitHub, and on a new branch Open a pull request with the compare URL", async () => {
     await show(
       props({

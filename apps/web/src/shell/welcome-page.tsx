@@ -1,6 +1,7 @@
 // The connected welcome page (F-714, UX-60): the stored projects, their file counts, the clock the "Opened …" lines read
 // from, and the dialogs the page opens.
 import { type JSX, useEffect, useState } from "react";
+import { githubSync, useGithubSync } from "../github/sync-store";
 import { useProjects } from "../project/project-store";
 import { WelcomeScreen } from "./welcome-screen";
 
@@ -14,6 +15,7 @@ export function WelcomePage({
   const projects = useProjects((s) => s.status.projects);
   const fileCounts = useProjects((s) => s.fileCounts);
   const loadFileCounts = useProjects((s) => s.loadFileCounts);
+  const changeCounts = useGithubSync((s) => s.counts);
   const checkStorage = useProjects((s) => s.checkStorage);
   const showDialog = useProjects((s) => s.showDialog);
   const open = useProjects((s) => s.open);
@@ -29,6 +31,7 @@ export function WelcomePage({
   // biome-ignore lint/correctness/useExhaustiveDependencies: `changes` is the trigger
   useEffect(() => {
     void loadFileCounts();
+    void githubSync().getState().loadCounts();
     void checkStorage();
   }, [changes, loadFileCounts, checkStorage]);
   // the heading takes the focus once (the screen does it when the flag is set), then the flag goes
@@ -39,6 +42,7 @@ export function WelcomePage({
     <WelcomeScreen
       projects={projects}
       fileCounts={fileCounts}
+      changeCounts={changeCounts}
       now={now}
       onNew={(route) => showDialog({ kind: "new", route })}
       onOpen={(id) => void open(id).catch(() => undefined)}

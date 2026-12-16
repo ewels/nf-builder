@@ -183,6 +183,12 @@ export function PushDialogHost(): JSX.Element | null {
           onPush={() => void push()}
           onRefresh={() => setAttempt((n) => n + 1)}
           onSignIn={(from) => githubAccount().getState().openDialog(from)}
+          onAccount={() => {
+            // the account dialog replaces this one, and closing it returns focus to the header control
+            const from = opener;
+            closePush();
+            githubAccount().getState().openDialog(from);
+          }}
           onClose={closePush}
           renderDiff={
             sources === null

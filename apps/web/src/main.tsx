@@ -6,6 +6,7 @@ import { AppShell } from "./app-shell";
 import { canvasStore } from "./canvas/canvas-store";
 import { getEngine } from "./engine/engine-client";
 import { startGithubAccount } from "./github/account-store";
+import { startGithubSync } from "./github/sync-store";
 import { startMetro } from "./metro/metro-store";
 import { closePopup } from "./popup/popup-store";
 import { closeProjectDialog, startProjects } from "./project/project-store";
@@ -64,6 +65,7 @@ readOnlyStore.getState().start({
 
 startProjects();
 startGithubAccount();
+startGithubSync();
 startMetro();
 // Best effort: write pending changes when the page goes away (IO-01).
 const flushNow = () =>

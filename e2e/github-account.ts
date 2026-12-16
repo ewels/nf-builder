@@ -26,13 +26,33 @@ export const accountButton = (page: Page): Locator =>
 export const accountDialog = (page: Page): Locator =>
   page.getByRole("dialog", { name: "GitHub account" });
 
+/**
+ * Opens the account dialog the way a person does: from the header's account button, or, for a GitHub-linked project (whose header
+ * control is the status button, F-410), from the GitHub account entry in Commit and push.
+ */
+export async function openAccountDialog(page: Page): Promise<void> {
+  const direct = accountButton(page);
+  if ((await direct.count()) > 0) {
+    await direct.click();
+    return;
+  }
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: /^GitHub: / })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Commit and push" })
+    .getByRole("button", { name: "GitHub account…" })
+    .click();
+}
+
 /** Opens the account dialog from the header, signs in and closes the dialog; waits for the signed-in view first. */
 export async function signInToGithub(
   page: Page,
   token: string,
   options: { remember?: boolean } = {},
 ): Promise<void> {
-  await accountButton(page).click();
+  await openAccountDialog(page);
   const dialog = accountDialog(page);
   await dialog.getByLabel("Personal access token").fill(token);
   if (options.remember === true)

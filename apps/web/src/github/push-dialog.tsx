@@ -46,6 +46,8 @@ export interface PushDialogProps {
   /** Checks the branch again. */
   onRefresh(): void;
   onSignIn(opener: HTMLElement): void;
+  /** Opens the GitHub account dialog (F-410: the header control no longer does, for a linked project). */
+  onAccount?(opener: HTMLElement): void;
   onClose(): void;
   /** F-411: the diff of the selected path. */
   renderDiff?(entry: {
@@ -207,6 +209,19 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
       <div className="dialog-body">
         <p>
           Repository <strong>{props.repo}</strong>
+          {props.onAccount ? (
+            <>
+              {" "}
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={phase.kind === "pushing"}
+                onClick={(event) => props.onAccount?.(event.currentTarget)}
+              >
+                GitHub account…
+              </button>
+            </>
+          ) : null}
         </p>
         <p
           role="status"
