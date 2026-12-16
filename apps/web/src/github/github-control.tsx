@@ -1,24 +1,29 @@
-// The header's GitHub control (F-402, UX-63): "GitHub" when signed out, the login when signed in; it opens the account dialog.
-// F-409 adds a Commit and push button for a GitHub-linked project; F-410 replaces the content with the project's state.
+// The header's GitHub control (F-402, F-410, UX-63): "GitHub" or the login (opening the account dialog) with no project or one that
+// isn't linked; for a linked project one status control (Signed out, Up to date, N changes, Branch moved, Check changes) that opens
+// Commit and push, which links on to the account dialog.
 import { type JSX, useRef } from "react";
 import { useProjects } from "../project/project-store";
 import { type GithubMode, useGithubAccount } from "./account-store";
+import { type ControlView, controlView } from "./control-view";
 import { useGithubSync } from "./sync-store";
 
 export function GithubAccountButton(props: {
   readonly mode: GithubMode;
   readonly login: string | null;
+  /** The accessible name when it says more than the account (a project that isn't linked, F-410). */
+  readonly label?: string;
   onOpen(opener: HTMLElement): void;
 }): JSX.Element {
   const ref = useRef<HTMLButtonElement>(null);
   const text = props.login ?? "GitHub";
   // the accessible name contains the visible text (WCAG 2.5.3)
   const label =
-    props.login === null
+    props.label ??
+    (props.login === null
       ? props.mode === "studio"
         ? "GitHub account (using this Studio's token)"
         : "GitHub account (signed out)"
-      : `GitHub account (signed in as ${props.login})`;
+      : `GitHub account (signed in as ${props.login})`);
   return (
     <button
       ref={ref}
@@ -34,19 +39,24 @@ export function GithubAccountButton(props: {
   );
 }
 
-/** The header's way into the Commit and push dialog for a GitHub-linked project; F-410 folds it into the status button. */
-function CommitAndPushButton(props: { onOpen(opener: HTMLElement): void }) {
+/** The one control for a GitHub-linked project: its state in words, opening Commit and push (F-410, UX-63). */
+export function GithubStatusButton(props: {
+  readonly view: ControlView;
+  onOpen(opener: HTMLElement): void;
+}): JSX.Element {
   const ref = useRef<HTMLButtonElement>(null);
   return (
     <button
       ref={ref}
       type="button"
-      className="btn btn-ghost github-control"
+      className={`btn btn-ghost github-control github-control-${props.view.tone}`}
+      data-state={props.view.state}
+      aria-label={props.view.ariaLabel}
       onClick={() => {
         if (ref.current) props.onOpen(ref.current);
       }}
     >
-      Commit and push
+      {props.view.label}
     </button>
   );
 }
@@ -56,17 +66,28 @@ export function GithubControlHost(): JSX.Element {
   const login = useGithubAccount((s) => s.login);
   const openDialog = useGithubAccount((s) => s.openDialog);
   const openPush = useGithubSync((s) => s.openPush);
-  const linked = useProjects(
-    (s) => s.status.current?.source?.kind === "github",
-  );
-  return (
-    <>
+  const current = useProjects((s) => s.status.current);
+  const changes = useGithubSync((s) => s.current);
+  const currentId = useGithubSync((s) => s.currentId);
+  const remote = useGithubSync((s) => s.remote);
+  const projectId = current?.id ?? null;
+  const source = current?.source?.kind === "github" ? current.source : null;
+  const view = controlView({
+    projectId,
+    source,
+    mode,
+    login,
+    changes: currentId === projectId ? changes : null,
+    remote,
+  });
+  if (view.action === "account")
+    return (
       <GithubAccountButton
         mode={mode}
         login={login}
+        label={view.ariaLabel}
         onOpen={(opener) => openDialog(opener)}
       />
-      {linked ? <CommitAndPushButton onOpen={openPush} /> : null}
-    </>
-  );
+    );
+  return <GithubStatusButton view={view} onOpen={openPush} />;
 }

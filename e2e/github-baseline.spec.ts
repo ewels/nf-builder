@@ -156,14 +156,16 @@ test.describe("F-408", () => {
       ).nfBuilderEngine.writeFiles([
         { path: "main.nf", text: "// changed\n" },
         { path: "added.md", text: "new\n" },
+        { path: "docs/usage.md", text: null },
       ]),
     );
     await expect
-      .poll(async () => lists(await changesOf(page, id)).added, {
+      .poll(async () => lists(await changesOf(page, id)).deleted, {
         timeout: 15_000,
       })
-      .toEqual(["added.md"]);
+      .toEqual(["docs/usage.md"]);
     const expected = lists(await changesOf(page, id));
+    expect(expected.added).toEqual(["added.md"]);
     const backup = await exportAll(page);
     await clearStorage(page);
     await restoreBackup(page, backup.path, 1);
@@ -178,6 +180,13 @@ test.describe("F-408", () => {
       strip(before.baselines, id),
     );
     expect(strip(after.baselines, restored)).not.toEqual([]);
+    // a deletion not yet pushed survives the restore (its baseline entry is kept)
+    expect(strip(after.baselines, restored).map((b) => b.path)).toContain(
+      "docs/usage.md",
+    );
     expect(lists(await changesOf(page, restored))).toEqual(expected);
+    expect(lists(await changesOf(page, restored)).deleted).toEqual([
+      "docs/usage.md",
+    ]);
   });
 });

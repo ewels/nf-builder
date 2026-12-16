@@ -40,3 +40,27 @@ describe("F-714 project rows", () => {
     expect(projectLine(m, undefined, now)).toBe("Opened 10 minutes ago");
   });
 });
+
+describe("F-410 step 2 UX-63 welcome counts", () => {
+  it('F-410 UX-63: projectLine appends "· 2 changes", "· 1 change" or "· no changes", and nothing when unknown or not linked', () => {
+    const m = meta(now.getTime() - 10 * MINUTE);
+    expect(projectLine(m, 14, now, 2)).toBe(
+      "Opened 10 minutes ago · 14 files · 2 changes",
+    );
+    expect(projectLine(m, 14, now, 1)).toBe(
+      "Opened 10 minutes ago · 14 files · 1 change",
+    );
+    expect(projectLine(m, 14, now, 0)).toBe(
+      "Opened 10 minutes ago · 14 files · no changes",
+    );
+    expect(projectLine(m, 14, now, null)).toBe(
+      "Opened 10 minutes ago · 14 files",
+    );
+    expect(projectLine(m, undefined, now, undefined)).toBe(
+      "Opened 10 minutes ago",
+    );
+    expect(projectLine(m, undefined, now, 3)).toBe(
+      "Opened 10 minutes ago · 3 changes",
+    );
+  });
+});

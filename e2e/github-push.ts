@@ -60,9 +60,9 @@ export function pushRepo(): MockRepo & { readonly remote: FakeRemote } {
   };
 }
 
-/** The header's Commit and push button of a linked project (F-410 gives it the project's state). */
+/** The header's status control of a GitHub-linked project (F-410): "GitHub: owner/name, 2 changes. Open Commit and push." */
 export const githubControl = (page: Page): Locator =>
-  page.getByRole("banner").getByRole("button", { name: "Commit and push" });
+  page.getByRole("banner").getByRole("button", { name: /^GitHub: / });
 
 export const pushDialog = (page: Page): Locator =>
   page.getByRole("dialog", { name: "Commit and push" });

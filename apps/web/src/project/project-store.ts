@@ -496,7 +496,7 @@ export function createProjectStore(
 
 let store: StoreApi<ProjectUiState & ProjectActions> | undefined;
 
-function projectStore() {
+export function projectStore() {
   store ??= createProjectStore({
     workspace: getEngine,
     github: githubClient,

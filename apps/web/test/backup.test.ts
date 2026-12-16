@@ -390,7 +390,62 @@ describe("F-406 workspace backup", () => {
       },
       { installed: [version], newId: () => "n" },
     );
-    expect(list[0]?.baseline.map((e) => e.path)).toEqual(["z.nf", "a.nf"]);
+    // "skipped.txt" is in the baseline but not in the restored files: deleted locally, so its entry stays
+    expect(list[0]?.baseline.map((e) => e.path)).toEqual([
+      "z.nf",
+      "a.nf",
+      "skipped.txt",
+    ]);
     expect(list[1]?.baseline).toEqual([]);
+  });
+
+  it("F-408 IO-04 ADR-0113: planRestore keeps the entry of a file deleted locally, drops the entries of files the restore skipped, and keeps only restored files' entries when the skip list was cut short", () => {
+    const sha = "c".repeat(40);
+    const github = { kind: "github" as const, repo: "o/n", ref: null, sha };
+    const baseline = ["a.nf", "deleted.nf", "big.bin"].map((path) => ({
+      path,
+      sha,
+      mode: "100644" as const,
+    }));
+    const run = (skipped: { count: number; paths: string[] }[]) =>
+      planRestore(
+        {
+          manifest: {
+            format: "nf-builder-backup",
+            version: 1,
+            createdAt: "",
+            projects: [],
+          },
+          projects: [
+            {
+              entry: {
+                id: "p",
+                folder: "P",
+                name: "P",
+                languageVersion: version,
+                createdAt: 1,
+                updatedAt: 2,
+                openedAt: 3,
+                source: github,
+                baseline,
+              },
+              files: [{ path: "a.nf", text: "a" }],
+              skipped: skipped.map((g) => ({
+                reason: "too-large" as const,
+                bytes: 0,
+                ...g,
+              })),
+            },
+          ],
+          unlisted: [],
+          droppedSources: [],
+        },
+        { installed: [version], newId: () => "n" },
+      ).list[0]?.baseline.map((e) => e.path);
+    expect(run([{ count: 1, paths: ["big.bin"] }])).toEqual([
+      "a.nf",
+      "deleted.nf",
+    ]);
+    expect(run([{ count: 5, paths: ["big.bin"] }])).toEqual(["a.nf"]);
   });
 });

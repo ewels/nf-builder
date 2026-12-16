@@ -33,6 +33,16 @@ describe("IO-01 unsaved work", () => {
     ).toBe(true);
   });
 
+  it("F-410 step 3 IO-01 ADR-0113: unpushed changes of a saved project are unsaved work; none are not", () => {
+    const input = { hasProject: true, save: save("saved"), drafts: 0 };
+    expect(hasUnsavedWork({ ...input, unpushed: 2 })).toBe(true);
+    expect(hasUnsavedWork({ ...input, unpushed: 0 })).toBe(false);
+    expect(hasUnsavedWork(input)).toBe(false);
+    expect(hasUnsavedWork({ ...input, hasProject: false, unpushed: 2 })).toBe(
+      false,
+    );
+  });
+
   it("IO-01: with no project open the save state alone says nothing", () => {
     expect(
       hasUnsavedWork({ hasProject: false, save: save("saving"), drafts: 0 }),

@@ -153,11 +153,17 @@ export function planRestore(
     }
     restored.push(p);
     const { entry } = p;
-    // Only entries for restored files: a file the restore skipped must never be pushed as a deletion.
+    // Keep every baseline entry but those of files the restore skipped (limits): a file skipped must never be pushed as a deletion,
+    // while a file deleted locally and not yet pushed keeps its entry, so the deletion survives. A skip list cut short at its cap
+    // can't say which entries are skipped, so then only entries for restored files stay (a deletion may be forgotten, never invented).
     const stored = new Set(p.files.map((f) => f.path));
+    const skippedPaths = new Set(p.skipped.flatMap((g) => g.paths));
+    const cut = p.skipped.some((g) => g.count > g.paths.length);
     const baseline =
       entry.source?.kind === "github"
-        ? (entry.baseline ?? []).filter((e) => stored.has(e.path))
+        ? (entry.baseline ?? []).filter((e) =>
+            cut ? stored.has(e.path) : !skippedPaths.has(e.path),
+          )
         : [];
     list.push({
       meta: {

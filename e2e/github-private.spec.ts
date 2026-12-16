@@ -7,6 +7,7 @@ import {
   accountDialog,
   FAKE_LOGIN,
   FAKE_TOKEN,
+  openAccountDialog,
   privateRepo,
   REVOKED_TOKEN,
   signInToGithub,
@@ -252,7 +253,7 @@ test.describe("F-402", () => {
     await reportDialog(page).getByRole("button", { name: "Done" }).click();
     expect(JSON.stringify((await stored(page)).db)).not.toContain(FAKE_TOKEN);
     // remembered: the one place it may be is the settings store, and no export holds it
-    await accountButton(page).click();
+    await openAccountDialog(page);
     await accountDialog(page).getByRole("button", { name: "Sign out" }).click();
     await accountDialog(page).getByRole("button", { name: "Cancel" }).click();
     await signInToGithub(page, FAKE_TOKEN, { remember: true });
