@@ -1279,8 +1279,8 @@
         "Reload: the token is gone unless remember was ticked",
         "The token never appears in exports, backups, console output or error messages"
       ],
-      "passes": false,
-      "notes": "Deferred past v0.1 by the maintainer on 2026-11-22 (ADR 0030); milestone M8 holds deferred features. From F-401: add the token field, an `Authorization` header (which preflights; S4 saw 204 with `*`) and the blobs API to `createGithubClient` in `@nf-builder/sources/github` (ADR 0057). Brought back into scope 2026-12-16 by the maintainer's GitHub sync request (ADR 0113, supersedes ADR 0030 for F-402): milestone M9; the token comes from the shared GitHub account dialog."
+      "passes": true,
+      "notes": "Deferred past v0.1 by the maintainer on 2026-11-22 (ADR 0030); milestone M8 holds deferred features. From F-401: add the token field, an `Authorization` header (which preflights; S4 saw 204 with `*`) and the blobs API to `createGithubClient` in `@nf-builder/sources/github` (ADR 0057). Brought back into scope 2026-12-16 by the maintainer's GitHub sync request (ADR 0113, supersedes ADR 0030 for F-402): milestone M9; the token comes from the shared GitHub account dialog. Passes 2026-12-16 against the mocked GitHub (e2e/github-private.spec.ts, F-402 steps 1 to 3); the opt-in live test (F402_LIVE=1) waits for the maintainer's private test repository and token (#121)."
     },
     {
       "id": "F-718",
@@ -2112,8 +2112,8 @@
         "Edit one file, add one and delete one: the change list shows exactly those three, and files the import skipped are not listed",
         "Export a backup and restore it: the restored project has the same baseline and change list"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Passes 2026-12-16 (e2e/github-baseline.spec.ts, mocked GitHub; restore keeps local deletions, ADR 0117 point 9)."
     },
     {
       "id": "F-409",
@@ -2134,8 +2134,8 @@
         "With the branch moved on GitHub, the dialog says a new branch will be created; the push creates `nf-builder/<date>-<n>` and links to the compare page",
         "A failed push (401, 403, network) leaves the project, baseline and source unchanged and shows the reason; the token appears in no request URL, console message or error text"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Passes 2026-12-16 against the mocked GitHub and an in-memory fake remote (e2e/github-push.spec.ts, packages/sources/test/github/push.test.ts); the opt-in live test (F409_LIVE=1) waits for the maintainer (#121)."
     },
     {
       "id": "F-410",
@@ -2154,8 +2154,8 @@
         "The welcome page lists each linked project's change count",
         "With unpushed changes a reload asks first; after a push, or with no changes, it does not"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Passes 2026-12-16 (e2e/github-status.spec.ts). For a linked project the account dialog is reached through Commit and push (ADR 0117 point 11). F-201 and F-714 baselines updated from CI run 49708793712."
     },
     {
       "id": "F-411",
@@ -2172,8 +2172,8 @@
         "Opening a modified file in the push dialog shows a Monaco diff of the baseline text against the current text, fetched once per file",
         "An added file shows an empty left side and a deleted file an empty right side"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Passes 2026-12-16 (e2e/github-diff.spec.ts); baseline SHAs come from the workspace, blobs are fetched once per repository and SHA."
     },
     {
       "id": "F-412",
@@ -2192,8 +2192,8 @@
         "The `studio-image` workflow builds the image; in the container smoke test the app loads, `nf-builder-runtime.json` is served, and a proxied request reaches a stub upstream with the token while no response carries it",
         "With a runtime file naming a proxy, the app's GitHub calls go to its own origin with no Authorization header and the account dialog says it uses the Studio's token; without the file the app behaves as on Pages"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Passes 2026-12-16: step 1 by the Studio image CI job (build and container smoke test against stub upstreams), step 2 by e2e/studio-runtime.spec.ts. A run in a real Seqera Studio and a public GHCR package wait for the maintainer (#121)."
     }
   ]
 }
