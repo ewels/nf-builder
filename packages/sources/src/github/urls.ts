@@ -47,3 +47,61 @@ export const blobUrl = (
 
 export const userUrl = (b: GithubBases = GITHUB_BASES): string =>
   `${b.api}/user`;
+
+const segments = (name: string): string =>
+  name.split("/").map(encodeURIComponent).join("/");
+
+export const repoUrl = (r: RepoRef, b: GithubBases = GITHUB_BASES): string =>
+  base(r, b);
+
+export const branchRefUrl = (
+  r: RepoRef,
+  branch: string,
+  b: GithubBases = GITHUB_BASES,
+): string => `${base(r, b)}/git/ref/heads/${segments(branch)}`;
+
+export const matchingBranchesUrl = (
+  r: RepoRef,
+  prefix: string,
+  b: GithubBases = GITHUB_BASES,
+): string => `${base(r, b)}/git/matching-refs/heads/${segments(prefix)}`;
+
+export const gitCommitUrl = (
+  r: RepoRef,
+  sha: string,
+  b: GithubBases = GITHUB_BASES,
+): string => `${base(r, b)}/git/commits/${sha}`;
+
+export const gitCommitsUrl = (
+  r: RepoRef,
+  b: GithubBases = GITHUB_BASES,
+): string => `${base(r, b)}/git/commits`;
+
+export const gitBlobsUrl = (
+  r: RepoRef,
+  b: GithubBases = GITHUB_BASES,
+): string => `${base(r, b)}/git/blobs`;
+
+export const gitTreesUrl = (
+  r: RepoRef,
+  b: GithubBases = GITHUB_BASES,
+): string => `${base(r, b)}/git/trees`;
+
+export const refsUrl = (r: RepoRef, b: GithubBases = GITHUB_BASES): string =>
+  `${base(r, b)}/git/refs`;
+
+export const updateBranchUrl = (
+  r: RepoRef,
+  branch: string,
+  b: GithubBases = GITHUB_BASES,
+): string => `${base(r, b)}/git/refs/heads/${segments(branch)}`;
+
+/** Web links opened in a new tab, never fetched; github.com even in a Studio. */
+export const webCommitUrl = (repo: string, sha: string): string =>
+  `https://github.com/${repo}/commit/${sha}`;
+
+export const webCompareUrl = (
+  repo: string,
+  base: string,
+  head: string,
+): string => `https://github.com/${repo}/compare/${base}...${head}?expand=1`;

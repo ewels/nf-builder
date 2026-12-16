@@ -9,7 +9,11 @@ import { zipBackup } from "@nf-builder/sources/export";
 import { IMPORT_LIMITS } from "@nf-builder/sources/import";
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
-import { backupStatsOf } from "../src/workspace/backup";
+import {
+  backupMeta,
+  backupStatsOf,
+  planRestore,
+} from "../src/workspace/backup";
 import { openProjectDb, type ProjectDb } from "../src/workspace/project-db";
 import { createWorkspace } from "../src/workspace/workspace";
 
@@ -329,5 +333,64 @@ describe("F-406 workspace backup", () => {
       overFiles: false,
       overBytes: false,
     });
+  });
+
+  it("F-408 IO-04: backupMeta adds a sorted baseline only for GitHub sources; planRestore carries it filtered to the restored paths", () => {
+    const sha = "c".repeat(40);
+    const meta = {
+      id: "p",
+      name: "P",
+      languageVersion: version,
+      createdAt: 1,
+      updatedAt: 2,
+      openedAt: 3,
+    };
+    const baseline = [
+      { path: "z.nf", sha, mode: "100644" as const },
+      { path: "a.nf", sha, mode: "100644" as const },
+      { path: "skipped.txt", sha, mode: "100644" as const },
+    ];
+    const github = { kind: "github" as const, repo: "o/n", ref: null, sha };
+    expect(
+      backupMeta({ ...meta, source: github }, baseline).baseline?.map(
+        (e) => e.path,
+      ),
+    ).toEqual(["a.nf", "skipped.txt", "z.nf"]);
+    expect(backupMeta({ ...meta, source: github }, [])).not.toHaveProperty(
+      "baseline",
+    );
+    expect(
+      backupMeta({ ...meta, source: { kind: "zip", name: "x.zip" } }, baseline),
+    ).not.toHaveProperty("baseline");
+    expect(backupMeta(meta, baseline)).not.toHaveProperty("baseline");
+
+    const project = (source: typeof github | undefined) => ({
+      entry: {
+        folder: "P",
+        ...meta,
+        ...(source === undefined ? {} : { source, baseline }),
+      },
+      files: [
+        { path: "a.nf", text: "a" },
+        { path: "z.nf", text: "z" },
+      ],
+      skipped: [],
+    });
+    const { list } = planRestore(
+      {
+        manifest: {
+          format: "nf-builder-backup",
+          version: 1,
+          createdAt: "",
+          projects: [],
+        },
+        projects: [project(github), project(undefined)],
+        unlisted: [],
+        droppedSources: [],
+      },
+      { installed: [version], newId: () => "n" },
+    );
+    expect(list[0]?.baseline.map((e) => e.path)).toEqual(["z.nf", "a.nf"]);
+    expect(list[1]?.baseline).toEqual([]);
   });
 });

@@ -1225,6 +1225,7 @@ describe("F-401 workspace import", () => {
         { path: "main.nf", bytes: text("\uFEFFworkflow {\r\n}\r\n") },
         { path: "notes.txt", bytes: bytes(0x61, 0xe9) },
       ],
+      baseline: [],
     });
     expect(imported.meta.source).toEqual(source);
     const db = await s.reader();
@@ -1240,7 +1241,13 @@ describe("F-401 workspace import", () => {
   it("F-401 IO-14: importProject refuses duplicate or unsafe paths, a bad name or an unknown version, and then stores nothing", async () => {
     const s = setup();
     await s.watching;
-    const base = { name: "X", languageVersion: version, source, files: [] };
+    const base = {
+      name: "X",
+      languageVersion: version,
+      source,
+      files: [],
+      baseline: [],
+    };
     const file = (path: string) => ({ path, bytes: text("x") });
     for (const bad of [
       { ...base, files: [file("a.nf"), file("a.nf")] },
@@ -1259,7 +1266,12 @@ describe("F-401 workspace import", () => {
   it("F-401 IO-12: importProject refuses a file over 1 MB, more than 20,000 files or more than 200 MB in all, and stores nothing", async () => {
     const s = setup();
     await s.watching;
-    const base = { name: "X", languageVersion: version, source };
+    const base = {
+      name: "X",
+      languageVersion: version,
+      source,
+      baseline: [],
+    };
     const shared = new ArrayBuffer(1_000_000);
     const small = new ArrayBuffer(1);
     const many = (n: number, bytes: ArrayBuffer) =>
@@ -1355,7 +1367,12 @@ describe("F-407 workspace binary files (ADR 0089)", () => {
     await s.watching;
     const sha = "a".repeat(40);
     const source = { kind: "github", repo: "o/r", ref: null, sha } as const;
-    const base = { name: "X", languageVersion: version, source };
+    const base = {
+      name: "X",
+      languageVersion: version,
+      source,
+      baseline: [],
+    };
     const imported = await s.workspace.importProject({
       ...base,
       files: [

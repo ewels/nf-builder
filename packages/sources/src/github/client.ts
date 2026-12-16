@@ -1,13 +1,28 @@
+import type { BaselineMode } from "../baseline/baseline.ts";
 import type { PlanCandidate, PlannedFile } from "../import/plan.ts";
-import { errorFromResponse, GithubError } from "./errors.ts";
+import {
+  errorFromResponse,
+  errorFromWrite,
+  GithubError,
+  type WriteCall,
+} from "./errors.ts";
 import type { RepoInput, RepoRef } from "./repo.ts";
 import {
   blobUrl,
+  branchRefUrl,
   commitUrl,
   GITHUB_BASES,
   type GithubBases,
+  gitBlobsUrl,
+  gitCommitsUrl,
+  gitCommitUrl,
+  gitTreesUrl,
+  matchingBranchesUrl,
   rawUrl,
+  refsUrl,
+  repoUrl,
   treeUrl,
+  updateBranchUrl,
   userUrl,
 } from "./urls.ts";
 
@@ -42,6 +57,14 @@ export interface GithubUser {
   readonly login: string;
 }
 
+/** One entry of a tree write; `sha: null` deletes the path (ADR 0117 point 3). */
+export interface TreeWrite {
+  readonly path: string;
+  readonly mode: BaselineMode;
+  readonly type: "blob";
+  readonly sha: string | null;
+}
+
 export interface GithubClient {
   resolveRef(
     r: RepoRef,
@@ -59,6 +82,60 @@ export interface GithubClient {
   /** GET {api}/user: checks a token (ADR 0113 point 2). */
   user(signal?: AbortSignal): Promise<GithubUser>;
   readonly authenticated: boolean;
+  /** GET /repos/o/n. */
+  repository(
+    r: RepoRef,
+    signal?: AbortSignal,
+  ): Promise<{ readonly defaultBranch: string }>;
+  /** The branch's commit, or null when there is no such branch. */
+  branchHead(
+    r: RepoRef,
+    branch: string,
+    signal?: AbortSignal,
+  ): Promise<string | null>;
+  /** Branch names (without refs/heads/) that start with `prefix`. */
+  branchesWithPrefix(
+    r: RepoRef,
+    prefix: string,
+    signal?: AbortSignal,
+  ): Promise<string[]>;
+  /** The tree SHA of a commit. */
+  commitTree(r: RepoRef, commit: string, signal?: AbortSignal): Promise<string>;
+  createBlob(
+    r: RepoRef,
+    content: { readonly text: string } | { readonly bytes: Uint8Array },
+    signal?: AbortSignal,
+  ): Promise<string>;
+  createTree(
+    r: RepoRef,
+    baseTree: string,
+    entries: readonly TreeWrite[],
+    signal?: AbortSignal,
+  ): Promise<string>;
+  createCommit(
+    r: RepoRef,
+    c: {
+      readonly message: string;
+      readonly tree: string;
+      readonly parents: readonly string[];
+    },
+    signal?: AbortSignal,
+  ): Promise<{ readonly sha: string; readonly htmlUrl: string | null }>;
+  /** PATCH with force: false. */
+  updateBranch(
+    r: RepoRef,
+    branch: string,
+    sha: string,
+    signal?: AbortSignal,
+  ): Promise<"updated" | "not-fast-forward">;
+  createBranch(
+    r: RepoRef,
+    branch: string,
+    sha: string,
+    signal?: AbortSignal,
+  ): Promise<"created" | "exists">;
+  /** One blob's bytes by SHA (F-411 diffs). */
+  readBlob(r: RepoRef, sha: string, signal?: AbortSignal): Promise<ArrayBuffer>;
 }
 
 export interface GithubClientOptions {
@@ -140,6 +217,81 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
     if (!res.ok) throw errorFromResponse(res, host, path, authenticated);
     return res;
   }
+
+  /** A write: JSON in, JSON out. Errors carry no token and none of GitHub's text except `remoteMessage` (QA-33). */
+  async function send(
+    method: "POST" | "PATCH",
+    url: string,
+    payload: unknown,
+    call: WriteCall,
+    signal: AbortSignal | undefined,
+  ): Promise<unknown> {
+    let res: Response;
+    try {
+      res = await o.fetch(url, {
+        method,
+        headers:
+          o.token !== undefined
+            ? {
+                Accept: "application/vnd.github+json",
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${o.token}`,
+              }
+            : {
+                Accept: "application/vnd.github+json",
+                "Content-Type": "application/json",
+              },
+        body: JSON.stringify(payload),
+        credentials,
+        ...(signal === undefined ? {} : { signal }),
+      });
+    } catch (error) {
+      const detail = { host: "api" as const, path: null, authenticated };
+      if (isAbort(error) || signal?.aborted === true)
+        throw new GithubError("aborted", "Cancelled.", detail);
+      throw new GithubError("network", "Couldn't reach GitHub.", detail);
+    }
+    let body: unknown = null;
+    try {
+      body = await res.json();
+    } catch {
+      body = null;
+    }
+    if (!res.ok) {
+      const token = o.token;
+      const message = (body as { message?: unknown } | null)?.message;
+      const safe =
+        token !== undefined && token !== "" && typeof message === "string"
+          ? { message: message.split(token).join("[token]") }
+          : body;
+      throw errorFromWrite(res, safe, call, authenticated);
+    }
+    return body;
+  }
+
+  const shaOf = (body: unknown, what: string): string => {
+    const sha = (body as { sha?: unknown } | null)?.sha;
+    if (typeof sha !== "string" || !/^[0-9a-f]{40}$/.test(sha))
+      throw new GithubError("unexpected", `GitHub returned no ${what} SHA.`, {
+        authenticated,
+      });
+    return sha;
+  };
+
+  const readJson = async (res: Response): Promise<unknown> => {
+    try {
+      return await res.json();
+    } catch {
+      return null;
+    }
+  };
+
+  const base64 = (bytes: Uint8Array): string => {
+    let out = "";
+    for (let i = 0; i < bytes.length; i += 0x8000)
+      out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(out);
+  };
 
   async function resolveRef(
     r: RepoRef,
@@ -351,7 +503,167 @@ export function createGithubClient(o: GithubClientOptions): GithubClient {
     return results;
   }
 
+  const JSON_ACCEPT = "application/vnd.github+json";
+
   return {
+    async repository(r, signal) {
+      const res = await get(
+        repoUrl(r, bases),
+        JSON_ACCEPT,
+        "api",
+        null,
+        signal,
+      );
+      const name = (
+        (await readJson(res)) as { default_branch?: unknown } | null
+      )?.default_branch;
+      if (typeof name !== "string" || name === "")
+        throw new GithubError(
+          "unexpected",
+          "GitHub returned no default branch.",
+          {
+            authenticated,
+          },
+        );
+      return { defaultBranch: name };
+    },
+    async branchHead(r, branch, signal) {
+      let res: Response;
+      try {
+        res = await get(
+          branchRefUrl(r, branch, bases),
+          JSON_ACCEPT,
+          "api",
+          null,
+          signal,
+        );
+      } catch (error) {
+        if (error instanceof GithubError && error.kind === "not-found")
+          return null;
+        throw error;
+      }
+      return shaOf(
+        ((await readJson(res)) as { object?: unknown } | null)?.object,
+        "branch",
+      );
+    },
+    async branchesWithPrefix(r, prefix, signal) {
+      const res = await get(
+        matchingBranchesUrl(r, prefix, bases),
+        JSON_ACCEPT,
+        "api",
+        null,
+        signal,
+      );
+      const body = await readJson(res);
+      if (!Array.isArray(body))
+        throw new GithubError("unexpected", "GitHub returned no branch list.", {
+          authenticated,
+        });
+      return body
+        .map((e: unknown) => (e as { ref?: unknown } | null)?.ref)
+        .filter((ref): ref is string => typeof ref === "string")
+        .map((ref) => ref.replace(/^refs\/heads\//, ""));
+    },
+    async commitTree(r, commit, signal) {
+      const res = await get(
+        gitCommitUrl(r, commit, bases),
+        JSON_ACCEPT,
+        "api",
+        null,
+        signal,
+      );
+      return shaOf(
+        ((await readJson(res)) as { tree?: unknown } | null)?.tree,
+        "tree",
+      );
+    },
+    async createBlob(r, content, signal) {
+      const payload =
+        "text" in content
+          ? { content: content.text, encoding: "utf-8" }
+          : { content: base64(content.bytes), encoding: "base64" };
+      return shaOf(
+        await send("POST", gitBlobsUrl(r, bases), payload, "blob", signal),
+        "blob",
+      );
+    },
+    async createTree(r, baseTree, entries, signal) {
+      return shaOf(
+        await send(
+          "POST",
+          gitTreesUrl(r, bases),
+          {
+            base_tree: baseTree,
+            tree: entries.map((e) => ({
+              path: e.path,
+              mode: e.mode,
+              type: e.type,
+              sha: e.sha,
+            })),
+          },
+          "tree",
+          signal,
+        ),
+        "tree",
+      );
+    },
+    async createCommit(r, c, signal) {
+      const body = await send(
+        "POST",
+        gitCommitsUrl(r, bases),
+        { message: c.message, tree: c.tree, parents: c.parents },
+        "commit",
+        signal,
+      );
+      const html = (body as { html_url?: unknown } | null)?.html_url;
+      return {
+        sha: shaOf(body, "commit"),
+        htmlUrl: typeof html === "string" ? html : null,
+      };
+    },
+    async updateBranch(r, branch, sha, signal) {
+      try {
+        await send(
+          "PATCH",
+          updateBranchUrl(r, branch, bases),
+          { sha, force: false },
+          "update-ref",
+          signal,
+        );
+        return "updated";
+      } catch (error) {
+        if (error instanceof GithubError && error.kind === "not-fast-forward")
+          return "not-fast-forward";
+        throw error;
+      }
+    },
+    async createBranch(r, branch, sha, signal) {
+      try {
+        await send(
+          "POST",
+          refsUrl(r, bases),
+          { ref: `refs/heads/${branch}`, sha },
+          "create-ref",
+          signal,
+        );
+        return "created";
+      } catch (error) {
+        if (error instanceof GithubError && error.kind === "ref-exists")
+          return "exists";
+        throw error;
+      }
+    },
+    async readBlob(r, sha, signal) {
+      const res = await get(
+        blobUrl(r, sha, bases),
+        "application/vnd.github.raw+json",
+        "api",
+        null,
+        signal,
+      );
+      return res.arrayBuffer();
+    },
     resolveRef,
     listTree,
     async list(input, signal) {

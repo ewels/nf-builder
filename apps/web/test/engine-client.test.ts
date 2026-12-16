@@ -575,6 +575,7 @@ describe("F-401 engine client import", () => {
       languageVersion: version,
       source: { kind: "github", repo: "o/r", ref: null, sha: "c".repeat(40) },
       files: [{ path: "main.nf", bytes: buffer as ArrayBuffer }],
+      baseline: [],
     });
     expect(buffer.byteLength).toBe(0);
     expect(imported.meta.source).toMatchObject({ repo: "o/r" });

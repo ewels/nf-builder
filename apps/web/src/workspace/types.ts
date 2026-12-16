@@ -10,16 +10,25 @@ import type {
   ProjectSummary,
 } from "@nf-builder/engine";
 import type {
+  BaselineEntry,
+  ChangeList,
   GithubSource,
   ImportRefusal,
   ImportSummary,
   ProjectSource,
+  PushFile,
   SkipGroup,
 } from "@nf-builder/sources";
 
 import type { SettingKey, Settings } from "./settings";
 
-export type { GithubSource, ProjectSource };
+export type {
+  BaselineEntry,
+  ChangeList,
+  GithubSource,
+  ProjectSource,
+  PushFile,
+};
 
 /** A project record as stored in IndexedDB (schema v3). `source` is optional and additive: no version bump (F-401). Times are milliseconds since the epoch. */
 export interface ProjectMeta {
@@ -129,6 +138,39 @@ export interface ImportProject {
   readonly languageVersion: string;
   readonly source: GithubSource;
   readonly files: readonly ImportFile[];
+  /** Blob SHA and mode of each imported file at `source.sha`, from the tree listing (F-408); every path must be among `files`. */
+  readonly baseline: readonly BaselineEntry[];
+}
+
+/** One project's changes against its GitHub baseline (F-408, IO-16). */
+export type ProjectChanges =
+  | { readonly kind: "not-linked" }
+  | { readonly kind: "no-baseline"; readonly source: GithubSource }
+  | {
+      readonly kind: "ok";
+      readonly source: GithubSource;
+      readonly changes: ChangeList;
+      /** Added, modified and deleted files; the layout sidecar isn't counted (ADR 0117 point 1). */
+      readonly count: number;
+    };
+
+/** What a push needs from the open project (F-409): its added and modified files with contents, local SHAs and modes, and the deleted baseline paths. */
+export interface PushPlan {
+  readonly ok: true;
+  readonly source: GithubSource;
+  readonly changes: ChangeList;
+  readonly files: readonly PushFile[];
+  readonly deleted: readonly string[];
+}
+
+/** A push GitHub accepted, to be stored in one transaction (IO-18). */
+export interface RecordedPush {
+  /** The `source.sha` the push started from; the record is refused when it has moved. */
+  readonly from: string;
+  readonly sha: string;
+  readonly ref: string;
+  readonly written: readonly BaselineEntry[];
+  readonly deleted: readonly string[];
 }
 
 export interface ImportedProject {
@@ -277,6 +319,20 @@ export interface WorkspaceApi extends EngineApi {
   openProject(id: string): Promise<OpenedProject>;
   renameProject(id: string, name: string): Promise<ProjectMeta>;
   deleteProject(id: string): Promise<void>;
+  /** IO-16: the changes of one project against its baseline. The open project is read from the engine (unsaved edits included), others from storage. */
+  changes(projectId: string): Promise<ProjectChanges>;
+  /** Counted changes per GitHub-linked project; null when it has no baseline yet. Unlinked projects have no entry. */
+  changeCounts(): Promise<Readonly<Record<string, number | null>>>;
+  /** Legacy projects (ADR 0113 point 4): stores the tree entries for the paths the project has, then returns its changes. Stores nothing unless the project has no baseline and `sha` is its `source.sha`. */
+  adoptBaseline(
+    projectId: string,
+    sha: string,
+    entries: readonly BaselineEntry[],
+  ): Promise<ProjectChanges>;
+  /** F-409: flushes autosave (refusing when the save failed), then returns the contents of every added and modified file with its local blob SHA and mode. Open project only. */
+  pushPlan(projectId: string): Promise<PushPlan | EngineRefusal>;
+  /** IO-18: records a push in one transaction (source, written and deleted baseline entries) and pushes the new `current` and `projects`. Rejects when the project's `source.sha` is no longer `push.from`. */
+  recordPush(projectId: string, push: RecordedPush): Promise<ProjectMeta>;
   /** The number of files in each stored project, counted from the keys; `.nf-builder/` is left out and an empty project has no entry (F-714, UX-60). */
   projectFileCounts(): Promise<Readonly<Record<string, number>>>;
   flush(): Promise<SaveState>;

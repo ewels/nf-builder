@@ -191,4 +191,40 @@ describe("backup format", () => {
       name: "",
     });
   });
+
+  it("F-408 IO-04: a valid baseline on a GitHub project is kept; an invalid one, or one on a zip or sourceless project, is dropped and the project stays", () => {
+    const gh = { kind: "github", repo: "o/n", ref: null, sha };
+    const baseline = [{ path: "a.nf", sha, mode: "100644" }];
+    const parse = (extra: Record<string, unknown>) => {
+      const r = parseBackupManifest(manifest({}, [project(extra)]), NOW);
+      if (r.kind !== "backup") throw new Error(r.kind);
+      return r;
+    };
+    expect(
+      parse({ source: gh, baseline }).manifest.projects[0]?.baseline,
+    ).toEqual(baseline);
+    for (const extra of [
+      { source: gh, baseline: [{ path: "../x", sha, mode: "100644" }] },
+      { source: gh, baseline: "x" },
+      { source: { kind: "zip", name: "x.zip" }, baseline },
+      { baseline },
+    ]) {
+      const r = parse(extra);
+      expect(r.manifest.projects).toHaveLength(1);
+      expect(r.manifest.projects[0]).not.toHaveProperty("baseline");
+      expect(r.droppedSources).toEqual([]);
+    }
+  });
+
+  it("F-408 IO-04 F-406: a version 1 manifest without baselines reads as before", () => {
+    const r = parseBackupManifest(
+      manifest({}, [
+        project({ source: { kind: "github", repo: "o/n", ref: "main", sha } }),
+      ]),
+      NOW,
+    );
+    if (r.kind !== "backup") throw new Error(r.kind);
+    expect(r.manifest.version).toBe(1);
+    expect(r.manifest.projects[0]).not.toHaveProperty("baseline");
+  });
 });

@@ -1,0 +1,358 @@
+import { describe, expect, it } from "vitest";
+import { createGithubClient, type FetchLike } from "../../src/github/client";
+import type { GithubError } from "../../src/github/errors";
+import {
+  branchName,
+  checkTarget,
+  firstFreeBranch,
+  type PushFile,
+  type PushRequest,
+  pushChanges,
+} from "../../src/github/push";
+import {
+  blobSha,
+  createFakeRemote,
+  type FakeRemote,
+} from "../fixtures/github/fake-remote";
+
+const repo = { owner: "o", name: "n" };
+const enc = (s: string) => new TextEncoder().encode(s);
+const date = new Date(2026, 11, 16, 12);
+const day = "2026-12-16";
+
+const setup = () => {
+  const remote = createFakeRemote({
+    repo: "o/n",
+    files: {
+      "main.nf": { text: "old\n" },
+      "bin/run.sh": { text: "#!/bin/sh\n", mode: "100755" },
+      "gone.txt": { text: "bye\n" },
+      "keep.txt": { text: "kept\n" },
+      "data.bin": { bytes: new Uint8Array([0, 1, 2]) },
+    },
+  });
+  const client = (fetch: FetchLike = remote.fetchFor()) =>
+    createGithubClient({ fetch, token: "tok_secret" });
+  return { remote, client };
+};
+
+const file = (
+  path: string,
+  text: string,
+  mode: "100644" | "100755" = "100644",
+): PushFile => ({
+  path,
+  mode,
+  text,
+  sha: blobSha(enc(text)),
+});
+
+const request = (
+  remote: FakeRemote,
+  check: PushRequest["check"],
+  over: Partial<PushRequest> = {},
+): PushRequest => ({
+  repo,
+  repoSlug: "o/n",
+  base: remote.initialCommit,
+  check,
+  files: [
+    file("main.nf", "new\n"),
+    file("docs/usage.md", "usage\n"),
+    {
+      path: "data.bin",
+      mode: "100644",
+      bytes: new Uint8Array([9, 9]),
+      sha: blobSha(new Uint8Array([9, 9])),
+    },
+  ],
+  deleted: ["gone.txt"],
+  message: "Update",
+  ...over,
+});
+
+const branchCheck: PushRequest["check"] = {
+  target: { kind: "branch", branch: "main" },
+  head: null,
+  branch: "main",
+};
+
+describe("pushChanges", () => {
+  it("F-409 step 1 IO-17: with the head at source.sha, one commit parented on it whose tree has the edited and added files, drops the deleted one, keeps unimported files and the baseline modes, and the branch fast-forwards with force false", async () => {
+    const { remote, client } = setup();
+    const c = client();
+    const check = await checkTarget(c, repo, {
+      ref: "main",
+      sha: remote.initialCommit,
+    });
+    expect(check.target).toEqual({ kind: "branch", branch: "main" });
+    const result = await pushChanges(c, request(remote, check), {
+      now: () => date,
+    });
+    expect(result).toMatchObject({
+      branch: "main",
+      created: false,
+      fellBack: false,
+      compareUrl: null,
+      commitUrl: `https://github.com/o/n/commit/${result.commit}`,
+    });
+    expect(remote.headOf("main")).toBe(result.commit);
+    expect(remote.parentsOf(result.commit)).toEqual([remote.initialCommit]);
+    expect(remote.messageOf(result.commit)).toBe("Update");
+    const tree = remote.treeOf(result.commit);
+    expect([...tree.keys()].sort()).toEqual([
+      "bin/run.sh",
+      "data.bin",
+      "docs/usage.md",
+      "keep.txt",
+      "main.nf",
+    ]);
+    expect(tree.get("bin/run.sh")?.mode).toBe("100755");
+    expect(remote.blobText(tree.get("main.nf")?.sha ?? "")).toBe("new\n");
+    expect([
+      ...(remote.blobBytes(tree.get("data.bin")?.sha ?? "") ?? []),
+    ]).toEqual([9, 9]);
+    const patch = remote.requests.find((r) => r.method === "PATCH");
+    expect(patch?.body).toEqual({ sha: result.commit, force: false });
+    expect(
+      remote.requests.every((r) => r.method === "GET" || r.authorization),
+    ).toBe(true);
+  });
+
+  it("F-409 step 1 IO-17: blobs are created one at a time by default (no overlap in the fake), with progress for blobs, tree, commit and ref", async () => {
+    const { remote, client } = setup();
+    const steps: string[] = [];
+    await pushChanges(client(), request(remote, branchCheck), {
+      onProgress: (s, d, t) => steps.push(`${s} ${d}/${t}`),
+    });
+    expect(remote.maxConcurrent()).toBe(1);
+    expect(steps).toEqual([
+      "blobs 0/3",
+      "blobs 1/3",
+      "blobs 2/3",
+      "blobs 3/3",
+      "tree 0/1",
+      "tree 1/1",
+      "commit 0/1",
+      "commit 1/1",
+      "ref 0/1",
+      "ref 1/1",
+    ]);
+  });
+
+  it("F-409 step 2 IO-17: with the head moved, checkTarget says new-branch moved; the push creates nf-builder/<date>-<first free n> (1 and 2 taken -> 3) and returns the compare URL against the branch", async () => {
+    const { remote, client } = setup();
+    remote.addBranch(branchName(date, 1));
+    remote.addBranch(branchName(date, 2));
+    const moved = remote.moveBranch("main");
+    const c = client();
+    const check = await checkTarget(c, repo, {
+      ref: "main",
+      sha: remote.initialCommit,
+    });
+    expect(check).toEqual({
+      target: { kind: "new-branch", reason: "moved", compareBase: "main" },
+      head: moved,
+      branch: "main",
+    });
+    const result = await pushChanges(c, request(remote, check), {
+      now: () => date,
+    });
+    expect(result.branch).toBe(`nf-builder/${day}-3`);
+    expect(result).toMatchObject({ created: true, fellBack: false });
+    expect(result.compareUrl).toBe(
+      `https://github.com/o/n/compare/main...nf-builder/${day}-3?expand=1`,
+    );
+    expect(remote.headOf("main")).toBe(moved);
+    expect(remote.headOf(result.branch)).toBe(result.commit);
+  });
+
+  it("F-409 IO-17 ADR-0113: a tag or 40-hex ref import always targets a new branch whose compare base is the default branch; a null ref resolves the default branch", async () => {
+    const { remote, client } = setup();
+    const c = client();
+    for (const ref of ["v1.0", remote.initialCommit]) {
+      const check = await checkTarget(c, repo, {
+        ref,
+        sha: remote.initialCommit,
+      });
+      expect(check.target).toMatchObject({
+        kind: "new-branch",
+        compareBase: "main",
+      });
+      expect(check.head).toBeNull();
+      const result = await pushChanges(c, request(remote, check), {
+        now: () => date,
+      });
+      expect(result.compareUrl).toContain("/compare/main...nf-builder/");
+    }
+    const none = await checkTarget(c, repo, {
+      ref: null,
+      sha: remote.initialCommit,
+    });
+    expect(none).toEqual({
+      target: { kind: "branch", branch: "main" },
+      head: remote.initialCommit,
+      branch: "main",
+    });
+  });
+
+  it("F-409 IO-17 ADR-0113: a fast-forward that loses the race (PATCH 422) falls back to a new branch; a branch name taken between list and create moves to n+1", async () => {
+    const { remote, client } = setup();
+    // the branch moves after the head check, before the PATCH
+    const real = remote.fetchFor();
+    let raced = false;
+    const racing: FetchLike = async (url, init) => {
+      if (init.method === "PATCH" && !raced) {
+        raced = true;
+        remote.moveBranch("main");
+      }
+      if (
+        init.method === "POST" &&
+        url.endsWith("/git/refs") &&
+        !remote.branches().includes(branchName(date, 1))
+      )
+        remote.addBranch(branchName(date, 1)); // taken between list and create
+      return real(url, init);
+    };
+    const c = client(racing);
+    const result = await pushChanges(c, request(remote, branchCheck), {
+      now: () => date,
+    });
+    expect(result).toMatchObject({
+      created: true,
+      fellBack: true,
+      branch: `nf-builder/${day}-2`,
+    });
+    expect(result.compareUrl).toBe(
+      `https://github.com/o/n/compare/main...nf-builder/${day}-2?expand=1`,
+    );
+  });
+
+  it("F-409 IO-17: a returned blob SHA that differs from the local SHA stops before any tree is created", async () => {
+    const { remote, client } = setup();
+    const bad = request(remote, branchCheck, {
+      files: [{ ...file("main.nf", "new\n"), sha: "0".repeat(40) }],
+    });
+    await expect(pushChanges(client(), bad)).rejects.toMatchObject({
+      kind: "unexpected",
+      message: "GitHub stored main.nf differently. Nothing was pushed.",
+    });
+    expect(remote.requests.some((r) => r.path.endsWith("/git/trees"))).toBe(
+      false,
+    );
+    expect(remote.headOf("main")).toBe(remote.initialCommit);
+  });
+
+  it("F-409 step 3 IO-18: on 401, 403, 404 or network at any step, pushChanges rejects and the remote ref is unchanged", async () => {
+    const stages = [
+      "/git/blobs",
+      "/git/trees",
+      "/git/commits",
+      "/git/refs/heads/main",
+    ];
+    const outcomes: [string, number | "network"][] = [
+      ["unauthorized", 401],
+      ["no-write-access", 403],
+      ["no-write-access", 404],
+      ["network", "network"],
+    ];
+    for (const stage of stages)
+      for (const [kind, how] of outcomes) {
+        const { remote, client } = setup();
+        const real = remote.fetchFor();
+        const failing: FetchLike = async (url, init) => {
+          if (init.method !== "GET" && url.endsWith(stage)) {
+            if (how === "network") throw new TypeError("Failed to fetch");
+            return Response.json({ message: "x" }, { status: how });
+          }
+          return real(url, init);
+        };
+        await expect(
+          pushChanges(client(failing), request(remote, branchCheck), {
+            now: () => date,
+          }),
+        ).rejects.toMatchObject({ kind });
+        expect(remote.headOf("main")).toBe(remote.initialCommit);
+        expect(remote.branches()).toEqual(["main"]);
+      }
+  });
+
+  it("F-409 IO-17: firstFreeBranch and branchName use the local date and the smallest free n", () => {
+    expect(branchName(new Date(2026, 0, 5, 23, 59), 3)).toBe(
+      "nf-builder/2026-01-05-3",
+    );
+    expect(firstFreeBranch([], date)).toBe(`nf-builder/${day}-1`);
+    expect(
+      firstFreeBranch(
+        [
+          `nf-builder/${day}-1`,
+          `nf-builder/${day}-3`,
+          "nf-builder/2026-12-15-2",
+        ],
+        date,
+      ),
+    ).toBe(`nf-builder/${day}-2`);
+  });
+
+  it("F-409 ADR-0117 point 4: retry-after is honoured once per request; more than 400 write requests are refused before any write", async () => {
+    const { remote, client } = setup();
+    const real = remote.fetchFor();
+    let limited = 0;
+    const slept: number[] = [];
+    const limiting: FetchLike = async (url, init) => {
+      if (init.method === "POST" && url.endsWith("/git/blobs") && limited < 2) {
+        limited += 1;
+        return Response.json(
+          {},
+          { status: 403, headers: { "retry-after": "3" } },
+        );
+      }
+      return real(url, init);
+    };
+    // the second 403 on the same request is not retried again
+    await expect(
+      pushChanges(client(limiting), request(remote, branchCheck), {
+        sleep: async (ms) => void slept.push(ms),
+      }),
+    ).rejects.toMatchObject({ kind: "refused" });
+    expect(slept).toEqual([3000]);
+    limited = 1;
+    await pushChanges(client(limiting), request(remote, branchCheck), {
+      sleep: async (ms) => void slept.push(ms),
+    });
+    expect(slept).toEqual([3000, 3000]);
+    const many = Array.from({ length: 398 }, (_, i) =>
+      file(`f${i}.txt`, `${i}`),
+    );
+    const before = remote.requests.length;
+    const error = await pushChanges(
+      client(),
+      request(remote, branchCheck, { files: many }),
+    ).catch((e) => e as GithubError);
+    expect(error).toMatchObject({ kind: "rejected" });
+    expect(remote.requests.length).toBe(before);
+  });
+
+  it("F-409 ADR-0117 point 5: with .github/workflows/ touched, a 403, 404 or 422 on the ref update is workflow-permission; without, 403 is no-write-access", async () => {
+    for (const status of [403, 404, 422]) {
+      const { remote, client } = setup();
+      const real = remote.fetchFor();
+      const refuse: FetchLike = async (url, init) =>
+        init.method === "PATCH"
+          ? Response.json({ message: "Refused" }, { status })
+          : real(url, init);
+      const withWorkflow = request(remote, branchCheck, {
+        files: [file(".github/workflows/ci.yml", "on: push\n")],
+      });
+      await expect(
+        pushChanges(client(refuse), withWorkflow),
+      ).rejects.toMatchObject({
+        kind: "workflow-permission",
+      });
+      if (status === 403)
+        await expect(
+          pushChanges(client(refuse), request(remote, branchCheck)),
+        ).rejects.toMatchObject({ kind: "no-write-access" });
+    }
+  });
+});

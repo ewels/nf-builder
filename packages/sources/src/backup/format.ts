@@ -1,4 +1,6 @@
 // The backup zip's manifest, version 1 (F-406, IO-04, ADR 0087): names, folder rules and the reader for the manifest text.
+// A GitHub project may carry an optional `baseline` (F-408, ADR 0117 point 9): older readers ignore it, so the version stays 1.
+import { type BaselineEntry, validBaseline } from "../baseline/baseline.ts";
 import { exportSlug } from "../export/name.ts";
 import { entryPath } from "../import/paths.ts";
 
@@ -38,6 +40,8 @@ export interface BackupProject {
   readonly updatedAt: number;
   readonly openedAt: number;
   readonly source?: ProjectSource;
+  /** Blob SHAs and modes at `source.sha`; only with a GitHub source (F-408). */
+  readonly baseline?: readonly BaselineEntry[];
 }
 
 export interface BackupManifest {
@@ -165,7 +169,16 @@ export function parseBackupManifest(
           `${name === "" ? entry.folder : name}: unrecognised source`,
         );
         projects.push(project);
-      } else projects.push({ ...project, source });
+      } else {
+        // An invalid baseline is dropped silently: the project restores without one (the legacy path).
+        const baseline =
+          source.kind === "github" ? validBaseline(entry.baseline) : null;
+        projects.push({
+          ...project,
+          source,
+          ...(baseline === null ? {} : { baseline }),
+        });
+      }
     }
   }
   return {
