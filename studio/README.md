@@ -8,7 +8,7 @@ This folder builds a container image that serves nf-builder inside a Seqera Stud
 - Caddy, listening on `$CONNECT_TOOL_PORT`. It serves the built app at `/`, answers `/nf-builder-runtime.json` and proxies `/github/api/*` to `https://api.github.com` and `/github/raw/*` to `https://raw.githubusercontent.com`.
 - `start.sh`, which reads `GITHUB_TOKEN` (or `GH_TOKEN`) and hands it to Caddy through the environment.
 
-The token never reaches the browser. Caddy removes any `Authorization` header and cookies from the browser's request, adds `Authorization: Bearer <token>` on the way to GitHub, and removes `Set-Cookie` from the response. Caddy writes no access log.
+The token never reaches the browser. Caddy removes any `Authorization` header and cookies from the browser's request, adds `Authorization: Bearer <token>` on the way to GitHub, and removes `Set-Cookie` from the response. Caddy writes no access log. The proxy answers 403 unless the request has `Sec-Fetch-Site: same-origin`, so another site's page cannot use the token, answers 405 for methods other than GET, HEAD, POST and PATCH, and removes `Access-Control-*` headers from GitHub's responses.
 
 ## Add the image to Seqera Platform
 

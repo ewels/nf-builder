@@ -1,7 +1,9 @@
 import { request } from "node:http";
 import { describe, expect, it } from "vitest";
 import {
+  corsHeaderProblems,
   proxiedRequestProblems,
+  refusalProblems,
   runtimeFileProblems,
   type StubRequest,
   smokeArgs,
@@ -50,6 +52,16 @@ describe("scripts/studio-smoke.ts", () => {
     expect(
       proxiedRequestProblems(without, { ...expected, token: null }),
     ).toEqual([]);
+  });
+
+  it("F-412 QA-33 ADR-0115: refusalProblems wants the status and no request at the stub; corsHeaderProblems flags any Access-Control-* header", () => {
+    expect(refusalProblems(403, 403, 2, 2)).toEqual([]);
+    expect(refusalProblems(200, 403, 2, 2).join()).toContain("403");
+    expect(refusalProblems(403, 403, 2, 3).join()).toContain("stub");
+    expect(corsHeaderProblems(["content-type", "date"])).toEqual([]);
+    expect(
+      corsHeaderProblems(["Content-Type", "access-control-allow-origin"]),
+    ).toHaveLength(1);
   });
 
   it("F-412 QA-33: tokenLeaks finds the token in a header or body and names the response", () => {

@@ -60,6 +60,12 @@ export const branchRefUrl = (
   b: GithubBases = GITHUB_BASES,
 ): string => `${base(r, b)}/git/ref/heads/${segments(branch)}`;
 
+export const tagRefUrl = (
+  r: RepoRef,
+  tag: string,
+  b: GithubBases = GITHUB_BASES,
+): string => `${base(r, b)}/git/ref/tags/${segments(tag)}`;
+
 export const matchingBranchesUrl = (
   r: RepoRef,
   prefix: string,
@@ -104,4 +110,5 @@ export const webCompareUrl = (
   repo: string,
   base: string,
   head: string,
-): string => `https://github.com/${repo}/compare/${base}...${head}?expand=1`;
+): string =>
+  `https://github.com/${repo}/compare/${segments(base)}...${segments(head)}?expand=1`;

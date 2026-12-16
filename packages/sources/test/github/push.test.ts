@@ -66,7 +66,7 @@ const request = (
       sha: blobSha(new Uint8Array([9, 9])),
     },
   ],
-  deleted: ["gone.txt"],
+  deleted: [{ path: "gone.txt", mode: "100644" }],
   message: "Update",
   ...over,
 });
@@ -170,6 +170,7 @@ describe("pushChanges", () => {
   it("F-409 IO-17 ADR-0113: a tag or 40-hex ref import always targets a new branch whose compare base is the default branch; a null ref resolves the default branch", async () => {
     const { remote, client } = setup();
     const c = client();
+    remote.addTag("v1.0");
     for (const ref of ["v1.0", remote.initialCommit]) {
       const check = await checkTarget(c, repo, {
         ref,
@@ -226,6 +227,79 @@ describe("pushChanges", () => {
     expect(result.compareUrl).toBe(
       `https://github.com/o/n/compare/main...nf-builder/${day}-2?expand=1`,
     );
+  });
+
+  it("F-409 IO-17 ADR-0117: a non-hex ref that is no branch and no tag is branch-gone (with the default branch as compare base); a null head for a tag stays not-a-branch", async () => {
+    const { remote, client } = setup();
+    remote.addTag("v1.0");
+    const c = client();
+    expect(
+      await checkTarget(c, repo, { ref: "deleted", sha: remote.initialCommit }),
+    ).toEqual({
+      target: {
+        kind: "new-branch",
+        reason: "branch-gone",
+        compareBase: "main",
+      },
+      head: null,
+      branch: "deleted",
+    });
+    expect(
+      (await checkTarget(c, repo, { ref: "v1.0", sha: remote.initialCommit }))
+        .target,
+    ).toMatchObject({ reason: "not-a-branch" });
+  });
+
+  it("F-409 IO-17 ADR-0117 point 5: a protected-branch 422 on the fast-forward PATCH ends on a new branch", async () => {
+    const { remote, client } = setup();
+    const real = remote.fetchFor();
+    const protectedMain: FetchLike = async (url, init) =>
+      init.method === "PATCH"
+        ? new Response(
+            JSON.stringify({
+              message: "Protected branch update failed for refs/heads/main.",
+            }),
+            { status: 422, headers: { "content-type": "application/json" } },
+          )
+        : real(url, init);
+    const result = await pushChanges(
+      client(protectedMain),
+      request(remote, branchCheck),
+      { now: () => date },
+    );
+    expect(result).toMatchObject({
+      created: true,
+      fellBack: true,
+      branch: `nf-builder/${day}-1`,
+    });
+    expect(remote.headOf("main")).toBe(remote.initialCommit);
+  });
+
+  it("F-409 IO-17 ADR-0117: every blob is sent as base64 of the stored bytes (text as UTF-8, CRLF and non-ASCII kept) and a deleted file keeps its baseline mode", async () => {
+    const { remote, client } = setup();
+    const text = "caf\u00e9\r\nline\n";
+    const run = await pushChanges(
+      client(),
+      request(remote, branchCheck, {
+        files: [file("main.nf", text)],
+        deleted: [{ path: "bin/run.sh", mode: "100755" }],
+      }),
+    );
+    const blobs = remote.requests.filter((r) => r.path.endsWith("/git/blobs"));
+    expect(blobs.map((r) => r.body)).toEqual([
+      { content: Buffer.from(text).toString("base64"), encoding: "base64" },
+    ]);
+    const tree = remote.requests.find((r) => r.path.endsWith("/git/trees"));
+    expect(
+      (tree?.body as { tree: { path: string; mode: string }[] } | undefined)
+        ?.tree,
+    ).toContainEqual({
+      path: "bin/run.sh",
+      mode: "100755",
+      type: "blob",
+      sha: null,
+    });
+    expect(remote.treeOf(run.commit).has("bin/run.sh")).toBe(false);
   });
 
   it("F-409 IO-17: a returned blob SHA that differs from the local SHA stops before any tree is created", async () => {
@@ -339,7 +413,16 @@ describe("pushChanges", () => {
       const real = remote.fetchFor();
       const refuse: FetchLike = async (url, init) =>
         init.method === "PATCH"
-          ? Response.json({ message: "Refused" }, { status })
+          ? Response.json(
+              {
+                // a 422 without "workflow" in it is a fast-forward problem and falls back to a new branch (point 5)
+                message:
+                  status === 422
+                    ? "refusing to allow a token to update workflow"
+                    : "Refused",
+              },
+              { status },
+            )
           : real(url, init);
       const withWorkflow = request(remote, branchCheck, {
         files: [file(".github/workflows/ci.yml", "on: push\n")],

@@ -11,6 +11,12 @@
 	# route keeps these in the order written: Caddy would otherwise sort the matched request_header before the
 	# unmatched ones, and the -Authorization delete would remove the token just set.
 	route {
+		# A cross-site page must not be able to use the Studio's token (F-412, QA-33): browsers send Sec-Fetch-Site on
+		# every request, and only the app's own origin may use the proxy. No CORS headers are passed back either.
+		@xsite not header Sec-Fetch-Site same-origin
+		respond @xsite 403
+		@badmethod not method GET HEAD POST PATCH
+		respond @badmethod 405
 		@token expression `{env.NF_BUILDER_GITHUB_TOKEN} != ""`
 		request_header -Authorization
 		request_header -Cookie
@@ -20,6 +26,7 @@
 			header_up -X-Forwarded-For
 			header_down -Set-Cookie
 			header_down -Authorization
+			header_down -Access-Control-*
 		}
 	}
 }

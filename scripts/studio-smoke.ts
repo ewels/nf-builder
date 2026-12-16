@@ -91,6 +91,28 @@ export function proxiedRequestProblems(
   return problems;
 }
 
+/** A refused request must get the expected status and never reach the stub upstream. */
+export function refusalProblems(
+  status: number,
+  expected: number,
+  stubRequestsBefore: number,
+  stubRequestsAfter: number,
+): string[] {
+  const problems: string[] = [];
+  if (status !== expected)
+    problems.push(`status is ${status}, expected ${expected}`);
+  if (stubRequestsAfter !== stubRequestsBefore)
+    problems.push("the request reached the stub upstream");
+  return problems;
+}
+
+/** The proxy must not hand out CORS permission: no Access-Control-* response header. */
+export function corsHeaderProblems(headerNames: Iterable<string>): string[] {
+  return [...headerNames]
+    .filter((n) => n.toLowerCase().startsWith("access-control-"))
+    .map((n) => `the response carries ${n}`);
+}
+
 export function runtimeFileProblems(
   status: number,
   contentType: string | null,
@@ -213,7 +235,11 @@ async function runScenario(
     ))
       fail(p);
 
-    const browser = { Authorization: "Bearer browser-token", Cookie: "s=1" };
+    const browser = {
+      Authorization: "Bearer browser-token",
+      Cookie: "s=1",
+      "Sec-Fetch-Site": "same-origin",
+    };
     const probes = [
       {
         stub: api,
@@ -233,6 +259,36 @@ async function runScenario(
         token: s.token,
         host: `host.docker.internal:${probe.stub.port}`,
       }))
+        fail(`${probe.route}: ${p}`);
+    }
+
+    // QA-33: a request from another site, or with a method the app never uses, is refused before the upstream
+    const [probe] = probes;
+    if (probe !== undefined) {
+      const refused: [string, RequestInit, number][] = [
+        ["no Sec-Fetch-Site", { headers: { Cookie: "s=1" } }, 403],
+        ["cross-site", { headers: { "Sec-Fetch-Site": "cross-site" } }, 403],
+        [
+          "DELETE",
+          { method: "DELETE", headers: { "Sec-Fetch-Site": "same-origin" } },
+          405,
+        ],
+      ];
+      for (const [what, init, status] of refused) {
+        const before = probe.stub.requests.length;
+        const r = await get(`${what} ${probe.route}`, probe.route, init);
+        for (const p of refusalProblems(
+          r.response.status,
+          status,
+          before,
+          probe.stub.requests.length,
+        ))
+          fail(`${what}: ${p}`);
+      }
+      const ok = await get(`CORS ${probe.route}`, probe.route, {
+        headers: { ...browser, Origin: "https://example.com" },
+      });
+      for (const p of corsHeaderProblems(ok.response.headers.keys()))
         fail(`${probe.route}: ${p}`);
     }
 

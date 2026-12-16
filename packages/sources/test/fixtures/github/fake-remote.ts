@@ -36,6 +36,8 @@ export interface FakeRemote {
   /** Adds a commit (a file named after the commit) on the branch, so the branch is no longer where a project was imported. */
   moveBranch(branch: string): string;
   addBranch(branch: string, commit?: string): void;
+  /** A tag at the initial commit. */
+  addTag(tag: string): void;
   headOf(branch: string): string | null;
   branches(): string[];
   treeOf(commit: string): Map<string, { mode: string; sha: string }>;
@@ -75,6 +77,7 @@ export function createFakeRemote(init: {
     { tree: string; parents: string[]; message: string }
   >();
   const refs = new Map<string, string>();
+  const tags = new Set<string>();
   const requests: RecordedRequest[] = [];
   let counter = 0;
   let active = 0;
@@ -149,6 +152,11 @@ export function createFakeRemote(init: {
         ? notFound
         : reply(200, { object: { sha: head, type: "commit" } });
     }
+    g = /^\/git\/ref\/tags\/(.+)$/.exec(rest);
+    if (m === "GET" && g)
+      return tags.has(decode(g[1] as string))
+        ? reply(200, { object: { sha: initialCommit, type: "commit" } })
+        : notFound;
     g = /^\/git\/matching-refs\/heads\/(.*)$/.exec(rest);
     if (m === "GET" && g) {
       const p = decode(g[1] as string);
@@ -266,6 +274,9 @@ export function createFakeRemote(init: {
       const sha = putCommit(putTree(tree), [head], "Someone else's commit");
       refs.set(branch, sha);
       return sha;
+    },
+    addTag: (tag) => {
+      tags.add(tag);
     },
     addBranch(branch, commit = initialCommit) {
       refs.set(branch, commit);

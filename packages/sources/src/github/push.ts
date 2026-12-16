@@ -1,5 +1,9 @@
 // Commit and push (F-409, IO-17, ADR 0113 point 5, ADR 0117): pure orchestration over a GithubClient. Nothing local is touched here.
-import type { PushFile } from "../baseline/baseline.ts";
+import {
+  type BaselineMode,
+  type PushFile,
+  storedBytes,
+} from "../baseline/baseline.ts";
 import type { GithubClient } from "./client.ts";
 import { GithubError } from "./errors.ts";
 import type { RepoRef } from "./repo.ts";
@@ -44,16 +48,20 @@ export async function checkTarget(
     };
   const branch = source.ref ?? (await defaultBranch());
   const head = await client.branchHead(repo, branch, signal);
-  if (head === null)
+  if (head === null) {
+    // a ref that is no branch is a tag if one exists; otherwise the branch was deleted
+    const tag =
+      source.ref !== null && (await client.tagExists(repo, source.ref, signal));
     return {
       target: {
         kind: "new-branch",
-        reason: source.ref === null ? "branch-gone" : "not-a-branch",
+        reason: tag ? "not-a-branch" : "branch-gone",
         compareBase: source.ref === null ? branch : await defaultBranch(),
       },
       head: null,
-      branch: source.ref === null ? branch : null,
+      branch: source.ref === null || !tag ? branch : null,
     };
+  }
   if (head === source.sha)
     return { target: { kind: "branch", branch }, head, branch };
   return {
@@ -71,8 +79,11 @@ export interface PushRequest {
   readonly check: PushCheck;
   /** Added and modified, managed included. */
   readonly files: readonly PushFile[];
-  /** Baseline paths only. */
-  readonly deleted: readonly string[];
+  /** Baseline paths only, with their baseline modes. */
+  readonly deleted: readonly {
+    readonly path: string;
+    readonly mode: BaselineMode;
+  }[];
   readonly message: string;
 }
 
@@ -99,7 +110,10 @@ export interface PushOptions {
   onProgress?(step: PushStep, done: number, total: number): void;
 }
 
-/** ADR 0117 point 4: more write requests than this are refused (GitHub allows 500 content-generating requests an hour). */
+/**
+ * ADR 0117 point 4: more write requests than this are refused (GitHub allows 500 content-generating requests an hour).
+ * It counts the files plus 3 (tree, commit, ref) and excludes up to 5 createBranch attempts.
+ */
 export const MAX_WRITE_REQUESTS = 400;
 const MAX_RETRY_AFTER_SECONDS = 120;
 const BRANCH_ATTEMPTS = 5;
@@ -141,7 +155,7 @@ export async function pushChanges(
   const progress = o.onProgress;
   const touchesWorkflows = [
     ...req.files.map((f) => f.path),
-    ...req.deleted,
+    ...req.deleted.map((d) => d.path),
   ].some(isWorkflowPath);
   if (req.files.length + 3 > MAX_WRITE_REQUESTS)
     throw new GithubError(
@@ -178,13 +192,7 @@ export async function pushChanges(
   let done = 0;
   for (const file of req.files) {
     const sha = await write(() =>
-      client.createBlob(
-        repo,
-        file.bytes !== undefined
-          ? { bytes: file.bytes }
-          : { text: file.text ?? "" },
-        o.signal,
-      ),
+      client.createBlob(repo, storedBytes(file), o.signal),
     );
     if (sha !== file.sha)
       throw new GithubError(
@@ -213,9 +221,9 @@ export async function pushChanges(
           type: "blob" as const,
           sha: blobs.get(f.path) ?? f.sha,
         })),
-        ...req.deleted.map((path) => ({
+        ...req.deleted.map(({ path, mode }) => ({
           path,
-          mode: "100644" as const,
+          mode,
           type: "blob" as const,
           sha: null,
         })),
