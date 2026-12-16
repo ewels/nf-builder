@@ -120,3 +120,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0114](0114-seqera-studios-image.md) | Ship a Seqera Studios image that serves the app and proxies GitHub with the Studio's token | Accepted (agent) |
 | [0115](0115-studio-image-details.md) | Studio image details: build in CI, a default runtime file, and the Studio mode only with a token | Accepted (agent) |
 | [0116](0116-github-account-token.md) | One GitHub account per browser: schema v3, a remembered token and login, and blobs whenever signed in | Accepted (agent) |
+| [0117](0117-push-details.md) | Push details: layout changes don't count, executable new scripts, serial blob writes | Accepted (agent) |
