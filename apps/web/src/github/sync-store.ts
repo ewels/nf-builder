@@ -27,6 +27,15 @@ export interface GithubSyncState {
   readonly push: {
     readonly open: boolean;
     readonly opener: HTMLElement | null;
+    /** Whether closing the dialog gives focus back to its opener; false when it closed to show a change. */
+    readonly returnFocus: boolean;
+    /** The dialog closed to show a change, so the host keeps the draft. */
+    readonly handOff: boolean;
+  };
+  /** The Changes tab's selected path, memory only; `focus` goes up when the selected row should take focus (F-411). */
+  readonly changes: {
+    readonly path: string | null;
+    readonly focus: number;
   };
 }
 
@@ -37,7 +46,15 @@ export interface GithubSyncActions {
   loadCounts(): Promise<void>;
   noteRemote(projectId: string, sourceSha: string, head: string | null): void;
   openPush(opener?: HTMLElement | null): void;
-  closePush(): void;
+  closePush(options?: {
+    readonly returnFocus?: boolean;
+    readonly handOff?: boolean;
+  }): void;
+  /** Selects a path in the Changes tab; `focus` raises the focus counter. */
+  selectChange(
+    path: string | null,
+    options?: { readonly focus?: boolean },
+  ): void;
 }
 
 export type GithubSyncStore = StoreApi<GithubSyncState & GithubSyncActions>;
@@ -81,15 +98,38 @@ export function createGithubSyncStore(
         // the rows read without a count
       }
     },
-    push: { open: false, opener: null },
+    push: { open: false, opener: null, returnFocus: true, handOff: false },
+    changes: { path: null, focus: 0 },
     noteRemote(projectId, sourceSha, head) {
       set({ remote: { projectId, sourceSha, head } });
     },
     openPush(opener) {
-      set({ push: { open: true, opener: opener ?? null } });
+      set({
+        push: {
+          open: true,
+          opener: opener ?? null,
+          returnFocus: true,
+          handOff: false,
+        },
+      });
     },
-    closePush() {
-      set((s) => ({ push: { open: false, opener: s.push.opener } }));
+    closePush(options) {
+      set((s) => ({
+        push: {
+          open: false,
+          opener: s.push.opener,
+          returnFocus: options?.returnFocus ?? true,
+          handOff: options?.handOff ?? false,
+        },
+      }));
+    },
+    selectChange(path, options) {
+      set((s) => ({
+        changes: {
+          path,
+          focus: options?.focus ? s.changes.focus + 1 : s.changes.focus,
+        },
+      }));
     },
   }));
 }
@@ -111,6 +151,7 @@ export function watchProjects(
 ): () => void {
   const projects = deps.projects();
   let lastProject = "";
+  let lastId = "";
   let lastSave = "";
   const run = (status: WorkspaceStatus) => {
     const c = status.current;
@@ -118,6 +159,10 @@ export function watchProjects(
     const save = status.save.status;
     if (project === lastProject && save === lastSave) return;
     const projectChanged = project !== lastProject;
+    const id = c?.id ?? "";
+    // the Changes tab's selection belongs to one project
+    if (id !== lastId) sync.setState({ changes: { path: null, focus: 0 } });
+    lastId = id;
     lastProject = project;
     lastSave = save;
     if (projectChanged && sync.getState().currentId !== (c?.id ?? null))

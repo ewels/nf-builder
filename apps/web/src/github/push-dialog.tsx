@@ -1,17 +1,11 @@
 // The Commit and push dialog (F-409, IO-17, UX-63, ADR 0113 point 6): the changes, where they will go, the commit message, progress and
 // the result. Presentational: `PushDialogHost` (push-dialog-host.tsx) reads the stores and drives the push (AR-31).
 import type { PushStep } from "@nf-builder/sources/github";
-import {
-  type JSX,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type JSX, type RefObject, useEffect, useId, useRef } from "react";
 import { useModal } from "../project/project-dialogs";
+import { CheckIcon, RefreshIcon } from "../shell/icons";
 import { DialogFooter, DialogHead } from "../ui/dialog-frame";
+import { GROUPS } from "./changes-tab";
 import {
   branchOptionProblem,
   canFastForward,
@@ -20,8 +14,6 @@ import {
   type PushPreparation,
 } from "./push-flow";
 import { type PushPhase, prepOf } from "./push-phase";
-
-type ChangeKind = "added" | "modified" | "deleted";
 
 export interface PushDialogProps {
   readonly repo: string;
@@ -44,21 +36,9 @@ export interface PushDialogProps {
   /** Opens the GitHub account dialog (F-410: the header control no longer does, for a linked project). */
   onAccount?(opener: HTMLElement): void;
   onClose(): void;
-  /** F-411: the diff of the selected path. */
-  renderDiff?(entry: {
-    readonly path: string;
-    readonly change: ChangeKind;
-  }): ReactNode;
+  /** F-411: a changed path was chosen; the host closes the dialog and shows it in the Changes tab (ADR 0117 point 14). */
+  onShowChange?(path: string): void;
 }
-
-const GROUPS: readonly {
-  readonly change: ChangeKind;
-  readonly label: string;
-}[] = [
-  { change: "added", label: "Added" },
-  { change: "modified", label: "Modified" },
-  { change: "deleted", label: "Deleted" },
-];
 
 const STEP_TEXT = (step: PushStep, done: number, total: number): string => {
   switch (step) {
@@ -162,14 +142,15 @@ function PushTo(props: {
 
 function Changes(props: {
   readonly prep: PushPreparation;
-  readonly selected: { path: string; change: ChangeKind } | null;
-  onSelect(entry: { path: string; change: ChangeKind } | null): void;
-  readonly selectable: boolean;
-  /** The id of the element that holds the selected path's diff. */
-  readonly diffId: string;
+  /** Called with the chosen path; the paths are plain text without it. */
+  onShow?(path: string): void;
+  readonly disabled: boolean;
+  /** The id of the hint the path buttons point to. */
+  readonly hintId: string;
 }): JSX.Element {
   const { changes } = props.prep;
-  return (
+  const { onShow } = props;
+  const list = (
     <div className="push-changes">
       {GROUPS.map(({ change, label }) => {
         const paths = changes[change];
@@ -180,19 +161,13 @@ function Changes(props: {
             <ul>
               {paths.map((path) => (
                 <li key={path}>
-                  {props.selectable ? (
+                  {onShow !== undefined ? (
                     <button
                       type="button"
-                      className="btn btn-ghost push-path"
-                      aria-expanded={props.selected?.path === path}
-                      aria-controls={props.diffId}
-                      onClick={() =>
-                        props.onSelect(
-                          props.selected?.path === path
-                            ? null
-                            : { path, change },
-                        )
-                      }
+                      className="btn btn-ghost btn-sm push-path"
+                      disabled={props.disabled}
+                      aria-describedby={props.hintId}
+                      onClick={() => onShow(path)}
                     >
                       {path}
                     </button>
@@ -210,6 +185,17 @@ function Changes(props: {
       ) : null}
     </div>
   );
+  // the hint sits below the scrolling list, so a long list never hides it
+  return (
+    <>
+      {list}
+      {onShow !== undefined ? (
+        <p className="muted push-hint" id={props.hintId}>
+          Choose a file to see its diff in the Changes tab.
+        </p>
+      ) : null}
+    </>
+  );
 }
 
 export function PushDialog(props: PushDialogProps): JSX.Element {
@@ -218,11 +204,7 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
   const titleId = `${ids}-title`;
   const subjectId = `${ids}-subject`;
   const descriptionId = `${ids}-description`;
-  const diffId = `${ids}-diff`;
-  const [selected, setSelected] = useState<{
-    path: string;
-    change: ChangeKind;
-  } | null>(null);
+  const hintId = `${ids}-hint`;
   const close = () => modal.ref.current?.close();
   const { phase } = props;
   const prep = prepOf(phase);
@@ -239,6 +221,13 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
         : { kind: "new-branch", name: props.branchName },
     ) === null;
   const nameInput = useRef<HTMLInputElement | null>(null);
+  const commitLink = useRef<HTMLAnchorElement | null>(null);
+  const compareLink = useRef<HTMLAnchorElement | null>(null);
+  // after a push focus goes to the footer's primary link (WCAG 2.4.3)
+  const isDone = phase.kind === "done";
+  useEffect(() => {
+    if (isDone) (compareLink.current ?? commitLink.current)?.focus();
+  }, [isDone]);
 
   let status = "";
   if (phase.kind === "loading") status = "Checking the changes…";
@@ -294,65 +283,53 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
         closeDisabled={phase.kind === "pushing"}
       />
       <div className="dialog-body">
-        <p>
-          Repository <strong>{props.repo}</strong>
-          {props.onAccount ? (
-            <>
-              {" "}
+        <div className="push-repo">
+          <p>
+            Repository <strong>{props.repo}</strong>
+          </p>
+          <div className="push-repo-actions">
+            {prep !== null && phase.kind !== "done" ? (
               <button
                 type="button"
-                className="btn btn-ghost"
+                className="btn btn-secondary btn-sm"
+                onClick={props.onRefresh}
+              >
+                <RefreshIcon />
+                Check the branch again
+              </button>
+            ) : null}
+            {props.onAccount ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
                 disabled={phase.kind === "pushing"}
                 onClick={(event) => props.onAccount?.(event.currentTarget)}
               >
                 GitHub account…
               </button>
-            </>
-          ) : null}
-        </p>
+            ) : null}
+          </div>
+        </div>
         <p
           role="status"
-          className={status === "" ? "visually-hidden" : undefined}
+          className={
+            phase.kind === "done"
+              ? "dialog-note is-success has-icon"
+              : status === ""
+                ? "visually-hidden"
+                : undefined
+          }
         >
+          {phase.kind === "done" ? <CheckIcon /> : null}
           {status}
         </p>
-        {phase.kind === "done" ? (
-          <>
-            {phase.unrecorded !== null ? (
-              <p className="dialog-warning">
-                {`Pushed, but nf-builder couldn't record it: ${phase.unrecorded} The next push can't update the imported branch directly, so the dialog will offer a new branch.`}
-              </p>
-            ) : null}
-            <p className="push-links">
-              <a href={phase.result.commitUrl} target="_blank" rel="noreferrer">
-                View the commit on GitHub
-              </a>
-              {phase.result.compareUrl !== null ? (
-                <>
-                  {" "}
-                  <a
-                    href={phase.result.compareUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Start a pull request
-                  </a>
-                </>
-              ) : null}
-            </p>
-          </>
+        {phase.kind === "done" && phase.unrecorded !== null ? (
+          <p className="dialog-warning">
+            {`Pushed, but nf-builder couldn't record it: ${phase.unrecorded} The next push can't update the imported branch directly, so the dialog will offer a new branch.`}
+          </p>
         ) : null}
         {prep !== null && phase.kind !== "done" ? (
           <>
-            <p>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={props.onRefresh}
-              >
-                Check the branch again
-              </button>
-            </p>
             {prep.adopted ? (
               <p className="muted">
                 {`Changes are compared with commit ${prep.source.sha.slice(0, 7)}. Files deleted before nf-builder tracked changes aren't included.`}
@@ -363,14 +340,10 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
             ) : null}
             <Changes
               prep={prep}
-              selected={selected}
-              onSelect={setSelected}
-              selectable={props.renderDiff !== undefined}
-              diffId={diffId}
+              onShow={props.onShowChange}
+              disabled={phase.kind === "pushing"}
+              hintId={hintId}
             />
-            <div id={diffId}>
-              {selected !== null ? props.renderDiff?.(selected) : null}
-            </div>
             <label className="dialog-field" htmlFor={subjectId}>
               <span>Commit message</span>
               <input
@@ -432,9 +405,39 @@ export function PushDialog(props: PushDialogProps): JSX.Element {
       </div>
       <DialogFooter>
         {phase.kind === "done" ? (
-          <button className="btn btn-primary" type="button" onClick={close}>
-            Close
-          </button>
+          <>
+            <button
+              className="btn btn-secondary dialog-footer-start"
+              type="button"
+              onClick={close}
+            >
+              Close
+            </button>
+            <a
+              ref={commitLink}
+              className={
+                phase.result.compareUrl !== null
+                  ? "btn btn-secondary"
+                  : "btn btn-primary"
+              }
+              href={phase.result.commitUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              View commit
+            </a>
+            {phase.result.compareUrl !== null ? (
+              <a
+                ref={compareLink}
+                className="btn btn-primary"
+                href={phase.result.compareUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Start a pull request
+              </a>
+            ) : null}
+          </>
         ) : (
           <>
             <button

@@ -159,11 +159,14 @@ test.describe("F-409", () => {
     await pushWith(page, "Edit, add and delete", { direct: true });
     await expect(dialog).toContainText("Pushed to main.");
     await expect(
-      dialog.getByRole("link", { name: "View the commit on GitHub" }),
+      dialog.getByRole("link", { name: "View commit" }),
     ).toHaveAttribute(
       "href",
       /^https:\/\/github\.com\/o\/n\/commit\/[0-9a-f]{40}$/,
     );
+    await expect(
+      dialog.getByRole("link", { name: "View commit" }),
+    ).toHaveAttribute("rel", /noopener/);
 
     // GitHub: one commit on the imported commit, with the new tree
     const head = repo.remote.headOf("main") as string;

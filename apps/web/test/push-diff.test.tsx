@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PushDiff } from "../src/github/push-diff";
+import { PushDiff, PushDiffLoader } from "../src/github/push-diff";
 
 vi.mock("../src/code/text-diff", () => ({
   default: (p: { original: string; modified: string }) => (
@@ -61,5 +61,62 @@ describe("PushDiff", () => {
     );
     expect(host.textContent).toContain("Binary file");
     expect(host.querySelector("[data-testid=stub]")).toBeNull();
+  });
+
+  it("F-411 UX-63: PushDiffLoader keeps the shown diff while new sources for the same path load, and shows Loading only for a new path", async () => {
+    const gate: { release: () => void } = { release: () => undefined };
+    const sourcesOf = (current: string, wait?: Promise<void>) => ({
+      baseline: async () => "base",
+      current: async () => {
+        await wait;
+        return current;
+      },
+    });
+    await show(
+      <PushDiffLoader
+        path="a.nf"
+        change="modified"
+        sources={sourcesOf("v1")}
+      />,
+    );
+    expect(
+      host.querySelector("[data-testid=stub]")?.getAttribute("data-modified"),
+    ).toBe("v1");
+    const wait = new Promise<void>((r) => {
+      gate.release = r;
+    });
+    await show(
+      <PushDiffLoader
+        path="a.nf"
+        change="modified"
+        sources={sourcesOf("v2", wait)}
+      />,
+    );
+    // new sources, same path: v1 stays on screen
+    expect(host.textContent).not.toContain("Loading the diff");
+    expect(
+      host.querySelector("[data-testid=stub]")?.getAttribute("data-modified"),
+    ).toBe("v1");
+    await act(async () => gate.release());
+    await show(
+      <PushDiffLoader
+        path="a.nf"
+        change="modified"
+        sources={sourcesOf("v2", wait)}
+      />,
+    );
+    expect(
+      host.querySelector("[data-testid=stub]")?.getAttribute("data-modified"),
+    ).toBe("v2");
+    // a new path shows Loading
+    const wait2 = new Promise<void>(() => undefined);
+    await show(
+      <PushDiffLoader
+        path="b.nf"
+        change="modified"
+        sources={sourcesOf("x", wait2)}
+      />,
+    );
+    expect(host.textContent).toContain("Loading the diff");
   });
 });

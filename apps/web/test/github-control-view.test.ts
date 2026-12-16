@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { controlView } from "../src/github/control-view";
+import {
+  controlView,
+  OPENS_ACCOUNT,
+  OPENS_PUSH,
+} from "../src/github/control-view";
 import type { ChangeList, GithubSource } from "../src/workspace/types";
 
 const SHA = "a".repeat(40);
@@ -29,33 +33,43 @@ const base = {
 } as const;
 
 describe("F-410 step 1 UX-63: controlView", () => {
-  it("F-410 UX-63: no project and a project that isn't linked keep the account button; the latter says so", () => {
-    const a = controlView({
+  it("F-410 UX-63: no project reads Connect GitHub, the login, or Connected via Studio; a project that isn't linked reads Not synced and opens the account dialog", () => {
+    const none = {
       ...base,
       projectId: null,
       source: null,
       changes: null,
-    });
+    } as const;
+    const a = controlView({ ...none, mode: "none", login: null });
     expect(a.action).toBe("account");
+    expect(a.label).toBe("Connect GitHub");
+    expect(a.ariaLabel).toBe(
+      "Connect GitHub: GitHub account (signed out). Opens the GitHub account dialog.",
+    );
+    expect(controlView(none).label).toBe("octo");
+    const studio = controlView({ ...none, mode: "studio", login: null });
+    expect(studio.label).toBe("Connected via Studio");
+    expect(studio.ariaLabel).toBe(
+      "Connected via Studio: GitHub account (using this Studio's token). Opens the GitHub account dialog.",
+    );
     const b = controlView({
       ...base,
       source: null,
       changes: { kind: "not-linked" },
     });
     expect(b.action).toBe("account");
-    expect(b.label).toBe("Not linked");
-    expect(b.ariaLabel.toLowerCase()).toContain(b.label.toLowerCase());
-    expect(b.ariaLabel).toContain("This project isn't linked");
-    expect(b.ariaLabel.startsWith("GitHub account")).toBe(true);
+    expect(b.label).toBe("Not synced");
+    expect(b.ariaLabel).toContain("isn't linked to a GitHub repository");
+    expect(b.ariaLabel.startsWith("Not synced: ")).toBe(true);
   });
 
-  it("F-410 UX-63: signed out, check changes, branch moved, N changes and up to date, in that precedence", () => {
+  it("F-410 UX-63: signed out, check changes, branch moved, N changes and up to date read Sync · …, in that precedence", () => {
     expect(controlView({ ...base, mode: "none", login: null }).label).toBe(
-      "Signed out",
+      "Sync · signed out",
     );
     expect(
       controlView({ ...base, changes: { kind: "no-baseline", source } }).label,
-    ).toBe("Check changes");
+    ).toBe("Sync · check changes");
     const moved = {
       projectId: "p",
       sourceSha: SHA,
@@ -64,31 +78,81 @@ describe("F-410 step 1 UX-63: controlView", () => {
     const withId = base;
     expect(
       controlView({ ...withId, changes: ok(2), remote: moved }).label,
-    ).toBe("Branch moved");
+    ).toBe("Sync · branch moved");
     expect(
       controlView({
         ...withId,
         changes: ok(2),
         remote: { ...moved, projectId: "q" },
       }).label,
-    ).toBe("2 changes");
+    ).toBe("Sync · 2 changes");
     expect(
       controlView({
         ...withId,
         changes: ok(2),
         remote: { ...moved, sourceSha: "c".repeat(40) },
       }).label,
-    ).toBe("2 changes");
-    expect(controlView({ ...withId, changes: ok(1) }).label).toBe("1 change");
+    ).toBe("Sync · 2 changes");
+    expect(controlView({ ...withId, changes: ok(1) }).label).toBe(
+      "Sync · 1 change",
+    );
     expect(
       controlView({ ...withId, remote: { ...moved, head: SHA } }).label,
-    ).toBe("Up to date");
+    ).toBe("Sync · up to date");
     const v = controlView({ ...withId, changes: ok(3) });
     expect(v.action).toBe("push");
-    expect(v.ariaLabel).toBe("GitHub: o/n, 3 changes. Open Commit and push.");
+    expect(v.ariaLabel).toBe(
+      "Sync · 3 changes: GitHub repository o/n. Opens Commit and push.",
+    );
   });
 
-  it("F-410 UX-63: a linked project whose changes aren't read yet doesn't claim Up to date", () => {
-    expect(controlView({ ...base, changes: null }).label).toBe("GitHub");
+  it("F-410 UX-63: a linked project whose changes aren't read yet reads Sync, not Sync · up to date", () => {
+    const v = controlView({ ...base, changes: null });
+    expect(v.label).toBe("Sync");
+    expect(v.ariaLabel).toBe(
+      "Sync: GitHub repository o/n, checking changes. Opens Commit and push.",
+    );
+  });
+
+  it("F-410 UX-63 WCAG-2.5.3: every state's accessible name contains its visible text, names the repository when linked and ends with the dialog it opens", () => {
+    const moved = { projectId: "p", sourceSha: SHA, head: "b".repeat(40) };
+    const views = [
+      controlView({ ...base, projectId: null, source: null, changes: null }),
+      controlView({
+        ...base,
+        projectId: null,
+        source: null,
+        changes: null,
+        login: null,
+        mode: "none",
+      }),
+      controlView({
+        ...base,
+        projectId: null,
+        source: null,
+        changes: null,
+        login: null,
+        mode: "studio",
+      }),
+      controlView({ ...base, source: null, changes: { kind: "not-linked" } }),
+    ];
+    for (const v of views) {
+      expect(v.ariaLabel.includes(v.label)).toBe(true);
+      expect(v.ariaLabel.endsWith(OPENS_ACCOUNT)).toBe(true);
+    }
+    const linked = [
+      controlView({ ...base, mode: "none", login: null }),
+      controlView({ ...base, changes: null }),
+      controlView({ ...base, changes: { kind: "no-baseline", source } }),
+      controlView({ ...base, changes: ok(2), remote: moved }),
+      controlView({ ...base, changes: ok(1) }),
+      controlView({ ...base, changes: ok(3) }),
+      controlView({ ...base }),
+    ];
+    for (const v of linked) {
+      expect(v.ariaLabel.includes(v.label)).toBe(true);
+      expect(v.ariaLabel.endsWith(OPENS_PUSH)).toBe(true);
+      expect(v.ariaLabel.includes("o/n")).toBe(true);
+    }
   });
 });

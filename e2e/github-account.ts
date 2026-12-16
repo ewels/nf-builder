@@ -21,7 +21,9 @@ export const tokens = (): Record<string, string> => ({
 
 /** The header's GitHub control, whichever header is showing. */
 export const accountButton = (page: Page): Locator =>
-  page.getByRole("banner").getByRole("button", { name: /^GitHub account/ });
+  page
+    .getByRole("banner")
+    .getByRole("button", { name: /Opens the GitHub account dialog\.$/ });
 
 export const accountDialog = (page: Page): Locator =>
   page.getByRole("dialog", { name: "GitHub account" });
@@ -38,7 +40,7 @@ export async function openAccountDialog(page: Page): Promise<void> {
   }
   await page
     .getByRole("banner")
-    .getByRole("button", { name: /^GitHub: / })
+    .getByRole("button", { name: /Opens Commit and push\.$/ })
     .click();
   await page
     .getByRole("dialog", { name: "Commit and push" })

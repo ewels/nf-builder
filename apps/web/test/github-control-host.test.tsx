@@ -28,7 +28,7 @@ afterEach(() => {
     current: null,
     currentId: null,
     remote: null,
-    push: { open: false, opener: null },
+    push: { open: false, opener: null, returnFocus: true, handOff: false },
   });
 });
 
@@ -66,7 +66,8 @@ describe("F-410 step 1 UX-63: the header control", () => {
   it("F-410 UX-63: a linked project gets one status button that opens Commit and push", () => {
     const button = show(true);
     expect(host.querySelectorAll("button")).toHaveLength(1);
-    expect(button.textContent).toBe("2 changes");
+    expect(button.textContent).toBe("Sync · 2 changes");
+    expect(button.querySelector("svg.action-icon")).not.toBeNull();
     // with changes to push it is the header's primary button (ADR 0117 point 13)
     expect(button.classList.contains("btn-primary")).toBe(true);
     act(() => button.click());
@@ -76,11 +77,10 @@ describe("F-410 step 1 UX-63: the header control", () => {
 
   it("F-410 UX-63: a project that isn't linked keeps the account button, which opens the account dialog and says so", () => {
     const button = show(false);
-    expect(button.textContent).toBe("Not linked");
+    expect(button.textContent).toBe("Not synced");
     expect(button.classList.contains("btn-ghost")).toBe(true);
-    expect(button.getAttribute("aria-label")?.toLowerCase()).toContain(
-      "not linked",
-    );
+    expect(button.querySelector("svg.action-icon")).not.toBeNull();
+    expect(button.getAttribute("aria-label")).toContain("Not synced");
     expect(button.getAttribute("aria-label")).toContain("isn't linked");
     act(() => button.click());
     expect(githubSync().getState().push.open).toBe(false);

@@ -91,4 +91,52 @@ describe("F-410 step 1 UX-63: the sync store", () => {
     expect(t.sync.getState().counts).toEqual({ p: 2, q: null });
     t.stop();
   });
+
+  it("F-411 UX-63: selectChange sets the Changes tab's path and raises focus only when asked; opening another project clears it", async () => {
+    const t = setup();
+    t.set(status("p"));
+    await settle();
+    expect(t.sync.getState().changes).toEqual({ path: null, focus: 0 });
+    t.sync.getState().selectChange("main.nf");
+    expect(t.sync.getState().changes).toEqual({ path: "main.nf", focus: 0 });
+    t.sync.getState().selectChange("a.md", { focus: true });
+    expect(t.sync.getState().changes).toEqual({ path: "a.md", focus: 1 });
+    // a save or a new source in the same project keeps the selection
+    t.set(status("p", "saved", "b".repeat(40)));
+    await settle();
+    expect(t.sync.getState().changes.path).toBe("a.md");
+    t.set(status("q"));
+    await settle();
+    expect(t.sync.getState().changes).toEqual({ path: null, focus: 0 });
+    t.stop();
+  });
+
+  it("F-411 UX-63: closePush({ returnFocus: false, handOff: true }) records both; openPush resets them", () => {
+    const t = setup();
+    const s = t.sync.getState();
+    s.openPush();
+    expect(t.sync.getState().push).toMatchObject({
+      open: true,
+      returnFocus: true,
+      handOff: false,
+    });
+    s.closePush({ returnFocus: false, handOff: true });
+    expect(t.sync.getState().push).toMatchObject({
+      open: false,
+      returnFocus: false,
+      handOff: true,
+    });
+    s.openPush();
+    expect(t.sync.getState().push).toMatchObject({
+      open: true,
+      returnFocus: true,
+      handOff: false,
+    });
+    s.closePush();
+    expect(t.sync.getState().push).toMatchObject({
+      returnFocus: true,
+      handOff: false,
+    });
+    t.stop();
+  });
 });

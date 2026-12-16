@@ -6,7 +6,9 @@ import { editorLanguageOf } from "../files/file-kinds";
 
 const TextDiff = lazy(() => import("../code/text-diff"));
 
-export type DiffChange = "added" | "modified" | "deleted";
+export type { ChangeKind as DiffChange } from "./changes-tab";
+
+import type { ChangeKind as DiffChange } from "./changes-tab";
 
 /** `null` for a side means "binary". */
 export function PushDiff(props: {
@@ -51,9 +53,15 @@ export interface DiffSources {
 
 type Loaded =
   | { readonly kind: "loading" }
-  | { readonly kind: "failed"; readonly message: string }
+  | {
+      readonly kind: "failed";
+      readonly of: string;
+      readonly message: string;
+    }
   | {
       readonly kind: "ready";
+      /** The path and kind these sides belong to. */
+      readonly of: string;
       readonly original: string | null;
       readonly modified: string | null;
     };
@@ -65,13 +73,18 @@ export function PushDiffLoader(props: {
   readonly sources: DiffSources;
 }): JSX.Element {
   const { path, change, sources } = props;
-  const [state, setState] = useState<Loaded>({ kind: "loading" });
+  const [loaded, setState] = useState<Loaded>({ kind: "loading" });
+  // new sources for the same path (a refresh after a save) keep the sides on screen; a new path or kind starts from Loading
+  const of = `${change}:${path}`;
+  const state: Loaded =
+    loaded.kind !== "loading" && loaded.of !== of
+      ? { kind: "loading" }
+      : loaded;
   const [attempt, setAttempt] = useState(0);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is the retry trigger
   useEffect(() => {
     const abort = new AbortController();
-    setState({ kind: "loading" });
     (async () => {
       const left =
         change === "added" ? "" : await sources.baseline(path, abort.signal);
@@ -81,6 +94,7 @@ export function PushDiffLoader(props: {
       if (!abort.signal.aborted)
         setState({
           kind: "ready",
+          of,
           original: side(left),
           modified: side(right),
         });
@@ -88,12 +102,13 @@ export function PushDiffLoader(props: {
       if (!abort.signal.aborted)
         setState({
           kind: "failed",
+          of,
           message:
             `The diff couldn't load. ${error instanceof Error ? error.message : ""}`.trim(),
         });
     });
     return () => abort.abort();
-  }, [path, change, sources, attempt]);
+  }, [path, change, of, sources, attempt]);
 
   if (state.kind === "loading")
     return (
@@ -108,7 +123,10 @@ export function PushDiffLoader(props: {
         <button
           type="button"
           className="btn btn-ghost"
-          onClick={() => setAttempt((n) => n + 1)}
+          onClick={() => {
+            setState({ kind: "loading" });
+            setAttempt((n) => n + 1);
+          }}
         >
           Retry
         </button>

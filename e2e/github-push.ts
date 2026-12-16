@@ -60,9 +60,17 @@ export function pushRepo(): MockRepo & { readonly remote: FakeRemote } {
   };
 }
 
-/** The header's status control of a GitHub-linked project (F-410): "GitHub: owner/name, 2 changes. Open Commit and push." */
+/** The header's status control of a GitHub-linked project (F-410): "Sync · 2 changes: GitHub repository o/n. Opens Commit and push." */
 export const githubControl = (page: Page): Locator =>
-  page.getByRole("banner").getByRole("button", { name: /^GitHub: / });
+  page
+    .getByRole("banner")
+    .getByRole("button", { name: /Opens Commit and push\.$/ });
+
+/** The Changes tab (F-411) and the panel it fills. */
+export const changesTab = (page: Page): Locator =>
+  page.getByRole("tab", { name: "Changes" });
+export const changesPanel = (page: Page): Locator =>
+  page.locator("#canvas-panel");
 
 export const pushDialog = (page: Page): Locator =>
   page.getByRole("dialog", { name: "Commit and push" });

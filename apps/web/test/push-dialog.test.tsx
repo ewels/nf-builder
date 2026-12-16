@@ -138,64 +138,88 @@ describe("F-409 push dialog", () => {
     const entry = button("GitHub account…") as HTMLButtonElement;
     await act(async () => entry.click());
     expect(onAccount).toHaveBeenCalledWith(entry);
+    expect(entry.className).toBe("btn btn-secondary btn-sm");
+    expect(entry.closest(".push-repo")).not.toBeNull();
   });
 
-  it("F-409 UX-63: progress is announced in a status region; done shows View the commit on GitHub, and on a new branch Start a pull request with the compare URL", async () => {
+  const done = (created: boolean): PushDialogProps["phase"] => ({
+    kind: "done",
+    unrecorded: created ? "Storage is full." : null,
+    result: created
+      ? {
+          commit: "c".repeat(40),
+          branch: "nf-builder/2026-12-16-2",
+          created: true,
+          commitUrl: "https://github.com/o/n/commit/x",
+          compareUrl:
+            "https://github.com/o/n/compare/main...nf-builder/2026-12-16-2?expand=1",
+        }
+      : {
+          commit: "c".repeat(40),
+          branch: "main",
+          created: false,
+          commitUrl: `https://github.com/o/n/commit/${"c".repeat(40)}`,
+          compareUrl: null,
+        },
+  });
+  const footer = () =>
+    [...host.querySelectorAll(".dialog-buttons > *")] as HTMLElement[];
+
+  it("F-409 UX-63: progress is announced in a status region", async () => {
     await show(
       props({
         phase: { kind: "pushing", step: "blobs", done: 2, total: 3 },
       }),
     );
-    expect(host.querySelector('[role="status"]')?.textContent).toContain(
-      "Creating 2 of 3 files…",
-    );
-    await show(
-      props({
-        phase: {
-          kind: "done",
-          unrecorded: null,
-          result: {
-            commit: "c".repeat(40),
-            branch: "main",
-            created: false,
-            commitUrl: `https://github.com/o/n/commit/${"c".repeat(40)}`,
-            compareUrl: null,
-          },
-        },
-      }),
-    );
-    expect(text()).toContain("Pushed to main.");
-    const view = host.querySelector('a[href*="/commit/"]') as HTMLAnchorElement;
-    expect(view.textContent).toBe("View the commit on GitHub");
-    expect(view.target).toBe("_blank");
-    expect(view.rel).toContain("noreferrer");
-    await show(
-      props({
-        phase: {
-          kind: "done",
-          unrecorded: "Storage is full.",
-          result: {
-            commit: "c".repeat(40),
-            branch: "nf-builder/2026-12-16-2",
-            created: true,
-            commitUrl: "https://github.com/o/n/commit/x",
-            compareUrl:
-              "https://github.com/o/n/compare/main...nf-builder/2026-12-16-2?expand=1",
-          },
-        },
-      }),
-    );
-    expect(text()).toContain(
+    const status = host.querySelector('[role="status"]') as HTMLElement;
+    expect(status.textContent).toContain("Creating 2 of 3 files…");
+    expect(status.classList.contains("is-success")).toBe(false);
+  });
+
+  it("F-409 UX-63: done shows a success note with a tick in the status region; the footer has Close on the left and View commit and Start a pull request as link buttons opening a new tab", async () => {
+    await show(props({ phase: done(true) }));
+    const status = host.querySelector('[role="status"]') as HTMLElement;
+    expect(status.classList.contains("is-success")).toBe(true);
+    expect(status.classList.contains("dialog-note")).toBe(true);
+    expect(status.querySelector("svg")).not.toBeNull();
+    expect(status.textContent).toContain(
       "Pushed to the new branch nf-builder/2026-12-16-2",
     );
     expect(text()).toContain("couldn't record it: Storage is full.");
     expect(text()).toContain(
       "The next push can't update the imported branch directly, so the dialog will offer a new branch.",
     );
-    expect(
-      (host.querySelector('a[href*="/compare/"]') as HTMLAnchorElement)
-        .textContent,
-    ).toBe("Start a pull request");
+    const [close, view, pr] = footer();
+    expect(footer()).toHaveLength(3);
+    expect(close?.textContent).toBe("Close");
+    expect(close?.classList.contains("dialog-footer-start")).toBe(true);
+    expect(close?.classList.contains("btn-secondary")).toBe(true);
+    expect(view?.tagName).toBe("A");
+    expect(view?.textContent).toBe("View commit");
+    expect(view?.className).toBe("btn btn-secondary");
+    expect((view as HTMLAnchorElement).target).toBe("_blank");
+    expect((view as HTMLAnchorElement).rel).toContain("noopener");
+    expect(pr?.tagName).toBe("A");
+    expect(pr?.textContent).toBe("Start a pull request");
+    expect(pr?.className).toBe("btn btn-primary");
+    expect((pr as HTMLAnchorElement).href).toContain("/compare/");
+    expect((pr as HTMLAnchorElement).rel).toContain("noopener");
+
+    await show(props({ phase: done(false) }));
+    expect(text()).toContain("Pushed to main.");
+    const [, direct, ...rest] = footer();
+    expect(rest).toHaveLength(0);
+    expect(direct?.textContent).toBe("View commit");
+    expect(direct?.className).toBe("btn btn-primary");
+    expect(host.querySelector('a[href*="/compare/"]')).toBeNull();
+  });
+
+  it("F-409 UX-63 WCAG-2.4.3: after a push focus moves to the footer's primary link: Start a pull request for a new branch, View commit for a direct push", async () => {
+    await show(props({ phase: done(true) }));
+    expect(document.activeElement?.textContent).toBe("Start a pull request");
+    await show(props({ phase: { kind: "ready", prep: prep() } }));
+    await show(props({ phase: done(false) }));
+    expect(document.activeElement?.textContent).toBe("View commit");
   });
 
   it("F-409 step 3 UX-63: a failure shows the alert with Retry; Commit and push is disabled with a blank commit message (an empty description is fine) or no changes", async () => {
@@ -434,5 +458,32 @@ describe("F-409 push dialog: Push to", () => {
     expect(button("Refresh")).toBeUndefined();
     await act(async () => button("Check the branch again")?.click());
     expect(p.onRefresh).toHaveBeenCalledTimes(1);
+    const again = button("Check the branch again") as HTMLButtonElement;
+    expect(again.className).toBe("btn btn-secondary btn-sm");
+    expect(again.closest(".push-repo-actions")).not.toBeNull();
+  });
+
+  it("F-411 UX-63: each changed path is a button that calls onShowChange with its path, described by the Changes tab hint; the dialog renders no diff", async () => {
+    const onShowChange = vi.fn();
+    await show(props({ onShowChange }));
+    const path = button("main.nf") as HTMLButtonElement;
+    expect(path.className).toBe("btn btn-ghost btn-sm push-path");
+    const hint = host.querySelector(
+      `#${path.getAttribute("aria-describedby")}`,
+    );
+    expect(hint?.textContent).toBe(
+      "Choose a file to see its diff in the Changes tab.",
+    );
+    // below the scrolling list, so a long list never clips it
+    expect(hint?.closest(".push-changes")).toBeNull();
+    await act(async () => path.click());
+    expect(onShowChange).toHaveBeenCalledWith("main.nf");
+    expect(host.querySelector(".push-diff")).toBeNull();
+    expect(host.querySelector("[aria-expanded]")).toBeNull();
+    // without the callback the paths are plain text
+    await show(props());
+    expect(button("main.nf")).toBeUndefined();
+    expect(host.textContent).toContain("main.nf");
+    expect(host.textContent).not.toContain("Choose a file");
   });
 });

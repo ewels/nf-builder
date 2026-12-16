@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CHANGES_TAB_ID, canvasStore } from "../src/canvas/canvas-store";
 import { githubAccount } from "../src/github/account-store";
 import { GithubControlHost } from "../src/github/github-control";
 import { PushDialogHost } from "../src/github/push-dialog-host";
@@ -57,8 +58,10 @@ afterEach(() => {
     current: null,
     currentId: null,
     remote: null,
-    push: { open: false, opener: null },
+    push: { open: false, opener: null, returnFocus: true, handOff: false },
+    changes: { path: null, focus: 0 },
   });
+  canvasStore.setState({ summary: null, tabs: [], activeTab: null });
 });
 
 const meta = { id: "p", name: "P", source } as unknown as ProjectMeta;
@@ -117,10 +120,10 @@ describe("F-409 F-410 F-411 push dialog host", () => {
       </>,
     );
     const control = host.querySelector(".github-control") as HTMLElement;
-    expect(control.textContent).toBe("2 changes");
+    expect(control.textContent).toBe("Sync · 2 changes");
   });
 
-  it("F-411 UX-63: after a failed push the diffs of the changed paths still open", async () => {
+  it("F-411 UX-63: after a failed push a changed path still closes the dialog and opens the Changes tab on that file, without returning focus to the header control", async () => {
     const ok = {
       kind: "ok",
       source,
@@ -139,7 +142,17 @@ describe("F-409 F-410 F-411 push dialog host", () => {
       }),
       readFile: async () => "current text",
     };
-    await openDialog(<PushDialogHost />);
+    canvasStore.setState({
+      summary: { revision: 1, workflows: [], files: [] } as never,
+      tabs: [],
+      activeTab: null,
+    });
+    await openDialog(
+      <>
+        <GithubControlHost />
+        <PushDialogHost />
+      </>,
+    );
     const buttons = () => [
       ...document.querySelectorAll<HTMLButtonElement>("button"),
     ];
@@ -149,13 +162,69 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     act(() => named("Commit and push").click());
     await flush();
     expect(document.body.textContent).toContain("The push didn't start");
+    const before = githubSync().getState().changes.focus;
     act(() => named("main.nf").click());
     await flush();
     await flush();
-    const stub = document.querySelector("[data-testid=stub]");
-    expect(stub?.getAttribute("data-original")).toBe("baseline text");
-    expect(stub?.getAttribute("data-modified")).toBe("current text");
-    expect(named("main.nf").getAttribute("aria-expanded")).toBe("true");
+    expect(githubSync().getState().push.open).toBe(false);
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(githubSync().getState().changes.path).toBe("main.nf");
+    expect(githubSync().getState().changes.focus).toBe(before + 1);
+    expect(canvasStore.getState().tabs.map((t) => t.id)).toEqual([
+      CHANGES_TAB_ID,
+    ]);
+    expect(canvasStore.getState().activeTab).toBe(CHANGES_TAB_ID);
+    expect(document.activeElement).not.toBe(
+      document.querySelector(".github-control"),
+    );
+  });
+
+  it("F-409 UX-63: a commit message, description, target and branch name edited before showing a change are still there when the dialog opens again; closing the dialog any other way resets them", async () => {
+    const github = pushable(() => SHA, [], false, true);
+    canvasStore.setState({
+      summary: { revision: 1, workflows: [], files: [] } as never,
+      tabs: [],
+      activeTab: null,
+    });
+    await openDialog(<PushDialogHost />, github);
+    const subject = () =>
+      document.querySelector("input[required]") as HTMLInputElement;
+    const description = () =>
+      document.querySelector("textarea") as HTMLTextAreaElement;
+    const fresh = subject().value;
+    const freshDescription = description().value;
+    setValue(subject(), "My subject");
+    act(() => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      )?.set?.call(description(), "My description");
+      description().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    act(() => radios()[1]?.click());
+    await flush();
+    setValue(nameField(), "feature/draft");
+    // show a change: the dialog closes
+    act(() => named("main.nf").click());
+    await flush();
+    expect(document.querySelector("dialog")).toBeNull();
+    act(() => githubSync().getState().openPush());
+    await flush();
+    await flush();
+    expect(subject().value).toBe("My subject");
+    expect(description().value).toBe("My description");
+    expect(radios().map((r) => r.checked)).toEqual([false, true]);
+    expect(nameField().value).toBe("feature/draft");
+    // any other close resets
+    act(() => named("Cancel").click());
+    await flush();
+    expect(document.querySelector("dialog")).toBeNull();
+    act(() => githubSync().getState().openPush());
+    await flush();
+    await flush();
+    expect(subject().value).toBe(fresh);
+    expect(description().value).toBe(freshDescription);
+    expect(radios().map((r) => r.checked)).toEqual([true, false]);
   });
 
   const hooks: { onUpdate?: () => void } = {};

@@ -1,13 +1,12 @@
 // Drives the Commit and push dialog (F-409): reads the sync, account and project stores, prepares the push when the dialog opens and
 // whenever the account changes, and runs it. The dialog itself is a lazy chunk, so the main bundle gets only this host (QA-01).
-import { type PushStep, parseRepoInput } from "@nf-builder/sources/github";
+import type { PushStep } from "@nf-builder/sources/github";
 import {
   type JSX,
   lazy,
   Suspense,
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -16,9 +15,8 @@ import { getEngine } from "../engine/engine-client";
 import { focusTarget } from "../project/focus-target";
 import { useProjects } from "../project/project-store";
 import { githubAccount, useGithubAccount } from "./account-store";
-import { createBaselineTexts } from "./baseline-text";
 import { joinCommitMessage, splitCommitMessage } from "./commit-message";
-import { type DiffSources, PushDiffLoader } from "./push-diff";
+import { openChanges } from "./open-changes";
 import {
   canFastForward,
   defaultTarget,
@@ -37,30 +35,6 @@ const PushDialog = lazy(() =>
   import("./push-dialog").then((m) => ({ default: m.PushDialog })),
 );
 
-// baseline texts live for the session (F-411)
-const baselineTexts = createBaselineTexts(() =>
-  githubAccount().getState().client(),
-);
-
-const diffSources = (prep: PushPreparation): DiffSources => {
-  const parsed = parseRepoInput(prep.source.repo, "");
-  return {
-    async baseline(path, signal) {
-      if ("error" in parsed)
-        throw new Error("The repository name isn't valid.");
-      const sha = prep.baselineShas[path] ?? null;
-      if (sha === null) return null;
-      const got = await baselineTexts.text(parsed.repo, sha, signal);
-      return "text" in got ? got.text : "binary";
-    },
-    async current(path) {
-      const text = await getEngine().readFile(path);
-      if (text !== null) return text;
-      return (await getEngine().readBytes(path)) === null ? null : "binary";
-    },
-  };
-};
-
 const deps = (): PushFlowDeps => ({
   workspace: getEngine,
   client: () => githubAccount().getState().client(),
@@ -73,6 +47,8 @@ const deps = (): PushFlowDeps => ({
 export function PushDialogHost(): JSX.Element | null {
   const open = useGithubSync((s) => s.push.open);
   const opener = useGithubSync((s) => s.push.opener);
+  const returnFocus = useGithubSync((s) => s.push.returnFocus);
+  const handOff = useGithubSync((s) => s.push.handOff);
   const closePush = useGithubSync((s) => s.closePush);
   const current = useProjects((s) => s.status.current);
   const mode = useGithubAccount((s) => s.mode);
@@ -146,21 +122,26 @@ export function PushDialogHost(): JSX.Element | null {
     return () => abort.abort();
   }, [open, projectId, epoch, attempt, repo]);
 
-  // a closed dialog forgets the message the user edited
+  const forget = () => {
+    edited.current = false;
+    nameEdited.current = false;
+    targetKept.current = false;
+  };
+  // a closed dialog forgets the message the user edited, unless it closed to show a change: the draft waits for the dialog to open again
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `forget` only writes refs
   useEffect(() => {
-    if (!open) {
-      edited.current = false;
-      nameEdited.current = false;
-      targetKept.current = false;
-    }
-  }, [open]);
+    if (!open && !handOff) forget();
+  }, [open, handOff]);
+  // another project has its own draft
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `projectId` is the trigger
+  useEffect(forget, [projectId]);
 
   // focus goes back to what opened the dialog (WCAG 2.4.3)
   const [shown, setShown] = useState(false);
   useEffect(() => {
-    if (!open && shown) focusTarget(opener, null)?.focus();
+    if (!open && shown && returnFocus) focusTarget(opener, null)?.focus();
     setShown(open);
-  }, [open, opener, shown]);
+  }, [open, opener, shown, returnFocus]);
 
   const push = useCallback(async () => {
     const prep = prepOf(phase);
@@ -241,12 +222,6 @@ export function PushDialogHost(): JSX.Element | null {
       });
   }, [phase, subject, description, target, branchName]);
 
-  const phasePrep = prepOf(phase);
-  const sources = useMemo(
-    () => (phasePrep === null ? null : diffSources(phasePrep)),
-    [phasePrep],
-  );
-
   if (!open || projectId === null) return null;
   return (
     <LoadBoundary message={null} onFail={closePush}>
@@ -288,18 +263,11 @@ export function PushDialogHost(): JSX.Element | null {
             githubAccount().getState().openDialog(from);
           }}
           onClose={closePush}
-          renderDiff={
-            sources === null
-              ? undefined
-              : (entry) => (
-                  <PushDiffLoader
-                    key={entry.path}
-                    path={entry.path}
-                    change={entry.change}
-                    sources={sources}
-                  />
-                )
-          }
+          onShowChange={(path) => {
+            // the dialog closes to show the change in the Changes tab, which takes focus; the draft stays (WCAG 2.4.3, ADR 0117 point 14)
+            closePush({ returnFocus: false, handOff: true });
+            void openChanges(path);
+          }}
         />
       </Suspense>
     </LoadBoundary>

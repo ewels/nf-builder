@@ -2,6 +2,7 @@
 // Components artboards; paste, connect, chain and disconnect are drawn in the same style. Decorative: the label next
 // to them names the action.
 import type { JSX } from "react";
+import { GLYPH_PATHS } from "../shell/icons";
 
 const SHAPES = {
   lock: <path d="M4 7.5h8v6H4zM5.5 7.5V5a2.5 2.5 0 015 0v2.5" />,
@@ -56,6 +57,7 @@ const SHAPES = {
     </>
   ),
   chain: <path d="M3 6h10M3 10h10M10 3l3 3-3 3" />,
+  sync: <path d={GLYPH_PATHS.sync} />,
   disconnect: (
     <>
       <circle cx="3.5" cy="8" r="1.8" />

@@ -94,8 +94,9 @@ test.describe("F-412", () => {
     await page.goto("./");
     await appStarted(page);
     await expect(accountButton(page)).toHaveAccessibleName(
-      "GitHub account (using this Studio's token)",
+      "Connected via Studio: GitHub account (using this Studio's token). Opens the GitHub account dialog.",
     );
+    await expect(accountButton(page)).toHaveText("Connected via Studio");
     await accountButton(page).click();
     const dialog = accountDialog(page);
     await expect(dialog).toContainText("Using this Studio's GitHub token.");
@@ -141,7 +142,7 @@ test.describe("F-412", () => {
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await signInToGithub(page, FAKE_TOKEN);
     await expect(accountButton(page)).toHaveAccessibleName(
-      `GitHub account (signed in as ${FAKE_LOGIN})`,
+      `GitHub account (signed in as ${FAKE_LOGIN}). Opens the GitHub account dialog.`,
     );
     expect(log.authorized.length).toBeGreaterThan(0);
     expect(proxy.seen).toEqual([]);

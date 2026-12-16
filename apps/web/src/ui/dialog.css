@@ -133,6 +133,10 @@
   font-size: var(--text-sm);
 }
 
+.dialog-buttons .dialog-footer-start {
+  margin-right: auto;
+}
+
 .dialog-field {
   display: flex;
   flex-direction: column;
@@ -321,6 +325,15 @@
   color: var(--danger-text);
 }
 
+.dialog-note.is-success {
+  background: var(--success-subtle);
+  color: var(--success-text);
+}
+
+.dialog-note.is-success svg {
+  color: var(--success);
+}
+
 .dialog-note.has-icon {
   display: flex;
   align-items: flex-start;
@@ -507,17 +520,22 @@
   text-align: left;
 }
 
-.push-diff {
-  position: relative;
-  height: min(40vh, 22rem);
-  margin-block: var(--space-2);
-  border: 1px solid var(--border);
+.push-repo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
-.push-links {
+.push-repo p {
+  margin: 0;
+}
+
+.push-repo-actions {
   display: flex;
-  gap: var(--space-4);
   flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .dialog-field textarea {

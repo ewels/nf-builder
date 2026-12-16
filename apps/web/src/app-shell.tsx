@@ -105,7 +105,8 @@ export function AppShell(): JSX.Element {
       kind === "file" ||
       kind === "config" ||
       kind === "schema" ||
-      kind === "moduleSpec"
+      kind === "moduleSpec" ||
+      kind === "changes"
     );
   });
   const counts = onFile ? null : canvasCounts(content);

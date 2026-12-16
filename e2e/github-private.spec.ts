@@ -49,8 +49,9 @@ const openApp = async (page: Page) => {
   await appStarted(page);
 };
 
-const SIGNED_OUT = "GitHub account (signed out)";
-const signedInAs = `GitHub account (signed in as ${FAKE_LOGIN})`;
+const SIGNED_OUT =
+  "Connect GitHub: GitHub account (signed out). Opens the GitHub account dialog.";
+const signedInAs = `GitHub account (signed in as ${FAKE_LOGIN}). Opens the GitHub account dialog.`;
 
 /** True when some entry of the zip, decoded as text, holds `needle`. */
 const zipHolds = (files: Record<string, Uint8Array>, needle: string): boolean =>

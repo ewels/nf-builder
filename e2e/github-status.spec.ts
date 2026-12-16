@@ -58,7 +58,7 @@ test.describe("F-410", () => {
     test.skip(testInfo.project.name !== "chromium", "mocked GitHub, Chromium");
   });
 
-  test("F-410 step 1 UX-63: the header control reads not linked, Signed out, Up to date and 2 changes, and opens the matching dialog", async ({
+  test("F-410 step 1 UX-63: the header control reads Not synced, Sync · signed out, Sync · up to date and Sync · 2 changes, and opens the matching dialog", async ({
     page,
   }) => {
     await mockGithub(page, [pushRepo()], {}, { tokens: tokens() });
@@ -70,7 +70,7 @@ test.describe("F-410", () => {
       .getByRole("banner")
       .getByRole("button", { name: "Export .zip" });
     await expect(exportButton).toHaveClass(/\bbtn-primary\b/);
-    await expect(accountButton(page)).toHaveText("Not linked");
+    await expect(accountButton(page)).toHaveText("Not synced");
     await expect(accountButton(page)).toHaveAccessibleName(
       /isn't linked to a GitHub repository/,
     );
@@ -82,12 +82,12 @@ test.describe("F-410", () => {
     // linked and signed out
     await importProject(page);
     await expect(accountButton(page)).toHaveCount(0);
-    await expect(githubControl(page)).toHaveText("Signed out");
+    await expect(githubControl(page)).toHaveText("Sync · signed out");
     // linked: Export .zip is no longer the primary button (ADR 0117 point 13)
     await expect(exportButton).toHaveClass(/\bbtn-ghost\b/);
     await expect(githubControl(page)).toHaveClass(/\bbtn-ghost\b/);
     await expect(githubControl(page)).toHaveAccessibleName(
-      /^GitHub: o\/n, signed out/,
+      /^Sync · signed out: GitHub repository o\/n\./,
     );
     await githubControl(page).click();
     await expect(pushDialog(page)).toBeVisible();
@@ -98,19 +98,19 @@ test.describe("F-410", () => {
 
     // signed in: up to date, then two changes
     await signInToGithub(page, FAKE_TOKEN);
-    await expect(githubControl(page)).toHaveText("Up to date");
+    await expect(githubControl(page)).toHaveText("Sync · up to date");
     await githubControl(page).click();
     await expect(pushDialog(page)).toContainText(
       "There are no changes to push.",
     );
     await pushDialog(page).getByRole("button", { name: "Cancel" }).click();
     await editTwoFiles(page);
-    await expect(githubControl(page)).toHaveText("2 changes");
+    await expect(githubControl(page)).toHaveText("Sync · 2 changes");
     // changes to push: the GitHub control is the header's primary button
     await expect(githubControl(page)).toHaveClass(/\bbtn-primary\b/);
     await expect(exportButton).toHaveClass(/\bbtn-ghost\b/);
     await expect(githubControl(page)).toHaveAccessibleName(
-      "GitHub: o/n, 2 changes. Open Commit and push.",
+      "Sync · 2 changes: GitHub repository o/n. Opens Commit and push.",
     );
     await githubControl(page).click();
     const dialog = pushDialog(page);
@@ -129,7 +129,7 @@ test.describe("F-410", () => {
     await importProject(page);
     await importProject(page);
     await editTwoFiles(page);
-    await expect(githubControl(page)).toHaveText("2 changes");
+    await expect(githubControl(page)).toHaveText("Sync · 2 changes");
     await expect(saveState(page)).toContainText("Saved");
     await switcher(page).click();
     await page
@@ -156,7 +156,7 @@ test.describe("F-410", () => {
     await appStarted(page);
     await signInToGithub(page, FAKE_TOKEN, { remember: true });
     await importProject(page);
-    await expect(githubControl(page)).toHaveText("Up to date");
+    await expect(githubControl(page)).toHaveText("Sync · up to date");
     const prompts: Dialog[] = [];
     page.on("dialog", (d) => {
       prompts.push(d);
@@ -170,14 +170,14 @@ test.describe("F-410", () => {
     expect(prompts).toEqual([]);
     await reopenAfterReload(page);
     await canvasReady(page);
-    await expect(githubControl(page)).toHaveText("Up to date");
+    await expect(githubControl(page)).toHaveText("Sync · up to date");
 
     // an edit made in the editor (a user gesture, so the browser may ask)
     await radio(page, "Code").click();
     await expect(editor(page)).toBeVisible();
     await appendToLine(page, 1, " // unpushed");
     await expect(syncStatus(page)).toHaveAttribute("data-sync", "idle");
-    await expect(githubControl(page)).toHaveText("1 change");
+    await expect(githubControl(page)).toHaveText("Sync · 1 change");
     await expect(saveState(page)).toHaveText("Saved in this browser");
     await page.evaluate(() => setTimeout(() => window.location.reload(), 0));
     await expect
@@ -189,9 +189,10 @@ test.describe("F-410", () => {
     await pushWith(page, "Unpushed edit", { direct: true });
     await expect(pushDialog(page)).toContainText("Pushed to main.");
     await pushDialog(page)
-      .locator(".btn-primary", { hasText: "Close" })
+      .getByRole("button", { name: "Close", exact: true })
+      .last()
       .click();
-    await expect(githubControl(page)).toHaveText("Up to date");
+    await expect(githubControl(page)).toHaveText("Sync · up to date");
     prompts.length = 0;
     await page.reload();
     await appStarted(page);
