@@ -31,6 +31,8 @@ Opening a project writes `.nf-builder/layout.json`, so every imported project wo
 
 12. **Like GitHub's commit dialog** (maintainer, 2026-12-16). The dialog has a single-line "Commit message" and an optional "Extended description" (prefilled from the default message's subject and body; the commit message is the subject, a blank line and the description when there is one), then "Commit directly to the `<branch>` branch" and "Create a new branch for this commit and start a pull request" with its "Branch name". A project's first push from nf-builder defaults to a new branch; once nf-builder has pushed it, later pushes default to the branch it last pushed to (the project's `source.ref`) while that can be fast-forwarded, so each commit doesn't make a new branch. The stored GitHub source gains an optional `pushed: true`, set by a recorded push and kept in backups; records without it read as never pushed. This changes a stored and exported format.
 
+13. **Pushing leads in a linked project** (maintainer, 2026-12-16). For a project linked to GitHub, Export .zip is a ghost button beside New project… and Import, not the header's primary button. The GitHub control is the primary button while there are changes to push ("N changes"), and a ghost button otherwise. Unlinked projects keep the primary Export .zip (UX-01). Amends UX-01 for linked projects.
+
 ## Consequences
 
 - An imported project shows no changes until the user edits pipeline files.

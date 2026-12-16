@@ -192,6 +192,7 @@ export function AppShell(): JSX.Element {
         }
         canExport={projects.current !== null && projects.opening === null}
         github={<GithubControlHost />}
+        linked={projects.current?.source?.kind === "github"}
       />
       <div className="app-notices">
         <StorageNotice readOnly={readOnly} />

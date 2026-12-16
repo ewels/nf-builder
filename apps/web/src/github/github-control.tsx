@@ -35,7 +35,10 @@ export function GithubAccountButton(props: {
   );
 }
 
-/** The one control for a GitHub-linked project: its state in words, opening Commit and push (F-410, UX-63). */
+/**
+ * The one control for a GitHub-linked project: its state in words, opening Commit and push (F-410, UX-63). With changes to push it is
+ * the header's primary button, in Export .zip's place (ADR 0117 point 13).
+ */
 export function GithubStatusButton(props: {
   readonly view: ControlView;
   onOpen(opener: HTMLElement): void;
@@ -45,7 +48,11 @@ export function GithubStatusButton(props: {
     <button
       ref={ref}
       type="button"
-      className={`btn btn-ghost github-control github-control-${props.view.tone}`}
+      className={
+        props.view.state === "changes"
+          ? "btn btn-primary github-control"
+          : `btn btn-ghost github-control github-control-${props.view.tone}`
+      }
       data-state={props.view.state}
       aria-label={props.view.ariaLabel}
       onClick={() => {

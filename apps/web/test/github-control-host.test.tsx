@@ -67,6 +67,8 @@ describe("F-410 step 1 UX-63: the header control", () => {
     const button = show(true);
     expect(host.querySelectorAll("button")).toHaveLength(1);
     expect(button.textContent).toBe("2 changes");
+    // with changes to push it is the header's primary button (ADR 0117 point 13)
+    expect(button.classList.contains("btn-primary")).toBe(true);
     act(() => button.click());
     expect(githubSync().getState().push.open).toBe(true);
     expect(githubAccount().getState().dialogOpen).toBe(false);
@@ -75,6 +77,7 @@ describe("F-410 step 1 UX-63: the header control", () => {
   it("F-410 UX-63: a project that isn't linked keeps the account button, which opens the account dialog and says so", () => {
     const button = show(false);
     expect(button.textContent).toBe("Not linked");
+    expect(button.classList.contains("btn-ghost")).toBe(true);
     expect(button.getAttribute("aria-label")?.toLowerCase()).toContain(
       "not linked",
     );

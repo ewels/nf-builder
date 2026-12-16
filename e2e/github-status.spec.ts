@@ -66,6 +66,10 @@ test.describe("F-410", () => {
     await appStarted(page);
     // a project that isn't linked: the account button, which says so
     await createProjectInUi(page, "Blank");
+    const exportButton = page
+      .getByRole("banner")
+      .getByRole("button", { name: "Export .zip" });
+    await expect(exportButton).toHaveClass(/\bbtn-primary\b/);
     await expect(accountButton(page)).toHaveText("Not linked");
     await expect(accountButton(page)).toHaveAccessibleName(
       /isn't linked to a GitHub repository/,
@@ -79,6 +83,9 @@ test.describe("F-410", () => {
     await importProject(page);
     await expect(accountButton(page)).toHaveCount(0);
     await expect(githubControl(page)).toHaveText("Signed out");
+    // linked: Export .zip is no longer the primary button (ADR 0117 point 13)
+    await expect(exportButton).toHaveClass(/\bbtn-ghost\b/);
+    await expect(githubControl(page)).toHaveClass(/\bbtn-ghost\b/);
     await expect(githubControl(page)).toHaveAccessibleName(
       /^GitHub: o\/n, signed out/,
     );
@@ -99,6 +106,9 @@ test.describe("F-410", () => {
     await pushDialog(page).getByRole("button", { name: "Cancel" }).click();
     await editTwoFiles(page);
     await expect(githubControl(page)).toHaveText("2 changes");
+    // changes to push: the GitHub control is the header's primary button
+    await expect(githubControl(page)).toHaveClass(/\bbtn-primary\b/);
+    await expect(exportButton).toHaveClass(/\bbtn-ghost\b/);
     await expect(githubControl(page)).toHaveAccessibleName(
       "GitHub: o/n, 2 changes. Open Commit and push.",
     );

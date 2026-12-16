@@ -29,6 +29,8 @@ interface AppHeaderProps {
   readonly readOnly?: boolean;
   /** The GitHub account control (F-402, UX-63): after the last divider; not shown when read-only. */
   readonly github?: ReactNode;
+  /** The open project is linked to GitHub: Export .zip steps back to a ghost button and the GitHub control leads (UX-63, ADR 0117 point 13). */
+  readonly linked?: boolean;
 }
 
 function VersionPicker({
@@ -160,6 +162,7 @@ export function AppHeader({
   canExport,
   readOnly = false,
   github,
+  linked = false,
 }: AppHeaderProps): JSX.Element {
   if (readOnly)
     return (
@@ -205,7 +208,7 @@ export function AppHeader({
         </button>
         <button
           type="button"
-          className="btn btn-primary"
+          className={linked ? "btn btn-ghost" : "btn btn-primary"}
           disabled={!canExport}
           onClick={onExport}
         >

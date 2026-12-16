@@ -49,6 +49,16 @@ describe("F-708 header brand and read-only badge", () => {
     expect(badge?.closest("button, a, [tabindex]")).toBeNull();
   });
 
+  it("F-410 UX-63 ADR-0117: for a project linked to GitHub, Export .zip is a ghost button, not the primary", () => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(<AppHeader {...props} linked />);
+    const exportButton = [
+      ...host.querySelectorAll(".header-actions > button"),
+    ].find((b) => b.textContent === "Export .zip");
+    expect(exportButton?.className).toBe("btn btn-ghost");
+    expect(host.querySelector(".btn-primary")).toBeNull();
+  });
+
   it("F-713 step 2 UX-01: ghost, ghost, primary Export .zip with svg; Undo and Redo icon buttons beside the save state; two dividers", () => {
     const history = (
       <div className="history-controls">
