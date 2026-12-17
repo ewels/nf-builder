@@ -10,6 +10,8 @@ import {
   deleteDialog,
   editReadme,
   expectNoProject,
+  openProjectFromSwitcher,
+  openProjectsFlyout,
   readFile,
   readStoredDatabase,
   recordSaveStates,
@@ -156,10 +158,17 @@ test("F-202 UX-01 UX-70: switch between two projects with the keyboard; each kee
   await expect(switcher(page)).toHaveAttribute("aria-expanded", "false");
   await expect(switcher(page)).toBeFocused();
   await page.keyboard.press("Enter");
-  const beta = page.getByRole("button", { name: "Beta" }).last();
+  // New project… has the focus; Open project is next, and ArrowRight opens its fly-out on the open project (ADR 0126)
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  const beta = page
+    .locator(".project-submenu")
+    .getByRole("button", { name: "Beta" });
   await expect(beta).toHaveAttribute("aria-current", "true");
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("button", { name: "Alpha" })).toBeFocused();
+  await expect(
+    page.locator(".project-submenu").getByRole("button", { name: "Alpha" }),
+  ).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(switcher(page)).toHaveText(/Alpha/);
   await expect.poll(() => readFile(page, "README.md")).toBe("alpha edited\n");
@@ -175,28 +184,24 @@ test("F-202 UX-01: Cancel keeps a project; Delete removes it and it stays gone a
   await page.getByRole("button", { name: "Delete project…" }).click();
   const dialog = deleteDialog(page);
   await expect(dialog).toContainText("Delete Doomed?");
-  // the name field has the focus; Delete project stays disabled until the exact name is typed (F-712)
-  await expect(
-    dialog.getByLabel("Type the project name to confirm"),
-  ).toBeFocused();
+  // Cancel has the focus; Delete project is enabled with nothing to type (ADR 0126)
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
   await expect(
     dialog.getByRole("button", { name: "Delete project" }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
   await expect(switcher(page)).toHaveText(/Doomed/);
   await switcher(page).click();
   await page.getByRole("button", { name: "Delete project…" }).click();
-  await confirmDelete(dialog, "Doomed");
+  await confirmDelete(dialog);
   await expect(dialog).toBeHidden();
   await expectNoProject(page);
   await page.reload();
   await reopenAfterReload(page, "Keeper");
   await expect(switcher(page)).toHaveText(/Keeper/);
-  await switcher(page).click();
-  await expect(
-    page.getByRole("button", { name: "Keeper" }).last(),
-  ).toBeVisible();
+  const flyout = await openProjectsFlyout(page);
+  await expect(flyout.getByRole("button", { name: "Keeper" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Doomed" })).toHaveCount(0);
 });
 
@@ -292,11 +297,7 @@ test("F-202 QA-10: focus returns to the switcher after Escape, Cancel, Create an
   await expect(switcher(page)).toBeFocused();
 
   await createProjectInUi(page, "Focus B");
-  await switcher(page).click();
-  await page
-    .getByRole("button", { name: "Focus A", exact: true })
-    .last()
-    .click();
+  await openProjectFromSwitcher(page, "Focus A");
   await expect(switcher(page)).toHaveText(/Focus A/);
   await expect(switcher(page)).toBeFocused();
 });

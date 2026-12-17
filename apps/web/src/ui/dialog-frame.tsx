@@ -51,14 +51,14 @@ const FOCUSABLE =
 
 /** Focuses `[data-autofocus]`, else the first focusable in `.dialog-body`, else the footer's first button, else the body or the dialog itself; never the head's ×. */
 export function focusInitial(dialog: HTMLDialogElement): void {
-  const target =
+  const control =
     dialog.querySelector<HTMLElement>("[data-autofocus]") ??
     dialog.querySelector<HTMLElement>(`.dialog-body :is(${FOCUSABLE})`) ??
-    dialog.querySelector<HTMLElement>(
-      ".dialog-buttons button:not([disabled])",
-    ) ??
-    dialog.querySelector<HTMLElement>(".dialog-body") ??
-    dialog;
-  if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
+    dialog.querySelector<HTMLElement>(".dialog-buttons button:not([disabled])");
+  const target =
+    control ?? dialog.querySelector<HTMLElement>(".dialog-body") ?? dialog;
+  // only a container needs the tabindex; a control keeps its place in the tab order (Cancel in Delete project)
+  if (control === null && !target.hasAttribute("tabindex"))
+    target.tabIndex = -1;
   target.focus();
 }

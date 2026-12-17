@@ -35,18 +35,8 @@ const meta = {
   updatedAt: 1,
   openedAt: 1,
 };
-const type = (value: string) =>
-  act(async () => {
-    const input = host.querySelector('input[type="text"]') as HTMLInputElement;
-    Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      "value",
-    )?.set?.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-
 describe("F-712 delete project", () => {
-  it('F-712 step 6: Delete asks "Delete <name>?", the primary reads Delete project and stays disabled until the exact name is typed', async () => {
+  it('F-712 step 6 UX-01 ADR 0126: Delete asks "Delete <name>?", Delete project is enabled with nothing typed and confirms, and Cancel has the focus', async () => {
     const onConfirm = vi.fn(async () => undefined);
     await act(async () =>
       root.render(
@@ -58,27 +48,14 @@ describe("F-712 delete project", () => {
       ),
     );
     expect(host.querySelector("h2")?.textContent).toBe("Delete rnaseq-lite?");
+    expect(host.querySelector('input[type="text"]')).toBeNull();
     const primary = host.querySelector(".btn-danger") as HTMLButtonElement;
     expect(primary.textContent).toBe("Delete project");
-    expect(primary.disabled).toBe(true);
-    await type("rnaseq-li");
-    expect(primary.disabled).toBe(true);
-    await type("RNASEQ-LITE");
-    expect(primary.disabled).toBe(true);
-    // Enter submits only when the names match
-    const form = host.querySelector("form") as HTMLFormElement;
-    await act(async () => {
-      form.dispatchEvent(
-        new Event("submit", { bubbles: true, cancelable: true }),
-      );
-    });
-    expect(onConfirm).not.toHaveBeenCalled();
-    await type("  rnaseq-lite ");
     expect(primary.disabled).toBe(false);
+    expect(host.querySelector("button[data-autofocus]")?.textContent).toBe(
+      "Cancel",
+    );
     await act(async () => primary.click());
     expect(onConfirm).toHaveBeenCalledTimes(1);
-    expect(host.querySelector("label")?.textContent).toBe(
-      "Type the project name to confirm",
-    );
   });
 });

@@ -70,7 +70,7 @@ describe("F-202 project UI", () => {
     expect(html).toContain("Alpha");
   });
 
-  it("F-202 UX-01: the panel lists projects with the open one current, then New, Rename and Delete; Rename and Delete are disabled with no project", () => {
+  it("F-202 UX-01 ADR 0126: the project list (the open one current) is the Open project fly-out and the read-only panel; New, Open project, Rename and Delete follow in order; Rename and Delete are disabled with no project", () => {
     const a = meta("a", "Alpha");
     const b = meta("b", "Beta");
     const html = switcher({
@@ -79,14 +79,26 @@ describe("F-202 project UI", () => {
       initiallyOpen: true,
     });
     const panel = html.slice(html.indexOf("project-panel"));
-    expect(panel.indexOf("Beta")).toBeLessThan(panel.indexOf("Alpha"));
-    expect(html).toMatch(/aria-current="true"[^>]*>Alpha</);
-    expect(html).not.toMatch(/aria-current="true"[^>]*>Beta</);
-    const order = ["New project…", "Rename project…", "Delete project…"].map(
-      (t) => panel.indexOf(t),
-    );
+    // the names are in the fly-out, which isn't open here; read-only shows them flat
+    expect(panel).not.toContain("Alpha");
+    const flat = switcher({
+      projects: [b, a],
+      current: a,
+      initiallyOpen: true,
+      readOnly: true,
+    });
+    const list = flat.slice(flat.indexOf("project-panel"));
+    expect(list.indexOf("Beta")).toBeLessThan(list.indexOf("Alpha"));
+    expect(flat).toMatch(/aria-current="true"[^>]*>Alpha</);
+    expect(flat).not.toMatch(/aria-current="true"[^>]*>Beta</);
+    const order = [
+      "New project…",
+      "Open project",
+      "Rename project…",
+      "Delete project…",
+    ].map((t) => panel.indexOf(t));
     expect(order).toEqual([...order].sort((x, y) => x - y));
-    expect(order[0]).toBeGreaterThan(panel.indexOf("Alpha"));
+    expect(order[0]).toBeGreaterThan(-1);
     expect(html).not.toMatch(/disabled=""[^>]*>Rename project…/);
     const empty = switcher({ initiallyOpen: true });
     expect(empty).toMatch(/disabled=""[^>]*>Rename project…/);
@@ -113,7 +125,7 @@ describe("F-202 project UI", () => {
     );
     expect(del).toContain("Delete Alpha?");
     expect(del).toContain(
-      "This removes the project and its files from this browser. Export it first if you want to keep a copy.",
+      "This removes the project and its files from this browser. Export it first if you want to keep a copy. This can&#x27;t be undone.",
     );
   });
 

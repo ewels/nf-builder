@@ -507,7 +507,7 @@ test("F-712 step 5 FI-50 FI-54: Add metro map has a description, a Title from th
   );
 });
 
-test("F-712 step 6 UX-01: Delete project keeps the danger button disabled until the exact name is typed, then deletes", async ({
+test("F-712 step 6 UX-01: Delete project is a plain confirmation with the danger button enabled, then deletes", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -517,13 +517,11 @@ test("F-712 step 6 UX-01: Delete project keeps the danger button disabled until 
   const dialog = deleteDialog(page);
   await expect(dialog).toContainText("Delete to-delete?");
   const primary = dialog.getByRole("button", { name: "Delete project" });
-  await expect(primary).toBeDisabled();
-  await dialog.getByLabel("Type the project name to confirm").fill("to-del");
-  await expect(primary).toBeDisabled();
+  await expect(primary).toBeEnabled();
   await expectNoAxeViolations(page, "Delete project", {
     include: "dialog[open]",
   });
-  await confirmDelete(dialog, "to-delete");
+  await confirmDelete(dialog);
   await expect(dialog).toBeHidden();
   await expectNoProject(page);
 });
@@ -586,9 +584,6 @@ test(
       await layoutSettled(page);
       await openFromSwitcher(page, "Delete project…");
       const del = deleteDialog(page);
-      await del
-        .getByLabel("Type the project name to confirm")
-        .fill("rnaseq-li");
       await baseline(page, `dialog-delete-${scheme}.png`, del);
       await page.keyboard.press("Escape");
       await openFromSwitcher(page, "Add docs publishing…");

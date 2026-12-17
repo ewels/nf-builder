@@ -275,6 +275,65 @@ describe("F-319 F-714 welcome screen", () => {
   });
 });
 
+describe("UX-60 ADR 0126 welcome screen delete", () => {
+  const two = [meta("a", "Older", 10), meta("b", "Newer", 20)];
+  const render = (over: Partial<Parameters<typeof WelcomeScreen>[0]> = {}) =>
+    mount(
+      <WelcomeScreen
+        {...none}
+        projects={two}
+        onNew={() => undefined}
+        onOpen={() => undefined}
+        {...over}
+      />,
+    );
+  const bin = (host: HTMLElement, name: string) =>
+    host.querySelector<HTMLButtonElement>(
+      `button[aria-label="Delete ${name}"]`,
+    );
+
+  it("UX-60 ADR 0126: each row has a Delete <name> button just before Open", () => {
+    const host = render({ onDelete: () => undefined });
+    const row = host.querySelector(".welcome-projects li");
+    const labels = [...(row?.querySelectorAll("button") ?? [])].map((b) =>
+      b.getAttribute("aria-label"),
+    );
+    expect(labels).toEqual(["Delete Newer", "Open Newer"]);
+    expect(bin(host, "Older")).not.toBeNull();
+  });
+
+  it("UX-60 ADR 0126: the bin calls onDelete with the project id, which opens the Delete dialog", () => {
+    const onDelete = vi.fn();
+    const host = render({ onDelete });
+    act(() => bin(host, "Older")?.click());
+    expect(onDelete).toHaveBeenCalledWith("a");
+  });
+
+  it("UX-60 UX-04 ADR 0126: no delete button in read-only", () => {
+    const host = render({ readOnly: true, onDelete: () => undefined });
+    expect(bin(host, "Older")).toBeNull();
+    expect(bin(host, "Newer")).toBeNull();
+  });
+
+  it("UX-60 ADR 0126: the bin tooltip shows on hover with no delay", () => {
+    const host = render({ onDelete: () => undefined });
+    const anchor = bin(host, "Older")?.closest(
+      ".tooltip-anchor",
+    ) as HTMLElement;
+    act(() => {
+      anchor.dispatchEvent(
+        new MouseEvent("mouseover", {
+          bubbles: true,
+          relatedTarget: document.body,
+        }),
+      );
+    });
+    expect(host.querySelector('[role="tooltip"]')?.textContent).toBe(
+      "Delete project",
+    );
+  });
+});
+
 describe("F-319 when the welcome screen shows", () => {
   const ready: WorkspaceStatus = { ...INITIAL_STATUS, storage: "ready" };
   const base = {

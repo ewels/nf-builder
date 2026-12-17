@@ -39,11 +39,23 @@ interface ProjectSwitcherProps {
   readonly readOnly?: boolean;
 }
 
-function panelItems(panel: HTMLElement | null): HTMLButtonElement[] {
-  return [
+/** The enabled buttons of the top level of the panel, or of the Open project submenu when `sub` is set. */
+function panelItems(
+  panel: HTMLElement | null,
+  sub: HTMLElement | null,
+  inSub: boolean,
+): HTMLButtonElement[] {
+  const all = [
     ...(panel?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ??
       []),
   ];
+  return all.filter((b) => (sub?.contains(b) ?? false) === inSub);
+}
+
+function Separator(): JSX.Element {
+  // a div: the app shell's own `<hr>` handles are counted by its tests
+  // biome-ignore lint/a11y/useSemanticElements: see above
+  return <div className="project-separator" role="separator" />;
 }
 
 export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
@@ -53,6 +65,11 @@ export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
   const ownButton = useRef<HTMLButtonElement>(null);
   const button = p.buttonRef ?? ownButton;
   const panel = useRef<HTMLDivElement>(null);
+  const openButton = useRef<HTMLButtonElement>(null);
+  const submenu = useRef<HTMLDivElement>(null);
+  // the Open project fly-out (UX-01, ADR 0126): shown on hover, click or ArrowRight; focus moves in when asked by key or click
+  const [sub, setSub] = useState(false);
+  const [focusSub, setFocusSub] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -60,12 +77,26 @@ export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", outside);
-    const list = panelItems(panel.current);
+    panelItems(panel.current, null, false)[0]?.focus();
+    return () => {
+      document.removeEventListener("mousedown", outside);
+      setSub(false);
+      setFocusSub(false);
+    };
+  }, [open]);
+  useEffect(() => {
+    if (!sub || !focusSub) return;
+    const list = panelItems(panel.current, submenu.current, true);
     (
       list.find((b) => b.getAttribute("aria-current") === "true") ?? list[0]
     )?.focus();
-    return () => document.removeEventListener("mousedown", outside);
-  }, [open]);
+  }, [sub, focusSub]);
+
+  const closeSub = (focusButton: boolean) => {
+    setSub(false);
+    setFocusSub(false);
+    if (focusButton) openButton.current?.focus();
+  };
 
   /** Closes the panel with focus back on the button first: a dialog records the focused element to return to. */
   const act = (fn: () => void) => () => {
@@ -74,14 +105,32 @@ export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
     fn();
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Escape" && open) {
+    if (!open) return;
+    const inSub = submenu.current?.contains(event.target as Node) ?? false;
+    if (event.key === "Escape" || (event.key === "ArrowLeft" && inSub)) {
       event.stopPropagation();
-      setOpen(false);
-      button.current?.focus();
+      if (sub && (inSub || event.key === "ArrowLeft")) {
+        closeSub(true);
+        return;
+      }
+      if (event.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
       return;
     }
-    if (!open || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
-    const list = panelItems(panel.current);
+    if (
+      event.key === "ArrowRight" &&
+      event.target === openButton.current &&
+      !openButton.current?.disabled
+    ) {
+      event.preventDefault();
+      setSub(true);
+      setFocusSub(true);
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const list = panelItems(panel.current, submenu.current, inSub);
     if (list.length === 0) return;
     event.preventDefault();
     const at = list.indexOf(document.activeElement as HTMLButtonElement);
@@ -90,6 +139,17 @@ export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
   };
 
   const hasProject = p.current !== null;
+  const projectButtons = p.projects.map((project) => (
+    <button
+      type="button"
+      key={project.id}
+      className="project-item"
+      aria-current={project.id === p.current?.id ? "true" : undefined}
+      onClick={act(() => p.onOpen(project.id))}
+    >
+      {project.name}
+    </button>
+  ));
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: forwards keys from the buttons inside
     <div className="project-switcher" ref={root} onKeyDown={onKeyDown}>
@@ -108,24 +168,13 @@ export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
         <ChevronIcon direction="down" />
       </button>
       <div className="project-panel" id={panelId} ref={panel} hidden={!open}>
-        {p.projects.length > 0 ? (
-          <div className="project-list">
-            {p.projects.map((project) => (
-              <button
-                type="button"
-                key={project.id}
-                className="project-item"
-                aria-current={project.id === p.current?.id ? "true" : undefined}
-                onClick={act(() => p.onOpen(project.id))}
-              >
-                {project.name}
-              </button>
-            ))}
-          </div>
-        ) : p.readOnly ? (
-          <p className="project-empty">No projects in this browser.</p>
-        ) : null}
-        {p.readOnly ? null : (
+        {p.readOnly ? (
+          p.projects.length > 0 ? (
+            <div className="project-list">{projectButtons}</div>
+          ) : (
+            <p className="project-empty">No projects in this browser.</p>
+          )
+        ) : (
           <div className="project-actions">
             <button
               type="button"
@@ -134,6 +183,44 @@ export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
             >
               New project…
             </button>
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: the hover area of the item and its fly-out */}
+            <div
+              className="project-open"
+              onMouseEnter={() => setSub(true)}
+              onMouseLeave={() => {
+                if (submenu.current?.contains(document.activeElement))
+                  openButton.current?.focus();
+                closeSub(false);
+              }}
+            >
+              <button
+                type="button"
+                ref={openButton}
+                className="project-item project-open-button"
+                aria-haspopup="menu"
+                aria-expanded={sub}
+                disabled={p.projects.length === 0}
+                onClick={() => {
+                  setSub(true);
+                  setFocusSub(true);
+                }}
+              >
+                <span>Open project</span>
+                <ChevronIcon direction="right" />
+              </button>
+              {sub ? (
+                // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and a legend to the fly-out
+                <div
+                  className="project-submenu"
+                  role="group"
+                  aria-label="Projects in this browser"
+                  ref={submenu}
+                >
+                  {projectButtons}
+                </div>
+              ) : null}
+            </div>
+            <Separator />
             <button
               type="button"
               className="project-item"
@@ -184,6 +271,7 @@ export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
             >
               Export project…
             </button>
+            <Separator />
             <button
               type="button"
               className="project-item"

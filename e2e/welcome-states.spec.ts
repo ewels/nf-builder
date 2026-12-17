@@ -16,8 +16,11 @@ import { mockGithub, reportRepo } from "./github-mock.ts";
 import { paletteItem } from "./palette-add.ts";
 import {
   appStarted,
+  confirmDelete,
   createProjectInUi,
+  deleteDialog,
   expectNoProject,
+  openProjectFromSwitcher,
   readFile,
   reopenAfterReload,
   saveState,
@@ -256,11 +259,7 @@ test("F-714 UX-60 IO-01 ADR-0112: a reload shows the welcome with nothing open, 
   await createProjectInUi(page, "Newer");
   await canvasReady(page);
   // open the older one: it is now the most recently opened, and it gets an edit
-  await switcher(page).click();
-  await page
-    .locator(".project-panel")
-    .getByRole("button", { name: "Older" })
-    .click();
+  await openProjectFromSwitcher(page, "Older");
   await expect(switcher(page)).toHaveText(/Older/);
   await canvasReady(page);
   await page.evaluate(async () => {
@@ -289,6 +288,42 @@ test("F-714 UX-60 IO-01 ADR-0112: a reload shows the welcome with nothing open, 
     .click();
   await expect(switcher(page)).toHaveText(/Older/);
   await expect.poll(() => readFile(page, "README.md")).toBe("kept\n");
+});
+
+test("F-714 UX-60 ADR 0126: the welcome card's bin shows its tooltip at once, Cancel in the Delete dialog keeps the project and Delete project removes the row", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await page.goto("./");
+  await createProjectInUi(page, "Keep me");
+  await canvasReady(page);
+  await createProjectInUi(page, "Bin me");
+  await canvasReady(page);
+  await switcher(page).click();
+  await page
+    .locator(".project-panel")
+    .getByRole("button", { name: "Close project" })
+    .click();
+  const welcome = page.locator("main.welcome");
+  await expect(welcome).toBeVisible();
+  const rows = welcome.locator(".welcome-projects li");
+  await expect(rows).toHaveCount(2);
+  const bin = welcome.getByRole("button", { name: "Delete Bin me" });
+  await bin.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Delete project", {
+    timeout: 300,
+  });
+  await bin.click();
+  const dialog = deleteDialog(page);
+  await expect(dialog).toContainText("Delete Bin me?");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(rows).toHaveCount(2);
+  await bin.click();
+  await confirmDelete(dialog);
+  await expect(dialog).toBeHidden();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.locator(".welcome-project-name")).toHaveText(["Keep me"]);
 });
 
 test("F-714 step 2 UX-60 IO-01 IO-04 UX-20: Close project and closing the only tab show the welcome with the project list, Back up all projects and Restore backup", async ({

@@ -69,6 +69,25 @@ export async function clickNewProject(
     .click();
 }
 
+/** Opens the switcher panel's Open project fly-out (UX-01, ADR 0126); the panel is open already or opened here. */
+export async function openProjectsFlyout(
+  root: Page | FrameLocator,
+): Promise<Locator> {
+  const panel = root.locator(".project-panel");
+  if (!(await panel.isVisible())) await switcher(root).click();
+  await panel.getByRole("button", { name: "Open project" }).click();
+  return panel.locator(".project-submenu");
+}
+
+/** Switches to a stored project through the switcher panel's Open project fly-out. */
+export async function openProjectFromSwitcher(
+  root: Page | FrameLocator,
+  name: string,
+): Promise<void> {
+  const flyout = await openProjectsFlyout(root);
+  await flyout.getByRole("button", { name, exact: true }).click();
+}
+
 /** No project is open: the slim header says so and has no project switcher (F-714). */
 export async function expectNoProject(
   root: Page | FrameLocator,
@@ -225,12 +244,8 @@ export function readStoredDatabase(page: Page): Promise<StoredDatabase> {
 export const deleteDialog = (root: Page | FrameLocator): Locator =>
   root.getByRole("dialog", { name: /^Delete .+\?$/ });
 
-/** Types the project's name into the Delete dialog and presses Delete project (F-712, UX-01). */
-export async function confirmDelete(
-  dialog: Locator,
-  name: string,
-): Promise<void> {
-  await dialog.getByLabel("Type the project name to confirm").fill(name);
+/** Presses Delete project in the Delete dialog (F-712, UX-01, ADR 0126: no name to type). */
+export async function confirmDelete(dialog: Locator): Promise<void> {
   await dialog.getByRole("button", { name: "Delete project" }).click();
 }
 

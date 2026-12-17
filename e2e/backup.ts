@@ -9,6 +9,7 @@ import type { ExportedZip } from "./export.ts";
 import {
   appStarted,
   expectNoProject,
+  openProjectFromSwitcher,
   readStoredDatabase,
   switcher,
 } from "./projects.ts";
@@ -84,11 +85,7 @@ export async function restoreBackup(
 
 /** Opens a stored project from the switcher panel and waits for its canvas. */
 export async function openFromPanel(page: Page, name: string): Promise<void> {
-  await switcher(page).click();
-  await page
-    .locator(".project-panel")
-    .getByRole("button", { name, exact: true })
-    .click();
+  await openProjectFromSwitcher(page, name);
   await expect(switcher(page)).toHaveText(name);
   await canvasReady(page);
 }

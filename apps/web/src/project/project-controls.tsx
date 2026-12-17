@@ -108,11 +108,21 @@ export function ProjectDialogs(): JSX.Element {
   const shown = useRef(false);
   useEffect(() => {
     if (dialog === null && shown.current) {
-      focusTarget(opener, switcherButton.current)?.focus();
+      // on the welcome page there is no switcher: a deleted row's bin is gone, so the heading takes the focus
+      focusTarget(
+        opener,
+        switcherButton.current ?? document.getElementById("welcome-title"),
+      )?.focus();
     }
     shown.current = dialog !== null;
   }, [dialog, opener]);
   const { current } = status;
+  // Delete names the open project, or a stored one when the welcome page's bin asked (ADR 0126)
+  const deleting =
+    dialog?.kind === "delete"
+      ? (status.projects.find((p) => p.id === (dialog.id ?? current?.id)) ??
+        null)
+      : null;
   return (
     <>
       {!readOnly && dialog?.kind === "new" ? (
@@ -206,10 +216,10 @@ export function ProjectDialogs(): JSX.Element {
           onClose={closeDialog}
         />
       ) : null}
-      {!readOnly && dialog?.kind === "delete" && current ? (
+      {!readOnly && dialog?.kind === "delete" && deleting ? (
         <DeleteProjectDialog
-          project={current}
-          onConfirm={() => remove(current.id)}
+          project={deleting}
+          onConfirm={() => remove(deleting.id)}
           onClose={closeDialog}
         />
       ) : null}

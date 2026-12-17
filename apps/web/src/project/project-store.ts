@@ -35,7 +35,8 @@ import { requestTemplates } from "./templates";
 export type ProjectDialog =
   | { readonly kind: "new"; readonly route: NewProjectRoute }
   | { readonly kind: "rename" }
-  | { readonly kind: "delete" }
+  /** `id` names a stored project (the welcome page's bin); without it, the open project. */
+  | { readonly kind: "delete"; readonly id?: string }
   | { readonly kind: "export" }
   | { readonly kind: "export-all" }
   | { readonly kind: "add-docs" }
