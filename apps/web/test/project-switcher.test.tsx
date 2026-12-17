@@ -188,9 +188,10 @@ describe("UX-01 ADR 0126 project switcher regrouping and Open project fly-out", 
     );
     // no project names at the top level until the fly-out opens
     expect(panel.slice(panel.indexOf("project-panel"))).not.toContain("Alpha");
-    expect(panel).toContain('aria-haspopup="menu"');
+    expect(panel).not.toContain("aria-haspopup");
+    expect(panel).toMatch(/aria-controls="[^"]+" aria-expanded="false"/);
     expect(html({ projects: [] })).toMatch(
-      /aria-haspopup="menu"[^>]*disabled=""/,
+      /aria-controls="[^"]+" aria-expanded="false" disabled=""/,
     );
   });
 
@@ -274,6 +275,25 @@ describe("UX-01 ADR 0126 project switcher regrouping and Open project fly-out", 
     expect(document.activeElement).toBe(find("Close project"));
     await key(find("Close project"), "ArrowUp");
     expect(document.activeElement).toBe(open);
+    await cleanup();
+  });
+
+  it("UX-01 ADR 0126: aria-controls points at the fly-out, and Tab out of it closes it", async () => {
+    const { host, find, act, cleanup } = await mountSwitcher();
+    const open = find("Open project");
+    await act(async () => open.click());
+    const sub = host.querySelector(".project-submenu") as HTMLElement;
+    expect(open.getAttribute("aria-controls")).toBe(sub.id);
+    // focus moves inside: still open
+    const first = sub.querySelector("button") as HTMLElement;
+    await act(async () => open.focus());
+    expect(host.querySelector(".project-submenu")).not.toBeNull();
+    await act(async () => first.focus());
+    expect(host.querySelector(".project-submenu")).not.toBeNull();
+    // focus leaves to another item of the panel
+    await act(async () => find("Close project").focus());
+    expect(host.querySelector(".project-submenu")).toBeNull();
+    expect(open.getAttribute("aria-expanded")).toBe("false");
     await cleanup();
   });
 

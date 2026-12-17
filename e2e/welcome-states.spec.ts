@@ -319,9 +319,11 @@ test("F-714 UX-60 ADR 0126: the welcome card's bin shows its tooltip at once, Ca
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
   await expect(rows).toHaveCount(2);
+  await expect(bin).toBeFocused();
   await bin.click();
   await confirmDelete(dialog);
   await expect(dialog).toBeHidden();
+  await expect(page.locator("#welcome-title")).toBeFocused();
   await expect(rows).toHaveCount(1);
   await expect(rows.locator(".welcome-project-name")).toHaveText(["Keep me"]);
 });

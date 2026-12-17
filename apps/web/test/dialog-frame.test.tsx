@@ -129,4 +129,33 @@ describe("F-712 dialog frame", () => {
     focusInitial(dialog);
     expect(document.activeElement).toBe(dialog);
   });
+
+  it("ADR 0126 WCAG-2.4.3: a control focused initially keeps no tabindex, so it stays in the tab order; a container target gets tabindex -1", () => {
+    const host = mount(
+      <dialog open className="dialog">
+        <DialogHead titleId="t" title="T" onClose={() => {}} />
+        <div className="dialog-body">
+          <p>Sure?</p>
+        </div>
+        <DialogFooter>
+          <button type="button" data-id="cancel">
+            Cancel
+          </button>
+        </DialogFooter>
+      </dialog>,
+    );
+    focusInitial(host.querySelector("dialog") as HTMLDialogElement);
+    const cancel = document.activeElement as HTMLElement;
+    expect(cancel.dataset.id).toBe("cancel");
+    expect(cancel.hasAttribute("tabindex")).toBe(false);
+    const bare = mount(
+      <dialog open className="dialog">
+        <div className="dialog-body">
+          <p>Nothing</p>
+        </div>
+      </dialog>,
+    );
+    focusInitial(bare.querySelector("dialog") as HTMLDialogElement);
+    expect(document.activeElement?.getAttribute("tabindex")).toBe("-1");
+  });
 });

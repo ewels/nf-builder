@@ -33,6 +33,7 @@ import { dragNode, waitSaved } from "./layout.ts";
 import {
   appStarted,
   createProjectInUi,
+  openProjectFromSwitcher,
   readFile,
   reopenAfterReload,
   switcher,
@@ -294,8 +295,7 @@ test("F-310 ADR-0044 UX-26: copy and paste work in a cross-origin iframe without
   await expect(frame.locator("[data-toast] .toast-text").last()).toHaveText(
     "Copied 2 nodes.",
   );
-  await switcher(frame).click();
-  await frame.getByRole("button", { name: "Framed target" }).last().click();
+  await openProjectFromSwitcher(frame, "Framed target");
   await expect(switcher(frame)).toHaveText(/Framed target/);
   await clickPaneCorner(frame.locator(".react-flow__pane"));
   await pressPaste(page);

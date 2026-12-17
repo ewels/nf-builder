@@ -61,6 +61,7 @@ function Separator(): JSX.Element {
 export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
   const [open, setOpen] = useState(p.initiallyOpen ?? false);
   const panelId = useId();
+  const submenuId = useId();
   const root = useRef<HTMLDivElement>(null);
   const ownButton = useRef<HTMLButtonElement>(null);
   const button = p.buttonRef ?? ownButton;
@@ -187,6 +188,12 @@ export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
             <div
               className="project-open"
               onMouseEnter={() => setSub(true)}
+              onBlur={(event) => {
+                // Tab (or a click) to an element outside the item and its fly-out closes the fly-out
+                const to = event.relatedTarget as Node | null;
+                if (to !== null && !event.currentTarget.contains(to))
+                  closeSub(false);
+              }}
               onMouseLeave={() => {
                 if (submenu.current?.contains(document.activeElement))
                   openButton.current?.focus();
@@ -197,7 +204,7 @@ export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
                 type="button"
                 ref={openButton}
                 className="project-item project-open-button"
-                aria-haspopup="menu"
+                aria-controls={submenuId}
                 aria-expanded={sub}
                 disabled={p.projects.length === 0}
                 onClick={() => {
@@ -212,6 +219,7 @@ export function ProjectSwitcher(p: ProjectSwitcherProps): JSX.Element {
                 // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and a legend to the fly-out
                 <div
                   className="project-submenu"
+                  id={submenuId}
                   role="group"
                   aria-label="Projects in this browser"
                   ref={submenu}
