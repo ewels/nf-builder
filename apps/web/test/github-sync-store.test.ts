@@ -182,4 +182,14 @@ describe("F-410 step 1 UX-63: the sync store", () => {
     });
     t.stop();
   });
+
+  it("F-413 UX-63: markCreated keeps the project id in a memory-only set, once", () => {
+    const t = setup();
+    expect(t.sync.getState().createdWithRepo.size).toBe(0);
+    t.sync.getState().markCreated("p");
+    t.sync.getState().markCreated("p");
+    t.sync.getState().markCreated("q");
+    expect([...t.sync.getState().createdWithRepo]).toEqual(["p", "q"]);
+    t.stop();
+  });
 });

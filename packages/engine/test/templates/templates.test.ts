@@ -195,6 +195,16 @@ describe("F-203 engine templates", () => {
     );
   });
 
+  it("F-413 step 2 ADR-0125: every project template ships README.md, so a new repository's starting README is always in the baseline", async () => {
+    for (const t of await everyTemplate()) {
+      const files = await templateFiles(version, t.id);
+      expect(
+        files.map((f) => f.path),
+        t.id,
+      ).toContain("README.md");
+    }
+  });
+
   it("F-203: templateFiles returns the files sorted by path; an unknown id rejects naming the id and version", async () => {
     for (const t of await everyTemplate()) {
       const files = await templateFiles(version, t.id);

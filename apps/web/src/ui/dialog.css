@@ -435,6 +435,47 @@
   font-size: var(--text-sm);
 }
 
+.dialog-option > [role="status"] {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* the signed-out hint, and the refused-token alert, with Sign in to GitHub… in one row (F-413, UX-60) */
+.create-repo-signin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.dialog-option > .create-repo-signin {
+  margin-left: 24px;
+}
+
+.create-repo-signin p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.create-repo-signin .muted {
+  font-size: var(--text-sm);
+}
+
+/* the fields under "Create a GitHub repository" (F-413, UX-60) */
+.create-repo-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-left: 24px;
+}
+
+.create-repo-private {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 /* the Review step's summary (F-712, UX-61) */
 .import-badges {
   display: flex;

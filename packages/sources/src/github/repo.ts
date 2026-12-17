@@ -13,6 +13,13 @@ export type RepoInputError = "empty" | "not-github" | "invalid";
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const NAME = /^[A-Za-z0-9._-]{1,100}$/;
 
+/** Whether `owner` can be an account or organisation login. */
+export const isOwner = (owner: string): boolean => OWNER.test(owner);
+
+/** Whether `name` can be a repository name (not "." or ".."). */
+export const isRepoName = (name: string): boolean =>
+  NAME.test(name) && name !== "." && name !== "..";
+
 export const repoSlug = (r: RepoRef): string => `${r.owner}/${r.name}`;
 
 /**
@@ -38,8 +45,7 @@ export function parseRepoInput(
   const owner = segments[0] ?? "";
   let name = segments[1] ?? "";
   if (name.endsWith(".git")) name = name.slice(0, -4);
-  if (!OWNER.test(owner) || !NAME.test(name) || name === "." || name === "..")
-    return { error: "invalid" };
+  if (!isOwner(owner) || !isRepoName(name)) return { error: "invalid" };
   let urlRef: string | null = null;
   if (segments.length > 2) {
     if (segments[2] !== "tree" || segments.length < 4)

@@ -6,6 +6,12 @@ import { createRef, type JSX, useEffect, useRef } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
 import { githubAccount, useGithubAccount } from "../github/account-store";
+import {
+  type CreateRepoDeps,
+  createRemoteRepository,
+  resolveOwner,
+} from "../github/create-repo-flow";
+import { githubSync } from "../github/sync-store";
 import { BackupReportDialog } from "../import/backup-summary";
 import { ImportReportDialog } from "../import/import-report-dialog";
 import { useGithubImport } from "../import/use-github-import";
@@ -24,6 +30,11 @@ import { useTemplates } from "./templates";
 import { useZipImport } from "./zip-import";
 
 const languageVersions = installedPackVersions();
+
+const repoDeps: CreateRepoDeps = {
+  client: () => githubAccount().getState().client(),
+  login: () => githubAccount().getState().login,
+};
 
 async function previewMetro() {
   const result = await getEngine().metroPreview();
@@ -115,7 +126,22 @@ export function ProjectDialogs(): JSX.Element {
           onSignIn={(opener) => githubAccount().getState().openDialog(opener)}
           initialRoute={dialog.route}
           onRouteChange={setNewRoute}
-          onCreate={create}
+          onCreateRepository={(choice, signal) =>
+            createRemoteRepository(repoDeps, choice, signal)
+          }
+          onResolveOwner={(signal) => resolveOwner(repoDeps, signal)}
+          onCreate={async (request, signal) => {
+            const id = await create(request, signal);
+            // null: the dialog closed during the read and nothing was stored (F-413). The signal can't tell, because modal.run
+            // calls onClose once this resolves, and closing the dialog aborts it too. Throwing an AbortError keeps that stale run
+            // from closing a dialog the user opened later.
+            if (id === null)
+              throw new DOMException("The dialog was closed.", "AbortError");
+            if (request.github === undefined) return;
+            // Commit and push starts on the direct option for the new project (ADR 0125)
+            githubSync().getState().markCreated(id);
+            githubSync().getState().openPush(null);
+          }}
           onRestore={restoreBackup}
           onClose={closeDialog}
         />

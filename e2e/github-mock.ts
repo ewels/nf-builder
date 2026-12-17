@@ -4,7 +4,10 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page, Route } from "@playwright/test";
-import type { FakeRemote } from "../packages/sources/test/fixtures/github/fake-remote.ts";
+import {
+  createFakeRemote,
+  type FakeRemote,
+} from "../packages/sources/test/fixtures/github/fake-remote.ts";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { corpusDir, pinnedSha } from "./zips.ts";
 
@@ -47,6 +50,8 @@ export interface GithubLog {
   rawWithAuthorization: number;
   /** Requests that change something (every method but GET), as method, path and parsed body (F-409). */
   readonly writes: { method: string; path: string; body: unknown }[];
+  /** Repositories created through `POST /user/repos` or `POST /orgs/{org}/repos`, with the fake remote behind each (F-413). */
+  readonly created: { repo: string; remote: FakeRemote; private: boolean }[];
 }
 
 export interface Reply {
@@ -67,6 +72,8 @@ export interface Overrides {
 export interface MockOptions {
   /** Token to login: the tokens `/user` and private repositories accept. Read on every request, so a test can revoke one. */
   readonly tokens?: Record<string, string>;
+  /** Organisation to the logins allowed to create repositories in it; any other organisation answers 404 (F-413). */
+  readonly orgs?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** The git blob SHA-1 of some bytes. */
@@ -229,7 +236,10 @@ export async function mockGithub(
     authorized: [],
     rawWithAuthorization: 0,
     writes: [],
+    created: [],
   };
+  // the given repositories, then the ones created during the test: all answer branches, trees, blobs and writes alike (F-413)
+  const known: MockRepo[] = [...repos];
   await page.route("https://api.github.com/**", async (route) => {
     const url = new URL(route.request().url());
     const key = `${url.pathname}${url.search}`;
@@ -259,9 +269,83 @@ export async function mockGithub(
       return login === undefined
         ? fulfil(route, json(401, { message: "Bad credentials" }), API_HEADERS)
         : fulfil(route, json(200, { login }), API_HEADERS);
+    // creating a repository (F-413): GitHub's starting commit holds a README.md, as `auto_init: true` makes
+    const creating =
+      method === "POST"
+        ? /^\/(?:user|orgs\/([^/]+))\/repos$/.exec(url.pathname)
+        : null;
+    if (creating) {
+      if (login === undefined)
+        return fulfil(
+          route,
+          json(401, { message: "Requires authentication" }),
+          API_HEADERS,
+        );
+      const org = creating[1];
+      if (org !== undefined && options.orgs?.[org]?.includes(login) !== true)
+        return fulfil(route, json(404, { message: "Not Found" }), API_HEADERS);
+      const body = (route.request().postDataJSON() ?? {}) as {
+        name?: string;
+        private?: boolean;
+        auto_init?: boolean;
+      };
+      if (body.auto_init !== true) log.unexpected.push(`${method} ${key}`);
+      const name = body.name ?? "";
+      const holder = org ?? login;
+      const slug = `${holder}/${name}`;
+      const isPrivate = body.private === true;
+      if (known.some((r) => r.repo.toLowerCase() === slug.toLowerCase()))
+        return fulfil(
+          route,
+          json(422, {
+            message: "Repository creation failed.",
+            errors: [
+              {
+                resource: "Repository",
+                code: "custom",
+                field: "name",
+                message: "name already exists on this account",
+              },
+            ],
+          }),
+          API_HEADERS,
+        );
+      const files = { "README.md": { text: `# ${name}\n` } };
+      const remote = createFakeRemote({ repo: slug, files });
+      const made = repoFromFiles(slug, remote.initialCommit, [
+        { path: "README.md", bytes: Buffer.from(files["README.md"].text) },
+      ]);
+      known.push({
+        ...made,
+        refs: { ...made.refs, main: made.sha },
+        blob: (sha) => {
+          const bytes = remote.blobBytes(sha);
+          return bytes === null ? null : Buffer.from(bytes);
+        },
+        private: isPrivate,
+        remote,
+      });
+      log.created.push({
+        repo: slug,
+        remote,
+        private: isPrivate,
+      });
+      return fulfil(
+        route,
+        json(201, {
+          name,
+          full_name: slug,
+          private: isPrivate,
+          default_branch: "main",
+          owner: { login: holder },
+          html_url: `https://github.com/${slug}`,
+        }),
+        API_HEADERS,
+      );
+    }
     // a repository with a fake remote answers branches, commits and every write itself (F-408, F-409)
     const target = /^\/repos\/([^/]+\/[^/]+)(\/.*)?$/.exec(url.pathname);
-    const owner = repos.find((r) => r.repo === target?.[1]);
+    const owner = known.find((r) => r.repo === target?.[1]);
     const rest = target?.[2] ?? "";
     if (
       owner?.remote !== undefined &&
@@ -306,7 +390,7 @@ export async function mockGithub(
       /^\/repos\/([^/]+\/[^/]+)\/(commits|git\/trees|git\/blobs)\/(.+)$/.exec(
         url.pathname,
       );
-    const repo = repos.find((r) => r.repo === m?.[1]);
+    const repo = known.find((r) => r.repo === m?.[1]);
     if (!m || !repo) {
       log.unexpected.push(key);
       return fulfil(route, json(404, { message: "Not Found" }), API_HEADERS);
@@ -338,7 +422,17 @@ export async function mockGithub(
         ? fulfil(route, { status: 200, body: sha }, API_HEADERS)
         : fulfil(route, json(422, { message: "No commit found" }), API_HEADERS);
     }
-    if (id !== repo.sha || url.search !== "?recursive=1") {
+    // the git data client asks for a commit's tree by the tree's own SHA, which the fake remote knows (F-413)
+    const ownTree =
+      repo.remote === undefined
+        ? undefined
+        : (
+            repo.remote.handle({
+              method: "GET",
+              path: `/repos/${repo.repo}/git/commits/${repo.sha}`,
+            }).body as { tree?: { sha?: string } }
+          ).tree?.sha;
+    if ((id !== repo.sha && id !== ownTree) || url.search !== "?recursive=1") {
       log.unexpected.push(key);
       return fulfil(route, json(404, { message: "Not Found" }), API_HEADERS);
     }
@@ -353,7 +447,7 @@ export async function mockGithub(
       log.rawWithAuthorization += 1;
     const over = await overrides.raw?.(path);
     if (over) return fulfil(route, over, RAW_HEADERS);
-    const repo = repos.find((r) => r.repo === `${owner}/${name}`);
+    const repo = known.find((r) => r.repo === `${owner}/${name}`);
     const bytes =
       repo && repo.private !== true && sha === repo.sha ? repo.raw(path) : null;
     if (bytes === null || bytes === undefined) {

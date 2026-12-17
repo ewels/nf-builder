@@ -61,3 +61,7 @@ export function joinCommitMessage(
   const body = description.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
   return body === "" ? subject.trim() : `${subject.trim()}\n\n${body}`;
 }
+
+/** The subject a project created with a new repository starts its first commit with (F-413). */
+export const createdCommitSubject = (projectName: string): string =>
+  `Create ${projectName} with nf-builder`;

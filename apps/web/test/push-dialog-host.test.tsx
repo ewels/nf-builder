@@ -60,6 +60,7 @@ afterEach(() => {
     remote: null,
     push: { open: false, opener: null, returnFocus: true, handOff: false },
     changes: { path: null, focusPending: false },
+    createdWithRepo: new Set<string>(),
   });
   canvasStore.setState({ summary: null, tabs: [], activeTab: null });
 });
@@ -121,6 +122,34 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     );
     const control = host.querySelector(".github-control") as HTMLElement;
     expect(control.textContent).toBe("Sync · 2 changes");
+  });
+
+  it("F-413 UX-63: a push dialog opened with no opener (right after creating a repository) returns focus to the header Sync button when it closes (WCAG 2.4.3)", async () => {
+    engine.current = {
+      changes: async () => ({
+        kind: "ok",
+        source,
+        changes: { ...noChanges, modified: ["main.nf"] },
+        baselineShas: { "main.nf": "b1" },
+        count: 1,
+      }),
+    };
+    await openDialog(
+      <>
+        <GithubControlHost />
+        <PushDialogHost />
+      </>,
+    );
+    expect(githubSync().getState().push.opener).toBeNull();
+    await vi.waitFor(() =>
+      expect(document.querySelector("dialog")).not.toBeNull(),
+    );
+    act(() => githubSync().getState().closePush());
+    await flush();
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(document.activeElement).toBe(
+      document.querySelector(".github-control"),
+    );
   });
 
   it("F-411 UX-63: after a failed push a changed path still closes the dialog and opens the Changes tab on that file, without returning focus to the header control", async () => {
@@ -467,5 +496,71 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     ]);
     type(subject(), "   ");
     expect(named("Commit and push").disabled).toBe(true);
+  });
+
+  const subjectField = () =>
+    document.querySelector("input[required]") as HTMLInputElement;
+
+  it('F-413 step 1 UX-63 IO-17: opened for a project created with a repository, never pushed and able to fast-forward, the dialog selects Commit directly to the default branch and the commit message is "Create <project> with nf-builder", on every opening until the first push; without it the default is still a new branch (ADR 0118 point 12)', async () => {
+    const github = pushable(() => SHA, [], false, false);
+    act(() => githubSync().getState().markCreated("p"));
+    await openDialog(<PushDialogHost />, github);
+    expect(radios().map((r) => r.checked)).toEqual([true, false]);
+    expect(subjectField().value).toBe("Create P with nf-builder");
+    expect(document.querySelector("textarea")?.value).toBe("");
+    // closing without pushing keeps it for the next opening
+    act(() => named("Cancel").click());
+    await flush();
+    act(() => githubSync().getState().openPush());
+    await flush();
+    await flush();
+    expect(radios().map((r) => r.checked)).toEqual([true, false]);
+    expect(subjectField().value).toBe("Create P with nf-builder");
+  });
+
+  it("F-413 UX-63: a project that was not created with a repository still defaults to a new branch and the changes' message", async () => {
+    const github = pushable(() => SHA, [], false, false);
+    await openDialog(<PushDialogHost />, github);
+    expect(radios().map((r) => r.checked)).toEqual([false, true]);
+    expect(subjectField().value).not.toBe("Create P with nf-builder");
+  });
+
+  it("F-413 UX-63: once the project has been pushed, the created-here default no longer applies", async () => {
+    const github = pushable(() => SHA, [], false, true);
+    act(() => githubSync().getState().markCreated("p"));
+    const writable = meta as { source: unknown };
+    writable.source = { ...source, pushed: true };
+    try {
+      await openDialog(<PushDialogHost />, github);
+    } finally {
+      writable.source = source;
+    }
+    expect(subjectField().value).not.toBe("Create P with nf-builder");
+  });
+
+  it("F-413 UX-63: the direct option is never preselected when the branch can't be fast-forwarded", async () => {
+    const github = pushable(() => "b".repeat(40), [], false, false);
+    act(() => githubSync().getState().markCreated("p"));
+    await openDialog(<PushDialogHost />, github);
+    expect(radios().map((r) => r.checked)).toEqual([false, true]);
+    expect(radios()[0]?.disabled).toBe(true);
+  });
+
+  it("F-413 UX-63: showing a change and coming back keeps the created-here subject", async () => {
+    const github = pushable(() => SHA, [], false, false);
+    canvasStore.setState({
+      summary: { revision: 1, workflows: [], files: [] } as never,
+      tabs: [],
+      activeTab: null,
+    });
+    act(() => githubSync().getState().markCreated("p"));
+    await openDialog(<PushDialogHost />, github);
+    act(() => named("main.nf").click());
+    await flush();
+    expect(document.querySelector("dialog")).toBeNull();
+    act(() => githubSync().getState().openPush());
+    await flush();
+    await flush();
+    expect(subjectField().value).toBe("Create P with nf-builder");
   });
 });

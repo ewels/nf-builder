@@ -264,3 +264,176 @@ describe("GitHub client writes", () => {
     });
   });
 });
+
+describe("GitHub client create repository", () => {
+  const created = {
+    name: "p",
+    full_name: "Octo/p",
+    private: true,
+    default_branch: "main",
+    owner: { login: "Octo" },
+  };
+  const request = { owner: "Octo", org: false, name: "p", private: true };
+
+  it("F-413 IO-22: createRepository posts {name, private, auto_init: true} to /user/repos, or to /orgs/{owner}/repos when org, with the token header and no hash_algorithm, and returns owner, name, full name and default branch", async () => {
+    const f = fake(() => json(created, 201));
+    const c = createGithubClient({ fetch: f.fetch, token: TOKEN });
+    const made = await c.createRepository(request);
+    expect(made).toEqual({
+      owner: "Octo",
+      name: "p",
+      fullName: "Octo/p",
+      defaultBranch: "main",
+      private: true,
+    });
+    await c.createRepository({ ...request, owner: "my-org", org: true });
+    expect(f.calls.map((x) => [x.init.method, x.url])).toEqual([
+      ["POST", "https://api.github.com/user/repos"],
+      ["POST", "https://api.github.com/orgs/my-org/repos"],
+    ]);
+    const first = f.calls[0]?.init;
+    expect(JSON.parse(String(first?.body))).toEqual({
+      name: "p",
+      private: true,
+      auto_init: true,
+    });
+    expect(String(first?.body)).not.toContain("hash_algorithm");
+    expect(
+      (first?.headers as Record<string, string> | undefined)?.Authorization,
+    ).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it("F-413 step 3 IO-22: a 422 whose errors[].message says the name already exists is repo-exists; 403 and 404 are repo-create-refused; another 422 is rejected with GitHub's errors[].message; 401 is unauthorized; x-ratelimit-remaining 0 is rate-limited", async () => {
+    const kind = async (res: Response) => {
+      const f = fake(() => res);
+      const c = createGithubClient({ fetch: f.fetch, token: TOKEN });
+      return rejection(c.createRepository(request));
+    };
+    const exists = await kind(
+      json(
+        {
+          message: "Repository creation failed.",
+          errors: [
+            { field: "name", message: "name already exists on this account" },
+          ],
+        },
+        422,
+      ),
+    );
+    expect(exists.kind).toBe("repo-exists");
+    expect(
+      (await kind(json({ message: "Resource not accessible" }, 403))).kind,
+    ).toBe("repo-create-refused");
+    expect((await kind(json({ message: "Not Found" }, 404))).kind).toBe(
+      "repo-create-refused",
+    );
+    const other = await kind(
+      json(
+        {
+          message: "Repository creation failed.",
+          errors: [{ message: "name is too long" }],
+        },
+        422,
+      ),
+    );
+    expect(other.kind).toBe("rejected");
+    expect(other.remoteMessage).toBe("name is too long");
+    expect(other.remoteField).toBeNull();
+    const named = await kind(
+      json(
+        {
+          message: "Repository creation failed.",
+          errors: [{ field: "name", message: "name is too long" }],
+        },
+        422,
+      ),
+    );
+    expect(named.remoteField).toBe("name");
+    expect((await kind(json({ message: "Bad" }, 401))).kind).toBe(
+      "unauthorized",
+    );
+    expect(
+      (
+        await kind(
+          json({ message: "x" }, 403, { "x-ratelimit-remaining": "0" }),
+        )
+      ).kind,
+    ).toBe("rate-limited");
+  });
+
+  it("F-413 QA-33: a token echoed in a create-repo 422 message or errors[].message is replaced by [token] in remoteMessage, and no error message holds it", async () => {
+    const f = fake(() =>
+      json(
+        {
+          message: `bad ${TOKEN}`,
+          errors: [{ field: "name", message: `nope ${TOKEN} nope` }],
+        },
+        422,
+      ),
+    );
+    const c = createGithubClient({ fetch: f.fetch, token: TOKEN });
+    const error = await rejection(c.createRepository(request));
+    expect(error.kind).toBe("rejected");
+    expect(error.remoteMessage).toBe("nope [token] nope");
+    expect(error.message).not.toContain(TOKEN);
+    expect(error.remoteMessage).not.toContain(TOKEN);
+    const g = fake(() => json({ message: `bad ${TOKEN}` }, 422));
+    const only = await rejection(
+      createGithubClient({ fetch: g.fetch, token: TOKEN }).createRepository(
+        request,
+      ),
+    );
+    expect(only.remoteMessage).toBe("bad [token]");
+  });
+
+  it("F-413 QA-33: a token straddling character 300 of errors[].message, and a non-string message beside errors[], leave no token fragment in remoteMessage", async () => {
+    const fragment = TOKEN.slice(0, 8);
+    const straddling = `${"x".repeat(290)}${TOKEN}`;
+    for (const body of [
+      { message: "Validation Failed", errors: [{ message: straddling }] },
+      { message: 42, errors: [{ message: straddling }] },
+    ]) {
+      const f = fake(() => json(body, 422));
+      const error = await rejection(
+        createGithubClient({ fetch: f.fetch, token: TOKEN }).createRepository(
+          request,
+        ),
+      );
+      expect(error.kind).toBe("rejected");
+      expect(error.remoteMessage).toContain("[token]");
+      expect(error.remoteMessage).not.toContain(fragment);
+    }
+  });
+
+  it("F-413 IO-22: a 201 without full_name or default_branch is unexpected", async () => {
+    for (const body of [
+      { ...created, full_name: "nope" },
+      { ...created, default_branch: "" },
+      { ...created, owner: {} },
+    ]) {
+      const f = fake(() => json(body, 201));
+      const c = createGithubClient({ fetch: f.fetch, token: TOKEN });
+      expect((await rejection(c.createRepository(request))).kind).toBe(
+        "unexpected",
+      );
+    }
+  });
+
+  it("F-409 ADR-0118: write errors other than create-repo classify as before", async () => {
+    const f = fake(() =>
+      json(
+        { message: "Resource not accessible by personal access token" },
+        403,
+      ),
+    );
+    const c = createGithubClient({ fetch: f.fetch, token: TOKEN });
+    expect(
+      (await rejection(c.createBlob(repo, new Uint8Array([1])))).kind,
+    ).toBe("no-write-access");
+    const g = fake(() => json({ message: "refusing to allow workflow" }, 404));
+    const d = createGithubClient({ fetch: g.fetch, token: TOKEN });
+    expect(
+      (await rejection(d.createBlob(repo, new Uint8Array([1])))).kind,
+    ).toBe("workflow-permission");
+  });
+});

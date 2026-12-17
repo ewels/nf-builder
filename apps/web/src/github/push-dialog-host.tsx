@@ -15,7 +15,12 @@ import { getEngine } from "../engine/engine-client";
 import { focusTarget } from "../project/focus-target";
 import { useProjects } from "../project/project-store";
 import { githubAccount, useGithubAccount } from "./account-store";
-import { joinCommitMessage, splitCommitMessage } from "./commit-message";
+import {
+  createdCommitSubject,
+  joinCommitMessage,
+  splitCommitMessage,
+} from "./commit-message";
+import { githubControlButton } from "./github-control";
 import { openChanges } from "./open-changes";
 import {
   canFastForward,
@@ -63,6 +68,15 @@ export function PushDialogHost(): JSX.Element | null {
   const edited = useRef(false);
   const alive = useRef(true);
   const projectId = current?.id ?? null;
+  // a project created with a new repository starts on the direct option, with its own subject, until its first push (F-413)
+  const createdHere = useGithubSync(
+    (s) => projectId !== null && s.createdWithRepo.has(projectId),
+  );
+  const fresh =
+    createdHere &&
+    !(current?.source?.kind === "github" && current.source.pushed === true);
+  const freshName = useRef<string | null>(null);
+  freshName.current = fresh ? (current?.name ?? "") : null;
   const repo = current?.source?.kind === "github" ? current.source.repo : "";
 
   useEffect(() => {
@@ -81,16 +95,25 @@ export function PushDialogHost(): JSX.Element | null {
     preparePush(deps(), projectId, abort.signal).then(
       (prep) => {
         if (abort.signal.aborted) return;
+        const created = freshName.current;
         if (!edited.current) {
-          const split = splitCommitMessage(prep.message);
-          setSubject(split.subject);
-          setDescription(split.description);
+          if (created !== null) {
+            setSubject(createdCommitSubject(created));
+            setDescription("");
+            edited.current = true;
+          } else {
+            const split = splitCommitMessage(prep.message);
+            setSubject(split.subject);
+            setDescription(split.description);
+          }
         }
         // the first check picks the default; later ones keep the user's choice unless it became impossible
         const kept = targetKept.current;
         setTarget((chosen) =>
           !kept
-            ? defaultTarget(prep)
+            ? created !== null && canFastForward(prep)
+              ? "branch"
+              : defaultTarget(prep)
             : chosen === "branch" && !canFastForward(prep)
               ? "new-branch"
               : chosen,
@@ -138,7 +161,8 @@ export function PushDialogHost(): JSX.Element | null {
   // focus goes back to what opened the dialog (WCAG 2.4.3)
   const [shown, setShown] = useState(false);
   useEffect(() => {
-    if (!open && shown && returnFocus) focusTarget(opener, null)?.focus();
+    if (!open && shown && returnFocus)
+      focusTarget(opener, githubControlButton.current)?.focus();
     setShown(open);
   }, [open, opener, shown, returnFocus]);
 

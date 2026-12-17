@@ -2196,6 +2196,35 @@
       ],
       "passes": true,
       "notes": "Passes 2026-12-16: step 1 by the Studio image CI job (build and container smoke test against stub upstreams), step 2 by e2e/studio-runtime.spec.ts. A run in a real Seqera Studio and a public GHCR package wait for the maintainer (#121)."
+    },
+    {
+      "id": "F-413",
+      "milestone": "M9",
+      "description": "Create a GitHub repository from the New project dialog (Start blank, From a template) and link the new project to it; the GitHub account dialog asks for the permissions syncing needs.",
+      "spec": [
+        "UX-60",
+        "IO-22",
+        "IO-13",
+        "IO-15",
+        "IO-17",
+        "UX-63",
+        "QA-33",
+        "ADR-0125"
+      ],
+      "depends_on": [
+        "F-402",
+        "F-409",
+        "F-410"
+      ],
+      "steps": [
+        "Signed in, Start blank with Create a GitHub repository ticked creates a private repository named after the project under the signed-in account, links the project to it and opens Commit and push with Commit directly to its default branch selected; after the push the header reads Sync · up to date",
+        "From a template does the same; the template's README.md shows as modified and replaces GitHub's starting README on the first push",
+        "A name that already exists and a token that may not create repositories each keep the New project dialog open with a message on the repository fields saying what to do, and create nothing",
+        "Signed out, the option is unavailable and offers Sign in to GitHub…",
+        "The GitHub account dialog asks for Contents, Workflows and Repository creation: Read and write, says Repository creation is needed only to create new repositories, and its token link opens GitHub's new-token page prefilled with those three permissions"
+      ],
+      "passes": true,
+      "notes": "Passes 2026-12-16 (e2e/github-create.spec.ts) against the mocked GitHub; live checks of the name-taken text and selected-repository tokens wait for the maintainer (#121)."
     }
   ]
 }

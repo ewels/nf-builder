@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { TOKEN_PAGE_URL } from "@nf-builder/sources/github";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -72,11 +73,28 @@ describe("F-402 GitHub account dialog", () => {
     expect(remember?.disabled).toBe(false);
     const link = host.querySelector("a");
     expect(link?.textContent).toBe("Create a token on GitHub");
-    expect(link?.getAttribute("href")).toBe(
-      "https://github.com/settings/personal-access-tokens/new",
+    expect(link?.getAttribute("href")).toBe(TOKEN_PAGE_URL);
+    expect(TOKEN_PAGE_URL).toBe(
+      "https://github.com/settings/personal-access-tokens/new?name=nf-builder&description=Sync%20Nextflow%20pipelines%20from%20nf-builder&contents=write&workflows=write&repository_creation=write",
     );
     expect(button("Cancel")).toBeDefined();
     expect(button("Sign in")?.getAttribute("type")).toBe("submit");
+  });
+
+  it("F-413 step 5 IO-15 UX-63: the token help asks for Contents, Workflows and Repository creation: Read and write, says Repository creation is needed only to create new repositories, never mentions Administration, and links the prefilled token page in a new tab", async () => {
+    await show();
+    const help = host.querySelector("p.muted");
+    const text = help?.textContent ?? "";
+    expect(text).toContain("Contents, Workflows and Repository creation");
+    expect(text).toContain("Read and write");
+    expect(text).toMatch(
+      /Repository creation is needed only to create new repositories/,
+    );
+    expect(text).not.toMatch(/administration/i);
+    const link = help?.querySelector("a");
+    expect(link?.getAttribute("href")).toBe(TOKEN_PAGE_URL);
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(link?.getAttribute("rel")).toContain("noreferrer");
   });
 
   it("F-402 UX-63 IO-15: submitting passes the token and the Remember choice, clears the field, and shows a failure inline", async () => {

@@ -8,6 +8,7 @@ import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { canvasStore } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
+import { linkFor } from "../github/create-repo-flow";
 import { download, githubClient, type Review } from "../import/github-import";
 import type { ImportReport } from "../import/import-report-dialog";
 import { requestPaletteView } from "../palette/use-palette-view";
@@ -15,6 +16,7 @@ import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
 import { toast } from "../ui/toast-store";
 import {
   INITIAL_STATUS,
+  type NewProjectLink,
   type RestoredBackup,
   type WorkspaceApi,
   type WorkspaceStatus,
@@ -75,7 +77,11 @@ export interface GithubImportRun {
 
 interface ProjectActions {
   start(): Promise<void>;
-  create(request: NewProjectRequest): Promise<void>;
+  /** Creates and opens the project; resolves to its id, or to null when `signal` aborted while the new repository was being read: nothing is stored then (F-413). */
+  create(
+    request: NewProjectRequest,
+    signal?: AbortSignal,
+  ): Promise<string | null>;
   showDialog(dialog: ProjectDialog): void;
   /** The New project dialog moved to this route. */
   setNewRoute(route: NewProjectRoute): void;
@@ -124,6 +130,8 @@ export interface ProjectStoreDeps {
   readonly storage: () => StorageManager | undefined;
   /** Whether the app is read-only (F-703, UX-04); create, rename, delete and GitHub import are refused then. Default: the page's mode. */
   readonly readOnly?: () => boolean;
+  /** Waits between reads of a repository that was just created; default: a timer (F-413). */
+  readonly sleep?: (ms: number) => Promise<void>;
   /** Saves bytes as a file; default: a download link (F-404). */
   readonly download?: (bytes: Uint8Array, fileName: string) => void;
   /** Applies Code-view text that is still pending; default: the canvas store's (F-404). */
@@ -294,10 +302,26 @@ export function createProjectStore(
         set({ dialog: null });
       },
 
-      async create(request) {
+      async create(request, signal) {
         refuseWhenReadOnly();
         const workspace = deps.workspace();
+        // read before storing anything, so the source and the baseline land in the one transaction (ADR 0125 point 2)
+        let github: NewProjectLink | undefined;
+        if (request.github !== undefined) {
+          try {
+            github = await linkFor(deps.github(), request.github, {
+              sleep: deps.sleep,
+              signal,
+            });
+          } catch (error) {
+            if (signal?.aborted === true) return null;
+            throw error;
+          }
+          // the dialog closed during the read: store nothing, open nothing
+          if (signal?.aborted === true) return null;
+        }
         const meta = await workspace.createProject({
+          ...(github === undefined ? {} : { github }),
           name: request.name,
           languageVersion: request.languageVersion,
           files: [],
@@ -310,7 +334,7 @@ export function createProjectStore(
         void checkUsage();
         await openAndShow(meta.id);
         const summary = request.importSummary;
-        if (request.import === undefined) return;
+        if (request.import === undefined) return meta.id;
         const count = summary?.files;
         toast({
           text:
@@ -330,6 +354,7 @@ export function createProjectStore(
               project: await projectReport(deps.workspace()),
             },
           });
+        return meta.id;
       },
 
       async open(id) {

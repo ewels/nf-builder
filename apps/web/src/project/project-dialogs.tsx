@@ -36,6 +36,11 @@ export function useModal(onClose: () => void) {
       await action();
       onClose();
     } catch (failure) {
+      // cancelled (the dialog was closed meanwhile): nothing to close, nothing to report
+      if ((failure as { name?: unknown } | null)?.name === "AbortError") {
+        setBusy(false);
+        return;
+      }
       setError(failure instanceof Error ? failure.message : String(failure));
       setBusy(false);
     }

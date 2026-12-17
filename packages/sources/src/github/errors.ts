@@ -16,7 +16,9 @@ export type GithubErrorKind =
   | "workflow-permission"
   | "not-fast-forward"
   | "ref-exists"
-  | "rejected";
+  | "rejected"
+  | "repo-exists"
+  | "repo-create-refused";
 
 export interface GithubErrorDetail {
   readonly host?: "api" | "raw";
@@ -26,6 +28,7 @@ export interface GithubErrorDetail {
   readonly path?: string | null;
   readonly authenticated?: boolean;
   readonly remoteMessage?: string | null;
+  readonly remoteField?: string | null;
 }
 
 export class GithubError extends Error {
@@ -40,6 +43,8 @@ export class GithubError extends Error {
   readonly authenticated: boolean;
   /** GitHub's own words for a refused write (kind "rejected" only), with the token removed by the client. Never part of `message`. */
   readonly remoteMessage: string | null;
+  /** The request field GitHub's first `errors[]` entry names (kind "rejected" only), e.g. "name". */
+  readonly remoteField: string | null;
 
   constructor(
     kind: GithubErrorKind,
@@ -56,6 +61,7 @@ export class GithubError extends Error {
     this.path = detail.path ?? null;
     this.authenticated = detail.authenticated ?? false;
     this.remoteMessage = detail.remoteMessage ?? null;
+    this.remoteField = detail.remoteField ?? null;
   }
 }
 
@@ -116,11 +122,22 @@ export type WriteCall =
   | "tree"
   | "commit"
   | "update-ref"
-  | "create-ref";
+  | "create-ref"
+  | "create-repo";
 
 const messageOf = (body: unknown): string => {
   const m = (body as { message?: unknown } | null)?.message;
   return typeof m === "string" ? m.slice(0, 300) : "";
+};
+
+/** GitHub's `errors[].message` texts of a write answer, each capped like `message`. */
+export const errorMessagesOf = (body: unknown): string[] => {
+  const errors = (body as { errors?: unknown } | null)?.errors;
+  if (!Array.isArray(errors)) return [];
+  return errors
+    .map((e: unknown) => (e as { message?: unknown } | null)?.message)
+    .filter((m): m is string => typeof m === "string")
+    .map((m) => m.slice(0, 300));
 };
 
 /** ADR 0114 point 8, ADR 0118 point 5: what a non-2xx answer to a write means. GitHub's message only classifies; `message` comes from a fixed table (QA-33). */
@@ -155,6 +172,40 @@ export function errorFromWrite(
         ...detail,
         retryAfterSeconds,
       });
+  }
+  if (call === "create-repo") {
+    const texts = [text, ...errorMessagesOf(body)];
+    if (
+      status === 422 &&
+      texts.some((t) => t.toLowerCase().includes("already exists"))
+    )
+      return new GithubError(
+        "repo-exists",
+        "A repository with that name already exists.",
+        detail,
+      );
+    if (status === 403 || status === 404)
+      return new GithubError(
+        "repo-create-refused",
+        "The token can't create this repository.",
+        detail,
+      );
+    if (status === 422) {
+      const first = texts[1] ?? text;
+      const errors = (body as { errors?: unknown } | null)?.errors;
+      const entry = Array.isArray(errors)
+        ? (errors.find(
+            (e) =>
+              typeof (e as { message?: unknown } | null)?.message === "string",
+          ) as { field?: unknown } | undefined)
+        : undefined;
+      const named = entry?.field;
+      return new GithubError("rejected", "GitHub rejected the repository.", {
+        ...detail,
+        remoteMessage: first === "" ? null : first,
+        remoteField: typeof named === "string" ? named.slice(0, 40) : null,
+      });
+    }
   }
   if ([403, 404, 422].includes(status) && lower.includes("workflow"))
     return new GithubError(

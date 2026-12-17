@@ -1,0 +1,59 @@
+import type { GithubClient } from "@nf-builder/sources/github";
+import { describe, expect, it, vi } from "vitest";
+import {
+  createRemoteRepository,
+  resolveOwner,
+} from "../src/github/create-repo-flow";
+
+const made = {
+  owner: "x",
+  name: "n",
+  fullName: "x/n",
+  defaultBranch: "main",
+  private: true,
+};
+const client = (login = "Octo") => {
+  const c = {
+    user: vi.fn(async () => ({ login })),
+    createRepository: vi.fn(async () => made),
+  };
+  return {
+    c,
+    deps: (l: string | null) => ({
+      client: () => c as unknown as GithubClient,
+      login: () => l,
+    }),
+  };
+};
+const choice = { owner: "octo", name: "n", private: true };
+
+describe("F-413 create repository flow", () => {
+  it("F-413 IO-22: createRemoteRepository posts to the user endpoint when the owner is the login (case-insensitive), else to the organisation", async () => {
+    const { c, deps } = client();
+    await createRemoteRepository(deps("OCTO"), choice);
+    expect(c.createRepository).toHaveBeenLastCalledWith(
+      { owner: "octo", org: false, name: "n", private: true },
+      undefined,
+    );
+    await createRemoteRepository(deps("someone"), { ...choice, owner: "acme" });
+    expect(c.createRepository).toHaveBeenLastCalledWith(
+      expect.objectContaining({ owner: "acme", org: true }),
+      undefined,
+    );
+    expect(c.user).not.toHaveBeenCalled();
+  });
+
+  it("F-413 IO-19 IO-22: in a Studio (login unknown) GET /user decides the endpoint, and resolveOwner returns that login or null on failure", async () => {
+    const { c, deps } = client("Octo");
+    await createRemoteRepository(deps(null), choice);
+    expect(c.user).toHaveBeenCalledTimes(1);
+    expect(c.createRepository).toHaveBeenLastCalledWith(
+      expect.objectContaining({ org: false }),
+      undefined,
+    );
+    expect(await resolveOwner(deps(null))).toBe("Octo");
+    expect(await resolveOwner(deps("me"))).toBe("me");
+    c.user.mockRejectedValue(new Error("no"));
+    expect(await resolveOwner(deps(null))).toBeNull();
+  });
+});
