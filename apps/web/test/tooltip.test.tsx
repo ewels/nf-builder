@@ -150,4 +150,23 @@ describe("F-319 tooltip", () => {
     });
     expect(tip(host)).toBeNull();
   });
+
+  it("UX-60 ADR 0126: delay={0} shows the tooltip at once on hover, with no timer", () => {
+    vi.useFakeTimers();
+    const host = mount(
+      <Tooltip text="Delete project" delay={0}>
+        <button type="button">x</button>
+      </Tooltip>,
+    );
+    const anchor = host.querySelector(".tooltip-anchor") as HTMLElement;
+    act(() => {
+      anchor.dispatchEvent(
+        new MouseEvent("mouseover", {
+          bubbles: true,
+          relatedTarget: document.body,
+        }),
+      );
+    });
+    expect(tip(host)?.textContent).toBe("Delete project");
+  });
 });

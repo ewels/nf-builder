@@ -515,11 +515,6 @@ for (const scheme of SCHEMES) {
       await openFromSwitcher(page, item);
       const dialog = projectDialog(page, title);
       await expect(dialog).toBeVisible();
-      // Delete project stays disabled, and so greyed, until the name is typed (F-712)
-      if (variant === "btn-danger")
-        await dialog
-          .getByLabel("Type the project name to confirm")
-          .fill("dialog-look");
       await expectDialogLook(dialog, page);
       const last = dialog.locator(".dialog-buttons").getByRole("button").last();
       await expect(last).toHaveClass(new RegExp(`\\b${variant}\\b`));

@@ -46,6 +46,7 @@ export function WelcomePage({
       now={now}
       onNew={(route) => showDialog({ kind: "new", route })}
       onOpen={(id) => void open(id).catch(() => undefined)}
+      onDelete={(id) => showDialog({ kind: "delete", id })}
       onBackUpAll={() => showDialog({ kind: "export-all" })}
       onRestore={() => showDialog({ kind: "new", route: "restore" })}
       focusHeading={welcomeFocus}

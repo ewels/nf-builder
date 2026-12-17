@@ -3,6 +3,8 @@
 import { type JSX, useEffect, useRef } from "react";
 import type { NewProjectRoute } from "../project/new-project-dialog";
 import { projectLine } from "../project/opened";
+import { ActionIcon } from "../ui/action-icons";
+import { IconButton } from "../ui/icon-button";
 import type { ProjectMeta, WorkspaceStatus } from "../workspace/types";
 import { GlyphIcon, type GlyphName } from "./icons";
 import { NextflowMark } from "./nextflow-mark";
@@ -42,6 +44,8 @@ interface WelcomeScreenProps {
   /** Opens the New project dialog on this route: the same dialog and route chooser as the header's (UX-01). */
   readonly onNew: (route: NewProjectRoute) => void;
   readonly onOpen: (id: string) => void;
+  /** Asks to delete a stored project: opens the Delete project dialog (UX-60, ADR 0126); no bin button without it or in read-only. */
+  readonly onDelete?: (id: string) => void;
   /** Opens Export all projects (IO-04). */
   readonly onBackUpAll: () => void;
   /** Opens New project on its Restore backup route (IO-04). */
@@ -117,6 +121,7 @@ export function WelcomeScreen({
   now,
   onNew,
   onOpen,
+  onDelete,
   onBackUpAll,
   onRestore,
   focusHeading = false,
@@ -179,6 +184,16 @@ export function WelcomeScreen({
                     )}
                   </div>
                 </div>
+                {readOnly || onDelete === undefined ? null : (
+                  <IconButton
+                    size="sm"
+                    label={`Delete ${project.name}`}
+                    tooltip="Delete project"
+                    tooltipDelay={0}
+                    icon={<ActionIcon name="trash" />}
+                    onClick={() => onDelete(project.id)}
+                  />
+                )}
                 <button
                   className="btn btn-secondary btn-sm"
                   type="button"

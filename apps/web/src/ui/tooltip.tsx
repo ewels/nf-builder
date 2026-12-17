@@ -22,6 +22,8 @@ interface TooltipProps {
   readonly side?: "top" | "right" | "bottom";
   /** False when the child's own name already says the text, so the tooltip adds no `aria-describedby`. */
   readonly describe?: boolean;
+  /** Hover delay in ms before it shows; 0 shows it synchronously on pointer enter. */
+  readonly delay?: number;
   readonly children: ReactElement<{
     "aria-label"?: string;
     "aria-describedby"?: string;
@@ -33,6 +35,7 @@ export function Tooltip({
   shortcut,
   side = "top",
   describe = true,
+  delay = HOVER_DELAY_MS,
   children,
 }: TooltipProps): JSX.Element {
   const id = useId();
@@ -64,8 +67,9 @@ export function Tooltip({
   const enter = () => {
     hovered.current = true;
     clear();
-    if (!shown)
-      timer.current = setTimeout(() => setShown(true), HOVER_DELAY_MS);
+    if (shown) return;
+    if (delay <= 0) setShown(true);
+    else timer.current = setTimeout(() => setShown(true), delay);
   };
   const leave = () => {
     hovered.current = false;

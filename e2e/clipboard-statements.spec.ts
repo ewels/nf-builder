@@ -23,7 +23,12 @@ import {
 } from "./clipboard.ts";
 import { readProject } from "./engine.ts";
 import { historyStatus, openStoredFixture, pressUndo } from "./history.ts";
-import { createProjectInUi, readFile, switcher } from "./projects.ts";
+import {
+  createProjectInUi,
+  openProjectFromSwitcher,
+  readFile,
+  switcher,
+} from "./projects.ts";
 import { createFromTemplate } from "./templates.ts";
 
 const tree = (dir: string): Record<string, string> =>
@@ -134,11 +139,7 @@ test("F-315 step 2 step 3 UX-26: the code node reads upper and greetings in the 
   expect(await engineTree(page)).toEqual(blank);
   await undoCountIs(page, 0);
   // the chain first, into Hello world
-  await switcher(page).click();
-  await page
-    .getByRole("button", { name: "Source", exact: true })
-    .last()
-    .click();
+  await openProjectFromSwitcher(page, "Source");
   await expect(switcher(page)).toHaveText(/Source/);
   await canvasReady(page);
   await copyChain(page);
@@ -148,20 +149,12 @@ test("F-315 step 2 step 3 UX-26: the code node reads upper and greetings in the 
   await pasteWithNames(page);
   await undoCountIs(page, 1);
   // then the code node, copied again from the source
-  await switcher(page).click();
-  await page
-    .getByRole("button", { name: "Source", exact: true })
-    .last()
-    .click();
+  await openProjectFromSwitcher(page, "Source");
   await expect(switcher(page)).toHaveText(/Source/);
   await canvasReady(page);
   await selectNode(page, LOG_CODE);
   await pressCopy(page);
-  await switcher(page).click();
-  await page
-    .getByRole("button", { name: "Target", exact: true })
-    .last()
-    .click();
+  await openProjectFromSwitcher(page, "Target");
   await expect(switcher(page)).toHaveText(/Target/);
   await canvasReady(page);
   await clickEmptyCanvas(page);

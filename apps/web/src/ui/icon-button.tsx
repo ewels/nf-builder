@@ -20,6 +20,8 @@ export interface IconButtonProps
   readonly size?: "sm" | "md";
   readonly variant?: "ghost" | "outline";
   readonly tooltipSide?: "top" | "right" | "bottom";
+  /** Hover delay of the tooltip in ms (default the tooltip's own). */
+  readonly tooltipDelay?: number;
   readonly ref?: Ref<HTMLButtonElement>;
 }
 
@@ -32,6 +34,7 @@ export function IconButton({
   size = "md",
   variant = "ghost",
   tooltipSide = "top",
+  tooltipDelay,
   className,
   ref,
   ...rest
@@ -45,7 +48,12 @@ export function IconButton({
     .filter(Boolean)
     .join(" ");
   return (
-    <Tooltip text={tooltip ?? label} shortcut={shortcut} side={tooltipSide}>
+    <Tooltip
+      text={tooltip ?? label}
+      shortcut={shortcut}
+      side={tooltipSide}
+      delay={tooltipDelay}
+    >
       <button
         {...rest}
         ref={ref}

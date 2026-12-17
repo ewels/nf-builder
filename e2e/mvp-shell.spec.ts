@@ -331,7 +331,7 @@ test("F-319 step 4 UX-60: deleting the last project shows the welcome screen, an
   await switcher(page).click();
   await page.getByRole("button", { name: "Delete project…" }).click();
   const confirm = deleteDialog(page);
-  await confirmDelete(confirm, "last-project");
+  await confirmDelete(confirm);
   await expect(confirm).toBeHidden();
   const welcome = page.getByRole("heading", { name: "Welcome to nf-builder" });
   await expect(welcome).toBeVisible();

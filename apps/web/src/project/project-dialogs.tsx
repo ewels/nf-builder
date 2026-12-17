@@ -130,9 +130,6 @@ export function DeleteProjectDialog({
 }): JSX.Element {
   const modal = useModal(onClose);
   const titleId = useId();
-  const [typed, setTyped] = useState("");
-  // the typed name, trimmed, must be the project's name exactly, case included (F-712, UX-01)
-  const matches = typed.trim() === project.name;
 
   return (
     <dialog
@@ -144,28 +141,15 @@ export function DeleteProjectDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (matches) void modal.run(onConfirm);
+          void modal.run(onConfirm);
         }}
       >
         <DialogHead titleId={titleId} title={`Delete ${project.name}?`} />
         <div className="dialog-body">
           <p>
             This removes the project and its files from this browser. Export it
-            first if you want to keep a copy.
+            first if you want to keep a copy. This can't be undone.
           </p>
-          <FormRow stacked label="Type the project name to confirm">
-            {(c) => (
-              <input
-                id={c.id}
-                type="text"
-                value={typed}
-                autoComplete="off"
-                spellCheck={false}
-                data-autofocus
-                onChange={(event) => setTyped(event.target.value)}
-              />
-            )}
-          </FormRow>
           {modal.error ? (
             <p className="dialog-error" role="alert">
               {modal.error}
@@ -176,6 +160,7 @@ export function DeleteProjectDialog({
           <button
             className="btn btn-secondary"
             type="button"
+            data-autofocus
             onClick={() => modal.ref.current?.close()}
           >
             Cancel
@@ -183,7 +168,7 @@ export function DeleteProjectDialog({
           <button
             type="submit"
             className="btn btn-danger"
-            disabled={modal.busy || !matches}
+            disabled={modal.busy}
           >
             Delete project
           </button>

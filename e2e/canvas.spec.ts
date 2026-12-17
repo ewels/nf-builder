@@ -565,7 +565,7 @@ test("F-205 F-202 UX-20: deleting the open project resets the canvas, and a hook
   await switcher(page).click();
   await page.getByRole("button", { name: "Delete project…" }).click();
   const dialog = deleteDialog(page);
-  await confirmDelete(dialog, "Doomed canvas");
+  await confirmDelete(dialog);
   await expect(dialog).toBeHidden();
   await expect(page.locator(".workflow-canvas")).toHaveCount(0);
   await expect(

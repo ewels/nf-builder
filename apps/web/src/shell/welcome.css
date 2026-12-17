@@ -144,6 +144,11 @@
   background: var(--surface-2);
 }
 
+/* the bin sits just left of Open */
+.welcome-projects li .tooltip-anchor {
+  margin-right: calc(var(--space-1) - 10px);
+}
+
 .welcome-project-text {
   flex: 1;
   min-width: 0;

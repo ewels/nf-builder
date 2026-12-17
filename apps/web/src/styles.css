@@ -546,6 +546,55 @@ html.is-resizing body * {
   border-bottom: 1px solid var(--border);
 }
 
+.project-separator {
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--border);
+}
+
+.project-open {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.project-open-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* the bridge keeps the item hovered while the pointer crosses the panel's padding to the fly-out */
+.project-open::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: calc(var(--space-1) + 2px);
+}
+
+/* the Open project fly-out: the panel's surface to the right of the panel */
+.project-submenu {
+  position: absolute;
+  top: calc(var(--space-1) * -1 - 1px);
+  left: calc(100% + var(--space-1));
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  max-width: 360px;
+  max-height: 50vh;
+  overflow: auto;
+  padding: var(--space-1);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow-3);
+}
+
 .project-empty {
   margin: 0;
   padding: var(--space-2) var(--space-3);
