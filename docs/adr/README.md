@@ -130,3 +130,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0124](0124-sync-primary-only-with-changes.md) | Sync is primary only with changes to push | Accepted (agent) |
 | [0125](0125-create-github-repository.md) | Create a GitHub repository from the New project dialog, and ask for the permissions syncing needs | Accepted (agent) |
 | [0126](0126-welcome-delete-and-switcher-groups.md) | Delete projects from the welcome page with a one-click confirmation, and group the project switcher by scope | Accepted (agent) |
+| [0127](0127-new-tabs-open-in-the-last-chosen-mode.md) | New tabs open in the view mode last chosen | Accepted (agent) |

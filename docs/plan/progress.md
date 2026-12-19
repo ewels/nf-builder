@@ -1353,3 +1353,9 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Decisions: [ADR 0126](../adr/0126-welcome-delete-and-switcher-groups.md) (supersedes ADR 0107's typed-name delete confirmation); UX-01 and UX-60 amended. The store's delete dialog state gains an optional project id (UI state only, nothing persisted).
 - State: `pnpm check` green; affected Chromium e2e green. Welcome and delete-dialog `@visual` baselines change and come from CI (ADR 0021). `docs/design/screens/01-welcome-*.png` still show rows without the bin; recapture with the next design-book refresh.
 - Blockers: none new.
+
+## 2026-12-19 · New tabs open in the last chosen view mode · Claude (maintainer-directed)
+- Did: maintainer feedback that Split is helpful but every newly opened file reverts to Graph. Picking a mode with the toggle or G, S or C is remembered by position (first, Split or Code); tabs opened afterwards (files, workflows, stepped-into subworkflows, a project's first tab) start in it when they offer it. Open tabs keep their own mode; a mode the app sets (Split for a problem or a config edit) isn't remembered. Session only, across projects.
+- Decisions: [ADR 0127](../adr/0127-new-tabs-open-in-the-last-chosen-mode.md); UX-27 amended. The F-208 IO-01 e2e test asserts project B opens in Code instead of waiting for a canvas; the F-603 step 1 e2e test returns to Graph before opening the samplesheet schema. FI-30 and FI-55 amended.
+- State: see the PR.
+- Blockers: none new.

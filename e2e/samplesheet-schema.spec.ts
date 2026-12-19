@@ -106,6 +106,8 @@ test("F-603 step 1: adding a field to the Sample record offers the matching samp
     .poll(async () => (await filesOf(page, ADDED))[SHEET])
     .toBe(textsOf(ADDED)[SHEET]);
 
+  // back to Graph, so the next tab opens in its own default (ADR-0127)
+  await radio(page, "Graph").click();
   // the samplesheet schema opens in the form, in rows mode, with the new column optional
   await openSheetTab(page);
   await expect(sheetPane(page).locator(".schema-link")).toHaveText(

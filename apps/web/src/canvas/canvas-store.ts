@@ -69,7 +69,12 @@ import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
 import { liveOnlyReason, noComponentReason } from "../registry/registry-insert";
 import { registryStore } from "../registry/registry-store";
 import { toast } from "../ui/toast-store";
-import { modesFor, type ViewMode } from "../views/view-mode";
+import {
+  modesFor,
+  openingMode,
+  type PreferredMode,
+  type ViewMode,
+} from "../views/view-mode";
 
 /** One ancestor in a workflow tab's breadcrumb (F-307, UX-50): where it opens, and what it is called. */
 export interface Crumb {
@@ -154,6 +159,8 @@ export interface WorkspaceState {
   readonly summary: ProjectSummary | null;
   readonly tabs: readonly WorkflowTab[];
   readonly activeTab: string | null;
+  /** The position of the mode the user last picked, which tabs opened afterwards start in; null for the tab defaults. For the page session, across projects (UX-27, ADR 0127). */
+  readonly preferredMode: PreferredMode;
   readonly content: CanvasContent;
   /** Session only (F-205 open point 11). */
   readonly portLabels: boolean;
@@ -258,6 +265,8 @@ export interface WorkspaceActions {
   focusOn(id: string): void;
   selectTab(id: string): Promise<void>;
   setMode(tabId: string, mode: ViewMode): void;
+  /** `setMode` for the user's own pick (toggle, G, S, C): the mode is also remembered for tabs opened later (UX-27, ADR 0127). */
+  chooseMode(tabId: string, mode: ViewMode): void;
   setPortLabels(value: boolean): void;
   /**
    * The single UI path for edit commands: sends `command` at the current revision; the change then reaches `changed`.
@@ -1636,8 +1645,15 @@ export function createCanvasStore(
       }
     }
 
-    async function openTab(tab: WorkflowTab): Promise<void> {
-      const isNew = !get().tabs.some((t) => t.id === tab.id);
+    /** A tab about to be added, in the mode the user last chose when it offers it (UX-27, ADR 0127). */
+    const opening = (tab: WorkflowTab): WorkflowTab => ({
+      ...tab,
+      mode: openingMode(tab.kind, tab.path, tab.mode, get().preferredMode),
+    });
+
+    async function openTab(opened: WorkflowTab): Promise<void> {
+      const isNew = !get().tabs.some((t) => t.id === opened.id);
+      const tab = isNew ? opening(opened) : opened;
       if (isNew) set({ tabs: [...get().tabs, tab] });
       const loading = load(tab);
       if (isNew && tab.kind === "workflow") {
@@ -1773,6 +1789,7 @@ export function createCanvasStore(
       summary: null,
       tabs: [],
       activeTab: null,
+      preferredMode: null,
       content: EMPTY,
       portLabels: true,
       lastChange: null,
@@ -1805,7 +1822,7 @@ export function createCanvasStore(
         pendingPlacement = null;
         clearSelection();
         const first = defaultWorkflowRef(summary.workflows);
-        const tab = first === null ? null : tabFor(first);
+        const tab = first === null ? null : opening(tabFor(first));
         set({
           source,
           session: get().session + 1,
@@ -1972,7 +1989,7 @@ export function createCanvasStore(
         }
         const first = defaultWorkflowRef(change.workflows);
         if (first === null) return;
-        const tab = tabFor(first);
+        const tab = opening(tabFor(first));
         set({ tabs: [tab] });
         await load(tab);
       },
@@ -2002,9 +2019,14 @@ export function createCanvasStore(
           return { ok: false, message: result.message };
         }
         // the path the user took replaces whatever trail an open tab had
-        const tab = tabFor(result, [...(active.trail ?? []), crumbOf(active)]);
+        const crumbed = tabFor(result, [
+          ...(active.trail ?? []),
+          crumbOf(active),
+        ]);
+        const wasOpen = get().tabs.some((t) => t.id === crumbed.id);
+        const tab = wasOpen ? crumbed : opening(crumbed);
         set({
-          tabs: get().tabs.some((t) => t.id === tab.id)
+          tabs: wasOpen
             ? get().tabs.map((t) =>
                 t.id === tab.id ? { ...t, trail: tab.trail } : t,
               )
@@ -2125,6 +2147,16 @@ export function createCanvasStore(
               ? { ...t, mode }
               : t,
           ),
+        });
+      },
+
+      chooseMode(tabId, mode) {
+        get().setMode(tabId, mode);
+        const tab = get().tabs.find((t) => t.id === tabId);
+        const modes = tab === undefined ? [] : modesFor(tab.kind, tab.path);
+        if (!modes.some((m) => m.mode === mode)) return;
+        set({
+          preferredMode: mode === "split" || mode === "code" ? mode : null,
         });
       },
 
