@@ -10,7 +10,7 @@ export function useViewModeKeys(): void {
     const onKeyDown = (event: KeyboardEvent) => {
       // read-only (F-703): no shortcut, and the browser keeps its own keys
       if (isReadOnly()) return;
-      const { activeTab, tabs, setMode } = canvasStore.getState();
+      const { activeTab, tabs, chooseMode } = canvasStore.getState();
       const tab = tabs.find((t) => t.id === activeTab);
       // a plain file tab shows code only, so it has no modes (F-309, F-605)
       if (tab === undefined) return;
@@ -19,7 +19,7 @@ export function useViewModeKeys(): void {
       event.preventDefault();
       const panel = document.getElementById("canvas-panel");
       const hadFocus = focusInside(panel);
-      setMode(tab.id, mode);
+      chooseMode(tab.id, mode);
       // a switch that removes the focused node (C) must not drop the focus on the body (QA-11)
       if (hadFocus) refocusAfterSwitch("canvas-panel");
     };

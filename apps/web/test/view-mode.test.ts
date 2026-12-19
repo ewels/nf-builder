@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isEditableTarget,
   modesFor,
+  openingMode,
   shownMode,
   VIEW_MODES,
   type ViewModeKey,
@@ -136,5 +137,18 @@ describe("F-716 metro modes", () => {
 
   it('F-411 UX-27: modesFor("changes") is empty, so the panel bar has no toggle', () => {
     expect(modesFor("changes", "")).toEqual([]);
+  });
+});
+
+describe("UX-27 ADR-0127 openingMode", () => {
+  it("UX-27 ADR-0127: a tab that offers the preferred mode opens in it, otherwise in its default", () => {
+    expect(openingMode("workflow", "main.nf", "graph", "split")).toBe("split");
+    expect(openingMode("config", "a.config", "graph", "code")).toBe("code");
+    expect(openingMode("file", "README.md", "preview", "split")).toBe("split");
+    expect(openingMode("workflow", "main.nf", "graph", null)).toBe("graph");
+    expect(openingMode("file", "README.md", "preview", null)).toBe("preview");
+    // a code-only file and the Changes tab offer no modes
+    expect(openingMode("file", "data.txt", "code", "split")).toBe("code");
+    expect(openingMode("changes", "", "graph", "code")).toBe("graph");
   });
 });

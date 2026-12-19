@@ -33,7 +33,7 @@ export function PanelBar({
   readonly tab: WorkflowTab;
   readonly mode: ViewMode;
 }): JSX.Element | null {
-  const setMode = useWorkspace((s) => s.setMode);
+  const chooseMode = useWorkspace((s) => s.chooseMode);
   const openWorkflow = useWorkspace((s) => s.openWorkflow);
   const readOnly = useReadOnly();
   const outOfDate = useMetroOutOfDate();
@@ -63,7 +63,7 @@ export function PanelBar({
         <ViewModeToggle
           modes={modes}
           mode={mode}
-          onChange={(m) => setMode(tab.id, m)}
+          onChange={(m) => chooseMode(tab.id, m)}
         />
       )}
     </div>

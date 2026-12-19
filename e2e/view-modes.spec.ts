@@ -86,6 +86,19 @@ test("F-208 step 1 UX-27 AR-30: the toggle switches the active tab between Graph
   await expect(mode(page)).toHaveAttribute("data-view-mode", "split");
 });
 
+test("UX-27 ADR 0127: a workflow opened after picking Split opens in Split", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await openFixture(page);
+  await canvasReady(page);
+  await radio(page, "Split").click();
+  await openWorkflow(page, "workflows.nf", "SHOUT");
+  await canvasReady(page);
+  await expect(mode(page)).toHaveAttribute("data-view-mode", "split");
+  await expect(radio(page, "Split")).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator(".code-pane")).toBeVisible();
+});
 test("F-208 step 1 UX-70: G, S and C switch the mode; the same letters typed into the palette search do not", async ({
   page,
 }) => {
@@ -373,8 +386,8 @@ test("F-208 ADR-0004 IO-01: a draft in one project never reaches another project
   await appendToLine(page, lineNumberOf(F208_BEFORE, GREETED_LINE), " )");
   await expect(syncStatus(page)).toHaveAttribute("data-sync", "refused");
 
+  // Project B's first tab opens in Code, the mode last chosen (ADR 0127), so no canvas is waited for
   await openProject(page, [{ path: "main.nf", text: b }]);
-  await canvasReady(page);
   await radio(page, "Code").click();
   await expect(editor(page)).toBeVisible();
   await expect(syncStatus(page)).toHaveAttribute("data-sync", "idle");

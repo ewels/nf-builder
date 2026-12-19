@@ -445,6 +445,71 @@ describe("F-208 view mode per tab", () => {
   });
 });
 
+describe("UX-27 ADR-0127 new tabs open in the last chosen mode", () => {
+  const wf = [ref("main.nf", null), ref("lib.nf", "LIB"), ref("two.nf", "TWO")];
+  const modeOf = (store: ReturnType<typeof createCanvasStore>, id: string) =>
+    store.getState().tabs.find((t) => t.id === id)?.mode;
+
+  it("UX-27 ADR-0127: after chooseMode split, new workflow, config and Markdown tabs open in Split; open tabs keep theirs; a code-only file stays code", async () => {
+    const store = createCanvasStore(() => fake(wf).engine);
+    await store.getState().open(request);
+    await store.getState().openWorkflow("lib.nf", "LIB");
+    expect(store.getState().preferredMode).toBeNull();
+    store.getState().chooseMode("lib.nf#LIB", "split");
+    expect(store.getState().preferredMode).toBe("split");
+    await store.getState().openWorkflow("two.nf", "TWO");
+    expect(modeOf(store, "main.nf#")).toBe("graph");
+    expect(modeOf(store, "lib.nf#LIB")).toBe("split");
+    expect(modeOf(store, "two.nf#TWO")).toBe("split");
+    // an open tab selected again keeps its mode
+    await store.getState().selectTab("main.nf#");
+    expect(modeOf(store, "main.nf#")).toBe("graph");
+    await store.getState().openWorkflow("lib.nf", "LIB");
+    expect(modeOf(store, "lib.nf#LIB")).toBe("split");
+    // the other kinds, by position
+    await store.getState().openFile("nextflow.config");
+    await store.getState().openFile("README.md");
+    await store.getState().openFile("notes.txt");
+    expect(modeOf(store, "config:nextflow.config")).toBe("split");
+    expect(modeOf(store, "file:README.md")).toBe("split");
+    expect(modeOf(store, "file:notes.txt")).toBe("code");
+  });
+
+  it("UX-27 ADR-0127: Code carries too, and choosing the first mode returns new tabs to their defaults", async () => {
+    const store = createCanvasStore(() => fake(wf).engine);
+    await store.getState().open(request);
+    store.getState().chooseMode("main.nf#", "code");
+    expect(store.getState().preferredMode).toBe("code");
+    await store.getState().openWorkflow("lib.nf", "LIB");
+    expect(modeOf(store, "lib.nf#LIB")).toBe("code");
+    store.getState().chooseMode("lib.nf#LIB", "graph");
+    expect(store.getState().preferredMode).toBeNull();
+    await store.getState().openWorkflow("two.nf", "TWO");
+    expect(modeOf(store, "two.nf#TWO")).toBe("graph");
+  });
+
+  it("UX-27 ADR-0127: a mode the tab refuses is not remembered, and setMode alone never changes what new tabs open in", async () => {
+    const store = createCanvasStore(() => fake(wf).engine);
+    await store.getState().open(request);
+    await store.getState().openFile("notes.txt");
+    store.getState().chooseMode("file:notes.txt", "split");
+    expect(store.getState().preferredMode).toBeNull();
+    store.getState().setMode("main.nf#", "split");
+    expect(store.getState().preferredMode).toBeNull();
+    await store.getState().openWorkflow("lib.nf", "LIB");
+    expect(modeOf(store, "lib.nf#LIB")).toBe("graph");
+  });
+
+  it("UX-27 ADR-0127: the choice lasts across projects, and the next project's first tab opens in it", async () => {
+    const store = createCanvasStore(() => fake(wf).engine);
+    await store.getState().open(request);
+    store.getState().chooseMode("main.nf#", "split");
+    await store.getState().open(request);
+    expect(store.getState().preferredMode).toBe("split");
+    expect(modeOf(store, "main.nf#")).toBe("split");
+  });
+});
+
 /** A fake whose `apply` answers from `outcome`, recording the revisions it was called with. */
 function applying(workflows: WorkflowRef[], outcome: unknown) {
   const base = fake(workflows);

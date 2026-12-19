@@ -42,6 +42,22 @@ export function modesFor(
   return fileEditorOf(path) === "code" ? [] : MARKDOWN_MODES;
 }
 
+/** The mode the user last picked, by position: Split or Code; null for the first mode or no choice yet (UX-27, ADR 0127). */
+export type PreferredMode = "split" | "code" | null;
+
+/** The mode a newly opened tab starts in: the user's last choice when the tab offers it, else its own default (UX-27, ADR 0127). */
+export function openingMode(
+  kind: Parameters<typeof modesFor>[0],
+  path: string,
+  defaultMode: ViewMode,
+  preferred: PreferredMode,
+): ViewMode {
+  return preferred !== null &&
+    modesFor(kind, path).some((m) => m.mode === preferred)
+    ? preferred
+    : defaultMode;
+}
+
 /** The mode a tab shows: Graph only while the app is read-only, with the tab's own mode kept for when it widens (F-703, UX-04). */
 export function shownMode(mode: ViewMode, readOnly: boolean): ViewMode {
   return readOnly ? "graph" : mode;
