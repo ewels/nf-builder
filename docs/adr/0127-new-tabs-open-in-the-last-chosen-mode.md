@@ -11,7 +11,7 @@ UX-27 keeps a view mode per tab and opens every new tab in its first mode: Graph
 
 1. **The last choice carries.** When the user picks a mode with the toggle or with G, S or C, the app remembers which of the three it was: the first (Graph, Form or Preview), Split or Code. A tab opened afterwards that offers that mode opens in it; one that doesn't (a code-only file tab, the Changes tab) opens as before. Picking the first mode returns new tabs to their default.
 2. **Only new tabs.** Tabs already open keep their own mode, as UX-27 says. Selecting an open tab never changes its mode.
-3. **Only the user's own choice.** A mode the app sets for the user (Split when jumping to a problem, UX-29; Split when a config scope is added) is not remembered.
+3. **Only the user's own choice.** A mode the app sets for the user (Split when jumping to a problem, ADR 0054; Split for a config option's Edit in code) is not remembered.
 4. **For the session.** The choice lasts until the page is reloaded, across projects; nothing is stored.
 5. Read-only still shows Graph (UX-04, F-703); the tab's mode is kept for when it widens.
 
@@ -19,7 +19,8 @@ UX-27 keeps a view mode per tab and opens every new tab in its first mode: Graph
 
 - A user who works in Split or Code stays in it as they open files and step into subworkflows.
 - A first-time user, and every tab before any choice, sees the default modes, so the existing first-open behaviour and baselines are unchanged.
-- Spec: UX-27 amended.
+- Spec: UX-27, FI-30 and FI-55 amended.
+- Amends the opening mode of ADRs 0059 (Markdown), 0061 (config), 0092 (schema) and 0110 (metro map): each is now the default, used until the user picks another.
 
 ## Alternatives
 

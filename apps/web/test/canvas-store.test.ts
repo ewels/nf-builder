@@ -3094,6 +3094,44 @@ describe("F-307 workflow tabs", () => {
     expect(trailOf(plain, "lib.nf#ALIGN")).toEqual([]);
   });
 
+  it("UX-27 ADR-0127: a callee tab opened after choosing Split opens in Split", async () => {
+    const store = createCanvasStore(() =>
+      navigating(all, { a: align, s: sort }),
+    );
+    await store.getState().open(request);
+    store.getState().chooseMode("main.nf#", "split");
+    await store.getState().openCallee("a");
+    expect(store.getState().tabs.map((t) => t.mode)).toEqual([
+      "split",
+      "split",
+    ]);
+    store.getState().chooseMode("lib.nf#ALIGN", "graph");
+    await store.getState().openCallee("s");
+    expect(store.getState().tabs.map((t) => t.mode)).toEqual([
+      "split",
+      "graph",
+      "graph",
+    ]);
+  });
+
+  it("UX-27 ADR-0127: the first tab opened by a change to a project with none opens in the last chosen mode", async () => {
+    const wf = [ref("main.nf", null)];
+    const store = createCanvasStore(() => fake(wf).engine);
+    await store.getState().open(request);
+    store.getState().chooseMode("main.nf#", "code");
+    await store.getState().show(summaryOf([]));
+    expect(store.getState().tabs).toEqual([]);
+    await store.getState().changed({
+      revision: 2,
+      files: [],
+      moves: [],
+      remodelled: [],
+      history: EMPTY_HISTORY,
+      workflows: wf,
+    } as never);
+    expect(store.getState().tabs.map((t) => t.mode)).toEqual(["code"]);
+  });
+
   it("F-307 UX-50 F-319: a refused openCallee raises a toast and opens nothing", async () => {
     const store = createCanvasStore(() =>
       navigating(all, { p: "P is a process." }),

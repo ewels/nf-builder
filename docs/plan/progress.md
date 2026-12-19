@@ -1356,6 +1356,6 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 
 ## 2026-12-19 · New tabs open in the last chosen view mode · Claude (maintainer-directed)
 - Did: maintainer feedback that Split is helpful but every newly opened file reverts to Graph. Picking a mode with the toggle or G, S or C is remembered by position (first, Split or Code); tabs opened afterwards (files, workflows, stepped-into subworkflows, a project's first tab) start in it when they offer it. Open tabs keep their own mode; a mode the app sets (Split for a problem or a config edit) isn't remembered. Session only, across projects.
-- Decisions: [ADR 0127](../adr/0127-new-tabs-open-in-the-last-chosen-mode.md); UX-27 amended. The F-208 IO-01 e2e test no longer waits for a canvas in project B, which now opens in Code.
+- Decisions: [ADR 0127](../adr/0127-new-tabs-open-in-the-last-chosen-mode.md); UX-27 amended. The F-208 IO-01 e2e test asserts project B opens in Code instead of waiting for a canvas; the F-603 step 1 e2e test returns to Graph before opening the samplesheet schema. FI-30 and FI-55 amended.
 - State: see the PR.
 - Blockers: none new.
