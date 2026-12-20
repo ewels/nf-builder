@@ -130,5 +130,9 @@ export function commandLabel(command: EditCommand): string {
       return "Add metro map";
     case "regenerateMetroMap":
       return "Regenerate metro map";
+    case "addIncludeConfig":
+      return `Include config ${command.source}`;
+    case "importFolder":
+      return `Import ${command.folder}`;
   }
 }

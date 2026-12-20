@@ -320,6 +320,39 @@ export interface AddInclude {
   readonly name: string;
   readonly alias: string | null;
   readonly source: string;
+  /** With `name: "workflow"`: also include the pipeline's params block under this alias (F-414, ADR 0128). */
+  readonly paramsAlias?: string;
+}
+
+/**
+ * Append `includeConfig '<source>'` to the config file `path` as a top-level statement, after the last one (F-414, AR-21,
+ * ADR 0128). `source` is relative to `path`'s folder and must name a config file of the project. Refused when `path`
+ * already includes that file.
+ */
+export interface AddIncludeConfig {
+  readonly kind: "addIncludeConfig";
+  readonly path: string;
+  readonly source: string;
+}
+
+/** One file of an imported folder: text, or bytes for a binary file (F-414, ADR 0128). */
+export type ImportedFolderFile =
+  | {
+      readonly path: string;
+      readonly text: string;
+      readonly bytes?: undefined;
+    }
+  | {
+      readonly path: string;
+      readonly text?: undefined;
+      readonly bytes: Uint8Array;
+    };
+
+/** Create every file of an imported folder at once (F-414, IO-23, ADR 0128); exempt from AR-24 and LA-13; the inverse deletes them. */
+export interface ImportFolder {
+  readonly kind: "importFolder";
+  readonly folder: string;
+  readonly files: readonly ImportedFolderFile[];
 }
 
 /** A registry bundle's text files for `InsertRegistryModule`, with the bundles it requires (F-504, IO-32). */
@@ -578,7 +611,9 @@ export type EditCommand =
   | UpdateRegistryModule
   | AddDocsPublishing
   | AddMetroMap
-  | RegenerateMetroMap;
+  | RegenerateMetroMap
+  | ImportFolder
+  | AddIncludeConfig;
 
 export const EDIT_COMMAND_KINDS = [
   "createProcess",
@@ -626,6 +661,8 @@ export const EDIT_COMMAND_KINDS = [
   "addDocsPublishing",
   "addMetroMap",
   "regenerateMetroMap",
+  "importFolder",
+  "addIncludeConfig",
 ] as const satisfies readonly EditCommand["kind"][];
 
 /** Replace `text.slice(start, end)`: UTF-16 offsets into the file as it was before the patch. */

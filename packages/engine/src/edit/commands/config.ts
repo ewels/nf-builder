@@ -42,7 +42,7 @@ import {
 import { EditRefusal } from "../refusal";
 
 /** A config file that parsed, or the refusal that says why not. */
-function configFile(
+export function configFile(
   state: EditState,
   path: string,
 ): ConfigSourceFile & { readonly ast: ConfigAst } {
@@ -110,7 +110,7 @@ function checkOption(
 }
 
 /** Insert after the last statement of `into` (a new top-level block, after the last item, with a blank line before it). */
-const append = (
+export const append = (
   into: Container | null,
   chain: readonly Container[],
   blank = into === null,

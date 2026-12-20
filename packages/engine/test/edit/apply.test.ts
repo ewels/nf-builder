@@ -188,6 +188,16 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
     bundle: null,
   },
   makeLocalCopy: { kind: "makeLocalCopy", folder: "modules/nf-core/fastqc" },
+  addIncludeConfig: {
+    kind: "addIncludeConfig",
+    path: "nextflow.config",
+    source: "nextflow.config",
+  },
+  importFolder: {
+    kind: "importFolder",
+    folder: "pipelines/x",
+    files: [{ path: "main.nf", text: "workflow {\n}\n" }],
+  },
   setModuleSpecField: {
     kind: "setModuleSpecField",
     path: "modules/local/hello/meta.yml",

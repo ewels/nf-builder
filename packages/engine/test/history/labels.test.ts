@@ -298,6 +298,23 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     },
     "Insert module nf-core/fastqc",
   ],
+  // F-414
+  addIncludeConfig: [
+    {
+      kind: "addIncludeConfig",
+      path: "nextflow.config",
+      source: "pipelines/p/conf/base.config",
+    },
+    "Include config pipelines/p/conf/base.config",
+  ],
+  importFolder: [
+    {
+      kind: "importFolder",
+      folder: "pipelines/greetings",
+      files: [{ path: "main.nf", text: "" }],
+    },
+    "Import pipelines/greetings",
+  ],
   // F-506
   makeLocalCopy: [
     { kind: "makeLocalCopy", folder: "modules/nf-core/fastqc" },
