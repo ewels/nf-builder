@@ -5,7 +5,6 @@
 import {
   type ApplyOutcome,
   commandLabel,
-  type EngineApi,
   type EngineRefusal,
   type SamplesheetColumn,
   type SchemaForm,
@@ -20,6 +19,7 @@ import {
   type WorkspaceState,
 } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
+import type { PageEngineApi } from "../workspace/types";
 import {
   addRow,
   columnsAsForm,
@@ -88,7 +88,7 @@ const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 export function createSchemaStore(options: {
-  engine: () => EngineApi;
+  engine: () => PageEngineApi;
   workspace: StoreApi<WorkspaceState & WorkspaceActions>;
   /** Defers a pull by one macrotask, so the canvas store's own requests reach the worker first. */
   schedule?: (fn: () => void) => void;

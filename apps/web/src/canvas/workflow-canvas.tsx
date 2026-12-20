@@ -377,10 +377,12 @@ function CanvasInner({
     () =>
       setNodes((current) => {
         const have = new Set(current.map((n) => n.id));
-        const added = toFlowNodes(
-          placedNodes(view, positions),
-          portLabels,
-        ).filter((n) => !have.has(n.id));
+        const added = toFlowNodes(placedNodes(view, positions), portLabels)
+          .filter((n) => !have.has(n.id))
+          // a node that arrives after the selection was applied (a placement lands after the view) is still selected
+          .map((n) =>
+            chosenIds.current.includes(n.id) ? { ...n, selected: true } : n,
+          );
         let changed = added.length > 0;
         const next = current.map((n) => {
           const at = positions[n.id];

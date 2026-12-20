@@ -551,11 +551,12 @@ describe("F-106 AR-10 LA-20 projector", () => {
     expect(into(p, r.id, "c")).toMatchObject([
       { from: { node: "main.nf#/s", port: "out" }, variable: "s" },
     ]);
-    // any other argument shape feeds one $1 port
+    // any other argument shape feeds one port: `params`, as `NAME(params.<param>)` passes the params type (F-414, ADR 0128)
     const t = node(p, "main.nf#/t");
-    expect(ports(t, "inputs")).toEqual(["$1"]);
+    expect(ports(t, "inputs")).toEqual(["params"]);
+    expect(t.inputs[0]?.label).toBe("params");
     expect(ports(t, "outputs")).toEqual(["x"]);
-    expect(into(p, t.id, "$1")).toMatchObject([
+    expect(into(p, t.id, "params")).toMatchObject([
       { from: { node: "main.nf#/s", port: "out" } },
     ]);
   });

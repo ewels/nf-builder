@@ -12,12 +12,10 @@ export interface FreshNameRequest {
   readonly caller: string;
 }
 
-/** A name for any palette add (F-314); `base` is a pipeline's alias before any number. */
+/** A name for any palette add (F-314). */
 export interface PaletteNameRequest {
   readonly kind: PaletteNameKind;
   readonly caller: string;
-  /** `pipeline`: the alias before any number, the upper-cased folder or file name (F-314). */
-  readonly base?: string;
 }
 
 /** Everything a palette add names (F-314): definitions in their own files, and names inside the caller's script. */
@@ -30,8 +28,7 @@ export type PaletteNameKind =
   | "enum"
   | "function"
   | "param"
-  | "output"
-  | "pipeline";
+  | "output";
 
 /** Default names of a definition added from the palette (F-301); a number follows when they are taken. */
 export const NEW_NAME_BASE: Record<"process" | "workflow", string> = {
@@ -41,7 +38,7 @@ export const NEW_NAME_BASE: Record<"process" | "workflow", string> = {
 
 /** The names the other palette items start from (F-314). */
 const PALETTE_NAME_BASE: Record<
-  Exclude<PaletteNameKind, "process" | "workflow" | "pipeline">,
+  Exclude<PaletteNameKind, "process" | "workflow">,
   string
 > = {
   "exec-process": "NEW_EXEC_PROCESS",
@@ -121,10 +118,7 @@ export function freshPaletteName(
       model.lookup(request.caller, name) !== undefined) ||
     ((kind === "exec-process" || kind === "agent") &&
       paths.some((p) => p.startsWith(`${moduleDirectory(name)}/`)));
-  const base =
-    kind === "pipeline"
-      ? (request.base ?? "PIPELINE")
-      : PALETTE_NAME_BASE[kind];
+  const base = PALETTE_NAME_BASE[kind];
   if (!isTaken(base)) return base;
   for (let n = 2; ; n++) if (!isTaken(`${base}_${n}`)) return `${base}_${n}`;
 }

@@ -23,6 +23,7 @@ import { addCall } from "./commands/add-call";
 import { addDocsPublishing } from "./commands/add-docs-publishing";
 import { addFactory } from "./commands/add-factory";
 import { addInclude } from "./commands/add-include";
+import { addIncludeConfig } from "./commands/add-include-config";
 import { addStatements } from "./commands/add-statements";
 import {
   addConfigBlock,
@@ -42,6 +43,7 @@ import { createFunction, createRecord } from "./commands/declarations";
 import { deleteFile } from "./commands/delete-file";
 import { deleteNode } from "./commands/delete-node";
 import { deleteNodes } from "./commands/delete-nodes";
+import { importFolder } from "./commands/import-folder";
 import { insertOperator } from "./commands/insert-operator";
 import { insertRegistryModule } from "./commands/insert-registry-module";
 import { makeLocalCopy } from "./commands/make-local-copy";
@@ -188,6 +190,10 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return addMetroMap(state, command);
     case "regenerateMetroMap":
       return regenerateMetroMap(state, command);
+    case "importFolder":
+      return importFolder(state, command);
+    case "addIncludeConfig":
+      return addIncludeConfig(state, command);
     default:
       throw new EditRefusal(
         "invalid",
@@ -230,6 +236,7 @@ export function applyCommand(
     const vendored =
       update ||
       command.kind === "insertRegistryModule" ||
+      command.kind === "importFolder" ||
       command.kind === "makeLocalCopy"
         ? new Set(
             result.patches.flatMap((p) =>

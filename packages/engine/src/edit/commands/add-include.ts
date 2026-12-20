@@ -35,13 +35,30 @@ function checkPipeline(
     );
 }
 
+/** The checks of `paramsAlias` that need no source: the name, the pipeline form, and a free binding (F-414). */
+function checkParamsAlias(state: EditState, command: AddInclude): void {
+  const { caller, name, alias, source, paramsAlias } = command;
+  const refuse = (why: string) => new EditRefusal("invalid", why, caller);
+  if (name !== "workflow")
+    throw refuse("A params type is included together with `workflow as NAME`.");
+  if (paramsAlias === undefined || !/^[A-Z][A-Za-z0-9_]*$/.test(paramsAlias))
+    throw refuse("A params type starts with a capital letter.");
+  if (paramsAlias === alias || state.model.lookup(caller, paramsAlias))
+    throw refuse(
+      `${paramsAlias} is already defined or included in ${caller}. Pick another name.`,
+    );
+  if (source.startsWith("plugin/"))
+    throw refuse("A plugin has no params block to include.");
+}
+
 /**
  * Adds `include { name as alias } from 'source'` to the caller as a statement of its own, after the last include (F-310,
  * AR-21). Refuses a name or alias the caller already binds and a source that isn't a file of the project.
  */
 export function addInclude(state: EditState, command: AddInclude): TextPatch[] {
-  const { caller, name, alias, source } = command;
+  const { caller, name, alias, source, paramsAlias } = command;
   const file = includableScript(state, caller);
+  if (paramsAlias !== undefined) checkParamsAlias(state, command);
   for (const id of alias === null ? [name] : [name, alias])
     if (!isIdentifier(id))
       throw new EditRefusal(
@@ -92,7 +109,21 @@ export function addInclude(state: EditState, command: AddInclude): TextPatch[] {
       caller,
     );
   if (name === "workflow") checkPipeline(state, command, file, path);
-  const include = includeOf(name, source, alias);
+  if (
+    paramsAlias !== undefined &&
+    !state.model.file(path)?.declarations.get("params")?.pipeline
+  )
+    throw new EditRefusal(
+      "invalid",
+      `${path} has no params block, so there is no params type to include.`,
+      caller,
+    );
+  const include = includeOf(
+    name,
+    source,
+    alias,
+    paramsAlias === undefined ? [] : [{ name: "params", alias: paramsAlias }],
+  );
   return [
     {
       kind: "edit",

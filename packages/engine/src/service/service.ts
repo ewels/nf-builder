@@ -120,6 +120,12 @@ import { installedPacks } from "../packs";
 import { loadPalette } from "../palette";
 import { includeCandidates, paletteAddPlan } from "../palette-add";
 import {
+  importPipelinePlan,
+  type PipelineEntryResult,
+  pipelineEntry,
+  pipelineReview,
+} from "../pipeline-import";
+import {
   mergePluginScopes,
   type PluginScopes,
   pluginDocs,
@@ -153,6 +159,7 @@ import type {
   EngineRefusalCode,
   FileSummary,
   HistoryOutcome,
+  ImportPipelinePlanResult,
   IncludeCandidatesResult,
   LoadProgress,
   MetroPreview,
@@ -164,6 +171,7 @@ import type {
   Pasted,
   PastePlanned,
   PasteRequest,
+  PipelineReviewResult,
   PluginsResult,
   PortDropResult,
   ProjectChange,
@@ -792,6 +800,17 @@ export function createEngineService(
     return [{ path: LAYOUT_PATH, text }];
   };
 
+  /** Runs `fn`, turning an `EditRefusal` into a refusal; anything else is rethrown for `guarded`. */
+  const refusing = <T>(fn: () => T): T | EngineRefusal => {
+    try {
+      return fn();
+    } catch (error) {
+      if (error instanceof EditRefusal)
+        return refusal(error.code, error.message);
+      throw error;
+    }
+  };
+
   /** Refuses with the message of an `EditRefusal`; anything else is rethrown for `guarded`. */
   const refused = (error: unknown): EngineRefusal => {
     if (error instanceof EditRefusal)
@@ -1358,13 +1377,9 @@ export function createEngineService(
 
     moduleSpecUpdatePreview: (path) =>
       guarded((open): ModuleSpecUpdatePreview | EngineRefusal => {
-        try {
-          return moduleSpecUpdatePreview(open.state, path, revision);
-        } catch (error) {
-          if (error instanceof EditRefusal)
-            return refusal(error.code, error.message);
-          throw error;
-        }
+        return refusing(() =>
+          moduleSpecUpdatePreview(open.state, path, revision),
+        );
       }),
 
     parseDeclaration: (request) =>
@@ -1700,33 +1715,24 @@ export function createEngineService(
 
     connectionTargets: (request) =>
       guarded((open): ConnectionTargetsResult | EngineRefusal => {
-        try {
-          return {
-            revision,
-            from: request.from,
-            targets: connectionTargets(
-              open.state,
-              open.lints,
-              { path: request.path, workflow: request.workflow },
-              request.from,
-            ),
-          };
-        } catch (error) {
-          if (error instanceof EditRefusal)
-            return refusal(error.code, error.message);
-          throw error;
-        }
+        return refusing(() => ({
+          revision,
+          from: request.from,
+          targets: connectionTargets(
+            open.state,
+            open.lints,
+            { path: request.path, workflow: request.workflow },
+            request.from,
+          ),
+        }));
       }),
 
     portDropPlan: (request) =>
       guarded((open): PortDropResult | EngineRefusal => {
-        try {
-          return { revision, ...portDropPlan(open.state, request) };
-        } catch (error) {
-          if (error instanceof EditRefusal)
-            return refusal(error.code, error.message);
-          throw error;
-        }
+        return refusing(() => ({
+          revision,
+          ...portDropPlan(open.state, request),
+        }));
       }),
 
     freshName: (request) =>
@@ -1743,13 +1749,10 @@ export function createEngineService(
 
     paletteAddPlan: (request) =>
       guarded((open): PaletteAddPlanResult | EngineRefusal => {
-        try {
-          return { revision, ...paletteAddPlan(open.state, request) };
-        } catch (error) {
-          if (error instanceof EditRefusal)
-            return refusal(error.code, error.message);
-          throw error;
-        }
+        return refusing(() => ({
+          revision,
+          ...paletteAddPlan(open.state, request),
+        }));
       }),
 
     registryModules: () =>
@@ -1764,27 +1767,39 @@ export function createEngineService(
 
     registryInsertPlan: (request) =>
       guarded((open): RegistryInsertPlanResult | EngineRefusal => {
-        try {
-          return { revision, ...planRegistryInsert(open.state, request) };
-        } catch (error) {
-          if (error instanceof EditRefusal)
-            return refusal(error.code, error.message);
-          throw error;
-        }
+        return refusing(() => ({
+          revision,
+          ...planRegistryInsert(open.state, request),
+        }));
+      }),
+
+    pipelineEntry: (request) =>
+      guarded((open): PipelineEntryResult | EngineRefusal => {
+        return refusing(() => pipelineEntry(open.state, request));
+      }),
+
+    pipelineReview: (request) =>
+      guarded((open): PipelineReviewResult | EngineRefusal => {
+        return refusing(() => ({
+          revision,
+          ...pipelineReview(open.state, request),
+        }));
+      }),
+
+    importPipelinePlan: (request) =>
+      guarded((open): ImportPipelinePlanResult | EngineRefusal => {
+        return refusing(() => ({
+          revision,
+          ...importPipelinePlan(open.state, request),
+        }));
       }),
 
     includeCandidates: (request) =>
       guarded((open): IncludeCandidatesResult | EngineRefusal => {
-        try {
-          return {
-            revision,
-            candidates: includeCandidates(open.state, request),
-          };
-        } catch (error) {
-          if (error instanceof EditRefusal)
-            return refusal(error.code, error.message);
-          throw error;
-        }
+        return refusing(() => ({
+          revision,
+          candidates: includeCandidates(open.state, request),
+        }));
       }),
 
     calleeWorkflow: (request) =>

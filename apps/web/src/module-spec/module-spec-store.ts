@@ -4,7 +4,6 @@ import {
   type ApplyOutcome,
   commandLabel,
   type EditCommand,
-  type EngineApi,
   type ModuleSpecView,
   type SpecJson,
   type SpecPointer,
@@ -17,6 +16,7 @@ import {
   type WorkspaceState,
 } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
+import type { PageEngineApi } from "../workspace/types";
 
 export interface ModuleSpecTabState {
   readonly status: "loading" | "ready" | "failed";
@@ -57,7 +57,7 @@ const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 export function createModuleSpecStore(options: {
-  engine: () => EngineApi;
+  engine: () => PageEngineApi;
   workspace: StoreApi<WorkspaceState & WorkspaceActions>;
   /** Defers a pull by one macrotask, so the canvas store's own requests reach the worker first. */
   schedule?: (fn: () => void) => void;

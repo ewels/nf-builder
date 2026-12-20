@@ -973,11 +973,44 @@ cases:
     lint: { expect: ok }
     run: { expect: ok }
   - id: f314-include-calls
-    about: "The f314-include-start tree after Include of COUNT and TALLY (each called with one null per input or take) and Include pipeline of the defaulted pipeline (called as DEFAULTS(record(name: 'world')), since DEFAULTS() is a lint error and record() fails at run time)."
-    spec: [F-314, UX-12, UX-15, AR-21]
+    about: "The f314-include-start tree after Include of COUNT and TALLY (each called with one null per input or take) and Include pipeline of the defaulted pipeline, written as `include { params as DefaultsParams ; workflow as DEFAULTS }`, `defaults: DefaultsParams` in the params block and the call `DEFAULTS(params.defaults)` (so its params come from the command line, as `--defaults.name`; F-414, ADR 0128), with the `type: object` schema entry for `defaults`."
+    spec: [F-314, F-414, UX-12, UX-15, AR-21]
     sources:
       - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
     lint: { expect: ok }
+    run: { expect: ok }
+  - id: f414-cli-params
+    about: "An included pipeline's params come from the command line. The caller includes the typed pipeline as `params as GreetingsParams ; workflow as GREETINGS`, declares `greetings: GreetingsParams` and calls `GREETINGS(params.greetings)`; `--greetings.names x,y` reaches the nested pipeline and its own default of `greeting` still applies (F-414, UX-15, ADR 0128)."
+    spec: [F-414, UX-15, IO-23]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok, clean: true }
+    run:
+      expect: ok
+      args: ["-stub", "--greetings.names", "x,y"]
+      output: ["caller got: hello x", "caller got: hello y"]
+  - id: f414-required-nested-param
+    about: "The nested pipeline's `names: String` has no default and nothing supplies it: lint is clean, and the run fails at the call. This is why Include pipeline no longer writes ADR 0076's `record(names: null)` placeholders (F-414, UX-15, ADR 0128)."
+    spec: [F-414, UX-15, ADR-0076]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok }
+    run:
+      expect: error
+      output: ["is required but no value was provided"]
+  - id: f414-pipeline-repo
+    about: "A typed pipeline repository as the GitHub route of Include pipeline reads it (F-414, IO-23, ADR 0128): a params block with defaults, `NFCORE_GREETINGS`, an entry workflow that publishes, `conf/base.config` and `conf/modules.config` with only process settings (the second reads `params.outdir` and selects `.*:GREET`), `conf/test.config` with params, and a root nextflow.config with the manifest. It lints and stub-runs on its own."
+    spec: [F-414, IO-23]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f414-import-pipeline
+    about: "The blank template after the golden test imports f414-pipeline-repo with the default review choices: the repository under `pipelines/greetings/`, `include { params as GreetingsParams ; workflow as GREETINGS }`, `greetings: GreetingsParams` and `outdir: String = 'results'` in the params block (with their schema entries), the call `GREETINGS(params.greetings)`, and `includeConfig` lines for the two process-only configs (F-414, IO-23, ADR 0128). Written byte for byte by `oracle-goldens.test.ts`."
+    spec: [F-414, IO-23, UX-15, AR-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok, clean: true }
     run: { expect: ok }
   - id: f314-plugin-factory-include
     about: The blank template with nf-sqldb in the plugins block and `include { fromQuery } from 'plugin/nf-sqldb'`, as a plugin factory's palette add writes it; lint only, as a run would download the plugin.

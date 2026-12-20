@@ -1041,9 +1041,10 @@ class Projecting {
         ? feeds.length
         : Math.max(signature.inputs.length, feeds.length);
       for (let i = 0; i < count; i++) {
+        // a pipeline called with its params type has one input, `params` (F-414, ADR 0128)
         const input =
           (pipeline ? undefined : signature.inputs[i]) ??
-          spec(`$${i + 1}`, null);
+          spec(pipeline && feeds.length === 1 ? "params" : `$${i + 1}`, null);
         inputSpecs.push(input);
         if (feeds[i]) fed.set(input.id, feeds[i] as Feed);
       }

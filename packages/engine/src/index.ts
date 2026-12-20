@@ -299,6 +299,19 @@ export type {
   PlacementMatch,
 } from "./palette-add";
 export { paletteItemCount, queryTerms, searchPalette } from "./palette-search";
+export type { NestedParam, PipelineNames } from "./pipeline-call";
+export type {
+  ConfigChoice,
+  ConfigParamRead,
+  ImportPipelinePlan,
+  ImportPipelineRequest,
+  PipelineChoices,
+  PipelineEntryRequest,
+  PipelineEntryResult,
+  PipelineReview,
+  PipelineReviewRequest,
+} from "./pipeline-import";
+export { reviewedConfigs } from "./pipeline-import";
 export {
   type PluginScopes,
   pluginConfigNodes,
@@ -402,6 +415,7 @@ export type {
   FreshName,
   HistoryOutcome,
   HoverRequest,
+  ImportPipelinePlanResult,
   IncludeCandidatesResult,
   LoadPhase,
   LoadProgress,
@@ -416,6 +430,7 @@ export type {
   PasteAlias,
   Pasted,
   PasteRequest,
+  PipelineReviewResult,
   PluginsResult,
   PortDropResult,
   ProjectChange,

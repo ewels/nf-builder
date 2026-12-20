@@ -33,6 +33,7 @@ import {
   type OpenRequest,
   type PasteAlias,
   type Pasted,
+  type PipelineChoices,
   type PlacementMatch,
   type Point,
   type PortDropResult,
@@ -57,6 +58,11 @@ import {
   resolveBundles,
   toFailure,
 } from "@nf-builder/sources";
+import {
+  type DownloadedFile,
+  type RepoRef,
+  repoSlug,
+} from "@nf-builder/sources/github";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { getEngine, onEngineChange } from "../engine/engine-client";
@@ -75,6 +81,7 @@ import {
   type PreferredMode,
   type ViewMode,
 } from "../views/view-mode";
+import type { PageEngineApi, WorkspaceApi } from "../workspace/types";
 
 /** One ancestor in a workflow tab's breadcrumb (F-307, UX-50): where it opens, and what it is called. */
 export interface Crumb {
@@ -346,6 +353,18 @@ export interface WorkspaceActions {
     session?: number,
   ): Promise<PaletteAddOutcome>;
   /**
+   * Includes a typed pipeline downloaded from GitHub into the workflow tab `request.tab` (F-414, IO-23, ADR 0128): the
+   * worker decodes the files and plans the commands from the user's review choices, and the folder, the include, the
+   * params, the call and the `includeConfig` lines are applied as one undo step ("Include pipeline NAME") with the node
+   * placed at `request.at`. The files are sent to the worker and can't be reused afterwards. Refused read-only, with no
+   * project, on a file tab, after a change of project and when the worker refuses, all without changing anything. Runs as
+   * one task of the queue.
+   */
+  includeGithubPipeline(
+    request: GithubPipelineInclude,
+    session?: number,
+  ): Promise<PaletteAddOutcome>;
+  /**
    * Inserts the operator `request.item` into the edge `request.edge` (an edge id of the tab's projection) as one undo
    * step, planned by the worker like any palette add; the chain it makes is placed at `request.at` (F-308, UX-15).
    * Refused read-only, with no project, on a file tab or when the edge is gone, without calling the engine.
@@ -478,6 +497,19 @@ export interface RegistryInsert {
   readonly tab: string;
   /** Where the node's centre goes, in flow coordinates; null leaves the placement to the layout. */
   readonly at: Point | null;
+}
+
+/** A typed pipeline from GitHub included in a workflow tab (F-414, IO-23). */
+export interface GithubPipelineInclude {
+  /** The workflow tab's id. */
+  readonly tab: string;
+  /** Where the node's centre goes, in flow coordinates; null leaves the placement to the layout. */
+  readonly at: Point | null;
+  readonly repo: RepoRef;
+  /** Every file of the import, repository-relative. */
+  readonly files: readonly DownloadedFile[];
+  /** The review's ticks. */
+  readonly choices: PipelineChoices;
 }
 
 /** An operator inserted into an edge (F-308, UX-15). */
@@ -894,10 +926,11 @@ function nodeAfterStatementEdit(
 export type CanvasStore = StoreApi<WorkspaceState & WorkspaceActions>;
 
 export function createCanvasStore(
-  engine: () => EngineApi,
+  engine: () => PageEngineApi,
   readOnly: () => boolean = () => false,
   registry: () => Pick<RegistryClient, "index" | "bundle"> = () =>
     registryStore.getState().client(),
+  pipeline: () => Pick<WorkspaceApi, "importPipelinePlan"> = getEngine,
 ): CanvasStore {
   return createStore<WorkspaceState & WorkspaceActions>()((set, get, store) => {
     // a result for a superseded tab or project is dropped
@@ -1353,7 +1386,7 @@ export function createCanvasStore(
           pendingPlacement = null;
           return {
             ok: false,
-            message: `Couldn't add ${plan.name}: ${applied.message} Nothing was changed.`,
+            message: `Couldn't add ${plan.name}: ${applied.message}${/Nothing was changed\.$/.test(applied.message) ? "" : " Nothing was changed."}`,
           };
         }
         endRevision = applied.revision;
@@ -2531,6 +2564,49 @@ export function createCanvasStore(
               request.at,
               plan,
               commands,
+            );
+          } finally {
+            addsPending--;
+          }
+        });
+      },
+
+      includeGithubPipeline(request, session) {
+        const mine = session ?? get().session;
+        const slug = repoSlug(request.repo);
+        const fail = (message: string): PaletteAddOutcome => ({
+          ok: false,
+          message,
+        });
+        const tab = get().tabs.find((t) => t.id === request.tab);
+        if (mine !== get().session || get().summary === null)
+          return Promise.resolve(fail(NO_PROJECT_ADD));
+        if (readOnly()) return Promise.resolve(fail(READ_ONLY_REFUSAL));
+        if (tab === undefined || tab.kind !== "workflow")
+          return Promise.resolve(fail(FILE_TAB_ADD));
+        const target = { path: tab.path, workflow: tab.workflow };
+        addsPending++;
+        return enqueue(async () => {
+          try {
+            const plan = await pipeline()
+              .importPipelinePlan({
+                target,
+                name: request.repo.name,
+                label: slug,
+                files: request.files,
+                choices: request.choices,
+              })
+              .catch((error: unknown) => refusal("internal", messageOf(error)));
+            // the engine's refusals already name the repository and end "Nothing was changed."
+            if ("ok" in plan) return fail(plan.message);
+            if (mine !== get().session) return fail(NO_PROJECT_ADD);
+            return await applyPlanned(
+              mine,
+              request.tab,
+              tab.id,
+              request.at,
+              plan,
+              plan.commands,
             );
           } finally {
             addsPending--;

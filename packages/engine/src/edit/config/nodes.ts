@@ -5,6 +5,7 @@ import {
   type ConfigApplyBlock,
   type ConfigAssign,
   type ConfigBlock,
+  type ConfigInclude,
   type ConfigName,
   type ConfigSelector,
   type ConfigSelectorRef,
@@ -96,3 +97,10 @@ export function configApplyBlock(
     statements,
   };
 }
+
+/** `includeConfig 'source'` */
+export const configInclude = (source: string): ConfigInclude => ({
+  kind: "ConfigInclude",
+  range: NO_RANGE,
+  source: stringLiteral(source),
+});

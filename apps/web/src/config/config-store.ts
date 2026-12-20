@@ -9,7 +9,6 @@ import {
   type ConfigView,
   commandLabel,
   type EditCommand,
-  type EngineApi,
   type OptionRow,
 } from "@nf-builder/engine";
 import { useStore } from "zustand";
@@ -22,6 +21,7 @@ import {
 import { getEngine } from "../engine/engine-client";
 import { isReadOnly } from "../read-only/read-only-store";
 import { pluginStore } from "../registry/plugin-store";
+import type { PageEngineApi } from "../workspace/types";
 
 /** An option the user picked in Add option or Add parameter, shown as an empty row until a value is committed. */
 export interface PendingRow {
@@ -103,7 +103,7 @@ const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 export function createConfigStore(options: {
-  engine: () => EngineApi;
+  engine: () => PageEngineApi;
   workspace: StoreApi<WorkspaceState & WorkspaceActions>;
   /** The plugin store's key: a new key pulls the schema and the open views again (F-505, FI-01). */
   pluginsKey?: StoreApi<{ readonly pluginsKey: string }>;

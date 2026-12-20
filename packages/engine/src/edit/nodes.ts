@@ -129,14 +129,24 @@ export const namedOutput = (name: string, value: Expression): NamedOutput => ({
   range: NO_RANGE,
 });
 
-/** `include { name } from 'source'`, or `include { name as alias } from 'source'`. */
+/**
+ * `include { name } from 'source'`, or `include { name as alias } from 'source'`; `before` entries come first
+ * (`include { params as P ; workflow as W } from 'source'`, F-414).
+ */
 export const includeOf = (
   name: string,
   source: string,
   alias: string | null = null,
+  before: readonly { name: string; alias: string | null }[] = [],
 ): Include => ({
   kind: "Include",
   entries: [
+    ...before.map((e) => ({
+      kind: "IncludeEntry" as const,
+      name: identifier(e.name),
+      alias: e.alias === null ? null : identifier(e.alias),
+      range: NO_RANGE,
+    })),
     {
       kind: "IncludeEntry",
       name: identifier(name),

@@ -133,3 +133,62 @@ describe("F-314 AddInclude pipelines and plugins", () => {
     ).toBe("invalid");
   });
 });
+
+describe("F-414 AddInclude paramsAlias", () => {
+  const typed = {
+    "main.nf": "nextflow.enable.types = true\n\nworkflow {\n}\n",
+    "pipelines/p/main.nf":
+      "nextflow.enable.types = true\n\nparams {\n    names: String = 'a'\n}\n\nworkflow P {\n    main:\n    println params.names\n}\n\nworkflow {\n    main:\n    P()\n}\n",
+    "pipelines/q/main.nf":
+      "nextflow.enable.types = true\n\nworkflow {\n    main:\n    println 'q'\n}\n",
+  };
+  const add = (over: object = {}) => ({
+    kind: "addInclude" as const,
+    caller: "main.nf",
+    name: "workflow",
+    alias: "P",
+    paramsAlias: "PParams",
+    source: "./pipelines/p/main.nf",
+    ...over,
+  });
+
+  it("F-414 AR-21: AddInclude with paramsAlias writes `include { params as P ; workflow as W }` on one line, and the model binds P to the params block", async () => {
+    const state = await stateFor(typed);
+    const before = texts(state);
+    const r = accepted(state, add());
+    expect(main(r)).toBe(
+      "nextflow.enable.types = true\n\ninclude { params as PParams ; workflow as P } from './pipelines/p/main.nf'\n\nworkflow {\n}\n",
+    );
+    commit(state, r);
+    expect(state.model.file("main.nf")?.source.problems).toEqual([]);
+    expect(state.model.lookup("main.nf", "PParams")?.kind).toBe("include");
+    expect(state.model.lookup("main.nf", "P")?.kind).toBe("include");
+    const include = state.model
+      .file("main.nf")
+      ?.includes.find((i) => i.kind === "script");
+    const entries = include?.kind === "script" ? include.entries : [];
+    expect(entries.map((e) => [e.entry.name.name, e.pipeline])).toEqual([
+      ["params", true],
+      ["workflow", true],
+    ]);
+    const back = applyPatches(new Map(Object.entries(texts(state))), r.inverse);
+    expect(Object.fromEntries(back.files)).toEqual(before);
+  });
+
+  it("F-414 AR-21: AddInclude refuses a paramsAlias without `workflow`, a lower-case paramsAlias, a source with no params block and a bound alias", async () => {
+    const state = await stateFor(typed);
+    const before = texts(state);
+    for (const over of [
+      { name: "P2" },
+      { paramsAlias: "pParams" },
+      { paramsAlias: "" },
+      { paramsAlias: "P" },
+      { source: "./pipelines/q/main.nf", alias: "Q" },
+      { source: "plugin/nf-x" },
+    ])
+      refused(state, add(over));
+    expect(texts(state)).toEqual(before);
+    commit(state, accepted(state, add()));
+    refused(state, add({ alias: "P3" }));
+  });
+});

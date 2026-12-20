@@ -33,6 +33,15 @@ const say = (
   toast({ text, tone, key: "palette-add", action });
 };
 
+/** What an Include pipeline from GitHub did: reveals the folder in the Files view and shows the add's toast (F-414, UX-15, QA-11). */
+export function pipelineIncluded(outcome: {
+  readonly path: string | null;
+  readonly summary: string;
+}): void {
+  if (outcome.path !== null) filesStore.getState().reveal(outcome.path);
+  say(outcome.summary);
+}
+
 /** Adds a registry plugin to `nextflow.config` at the snapshot's release, and says so (F-505, IO-33, UX-15, QA-11). */
 export async function addRegistryPlugin(id: string): Promise<void> {
   const registry = registryStore.getState().state;

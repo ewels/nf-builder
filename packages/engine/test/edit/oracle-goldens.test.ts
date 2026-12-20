@@ -37,6 +37,7 @@ import { legacyProcessForm } from "../../src/form/read-legacy";
 import { processForm } from "../../src/form/read-process";
 import { workflowForm } from "../../src/form/read-workflow";
 import { type PaletteAddRequest, paletteAddPlan } from "../../src/palette-add";
+import { importPipelinePlan, pipelineReview } from "../../src/pipeline-import";
 import { formOf, readSchema } from "../../src/schema/document";
 import { diagnoseFiles } from "../diagnostics/open";
 import { readTree } from "../model/read-tree";
@@ -1839,6 +1840,57 @@ describe("F-603 samplesheet schema golden", () => {
       );
     expect(
       readTree(join(cases, "f603-column-added")).map((f) => f.path),
+    ).toEqual(Object.keys(result).sort());
+  });
+});
+
+describe("F-414 oracle goldens", () => {
+  it("F-414 step 7: importing tools/oracle/cases/f414-pipeline-repo into the blank template with the default choices produces tools/oracle/cases/f414-import-pipeline byte for byte", async () => {
+    const state = await stateFor(
+      Object.fromEntries(
+        readTree(
+          new URL("../../../lang-2610/templates/blank", import.meta.url)
+            .pathname,
+        ).map((f) => [f.path, f.text]),
+      ),
+    );
+    const files = readTree(join(cases, "f414-pipeline-repo"));
+    const base = {
+      target: entry,
+      name: "greetings",
+      label: "example/greetings",
+      files,
+    };
+    const review = pipelineReview(state, {
+      target: entry,
+      name: "greetings",
+      paths: files.map((f) => f.path),
+      files,
+    });
+    const configs = review.configs.filter((c) => c.ticked).map((c) => c.path);
+    const plan = importPipelinePlan(state, {
+      ...base,
+      choices: {
+        configs,
+        declare: review.reads
+          .filter(
+            (r) =>
+              r.kind === "declare" &&
+              r.configs.some((c) => configs.includes(c)),
+          )
+          .map((r) => r.name),
+      },
+    });
+    for (const command of plan.commands)
+      commit(state, accepted(state, command));
+    expect(state.model.diagnostics()).toEqual([]);
+    const result = texts(state);
+    for (const [path, text] of Object.entries(result))
+      await expect(text).toMatchFileSnapshot(
+        join(cases, "f414-import-pipeline", path),
+      );
+    expect(
+      readTree(join(cases, "f414-import-pipeline")).map((f) => f.path),
     ).toEqual(Object.keys(result).sort());
   });
 });

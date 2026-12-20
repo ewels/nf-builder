@@ -4,7 +4,13 @@ import type {
   AddConflict,
   EngineApi,
   EngineRefusal,
+  ImportPipelinePlanResult,
+  ImportPipelineRequest,
   LoadProgress,
+  PipelineEntryRequest,
+  PipelineEntryResult,
+  PipelineReviewRequest,
+  PipelineReviewResult,
   ProjectChange,
   ProjectFile,
   ProjectSummary,
@@ -306,7 +312,29 @@ export interface RestoredBackup {
   readonly droppedSources: readonly string[];
 }
 
-export interface WorkspaceApi extends EngineApi {
+/** A pipeline request with its files as downloaded bytes, decoded in the worker (F-414, ADR 0128). */
+type Downloaded<R extends { readonly files: readonly unknown[] }> = Omit<
+  R,
+  "files"
+> & { readonly files: readonly ImportFile[] };
+
+/** The engine's API without the three pipeline-import calls, which the page makes through `WorkspaceApi` with downloaded bytes (F-414). */
+export type PageEngineApi = Omit<
+  EngineApi,
+  "pipelineEntry" | "pipelineReview" | "importPipelinePlan"
+>;
+
+export interface WorkspaceApi extends PageEngineApi {
+  /** Decodes the files, then `EngineApi.pipelineEntry`; a file IO-12 refuses is a refusal (F-414). */
+  pipelineEntry(
+    request: Downloaded<PipelineEntryRequest>,
+  ): Promise<PipelineEntryResult | EngineRefusal>;
+  pipelineReview(
+    request: Downloaded<PipelineReviewRequest>,
+  ): Promise<PipelineReviewResult | EngineRefusal>;
+  importPipelinePlan(
+    request: Downloaded<ImportPipelineRequest>,
+  ): Promise<ImportPipelinePlanResult | EngineRefusal>;
   /** Counts what Export all would write, without zipping (F-406). */
   backupStats(): Promise<BackupStats>;
   /** Flushes autosave, then zips every stored project with a manifest (F-406, IO-04). */

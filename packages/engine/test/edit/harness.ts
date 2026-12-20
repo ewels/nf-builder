@@ -35,7 +35,11 @@ import { freshName, relativeSource } from "../../src/edit/names";
 import { applyPatches } from "../../src/edit/patches";
 import { referenceEdits } from "../../src/edit/references";
 import { itemSpan } from "../../src/edit/splice";
-import { folderOf, isManagedPath } from "../../src/files/paths";
+import {
+  folderOf,
+  isManagedPath,
+  newFolderProblem,
+} from "../../src/files/paths";
 import { registryFoldersOf } from "../../src/files/registry";
 import { declarationSource } from "../../src/form/declaration-text";
 import { migrationBlock, migrationInputs } from "../../src/form/migrate";
@@ -614,6 +618,28 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
       const d = pick(decls, c.b);
       if (!d) return null;
       const taken = new Set(state.model.file(caller)?.scope.keys() ?? []);
+      // F-414: a pipeline is included as `workflow as NAME`, with its params type when it has a params block
+      if (d.name === "workflow") {
+        const alias = freshName(`PIPE_${c.name.toUpperCase()}`, taken);
+        const hasParams =
+          state.model.file(d.path)?.declarations.get("params")?.pipeline ===
+          true;
+        return {
+          kind,
+          caller,
+          name: d.name,
+          alias,
+          ...(hasParams
+            ? {
+                paramsAlias: freshName(
+                  `Pipe${c.name.toLowerCase()}Params`,
+                  taken,
+                ),
+              }
+            : {}),
+          source: relativeSource(caller, d.path),
+        };
+      }
       return {
         kind,
         caller,
@@ -639,6 +665,52 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
         component,
         alias: taken.has(component) ? freshName(component, taken) : null,
         bundle: found ? null : bundle,
+      };
+    }
+    case "addIncludeConfig": {
+      // F-414: another config file of the project, not yet included, that doesn't include this one back
+      const configs = paths.filter(
+        (p) =>
+          state.model.file(p)?.source.language === "config" &&
+          !isManagedPath(p) &&
+          outermostRegistryFolder(p, registryFoldersOf(state.model)) === null,
+      );
+      const path = pick(configs, c.a);
+      if (!path) return null;
+      const includes = (from: string, to: string) =>
+        state.model
+          .file(from)
+          ?.includes.some(
+            (i) =>
+              i.kind === "config" &&
+              i.target.kind === "file" &&
+              i.target.path === to,
+          ) === true;
+      const target = pick(
+        configs.filter(
+          (p) => p !== path && !includes(path, p) && !includes(p, path),
+        ),
+        c.b,
+      );
+      return target
+        ? { kind, path, source: relativeSource(path, target) }
+        : null;
+    }
+    case "importFolder": {
+      // F-414: a small pipeline folder with a typed script, a comment-only one and a README (binary files are covered by import-folder.test.ts: the harness snapshots text only)
+      const folder = `pipelines/${c.name.toLowerCase()}`;
+      if (newFolderProblem(folder, state.model.tree) !== null) return null;
+      return {
+        kind,
+        folder,
+        files: [
+          {
+            path: "main.nf",
+            text: "nextflow.enable.types = true\n\nworkflow {\n}\n",
+          },
+          { path: "workflows/odd.nf", text: "// helper\n" },
+          { path: "README.md", text: "Imported.\n" },
+        ],
       };
     }
     case "makeLocalCopy": {
@@ -1353,6 +1425,23 @@ function checkAccepted(
         patches.length === 0 ? [] : [command.path],
       );
       break;
+    case "addIncludeConfig": {
+      // F-414: one insertion in the config file, of an includeConfig statement
+      expect(patches.map((p) => p.path)).toEqual([command.path]);
+      const patch = patches[0];
+      if (patch?.kind !== "edit") throw new Error("no config edit");
+      expect(patch.edits.length).toBe(1);
+      expect(patch.edits[0]?.text).toContain("includeConfig ");
+      break;
+    }
+    case "importFolder":
+      // F-414: only creates, all under the folder, one per file
+      expect(patches.length).toBe(command.files.length);
+      for (const p of patches) {
+        expect(p.kind).toBe("create");
+        expect(p.path.startsWith(`${command.folder}/`)).toBe(true);
+      }
+      break;
     case "createFile":
       expect(patches).toEqual([
         { kind: "create", path: command.path, text: command.text ?? "" },
@@ -1594,6 +1683,8 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
   regenerateMetroMap: ["addMetroMap", "createProcess", "addCall"],
   // F-305: a workflow with a factory gives it a chain or a factory to edit
   updateStatement: ["addFactory"],
+  // F-414: a second config file to include
+  addIncludeConfig: ["createFile"],
   // F-323: a function in a script, included by another, gives an include an entry that can take an alias
   updateInclude: ["createFunction", "addInclude"],
 };

@@ -160,19 +160,25 @@ export function fetchngsRepo(): MockRepo {
  */
 export function corpusRepo(id: string, repo: string, ref: string): MockRepo {
   const dir = corpusDir(id);
-  const files: { path: string; bytes: Buffer }[] = [];
+  const files = filesUnder(dir);
+  const made = repoFromFiles(repo, pinnedSha(id), files);
+  return { ...made, refs: { ...made.refs, [ref]: made.sha } };
+}
+
+/** Every file under `dir` (skipping `.git`), as repository files with their bytes. */
+export function filesUnder(dir: string): { path: string; bytes: Buffer }[] {
+  const out: { path: string; bytes: Buffer }[] = [];
   const walk = (rel: string) => {
     for (const entry of readdirSync(join(dir, rel), { withFileTypes: true })) {
       const path = rel === "" ? entry.name : `${rel}/${entry.name}`;
       if (entry.name === ".git") continue;
       if (entry.isDirectory()) walk(path);
       else if (entry.isFile())
-        files.push({ path, bytes: readFileSync(join(dir, path)) });
+        out.push({ path, bytes: readFileSync(join(dir, path)) });
     }
   };
   walk("");
-  const made = repoFromFiles(repo, pinnedSha(id), files);
-  return { ...made, refs: { ...made.refs, [ref]: made.sha } };
+  return out;
 }
 
 const read = (...parts: string[]): Buffer =>
@@ -202,6 +208,51 @@ export function reportRepo(): MockRepo {
     },
     { path: "work/stale.txt", bytes: Buffer.from("stale\n") },
     { path: "notes.txt", bytes: Buffer.from([0x63, 0xe9, 0x0a]) },
+  ]);
+}
+
+/** The generated PNG of the pipeline repository: the signature and some bytes that aren't UTF-8 (F-414). */
+export const LOGO_PNG = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff, 0xfe, 0x80, 0x01,
+  0x02,
+]);
+
+/** The typed pipeline (oracle case f414-pipeline-repo) plus `assets/logo.png`, at `sha` (F-414). */
+export function pipelineRepo(
+  repo = "example/greetings",
+  sha = "b".repeat(40),
+): MockRepo {
+  const made = repoFromFiles(repo, sha, [
+    ...filesUnder(join(REPO_ROOT, "tools/oracle/cases/f414-pipeline-repo")),
+    { path: "assets/logo.png", bytes: LOGO_PNG },
+  ]);
+  return { ...made, refs: { ...made.refs, "v1.0": sha, main: sha } };
+}
+
+/** A pipeline that isn't typed: no `nextflow.enable.types` in main.nf (F-414). */
+export function legacyPipelineRepo(
+  repo = "example/legacy",
+  sha = "c".repeat(40),
+): MockRepo {
+  const text = (value: string) => Buffer.from(value);
+  return repoFromFiles(repo, sha, [
+    {
+      path: "main.nf",
+      bytes: text(
+        "include { SAY } from './modules/say.nf'\n\nworkflow {\n    SAY(channel.of('hi'))\n}\n",
+      ),
+    },
+    {
+      path: "nextflow.config",
+      bytes: text("params.outdir = 'results'\n"),
+    },
+    {
+      path: "modules/say.nf",
+      bytes: text(
+        'process SAY {\n    input:\n    val x\n\n    output:\n    stdout\n\n    script:\n    "echo $x"\n}\n',
+      ),
+    },
+    { path: "README.md", bytes: text("# legacy\n") },
   ]);
 }
 

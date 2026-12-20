@@ -5,7 +5,6 @@ import {
   type ApplyOutcome,
   type Diagnostic,
   type DocumentationTarget,
-  type EngineApi,
   NO_FILTER,
   nodeAtRange,
   type ProblemFilter,
@@ -32,6 +31,7 @@ import {
 import { isReadOnly } from "../read-only/read-only-store";
 import { pluginStore } from "../registry/plugin-store";
 import { type SchemaActions, schemaStore } from "../schema/schema-store";
+import type { PageEngineApi } from "../workspace/types";
 
 export type DiagnosticsStatus =
   | "idle"
@@ -115,7 +115,7 @@ const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 export function createProblemsStore(options: {
-  engine: () => EngineApi;
+  engine: () => PageEngineApi;
   workspace: StoreApi<WorkspaceState & WorkspaceActions>;
   /** The plugin store's key: a new key pulls the diagnostics again at the same revision (F-505, FI-03). */
   pluginsKey?: StoreApi<{ readonly pluginsKey: string }>;

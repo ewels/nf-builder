@@ -26,6 +26,7 @@ import {
 import { getEngine } from "../engine/engine-client";
 import { isReadOnly } from "../read-only/read-only-store";
 import { toast } from "../ui/toast-store";
+import type { PageEngineApi } from "../workspace/types";
 
 export interface PopupRequest {
   /** What the form edits; without it the node's declaration is (F-316). */
@@ -397,7 +398,7 @@ export function draftProblems(draft: DeclarationForm): FieldProblem[] {
 
 export function createPopupStore(deps: {
   readonly canvas: CanvasStore;
-  readonly engine: () => EngineApi;
+  readonly engine: () => PageEngineApi;
   readonly readOnly: () => boolean;
 }): StoreApi<PopupStore> {
   return createStore<PopupStore>()((set, get) => {
