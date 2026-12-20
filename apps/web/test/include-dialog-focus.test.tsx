@@ -108,6 +108,15 @@ describe("F-414 include dialog focus", () => {
     expect(heading?.getAttribute("tabindex")).toBe("-1");
     expect(document.activeElement).toBe(heading);
     expect(included).not.toHaveBeenCalled();
+    // a second Enter lands on the heading, not on a button
+    await act(async () => {
+      for (const type of ["keydown", "keypress", "keyup"])
+        heading?.dispatchEvent(
+          new KeyboardEvent(type, { key: "Enter", bubbles: true }),
+        );
+    });
+    expect(included).not.toHaveBeenCalled();
+    expect(host.querySelector("h3.include-heading")).toBe(heading);
     await click("Back");
     expect(button("Review")).toBeDefined();
     expect(document.activeElement).toBe(

@@ -339,7 +339,11 @@ describe("pipelineReview", () => {
         ticked: false,
         warnings: ["Its path can't be written in includeConfig."],
       });
-    expect(configs.get("conf/empty.config")).toMatchObject({ ticked: false });
+    expect(configs.get("conf/empty.config")).toEqual({
+      path: "conf/empty.config",
+      ticked: false,
+      warnings: ["It's empty."],
+    });
   });
 
   it("F-414 IO-23: pipelineEntry refuses a typed entry script that starts with a byte order mark, naming it and not static typing", async () => {

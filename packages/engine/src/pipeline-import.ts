@@ -319,7 +319,7 @@ function scanConfig(parser: SourceParser, text: string): ConfigScan {
   });
   return {
     empty: ast.statements.length === 0,
-    processOnly,
+    processOnly: processOnly && ast.statements.length > 0,
     plugins,
     manifest,
     profiles,
@@ -388,11 +388,11 @@ function configChoice(
     warnings.push("Includes a config nf-builder can't check.");
   if (/["'`$\\\r\n]/.test(path))
     warnings.push("Its path can't be written in includeConfig.");
-  if (warnings.length === 0 && !scan.processOnly)
+  if (scan.empty) warnings.push("It's empty.");
+  else if (warnings.length === 0 && !scan.processOnly)
     warnings.push("Sets more than process settings.");
   // selector warnings below are shown, but don't untick a file that is otherwise fine
-  const ticked =
-    warnings.length === 0 && path.startsWith("conf/") && !scan.empty;
+  const ticked = warnings.length === 0 && path.startsWith("conf/");
   const prefix = `${names.workflow}:`;
   for (const pattern of scan.selectors) {
     if (pattern.startsWith(prefix)) continue;
