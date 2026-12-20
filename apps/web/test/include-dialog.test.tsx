@@ -173,7 +173,7 @@ describe("F-414 include dialog, GitHub route", () => {
     expect(checking).toContain("Checking example/greetings…");
   });
 
-  it("F-414 IO-23 QA-11: step 2 lists the params, the config files as checkboxes with their warnings described by aria-describedby, and the declarations of the ticked configs only; Back returns to step 1", () => {
+  it("F-414 IO-23 QA-11: step 2 lists the params, the config files as checkboxes with their warnings described by aria-describedby, and the declarations of the ticked configs only; the buttons are Back and Include pipeline", () => {
     const out = reviewing(["conf/base.config", "conf/modules.config"]);
     expect(out).toContain("pipelines/greetings");
     expect(out).toContain("GREETINGS");

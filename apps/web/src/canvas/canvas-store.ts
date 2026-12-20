@@ -1,7 +1,6 @@
 // The canvas store (F-205, AR-30): the open project's summary, its workflow tabs and the active tab's projection, the
 // UI's read-only copy. The engine is injected so tests use a fake; `canvasStore` uses the worker-backed one. The project
 // store (F-202) opens stored projects in the worker and hands the summary to `show`; `open` is the test hook's raw open.
-
 import {
   type ApplyOptions,
   type ApplyOutcome,
@@ -1387,7 +1386,7 @@ export function createCanvasStore(
           pendingPlacement = null;
           return {
             ok: false,
-            message: `Couldn't add ${plan.name}: ${applied.message} Nothing was changed.`,
+            message: `Couldn't add ${plan.name}: ${applied.message}${/Nothing was changed\.$/.test(applied.message) ? "" : " Nothing was changed."}`,
           };
         }
         endRevision = applied.revision;

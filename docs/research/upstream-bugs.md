@@ -54,6 +54,7 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 46 | Nextflow runtime | A `List<String>` record field read from the CSV cell `x;y` becomes `[x, ;, y]`, the string split into characters, with no error | F-603 | no |
 | 47 | Nextflow docs | Typed parameters doesn't say that an empty samplesheet cell reads as null (so a non-nullable field fails), that a missing column is allowed for a `T?` field, or that extra columns are kept | F-603 | no |
 | 48 | nf-docs | A record input component typed `Path?` and a `Bag<Path>` input are left out of the process inputs | F-606 | no |
+| 49 | nf-lang lexer | A script that starts with a UTF-8 byte order mark fails to parse ("Unexpected character" at 1:1), although Groovy accepts one | F-414 | no |
 
 ## Details
 
@@ -1023,3 +1024,24 @@ In a git repository holding it: `nf-docs generate . --format json -o out.json --
 - **What happens:** `ONE` lists `id` (`val`) and `a` (`path`) only; `b` is missing. `TWO` has no inputs. The `@param` text for `b` and `reports` is not shown anywhere.
 - **Expected:** every input is listed with its type and description.
 - **nf-builder:** the samplesheet-multiqc template uses both shapes (`FASTQC` `fastq_2`, `MULTIQC` `reports`); its oracle case records them as `docs.known` (ADR 0095). The published site of a project built from it lacks those two inputs until nf-docs is fixed.
+
+### 49. A UTF-8 byte order mark at the start of a script fails to parse
+
+Reproduced with the pinned 26.10.7 dist. Write `main.nf` as the bytes `EF BB BF` followed by:
+
+```nextflow
+nextflow.enable.types = true
+
+workflow {
+    main:
+    println 'hello'
+}
+```
+
+For example, save the script as `plain.nf`, then `printf '\xef\xbb\xbf' | cat - plain.nf > main.nf`.
+
+What happens: `nextflow lint .` reports "Unexpected character" at 1:1 and "Module could not be parsed"; `nextflow run main.nf -stub` fails with "Script compilation failed". The same file without the three bytes lints clean and runs.
+
+What should happen: the byte order mark is skipped, as Groovy and most editors do; files saved by some Windows editors start with one.
+
+How nf-builder handles it: our lexer agrees ("Unexpected character"). Import keeps the bytes as they are (ADR 0057). Include pipeline's GitHub route refuses such an entry script with that reason instead of the static typing one (F-414, ADR 0128).

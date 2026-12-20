@@ -403,8 +403,12 @@
 /* Include pipeline, GitHub route (F-414): the review's params table and its checkbox groups */
 .include-heading {
   margin: var(--space-3) 0 var(--space-1);
-  font-size: var(--text-sm);
+  font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
+}
+
+.include-heading:focus {
+  outline: none;
 }
 
 .include-params {
@@ -438,6 +442,7 @@
 .include-group legend {
   padding: 0;
   margin-bottom: var(--space-2);
+  font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
 }
 

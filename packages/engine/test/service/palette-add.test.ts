@@ -289,6 +289,25 @@ describe("F-314 palette add plans", () => {
     );
   });
 
+  it("F-414 ADR-0076: a named workflow gets record(<first param>: <default>) when every param has a default, and nothing to fill in", async () => {
+    const p = await open([
+      {
+        path: "sub.nf",
+        text: `${TYPES}workflow SUB {\n    main:\n    channel.of(1).view()\n}\n`,
+      },
+    ]);
+    const plan = await p.plan({
+      item: "include-pipeline",
+      target: { path: "sub.nf", workflow: "SUB" },
+      choice: { path: "pipelines/defaults/main.nf" },
+    });
+    expect(plan.commands[1]).toMatchObject({
+      callee: "DEFAULTS",
+      arguments: "record(name: 'world')",
+    });
+    expect(plan.summary).not.toContain("Fill in");
+  });
+
   it("F-314: refusals say why, and change nothing", async () => {
     const p = await open();
     const base = p.snapshot();

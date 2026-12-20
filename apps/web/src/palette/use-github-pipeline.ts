@@ -191,10 +191,11 @@ export function useGithubPipeline(
           control.signal,
         );
         if (mine !== run.current) return;
+        const label = repoSlug(listed.review.input.repo);
         const entry = await fetchEntry(
           client,
           listed,
-          (paths, files) => workspace.pipelineEntry({ paths, files }),
+          (paths, files) => workspace.pipelineEntry({ paths, files, label }),
           { signal: control.signal, onProgress: progress },
         );
         if (mine !== run.current) return;
@@ -212,6 +213,7 @@ export function useGithubPipeline(
           name: listed.review.input.repo.name,
           paths: listed.plan.files.map((f) => f.path),
           files,
+          label,
         });
         if (mine !== run.current) return;
         if ("ok" in reviewed) {

@@ -315,6 +315,7 @@ test.describe("F-414", () => {
     const before = digests(await stored(page));
     const dialog = await review(page, "example/legacy");
     const alert = dialog.getByRole("alert");
+    await expect(alert).toContainText("example/legacy");
     await expect(alert).toContainText("static typing");
     await expect(alert).toContainText("Nothing was changed.");
     // still step 1

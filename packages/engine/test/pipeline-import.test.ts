@@ -317,6 +317,54 @@ describe("pipelineReview", () => {
     });
   });
 
+  it("F-414 IO-23: pipelineReview unticks, with a warning, a config whose path includeConfig can't write, and doesn't pre-tick an empty config", async () => {
+    const s = await stateFor(blank());
+    const process = "process {\n    cpus = 1\n}\n";
+    const files = withFiles({
+      "conf/it's.config": process,
+      "conf/a$b.config": process,
+      "conf/back\\slash.config": process,
+      "conf/empty.config": "",
+    });
+    const configs = new Map(
+      review(s, files).configs.map((c) => [c.path, c] as const),
+    );
+    for (const p of [
+      "conf/it's.config",
+      "conf/a$b.config",
+      "conf/back\\slash.config",
+    ])
+      expect(configs.get(p)).toEqual({
+        path: p,
+        ticked: false,
+        warnings: ["Its path can't be written in includeConfig."],
+      });
+    expect(configs.get("conf/empty.config")).toMatchObject({ ticked: false });
+  });
+
+  it("F-414 IO-23: pipelineEntry refuses a typed entry script that starts with a byte order mark, naming it and not static typing", async () => {
+    const s = await stateFor({ "main.nf": "workflow {\n}\n" });
+    const text = `\uFEFF${TYPES}workflow {\n    main:\n    println 'x'\n}\n`;
+    const message = thrown(() =>
+      pipelineEntry(s, {
+        paths: ["main.nf"],
+        files: [{ path: "main.nf", text }],
+        label: "example/greetings",
+      }),
+    );
+    expect(message).toBe(
+      "main.nf in example/greetings starts with a byte order mark, which Nextflow can't parse. Nothing was changed.",
+    );
+    expect(
+      thrown(() =>
+        pipelineEntry(s, {
+          paths: ["main.nf"],
+          files: [{ path: "main.nf", text }],
+        }),
+      ),
+    ).toContain("main.nf in This repository starts with a byte order mark");
+  });
+
   it("F-414 IO-23: pipelineReview lists params.<name> reads of each config: declare with type and default from the root nextflow.config literal (String, Integer, Float, Boolean, else String?), nested for a pipeline param, declared when the caller has it", async () => {
     const caller = blank();
     caller["main.nf"] =
@@ -396,7 +444,8 @@ describe("pipelineReview", () => {
     expect(choice?.warnings).toEqual([
       "withName 'NFCORE_GREETINGS:GREET_ALL:GREET' won't match once included: process names start with GREETINGS:.",
     ]);
-    expect(choice?.ticked).toBe(false);
+    // a selector warning is shown but doesn't untick a process-only conf/ file
+    expect(choice?.ticked).toBe(true);
   });
 });
 

@@ -984,7 +984,7 @@ cases:
     spec: [F-414, UX-15, IO-23]
     sources:
       - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
-    lint: { expect: ok }
+    lint: { expect: ok, clean: true }
     run:
       expect: ok
       args: ["-stub", "--greetings.names", "x,y"]
@@ -1010,7 +1010,7 @@ cases:
     spec: [F-414, IO-23, UX-15, AR-21]
     sources:
       - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
-    lint: { expect: ok }
+    lint: { expect: ok, clean: true }
     run: { expect: ok }
   - id: f314-plugin-factory-include
     about: The blank template with nf-sqldb in the plugins block and `include { fromQuery } from 'plugin/nf-sqldb'`, as a plugin factory's palette add writes it; lint only, as a run would download the plugin.

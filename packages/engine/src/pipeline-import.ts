@@ -113,6 +113,11 @@ export function pipelineEntry(
   const script = createSourceFile(path, text, state.parser);
   if (script.language !== "nextflow" || script.ast === null)
     throw refusal(`${path} in ${label} can't be read as a script.`, path);
+  if (text.startsWith("\uFEFF"))
+    throw refusal(
+      `${path} in ${label} starts with a byte order mark, which Nextflow can't parse.`,
+      path,
+    );
   if (!script.ast.typesEnabled)
     throw refusal(
       `${label} can't be included: an included pipeline must enable static typing (set \`nextflow.enable.types = true\` in ${path}). Most pipelines on GitHub, nf-core's included, aren't typed yet.`,
@@ -216,6 +221,7 @@ function paramsScript(
 }
 
 interface ConfigScan {
+  readonly empty: boolean;
   readonly processOnly: boolean;
   readonly plugins: boolean;
   readonly manifest: boolean;
@@ -226,6 +232,7 @@ interface ConfigScan {
 }
 
 const UNREADABLE: ConfigScan = {
+  empty: false,
   processOnly: false,
   plugins: false,
   manifest: false,
@@ -288,6 +295,7 @@ function scanConfig(parser: SourceParser, text: string): ConfigScan {
     return undefined;
   });
   return {
+    empty: ast.statements.length === 0,
     processOnly,
     plugins,
     manifest,
@@ -375,8 +383,13 @@ function configChoice(
   if (scan.profiles) warnings.push("Adds profiles to this project's.");
   if (scan.dynamicInclude)
     warnings.push("Includes a config nf-builder can't check.");
+  if (/["'`$\\\r\n]/.test(path))
+    warnings.push("Its path can't be written in includeConfig.");
   if (warnings.length === 0 && !scan.processOnly)
     warnings.push("Sets more than process settings.");
+  // selector warnings below are shown, but don't untick a file that is otherwise fine
+  const ticked =
+    warnings.length === 0 && path.startsWith("conf/") && !scan.empty;
   const prefix = `${names.workflow}:`;
   for (const pattern of scan.selectors) {
     if (pattern.startsWith(prefix)) continue;
@@ -385,7 +398,6 @@ function configChoice(
         `withName '${pattern}' won't match once included: process names start with ${names.workflow}:.`,
       );
   }
-  const ticked = warnings.length === 0 && path.startsWith("conf/");
   return { path, ticked, warnings };
 }
 

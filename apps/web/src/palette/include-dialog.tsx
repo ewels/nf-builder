@@ -6,7 +6,7 @@ import type {
   IncludeCandidate,
   PipelineReviewResult,
 } from "@nf-builder/engine";
-import { type JSX, useId, useRef, useState } from "react";
+import { type JSX, useEffect, useId, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { githubAccount, useGithubAccount } from "../github/account-store";
 import { ImportErrorNote } from "../import/import-error-actions";
@@ -48,12 +48,17 @@ export function GithubRepoStep(props: {
     readonly login: string | null;
   };
   onSignIn(opener: HTMLElement): void;
+  /** Focus the Repository field when this step appears (after Back from the review). */
+  readonly focusRepo?: boolean;
 }): JSX.Element {
   const { view, account } = props;
   const { state } = view;
   const busy = BUSY.has(state.status);
   const repoInput = useRef<HTMLInputElement>(null);
   const refInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (props.focusRepo === true) repoInput.current?.focus();
+  }, [props.focusRepo]);
   return (
     <>
       <FormRow stacked label="Repository">
@@ -147,6 +152,12 @@ export function PipelineReviewStep(props: {
 }): JSX.Element | null {
   const ids = useId();
   const { state } = props.view;
+  const heading = useRef<HTMLHeadingElement>(null);
+  // entering the review moves focus off the button that got here, so another Enter doesn't include at once
+  const entered = state.status === "reviewing";
+  useEffect(() => {
+    if (entered) heading.current?.focus();
+  }, [entered]);
   if (state.status !== "reviewing") return null;
   const { review, ticked, declined, progress } = state;
   const busy = progress !== null;
@@ -162,7 +173,9 @@ export function PipelineReviewStep(props: {
         <code>{review.folder}</code>
         {` · called ${names.workflow} · ${count(props.count)}`}
       </p>
-      <h3 className="include-heading">Params</h3>
+      <h3 ref={heading} tabIndex={-1} className="include-heading">
+        Params
+      </h3>
       {review.params.length === 0 ? (
         <p className="muted">This pipeline takes no params.</p>
       ) : (
@@ -219,7 +232,8 @@ export function PipelineReviewStep(props: {
                   <span>{c.path}</span>
                 </label>
                 {c.warnings.map((w, n) => (
-                  <p key={w} id={warnId(n)} className="muted">
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the list is fixed per review and the id is by index
+                  <p key={n} id={warnId(n)} className="muted">
                     {w}
                   </p>
                 ))}
@@ -272,6 +286,8 @@ export function PipelineReviewStep(props: {
 export function GithubButtons(props: {
   readonly view: GithubPipelineView;
   onCancel(): void;
+  /** Called after Back, once the view is on step 1. */
+  onBack?(): void;
 }): JSX.Element {
   const { view } = props;
   const { state } = view;
@@ -284,7 +300,10 @@ export function GithubButtons(props: {
           type="button"
           className="btn btn-secondary"
           disabled={including}
-          onClick={view.back}
+          onClick={() => {
+            view.back();
+            props.onBack?.();
+          }}
         >
           Back
         </button>
@@ -335,6 +354,7 @@ export function IncludeDialog({
   const [source, setSource] = useState<Source>(
     isPipeline && pick.candidates.length === 0 ? "github" : "project",
   );
+  const [backed, setBacked] = useState(false);
   const github = useGithubPipeline(pick.at, (outcome) => {
     // closing the dialog first returns focus to the palette item, as Cancel does (UX-15, QA-11)
     modal.ref.current?.close();
@@ -394,6 +414,7 @@ export function IncludeDialog({
             <GithubRepoStep
               view={github}
               account={{ mode, login }}
+              focusRepo={backed}
               onSignIn={(opener) =>
                 githubAccount().getState().openDialog(opener)
               }
@@ -447,7 +468,11 @@ export function IncludeDialog({
             </button>
           </>
         ) : (
-          <GithubButtons view={github} onCancel={cancel} />
+          <GithubButtons
+            view={github}
+            onCancel={cancel}
+            onBack={() => setBacked(true)}
+          />
         )}
       </DialogFooter>
     </dialog>

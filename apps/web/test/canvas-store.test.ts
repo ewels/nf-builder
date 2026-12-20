@@ -3940,7 +3940,9 @@ describe("F-414 includeGithubPipeline", () => {
     ...over,
   });
 
-  function pipelining(options: { refuse?: EngineRefusal } = {}) {
+  function pipelining(
+    options: { refuse?: EngineRefusal; refuseCall?: string } = {},
+  ) {
     const log: string[] = [];
     const applies: { command: Record<string, unknown>; options: unknown }[] =
       [];
@@ -3976,8 +3978,21 @@ describe("F-414 includeGithubPipeline", () => {
         log.push(`${command.kind}@${rev}`);
         applies.push({ command, options: applyOptions });
         revision = rev + 1;
+        if (options.refuseCall !== undefined && command.kind === "addCall")
+          return {
+            ok: false,
+            revision: rev,
+            code: "refused",
+            message: options.refuseCall,
+            path: "main.nf",
+            problems: [],
+          };
         if (command.kind === "addCall") called = true;
         return changeAt(revision, wf);
+      },
+      undo: async (rev: number) => {
+        log.push(`undo@${rev}`);
+        return changeAt(rev - 1, wf);
       },
       history: async () => EMPTY_HISTORY,
       setLayout: async (write: LayoutWrite) => ({
@@ -4108,5 +4123,23 @@ describe("F-414 includeGithubPipeline", () => {
       message: "example/greetings can't be included. Nothing was changed.",
     });
     expect(h.applies).toEqual([]);
+  });
+
+  it("F-414 AR-23: a refusal that already ends 'Nothing was changed.' is wrapped without saying it twice", async () => {
+    const own = "main.nf already calls GREETINGS. Nothing was changed.";
+    const h = pipelining({ refuseCall: own });
+    const store = make(h);
+    await store.getState().open(request);
+    expect(await store.getState().includeGithubPipeline(include())).toEqual({
+      ok: false,
+      message: `Couldn't add GREETINGS: ${own}`,
+    });
+    const plain = pipelining({ refuseCall: "Already called." });
+    const other = make(plain);
+    await other.getState().open(request);
+    expect(await other.getState().includeGithubPipeline(include())).toEqual({
+      ok: false,
+      message: "Couldn't add GREETINGS: Already called. Nothing was changed.",
+    });
   });
 });
