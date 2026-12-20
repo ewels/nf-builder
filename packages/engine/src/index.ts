@@ -311,14 +311,7 @@ export type {
   PipelineReview,
   PipelineReviewRequest,
 } from "./pipeline-import";
-export {
-  importPipelinePlan,
-  manifestMainScript,
-  pipelineEntry,
-  pipelineFolder,
-  pipelineReview,
-  reviewedConfigs,
-} from "./pipeline-import";
+export { reviewedConfigs } from "./pipeline-import";
 export {
   type PluginScopes,
   pluginConfigNodes,

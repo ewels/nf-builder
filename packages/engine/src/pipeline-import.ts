@@ -7,7 +7,6 @@ import {
   type ConfigAst,
   type ConfigStatement,
   type EditCommand,
-  type ImportedFolderFile,
   type ParamRow,
   type ScriptSourceFile,
   type SourceParser,
@@ -20,7 +19,7 @@ import { paramRows } from "./edit/commands/params-outputs";
 import { EditRefusal } from "./edit/refusal";
 import { joinFolder } from "./files/paths";
 import type { ProjectFile, ProjectModel } from "./model/project";
-import type { PaletteAddPlan } from "./palette-add";
+import { callKey, type PaletteAddPlan } from "./palette-add";
 import {
   type NestedParam,
   nestedParams,
@@ -28,7 +27,6 @@ import {
   pipelineCallCommands,
   pipelineNames,
 } from "./pipeline-call";
-import { formatNodeKey } from "./projection/keys";
 import { createSourceFile } from "./source/source-file";
 
 const ROOT_CONFIG = "nextflow.config";
@@ -40,15 +38,40 @@ export interface PipelineEntryRequest {
   /** `owner/name`, for the refusals; "This repository" when absent. */
   readonly label?: string;
 }
-export type PipelineEntryResult =
-  | { readonly kind: "entry"; readonly path: string }
-  | { readonly kind: "needs"; readonly path: string };
+export type PipelineEntryResult = {
+  readonly kind: "entry" | "needs";
+  readonly path: string;
+};
 
 const refusal = (why: string, path: string) =>
   new EditRefusal("invalid", `${why} Nothing was changed.`, path);
 
 const textOf = (files: readonly ProjectFile[], path: string) =>
   files.find((f) => f.path === path)?.text;
+
+/** The values assigned to `scope.key` (as `scope.key = v` or inside `scope { key = v }`), in source order. */
+function configValues(
+  ast: ConfigAst,
+  scope: string,
+  key: string,
+): readonly AstNode[] {
+  const values: AstNode[] = [];
+  for (const item of ast.statements as readonly AstNode[]) {
+    const s = item as ConfigStatement;
+    if (s.kind === "ConfigAssign" && s.path.length === 2) {
+      if (s.path[0]?.name === scope && s.path[1]?.name === key)
+        values.push(s.value);
+    } else if (s.kind === "ConfigBlock" && s.name.name === scope)
+      for (const inner of s.statements)
+        if (
+          inner.kind === "ConfigAssign" &&
+          inner.path.length === 1 &&
+          inner.path[0]?.name === key
+        )
+          values.push(inner.value);
+  }
+  return values;
+}
 
 /** The `manifest.mainScript` of a config text, as a plain relative path; null when there is none or it isn't a literal. */
 export function manifestMainScript(
@@ -57,29 +80,12 @@ export function manifestMainScript(
 ): string | null {
   const ast = configAst(state.parser, configText);
   if (ast === null) return null;
-  let found: string | null = null;
-  const take = (value: AstNode) => {
-    if (value.kind === "String")
-      found = (value as unknown as { value: string }).value.replace(
-        /^(\.\/)+/,
-        "",
-      );
-  };
-  for (const item of ast.statements as readonly AstNode[]) {
-    const s = item as ConfigStatement;
-    if (s.kind === "ConfigAssign" && s.path.length === 2) {
-      if (s.path[0]?.name === "manifest" && s.path[1]?.name === "mainScript")
-        take(s.value);
-    } else if (s.kind === "ConfigBlock" && s.name.name === "manifest")
-      for (const inner of s.statements)
-        if (
-          inner.kind === "ConfigAssign" &&
-          inner.path.length === 1 &&
-          inner.path[0]?.name === "mainScript"
-        )
-          take(inner.value);
-  }
-  return found;
+  const value = configValues(ast, "manifest", "mainScript").findLast(
+    (v) => v.kind === "String",
+  );
+  return value === undefined
+    ? null
+    : (value as unknown as { value: string }).value.replace(/^(\.\/)+/, "");
 }
 
 function configAst(parser: SourceParser, text: string): ConfigAst | null {
@@ -87,15 +93,21 @@ function configAst(parser: SourceParser, text: string): ConfigAst | null {
   return file.language === "config" ? file.ast : null;
 }
 
+interface FoundEntry {
+  readonly result: PipelineEntryResult;
+  /** The parsed entry script; null when it still has to be downloaded. */
+  readonly script: ScriptSourceFile | null;
+}
+
 /**
  * Which script is the pipeline's entry (the root `manifest.mainScript`, else `main.nf`), and whether it can be included.
  * `needs` asks the page to download that script first. Throws an EditRefusal (4.11 wording) for a repository that isn't a
  * typed pipeline; changes nothing.
  */
-export function pipelineEntry(
+function findEntry(
   state: Pick<EditState, "parser">,
   request: PipelineEntryRequest,
-): PipelineEntryResult {
+): FoundEntry {
   const label = request.label ?? "This repository";
   const { paths, files } = request;
   const config = textOf(files, ROOT_CONFIG);
@@ -109,7 +121,8 @@ export function pipelineEntry(
       path,
     );
   const text = textOf(files, path);
-  if (text === undefined) return { kind: "needs", path };
+  if (text === undefined)
+    return { result: { kind: "needs", path }, script: null };
   const script = createSourceFile(path, text, state.parser);
   if (script.language !== "nextflow" || script.ast === null)
     throw refusal(`${path} in ${label} can't be read as a script.`, path);
@@ -128,12 +141,24 @@ export function pipelineEntry(
       `${path} in ${label} has no entry workflow, so it isn't a pipeline.`,
       path,
     );
-  return { kind: "entry", path };
+  return { result: { kind: "entry", path }, script };
 }
+
+/** The public face of `findEntry`: just the answer. */
+export function pipelineEntry(
+  state: Pick<EditState, "parser">,
+  request: PipelineEntryRequest,
+): PipelineEntryResult {
+  return findEntry(state, request).result;
+}
+
+/** The repository name with characters other than letters, digits, `_` and `-` as `_`. */
+const repoStem = (name: string) =>
+  name.replace(/[^A-Za-z0-9_-]/g, "_") || "pipeline";
 
 /** `pipelines/<repo>`: the repository name with characters other than letters, digits, `_` and `-` as `_`, then `_2`, `_3`, ... when taken, compared ignoring case. */
 export function pipelineFolder(model: ProjectModel, repoName: string): string {
-  const base = repoName.replace(/[^A-Za-z0-9_-]/g, "_") || "pipeline";
+  const base = repoStem(repoName);
   const lower = model.paths().map((p) => p.toLowerCase());
   const taken = (folder: string) => {
     const f = folder.toLowerCase();
@@ -276,8 +301,6 @@ function scanConfig(parser: SourceParser, text: string): ConfigScan {
     }
     if (head !== "process" || s.kind === "ConfigApplyBlock")
       processOnly = false;
-    if (s.kind === "ConfigInclude") processOnly = false;
-    if (item.kind === "Unparsed") processOnly = false;
   }
   const visit = (statements: readonly AstNode[]) => {
     for (const node of statements) {
@@ -308,8 +331,8 @@ function scanConfig(parser: SourceParser, text: string): ConfigScan {
 
 /** The type and default a declared param gets from the root nextflow.config literal (4.15), else `String?`. */
 function declaredRow(
-  parser: SourceParser,
   rootText: string | undefined,
+  rootAst: ConfigAst | null,
   name: string,
 ): ParamRow {
   const fallback: ParamRow = {
@@ -318,28 +341,8 @@ function declaredRow(
     type: "String?",
     value: null,
   };
-  if (rootText === undefined) return fallback;
-  const file = createSourceFile(ROOT_CONFIG, rootText, parser);
-  if (file.language !== "config" || file.ast === null) return fallback;
-  let value: AstNode | null = null;
-  for (const item of file.ast.statements as readonly AstNode[]) {
-    const s = item as ConfigStatement;
-    if (
-      s.kind === "ConfigAssign" &&
-      s.path.length === 2 &&
-      s.path[0]?.name === "params" &&
-      s.path[1]?.name === name
-    )
-      value = s.value;
-    else if (s.kind === "ConfigBlock" && s.name.name === "params")
-      for (const inner of s.statements)
-        if (
-          inner.kind === "ConfigAssign" &&
-          inner.path.length === 1 &&
-          inner.path[0]?.name === name
-        )
-          value = inner.value;
-  }
+  if (rootText === undefined || rootAst === null) return fallback;
+  const value = configValues(rootAst, "params", name).at(-1) ?? null;
   if (value === null) return fallback;
   const text = rootText.slice(value.range.start, value.range.end);
   switch (value.kind) {
@@ -405,10 +408,7 @@ interface Reviewed {
   readonly review: PipelineReview;
   /** The script that gets the declared params, null when there is none. */
   readonly paramsPath: string | null;
-  readonly entrySource: Extract<
-    ReturnType<typeof createSourceFile>,
-    { language: "nextflow" }
-  >;
+  readonly entrySource: ScriptSourceFile;
 }
 
 function reviewOf(state: EditState, request: PipelineReviewRequest): Reviewed {
@@ -426,20 +426,13 @@ function reviewOf(state: EditState, request: PipelineReviewRequest): Reviewed {
       `${target.path} isn't typed, and a pipeline can only be included from typed code (nextflow.enable.types = true).`,
       target.path,
     );
-  const found = pipelineEntry(state, {
+  const { result: found, script: entrySource } = findEntry(state, {
     paths,
     files,
     ...(request.label === undefined ? {} : { label: request.label }),
   });
-  if (found.kind === "needs")
+  if (found.kind === "needs" || entrySource === null)
     throw refusal(`${found.path} wasn't downloaded.`, found.path);
-  const entrySource = createSourceFile(
-    found.path,
-    textOf(files, found.path) as string,
-    state.parser,
-  );
-  if (entrySource.language !== "nextflow")
-    throw refusal(`${found.path} isn't a script.`, found.path);
   const hasParams =
     entrySource.ast?.body.some((i) => i.kind === "ParamsBlock") === true;
   const nested = nestedParams(entrySource);
@@ -449,6 +442,8 @@ function reviewOf(state: EditState, request: PipelineReviewRequest): Reviewed {
   );
   const nestedNames = new Set(nested.map((p) => p.name));
   const rootText = textOf(files, ROOT_CONFIG);
+  const rootAst =
+    rootText === undefined ? null : configAst(state.parser, rootText);
   const workflows = (entrySource.ast?.body ?? []).flatMap((i) =>
     i.kind === "Workflow" && i.name !== null ? [i.name.name] : [],
   );
@@ -481,19 +476,13 @@ function reviewOf(state: EditState, request: PipelineReviewRequest): Reviewed {
         name: param,
         configs,
         kind: "declare",
-        row: declaredRow(state.parser, rootText, param),
+        row: declaredRow(rootText, rootAst, param),
       };
     });
   const taken = new Set(
     reads.filter((r) => r.kind === "declare").map((r) => r.name),
   );
-  const names = pipelineNames(
-    state,
-    target,
-    name.replace(/[^A-Za-z0-9_-]/g, "_") || "pipeline",
-    hasParams,
-    taken,
-  );
+  const names = pipelineNames(state, target, repoStem(name), hasParams, taken);
   const configs = configPaths.map((p) =>
     configChoice(p, scans.get(p) as ConfigScan, workflows, names),
   );
@@ -571,6 +560,7 @@ export function importPipelinePlan(
       throw refusal(`${path} isn't a config file this import offers.`, path);
   const ticked = [...new Set(choices.configs)].sort();
   const declare = [...new Set(choices.declare)];
+  const extra: ParamRow[] = [];
   for (const param of declare) {
     const read = review.reads.find((r) => r.name === param);
     if (
@@ -581,16 +571,8 @@ export function importPipelinePlan(
         `Declaring ${param} isn't offered for the config files you ticked.`,
         target.path,
       );
+    extra.push(read.row as ParamRow);
   }
-  const extra = declare.map((p) => {
-    const row = review.reads.find((r) => r.name === p)?.row;
-    return row as ParamRow;
-  });
-  const imported: ImportedFolderFile[] = files.map((f) =>
-    f.bytes !== undefined
-      ? { path: f.path, bytes: f.bytes }
-      : { path: f.path, text: f.text as string },
-  );
   const call = pipelineCallCommands(state, {
     target,
     source: `./${joinFolder(review.folder, review.entry)}`,
@@ -600,7 +582,7 @@ export function importPipelinePlan(
     ...(paramsPath === null ? {} : { paramsPath }),
   });
   const commands: EditCommand[] = [
-    { kind: "importFolder", folder: review.folder, files: imported },
+    { kind: "importFolder", folder: review.folder, files },
     ...call.commands,
   ];
   if (ticked.length > 0 && !state.model.file(ROOT_CONFIG))
@@ -628,15 +610,7 @@ export function importPipelinePlan(
     path: review.folder,
     commands,
     node: {
-      key: formatNodeKey({
-        path: target.path,
-        workflow: target.workflow,
-        local: {
-          kind: "unassigned",
-          callee: review.names.workflow,
-          occurrence: 1,
-        },
-      }),
+      key: callKey(target, review.names.workflow),
     },
     open: null,
     summary,

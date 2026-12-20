@@ -65,7 +65,7 @@ export async function listPipeline(
 const have = (files: readonly DownloadedFile[]) =>
   new Set(files.map((f) => f.path));
 
-/** Downloads `paths` (those in the plan and not in `done`), in plan order; no request for none. */
+/** `done` plus `paths` (those in the plan and not in `done`) downloaded in plan order; no request for none. */
 async function fetchPaths(
   client: GithubClient,
   listed: ListedPipeline,
@@ -77,9 +77,12 @@ async function fetchPaths(
   const files = listed.plan.files.filter(
     (f) => paths.has(f.path) && !got.has(f.path),
   );
-  if (files.length === 0) return [];
+  if (files.length === 0) return [...done];
   const { repo } = listed.review.input;
-  return client.download(repo, listed.review.listing.sha, files, o);
+  return [
+    ...done,
+    ...(await client.download(repo, listed.review.listing.sha, files, o)),
+  ];
 }
 
 const planPaths = (listed: ListedPipeline) =>
@@ -113,10 +116,7 @@ export async function fetchEntry(
   let result = await check(paths, files);
   if ("ok" in result) return { refused: result.message };
   if (result.kind === "needs") {
-    files = [
-      ...files,
-      ...(await fetchPaths(client, listed, new Set([result.path]), files, o)),
-    ];
+    files = await fetchPaths(client, listed, new Set([result.path]), files, o);
     result = await check(paths, files);
     if ("ok" in result) return { refused: result.message };
     if (result.kind === "needs")
@@ -127,21 +127,20 @@ export async function fetchEntry(
   return { entry: result.path, files };
 }
 
-/** Phase 2: the reviewed configs (`reviewedConfigs`) not downloaded yet. Returns `have` and the new files. */
+/** Phase 2: the reviewed configs (`reviewedConfigs`) not downloaded yet. Returns `done` and the new files. */
 export async function fetchConfigs(
   client: GithubClient,
   listed: ListedPipeline,
   done: readonly DownloadedFile[],
   o: DownloadOptions,
 ): Promise<readonly DownloadedFile[]> {
-  const more = await fetchPaths(
+  return fetchPaths(
     client,
     listed,
     new Set(reviewedConfigs(planPaths(listed))),
     done,
     o,
   );
-  return [...done, ...more];
 }
 
 /**
@@ -155,15 +154,8 @@ export async function fetchRest(
   o: DownloadOptions,
 ): Promise<readonly DownloadedFile[]> {
   const total = listed.plan.files.length;
-  const more = await fetchPaths(
-    client,
-    listed,
-    new Set(planPaths(listed)),
-    done,
-    {
-      ...(o.signal === undefined ? {} : { signal: o.signal }),
-      onProgress: (n) => o.onProgress?.(done.length + n, total),
-    },
-  );
-  return [...done, ...more];
+  return fetchPaths(client, listed, new Set(planPaths(listed)), done, {
+    ...(o.signal === undefined ? {} : { signal: o.signal }),
+    onProgress: (n) => o.onProgress?.(done.length + n, total),
+  });
 }

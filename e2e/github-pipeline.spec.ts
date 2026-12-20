@@ -2,7 +2,6 @@
 // typed pipeline of the oracle case f414-pipeline-repo (plus a PNG); the project it is included into must equal the oracle
 // case f414-import-pipeline byte for byte.
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
@@ -12,6 +11,7 @@ import { canvasReady, layoutSettled, node } from "./canvas.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { baselineCollector, grantPersistence, SCHEMES } from "./design.ts";
 import {
+  filesUnder,
   type GithubLog,
   LOGO_PNG,
   legacyPipelineRepo,
@@ -31,20 +31,6 @@ import {
 const CASES = join(REPO_ROOT, "tools/oracle/cases");
 const REPO_CASE = join(CASES, "f414-pipeline-repo");
 const RESULT_CASE = join(CASES, "f414-import-pipeline");
-
-/** Every file under `dir`, path to bytes. */
-function filesUnder(dir: string): Map<string, Buffer> {
-  const out = new Map<string, Buffer>();
-  const walk = (rel: string) => {
-    for (const entry of readdirSync(join(dir, rel), { withFileTypes: true })) {
-      const path = rel === "" ? entry.name : `${rel}/${entry.name}`;
-      if (entry.isDirectory()) walk(path);
-      else out.set(path, readFileSync(join(dir, path)));
-    }
-  };
-  walk("");
-  return out;
-}
 
 const sha = (bytes: Buffer | Uint8Array): string =>
   createHash("sha256").update(bytes).digest("hex");
@@ -143,7 +129,7 @@ const declareBox = (dialog: Locator, name = "outdir"): Locator =>
 /** What the default choices write, by path. */
 const expectedFiles = (): Map<string, Buffer> => {
   const out = new Map<string, Buffer>();
-  for (const [path, bytes] of filesUnder(REPO_CASE))
+  for (const { path, bytes } of filesUnder(REPO_CASE))
     out.set(`pipelines/greetings/${path}`, bytes);
   out.set("pipelines/greetings/assets/logo.png", LOGO_PNG);
   return out;
@@ -210,7 +196,9 @@ test.describe("F-414", () => {
     for (const [path, bytes] of expectedFiles())
       expect(sha(files.get(path) ?? Buffer.alloc(0)), path).toBe(sha(bytes));
     expect(files.get("pipelines/greetings/assets/logo.png")).toEqual(LOGO_PNG);
-    const result = filesUnder(RESULT_CASE);
+    const result = new Map(
+      filesUnder(RESULT_CASE).map((f) => [f.path, f.bytes]),
+    );
     for (const path of ["main.nf", "nextflow.config", "nextflow_schema.json"])
       expect(files.get(path)?.toString("utf8"), `${path} vs ${OFFERED}`).toBe(
         result.get(path)?.toString("utf8"),

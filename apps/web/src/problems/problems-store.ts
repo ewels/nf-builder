@@ -1,12 +1,10 @@
 // The problems store (F-309, AR-30): the UI's read-only copy of the project's diagnostics, pulled once per revision, and
 // the problems panel's session-only state. Diagnostics are plain data (messages, ranges, codes and fix edits of a few
 // characters), never file text. The engine is injected so tests use a fake.
-
 import {
   type ApplyOutcome,
   type Diagnostic,
   type DocumentationTarget,
-  type EngineApi,
   NO_FILTER,
   nodeAtRange,
   type ProblemFilter,

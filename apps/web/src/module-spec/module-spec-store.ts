@@ -1,11 +1,9 @@
 // The meta.yml store (F-604, AR-30): the page's read-only copy of each open meta.yml tab's view, pulled from the engine
 // once per revision, and one command per edit. The engine is injected so tests use a fake.
-
 import {
   type ApplyOutcome,
   commandLabel,
   type EditCommand,
-  type EngineApi,
   type ModuleSpecView,
   type SpecJson,
   type SpecPointer,

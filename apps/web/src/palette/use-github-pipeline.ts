@@ -6,7 +6,11 @@ import type {
   PipelineReviewResult,
   Point,
 } from "@nf-builder/engine";
-import { parseRepoInput, repoSlug } from "@nf-builder/sources/github";
+import {
+  type DownloadedFile,
+  parseRepoInput,
+  repoSlug,
+} from "@nf-builder/sources/github";
 import { useEffect, useRef, useState } from "react";
 import { canvasStore, type PaletteAddOutcome } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
@@ -22,8 +26,6 @@ import {
   PipelineImportError,
 } from "../import/pipeline-import";
 
-type Downloaded = Parameters<typeof fetchConfigs>[2];
-
 export type PipelineState =
   | { readonly status: "idle" }
   | { readonly status: "checking"; readonly slug: string }
@@ -37,7 +39,7 @@ export type PipelineState =
       readonly status: "reviewing";
       readonly listed: ListedPipeline;
       /** Entry script and configs downloaded so far; the buffers are the page's own copies. */
-      readonly files: Downloaded;
+      readonly files: readonly DownloadedFile[];
       readonly review: PipelineReviewResult;
       /** The ticked config files, repository-relative. */
       readonly ticked: ReadonlySet<string>;
@@ -89,6 +91,16 @@ export function chosenDeclarations(
     .filter((name) => !declined.has(name));
 }
 
+const failed = (
+  error: unknown,
+  repo: string,
+  ref: string | null,
+): PipelineState => ({
+  status: "failed",
+  ...importErrorView(error, { repo, ref }),
+  repo,
+});
+
 const flip = (set: ReadonlySet<string>, value: string): Set<string> => {
   const next = new Set(set);
   if (!next.delete(value)) next.add(value);
@@ -107,9 +119,14 @@ export function useGithubPipeline(
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
 
-  const edited = () => {
+  /** Drops what is running: a stale run's results are ignored and its downloads aborted. */
+  const stop = () => {
     run.current += 1;
     controller.current?.abort();
+  };
+
+  const edited = () => {
+    stop();
     held.current = null;
     setState({ status: "idle" });
   };
@@ -136,13 +153,9 @@ export function useGithubPipeline(
       setRefText(text);
       edited();
     },
-    cancel() {
-      run.current += 1;
-      controller.current?.abort();
-    },
+    cancel: stop,
     back() {
-      run.current += 1;
-      controller.current?.abort();
+      stop();
       setState((current) => {
         if (current.status === "reviewing")
           held.current = { key, state: current };
@@ -237,14 +250,7 @@ export function useGithubPipeline(
           setState({ status: "refused", message: error.message });
           return;
         }
-        setState({
-          status: "failed",
-          ...importErrorView(error, {
-            repo: name,
-            ref: "error" in parsed ? null : parsed.ref,
-          }),
-          repo: name,
-        });
+        setState(failed(error, name, "error" in parsed ? null : parsed.ref));
       }
     },
     async include() {
@@ -293,14 +299,13 @@ export function useGithubPipeline(
       } catch (error) {
         if (mine !== run.current) return;
         const parsed = parseRepoInput(repo, ref);
-        setState({
-          status: "failed",
-          ...importErrorView(error, {
-            repo: "error" in parsed ? repo.trim() : repoSlug(parsed.repo),
-            ref: "error" in parsed ? null : parsed.ref,
-          }),
-          repo: "error" in parsed ? repo.trim() : repoSlug(parsed.repo),
-        });
+        setState(
+          failed(
+            error,
+            "error" in parsed ? repo.trim() : repoSlug(parsed.repo),
+            "error" in parsed ? null : parsed.ref,
+          ),
+        );
       }
     },
   };

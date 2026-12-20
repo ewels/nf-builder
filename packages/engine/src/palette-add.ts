@@ -188,7 +188,7 @@ function nullArguments(declaration: IncludableDeclaration): string | undefined {
   return count === 0 ? undefined : Array(count).fill("null").join(", ");
 }
 
-const callKey = (target: WorkflowTarget, callee: string): string =>
+export const callKey = (target: WorkflowTarget, callee: string): string =>
   formatNodeKey({
     path: target.path,
     workflow: target.workflow,

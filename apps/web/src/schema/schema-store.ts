@@ -2,11 +2,9 @@
 // revision, and the tab's session-only state (the selected row, the rows open for editing). The engine is injected so
 // tests use a fake. Every change goes out as one `UpdateSchema` (`UpdateSamplesheetSchema` for a samplesheet schema's
 // columns, F-603); the engine decides what the file looks like (AR-31).
-
 import {
   type ApplyOutcome,
   commandLabel,
-  type EngineApi,
   type EngineRefusal,
   type SamplesheetColumn,
   type SchemaForm,

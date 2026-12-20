@@ -1,6 +1,5 @@
 // The config store (F-601, AR-30): the page's read-only copy of each open config tab's view, pulled from the engine once
 // per revision, and the tabs' session-only state (selection, collapsed cards). The engine is injected so tests use a fake.
-
 import {
   type ApplyOutcome,
   type ConfigContext,
@@ -10,7 +9,6 @@ import {
   type ConfigView,
   commandLabel,
   type EditCommand,
-  type EngineApi,
   type OptionRow,
 } from "@nf-builder/engine";
 import { useStore } from "zustand";

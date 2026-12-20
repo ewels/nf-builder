@@ -160,19 +160,25 @@ export function fetchngsRepo(): MockRepo {
  */
 export function corpusRepo(id: string, repo: string, ref: string): MockRepo {
   const dir = corpusDir(id);
-  const files: { path: string; bytes: Buffer }[] = [];
+  const files = filesUnder(dir);
+  const made = repoFromFiles(repo, pinnedSha(id), files);
+  return { ...made, refs: { ...made.refs, [ref]: made.sha } };
+}
+
+/** Every file under `dir` (skipping `.git`), as repository files with their bytes. */
+export function filesUnder(dir: string): { path: string; bytes: Buffer }[] {
+  const out: { path: string; bytes: Buffer }[] = [];
   const walk = (rel: string) => {
     for (const entry of readdirSync(join(dir, rel), { withFileTypes: true })) {
       const path = rel === "" ? entry.name : `${rel}/${entry.name}`;
       if (entry.name === ".git") continue;
       if (entry.isDirectory()) walk(path);
       else if (entry.isFile())
-        files.push({ path, bytes: readFileSync(join(dir, path)) });
+        out.push({ path, bytes: readFileSync(join(dir, path)) });
     }
   };
   walk("");
-  const made = repoFromFiles(repo, pinnedSha(id), files);
-  return { ...made, refs: { ...made.refs, [ref]: made.sha } };
+  return out;
 }
 
 const read = (...parts: string[]): Buffer =>
@@ -210,20 +216,6 @@ export const LOGO_PNG = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff, 0xfe, 0x80, 0x01,
   0x02,
 ]);
-
-/** Every file under a committed directory, as repository files with their bytes. */
-function filesUnder(dir: string): { path: string; bytes: Buffer }[] {
-  const out: { path: string; bytes: Buffer }[] = [];
-  const walk = (rel: string) => {
-    for (const entry of readdirSync(join(dir, rel), { withFileTypes: true })) {
-      const path = rel === "" ? entry.name : `${rel}/${entry.name}`;
-      if (entry.isDirectory()) walk(path);
-      else out.push({ path, bytes: readFileSync(join(dir, path)) });
-    }
-  };
-  walk("");
-  return out;
-}
 
 /** The typed pipeline (oracle case f414-pipeline-repo) plus `assets/logo.png`, at `sha` (F-414). */
 export function pipelineRepo(

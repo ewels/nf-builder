@@ -1,6 +1,5 @@
 // The edit popup's pending state (F-303, UX-40, UX-44, AR-30): the form read from the engine, the user's draft of it, and
 // Apply, which sends one command (or one group) through the canvas store. Nothing reaches the project until Apply.
-
 import {
   type DeclarationForm,
   type DraftLints,
