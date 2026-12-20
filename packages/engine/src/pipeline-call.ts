@@ -196,6 +196,8 @@ export interface PipelineCallRequest {
   readonly names: PipelineNames;
   /** Params declared for included configs (4.15), after the folder's. */
   readonly extra?: readonly ParamRow[];
+  /** The script whose params block gets the rows: the target's by default; for a named workflow, the project's entry script. */
+  readonly paramsPath?: string;
 }
 
 /** What the summary says about setting the params: `` or ` Set its params with --greetings.<name>, such as --greetings.names. It requires names.`. */
@@ -221,6 +223,7 @@ export function pipelineCallCommands(
   request: PipelineCallRequest,
 ): { commands: EditCommand[]; summary: string; where: string; hint: string } {
   const { target, source, entry, names, extra = [] } = request;
+  const paramsPath = request.paramsPath ?? target.path;
   const { workflow, param, type } = names;
   const nested = nestedParams(entry);
   const where = target.workflow
@@ -249,11 +252,11 @@ export function pipelineCallCommands(
     ...extra,
   ];
   if (rows.length > 0) {
-    const caller = state.model.file(target.path)?.source;
+    const caller = state.model.file(paramsPath)?.source;
     const existing = caller?.language === "nextflow" ? paramRows(caller) : [];
     commands.push({
       kind: "updateParams",
-      path: target.path,
+      path: paramsPath,
       params: [...existing, ...rows],
     });
     const schema = schemaCommand(state, param, extra);

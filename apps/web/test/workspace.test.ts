@@ -1289,6 +1289,80 @@ describe("F-401 workspace import", () => {
     db.close();
   });
 
+  it("F-414 IO-12: pipelineReview and importPipelinePlan decode text, keep binary files as bytes, refuse over-limit and unsafe files", async () => {
+    const s = setup();
+    await s.watching;
+    const meta = await s.workspace.createProject({
+      name: "P",
+      languageVersion: version,
+      files: [
+        {
+          path: "main.nf",
+          text: "nextflow.enable.types = true\n\nworkflow {\n}\n",
+        },
+      ],
+    });
+    await s.workspace.openProject(meta.id);
+    const target = { path: "main.nf", workflow: null };
+    const pipeline = text(
+      "nextflow.enable.types = true\r\n\r\nworkflow {\r\n}\r\n",
+    );
+    const files = [
+      { path: "main.nf", bytes: pipeline },
+      { path: "NOTES.md", bytes: text("\uFEFFnotes\r\n") },
+      { path: "assets/logo.png", bytes: bytes(0x89, 0x50, 0x00, 0xff) },
+    ];
+    const paths = files.map((f) => f.path);
+    expect(
+      await s.workspace.pipelineEntry({ paths, files: [...files] }),
+    ).toEqual({ kind: "entry", path: "main.nf" });
+    const review = await s.workspace.pipelineReview({
+      target,
+      name: "demo",
+      paths,
+      files: [...files],
+    });
+    expect(review).toMatchObject({
+      entry: "main.nf",
+      folder: "pipelines/demo",
+    });
+    const plan = await s.workspace.importPipelinePlan({
+      target,
+      name: "demo",
+      label: "o/demo",
+      files: [...files],
+      choices: { configs: [], declare: [] },
+    });
+    expect(plan).toMatchObject({ files: 3, binary: 1 });
+    const folder = (plan as { commands: readonly EditCommand[] })
+      .commands[0] as unknown as {
+      files: { path: string; text?: string; bytes?: Uint8Array }[];
+    };
+    expect(folder.files).toEqual([
+      {
+        path: "main.nf",
+        text: "nextflow.enable.types = true\r\n\r\nworkflow {\r\n}\r\n",
+      },
+      { path: "NOTES.md", text: "\uFEFFnotes\r\n" },
+      { path: "assets/logo.png", bytes: new Uint8Array([0x89, 0x50, 0, 0xff]) },
+    ]);
+    for (const bad of [
+      [{ path: "big.txt", bytes: new ArrayBuffer(1_000_001) }],
+      [{ path: "big.png", bytes: new ArrayBuffer(10_000_001) }],
+      [
+        { path: "main.nf", bytes: pipeline },
+        { path: "main.nf", bytes: pipeline },
+      ],
+      [{ path: "../x.nf", bytes: pipeline }],
+    ])
+      expect(
+        await s.workspace.pipelineEntry({
+          paths: bad.map((f) => f.path),
+          files: bad,
+        }),
+      ).toMatchObject({ ok: false, code: "invalid" });
+  });
+
   it("F-601: configView and configSchema pass straight through, and a config edit is autosaved like any change", async () => {
     const s = setup();
     await s.watching;

@@ -400,6 +400,91 @@ describe("pipelineReview", () => {
   });
 });
 
+describe("a named workflow as the target", () => {
+  const named = { path: "flows.nf", workflow: "SUB" };
+  const flows = `${TYPES}workflow SUB {\n}\n`;
+  const files = () => repo();
+  const reviewNamed = (state: EditState) =>
+    pipelineReview(state, {
+      target: named,
+      name: "greetings",
+      paths: files().map((f) => f.path),
+      files: files(),
+    });
+
+  it("F-414 IO-23 4.15: declared params go to the entry script the root config names or main.nf, not to the named workflow's script", async () => {
+    const caller: Record<string, string> = { ...blank(), "flows.nf": flows };
+    const s = await stateFor(caller);
+    const r = reviewNamed(s);
+    expect(r.declarationsNote).toBeNull();
+    expect(r.reads.some((x) => x.kind === "declare")).toBe(true);
+    const plan = importPipelinePlan(s, {
+      target: named,
+      name: "greetings",
+      label: "example/greetings",
+      files: files(),
+      choices: {
+        configs: r.configs.filter((c) => c.ticked).map((c) => c.path),
+        declare: ["outdir"],
+      },
+    });
+    const update = plan.commands.find((c) => c.kind === "updateParams");
+    expect(update).toMatchObject({
+      kind: "updateParams",
+      path: "main.nf",
+      params: [
+        { origin: null, name: "outdir", type: "String", value: "'results'" },
+      ],
+    });
+    const call = plan.commands.find((c) => c.kind === "addCall");
+    expect(call).toMatchObject({ target: named });
+    const add = plan.commands.find((c) => c.kind === "addInclude");
+    expect(add).not.toHaveProperty("paramsAlias");
+
+    const renamed = { ...caller };
+    renamed["nextflow.config"] = "manifest {\n    mainScript = 'start.nf'\n}\n";
+    renamed["start.nf"] = renamed["main.nf"] as string;
+    delete renamed["main.nf"];
+    const s2 = await stateFor(renamed);
+    const plan2 = importPipelinePlan(s2, {
+      target: named,
+      name: "greetings",
+      label: "example/greetings",
+      files: files(),
+      choices: { configs: ["conf/modules.config"], declare: ["outdir"] },
+    });
+    expect(plan2.commands.find((c) => c.kind === "updateParams")).toMatchObject(
+      { path: "start.nf" },
+    );
+  });
+
+  it("F-414 IO-23 4.15: with no typed entry script, the review offers no declarations and says why, and the plan refuses one", async () => {
+    const caller: Record<string, string> = { ...blank(), "flows.nf": flows };
+    delete caller["main.nf"];
+    const s = await stateFor(caller);
+    const r = reviewNamed(s);
+    expect(r.declarationsNote).toMatch(/entry script/);
+    expect(r.reads.some((x) => x.kind === "declare")).toBe(false);
+    expect(() =>
+      importPipelinePlan(s, {
+        target: named,
+        name: "greetings",
+        label: "example/greetings",
+        files: files(),
+        choices: { configs: ["conf/modules.config"], declare: ["outdir"] },
+      }),
+    ).toThrow(/isn't offered/);
+    const plan = importPipelinePlan(s, {
+      target: named,
+      name: "greetings",
+      label: "example/greetings",
+      files: files(),
+      choices: { configs: ["conf/modules.config"], declare: [] },
+    });
+    expect(plan.commands.some((c) => c.kind === "updateParams")).toBe(false);
+  });
+});
+
 describe("importPipelinePlan", () => {
   it("F-414 IO-23 UX-15: importPipelinePlan with the default choices emits importFolder, AddInclude with paramsAlias, UpdateParams with greetings and outdir, AddCall params.greetings, and one AddIncludeConfig per ticked file in path order, creating nextflow.config when missing", async () => {
     const s = await stateFor(blank());

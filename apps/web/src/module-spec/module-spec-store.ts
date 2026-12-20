@@ -1,5 +1,6 @@
 // The meta.yml store (F-604, AR-30): the page's read-only copy of each open meta.yml tab's view, pulled from the engine
 // once per revision, and one command per edit. The engine is injected so tests use a fake.
+
 import {
   type ApplyOutcome,
   commandLabel,
@@ -17,6 +18,7 @@ import {
   type WorkspaceState,
 } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
+import type { PageEngineApi } from "../workspace/types";
 
 export interface ModuleSpecTabState {
   readonly status: "loading" | "ready" | "failed";
@@ -57,7 +59,7 @@ const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 export function createModuleSpecStore(options: {
-  engine: () => EngineApi;
+  engine: () => PageEngineApi;
   workspace: StoreApi<WorkspaceState & WorkspaceActions>;
   /** Defers a pull by one macrotask, so the canvas store's own requests reach the worker first. */
   schedule?: (fn: () => void) => void;

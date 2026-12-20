@@ -3922,3 +3922,191 @@ describe("F-701 connectChoices", () => {
     expect(await store.getState().connectChoices(from)).toBeNull();
   });
 });
+
+describe("F-414 includeGithubPipeline", () => {
+  const wf = [ref("main.nf", null)];
+  const NODE = "main.nf#/GREETINGS@1";
+  const repo = { owner: "example", name: "greetings" };
+  const files = [
+    { path: "main.nf", bytes: new TextEncoder().encode("x").buffer },
+  ];
+  const choices = { configs: [], declare: [] };
+  const include = (over: Record<string, unknown> = {}) => ({
+    tab: "main.nf#",
+    at: { x: 1, y: 2 },
+    repo,
+    files,
+    choices,
+    ...over,
+  });
+
+  function pipelining(options: { refuse?: EngineRefusal } = {}) {
+    const log: string[] = [];
+    const applies: { command: Record<string, unknown>; options: unknown }[] =
+      [];
+    const plans: unknown[] = [];
+    let revision = 1;
+    let called = false;
+    const engine = {
+      open: async () => summaryOf(wf),
+      project: async (): Promise<ProjectionResult> => ({
+        revision,
+        projection: {
+          ...projectionOf(wf[0] as WorkflowRef),
+          nodes: called
+            ? [
+                {
+                  id: NODE,
+                  kind: "call",
+                  label: "GREETINGS",
+                  callee: { status: "unparsed" },
+                  inputs: [],
+                  outputs: [],
+                },
+              ]
+            : [],
+        } as never,
+        positions: {},
+      }),
+      apply: async (
+        command: Record<string, unknown>,
+        rev: number,
+        applyOptions: unknown,
+      ) => {
+        log.push(`${command.kind}@${rev}`);
+        applies.push({ command, options: applyOptions });
+        revision = rev + 1;
+        if (command.kind === "addCall") called = true;
+        return changeAt(revision, wf);
+      },
+      history: async () => EMPTY_HISTORY,
+      setLayout: async (write: LayoutWrite) => ({
+        revision: write.revision,
+        files: [{ path: ".nf-builder/layout.json", text: "{}" }],
+        layout: { state: "ok", message: null },
+      }),
+      details: async (_p: string, _w: string | null, node: string) => ({
+        revision,
+        details: { node, diagnostics: [] },
+      }),
+    } as unknown as EngineApi;
+    const pipeline = {
+      importPipelinePlan: async (r: unknown) => {
+        plans.push(r);
+        log.push("plan");
+        if (options.refuse) return options.refuse;
+        return {
+          revision,
+          label: "Include pipeline GREETINGS",
+          name: "GREETINGS",
+          path: "pipelines/greetings",
+          commands: [
+            { kind: "importFolder", folder: "pipelines/greetings", files: [] },
+            {
+              kind: "addCall",
+              target: { path: "main.nf", workflow: null },
+              callee: "GREETINGS",
+            },
+          ],
+          node: { key: NODE },
+          open: null,
+          summary: "Included pipeline GREETINGS.",
+        };
+      },
+    } as never;
+    return { engine, pipeline, log, applies, plans };
+  }
+
+  const make = (h: ReturnType<typeof pipelining>, readOnly = false) =>
+    createCanvasStore(
+      () => h.engine,
+      () => readOnly,
+      undefined,
+      () => h.pipeline,
+    );
+
+  it("F-414 UX-04 ADR-0056: includeGithubPipeline refuses in read-only, with no project and from a file tab, without calling the engine", async () => {
+    const ro = pipelining();
+    const readOnly = make(ro, true);
+    await readOnly.getState().open(request);
+    expect(
+      (await readOnly.getState().includeGithubPipeline(include())).ok,
+    ).toBe(false);
+    expect(ro.log).toEqual([]);
+
+    const none = pipelining();
+    const closed = make(none);
+    expect(await closed.getState().includeGithubPipeline(include())).toEqual({
+      ok: false,
+      message: "Open or create a project to add components.",
+    });
+    expect(none.log).toEqual([]);
+
+    const file = pipelining();
+    const store = make(file);
+    await store.getState().open(request);
+    expect(
+      await store.getState().includeGithubPipeline(include({ tab: "nope" })),
+    ).toEqual({
+      ok: false,
+      message: "Open a workflow tab to add components to it.",
+    });
+    expect(file.log).toEqual([]);
+
+    // a session that has moved on
+    const stale = pipelining();
+    const s2 = make(stale);
+    await s2.getState().open(request);
+    expect((await s2.getState().includeGithubPipeline(include(), -1)).ok).toBe(
+      false,
+    );
+    expect(stale.log).toEqual([]);
+  });
+
+  it("F-414 AR-23: the plan's commands apply as one group labelled Include pipeline NAME, and the engine is asked with the target, name, label, files and choices", async () => {
+    const h = pipelining();
+    const store = make(h);
+    await store.getState().open(request);
+    const out = await store.getState().includeGithubPipeline(include());
+    expect(out).toMatchObject({
+      ok: true,
+      name: "GREETINGS",
+      path: "pipelines/greetings",
+      node: NODE,
+    });
+    expect(h.plans[0]).toEqual({
+      target: { path: "main.nf", workflow: null },
+      name: "greetings",
+      label: "example/greetings",
+      files,
+      choices,
+    });
+    expect(h.log.slice(0, 3)).toEqual(["plan", "importFolder@1", "addCall@2"]);
+    const [first, second] = h.applies;
+    expect(first?.options).toMatchObject({
+      label: "Include pipeline GREETINGS",
+      group: (second?.options as { group: string } | undefined)?.group,
+    });
+    expect(store.getState().selected).toBe(NODE);
+  });
+
+  it("F-414 IO-23: a refusal from the engine is returned as it is and nothing is applied", async () => {
+    const h = pipelining({
+      refuse: {
+        ok: false,
+        revision: 1,
+        code: "invalid",
+        message: "example/greetings can't be included. Nothing was changed.",
+        path: null,
+        problems: [],
+      },
+    });
+    const store = make(h);
+    await store.getState().open(request);
+    expect(await store.getState().includeGithubPipeline(include())).toEqual({
+      ok: false,
+      message: "example/greetings can't be included. Nothing was changed.",
+    });
+    expect(h.applies).toEqual([]);
+  });
+});

@@ -2,6 +2,7 @@
 // revision, and the tab's session-only state (the selected row, the rows open for editing). The engine is injected so
 // tests use a fake. Every change goes out as one `UpdateSchema` (`UpdateSamplesheetSchema` for a samplesheet schema's
 // columns, F-603); the engine decides what the file looks like (AR-31).
+
 import {
   type ApplyOutcome,
   commandLabel,
@@ -20,6 +21,7 @@ import {
   type WorkspaceState,
 } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
+import type { PageEngineApi } from "../workspace/types";
 import {
   addRow,
   columnsAsForm,
@@ -88,7 +90,7 @@ const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 export function createSchemaStore(options: {
-  engine: () => EngineApi;
+  engine: () => PageEngineApi;
   workspace: StoreApi<WorkspaceState & WorkspaceActions>;
   /** Defers a pull by one macrotask, so the canvas store's own requests reach the worker first. */
   schedule?: (fn: () => void) => void;

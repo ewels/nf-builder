@@ -9,6 +9,7 @@ import {
   type EditCommand,
   type ImportedFolderFile,
   type ParamRow,
+  type ScriptSourceFile,
   type SourceParser,
   type WorkflowTarget,
   walk,
@@ -185,6 +186,33 @@ export interface PipelineReview {
   readonly params: readonly NestedParam[];
   readonly configs: readonly ConfigChoice[];
   readonly reads: readonly ConfigParamRead[];
+  /** Why no param declarations are offered (a named-workflow target with no typed entry script to declare them in), else null. */
+  readonly declarationsNote: string | null;
+}
+
+/**
+ * Where declared params go: the target's script for an entry workflow; for a named workflow, which can't declare params, the
+ * project's entry script (the root config's `manifest.mainScript`, else `main.nf`) when it is typed and has an entry workflow.
+ */
+function paramsScript(
+  state: EditState,
+  target: WorkflowTarget,
+): ScriptSourceFile | null {
+  if (target.workflow === null) {
+    const own = state.model.file(target.path)?.source;
+    return own?.language === "nextflow" ? own : null;
+  }
+  const config = state.model.file(ROOT_CONFIG)?.source;
+  const named =
+    config === undefined ? null : manifestMainScript(state, config.text);
+  const source = state.model.file(named ?? ENTRY)?.source;
+  if (
+    source?.language === "nextflow" &&
+    source.ast?.typesEnabled === true &&
+    source.ast.body.some((i) => i.kind === "Workflow" && i.name === null)
+  )
+    return source;
+  return null;
 }
 
 interface ConfigScan {
@@ -363,6 +391,8 @@ function configChoice(
 
 interface Reviewed {
   readonly review: PipelineReview;
+  /** The script that gets the declared params, null when there is none. */
+  readonly paramsPath: string | null;
   readonly entrySource: Extract<
     ReturnType<typeof createSourceFile>,
     { language: "nextflow" }
@@ -401,7 +431,10 @@ function reviewOf(state: EditState, request: PipelineReviewRequest): Reviewed {
   const hasParams =
     entrySource.ast?.body.some((i) => i.kind === "ParamsBlock") === true;
   const nested = nestedParams(entrySource);
-  const callerRows = new Set(paramRows(caller).map((r) => r.name));
+  const declaring = paramsScript(state, target);
+  const callerRows = new Set(
+    declaring === null ? [] : paramRows(declaring).map((r) => r.name),
+  );
   const nestedNames = new Set(nested.map((p) => p.name));
   const rootText = textOf(files, ROOT_CONFIG);
   const workflows = (entrySource.ast?.body ?? []).flatMap((i) =>
@@ -425,6 +458,7 @@ function reviewOf(state: EditState, request: PipelineReviewRequest): Reviewed {
       readers.set(read, list);
     }
   const reads: ConfigParamRead[] = [...readers]
+    .filter(([param]) => declaring !== null || nestedNames.has(param))
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([param, configs]) => {
       if (nestedNames.has(param))
@@ -453,6 +487,7 @@ function reviewOf(state: EditState, request: PipelineReviewRequest): Reviewed {
   );
   return {
     entrySource,
+    paramsPath: declaring?.path ?? null,
     review: {
       entry: found.path,
       folder: pipelineFolder(state.model, name),
@@ -460,6 +495,10 @@ function reviewOf(state: EditState, request: PipelineReviewRequest): Reviewed {
       params: nested,
       configs,
       reads,
+      declarationsNote:
+        declaring === null
+          ? `No params are declared for the config files: ${target.workflow} is a named workflow, and this project has no typed entry script (main.nf or the manifest's mainScript) to declare them in.`
+          : null,
     },
   };
 }
@@ -507,7 +546,7 @@ export function importPipelinePlan(
   request: ImportPipelineRequest,
 ): ImportPipelinePlan {
   const { target, name, label, files, choices } = request;
-  const { review, entrySource } = reviewOf(state, {
+  const { review, entrySource, paramsPath } = reviewOf(state, {
     target,
     name,
     paths: files.map((f) => f.path),
@@ -546,6 +585,7 @@ export function importPipelinePlan(
     entry: entrySource,
     names: review.names,
     extra,
+    ...(paramsPath === null ? {} : { paramsPath }),
   });
   const commands: EditCommand[] = [
     { kind: "importFolder", folder: review.folder, files: imported },

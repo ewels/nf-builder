@@ -2,7 +2,15 @@
 
 import type { EngineRefusal, ProjectChange } from "@nf-builder/engine";
 import { type Endpoint, proxy, releaseProxy, transfer, wrap } from "comlink";
-import type { WorkspaceApi } from "../workspace/types";
+import type { ImportFile, WorkspaceApi } from "../workspace/types";
+
+/** `request` with a copy of each file's buffer, so the page keeps its own (F-414). */
+const copied = <R extends { readonly files: readonly ImportFile[] }>(
+  request: R,
+): R => ({
+  ...request,
+  files: request.files.map((f) => ({ ...f, bytes: f.bytes.slice(0) })),
+});
 
 /**
  * A plain facade over the Comlink proxy; `onProgress` and the `watch` listener are passed through `proxy`. Every call is raced against `failed`
@@ -75,9 +83,18 @@ export function connectEngine(
     paletteAddPlan: (request) => race(remote.paletteAddPlan(request)),
     registryModules: () => race(remote.registryModules()),
     registryInsertPlan: (request) => race(remote.registryInsertPlan(request)),
-    pipelineEntry: (request) => race(remote.pipelineEntry(request)),
-    pipelineReview: (request) => race(remote.pipelineReview(request)),
-    importPipelinePlan: (request) => race(remote.importPipelinePlan(request)),
+    // the files are reused for the review and the plan, so these two send copies; the plan sends them on (F-414)
+    pipelineEntry: (request) => race(remote.pipelineEntry(copied(request))),
+    pipelineReview: (request) => race(remote.pipelineReview(copied(request))),
+    importPipelinePlan: (request) =>
+      race(
+        remote.importPipelinePlan(
+          transfer(
+            request,
+            request.files.map((f) => f.bytes),
+          ),
+        ),
+      ),
     includeCandidates: (request) => race(remote.includeCandidates(request)),
     calleeWorkflow: (request) => race(remote.calleeWorkflow(request)),
     callPath: (ref) => race(remote.callPath(ref)),

@@ -29,6 +29,7 @@ import {
 import { createAutosaver, type Timer } from "./autosave";
 import { backupMeta, backupStatsOf, planRestore } from "./backup";
 import { createBlobShaCache } from "./blob-shas";
+import { decodeDownloads } from "./decode-downloads";
 import { createImportStager } from "./import-stage";
 import type { ProjectDb } from "./project-db";
 import { normaliseProjectName } from "./project-name";
@@ -39,6 +40,7 @@ import {
   type BackupExportResult,
   type ExportResult,
   type ImportedProject,
+  type ImportFile,
   type ImportProject,
   INITIAL_STATUS,
   type NewProject,
@@ -190,6 +192,20 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     path: null,
     problems: [],
   });
+
+  /** Decodes downloaded files (IO-12, ADR 0057), then calls the engine; a file the limits or path rules refuse is a refusal (F-414). */
+  const decoded = async <R>(
+    input: readonly ImportFile[],
+    call: (files: ProjectFile[]) => Promise<R>,
+  ): Promise<R | EngineRefusal> => {
+    let files: ProjectFile[];
+    try {
+      files = await decodeDownloads(input);
+    } catch (error) {
+      return invalid(message(error), null);
+    }
+    return call(files);
+  };
 
   /** The files a staged import would write into `choice.folder`, planned against the open project (F-210). */
   const planFor = async (choice: AddChoice) => {
@@ -386,9 +402,18 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     paletteAddPlan: (request) => engine.paletteAddPlan(request),
     registryModules: () => engine.registryModules(),
     registryInsertPlan: (request) => engine.registryInsertPlan(request),
-    pipelineEntry: (request) => engine.pipelineEntry(request),
-    pipelineReview: (request) => engine.pipelineReview(request),
-    importPipelinePlan: (request) => engine.importPipelinePlan(request),
+    pipelineEntry: (request) =>
+      decoded(request.files, (files) =>
+        engine.pipelineEntry({ ...request, files }),
+      ),
+    pipelineReview: (request) =>
+      decoded(request.files, (files) =>
+        engine.pipelineReview({ ...request, files }),
+      ),
+    importPipelinePlan: (request) =>
+      decoded(request.files, (files) =>
+        engine.importPipelinePlan({ ...request, files }),
+      ),
     includeCandidates: (request) => engine.includeCandidates(request),
     calleeWorkflow: (request) => engine.calleeWorkflow(request),
     callPath: (ref) => engine.callPath(ref),
@@ -587,44 +612,8 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
           source.repo === ""
         )
           throw new Error("The import's source is not valid.");
-        // loaded on first use, so the unzip code stays out of the worker's main chunk (import-stage.ts)
-        const { binaryByName, decodeText, entryPath, IMPORT_LIMITS } =
-          await import("@nf-builder/sources/import");
-        // IO-12 again here: the worker doesn't trust the main thread's plan
-        if (input.files.length > IMPORT_LIMITS.maxEntries)
-          throw new Error("The import has too many files (limit 20,000).");
-        let total = 0;
-        for (const f of input.files) {
-          if (binaryByName(f.path)) {
-            if (f.bytes.byteLength > IMPORT_LIMITS.maxBinaryFileBytes)
-              throw new Error(
-                `${f.path} is too large (limit 10 MB per binary file).`,
-              );
-          } else if (f.bytes.byteLength > IMPORT_LIMITS.maxTextFileBytes)
-            throw new Error(`${f.path} is too large (limit 1 MB per file).`);
-          total += f.bytes.byteLength;
-        }
-        if (total > IMPORT_LIMITS.maxTotalBytes)
-          throw new Error("The import is too large (limit 200 MB in all).");
-        const seen = new Set<string>();
-        const files: ProjectFile[] = [];
-        for (const f of input.files) {
-          if (entryPath(f.path).kind !== "file" || seen.has(f.path))
-            throw new Error(`${f.path} is not a unique, safe file path.`);
-          seen.add(f.path);
-          const data = new Uint8Array(f.bytes);
-          const text =
-            data.byteLength > IMPORT_LIMITS.maxTextFileBytes
-              ? null
-              : decodeText(data);
-          // not text: kept as bytes (ADR 0089); nf-builder writes `.nf-builder/` itself, as text
-          if (text !== null) files.push({ path: f.path, text });
-          else if (isManagedPath(f.path))
-            throw new Error(
-              `${f.path} is a binary file under .nf-builder/, which nf-builder writes itself as text.`,
-            );
-          else files.push({ path: f.path, bytes: data });
-        }
+        const files = await decodeDownloads(input.files);
+        const seen = new Set(files.map((f) => f.path));
         const baseline = validBaseline(input.baseline);
         if (baseline === null || baseline.some((e) => !seen.has(e.path)))
           throw new Error("The import's baseline is not valid.");
