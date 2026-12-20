@@ -6,6 +6,7 @@ import { createStore } from "zustand/vanilla";
 export interface IncludePick {
   readonly item: { readonly key: string; readonly label?: string };
   readonly kind: "include" | "pipeline";
+  /** The scripts this project offers; for a pipeline it may be empty, and the dialog then opens on GitHub (F-414). */
   readonly candidates: readonly IncludeCandidate[];
   readonly at: Point | null;
 }
