@@ -4,5 +4,10 @@
   "description": "The parameters of this pipeline.",
   "type": "object",
   "$defs": {},
-  "allOf": []
+  "allOf": [],
+  "properties": {
+    "defaults": {
+      "type": "object"
+    }
+  }
 }

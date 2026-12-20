@@ -16,6 +16,11 @@ import { definitionPath, relativeSource } from "./edit/names";
 import { EditRefusal } from "./edit/refusal";
 import { locateWorkflow } from "./edit/workflow";
 import { type PaletteAction, paletteAction } from "./palette-actions";
+import {
+  pipelineCallCommands,
+  pipelineNames,
+  pipelineStem,
+} from "./pipeline-call";
 import { formatNodeKey } from "./projection/keys";
 
 /** The node an add shows: one with this key, or the first of a kind that wasn't in the projection before (F-314). */
@@ -163,11 +168,10 @@ export function includeCandidates(
       out.push({ path, name, kind: found });
     }
   }
-  if (out.length === 0 && kind !== "project")
+  // a pipeline can come from GitHub instead (F-414), so none in the project is not a refusal
+  if (out.length === 0 && kind !== "project" && kind !== "pipeline")
     throw refuse(
-      kind === "pipeline"
-        ? "There is no pipeline to include: no other typed script has an entry workflow."
-        : "There is nothing to include: every declaration in the other scripts is already available here.",
+      "There is nothing to include: every declaration in the other scripts is already available here.",
       caller,
     );
   return out;
@@ -182,38 +186,6 @@ function nullArguments(declaration: IncludableDeclaration): string | undefined {
         ? (declaration.inputs?.items.length ?? 0)
         : 0;
   return count === 0 ? undefined : Array(count).fill("null").join(", ");
-}
-
-/** `greet` for `pipelines/greet/main.nf`, `tally` for `pipelines/tally.nf`, upper-cased: the alias a pipeline starts with. */
-function pipelineAlias(path: string): string {
-  const parts = path.replace(/\.nf$/, "").split("/");
-  const stem =
-    parts.at(-1) === "main" ? (parts.at(-2) ?? "main") : parts.at(-1);
-  const clean = (stem ?? "pipeline").replace(/[^A-Za-z0-9_]/g, "_");
-  return (/^[0-9]/.test(clean) ? `_${clean}` : clean).toUpperCase();
-}
-
-/** The arguments of the call of an included pipeline (settled, F-314): none, `record(<required>: null)` or the first default. */
-function pipelineArguments(source: ScriptSourceFile): {
-  text: string | undefined;
-  fill: string[];
-} {
-  const block = source.ast?.body.find((i) => i.kind === "ParamsBlock");
-  const params = block?.kind === "ParamsBlock" ? block.params : [];
-  if (params.length === 0) return { text: undefined, fill: [] };
-  const required = params.filter((p) => p.defaultValue === null);
-  if (required.length > 0)
-    return {
-      text: `record(${required.map((p) => `${p.name.name}: null`).join(", ")})`,
-      fill: required.map((p) => p.name.name),
-    };
-  const first = params[0];
-  const value = first?.defaultValue;
-  const literal =
-    value && ["String", "Number", "Boolean", "Null"].includes(value.kind)
-      ? source.text.slice(value.range.start, value.range.end)
-      : "null";
-  return { text: `record(${first?.name.name}: ${literal})`, fill: [] };
 }
 
 const callKey = (target: WorkflowTarget, callee: string): string =>
@@ -562,33 +534,27 @@ export function paletteAddPlan(
         !state.model.file(choice.path)?.declarations.get("workflow")?.pipeline
       )
         throw refuse(`${choice.path} has no entry workflow to include.`, path);
-      const alias = freshPaletteName(state.model, state.catalogue, {
-        kind: "pipeline",
-        caller: path,
-        base: pipelineAlias(choice.path),
+      const names = pipelineNames(
+        state,
+        target,
+        pipelineStem(choice.path),
+        state.model.file(choice.path)?.declarations.get("params")?.pipeline ===
+          true,
+      );
+      const { commands, summary } = pipelineCallCommands(state, {
+        target,
+        source: relativeSource(path, choice.path),
+        entry: source,
+        names,
       });
-      const args = pipelineArguments(source);
-      const fill =
-        args.fill.length > 0
-          ? ` Fill in ${args.fill.join(", ")} on the call.`
-          : "";
       return {
-        label: `Include pipeline ${alias}`,
-        name: alias,
+        label: `Include pipeline ${names.workflow}`,
+        name: names.workflow,
         path,
-        commands: [
-          {
-            kind: "addInclude",
-            caller: path,
-            name: "workflow",
-            alias,
-            source: relativeSource(path, choice.path),
-          },
-          addCall(alias, args.text),
-        ],
-        node: call(alias),
+        commands,
+        node: call(names.workflow),
         open: null,
-        summary: `Included pipeline ${alias} and added a call to ${where}.${fill}`,
+        summary,
       };
     }
     case "config": {

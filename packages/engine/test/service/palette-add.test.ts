@@ -194,34 +194,99 @@ describe("F-314 palette add plans", () => {
     });
   });
 
-  it("F-314 UX-12: Include pipeline calls a pipeline with no params as NAME(), and otherwise with a record", async () => {
+  it("F-314 F-414 UX-12 ADR-0128: Include pipeline calls a pipeline with no params as NAME(), and otherwise passes params.<name> declared as an included params type", async () => {
     const p = await open();
-    const call = async (path: string) => {
-      const plan = await p.plan({
-        item: "include-pipeline",
-        target: entry,
-        choice: { path },
-      });
-      return plan;
-    };
+    const call = async (path: string) =>
+      p.plan({ item: "include-pipeline", target: entry, choice: { path } });
     const plain = await call("pipelines/plain/main.nf");
     expect(plain.name).toBe("PLAIN");
-    expect(plain.commands[1]).toEqual({
-      kind: "addCall",
-      target: entry,
-      callee: "PLAIN",
+    expect(plain.commands).toEqual([
+      {
+        kind: "addInclude",
+        caller: "main.nf",
+        name: "workflow",
+        alias: "PLAIN",
+        source: "./pipelines/plain/main.nf",
+      },
+      { kind: "addCall", target: entry, callee: "PLAIN" },
+    ]);
+    const params = (name: string, type: string) => ({
+      kind: "updateParams",
+      path: "main.nf",
+      params: [{ origin: null, name, type, value: null }],
     });
     const required = await call("pipelines/greet/main.nf");
-    expect(required.commands[1]).toMatchObject({
+    expect(required.commands).toEqual([
+      {
+        kind: "addInclude",
+        caller: "main.nf",
+        name: "workflow",
+        alias: "GREET",
+        paramsAlias: "GreetParams",
+        source: "./pipelines/greet/main.nf",
+      },
+      params("greet", "GreetParams"),
+      {
+        kind: "addCall",
+        target: entry,
+        callee: "GREET",
+        arguments: "params.greet",
+      },
+    ]);
+    expect(required.summary).toContain("--greet.name");
+    expect(required.summary).toContain("requires name");
+    const defaults = await call("pipelines/defaults/main.nf");
+    expect(defaults.commands).toEqual([
+      {
+        kind: "addInclude",
+        caller: "main.nf",
+        name: "workflow",
+        alias: "DEFAULTS",
+        paramsAlias: "DefaultsParams",
+        source: "./pipelines/defaults/main.nf",
+      },
+      params("defaults", "DefaultsParams"),
+      {
+        kind: "addCall",
+        target: entry,
+        callee: "DEFAULTS",
+        arguments: "params.defaults",
+      },
+    ]);
+    expect(defaults.summary).toContain("--defaults.name");
+    expect(defaults.summary).not.toContain("requires");
+    // applied, the three commands are one valid script and one undo group
+    const before = p.snapshot();
+    await p.applyPlan(required, "greet");
+    expect(p.snapshot()["main.nf"]).toContain(
+      "include { params as GreetParams ; workflow as GREET } from './pipelines/greet/main.nf'",
+    );
+    expect(p.snapshot()["main.nf"]).toContain("greet: GreetParams");
+    expect(p.snapshot()["main.nf"]).toContain("GREET(params.greet)");
+    expect(before["main.nf"]).not.toContain("GREET");
+  });
+
+  it("F-414 UX-12 ADR-0076: a named workflow keeps the record call and says to include the pipeline in the entry workflow", async () => {
+    const p = await open([
+      {
+        path: "sub.nf",
+        text: `${TYPES}workflow SUB {\n    main:\n    channel.of(1).view()\n}\n`,
+      },
+    ]);
+    const plan = await p.plan({
+      item: "include-pipeline",
+      target: { path: "sub.nf", workflow: "SUB" },
+      choice: { path: "pipelines/greet/main.nf" },
+    });
+    expect(plan.commands.map((c) => c.kind)).toEqual(["addInclude", "addCall"]);
+    expect(plan.commands[1]).toMatchObject({
       callee: "GREET",
       arguments: "record(name: null)",
     });
-    expect(required.summary).toContain("Fill in name");
-    const defaults = await call("pipelines/defaults/main.nf");
-    expect(defaults.commands[1]).toMatchObject({
-      callee: "DEFAULTS",
-      arguments: "record(name: 'world')",
-    });
+    expect(plan.summary).toContain("Fill in name");
+    expect(plan.summary).toContain(
+      "Include it in the entry workflow to set its params from the command line.",
+    );
   });
 
   it("F-314: refusals say why, and change nothing", async () => {
@@ -299,6 +364,32 @@ describe("F-314 palette add plans", () => {
         kind: "include",
       }),
     ).toMatchObject({ ok: false, code: "no-project" });
+  });
+
+  it("F-414 UX-12 ADR-0076: includeCandidates for a pipeline lists nothing instead of refusing when no script qualifies, and still refuses a legacy caller", async () => {
+    const service = createEngineService();
+    await service.open({
+      version,
+      files: [
+        { path: "main.nf", text: `${TYPES}workflow {\n}\n` },
+        {
+          path: "legacy.nf",
+          text: "workflow {\n    channel.of(1).view()\n}\n",
+        },
+      ],
+    });
+    expect(
+      await service.includeCandidates({ caller: "main.nf", kind: "pipeline" }),
+    ).toMatchObject({ candidates: [] });
+    expect(
+      await service.includeCandidates({
+        caller: "legacy.nf",
+        kind: "pipeline",
+      }),
+    ).toMatchObject({ ok: false });
+    expect(
+      await service.includeCandidates({ caller: "main.nf", kind: "include" }),
+    ).toMatchObject({ ok: false });
   });
 
   it("F-314 UX-15: Include of a process with an input or a workflow with a take is called with one null per input or take", async () => {
