@@ -119,6 +119,12 @@ import { calleeWorkflow, callPath, defaultWorkflowRef } from "../navigation";
 import { installedPacks } from "../packs";
 import { loadPalette } from "../palette";
 import { includeCandidates, paletteAddPlan } from "../palette-add";
+import type { PipelineEntryResult } from "../pipeline-import";
+import {
+  importPipelinePlan,
+  pipelineEntry,
+  pipelineReview,
+} from "../pipeline-import";
 import {
   mergePluginScopes,
   type PluginScopes,
@@ -153,6 +159,7 @@ import type {
   EngineRefusalCode,
   FileSummary,
   HistoryOutcome,
+  ImportPipelinePlanResult,
   IncludeCandidatesResult,
   LoadProgress,
   MetroPreview,
@@ -164,6 +171,7 @@ import type {
   Pasted,
   PastePlanned,
   PasteRequest,
+  PipelineReviewResult,
   PluginsResult,
   PortDropResult,
   ProjectChange,
@@ -1766,6 +1774,39 @@ export function createEngineService(
       guarded((open): RegistryInsertPlanResult | EngineRefusal => {
         try {
           return { revision, ...planRegistryInsert(open.state, request) };
+        } catch (error) {
+          if (error instanceof EditRefusal)
+            return refusal(error.code, error.message);
+          throw error;
+        }
+      }),
+
+    pipelineEntry: (request) =>
+      guarded((open): PipelineEntryResult | EngineRefusal => {
+        try {
+          return pipelineEntry(open.state, request);
+        } catch (error) {
+          if (error instanceof EditRefusal)
+            return refusal(error.code, error.message);
+          throw error;
+        }
+      }),
+
+    pipelineReview: (request) =>
+      guarded((open): PipelineReviewResult | EngineRefusal => {
+        try {
+          return { revision, ...pipelineReview(open.state, request) };
+        } catch (error) {
+          if (error instanceof EditRefusal)
+            return refusal(error.code, error.message);
+          throw error;
+        }
+      }),
+
+    importPipelinePlan: (request) =>
+      guarded((open): ImportPipelinePlanResult | EngineRefusal => {
+        try {
+          return { revision, ...importPipelinePlan(open.state, request) };
         } catch (error) {
           if (error instanceof EditRefusal)
             return refusal(error.code, error.message);

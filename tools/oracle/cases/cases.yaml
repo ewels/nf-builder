@@ -998,6 +998,20 @@ cases:
     run:
       expect: error
       output: ["is required but no value was provided"]
+  - id: f414-pipeline-repo
+    about: "A typed pipeline repository as the GitHub route of Include pipeline reads it (F-414, IO-23, ADR 0128): a params block with defaults, `NFCORE_GREETINGS`, an entry workflow that publishes, `conf/base.config` and `conf/modules.config` with only process settings (the second reads `params.outdir` and selects `.*:GREET`), `conf/test.config` with params, and a root nextflow.config with the manifest. It lints and stub-runs on its own."
+    spec: [F-414, IO-23]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok, clean: true }
+    run: { expect: ok }
+  - id: f414-import-pipeline
+    about: "The blank template after the golden test imports f414-pipeline-repo with the default review choices: the repository under `pipelines/greetings/`, `include { params as GreetingsParams ; workflow as GREETINGS }`, `greetings: GreetingsParams` and `outdir: String = 'results'` in the params block (with their schema entries), the call `GREETINGS(params.greetings)`, and `includeConfig` lines for the two process-only configs (F-414, IO-23, ADR 0128). Written byte for byte by `oracle-goldens.test.ts`."
+    spec: [F-414, IO-23, UX-15, AR-21]
+    sources:
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/workflow-typed.mdx
+    lint: { expect: ok }
+    run: { expect: ok }
   - id: f314-plugin-factory-include
     about: The blank template with nf-sqldb in the plugins block and `include { fromQuery } from 'plugin/nf-sqldb'`, as a plugin factory's palette add writes it; lint only, as a run would download the plugin.
     spec: [F-314, UX-12, F-505, IO-33]

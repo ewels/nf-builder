@@ -3,6 +3,8 @@
 import type {
   EditCommand,
   ParamRow,
+  ParamsBlock,
+  SchemaParamRow,
   ScriptSourceFile,
   WorkflowTarget,
 } from "@nf-builder/lang-core";
@@ -11,7 +13,8 @@ import type { EditState } from "./edit/apply";
 import { paramRows } from "./edit/commands/params-outputs";
 import { builtinNames } from "./edit/names";
 import { formOf, readSchema } from "./schema/document";
-import { withRow } from "./schema/sync";
+import { rowForParam, withRow } from "./schema/sync";
+import { createSourceFile } from "./source/source-file";
 
 export interface PipelineNames {
   /** GREETINGS, GREETINGS_2: the upper-cased folder or file stem. */
@@ -126,40 +129,63 @@ function recordArguments(
   return { text: `record(${first.name}: ${literal})`, fill: [] };
 }
 
+const OBJECT_ROW = (name: string): SchemaParamRow => ({
+  origin: null,
+  name,
+  type: "object",
+  default: null,
+  description: "",
+  helpText: "",
+  enum: null,
+  pattern: "",
+  format: "",
+  required: false,
+  hidden: false,
+  editable: true,
+});
+
+/** The schema row a declared params row (4.15) gets: what schema sync would offer for `name: Type = value`. */
+function declaredRow(state: EditState, row: ParamRow): SchemaParamRow | null {
+  const text = `nextflow.enable.types = true\n\nparams {\n    ${row.name}: ${row.type}${row.value === null ? "" : ` = ${row.value}`}\n}\n`;
+  const parsed = createSourceFile("schema-row.nf", text, state.parser);
+  if (parsed.language !== "nextflow") return null;
+  const block = parsed.ast?.body.find(
+    (i): i is ParamsBlock => i.kind === "ParamsBlock",
+  );
+  const param = block?.params[0];
+  return param ? rowForParam(parsed, param) : null;
+}
+
 /**
- * With a root `nextflow_schema.json`, the entry for the new record-typed param: schema sync (ADR 0092) would flag it as
- * missing, and its type is `object` (F-414, ADR 0128). No new file, and none when the file isn't readable JSON.
+ * With a root `nextflow_schema.json`, the entries for the new params: schema sync (ADR 0092) would flag them as missing.
+ * The record-typed folder param is an `object` (F-414, ADR 0128); the declared ones (4.15) get their scalar type. No new
+ * file, none when the file isn't readable JSON, and none for a param the schema has.
  */
-function schemaCommand(state: EditState, param: string): EditCommand | null {
+function schemaCommand(
+  state: EditState,
+  param: string | null,
+  extra: readonly ParamRow[],
+): EditCommand | null {
   const file = state.model.file(SCHEMA_PATH)?.source;
   if (file?.language !== "json") return null;
   const doc = readSchema(file.text);
   if (doc.status !== "ok") return null;
-  const form = formOf(doc);
-  if (
+  let form = formOf(doc);
+  const has = (name: string) =>
     [...form.groups.flatMap((g) => g.params), ...form.ungrouped].some(
-      (r) => r.name === param,
-    )
-  )
-    return null;
-  return {
-    kind: "updateSchema",
-    path: SCHEMA_PATH,
-    form: withRow(form, {
-      origin: null,
-      name: param,
-      type: "object",
-      default: null,
-      description: "",
-      helpText: "",
-      enum: null,
-      pattern: "",
-      format: "",
-      required: false,
-      hidden: false,
-      editable: true,
-    }),
-  };
+      (r) => r.name === name,
+    );
+  let added = false;
+  const rows: (SchemaParamRow | null)[] = [
+    ...(param === null ? [] : [OBJECT_ROW(param)]),
+    ...extra.map((r) => declaredRow(state, r)),
+  ];
+  for (const row of rows) {
+    if (row === null || has(row.name)) continue;
+    form = withRow(form, row);
+    added = true;
+  }
+  return added ? { kind: "updateSchema", path: SCHEMA_PATH, form } : null;
 }
 
 export interface PipelineCallRequest {
@@ -172,14 +198,28 @@ export interface PipelineCallRequest {
   readonly extra?: readonly ParamRow[];
 }
 
+/** What the summary says about setting the params: `` or ` Set its params with --greetings.<name>, such as --greetings.names. It requires names.`. */
+function paramsHint(
+  param: string | null,
+  nested: readonly NestedParam[],
+): string {
+  const first = nested[0];
+  if (param === null || !first) return "";
+  let hint = ` Set its params with --${param}.<name>, such as --${param}.${first.name}.`;
+  const required = nested.filter((p) => p.required).map((p) => p.name);
+  if (required.length > 0) hint += ` It requires ${required.join(", ")}.`;
+  return hint;
+}
+
 /**
  * `[AddInclude (paramsAlias when names.type), UpdateParams (existing rows + `param: Type` + `extra`) when a row is added,
- * AddCall(NAME, `params.<param>` | nothing | ADR 0076's record in a named workflow)]`, and the summary sentence.
+ * UpdateSchema when the project has a schema to extend, AddCall(NAME, `params.<param>` | nothing | ADR 0076's record in a
+ * named workflow)]`, the summary sentence, and its two parts: where the call went and the hint after it.
  */
 export function pipelineCallCommands(
   state: EditState,
   request: PipelineCallRequest,
-): { commands: EditCommand[]; summary: string } {
+): { commands: EditCommand[]; summary: string; where: string; hint: string } {
   const { target, source, entry, names, extra = [] } = request;
   const { workflow, param, type } = names;
   const nested = nestedParams(entry);
@@ -196,33 +236,37 @@ export function pipelineCallCommands(
       source,
     },
   ];
-  let summary = `Included pipeline ${workflow} and added a call to ${where}.`;
-  if (param !== null && type !== null) {
+  const done = (hint: string) => ({
+    commands,
+    summary: `Included pipeline ${workflow} and added a call to ${where}.${hint}`,
+    where,
+    hint,
+  });
+  const rows: ParamRow[] = [
+    ...(param !== null && type !== null
+      ? [{ origin: null, name: param, type, value: null }]
+      : []),
+    ...extra,
+  ];
+  if (rows.length > 0) {
     const caller = state.model.file(target.path)?.source;
     const existing = caller?.language === "nextflow" ? paramRows(caller) : [];
     commands.push({
       kind: "updateParams",
       path: target.path,
-      params: [
-        ...existing,
-        { origin: null, name: param, type, value: null },
-        ...extra,
-      ],
+      params: [...existing, ...rows],
     });
-    const schema = schemaCommand(state, param);
+    const schema = schemaCommand(state, param, extra);
     if (schema) commands.push(schema);
+  }
+  if (param !== null) {
     commands.push({
       kind: "addCall",
       target,
       callee: workflow,
       arguments: `params.${param}`,
     });
-    const first = nested[0];
-    if (first)
-      summary += ` Set its params with --${param}.<name>, such as --${param}.${first.name}.`;
-    const required = nested.filter((p) => p.required).map((p) => p.name);
-    if (required.length > 0) summary += ` It requires ${required.join(", ")}.`;
-    return { commands, summary };
+    return done(paramsHint(param, nested));
   }
   // a named workflow can't declare params; a pipeline with none is called with nothing
   const args =
@@ -233,10 +277,11 @@ export function pipelineCallCommands(
     callee: workflow,
     ...(args?.text === undefined ? {} : { arguments: args.text }),
   });
+  let hint = "";
   if (args && args.fill.length > 0)
-    summary += ` Fill in ${args.fill.join(", ")} on the call.`;
+    hint += ` Fill in ${args.fill.join(", ")} on the call.`;
   if (args?.text !== undefined)
-    summary +=
+    hint +=
       " Include it in the entry workflow to set its params from the command line.";
-  return { commands, summary };
+  return done(hint);
 }

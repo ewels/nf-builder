@@ -44,7 +44,7 @@ export function pipelineConfigs(state: EditState): string[] {
   return out;
 }
 
-const isParamsRead = (node: AstNode): node is PropertyExpr =>
+export const isParamsRead = (node: AstNode): node is PropertyExpr =>
   node.kind === "Property" &&
   (node as PropertyExpr).object.kind === "Variable" &&
   ((node as PropertyExpr).object as unknown as { name: string }).name ===

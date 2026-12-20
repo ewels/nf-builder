@@ -57,6 +57,14 @@ import type {
   PaletteAddPlan,
   PaletteAddRequest,
 } from "../palette-add";
+import type {
+  ImportPipelinePlan,
+  ImportPipelineRequest,
+  PipelineEntryRequest,
+  PipelineEntryResult,
+  PipelineReview,
+  PipelineReviewRequest,
+} from "../pipeline-import";
 import type { PluginScopes } from "../plugins/config-scopes";
 import type { DeclaredPlugin } from "../plugins/declared";
 import type { DocumentationTarget } from "../problems/doc-target";
@@ -154,6 +162,16 @@ export interface PaletteAddPlanResult extends PaletteAddPlan {
 
 /** The plan for inserting a registry module, at `revision` (F-504, IO-32, ADR 0088). */
 export interface RegistryInsertPlanResult extends RegistryInsertPlanBody {
+  readonly revision: number;
+}
+
+/** The review of a pipeline repository, at `revision` (F-414, IO-23). */
+export interface PipelineReviewResult extends PipelineReview {
+  readonly revision: number;
+}
+
+/** The plan for importing a pipeline repository, at `revision` (F-414, IO-23). */
+export interface ImportPipelinePlanResult extends ImportPipelinePlan {
   readonly revision: number;
 }
 
@@ -569,6 +587,18 @@ export interface EngineApi {
   registryInsertPlan(
     request: RegistryInsertRequest,
   ): Promise<RegistryInsertPlanResult | EngineRefusal>;
+  /** Which script of a pipeline repository is the entry, or the refusal saying why it can't be included (F-414, IO-23, ADR 0128). */
+  pipelineEntry(
+    request: PipelineEntryRequest,
+  ): Promise<PipelineEntryResult | EngineRefusal>;
+  /** The params, config files and params the configs read of a pipeline repository, for the import wizard (F-414). */
+  pipelineReview(
+    request: PipelineReviewRequest,
+  ): Promise<PipelineReviewResult | EngineRefusal>;
+  /** The commands that import a pipeline repository with the user's choices; it changes nothing (F-414, ADR 0128). */
+  importPipelinePlan(
+    request: ImportPipelineRequest,
+  ): Promise<ImportPipelinePlanResult | EngineRefusal>;
   /** What the Include or Include pipeline dialog lists for `caller`, or a refusal saying why there is nothing (F-314). */
   includeCandidates(
     request: IncludeCandidatesRequest,
