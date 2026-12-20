@@ -2225,6 +2225,35 @@
       ],
       "passes": true,
       "notes": "Passes 2026-12-16 (e2e/github-create.spec.ts) against the mocked GitHub; live checks of the name-taken text and selected-repository tokens wait for the maintainer (#121)."
+    },
+    {
+      "id": "F-414",
+      "milestone": "M4",
+      "description": "Include a typed pipeline from a GitHub repository: Include pipeline's dialog takes `owner/repo`, reviews its params and config files, writes the repository under `pipelines/<repo>/`, includes it with its params type so its params are set from the command line, adds the chosen `includeConfig` lines, and calls it in the open workflow as one undo step; legacy pipelines are refused.",
+      "spec": [
+        "IO-23",
+        "IO-10",
+        "IO-12",
+        "UX-12",
+        "UX-15",
+        "AR-21",
+        "AR-23"
+      ],
+      "depends_on": [
+        "F-401",
+        "F-314"
+      ],
+      "steps": [
+        "In a typed project, Include pipeline's GitHub route with `owner/repo` of a typed pipeline shows a review: the target folder, the pipeline's params with defaults, its config files with `conf/` process-only files ticked and the root nextflow.config and test configs unticked with a warning, and the params the ticked configs read offered as declarations (end to end against a mocked GitHub)",
+        "Include pipeline writes every file of the repository, binary files included, under `pipelines/<repo>/` byte for byte, adds `include { params as <Repo>Params ; workflow as <REPO> }`, `<repo>: <Repo>Params` and the ticked declarations to the params block, a call `<REPO>(params.<repo>)` to the open workflow and one `includeConfig` per ticked file to nextflow.config, selects the new node and says so in a toast; unticking a config file leaves its line and declarations out",
+        "The import makes two api.github.com requests and one raw request per written file, reading nextflow.config and the entry script first, then the other config files (network log)",
+        "One undo removes the folder, the include, the params rows, the call and the includeConfig lines; redo restores them byte for byte",
+        "A legacy repository is refused in the dialog with Nextflow's reason after reading at most its nextflow.config and entry script, and nothing is written or added to the undo history",
+        "Including the same repository again writes `pipelines/<repo>_2/` and names the call, the params type and the param with `_2`",
+        "The project after the import passes `nextflow lint` and `nextflow run -stub`, and a run with `--<repo>.<param>` reaches the included pipeline (oracle cases `f414-import-pipeline`, matched byte for byte, and `f414-cli-params`)"
+      ],
+      "passes": false,
+      "notes": "Added 2026-12-20 (maintainer request: pass a GitHub repo name and import it as a building block, typed only; nested params from the command line set up automatically; an import wizard with checkboxes for which config files to include; scope-change, ADR 0128). Plan: docs/plan/handoff/plan-F-414.md. The command-line params form also replaces ADR 0076's record placeholders on Include pipeline's local route; f314-include-calls changes accordingly. Reuse F-401's client, `planImport` and `importErrorView`; the worker decodes bytes (ADR 0057); refuse in read-only (ADR 0056). Out of scope: legacy pipelines and their named workflows, a repository subfolder, an editable ignore list, a config step on the local route, rewriting selectors, wiring single nested params on the canvas, and recording where the folder came from."
     }
   ]
 }
