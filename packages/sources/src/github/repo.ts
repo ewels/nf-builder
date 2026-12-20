@@ -23,8 +23,8 @@ export const isRepoName = (name: string): boolean =>
 export const repoSlug = (r: RepoRef): string => `${r.owner}/${r.name}`;
 
 /**
- * IO-10: `owner/name` or a github.com address (`.git`, a trailing slash, `www.`, `/tree/<ref>`). A ref typed in the
- * ref field wins over the one in the address.
+ * IO-10: `owner/name` or a github.com address (`.git`, a trailing slash, `www.`, `/tree/<ref>`), with `@<ref>` after the
+ * name (F-414, ADR 0128). A ref typed in the ref field wins over the one in the address.
  */
 export function parseRepoInput(
   repo: string,
@@ -44,6 +44,14 @@ export function parseRepoInput(
     segments.pop();
   const owner = segments[0] ?? "";
   let name = segments[1] ?? "";
+  let atRef: string | null = null;
+  const at = name.indexOf("@");
+  if (at >= 0) {
+    atRef = [name.slice(at + 1), ...segments.slice(2)].join("/");
+    if (atRef === "") return { error: "invalid" };
+    name = name.slice(0, at);
+    segments.length = 2;
+  }
   if (name.endsWith(".git")) name = name.slice(0, -4);
   if (!isOwner(owner) || !isRepoName(name)) return { error: "invalid" };
   let urlRef: string | null = null;
@@ -55,6 +63,6 @@ export function parseRepoInput(
   const typed = ref.trim();
   return {
     repo: { owner, name },
-    ref: typed !== "" ? typed : urlRef,
+    ref: typed !== "" ? typed : (atRef ?? urlRef),
   };
 }

@@ -28,6 +28,33 @@ describe("GitHub repository input", () => {
     });
   });
 
+  it("F-414 IO-10: parseRepoInput takes owner/repo@ref and github.com/owner/repo@ref; a typed ref wins over @ref and /tree/<ref>; a trailing @ is invalid", () => {
+    expect(parseRepoInput("nf-core/fetchngs@v1.0", "")).toEqual({
+      repo,
+      ref: "v1.0",
+    });
+    expect(parseRepoInput("nf-core/fetchngs@feat/x", "")).toEqual({
+      repo,
+      ref: "feat/x",
+    });
+    expect(
+      parseRepoInput("https://github.com/nf-core/fetchngs@dev", ""),
+    ).toEqual({ repo, ref: "dev" });
+    expect(parseRepoInput("github.com/nf-core/fetchngs.git@dev", "")).toEqual({
+      repo,
+      ref: "dev",
+    });
+    expect(parseRepoInput("nf-core/fetchngs@v1.0", " 2.0 ")).toEqual({
+      repo,
+      ref: "2.0",
+    });
+    expect(parseRepoInput("nf-core/fetchngs", "")).toEqual({ repo, ref: null });
+    expect(parseRepoInput("nf-core/fetchngs@", "")).toEqual({
+      error: "invalid",
+    });
+    expect(parseRepoInput("nf-core/@v1", "")).toEqual({ error: "invalid" });
+  });
+
   it("F-401 IO-10: other hosts, bad owners or names, . and .., and empty input are rejected with a reason", () => {
     expect(parseRepoInput("", "")).toEqual({ error: "empty" });
     expect(parseRepoInput("   ", "")).toEqual({ error: "empty" });
