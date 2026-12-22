@@ -7,7 +7,7 @@ You can commit a project to GitHub from the app. This is also the best way to ke
 
 ## Connect your account
 
-1. Choose **Connect GitHub** in the header.
+1. Choose **GitHub** in the bar on the left. With no project open, choose **Connect GitHub** in the header.
 2. Follow the link to create a token. It opens GitHub's page for a fine-grained personal access token with the right permissions filled in.
 3. Select the repositories that the token may use, and create it.
 4. Paste the token into nf-builder and sign in.
@@ -31,7 +31,7 @@ You can't link a project afterwards. For a project that is not linked, export it
 
 ## Commit and push
 
-The **Sync** button shows how many files you changed. Choose it to:
+**GitHub** in the bar on the left shows how many files you changed. Choose it to:
 
 1. Check the list of changed files. Choose a file to compare it with the version on GitHub.
 2. Write a commit message.
@@ -40,7 +40,7 @@ The **Sync** button shows how many files you changed. Choose it to:
 
 After a push to a new branch, **Start a pull request** opens the pull request page on GitHub.
 
-nf-builder never force-pushes. If someone else pushed to the branch, **Sync** says **branch moved**, and you can push to a new branch and merge on GitHub.
+nf-builder never force-pushes. If someone else pushed to the branch, **GitHub** shows an exclamation mark, and you can push to a new branch and merge on GitHub.
 
 :::note
 nf-builder doesn't pull. To get new commits from GitHub, import the repository again as a new project.

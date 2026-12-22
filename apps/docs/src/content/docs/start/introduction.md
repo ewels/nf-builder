@@ -15,7 +15,9 @@ nf-builder is a visual editor for [Nextflow](https://nextflow.io) pipelines. You
 
 The files are the truth, and the canvas is a view of them. When you connect two nodes, nf-builder rewrites the argument of a call. When you edit the code, the canvas redraws.
 
-This has three useful consequences:
+The bar on the left opens everything else in the project: its parameters, samplesheet, configuration, metro map and documentation site.
+
+Keeping the files as the truth has three useful consequences:
 
 - You can leave at any time. An exported project is an ordinary Nextflow pipeline with no dependency on nf-builder.
 - You can mix styles. Draw one part, type another, and use whichever is faster.
