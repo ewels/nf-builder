@@ -2280,7 +2280,7 @@
         "Leaving Workflow and coming back keeps tabs, modes, selection and canvas position",
         "At 1440, 1200 and 1024 px wide nothing overflows; below 1024 px the rail is absent"
       ],
-      "passes": false,
+      "passes": true,
       "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
     },
     {
