@@ -159,6 +159,13 @@ export interface TabViewport {
   readonly y: number;
   readonly zoom: number;
   readonly user: boolean;
+  /** The canvas's size when this was stored: a fitted viewport is fitted again when it comes back at another (F-719). */
+  readonly size?: CanvasSize;
+}
+
+export interface CanvasSize {
+  readonly width: number;
+  readonly height: number;
 }
 
 export interface WorkspaceState {
@@ -267,6 +274,7 @@ export interface WorkspaceActions {
     tab: string,
     viewport: { readonly x: number; readonly y: number; readonly zoom: number },
     user: boolean,
+    size?: CanvasSize,
   ): void;
   /** Asks the file's code editor to select and scroll to a range; the editor shows it when it is mounted (F-309). */
   revealCode(path: string, range: { start: number; end: number }): void;
@@ -2188,10 +2196,10 @@ export function createCanvasStore(
         set({ activeTab: null, content: EMPTY });
       },
 
-      setViewport(tab, viewport, user) {
+      setViewport(tab, viewport, user, size) {
         const viewports = new Map(get().viewports);
         // a fit (the button, a refit) is not the user's own: it lets the next resize refit again
-        viewports.set(tab, { ...viewport, user });
+        viewports.set(tab, { ...viewport, user, size });
         set({ viewports });
       },
 
@@ -2209,9 +2217,7 @@ export function createCanvasStore(
 
       async selectTab(id) {
         const tab = get().tabs.find((t) => t.id === id);
-        if (tab === undefined) return;
-        pages.show();
-        await load(tab);
+        if (tab !== undefined) await openTab(tab);
       },
 
       setMode(tabId, mode) {

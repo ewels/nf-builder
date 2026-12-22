@@ -1,4 +1,4 @@
-// The linked repository's page on github.com (F-410, UX-63, ADR 0123): the header's View on GitHub link.
+// The linked repository's page on github.com (F-410, UX-63, ADR 0123): the View on GitHub link in Settings (ADR 0131).
 import { repoUrl } from "../import/messages";
 
 /**

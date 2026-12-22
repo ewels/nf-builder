@@ -15,6 +15,7 @@ import {
   createPopupStore,
   draftProblems,
 } from "../src/popup/popup-store";
+import { pageStore } from "../src/shell/page-store";
 import { toastStore } from "../src/ui/toast-store";
 
 const range = {
@@ -1150,5 +1151,26 @@ describe("F-322 popup store Migrate to typed", () => {
     expect(s.status).toBe("editing");
     expect(s.status === "editing" && s.migrating).toBe(true);
     expect(s.status === "editing" && s.message).toContain("No migrateProcess.");
+  });
+});
+
+describe("F-719 popup store and pages", () => {
+  it("F-719 ADR-0131: leaving Workflow while a popup loads cancels it", async () => {
+    const { popup, request } = await opened();
+    const loading = popup.getState().openPopup(request);
+    expect(popup.getState().status).toBe("loading");
+    pageStore.getState().open("settings");
+    expect(popup.getState().status).toBe("closed");
+    await loading;
+    expect(popup.getState().status).toBe("closed");
+    pageStore.getState().reset();
+  });
+
+  it("F-719 ADR-0131: an open popup stays when the page changes", async () => {
+    const { popup, request } = await opened();
+    await popup.getState().openPopup(request);
+    pageStore.getState().open("settings");
+    expect(popup.getState().status).toBe("editing");
+    pageStore.getState().reset();
   });
 });

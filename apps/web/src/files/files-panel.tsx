@@ -271,6 +271,8 @@ export function FilesPanel(): JSX.Element {
   } | null>(null);
   const [adding, setAdding] = useState<AddFilesState>({ status: "idle" });
   const add = useRef<ReturnType<typeof createAddFiles>>(undefined);
+  // the notice of the add being read, which a cancel takes with it
+  const reading = useRef<FilesNotice>(null);
   add.current ??= createAddFiles({
     workspace: getEngine,
     session: () => canvasStore.getState().session,
@@ -278,9 +280,12 @@ export function FilesPanel(): JSX.Element {
     readOnly: isReadOnly,
     onChange: (state) => {
       setAdding(state);
-      const { notify } = filesStore.getState();
-      if (state.status === "reading")
-        notify({ tone: "status", text: `Reading ${state.name}…` });
+      const { notice: shown, notify } = filesStore.getState();
+      if (state.status === "reading") {
+        reading.current = { tone: "status", text: `Reading ${state.name}…` };
+        notify(reading.current);
+      } else if (state.status === "idle" && shown === reading.current)
+        notify(null);
       else if (state.status === "refused")
         notify({ tone: "alert", text: state.message });
       else if (state.status === "ready") notify(null);

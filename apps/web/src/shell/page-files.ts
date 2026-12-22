@@ -1,5 +1,6 @@
 // The file each editor page works on, and which of the rail's pages are marked while theirs is missing (F-719, ADR 0131).
 import { METRO_MMD_PATH } from "@nf-builder/engine";
+import type { Page } from "./page-store";
 
 export const DOCS_WORKFLOW_PATH = ".github/workflows/docs.yml";
 export const SAMPLESHEET_SCHEMA_PATH = "assets/schema_input.json";
@@ -13,11 +14,9 @@ export const PAGE_PATHS = {
 } as const;
 
 /** Samplesheet and Config are never marked: a pipeline without either is complete. */
-export type MarkedPage = "params" | "metro" | "docs";
-
 export function missingPages(
   files: readonly { readonly path: string }[],
-): ReadonlySet<MarkedPage> {
+): ReadonlySet<Page> {
   const paths = new Set(files.map((f) => f.path));
   return new Set(
     (["params", "metro", "docs"] as const).filter(

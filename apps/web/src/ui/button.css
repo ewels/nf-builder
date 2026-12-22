@@ -165,7 +165,7 @@ a.btn-secondary {
   text-decoration: none;
 }
 
-/* The header's View on GitHub and Docs links (UX-01, UX-63, ADR 0123) look like its ghost buttons, with no underline. */
+/* The header's Docs link (UX-01) looks like its ghost buttons, with no underline. */
 .app-header a.btn-ghost {
   text-decoration: none;
 }

@@ -1,12 +1,20 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { leftViewStore, openFilesView } from "../src/shell/left-view";
+import { pageStore } from "../src/shell/page-store";
 
 describe("F-713 UX-20 open files view", () => {
   afterEach(() => {
     vi.useRealTimers();
     document.body.innerHTML = "";
     leftViewStore.getState().setView("components");
+    pageStore.getState().reset();
+  });
+
+  it("F-719 ADR-0131: opening the Files view from another page shows Workflow", () => {
+    pageStore.getState().open("settings");
+    openFilesView();
+    expect(pageStore.getState().page).toBe("workflow");
   });
 
   it("F-713 UX-20 ADR-0103: the Open file action shows the Files view and focuses the tree's tab stop once its rows exist", () => {

@@ -16,8 +16,7 @@ export function GithubAccountButton(props: {
     <button
       ref={ref}
       type="button"
-      className="btn btn-ghost github-control"
-      data-action="account"
+      className="btn btn-ghost"
       aria-label={props.view.ariaLabel}
       onClick={() => {
         if (ref.current) props.onOpen(ref.current);

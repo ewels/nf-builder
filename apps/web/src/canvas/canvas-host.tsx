@@ -96,8 +96,8 @@ export function CanvasHost(): JSX.Element {
             focus={focus}
             // read once, at mount: later pans only write, so the host doesn't re-render on each
             viewport={canvasStore.getState().viewports.get(activeTab ?? "")}
-            onViewportChange={(v, user) =>
-              setViewport(activeTab ?? "", v, user)
+            onViewportChange={(v, user, size) =>
+              setViewport(activeTab ?? "", v, user, size)
             }
             onSelect={(id) => void select(id)}
             selection={selection}

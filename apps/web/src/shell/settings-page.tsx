@@ -42,11 +42,13 @@ function ValueRow({
   readonly action?: ReactNode;
 }): JSX.Element {
   return (
-    <div className="form-row">
-      <span className="label">{label}</span>
-      <span className="settings-value">{children}</span>
-      {action}
-    </div>
+    <dl className="form-row">
+      <dt className="label">{label}</dt>
+      <dd className="settings-value">{children}</dd>
+      {action === undefined || action === null ? null : (
+        <dd className="settings-action">{action}</dd>
+      )}
+    </dl>
   );
 }
 

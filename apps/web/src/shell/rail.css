@@ -123,8 +123,6 @@
   padding: 0 var(--space-1);
   background: var(--accent);
   color: var(--text-on-accent);
-  font-size: var(--text-xs);
-  line-height: var(--leading-xs);
   font-weight: var(--weight-semibold);
 }
 
@@ -141,7 +139,6 @@
   top: auto;
   left: calc(var(--rail-width) + var(--space-1));
   transform: none;
-  white-space: nowrap;
 }
 
 /* the labels say it at this width; GitHub's tooltip also carries its state */
@@ -165,11 +162,7 @@
     display: none;
   }
 
-  .rail-missing {
-    top: 0;
-    right: 0;
-  }
-
+  .rail-missing,
   .rail-count {
     top: 0;
     right: 0;

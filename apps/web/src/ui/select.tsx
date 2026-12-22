@@ -46,7 +46,6 @@ export type SelectProps<V extends string = string> = SelectName & {
   readonly readOnly?: boolean;
   readonly placeholder?: string;
   readonly mono?: boolean;
-  readonly size?: "sm" | "md";
   readonly className?: string;
   readonly ref?: Ref<HTMLButtonElement>;
 };
@@ -62,7 +61,6 @@ export function Select<V extends string>(props: SelectProps<V>): JSX.Element {
     readOnly,
     placeholder,
     mono,
-    size = "md",
     className,
     ref,
   } = props;
@@ -164,12 +162,7 @@ export function Select<V extends string>(props: SelectProps<V>): JSX.Element {
         type="button"
         role="combobox"
         id={props.id}
-        className={[
-          "select-trigger",
-          size === "sm" ? "is-sm" : "",
-          mono ? "is-mono" : "",
-          className ?? "",
-        ]
+        className={["select-trigger", mono ? "is-mono" : "", className ?? ""]
           .filter(Boolean)
           .join(" ")}
         aria-haspopup="listbox"

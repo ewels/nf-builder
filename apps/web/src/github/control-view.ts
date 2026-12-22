@@ -1,4 +1,5 @@
-// What the header's GitHub control says and does (F-410, UX-63, ADR 0118 point 6): pure, so the states are tested without React (AR-31).
+// What the GitHub control says and does, on the welcome header and the rail's GitHub item (F-410, F-719, UX-63,
+// ADR 0118 point 6, ADR 0131): pure, so the states are tested without React (AR-31).
 
 import type { GithubSource, ProjectChanges } from "../workspace/types";
 import type { GithubMode } from "./account-store";

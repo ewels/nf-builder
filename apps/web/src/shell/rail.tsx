@@ -10,13 +10,13 @@ import { useProjects } from "../project/project-store";
 import { ActionIcon } from "../ui/action-icons";
 import { Tooltip } from "../ui/tooltip";
 import { GlyphIcon, type GlyphName } from "./icons";
-import { type MarkedPage, missingPages } from "./page-files";
+import { missingPages } from "./page-files";
 import { type Page, pageStore, usePage } from "./page-store";
 import "./rail.css";
 
 export interface RailProps {
   readonly page: Page;
-  readonly missing: ReadonlySet<MarkedPage>;
+  readonly missing: ReadonlySet<Page>;
   readonly github: RailGithubView;
   readonly canExport: boolean;
   onOpen(page: Page): void;
@@ -102,7 +102,7 @@ export function Rail({
     <nav className="rail" aria-label="Project">
       <ul>
         {EDITORS.map((e) => {
-          const marked = missing.has(e.page as MarkedPage);
+          const marked = missing.has(e.page);
           return (
             <li key={e.page}>
               <Item

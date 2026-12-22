@@ -160,4 +160,18 @@ describe("project settings", () => {
     expect(button("Delete project…")).toBeUndefined();
     expect(host.textContent).toContain("Nextflow version");
   });
+
+  it("F-719 UX-63 QA-10: each value row is a term with its description", () => {
+    githubAccount().setState({ mode: "token", login: "octo" });
+    show(meta("main"));
+    const rows = [...host.querySelectorAll("dl")].map((list) => [
+      list.querySelector("dt")?.textContent,
+      list.querySelector("dd")?.textContent,
+    ]);
+    expect(rows).toEqual([
+      ["Repository", "o/n"],
+      ["Branch", "main"],
+      ["Account", "Signed in as octo"],
+    ]);
+  });
 });

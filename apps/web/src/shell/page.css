@@ -91,6 +91,16 @@
   padding-bottom: 0;
 }
 
+/* a value row is a description list, laid out as any form row */
+.settings-card dl.form-row,
+.settings-card dd {
+  margin: 0;
+}
+
+.settings-action {
+  display: flex;
+}
+
 .settings-value {
   display: flex;
   align-items: center;

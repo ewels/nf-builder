@@ -20,7 +20,7 @@ interface ProjectSwitcherProps {
   readonly onClose: () => void;
   readonly onRename: () => void;
   readonly onDelete: () => void;
-  /** Opens the Export dialog, the one the header's Export .zip opens (F-404, UX-62, ADR 0123). */
+  /** Opens the Export dialog, the one the rail's Export opens (F-404, UX-62, ADR 0131). */
   readonly onExport: () => void;
   /** An export is possible: a project is open and not still opening (F-404). */
   readonly canExport: boolean;
