@@ -5,7 +5,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canvasStore } from "../src/canvas/canvas-store";
 import { projectStore } from "../src/project/project-store";
-import { schemaStore } from "../src/schema/schema-store";
 import InterimPage from "../src/shell/interim-pages";
 import { missingPages } from "../src/shell/page-files";
 import { INITIAL_STATUS, type ProjectMeta } from "../src/workspace/types";
@@ -23,11 +22,9 @@ vi.mock("../src/shell/left-view", async (original) => ({
 const originals = {
   canvas: canvasStore.getState(),
   project: projectStore().getState(),
-  schema: schemaStore.getState(),
 };
 const openPath = vi.fn(async () => "file" as const);
 const openFile = vi.fn(async () => {});
-const create = vi.fn(async () => "exists" as const);
 const showDialog = vi.fn();
 let root: Root;
 let host: HTMLElement;
@@ -42,7 +39,6 @@ beforeEach(() => {
       current: { id: "p", name: "p" } as unknown as ProjectMeta,
     },
   });
-  schemaStore.setState({ create });
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -59,7 +55,6 @@ afterEach(() => {
     showDialog: originals.project.showDialog,
     status: INITIAL_STATUS,
   });
-  schemaStore.setState({ create: originals.schema.create });
 });
 
 type Page = Parameters<typeof InterimPage>[0]["page"];
@@ -78,31 +73,6 @@ async function press(page: Page, paths: string[]): Promise<[string, string]> {
 
 describe("interim pages", () => {
   it("F-719 step 1: each interim page opens today's route", async () => {
-    expect(await press("params", ["nextflow_schema.json"])).toEqual([
-      "The parameters open in a tab on the Workflow page.",
-      "Open parameters",
-    ]);
-    expect(openPath).toHaveBeenLastCalledWith("nextflow_schema.json");
-    expect(create).not.toHaveBeenCalled();
-    openPath.mockClear();
-    expect(await press("params", [])).toEqual([
-      "This project has no parameter schema yet.",
-      "Create schema",
-    ]);
-    expect(create).toHaveBeenCalledWith("nextflow_schema.json");
-    expect(openPath).toHaveBeenLastCalledWith("nextflow_schema.json");
-
-    expect(await press("samplesheets", ["assets/schema_input.json"])).toEqual([
-      "The samplesheet schema opens in a tab on the Workflow page.",
-      "Open samplesheet",
-    ]);
-    expect(openPath).toHaveBeenLastCalledWith("assets/schema_input.json");
-    expect(await press("samplesheets", [])).toEqual([
-      "This project has no samplesheet schema. That is fine if it doesn't read a samplesheet.",
-      "Open files",
-    ]);
-    expect(filesView).toHaveBeenCalledTimes(1);
-
     expect(await press("config", ["nextflow.config"])).toEqual([
       "The configuration opens in a tab on the Workflow page.",
       "Open configuration",
@@ -112,7 +82,7 @@ describe("interim pages", () => {
       "This project has no nextflow.config.",
       "Open files",
     ]);
-    expect(filesView).toHaveBeenCalledTimes(2);
+    expect(filesView).toHaveBeenCalledTimes(1);
 
     expect(await press("metro", ["assets/metro_map.mmd"])).toEqual([
       "The metro map opens in a tab on the Workflow page.",
@@ -135,12 +105,6 @@ describe("interim pages", () => {
       "Add docs publishing…",
     ]);
     expect(showDialog).toHaveBeenLastCalledWith({ kind: "add-docs" });
-  });
-
-  it("F-719 step 1: a refused schema creation says why and opens nothing", async () => {
-    create.mockResolvedValueOnce({ ok: false, message: "No." } as never);
-    await press("params", []);
-    expect(openPath).not.toHaveBeenCalled();
   });
 
   it("F-719 step 1: only Params, Metro map and Docs site are marked while missing", () => {

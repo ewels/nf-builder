@@ -3,12 +3,11 @@
 import {
   type SchemaForm,
   type SchemaView,
-  schemaSwitch,
+  schemaSummary,
 } from "@nf-builder/engine";
-import { type JSX, useId } from "react";
+import type { JSX } from "react";
 import { canvasStore } from "../canvas/canvas-store";
 import { GlyphIcon } from "../shell/icons";
-import { Segmented } from "../ui/segmented";
 import { ColumnsTable } from "./schema-columns-table";
 import type { SchemaCtx } from "./schema-ctx";
 import { SchemaGroupCard, UngroupedCard } from "./schema-group-card";
@@ -94,55 +93,31 @@ function AddGroup({ ctx }: { readonly ctx: SchemaCtx }): JSX.Element {
   );
 }
 
-/** The Schema row (FI-13): Parameters / Samplesheet rows moves between the two schema files; Add group sits at the right. */
+const counted = (n: number, noun: string): string =>
+  `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+/** Above the parameter groups: how many there are, and Add group. */
 function Toolbar({
   view,
-  path,
   ctx,
-  onOpen,
 }: {
   readonly view: SchemaView;
-  readonly path: string;
   readonly ctx: SchemaCtx;
-  readonly onOpen: (path: string) => void;
-}): JSX.Element {
-  const target = schemaSwitch(view, path);
-  const hintId = useId();
+}): JSX.Element | null {
+  const summary = schemaSummary(view);
+  if (summary === null) return null;
   return (
     <div className="schema-toolbar">
-      <Segmented
-        aria-label="Schema"
-        aria-describedby={hintId}
-        value={view.mode}
-        options={[
-          {
-            value: "params",
-            label: "Parameters",
-            disabled: target.params === null,
-          },
-          {
-            value: "rows",
-            label: "Samplesheet rows",
-            disabled: target.rows === null,
-          },
-        ]}
-        onChange={(mode) => {
-          const to = mode === "params" ? target.params : target.rows;
-          if (mode !== view.mode && to !== null) onOpen(to);
-        }}
-      />
-      <span id={hintId} className="visually-hidden">
-        Opens the other schema file
-      </span>
-      <span className="schema-toolbar-gap" />
-      {view.mode === "params" ? <AddGroup ctx={ctx} /> : null}
+      <p className="schema-count">
+        {`${counted(summary.entries, "parameter")} in ${counted(summary.groups, "group")}. Drag rows to reorder them.`}
+      </p>
+      <AddGroup ctx={ctx} />
     </div>
   );
 }
 
 export function SchemaEditorView({
   view,
-  path,
   selected,
   expanded,
   focus = null,
@@ -154,8 +129,6 @@ export function SchemaEditorView({
   onOpenSheet = () => {},
 }: {
   readonly view: SchemaView;
-  /** The schema file the view is of. */
-  readonly path: string;
   readonly selected: string | null;
   readonly expanded: readonly string[];
   readonly focus?: SchemaCtx["focus"];
@@ -220,7 +193,7 @@ export function SchemaEditorView({
   };
   return (
     <div className="schema-editor" data-editable={editable}>
-      <Toolbar view={view} path={path} ctx={ctx} onOpen={onOpenSheet} />
+      {rowsMode ? null : <Toolbar view={view} ctx={ctx} />}
       <p className="schema-notice" role="status">
         {notice}
       </p>
@@ -269,7 +242,6 @@ export default function SchemaEditor({
   return (
     <SchemaEditorView
       view={tab.view}
-      path={path}
       selected={tab.selected}
       expanded={tab.expanded}
       focus={tab.focus}

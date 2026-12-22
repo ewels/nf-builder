@@ -1,23 +1,28 @@
-// A rail page that isn't Workflow (F-719, ADR 0131): the page bar, the lazy body and the problems panel.
+// The rail page that isn't Workflow (F-719, ADR 0131), each in its frame with a lazy body.
 import { installedPackVersions } from "@nf-builder/engine";
-import { type JSX, lazy, type ReactNode, Suspense, useEffect } from "react";
+import { type JSX, lazy, Suspense, useEffect } from "react";
+import { useStore } from "zustand";
 import { LoadBoundary } from "../code/load-boundary";
-import { ProblemsPanel } from "../problems/problems-panel";
 import { LoadingState } from "../ui/state";
 import { PAGE_PATHS } from "./page-files";
+import { PageFrame } from "./page-frame";
 import { type Page, pageStore } from "./page-store";
-import "./page.css";
+import { ParamsPage } from "./params-page";
+import { SamplesheetsPage } from "./samplesheets-page";
 
 const SettingsPage = lazy(() => import("./settings-page"));
 const InterimPage = lazy(() => import("./interim-pages"));
+
+export { PageFrame };
 
 const languageVersions = installedPackVersions();
 
 type ProjectPageName = Exclude<Page, "workflow">;
 
-const TITLES: Record<ProjectPageName, string> = {
-  params: "Params",
-  samplesheets: "Samplesheet",
+const TITLES: Record<
+  Exclude<ProjectPageName, "params" | "samplesheets">,
+  string
+> = {
   config: "Config",
   metro: "Metro map",
   docs: "Docs site",
@@ -25,62 +30,12 @@ const TITLES: Record<ProjectPageName, string> = {
   settings: "Project settings",
 };
 
-export function PageFrame({
-  title,
-  path,
-  badge,
-  actions,
-  layout = "column",
-  children,
-}: {
-  readonly title: string;
-  readonly path?: string;
-  readonly badge?: {
-    readonly tone: "neutral" | "success" | "warning" | "danger";
-    readonly text: string;
-  };
-  /** At the right of the page bar. */
-  readonly actions?: ReactNode;
-  /** `fill` gives the body to its child: no padding and no scrolling of its own. */
-  readonly layout?: "column" | "fill";
-  readonly children: ReactNode;
-}): JSX.Element {
-  return (
-    <main className="page" aria-labelledby="page-title" tabIndex={-1}>
-      <div className="page-bar">
-        <h2 id="page-title" tabIndex={-1}>
-          {title}
-        </h2>
-        {path === undefined ? null : (
-          <span className="page-path mono">{path}</span>
-        )}
-        {badge === undefined ? null : (
-          <span className={`badge badge-${badge.tone}`}>{badge.text}</span>
-        )}
-        {actions === undefined ? null : (
-          <div className="page-actions">{actions}</div>
-        )}
-      </div>
-      <div className="page-body" data-layout={layout}>
-        {children}
-      </div>
-      <ProblemsPanel />
-    </main>
-  );
-}
-
-export function ProjectPage({
+/** The pages that are still a short way to a tab or a dialog. */
+function Interim({
   page,
 }: {
-  readonly page: ProjectPageName;
+  readonly page: Exclude<ProjectPageName, "params" | "samplesheets">;
 }): JSX.Element {
-  // a page just opened takes the focus at its title
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs again when the page changes
-  useEffect(() => {
-    if (!pageStore.getState().focusPending) return;
-    document.getElementById("page-title")?.focus();
-    pageStore.getState().clearFocus();
-  }, [page]);
   // nothing opens the GitHub page until F-722
   const path =
     page === "settings" || page === "github" ? undefined : PAGE_PATHS[page];
@@ -99,4 +54,23 @@ export function ProjectPage({
       </LoadBoundary>
     </PageFrame>
   );
+}
+
+export function ProjectPage({
+  page,
+}: {
+  readonly page: ProjectPageName;
+}): JSX.Element {
+  const pending = useStore(pageStore, (s) => s.focusPending);
+  // a page or a file just opened takes the focus at the title, unless something in the page's body already has it
+  useEffect(() => {
+    if (!pending) return;
+    const body = document.querySelector(".page-body");
+    if (body?.contains(document.activeElement) !== true)
+      document.getElementById("page-title")?.focus();
+    pageStore.getState().clearFocus();
+  }, [pending]);
+  if (page === "params") return <ParamsPage />;
+  if (page === "samplesheets") return <SamplesheetsPage />;
+  return <Interim page={page} />;
 }

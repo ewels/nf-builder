@@ -40,7 +40,7 @@ const sheetPane = (page: Page): Locator =>
 const column = (page: Page, name: string): Locator =>
   sheetPane(page).locator(`[data-param="${name}"]`);
 
-async function openSheetTab(page: Page): Promise<void> {
+async function openSheetPage(page: Page): Promise<void> {
   await showFiles(page);
   await expandPath(page, SHEET);
   await treeRow(page, SHEET).click();
@@ -106,10 +106,10 @@ test("F-603 step 1: adding a field to the Sample record offers the matching samp
     .poll(async () => (await filesOf(page, ADDED))[SHEET])
     .toBe(textsOf(ADDED)[SHEET]);
 
-  // back to Graph, so the next tab opens in its own default (ADR-0127)
+  // back to Graph, so the next page opens in its own default (ADR-0127)
   await radio(page, "Graph").click();
   // the samplesheet schema opens in the form, in rows mode, with the new column optional
-  await openSheetTab(page);
+  await openSheetPage(page);
   await expect(sheetPane(page).locator(".schema-link")).toHaveText(
     "Matches record Sample (main.nf) through params.input",
   );
@@ -136,7 +136,7 @@ test("F-603 FI-13: editing a column type in row mode puts samplesheet-column-typ
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   const watch = await watchForCspViolations(page);
   await openStoredFixture(page, "sheet-fi-13", TEMPLATE);
-  await openSheetTab(page);
+  await openSheetPage(page);
   await column(page, "id").locator(".schema-row-toggle").click();
   await chooseOption(
     column(page, "id")
@@ -168,19 +168,20 @@ test("F-603 FI-13: editing a column type in row mode puts samplesheet-column-typ
   expect(watch.consoleErrors).toEqual([]);
 });
 
-test("F-603 F-703 UX-04: below 1024 px a samplesheet schema tab shows the read-only note, and the form is back when the window widens", async ({
+test("F-603 F-703 UX-04: below 1024 px the Samplesheets page gives way to Workflow, and the form is back when the window widens", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await page.setViewportSize(WIDE);
   await openStoredFixture(page, "sheet-narrow", TEMPLATE);
   await layoutSettled(page);
-  await openSheetTab(page);
+  await openSheetPage(page);
   await expect(column(page, "id")).toBeVisible();
   await resize(page, NARROW);
-  await expect(page.locator(".read-only-file-note")).toHaveText(
-    "This file opens in the code view on screens 1024 px or wider.",
-  );
+  await expect(page.getByRole("main", { name: "Samplesheets" })).toHaveCount(0);
+  await expect(
+    page.getByRole("main", { name: "Canvas and editor" }),
+  ).toBeVisible();
   await expect(page.locator(".schema-pane")).toHaveCount(0);
   await resize(page, WIDE);
   await expect(column(page, "id")).toBeVisible();

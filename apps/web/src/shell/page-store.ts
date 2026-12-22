@@ -88,8 +88,11 @@ export const pageStore = createStore<PageState>()((set, get) => ({
   chooseFile: (page, path) => set({ files: { ...get().files, [page]: path } }),
   setMode: (path, mode) => set({ modes: { ...get().modes, [path]: mode } }),
   follow: (moves, deleted) => {
-    const to = (path: string): string | null =>
-      deleted.has(path) ? null : movedPath(path, moves);
+    // a move deletes the old path: it is the new one that must still be there
+    const to = (path: string): string | null => {
+      const at = movedPath(path, moves);
+      return deleted.has(at) ? null : at;
+    };
     const { files, modes } = get();
     const config = files.config === null ? null : to(files.config);
     set({

@@ -6,8 +6,9 @@ import { CodePane } from "../code/code-pane";
 import { filesStore } from "../files/files-store";
 import { useProblems } from "../problems/problems-store";
 import { useReadOnly } from "../read-only/read-only-store";
-import { usePageMode, usePageModeKeys } from "./page-modes";
+import { choosePageMode, usePageMode, usePageModeKeys } from "./page-modes";
 import type { ModeOption, ViewMode } from "./view-mode";
+import { ViewModeToggle } from "./view-mode-toggle";
 import "./views.css";
 
 /**
@@ -57,6 +58,24 @@ export function FileCode({ path }: { readonly path: string }): JSX.Element {
                 session,
               })
       }
+    />
+  );
+}
+
+/** The view-mode toggle of a page file, for its page bar. */
+export function PageModes({
+  path,
+  modes,
+}: {
+  readonly path: string;
+  readonly modes: readonly ModeOption[];
+}): JSX.Element {
+  const mode = usePageMode(path);
+  return (
+    <ViewModeToggle
+      modes={modes}
+      mode={mode}
+      onChange={(m) => choosePageMode(path, m)}
     />
   );
 }

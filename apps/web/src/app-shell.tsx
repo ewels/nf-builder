@@ -98,7 +98,6 @@ export function AppShell(): JSX.Element {
     return (
       kind === "file" ||
       kind === "config" ||
-      kind === "schema" ||
       kind === "moduleSpec" ||
       kind === "changes"
     );

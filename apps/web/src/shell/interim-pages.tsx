@@ -1,13 +1,11 @@
-// F-720 and F-721 delete this file: until the editors are pages, these lead to today's tabs and dialogs (F-719, ADR 0131).
+// F-720 deletes this file: until the editors are pages, these lead to today's tabs and dialogs (F-719, ADR 0131).
 import type { JSX } from "react";
 import { canvasStore, useWorkspace } from "../canvas/canvas-store";
 import { useProjects } from "../project/project-store";
-import { schemaStore } from "../schema/schema-store";
-import { toast } from "../ui/toast-store";
 import { openFilesView } from "./left-view";
 import { PAGE_PATHS } from "./page-files";
 
-type InterimPageName = keyof typeof PAGE_PATHS;
+type InterimPageName = "config" | "metro" | "docs";
 
 interface Route {
   readonly text: string;
@@ -18,19 +16,6 @@ interface Route {
 const openPath = (path: string): void =>
   void canvasStore.getState().openPath(path);
 
-async function createSchema(path: string): Promise<void> {
-  const created = await schemaStore.getState().create(path);
-  if (created !== "exists" && (created === null || !created.ok)) {
-    toast({
-      text: created?.message ?? "Open a project to create the schema.",
-      tone: "error",
-      key: "create-schema",
-    });
-    return;
-  }
-  openPath(path);
-}
-
 function route(
   page: InterimPageName,
   present: boolean,
@@ -39,29 +24,6 @@ function route(
   const path = PAGE_PATHS[page];
   const files = { label: "Open files", run: openFilesView };
   switch (page) {
-    case "params":
-      return present
-        ? {
-            text: "The parameters open in a tab on the Workflow page.",
-            label: "Open parameters",
-            run: () => openPath(path),
-          }
-        : {
-            text: "This project has no parameter schema yet.",
-            label: "Create schema",
-            run: () => void createSchema(path),
-          };
-    case "samplesheets":
-      return present
-        ? {
-            text: "The samplesheet schema opens in a tab on the Workflow page.",
-            label: "Open samplesheet",
-            run: () => openPath(path),
-          }
-        : {
-            text: "This project has no samplesheet schema. That is fine if it doesn't read a samplesheet.",
-            ...files,
-          };
     case "config":
       return present
         ? {

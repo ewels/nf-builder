@@ -21,7 +21,6 @@ import {
   configTabFor,
   createCanvasStore,
   fileTabFor,
-  schemaTabFor,
   tabFor,
 } from "../src/canvas/canvas-store";
 import { toastStore } from "../src/ui/toast-store";
@@ -60,6 +59,15 @@ const summaryOf = (workflows: WorkflowRef[], revision = 1): ProjectSummary => ({
 });
 
 /** A fake engine; `project` answers from `answers` or waits on `gates`. */
+/** The pages as the canvas store sees them. */
+const pageSpies = () => ({
+  show: vi.fn(),
+  reset: vi.fn(),
+  openFile: vi.fn(),
+  reveal: vi.fn(() => false),
+  follow: vi.fn(),
+});
+
 function fake(
   workflows: WorkflowRef[],
   options: {
@@ -383,7 +391,7 @@ describe("F-205 canvas store", () => {
 });
 
 describe("F-719 pages", () => {
-  const spies = () => ({ show: vi.fn(), reset: vi.fn() });
+  const spies = pageSpies;
   const withPages = (
     engine: EngineApi,
     pages: ReturnType<typeof spies>,
@@ -1730,34 +1738,35 @@ describe("F-209 history", () => {
     ]);
   });
 
-  it("F-603 FI-13: a moved samplesheet schema tab stays a schema tab only if the engine still calls it one", async () => {
+  it("F-720 F-303: a change's moves and deletions reach the pages, and a file tab renamed to a page file is dropped", async () => {
     const wf = [ref("main.nf", null)];
-    const { engine } = fake(wf, {
-      files: { "assets/schema_input.json": "{}" },
-      sheets: ["assets/schema_input.json", "data/schema_input.json"],
-    });
-    const store = createCanvasStore(() => engine);
-    await store.getState().open(request);
-    await store.getState().openFile("assets/schema_input.json");
-    const move = (to: string, revision: number) =>
-      store.getState().changed({
-        revision,
-        workflows: wf,
-        files: [{ path: to, text: "{}" }],
-        moves: [
-          {
-            from: store.getState().tabs.at(-1)?.path ?? "",
-            to,
-          },
-        ],
-        history: EMPTY_HISTORY,
-      } as never);
-    await move("data/schema_input.json", 2);
-    expect(store.getState().tabs.at(-1)?.id).toBe(
-      "schema:data/schema_input.json",
+    const { engine } = fake(wf, { files: { "notes.json": "{}" } });
+    const pages = pageSpies();
+    const store = createCanvasStore(
+      () => engine,
+      undefined,
+      undefined,
+      undefined,
+      pages,
     );
-    await move("data/other.json", 3);
-    expect(store.getState().tabs.at(-1)?.id).toBe("file:data/other.json");
+    await store.getState().open(request);
+    await store.getState().openFile("notes.json");
+    await store.getState().changed({
+      revision: 2,
+      workflows: wf,
+      files: [
+        { path: "notes.json", text: null },
+        { path: "nextflow_schema.json", text: "{}" },
+      ],
+      moves: [{ from: "notes.json", to: "nextflow_schema.json" }],
+      history: EMPTY_HISTORY,
+    } as never);
+    expect(pages.follow).toHaveBeenLastCalledWith(
+      [{ from: "notes.json", to: "nextflow_schema.json" }],
+      new Set(["notes.json"]),
+    );
+    expect(store.getState().tabs.map((t) => t.id)).toEqual(["main.nf#"]);
+    expect(store.getState().activeTab).toBe("main.nf#");
   });
 
   it("F-313 UX-20: a moved script's workflow tab follows it", async () => {
@@ -1866,19 +1875,32 @@ describe("F-209 history", () => {
     expect(calls).toHaveLength(before);
   });
 
-  it("F-603 FI-13: a .json file the engine calls a samplesheet schema opens as a schema tab; a null answer, or no answer, opens a file tab", async () => {
+  it("F-603 FI-13 ADR-0132: a .json file the engine calls a samplesheet schema opens on its page; a null answer, or no answer, opens a file tab", async () => {
     const wf = [ref("main.nf", null)];
     const { engine } = fake(wf, {
       files: { "assets/schema_input.json": "{}", "data/other.json": "{}" },
       sheets: ["assets/schema_input.json"],
     });
-    const store = createCanvasStore(() => engine);
+    const pages = pageSpies();
+    const store = createCanvasStore(
+      () => engine,
+      undefined,
+      undefined,
+      undefined,
+      pages,
+    );
     await store.getState().open(request);
     await store.getState().openFile("assets/schema_input.json");
-    await store.getState().openPath("data/other.json");
+    expect(pages.openFile).toHaveBeenLastCalledWith(
+      "samplesheets",
+      "assets/schema_input.json",
+    );
+    expect(await store.getState().openPath("assets/schema_input.json")).toBe(
+      "page",
+    );
+    expect(await store.getState().openPath("data/other.json")).toBe("file");
     expect(store.getState().tabs.map((t) => [t.id, t.kind, t.mode])).toEqual([
       ["main.nf#", "workflow", "graph"],
-      ["schema:assets/schema_input.json", "schema", "graph"],
       ["file:data/other.json", "file", "code"],
     ]);
     // an engine that throws leaves a file tab
@@ -1896,37 +1918,82 @@ describe("F-209 history", () => {
     expect(broken.getState().tabs.at(-1)?.kind).toBe("file");
   });
 
-  it("F-602 UX-20: openFile and openPath open the root nextflow_schema.json once as a schema tab in Form mode; another JSON file is a file tab", async () => {
+  it("F-602 UX-20 ADR-0132: openFile and openPath open the root nextflow_schema.json on the Parameters page, never as a tab; another JSON file is a file tab", async () => {
     const wf = [ref("main.nf", null)];
     const { engine, calls } = fake(wf, {
       files: { "nextflow_schema.json": "{}", "data/other.json": "{}" },
     });
-    const store = createCanvasStore(() => engine);
+    const pages = pageSpies();
+    const store = createCanvasStore(
+      () => engine,
+      undefined,
+      undefined,
+      undefined,
+      pages,
+    );
     await store.getState().open(request);
     const before = calls.length;
+    const tabs = store.getState().tabs;
+    const content = store.getState().content;
+    pages.show.mockClear();
     await store.getState().openFile("nextflow_schema.json");
     expect(await store.getState().openPath("nextflow_schema.json")).toBe(
-      "file",
+      "page",
     );
+    expect(pages.openFile.mock.calls).toEqual([
+      ["params", "nextflow_schema.json"],
+      ["params", "nextflow_schema.json"],
+    ]);
+    // the Workflow page is as it was, and nothing is projected
+    expect(pages.show).not.toHaveBeenCalled();
+    expect(store.getState().tabs).toBe(tabs);
+    expect(store.getState().activeTab).toBe("main.nf#");
+    expect(store.getState().content).toBe(content);
+    expect(calls).toHaveLength(before);
     await store.getState().openPath("data/other.json");
-    const tabs = store.getState().tabs;
-    expect(tabs.map((t) => [t.id, t.kind, t.mode])).toEqual([
+    expect(store.getState().tabs.map((t) => [t.id, t.kind, t.mode])).toEqual([
       ["main.nf#", "workflow", "graph"],
-      ["schema:nextflow_schema.json", "schema", "graph"],
       ["file:data/other.json", "file", "code"],
     ]);
-    expect(tabs[1]).toMatchObject({
-      label: "nextflow_schema.json",
-      workflow: null,
-      readOnly: null,
+  });
+
+  it("F-720 ADR-0132: opening a page file closes a tab that still holds it", async () => {
+    const wf = [ref("main.nf", null)];
+    const sheets: string[] = [];
+    const { engine } = fake(wf, {
+      files: { "data/sheet.json": "{}" },
+      sheets,
     });
-    // a schema tab is never projected
-    expect(calls).toHaveLength(before);
-    expect(closesTab(schemaTabFor("nextflow_schema.json"), [], 2)).toBe(true);
-    await store.getState().closeTab("schema:nextflow_schema.json");
-    expect(store.getState().tabs.map((t) => t.id)).not.toContain(
-      "schema:nextflow_schema.json",
+    const store = createCanvasStore(() => engine);
+    await store.getState().open(request);
+    await store.getState().openFile("data/sheet.json");
+    expect(store.getState().activeTab).toBe("file:data/sheet.json");
+    // the file became a samplesheet schema while its tab was open
+    sheets.push("data/sheet.json");
+    await store.getState().openFile("data/sheet.json");
+    expect(store.getState().tabs.map((t) => t.id)).toEqual(["main.nf#"]);
+    expect(store.getState().activeTab).toBe("main.nf#");
+  });
+
+  it("F-720 UX-03 ADR-0132: revealCode stays on a page that shows the file, else shows Workflow", async () => {
+    const pages = pageSpies();
+    const store = createCanvasStore(
+      () => fake([]).engine,
+      undefined,
+      undefined,
+      undefined,
+      pages,
     );
+    pages.reveal.mockReturnValueOnce(true);
+    store.getState().revealCode("nextflow_schema.json", { start: 1, end: 2 });
+    expect(pages.show).not.toHaveBeenCalled();
+    expect(store.getState().reveal).toMatchObject({
+      path: "nextflow_schema.json",
+      start: 1,
+      end: 2,
+    });
+    store.getState().revealCode("main.nf", { start: 0, end: 1 });
+    expect(pages.show).toHaveBeenCalledTimes(1);
   });
 
   it("F-601: changed() never projects a config tab, a deleted file takes its config tab with it, and modes are kept per config tab", async () => {

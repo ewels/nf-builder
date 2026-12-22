@@ -28,6 +28,7 @@ import {
 import { readProject } from "./engine.ts";
 import { expandPath, showFiles, treeRow } from "./files.ts";
 import { historyStatus } from "./history.ts";
+import { openPage, railItem } from "./rail.ts";
 import { tokenColour } from "./tokens.ts";
 
 const TEMPLATE = join(
@@ -53,6 +54,8 @@ async function openTemplateSchema(page: Page, path: string): Promise<Locator> {
   return form;
 }
 
+const heading = (page: Page): Locator => page.locator("#page-title");
+
 const box = async (locator: Locator) => {
   const b = await locator.boundingBox();
   if (b === null) throw new Error("element has no box");
@@ -67,10 +70,10 @@ for (const scheme of SCHEMES) {
     let page = await freshPage(browser, testInfo, scheme);
     const schema = await openSchemaForm(page, `design-schema-1-${scheme}`);
 
-    // the panel bar: the path in mono and the status badge in the success tint
-    const bar = page.locator(".panel-bar");
-    await expect(bar.locator(".panel-bar-path")).toHaveText(SCHEMA);
-    await expect(bar.locator(".panel-bar-path")).toHaveClass(/mono/);
+    // the page bar: the path in mono and the status badge in the success tint
+    const bar = page.locator(".page-bar");
+    await expect(bar.locator(".page-path")).toHaveText(SCHEMA);
+    await expect(bar.locator(".page-path")).toHaveClass(/mono/);
     const badge = bar.locator(".badge", { hasText: "Valid 2020-12" });
     await expect(badge).toHaveClass(/badge-success/);
     await expect(badge).toHaveCSS(
@@ -78,16 +81,21 @@ for (const scheme of SCHEMES) {
       await tokenColour(page, "--success-subtle"),
     );
 
-    // the Schema radiogroup and Add group share a row; there is no filter
+    // the count sentence and Add group share a row; there is no switch between the files and no filter
     const toolbar = schema.locator(".schema-toolbar");
-    const radios = toolbar.getByRole("radiogroup", { name: "Schema" });
-    await expect(
-      radios.getByRole("radio", { name: "Parameters" }),
-    ).toBeChecked();
+    const count = toolbar.locator(".schema-count");
+    await expect(count).toHaveText(
+      "2 parameters in 1 group. Drag rows to reorder them.",
+    );
     const add = toolbar.getByRole("button", { name: "Add group" });
-    expect(Math.abs((await box(radios)).y - (await box(add)).y)).toBeLessThan(
+    const middle = async (l: Locator) => {
+      const b = await box(l);
+      return b.y + b.height / 2;
+    };
+    expect(Math.abs((await middle(count)) - (await middle(add)))).toBeLessThan(
       12,
     );
+    await expect(schema.getByRole("radiogroup")).toHaveCount(0);
     await expect(schema.getByRole("searchbox")).toHaveCount(0);
     await expect(schema.getByPlaceholder(/filter/i)).toHaveCount(0);
 
@@ -131,26 +139,26 @@ for (const scheme of SCHEMES) {
   });
 }
 
-test("F-715 step 1 FI-13: Samplesheet rows opens assets/schema_input.json in rows mode, and Parameters goes back", async ({
+test("F-715 step 1 FI-13: Edit samplesheet opens the Samplesheets page in rows mode, and the rail's Params goes back", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
-  await openTemplateSchema(page, SCHEMA);
-  const pane = page.locator('[data-schema-state="ready"]');
-  await pane
-    .getByRole("radiogroup", { name: "Schema" })
-    .getByRole("radio", { name: "Samplesheet rows" })
-    .click();
+  const params = await openTemplateSchema(page, SCHEMA);
+  await params.getByRole("button", { name: "Details of input" }).click();
+  await params.getByRole("button", { name: "Edit samplesheet" }).click();
   const sheet = page.getByRole("region", { name: `Schema form of ${SHEET}` });
   await expect(sheet).toBeVisible();
   await expect(sheet.locator(".schema-link")).toBeVisible();
+  await expect(heading(page)).toHaveText("Samplesheets");
+  await expect(railItem(page, "Samplesheet")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await openPage(page, "Params");
   await expect(
-    sheet.getByRole("radio", { name: "Samplesheet rows" }),
-  ).toBeChecked();
-  await sheet.getByRole("radio", { name: "Parameters" }).click();
-  const params = page.getByRole("region", { name: `Schema form of ${SCHEMA}` });
-  await expect(params).toBeVisible();
-  await expect(params.getByRole("radio", { name: "Parameters" })).toBeChecked();
+    page.getByRole("region", { name: `Schema form of ${SCHEMA}` }),
+  ).toBeVisible();
+  await expect(heading(page)).toHaveText("Parameters");
 });
 
 test("F-715 step 1 FI-10 QA-11 UX-70: More menus move a parameter by keyboard in one undo step, Escape returns focus, a group with parameters can't be removed, and Add parameter works from the keyboard", async ({
@@ -278,8 +286,7 @@ test("F-715 step 3 FI-13: rows mode is a table with Column, Type, Format, Meta a
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await openTemplateSchema(page, SCHEMA);
-  const params = page.locator('[data-schema-state="ready"]');
-  await params.getByRole("radio", { name: "Samplesheet rows" }).click();
+  await openPage(page, "Samplesheet");
   const sheet = page.getByRole("region", { name: `Schema form of ${SHEET}` });
   await expect(sheet.locator("table.schema-columns")).toBeVisible();
   await expect(sheet.locator("thead th")).toContainText([
@@ -371,31 +378,39 @@ for (const scheme of SCHEMES) {
   });
 }
 
-test("F-715 step 4 FI-10 FI-13: the details pane describes both schema files", async ({
+test("F-715 step 4 FI-10 FI-13: each schema page says what its file is and holds, with no details column", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
-  await openTemplateSchema(page, SCHEMA);
-  const details = page.locator(".details-pane");
-  await expect(details.locator(".details-name")).toHaveText(SCHEMA);
-  await expect(details).toContainText("Pipeline parameter schema");
-  await expect(details.locator("dt")).toHaveText([
-    "Groups",
-    "Parameters",
-    "Used by",
-  ]);
-  await expect(details.locator("dd").nth(1)).toHaveText("1, 1 required");
-  await expect(details.locator("dd").nth(2)).toHaveText("main.nf");
+  const params = await openTemplateSchema(page, SCHEMA);
+  const path = page.locator(".page-path");
+  const badge = page.locator(".page-bar .badge");
+  await expect(heading(page)).toHaveText("Parameters");
+  await expect(path).toHaveText(SCHEMA);
+  await expect(badge).toHaveText("Valid 2020-12");
+  await expect(params.locator(".schema-count")).toHaveText(
+    "1 parameter in 1 group. Drag rows to reorder them.",
+  );
+  await expect(params.locator(".schema-row .req")).toHaveCount(1);
+  await expect(
+    page.getByRole("complementary", { name: "Details" }),
+  ).toHaveCount(0);
 
-  await page
-    .locator('[data-schema-state="ready"]')
-    .getByRole("radio", { name: "Samplesheet rows" })
-    .click();
-  await expect(details.locator(".details-name")).toHaveText(SHEET);
-  await expect(details).toContainText("Samplesheet schema");
-  await expect(details.locator("dt")).toHaveText(["Columns", "Used by"]);
-  await expect(details.locator("dd").first()).toHaveText("3, 2 required");
-  await expect(details.locator("dd").nth(1)).toHaveText(SCHEMA);
+  await openPage(page, "Samplesheet");
+  const sheet = page.getByRole("region", { name: `Schema form of ${SHEET}` });
+  await expect(heading(page)).toHaveText("Samplesheets");
+  await expect(path).toHaveText(SHEET);
+  await expect(badge).toHaveText("Valid 2020-12");
+  await expect(sheet.locator("tbody[data-param]")).toHaveCount(3);
+  await expect(
+    sheet.locator('[data-col="required"]', { hasText: "Yes" }),
+  ).toHaveCount(2);
+  await expect(sheet.locator(".schema-link")).toContainText(
+    "through params.input",
+  );
+  await expect(
+    page.getByRole("complementary", { name: "Details" }),
+  ).toHaveCount(0);
 });
 
 for (const scheme of SCHEMES) {
@@ -415,7 +430,7 @@ for (const scheme of SCHEMES) {
     await expect(page.getByRole("menu")).toBeVisible();
     await expectNoAxeViolations(page, "an open More menu");
     await page.keyboard.press("Escape");
-    await schema.getByRole("radio", { name: "Samplesheet rows" }).click();
+    await openPage(page, "Samplesheet");
     await expect(
       page
         .getByRole("region", { name: `Schema form of ${SHEET}` })
@@ -458,7 +473,7 @@ test(
       let schema = await openTemplateSchema(page, SCHEMA);
       await settle(page);
       await baseline(page, testInfo, `schema-params-${scheme}.png`, {
-        target: page.locator(".tab-panel"),
+        target: page.locator(".page-panel"),
       });
       await schema.getByRole("button", { name: "Details of input" }).click();
       await expect(
@@ -466,7 +481,7 @@ test(
       ).toBeVisible();
       await settle(page);
       await baseline(page, testInfo, `schema-expanded-${scheme}.png`, {
-        target: page.locator(".tab-panel"),
+        target: page.locator(".page-panel"),
       });
 
       page = await freshPage(browser, testInfo, scheme);
@@ -474,7 +489,7 @@ test(
       await expect(schema.locator("table.schema-columns")).toBeVisible();
       await settle(page);
       await baseline(page, testInfo, `schema-rows-${scheme}.png`, {
-        target: page.locator(".tab-panel"),
+        target: page.locator(".page-panel"),
       });
 
       page = await freshPage(browser, testInfo, scheme);

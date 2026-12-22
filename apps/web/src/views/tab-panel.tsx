@@ -8,7 +8,6 @@ import { MarkdownPane } from "../markdown/markdown-pane";
 import { MetroPane } from "../metro/metro-pane";
 import { ModuleSpecPane } from "../module-spec/module-spec-pane";
 import { useReadOnly } from "../read-only/read-only-store";
-import { SchemaPane } from "../schema/schema-pane";
 import { workflowTabId } from "../shell/tab-strip";
 import { FileCode, PanelLayout } from "./page-panel";
 import { PanelBar } from "./panel-bar";
@@ -78,10 +77,7 @@ export function TabPanel(): JSX.Element {
             </LoadBoundary>
           )
         ) : (tab.kind === "file" && fileMode === null) ||
-          ((tab.kind === "config" ||
-            tab.kind === "schema" ||
-            tab.kind === "moduleSpec") &&
-            readOnly) ? (
+          ((tab.kind === "config" || tab.kind === "moduleSpec") && readOnly) ? (
           <ReadOnlyFileNote />
         ) : (
           <PanelLayout
@@ -89,11 +85,6 @@ export function TabPanel(): JSX.Element {
             visual={
               tab.kind === "config" ? (
                 <ConfigPane
-                  key={`form:${session}:${tab.path}`}
-                  path={tab.path}
-                />
-              ) : tab.kind === "schema" ? (
-                <SchemaPane
                   key={`form:${session}:${tab.path}`}
                   path={tab.path}
                 />

@@ -133,6 +133,17 @@ describe("page store files and modes", () => {
     expect(state().files.config).toBeNull();
   });
 
+  it("F-720 F-303: a moved file's old path is among the deleted ones, and it still follows", () => {
+    state().openFile("samplesheets", "assets/schema_input.json");
+    state().setMode("assets/schema_input.json", "code");
+    state().follow(
+      [{ from: "assets/schema_input.json", to: "data/schema_input.json" }],
+      new Set(["assets/schema_input.json"]),
+    );
+    expect(state().files.samplesheets).toBe("data/schema_input.json");
+    expect(state().modes).toEqual({ "data/schema_input.json": "code" });
+  });
+
   it("F-720 UX-03: revealOnPage stays on the page that shows the file and turns Form into Split", () => {
     expect(revealOnPage("nextflow.config")).toBe(false);
     state().open("config");

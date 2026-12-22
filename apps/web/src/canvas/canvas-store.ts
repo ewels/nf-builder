@@ -66,17 +66,18 @@ import {
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { getEngine, onEngineChange } from "../engine/engine-client";
-import {
-  fileEditorOf,
-  isPipelineSchema,
-  openTargetOf,
-} from "../files/file-kinds";
+import { fileEditorOf, openTargetOf } from "../files/file-kinds";
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
 import { liveOnlyReason, noComponentReason } from "../registry/registry-insert";
 import { registryStore } from "../registry/registry-store";
 import { leftViewStore } from "../shell/left-view";
-import { movedPath } from "../shell/page-files";
-import { pageStore, showWorkflow } from "../shell/page-store";
+import { movedPath, pageForPath } from "../shell/page-files";
+import {
+  type FilePage,
+  pageStore,
+  revealOnPage,
+  showWorkflow,
+} from "../shell/page-store";
 import { toast } from "../ui/toast-store";
 import {
   modesFor,
@@ -95,16 +96,10 @@ export interface Crumb {
 }
 
 export interface WorkflowTab {
-  /** `<path>#<workflow>`, the empty name for the entry workflow (the projection key prefix, ADR 0036); `file:<path>` for a file tab, `config:<path>` for a config tab (F-601), `schema:<path>` for the schema builder (F-602), `meta:<path>` for a meta.yml tab (F-604), `changes:` for the Changes tab (F-411). */
+  /** `<path>#<workflow>`, the empty name for the entry workflow (the projection key prefix, ADR 0036); `file:<path>` for a file tab, `config:<path>` for a config tab (F-601), `meta:<path>` for a meta.yml tab (F-604), `changes:` for the Changes tab (F-411). */
   readonly id: string;
   /** A workflow's canvas tab, or a code-only tab of a file (F-309, UX-20). */
-  readonly kind:
-    | "workflow"
-    | "file"
-    | "config"
-    | "schema"
-    | "moduleSpec"
-    | "changes";
+  readonly kind: "workflow" | "file" | "config" | "moduleSpec" | "changes";
   readonly path: string;
   /** Null for the entry workflow. */
   readonly workflow: string | null;
@@ -264,7 +259,9 @@ export interface WorkspaceActions {
    * Opens a project file by its path (F-605, UX-52): a file with workflows in its default workflow's tab, any other
    * text file in a file tab, a binary file nowhere but a notice (`binary`, FI-32), and a path that isn't in the project nowhere. Preview links and the Files view use it.
    */
-  openPath(path: string): Promise<"workflow" | "file" | "binary" | "missing">;
+  openPath(
+    path: string,
+  ): Promise<"workflow" | "file" | "page" | "binary" | "missing">;
   /**
    * Closes a tab (F-210); the previous tab takes over, else the next, else none. The default workflow's tab stays open,
    * since the breadcrumb leads back to it (F-307, ADR 0055).
@@ -671,20 +668,6 @@ export function configTabFor(path: string): WorkflowTab {
 }
 
 /** The schema builder's tab (F-602, UX-27): the form of `nextflow_schema.json`, shown as Graph mode, with its code beside it in Split. */
-export function schemaTabFor(path: string): WorkflowTab {
-  return {
-    id: `schema:${path}`,
-    kind: "schema",
-    path,
-    workflow: null,
-    label: fileLabel(path),
-    title: path,
-    mode: "graph",
-    readOnly: readOnlyReason(path),
-  };
-}
-
-/** A meta.yml tab (F-604, UX-27): the form of a module's meta.yml, shown as Graph mode (the label says Form), with its code beside it in Split. */
 export function moduleSpecTabFor(path: string): WorkflowTab {
   return {
     id: `meta:${path}`,
@@ -714,35 +697,35 @@ export function changesTabFor(): WorkflowTab {
   };
 }
 
-/** The tab of a file that is not a workflow: the schema builder, a config, a meta.yml or a code-only file. */
-function fileLikeTabFor(path: string): WorkflowTab {
-  return isPipelineSchema(path)
-    ? schemaTabFor(path)
-    : languageOf(path) === "config"
-      ? configTabFor(path)
-      : isModuleSpecPath(path)
-        ? moduleSpecTabFor(path)
-        : fileTabFor(path);
+/** What opening, moving or showing something does to the pages (F-719, ADR 0131 and 0132). */
+export interface CanvasPages {
+  /** Shows the Workflow page. */
+  show(): void;
+  reset(): void;
+  openFile(page: FilePage, path: string): void;
+  /** Whether the current page shows the file, which then makes room for its code. */
+  reveal(path: string): boolean;
+  follow(
+    moves: readonly { readonly from: string; readonly to: string }[],
+    deleted: ReadonlySet<string>,
+  ): void;
 }
 
-/**
- * The tab of a file that is not a workflow, asking the engine first whether a `.json` file is a samplesheet schema, which
- * opens in the schema builder's rows mode (F-603). A refusal or an error falls back to the code-only tab.
- */
-async function fileTabOf(
-  path: string,
-  schemaKind: (path: string) => Promise<SchemaKindResult | EngineRefusal>,
-): Promise<WorkflowTab> {
-  if (!path.endsWith(".json") || isPipelineSchema(path))
-    return fileLikeTabFor(path);
-  try {
-    const answer = await schemaKind(path);
-    return "kind" in answer && answer.kind === "rows"
-      ? schemaTabFor(path)
-      : fileLikeTabFor(path);
-  } catch {
-    return fileLikeTabFor(path);
-  }
+const NO_PAGES: CanvasPages = {
+  show() {},
+  reset() {},
+  openFile() {},
+  reveal: () => false,
+  follow() {},
+};
+
+/** The tab of a file that is not a workflow: a config, a meta.yml or a code-only file. */
+function fileLikeTabFor(path: string): WorkflowTab {
+  return languageOf(path) === "config"
+    ? configTabFor(path)
+    : isModuleSpecPath(path)
+      ? moduleSpecTabFor(path)
+      : fileTabFor(path);
 }
 
 /** Whether a tab has no canvas projection: a code-only file tab or a config tab. */
@@ -956,8 +939,7 @@ export function createCanvasStore(
   registry: () => Pick<RegistryClient, "index" | "bundle"> = () =>
     registryStore.getState().client(),
   pipeline: () => Pick<WorkspaceApi, "importPipelinePlan"> = getEngine,
-  // what opening or closing something does to the page shown (F-719, ADR 0131)
-  pages: { show(): void; reset(): void } = { show() {}, reset() {} },
+  pages: CanvasPages = NO_PAGES,
 ): CanvasStore {
   return createStore<WorkspaceState & WorkspaceActions>()((set, get, store) => {
     // a result for a superseded tab or project is dropped
@@ -1711,6 +1693,31 @@ export function createCanvasStore(
       mode: openingMode(tab.kind, tab.path, tab.mode, get().preferredMode),
     });
 
+    /**
+     * The editor page of a file that has one, asking the engine whether a `.json` file is a samplesheet schema (F-603).
+     * A refusal or an error leaves it to a tab.
+     */
+    async function pageOf(
+      path: string,
+    ): Promise<"params" | "samplesheets" | null> {
+      if (pageForPath(path) === "params") return "params";
+      if (!path.endsWith(".json")) return null;
+      try {
+        const answer = await engine().schemaKind(path);
+        return "kind" in answer && answer.kind === "rows"
+          ? "samplesheets"
+          : null;
+      } catch {
+        return null;
+      }
+    }
+
+    /** Opens a file on its page: the tabs stay as they are, but one that still holds the file goes (ADR 0132). */
+    async function openOnPage(page: FilePage, path: string): Promise<void> {
+      pages.openFile(page, path);
+      await get().closeTab(fileTabFor(path).id);
+    }
+
     async function openTab(opened: WorkflowTab): Promise<void> {
       pages.show();
       const isNew = !get().tabs.some((t) => t.id === opened.id);
@@ -1941,15 +1948,6 @@ export function createCanvasStore(
         const taken = new Set([...renamed.values()].map((w) => tabFor(w).id));
         // a file tab follows its file when the change moved it (F-303)
         const moves = change.moves ?? [];
-        // a samplesheet schema that moved is asked about again: it stays a schema tab only if it still is one (F-603)
-        const sheets = new Set<string>();
-        for (const t of get().tabs) {
-          if (t.kind !== "schema" || isPipelineSchema(t.path)) continue;
-          const to = movedPath(t.path, moves);
-          if (to === t.path || isPipelineSchema(to)) continue;
-          const tab = await fileTabOf(to, (p) => engine().schemaKind(p));
-          if (tab.kind === "schema") sheets.add(to);
-        }
         const following = (t: WorkflowTab): WorkflowTab => {
           if (moves.length === 0 || t.kind === "changes") return t;
           if (!isFileLike(t)) {
@@ -1968,13 +1966,11 @@ export function createCanvasStore(
           const to = movedPath(t.path, moves);
           if (to === t.path) return t;
           return {
-            ...(isPipelineSchema(to) || sheets.has(to)
-              ? schemaTabFor(to)
-              : t.kind === "config"
-                ? configTabFor(to)
-                : t.kind === "moduleSpec" || isModuleSpecPath(to)
-                  ? moduleSpecTabFor(to)
-                  : fileTabFor(to)),
+            ...(t.kind === "config"
+              ? configTabFor(to)
+              : t.kind === "moduleSpec" || isModuleSpecPath(to)
+                ? moduleSpecTabFor(to)
+                : fileTabFor(to)),
             mode: t.mode,
           };
         };
@@ -1987,8 +1983,11 @@ export function createCanvasStore(
         const deleted = new Set(
           change.files.filter((f) => f.text === null).map((f) => f.path),
         );
+        pages.follow(moves, deleted);
         const before = get().tabs.map(following);
         const tabs = before
+          // a file renamed to a page's file has its editor there, not in a tab
+          .filter((t) => t.kind !== "file" || pageForPath(t.path) !== "params")
           .filter((t) => renamed.has(t.id) || !taken.has(t.id))
           // a script's workflow tabs go with it too (F-313)
           .filter((t) => t.kind === "changes" || !deleted.has(t.path))
@@ -2106,16 +2105,17 @@ export function createCanvasStore(
       },
 
       async openFile(path) {
-        const { summary } = get();
+        const { summary, session } = get();
         if (summary === null) return;
         const workflow = defaultWorkflowRef(
           summary.workflows.filter((w) => w.path === path),
         );
-        await openTab(
-          workflow !== null
-            ? tabFor(workflow)
-            : await fileTabOf(path, (p) => engine().schemaKind(p)),
-        );
+        if (workflow !== null) return openTab(tabFor(workflow));
+        const page = await pageOf(path);
+        // the project may have been replaced while the engine was asked
+        if (get().session !== session) return;
+        if (page !== null) return openOnPage(page, path);
+        await openTab(fileLikeTabFor(path));
       },
 
       async openPath(path) {
@@ -2154,7 +2154,13 @@ export function createCanvasStore(
         }
         // the project may have been replaced while the file was read
         if (text === null || get().session !== session) return "missing";
-        await openTab(await fileTabOf(path, (p) => engine().schemaKind(p)));
+        const page = await pageOf(path);
+        if (get().session !== session) return "missing";
+        if (page !== null) {
+          await openOnPage(page, path);
+          return "page";
+        }
+        await openTab(fileLikeTabFor(path));
         return "file";
       },
 
@@ -2194,7 +2200,7 @@ export function createCanvasStore(
       },
 
       revealCode(path, range) {
-        pages.show();
+        if (!pages.reveal(path)) pages.show();
         set({
           reveal: { path, start: range.start, end: range.end, seq: ++requests },
         });
@@ -3038,6 +3044,18 @@ export const canvasStore = createCanvasStore(
       // the palette search belongs to the project it was typed in
       leftViewStore.getState().setQuery("");
     },
+    openFile: (page, path) => {
+      pageStore.getState().openFile(page, path);
+      // below 1024 px there are no pages: say why nothing opened (UX-04)
+      if (isReadOnly())
+        toast({
+          text: `${path.slice(path.lastIndexOf("/") + 1)} opens on screens 1024 px or wider.`,
+          tone: "info",
+          key: "page-read-only",
+        });
+    },
+    reveal: revealOnPage,
+    follow: (moves, deleted) => pageStore.getState().follow(moves, deleted),
   },
 );
 onEngineChange((change) => void canvasStore.getState().changed(change));
