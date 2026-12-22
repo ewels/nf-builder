@@ -5,7 +5,7 @@ description: Every keyboard shortcut in nf-builder, for the canvas, views, files
 
 You can do everything in nf-builder without a mouse. On a Mac, use <kbd>⌘</kbd> where this page says <kbd>Ctrl</kbd>.
 
-Single-letter shortcuts don't work while you type in a field or an editor. The canvas and component shortcuts work on the **Workflow** page.
+Single-letter shortcuts don't work while you type in a field or an editor. The canvas, view and component shortcuts work on the **Workflow** page. Undo and redo work on every page.
 
 ## Canvas
 
