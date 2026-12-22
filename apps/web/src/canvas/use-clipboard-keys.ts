@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { isApplePlatform } from "../history/history-keys";
 import { isReadOnly } from "../read-only/read-only-store";
+import { onWorkflowPage } from "../shell/page-store";
 import { shownMode } from "../views/view-mode";
 import { canvasKeyAction } from "./canvas-keys";
 import { canvasStore } from "./canvas-store";
@@ -15,6 +16,8 @@ export function useClipboardKeys(): void {
   useEffect(() => {
     const apple = isApplePlatform(navigator.platform);
     const onKeyDown = (event: KeyboardEvent) => {
+      // the canvas belongs to the Workflow page (F-719)
+      if (!onWorkflowPage()) return;
       const state = canvasStore.getState();
       const tab = state.tabs.find((t) => t.id === state.activeTab);
       if (state.summary === null || tab?.kind !== "workflow") return;

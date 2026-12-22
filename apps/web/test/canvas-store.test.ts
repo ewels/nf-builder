@@ -7,12 +7,13 @@ import {
   type LayoutWrite,
   type PortDropResult,
   type Positions,
+  type ProjectChange,
   type Projection,
   type ProjectionResult,
   type ProjectSummary,
   type WorkflowRef,
 } from "@nf-builder/engine";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   CHANGES_TAB_ID,
   changesTabFor,
@@ -378,6 +379,114 @@ describe("F-205 canvas store", () => {
       workflows: [],
     });
     expect(store.getState().summary).toBeNull();
+  });
+});
+
+describe("F-719 pages", () => {
+  const spies = () => ({ show: vi.fn(), reset: vi.fn() });
+  const withPages = (
+    engine: EngineApi,
+    pages: ReturnType<typeof spies>,
+  ): ReturnType<typeof createCanvasStore> =>
+    createCanvasStore(
+      () => engine,
+      () => false,
+      undefined,
+      undefined,
+      pages,
+    );
+  const changeOf = (files: ProjectChange["files"]): ProjectChange => ({
+    revision: 2,
+    files,
+    remodelled: [],
+    workflows: [],
+    history: EMPTY_HISTORY,
+  });
+
+  it("F-719 step 4 ADR-0131: opening a tab, a callee, a reveal and a focus request each show Workflow", async () => {
+    const wf = [ref("main.nf", null), ref("lib.nf", "LIB")];
+    const { engine } = fake(wf);
+    Object.assign(engine, {
+      calleeWorkflow: async () => ({ path: "lib.nf", workflow: "LIB" }),
+    });
+    const pages = spies();
+    const store = withPages(engine, pages);
+    await store.getState().open(request);
+    expect(pages.show).not.toHaveBeenCalled();
+    const once = async (act: () => unknown) => {
+      pages.show.mockClear();
+      await act();
+      expect(pages.show).toHaveBeenCalledTimes(1);
+    };
+    await once(() => store.getState().openWorkflow("lib.nf", "LIB"));
+    await once(() => store.getState().selectTab("main.nf#"));
+    await once(() => store.getState().openCallee("n"));
+    await once(() => store.getState().revealCode("main.nf", range));
+    await once(() => store.getState().focusOn("n"));
+    pages.show.mockClear();
+    await store.getState().selectTab("nope");
+    await store.getState().changed({ ...changeOf([]), workflows: wf });
+    expect(pages.show).not.toHaveBeenCalled();
+  });
+
+  it("F-719 ADR-0131: opening and closing a project reset the page", async () => {
+    const pages = spies();
+    const store = withPages(fake([]).engine, pages);
+    await store.getState().open(request);
+    expect(pages.reset).toHaveBeenCalledTimes(1);
+    // a hook-opened project doesn't go
+    store.getState().projectGone();
+    expect(pages.reset).toHaveBeenCalledTimes(1);
+    await store.getState().show(summaryOf([]));
+    store.getState().projectGone();
+    expect(pages.reset).toHaveBeenCalledTimes(3);
+  });
+
+  it("F-719 step 1: summary.files follows a created, deleted and moved file", async () => {
+    const main = {
+      path: "main.nf",
+      language: "nextflow" as const,
+      status: "modelled" as const,
+      problems: 2,
+    };
+    const store = createCanvasStore(() => fake([]).engine);
+    await store.getState().show({ ...summaryOf([]), files: [main] });
+    const paths = () => store.getState().summary?.files.map((f) => f.path);
+    const change = (files: ProjectChange["files"]) =>
+      store.getState().changed(changeOf(files));
+    await change([
+      { path: "main.nf", text: "workflow {}" },
+      { path: "assets/metro_map.mmd", text: "graph LR" },
+      { path: "logo.png", text: null, bytes: new Uint8Array(3) },
+    ]);
+    expect(store.getState().summary?.files).toEqual([
+      main,
+      {
+        path: "assets/metro_map.mmd",
+        language: "text",
+        status: "plain",
+        problems: 0,
+      },
+      {
+        path: "logo.png",
+        language: "text",
+        status: "plain",
+        problems: 0,
+        binary: true,
+        size: 3,
+      },
+    ]);
+    // undoing the create arrives as a null text
+    await change([{ path: "assets/metro_map.mmd", text: null }]);
+    expect(paths()).toEqual(["main.nf", "logo.png"]);
+    // a move arrives as a null for the old path and the text or bytes at the new one
+    await change([
+      { path: "main.nf", text: null },
+      { path: "flow.nf", text: "workflow {}" },
+      { path: "logo.png", text: null },
+      { path: "docs/logo.png", text: null, bytes: new Uint8Array(3) },
+    ]);
+    expect(paths()).toEqual(["flow.nf", "docs/logo.png"]);
   });
 });
 

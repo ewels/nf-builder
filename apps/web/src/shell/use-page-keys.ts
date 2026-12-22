@@ -4,12 +4,15 @@ import { canvasCommands } from "../canvas/viewport";
 import { isReadOnly } from "../read-only/read-only-store";
 import { shownMode } from "../views/view-mode";
 import { pageKeyAction } from "./page-keys";
+import { onWorkflowPage } from "./page-store";
 import { focusPaletteSearch } from "./palette-focus";
 
 /** `/` focuses the palette search; F and L fit and lay out the active workflow canvas (F-701, UX-70). */
 export function usePageKeys(): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // the palette and the canvas belong to the Workflow page (F-719)
+      if (!onWorkflowPage()) return;
       const readOnly = isReadOnly();
       const action = pageKeyAction(event, { readOnly });
       if (action === null) return;

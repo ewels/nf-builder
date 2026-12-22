@@ -74,6 +74,7 @@ import {
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
 import { liveOnlyReason, noComponentReason } from "../registry/registry-insert";
 import { registryStore } from "../registry/registry-store";
+import { pageStore, showWorkflow } from "../shell/page-store";
 import { toast } from "../ui/toast-store";
 import {
   modesFor,
@@ -923,6 +924,31 @@ function nodeAfterStatementEdit(
     : nodeAfterRename(node, key.local.callee, to, content);
 }
 
+/**
+ * `files` after a change, so what is read from the summary follows a create, delete or move (F-719): a move arrives as a
+ * null text for the old path and the content at the new one. An existing entry is kept.
+ */
+function foldFiles(
+  files: ProjectSummary["files"],
+  changes: ProjectChange["files"],
+): ProjectSummary["files"] {
+  const next = new Map(files.map((f) => [f.path, f]));
+  for (const { path, text, bytes } of changes) {
+    if (text === null && bytes === undefined) next.delete(path);
+    else if (!next.has(path))
+      next.set(path, {
+        path,
+        language: bytes === undefined ? languageOf(path) : "text",
+        status: "plain",
+        problems: 0,
+        ...(bytes === undefined
+          ? {}
+          : { binary: true as const, size: bytes.byteLength }),
+      });
+  }
+  return [...next.values()];
+}
+
 export type CanvasStore = StoreApi<WorkspaceState & WorkspaceActions>;
 
 export function createCanvasStore(
@@ -931,6 +957,8 @@ export function createCanvasStore(
   registry: () => Pick<RegistryClient, "index" | "bundle"> = () =>
     registryStore.getState().client(),
   pipeline: () => Pick<WorkspaceApi, "importPipelinePlan"> = getEngine,
+  // what opening or closing something does to the page shown (F-719, ADR 0131)
+  pages: { show(): void; reset(): void } = { show() {}, reset() {} },
 ): CanvasStore {
   return createStore<WorkspaceState & WorkspaceActions>()((set, get, store) => {
     // a result for a superseded tab or project is dropped
@@ -1685,6 +1713,7 @@ export function createCanvasStore(
     });
 
     async function openTab(opened: WorkflowTab): Promise<void> {
+      pages.show();
       const isNew = !get().tabs.some((t) => t.id === opened.id);
       const tab = isNew ? opening(opened) : opened;
       if (isNew) set({ tabs: [...get().tabs, tab] });
@@ -1850,6 +1879,7 @@ export function createCanvasStore(
       },
 
       async show(summary, source = "project") {
+        pages.reset();
         generation++;
         pendingMove = null;
         pendingPlacement = null;
@@ -1879,6 +1909,7 @@ export function createCanvasStore(
 
       projectGone() {
         if (get().source !== "project") return;
+        pages.reset();
         generation++;
         pendingPlacement = null;
         clearSelection();
@@ -1997,6 +2028,11 @@ export function createCanvasStore(
           historyNotice: null,
           summary: {
             ...summary,
+            // read from the store: a `changed` before this one may have landed while this one waited
+            files: foldFiles(
+              get().summary?.files ?? summary.files,
+              change.files,
+            ),
             revision: change.revision,
             workflows: change.workflows,
           },
@@ -2051,6 +2087,7 @@ export function createCanvasStore(
           toast({ text: result.message, tone: "error", key: "navigation" });
           return { ok: false, message: result.message };
         }
+        pages.show();
         // the path the user took replaces whatever trail an open tab had
         const crumbed = tabFor(result, [
           ...(active.trail ?? []),
@@ -2158,18 +2195,22 @@ export function createCanvasStore(
       },
 
       revealCode(path, range) {
+        pages.show();
         set({
           reveal: { path, start: range.start, end: range.end, seq: ++requests },
         });
       },
 
       focusOn(id) {
+        pages.show();
         set({ focusNode: { id, seq: ++requests } });
       },
 
       async selectTab(id) {
         const tab = get().tabs.find((t) => t.id === id);
-        if (tab !== undefined) await load(tab);
+        if (tab === undefined) return;
+        pages.show();
+        await load(tab);
       },
 
       setMode(tabId, mode) {
@@ -2984,7 +3025,13 @@ export function createCanvasStore(
   });
 }
 
-export const canvasStore = createCanvasStore(getEngine, isReadOnly);
+export const canvasStore = createCanvasStore(
+  getEngine,
+  isReadOnly,
+  undefined,
+  undefined,
+  { show: showWorkflow, reset: () => pageStore.getState().reset() },
+);
 onEngineChange((change) => void canvasStore.getState().changed(change));
 
 export function useWorkspace<T>(

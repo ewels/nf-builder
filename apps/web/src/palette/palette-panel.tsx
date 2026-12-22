@@ -8,13 +8,15 @@ import {
   searchPluginGroups,
 } from "@nf-builder/engine";
 import { createRegistrySearch } from "@nf-builder/sources";
-import { type JSX, useDeferredValue, useMemo, useState } from "react";
+import { type JSX, useDeferredValue, useMemo } from "react";
+import { useStore } from "zustand";
 import { canvasStore } from "../canvas/canvas-store";
 import { activeViewport } from "../canvas/viewport";
 import { usePlugins } from "../registry/plugin-store";
 import { RegistrySection } from "../registry/registry-section";
 import { useRegistry } from "../registry/registry-store";
 import "./palette.css";
+import { leftViewStore } from "../shell/left-view";
 import { LoadingState } from "../ui/state";
 import { PaletteHeading } from "./palette-heading";
 import { PaletteMessage } from "./palette-message";
@@ -55,7 +57,8 @@ export function PalettePanel({
 }: {
   readonly languageVersion: string | undefined;
 }): JSX.Element {
-  const [query, setQuery] = useState("");
+  const query = useStore(leftViewStore, (s) => s.query);
+  const setQuery = leftViewStore.getState().setQuery;
   const open = usePaletteStore((s) => s.open);
   const toggleCategory = usePaletteStore((s) => s.toggleCategory);
   const state = usePaletteView(languageVersion);
