@@ -712,3 +712,64 @@ describe("F-506 files store make local copy", () => {
     expect(toast?.action?.label).toBe("Undo");
   });
 });
+
+describe("files search query (UX-16, ADR-0130)", () => {
+  const ready = async () => {
+    const t = setup();
+    t.files.getState().setVisible(true);
+    await t.show();
+    await tick();
+    await t.reply();
+    return t;
+  };
+  const ok = () => ({
+    ok: true,
+    revision: 2,
+    workflows: [entry],
+    files: [],
+    history: EMPTY_HISTORY,
+  });
+
+  it("UX-16 ADR-0130: setQuery keeps the text and clears a status notice, not an alert", async () => {
+    const t = await ready();
+    expect(t.files.getState().query).toBe("");
+    t.files.getState().notify({ tone: "status", text: "Created x." });
+    t.files.getState().setQuery("main");
+    expect(t.files.getState().query).toBe("main");
+    expect(t.files.getState().notice).toBeNull();
+    t.files.getState().notify({ tone: "alert", text: "No." });
+    t.files.getState().setQuery("mai");
+    expect(t.files.getState().notice).toEqual({ tone: "alert", text: "No." });
+  });
+
+  it("UX-16 ADR-0130: a new file or folder clears the search, so its row shows", async () => {
+    const t = await ready();
+    t.setOutcome(ok);
+    const at = { folder: "", session: t.canvas.getState().session };
+    t.files.getState().setQuery("zzz");
+    await t.files.getState().createFile("a.txt", at);
+    expect(t.files.getState().query).toBe("");
+    t.files.getState().setQuery("zzz");
+    await t.files.getState().createFolder("assets", at);
+    expect(t.files.getState().query).toBe("");
+  });
+
+  it("UX-16 ADR-0130: rename, move, delete and a refused create keep the search", async () => {
+    const t = await ready();
+    const at = { folder: "", session: t.canvas.getState().session };
+    t.files.getState().setQuery("main");
+    await t.files.getState().createFile("a.txt", at);
+    t.setOutcome(ok);
+    await t.files.getState().rename("README.md", "r.md", at);
+    await t.files.getState().move("README.md", "docs", at);
+    await t.files.getState().remove("README.md", at);
+    expect(t.files.getState().query).toBe("main");
+  });
+
+  it("UX-16 ADR-0130: another project starts with an empty search", async () => {
+    const t = await ready();
+    t.files.getState().setQuery("main");
+    await t.show();
+    expect(t.files.getState().query).toBe("");
+  });
+});

@@ -45,6 +45,8 @@ export interface FilesState {
   readonly registry: readonly RegistryFolder[];
   readonly expanded: ReadonlySet<string>;
   readonly selected: string | null;
+  /** The search box's text (ADR 0130); blank shows the tree. */
+  readonly query: string;
   readonly notice: FilesNotice | null;
   readonly visible: boolean;
 }
@@ -94,6 +96,8 @@ export interface FilesActions {
     at: CreateAt,
   ): Promise<string | null>;
   notify(notice: FilesNotice | null): void;
+  /** Sets the search text; a status message about something else makes way for the result count. */
+  setQuery(query: string): void;
 }
 
 const messageOf = (error: unknown): string =>
@@ -184,6 +188,7 @@ export function createFilesStore(deps: {
         registry: [],
         expanded: new Set(),
         selected: null,
+        query: "",
         notice: null,
       });
       if (hasProject && get().visible) void pull();
@@ -282,6 +287,7 @@ export function createFilesStore(deps: {
       registry: [],
       expanded: new Set(),
       selected: null,
+      query: "",
       notice: null,
       visible: false,
 
@@ -323,6 +329,7 @@ export function createFilesStore(deps: {
           .getState()
           .apply({ kind: "createFile", path }, at.session);
         if (!outcome.ok) return outcome.message;
+        set({ query: "" });
         get().reveal(path);
         set({ notice: { tone: "status", text: `Created ${path}.` } });
         await get().open(path);
@@ -340,6 +347,7 @@ export function createFilesStore(deps: {
             },
           );
         if (!outcome.ok) return outcome.message;
+        set({ query: "" });
         get().reveal(folder);
         set({ notice: { tone: "status", text: `Created folder ${folder}.` } });
         return null;
@@ -404,6 +412,11 @@ export function createFilesStore(deps: {
         );
       },
       notify: (notice) => set({ notice }),
+      setQuery(query) {
+        set(
+          get().notice?.tone === "status" ? { query, notice: null } : { query },
+        );
+      },
     };
   });
 }

@@ -84,6 +84,16 @@
   text-overflow: ellipsis;
 }
 
+/* takes only what the name leaves, so the name is cut last */
+.file-folder {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
 .file-tag {
   flex: none;
   height: 18px;
@@ -114,7 +124,27 @@
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
-  padding: 10px 10px 8px;
+  padding: 8px 10px;
+}
+
+.files-search {
+  position: relative;
+  margin: 10px 10px 0;
+}
+
+.files-search-icon {
+  display: flex;
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+  color: var(--text-subtle);
+  pointer-events: none;
+}
+
+/* no key hint on the right, unlike the palette's */
+.files-search input {
+  padding-right: var(--space-2);
 }
 
 .files-config {

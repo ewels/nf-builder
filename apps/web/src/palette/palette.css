@@ -25,8 +25,9 @@
   pointer-events: none;
 }
 
-/* the design's text field: 32 px, a control edge, a focus border and ring */
-.palette-search input {
+/* the design's text field: 32 px, a control edge, a focus border and ring; the Files view's search is the same field */
+.palette-search input,
+.files-search input {
   width: 100%;
   height: var(--control-md);
   font: inherit;
@@ -37,11 +38,13 @@
   border-radius: var(--radius-1);
 }
 
-.palette-search input:hover {
+.palette-search input:hover,
+.files-search input:hover {
   border-color: var(--border-hover);
 }
 
-.palette-search input:focus-visible {
+.palette-search input:focus-visible,
+.files-search input:focus-visible {
   outline: none;
   border-color: var(--focus);
   box-shadow: 0 0 0 1px var(--focus);

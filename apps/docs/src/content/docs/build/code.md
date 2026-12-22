@@ -33,6 +33,18 @@ The **Files** tab in the left column shows the whole project. You can:
 - drop files or a zip onto the tree to add them
 - rename (<kbd>F2</kbd>), move and delete files; includes that point to a moved file are updated
 
+To find a file, type in the search box at the top. The tree becomes a flat list of matching files. Type part of a name or path, or a glob:
+
+| Search | Finds |
+|---|---|
+| `fastqc` | Files with `fastqc` in their path |
+| `*.config` | Files with that ending, in any folder |
+| `modules/**/main.nf` | Every `main.nf` below a `modules` folder |
+| `/*.nf` | Scripts at the top of the project only |
+| `*.{yml,json} !/modules/` | YAML and JSON files outside the project's `modules` folder |
+
+Upper and lower case are the same. Press <kbd>Escape</kbd> to go back to the tree.
+
 Each file opens in the editor that suits it: a form for `nextflow.config` and the schema files, a preview for Markdown, and a code editor for other text. Binary files are kept and exported, but can't be opened.
 
 Uploading files clears the undo history. Everything else in the list can be undone.

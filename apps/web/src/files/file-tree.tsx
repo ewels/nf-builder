@@ -1,4 +1,4 @@
-import type { FileTreeRow } from "@nf-builder/engine";
+import { type FileTreeRow, folderOf } from "@nf-builder/engine";
 import { formatBytes } from "@nf-builder/sources";
 import type { JSX, KeyboardEvent } from "react";
 import { GlyphIcon } from "../shell/icons";
@@ -19,6 +19,8 @@ export function FileTree({
   rows,
   selected,
   dropTarget = null,
+  label = "Project files",
+  showFolder = false,
   onSelect,
   onActivate,
   onContextMenu,
@@ -28,6 +30,9 @@ export function FileTree({
   readonly selected: string | null;
   /** The folder a file drag is over, for a highlight. */
   readonly dropTarget?: string | null;
+  readonly label?: string;
+  /** Show each row's folder after its name, for a flat list such as search results (ADR 0130). */
+  readonly showFolder?: boolean;
   readonly onSelect: (path: string) => void;
   readonly onActivate: (row: FileTreeRow) => void;
   /** A right click on a row, at the pointer's position (F-313). */
@@ -48,7 +53,7 @@ export function FileTree({
     <ul
       // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the WAI-ARIA tree pattern: a list of treeitems
       role="tree"
-      aria-label="Project files"
+      aria-label={label}
       className="file-tree"
       onKeyDown={(event) => {
         const row = (event.target as HTMLElement).closest<HTMLElement>(
@@ -64,6 +69,7 @@ export function FileTree({
           role="treeitem"
           className={`file-row${row.kind === "folder" ? " is-folder" : ""}${row.path === dropTarget ? " is-drop-target" : ""}`}
           data-path={row.path}
+          title={showFolder ? row.path : undefined}
           aria-level={row.level}
           aria-setsize={row.setSize}
           aria-posinset={row.posInSet}
@@ -89,6 +95,9 @@ export function FileTree({
           >
             {row.name}
           </span>
+          {showFolder && folderOf(row.path) !== "" ? (
+            <span className="file-folder">{folderOf(row.path)}</span>
+          ) : null}
           {row.registry === null ? null : (
             <span
               className="file-tag"

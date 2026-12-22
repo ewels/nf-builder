@@ -37,6 +37,9 @@ To connect nodes from the keyboard, open the menu of a node and choose **Connect
 |---|---|
 | <kbd>/</kbd> | Search components |
 | <kbd>Enter</kbd> | Add the focused component |
+| <kbd>↓</kbd> in the file search | Go to the results |
+| <kbd>Enter</kbd> in the file search | Open the first result |
+| <kbd>Escape</kbd> in the file search or its results | Clear the search |
 | <kbd>F2</kbd> | Rename the focused file |
 | <kbd>Delete</kbd> (<kbd>Fn</kbd>+<kbd>Delete</kbd> on a Mac laptop) | Delete the focused file |
 

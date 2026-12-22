@@ -133,3 +133,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0127](0127-new-tabs-open-in-the-last-chosen-mode.md) | New tabs open in the view mode last chosen | Accepted (agent) |
 | [0128](0128-include-pipeline-from-github.md) | Include a typed pipeline from a GitHub repository in the open project as one undo step | Accepted (agent) |
 | [0129](0129-documentation-site.md) | Serve a documentation site at the root of GitHub Pages, and the app under app/ | Accepted (agent) |
+| [0130](0130-search-in-the-files-view.md) | Search the Files view by text or glob, in a flat list | Accepted (agent) |
