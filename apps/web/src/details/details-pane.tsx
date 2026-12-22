@@ -19,7 +19,6 @@ import {
 } from "../canvas/canvas-store";
 import { activeViewport } from "../canvas/viewport";
 import { filesStore } from "../files/files-store";
-import { MetroMapView } from "../metro/metro-map-view";
 import { openPopup } from "../popup/popup-store";
 import {
   type DiagnosticsStatus,
@@ -150,7 +149,6 @@ export function DetailsBody({
           onAddPort={onAddPort}
           onEditWorkflow={onEditWorkflow}
           moduleStatus={moduleStatus}
-          mapSlot={<MetroMapView />}
           pasteNodes={pasteNodes}
           onPaste={onPaste}
         />

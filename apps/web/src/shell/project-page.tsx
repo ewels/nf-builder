@@ -1,18 +1,18 @@
-// The rail page that isn't Workflow (F-719, ADR 0131), each in its frame with a lazy body.
+// The rail page that isn't Workflow (F-719, F-720, ADR 0131), each in its frame with a lazy body.
 import { installedPackVersions } from "@nf-builder/engine";
 import { type JSX, lazy, Suspense, useEffect } from "react";
 import { useStore } from "zustand";
 import { LoadBoundary } from "../code/load-boundary";
 import { LoadingState } from "../ui/state";
 import { ConfigPage } from "./config-page";
-import { PAGE_PATHS } from "./page-files";
+import { DocsPage } from "./docs-page";
+import { MetroPage } from "./metro-page";
 import { PageFrame } from "./page-frame";
 import { type Page, pageStore } from "./page-store";
 import { ParamsPage } from "./params-page";
 import { SamplesheetsPage } from "./samplesheets-page";
 
 const SettingsPage = lazy(() => import("./settings-page"));
-const InterimPage = lazy(() => import("./interim-pages"));
 
 export { PageFrame };
 
@@ -20,38 +20,21 @@ const languageVersions = installedPackVersions();
 
 type ProjectPageName = Exclude<Page, "workflow">;
 
-const TITLES: Record<
-  Exclude<ProjectPageName, "params" | "samplesheets" | "config">,
-  string
-> = {
-  metro: "Metro map",
-  docs: "Docs site",
-  github: "GitHub",
-  settings: "Project settings",
-};
-
-/** The pages that are still a short way to a tab or a dialog. */
-function Interim({
+/** Settings, and the GitHub page that nothing opens until F-722. */
+function ProjectWidePage({
   page,
 }: {
-  readonly page: Exclude<ProjectPageName, "params" | "samplesheets" | "config">;
+  readonly page: "github" | "settings";
 }): JSX.Element {
-  // nothing opens the GitHub page until F-722
-  const path =
-    page === "settings" || page === "github" ? undefined : PAGE_PATHS[page];
   return (
-    <PageFrame title={TITLES[page]} path={path}>
-      <LoadBoundary key={page} message="This page couldn't load.">
-        <Suspense fallback={<LoadingState>Loading…</LoadingState>}>
-          {page === "settings" ? (
+    <PageFrame title={page === "github" ? "GitHub" : "Project settings"}>
+      {page === "github" ? null : (
+        <LoadBoundary message="This page couldn't load.">
+          <Suspense fallback={<LoadingState>Loading…</LoadingState>}>
             <SettingsPage languageVersions={languageVersions} />
-          ) : page === "github" ? (
-            <div />
-          ) : (
-            <InterimPage page={page} />
-          )}
-        </Suspense>
-      </LoadBoundary>
+          </Suspense>
+        </LoadBoundary>
+      )}
     </PageFrame>
   );
 }
@@ -70,8 +53,18 @@ export function ProjectPage({
       document.getElementById("page-title")?.focus();
     pageStore.getState().clearFocus();
   }, [pending]);
-  if (page === "params") return <ParamsPage />;
-  if (page === "samplesheets") return <SamplesheetsPage />;
-  if (page === "config") return <ConfigPage />;
-  return <Interim page={page} />;
+  switch (page) {
+    case "params":
+      return <ParamsPage />;
+    case "samplesheets":
+      return <SamplesheetsPage />;
+    case "config":
+      return <ConfigPage />;
+    case "metro":
+      return <MetroPage />;
+    case "docs":
+      return <DocsPage />;
+    default:
+      return <ProjectWidePage page={page} />;
+  }
 }

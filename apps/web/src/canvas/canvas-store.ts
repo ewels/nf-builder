@@ -1678,12 +1678,9 @@ export function createCanvasStore(
      * The editor page of a file that has one, asking the engine whether a `.json` file is a samplesheet schema (F-603).
      * A refusal or an error leaves it to a tab.
      */
-    async function pageOf(
-      path: string,
-    ): Promise<"params" | "samplesheets" | "config" | null> {
-      // the metro map stays a tab until its page exists
+    async function pageOf(path: string): Promise<FilePage | null> {
       const named = pageForPath(path);
-      if (named === "params" || named === "config") return named;
+      if (named !== null) return named;
       if (!path.endsWith(".json")) return null;
       try {
         const answer = await engine().schemaKind(path);
@@ -1968,11 +1965,7 @@ export function createCanvasStore(
         const before = get().tabs.map(following);
         const tabs = before
           // a file renamed to a page's file has its editor there, not in a tab
-          .filter(
-            (t) =>
-              t.kind !== "file" ||
-              !["params", "config"].includes(pageForPath(t.path) ?? ""),
-          )
+          .filter((t) => t.kind !== "file" || pageForPath(t.path) === null)
           .filter((t) => renamed.has(t.id) || !taken.has(t.id))
           // a script's workflow tabs go with it too (F-313)
           .filter((t) => t.kind === "changes" || !deleted.has(t.path))

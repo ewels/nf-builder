@@ -23,7 +23,7 @@ export interface MetroFiles {
 }
 
 interface MetroState {
-  /** The two files as last read, for the details pane; null before the first look. */
+  /** The two files as last read, for the Metro map page; null before the first look. */
   readonly files: MetroFiles | null;
   /** The SVG at the metro path isn't the builder's own, so it is never replaced. */
   readonly foreignSvg: boolean;

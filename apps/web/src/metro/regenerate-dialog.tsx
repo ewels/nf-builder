@@ -6,6 +6,7 @@ import { type JSX, useEffect, useId, useRef, useState } from "react";
 import { UnifiedDiff } from "../code/unified-diff";
 import { useModal } from "../project/project-dialogs";
 import { DialogFooter, DialogHead } from "../ui/dialog-frame";
+import { type MetroFileState, metroFileState } from "./metro-state";
 import "./metro.css";
 
 export interface RegenerateDialogProps {
@@ -13,6 +14,16 @@ export interface RegenerateDialogProps {
   readonly onRegenerate: () => Promise<void>;
   readonly onClose: () => void;
 }
+
+/** What regenerating does, by what the file is now (FI-52, ADR 0132). */
+const LEAD: Record<MetroFileState, string> = {
+  edited:
+    "assets/metro_map.mmd was edited by hand, so it no longer follows the canvas. Regenerating replaces it with the map drawn from the entry workflow, and your edits are lost (undo brings them back). Nothing changes until you confirm.",
+  drawn:
+    "Draws assets/metro_map.mmd again from the entry workflow. Nothing changes until you confirm.",
+  unmarked:
+    "nf-builder didn't make assets/metro_map.mmd. Regenerating replaces it with the map drawn from the entry workflow, and its content is lost (undo brings it back). Nothing changes until you confirm.",
+};
 
 const failed = (failure: unknown) =>
   failure instanceof Error ? failure.message : String(failure);
@@ -49,12 +60,7 @@ export function RegenerateDialog({
     >
       <DialogHead titleId={titleId} title="Regenerate metro map" />
       <div className="dialog-body">
-        <p>
-          assets/metro_map.mmd was edited by hand, so it no longer follows the
-          canvas. Regenerating replaces it with the map drawn from the entry
-          workflow, and your edits are lost (undo brings them back). Nothing
-          changes until you confirm.
-        </p>
+        {plan === null ? null : <p>{LEAD[metroFileState(plan.current)]}</p>}
         <div data-testid="metro-diff">
           {plan === null ? (
             <p className="muted">

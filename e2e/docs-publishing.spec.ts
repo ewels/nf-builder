@@ -2,7 +2,8 @@
 import { expect, test } from "@playwright/test";
 import { expandPath, showFiles, treeRow } from "./files.ts";
 import { pressUndo } from "./history.ts";
-import { appStarted, readFile, switcher } from "./projects.ts";
+import { appStarted, readFile } from "./projects.ts";
+import { openPage } from "./rail.ts";
 import { createFromTemplate, templateFilesOnDisk } from "./templates.ts";
 import { chooseZip, closeImportReport, writeZip } from "./zips.ts";
 
@@ -40,7 +41,7 @@ test("F-606 step 1: with Publish docs off, none of them", async ({ page }) => {
   expect(await readFile(page, "README.md")).not.toContain("Settings → Pages");
 });
 
-test("F-606 step 3 FI-43: a zip import of the hello-world tree has no docs files; Add docs publishing… adds the three files and the README line; undo removes them", async ({
+test("F-606 step 3 FI-43: a zip import of the hello-world tree has no docs files; the Docs site page adds the three files and the README line; undo removes them", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -58,18 +59,17 @@ test("F-606 step 3 FI-43: a zip import of the hello-world tree has no docs files
   for (const path of DOCS) expect(await readFile(page, path)).toBeNull();
   const readme = await readFile(page, "README.md");
 
-  await switcher(page).click();
-  await page
-    .locator(".project-panel")
-    .getByRole("button", { name: "Add docs publishing…" })
-    .click();
-  const add = page.getByRole("dialog", { name: "Add docs publishing" });
-  await expect(add).toContainText(".github/workflows/docs.yml");
-  await add.getByRole("button", { name: /^Add \d+ files?$/ }).click();
-  await add.waitFor({ state: "hidden" });
+  await openPage(page, "Docs site, not created yet");
+  await expect(page.locator(".docs-files")).toContainText(
+    ".github/workflows/docs.yml",
+  );
+  await page.getByRole("button", { name: /^Add \d+ files?$/ }).click();
+  await expect(page.locator(".page-bar .badge")).toHaveText("Set up");
   for (const path of DOCS) expect(await readFile(page, path)).not.toBeNull();
   expect(await readFile(page, "README.md")).toContain(SETUP);
 
+  // undo is pressed on the canvas
+  await openPage(page, "Workflow");
   await pressUndo(page);
   for (const path of DOCS) expect(await readFile(page, path)).toBeNull();
   expect(await readFile(page, "README.md")).toBe(readme);

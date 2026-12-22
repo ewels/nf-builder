@@ -39,8 +39,6 @@ export type ProjectDialog =
   | { readonly kind: "delete"; readonly id?: string }
   | { readonly kind: "export" }
   | { readonly kind: "export-all" }
-  | { readonly kind: "add-docs" }
-  | { readonly kind: "add-metro" }
   | { readonly kind: "regenerate-metro" };
 
 interface ProjectUiState {

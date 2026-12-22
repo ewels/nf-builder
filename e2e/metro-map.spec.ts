@@ -2,7 +2,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { canvasReady, layoutSettled, node, openProject } from "./canvas.ts";
 import { watchForCspViolations } from "./csp.ts";
-import { detailsPane } from "./details.ts";
 import { openPathInUi, preview } from "./markdown.ts";
 import {
   goldenFile,
@@ -16,6 +15,7 @@ import {
 import { addStatus, paletteItem } from "./palette-add.ts";
 import { problemRow, statusCount } from "./problems.ts";
 import { appStarted, createProjectInUi, readFile } from "./projects.ts";
+import { openPage } from "./rail.ts";
 import {
   createFromTemplate,
   openNewProjectDialog,
@@ -48,7 +48,7 @@ async function addProcess(page: Page): Promise<void> {
   await expect(addStatus(page)).toBeVisible();
 }
 
-test("F-607 F-010 step 1 FI-50 FI-53 FI-54 FI-55 QA-30: a template with Generate metro map on gets the golden .mmd, manifest.diagram and a README embed; the app's worker renders the CLI's SVG under the policy, and the details pane shows it", async ({
+test("F-607 F-010 step 1 FI-50 FI-53 FI-54 FI-55 QA-30: a template with Generate metro map on gets the golden .mmd, manifest.diagram and a README embed; the app's worker renders the CLI's SVG under the policy, and the Metro map page shows it", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -86,7 +86,8 @@ test("F-607 F-010 step 1 FI-50 FI-53 FI-54 FI-55 QA-30: a template with Generate
     goldenFile(TEMPLATE, "svg").trimEnd(),
   );
 
-  const image = detailsPane(page).locator("img.metro-map-image");
+  await openPage(page, "Metro map");
+  const image = page.locator(".metro-pane img.metro-map-image");
   await expect(image).toBeVisible();
   expect(await image.getAttribute("src")).toMatch(/^blob:/);
   await expect
@@ -234,6 +235,7 @@ test("F-607 QA-30 FI-54: with the metro map on, the worker renders it in a cross
   await dialog.getByRole("checkbox", { name: "Generate metro map" }).check();
   await dialog.getByRole("button", { name: "Create" }).click();
   await dialog.waitFor({ state: "hidden" });
+  await openPage(frame, "Metro map");
   const image = frame.locator("img.metro-map-image");
   await expect(image).toBeVisible({ timeout: RENDER_MS });
   expect(

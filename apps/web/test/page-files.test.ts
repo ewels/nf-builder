@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageForPath } from "../src/shell/page-files";
+import { missingPages, pageForPath } from "../src/shell/page-files";
 
 describe("pageForPath", () => {
   it.each([
@@ -18,5 +18,20 @@ describe("pageForPath", () => {
     ["docs/usage.md", null],
   ])("F-720 step 1 UX-20 ADR-0132: %s opens on %s", (path, page) => {
     expect(pageForPath(path)).toBe(page);
+  });
+});
+
+describe("missingPages", () => {
+  it("F-719 step 1: only Params, Metro map and Docs site are marked while missing", () => {
+    expect([...missingPages([])]).toEqual(["params", "metro", "docs"]);
+    expect([
+      ...missingPages(
+        [
+          "nextflow_schema.json",
+          "assets/metro_map.mmd",
+          ".github/workflows/docs.yml",
+        ].map((path) => ({ path })),
+      ),
+    ]).toEqual([]);
   });
 });

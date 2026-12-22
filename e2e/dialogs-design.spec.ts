@@ -113,11 +113,6 @@ const OPENERS: readonly Opener[] = [
     open: (page) => railItem(page, "Export").click(),
   },
   {
-    title: "Add docs publishing",
-    hint: false,
-    open: (page) => openFromSwitcher(page, "Add docs publishing…"),
-  },
-  {
     title: "New project",
     hint: true,
     open: async (page) => {
@@ -470,43 +465,6 @@ for (const scheme of SCHEMES) {
   });
 }
 
-test("F-712 step 5 FI-50 FI-54: Add metro map has a description, a Title from the project, the README option and the Add metro map primary; with the README off README.md is unchanged", async ({
-  page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
-  await page.goto("./");
-  await appStarted(page);
-  await createFromTemplate(page, "Hello world", "metro-add");
-  await canvasReady(page);
-  await layoutSettled(page);
-  const readme = await readFile(page, "README.md");
-  await openFromSwitcher(page, "Add metro map…");
-  const dialog = page.getByRole("dialog", { name: "Add metro map" });
-  await expect(dialog).toContainText(
-    "Draws the entry workflow as a metro map with nf-metro",
-  );
-  await expect(dialog.getByLabel("Title")).toHaveValue("metro-add");
-  await expect(
-    dialog.getByRole("checkbox", { name: "Show it in the README" }),
-  ).toBeChecked();
-  await expectNoAxeViolations(page, "Add metro map", {
-    include: "dialog[open]",
-  });
-  await dialog.getByLabel("Title").fill("Greetings");
-  await dialog
-    .getByRole("checkbox", { name: "Show it in the README" })
-    .uncheck();
-  await dialog.getByRole("button", { name: "Add metro map" }).click();
-  await expect(dialog).toBeHidden();
-  expect(await readFile(page, "README.md")).toBe(readme);
-  expect(await readFile(page, "assets/metro_map.mmd")).toContain(
-    "%%metro title: Greetings",
-  );
-  expect(await readFile(page, "nextflow.config")).toContain(
-    "name = 'Greetings'",
-  );
-});
-
 test("F-712 step 6 UX-01: Delete project is a plain confirmation with the danger button enabled, then deletes", async ({
   page,
 }, testInfo) => {
@@ -585,20 +543,6 @@ test(
       await openFromSwitcher(page, "Delete project…");
       const del = deleteDialog(page);
       await baseline(page, `dialog-delete-${scheme}.png`, del);
-      await page.keyboard.press("Escape");
-      await openFromSwitcher(page, "Add docs publishing…");
-      await baseline(
-        page,
-        `dialog-add-docs-${scheme}.png`,
-        page.getByRole("dialog", { name: "Add docs publishing" }),
-      );
-      await page.keyboard.press("Escape");
-      await openFromSwitcher(page, "Add metro map…");
-      const metro = page.getByRole("dialog", { name: "Add metro map" });
-      await expect(
-        metro.getByRole("button", { name: "Add metro map" }),
-      ).toBeEnabled();
-      await baseline(page, `dialog-add-metro-${scheme}.png`, metro);
       await page.keyboard.press("Escape");
       await openFromSwitcher(page, "Rename project…");
       await baseline(

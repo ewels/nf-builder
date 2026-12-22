@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isEditableTarget,
+  METRO_MODES,
   modesFor,
   openingMode,
   shownMode,
@@ -108,10 +109,13 @@ describe("F-604 meta.yml modes", () => {
 });
 
 describe("F-716 metro modes", () => {
-  it("F-716 step 4 UX-27 FI-55: assets/metro_map.mmd offers Preview, Split and Code; another .mmd offers none", () => {
-    expect(
-      modesFor("file", "assets/metro_map.mmd").map((m) => m.label),
-    ).toEqual(["Preview", "Split", "Code"]);
+  it("F-716 step 4 UX-27 FI-55: the metro map's page offers Map, Split and Code on G, S and C; no .mmd tab offers a mode", () => {
+    expect(METRO_MODES.map((m) => [m.mode, m.label, m.key])).toEqual([
+      ["graph", "Map", "g"],
+      ["split", "Split", "s"],
+      ["code", "Code", "c"],
+    ]);
+    expect(modesFor("file", "assets/metro_map.mmd")).toEqual([]);
     expect(modesFor("file", "docs/flow.mmd")).toEqual([]);
   });
 

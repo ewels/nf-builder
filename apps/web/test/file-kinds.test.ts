@@ -95,8 +95,8 @@ describe("F-605 file kinds", () => {
 });
 
 describe("F-716 metro map editor", () => {
-  it("F-716 step 4: fileEditorOf is 'metro' only for assets/metro_map.mmd", () => {
-    expect(fileEditorOf("assets/metro_map.mmd")).toBe("metro");
+  it("F-716 step 4 ADR-0132: the metro map has no file editor of its own, it has a page; another .mmd is code", () => {
+    expect(fileEditorOf("assets/metro_map.mmd")).toBe("code");
     expect(fileEditorOf("metro_map.mmd")).toBe("code");
     expect(fileEditorOf("docs/other.mmd")).toBe("code");
     expect(fileEditorOf("README.md")).toBe("markdown");

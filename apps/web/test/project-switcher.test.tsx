@@ -26,30 +26,17 @@ const html = (over: Partial<Parameters<typeof ProjectSwitcher>[0]> = {}) =>
       onExport={noop}
       canExport
       onExportAll={noop}
-      onAddDocs={noop}
       initiallyOpen
       {...over}
     />,
   );
 
-describe("F-606 project switcher", () => {
-  it("F-606 FI-43: Add docs publishing… shows for an open project and not in read-only", () => {
-    expect(html()).toMatch(/>Add docs publishing…</);
-    expect(html()).not.toMatch(/disabled=""[^>]*>Add docs publishing…/);
-    expect(html({ current: null })).toMatch(
-      /disabled=""[^>]*>Add docs publishing…/,
-    );
-    expect(html({ readOnly: true })).not.toContain("Add docs publishing…");
-  });
-
-  it("F-607 FI-50: Add metro map… shows only without a map and not in read-only", () => {
-    const on = { onAddMetro: noop };
-    expect(html(on)).toMatch(/>Add metro map…</);
-    expect(html({ ...on, hasMetroMap: true })).not.toContain("Add metro map…");
-    expect(html({ ...on, readOnly: true })).not.toContain("Add metro map…");
-    expect(html({ ...on, current: null })).toMatch(
-      /disabled=""[^>]*>Add metro map…/,
-    );
+describe("F-720 project switcher", () => {
+  it("F-720 step 3 step 4 ADR-0132: the panel offers neither Add docs publishing… nor Add metro map…: their pages do", () => {
+    const panel = html();
+    expect(panel).toContain(">New project…<");
+    expect(panel).not.toContain("docs publishing");
+    expect(panel).not.toContain("metro map");
   });
 });
 
@@ -106,7 +93,6 @@ describe("F-404 UX-62 ADR-0123 project switcher Export project…", () => {
           onExport={onExport}
           canExport
           onExportAll={noop}
-          onAddDocs={noop}
           initiallyOpen
         />,
       );
@@ -147,7 +133,6 @@ describe("UX-01 ADR 0126 project switcher regrouping and Open project fly-out", 
           onExport={noop}
           canExport
           onExportAll={noop}
-          onAddDocs={noop}
           initiallyOpen
           {...over}
         />,

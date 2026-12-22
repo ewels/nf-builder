@@ -3,7 +3,7 @@
   max-height: 92vh;
 }
 
-/* the metro map tab (F-716): a pane that fills the panel body, a banner at the top, the map centred in a scrolling stage */
+/* the Metro map page's drawing (F-716, F-720): it fills the pane, a banner at the top, the map centred in a scrolling stage */
 .metro-pane-host {
   display: flex;
   flex: 1 1 0;
@@ -21,9 +21,9 @@
 
 .metro-banner {
   position: absolute;
-  top: 16px;
-  left: 24px;
-  right: 24px;
+  top: var(--space-4);
+  left: var(--space-6);
+  right: var(--space-6);
   z-index: 1;
 }
 
@@ -32,8 +32,13 @@
   inset: 0;
   display: flex;
   box-sizing: border-box;
-  padding: 72px 24px 56px;
+  /* room for the zoom card and the note under the map */
+  padding: var(--space-6) var(--space-6) 72px;
   overflow: auto;
+}
+
+.metro-stage[data-banner="true"] {
+  padding-top: 72px;
 }
 
 .metro-zoom {
@@ -51,32 +56,64 @@
   object-fit: contain;
 }
 
-.metro-toolbar {
+/* the zoom card at the left, where the map comes from at the right; the map scrolls under the gap between them */
+.metro-footer {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
+  left: var(--space-4);
+  right: var(--space-4);
+  bottom: var(--space-4);
   display: flex;
-  gap: 4px;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  pointer-events: none;
+}
+
+.metro-footer > * {
+  pointer-events: auto;
+}
+
+.metro-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  box-shadow: var(--shadow-1);
+}
+
+.metro-zoom-level {
+  min-width: 40px;
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.metro-note {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: var(--space-2);
+  min-width: 0;
+  margin-left: auto;
+  padding: var(--space-1) var(--space-2);
+  background: var(--surface);
+  border-radius: var(--radius-1);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.metro-note p {
+  margin: 0;
 }
 
 .metro-drawing-hint {
   display: block;
-}
-
-/* the metro map's lines in the details pane (F-716) */
-.metro-details {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
-
-.metro-details .details-note {
-  margin: 0;
-}
-
-.metro-details-regenerate {
-  align-self: stretch;
 }
 
 /* the drawing state stacks the spinner, the line and the first-run hint (design States, "Metro map rendering") */

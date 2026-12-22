@@ -298,7 +298,7 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       await createProjectInUi(page, "a11y-metro-page");
       await openPage(page, /^Metro map/);
       await expect(
-        page.getByRole("button", { name: "Add metro map…" }),
+        page.getByRole("button", { name: "Add metro map" }),
       ).toBeVisible();
     },
   },
