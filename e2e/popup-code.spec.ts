@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { canvasReady, layoutSettled, node, selectNode } from "./canvas.ts";
+import { clickCode } from "./code-view.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
 import {
@@ -88,7 +89,7 @@ test("F-304 step 2 UX-44: a syntax error disables Apply and Configure and shows 
   const dialog = popup(page);
   await openCodeTab(page);
   const history = await historyStatus(page);
-  await dialog.locator(".monaco-editor .view-lines").click();
+  await clickCode(dialog);
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.press("Backspace");
   const apply = dialog.getByRole("button", { name: "Apply" });
@@ -113,7 +114,7 @@ test("F-304 step 2 UX-44: a syntax error disables Apply and Configure and shows 
     "true",
   );
   // the editor keeps its own undo; the project's history doesn't move
-  await dialog.locator(".monaco-editor .view-lines").click();
+  await clickCode(dialog);
   await page.keyboard.press("ControlOrMeta+z");
   await expect(apply).toBeEnabled();
   await expect(
@@ -157,7 +158,7 @@ test("F-304 UX-43: Show whole file shows the other declarations read-only with t
   await expect(
     dialog.locator(".popup-declaration-lines").first(),
   ).toBeVisible();
-  await dialog.locator(".monaco-editor .view-lines").click();
+  await clickCode(dialog);
   const whole = await codeText(page);
   await page.keyboard.insertText("zzz");
   expect(await codeText(page)).toBe(whole);
@@ -174,7 +175,7 @@ test("F-304 UX-43: the find widget and the context menu work inside the modal; E
   await openPopupByDoubleClick(page, GREET_NODE);
   const dialog = popup(page);
   await openCodeTab(page);
-  await dialog.locator(".monaco-editor .view-lines").click();
+  await clickCode(dialog);
   await page.keyboard.press("ControlOrMeta+f");
   const find = dialog.locator(".monaco-editor .find-widget");
   await expect(find).toHaveAttribute("aria-hidden", "false");
@@ -184,7 +185,7 @@ test("F-304 UX-43: the find widget and the context menu work inside the modal; E
   await expect(find).toHaveAttribute("aria-hidden", "true");
   await expect(dialog).toBeVisible();
   await page.keyboard.press("ControlOrMeta+a");
-  await dialog.locator(".monaco-editor .view-lines").click({ button: "right" });
+  await clickCode(dialog, { button: "right" });
   // the menu is drawn inside the dialog, so the modal's top layer doesn't hide it, and its items take clicks
   const menu = dialog.locator(".context-view");
   await expect(menu).toBeVisible();

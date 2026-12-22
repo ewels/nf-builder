@@ -6,6 +6,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { node } from "./canvas.ts";
+import { clickCode } from "./code-view.ts";
 
 /** The fixture the Configure tests start from: a typed entry workflow that calls a described local process. */
 export const CONFIGURE_START = join(
@@ -126,7 +127,7 @@ export async function typeInPopupEditor(
   page: Page,
   text: string,
 ): Promise<void> {
-  await popup(page).locator(".monaco-editor .view-lines").click();
+  await clickCode(popup(page));
   await page.keyboard.press("ControlOrMeta+a");
   await page.evaluate((pasted) => {
     const data = new DataTransfer();

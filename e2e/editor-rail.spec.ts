@@ -309,6 +309,8 @@ test("F-719 step 3 UX-01 IO-01: Settings renames the project, shows the Nextflow
   await expect(saveState(page)).toHaveText("Saved in this browser");
   await page.reload();
   await reopenAfterReload(page, "After");
+  // a project still opening shows Workflow when it arrives, so wait for it before leaving
+  await canvasReady(page);
   await openSettings(page);
   await expect(name).toHaveValue("After");
   expect(await storedNames(page)).toEqual(["After"]);

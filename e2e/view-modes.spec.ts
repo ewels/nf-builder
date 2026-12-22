@@ -17,7 +17,9 @@ import {
 import {
   appendToLine,
   canvasIds,
+  clickCode,
   editor,
+  expectCodeUnscrolled,
   F208_AFTER,
   F208_BEFORE,
   fileText,
@@ -182,7 +184,7 @@ test("F-208 UX-70 QA-11: G, S and C typed into the code editor are text, not sho
   page,
 }) => {
   await openSplit(page);
-  await page.locator(".monaco-editor .view-lines").click();
+  await clickCode(page);
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type("gsc");
   await expect(editor(page)).toContainText("gsc");
@@ -193,7 +195,7 @@ test("F-208 UX-70 QA-11: a letter pressed with the editor's context menu open do
   page,
 }) => {
   await openSplit(page);
-  await page.locator(".monaco-editor .view-lines").click({ button: "right" });
+  await clickCode(page, { button: "right" });
   await expect(page.locator(".context-view")).toBeVisible();
   await page.keyboard.press("g");
   await expect(mode(page)).toHaveAttribute("data-view-mode", "split");
@@ -318,7 +320,7 @@ test("F-208 UX-27: an engine-side change to the file updates an editor with no p
     if (!outcome.ok) throw new Error("the change was refused");
   }, fileText(F208_AFTER));
   // Monaco draws only the lines in view, so scroll to the end of the file
-  await page.locator(".monaco-editor .view-lines").click();
+  await clickCode(page);
   await page.keyboard.press("ControlOrMeta+End");
   await expect(editor(page)).toContainText("SHOUT(greeted)");
   await expect(syncStatus(page)).toHaveAttribute("data-sync", "idle");
@@ -392,7 +394,7 @@ test("F-208 ADR-0004 IO-01: a draft in one project never reaches another project
   await expect(radio(page, "Code")).toHaveAttribute("aria-checked", "true");
   await expect(editor(page)).toBeVisible();
   await expect(syncStatus(page)).toHaveAttribute("data-sync", "idle");
-  await page.locator(".monaco-editor .view-lines").click();
+  await clickCode(page);
   await page.keyboard.press("ControlOrMeta+End");
   await expect(editor(page)).toContainText("'bob', 'carol'");
   // undo does not bring back A's draft, and an ordinary edit keeps B's own text
@@ -480,7 +482,7 @@ test("F-208 UX-27: the editor paints no current-line highlight while it is not f
               el.getBoundingClientRect().height > 0,
           ).length,
       );
-  await page.locator(".monaco-editor .view-lines").click();
+  await clickCode(page);
   await expect.poll(painted).toBeGreaterThan(0);
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
   await expect.poll(painted).toBe(0);
@@ -514,6 +516,7 @@ async function visualReady(page: Page): Promise<Locator[]> {
         ),
     )
     .toBe(true);
+  await expectCodeUnscrolled(page);
   return [page.locator(".monaco-editor .cursors-layer")];
 }
 

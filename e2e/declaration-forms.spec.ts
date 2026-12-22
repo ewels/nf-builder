@@ -3,6 +3,7 @@
 import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
+import { clickCode } from "./code-view.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
 import { currentFiles, historyStatus, openStoredFixture } from "./history.ts";
@@ -205,7 +206,7 @@ test("F-323 step 4 AR-21 UX-43 FI-31: each edit is one undo step; the Code tab a
   await expect
     .poll(() => codeOf(form))
     .toBe("record Sample {\n    id: String\n    kind: Kind\n}");
-  await form.locator(".code-tab .monaco-editor .view-lines").click();
+  await clickCode(form.locator(".code-tab"));
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.insertText("record Sample { id: String }");
   await expect(form.getByRole("button", { name: "Apply" })).toBeEnabled();
@@ -238,7 +239,7 @@ test("F-323 step 4 AR-21 UX-43 FI-31: each edit is one undo step; the Code tab a
     .toBe(
       "include { greet ; shout as loud ; Sample ; Kind } from './samples.nf'",
     );
-  await form.locator(".code-tab .monaco-editor .view-lines").click();
+  await clickCode(form.locator(".code-tab"));
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.insertText(
     "include { greet ; shout as loud ; Sample ; Kind ; whisper } from './samples.nf'",
