@@ -63,6 +63,31 @@ describe("F-602 sync", () => {
     });
   });
 
+  it("F-720 step 2 FI-11 ADR-0132: a param with no default and no optional type, other than a Boolean, is required in its offer and in the schema-missing-param fix", async () => {
+    const main = MAIN.replace(
+      "    times: Integer = 2\n",
+      "    times: Integer = 2\n    input: Path\n    flag: Boolean\n    label: String?\n    extra: String = 'x'\n",
+    );
+    const { diagnoser } = await diagnoseFiles([
+      { path: "main.nf", text: main },
+      { path: "nextflow_schema.json", text: SCHEMA },
+    ]);
+    const required = Object.fromEntries(
+      sync(diagnoser.file("main.nf")).map((d) => {
+        const name = main.slice(d.range.start, d.range.end);
+        const next = JSON.parse(apply(SCHEMA, d.fix?.edits ?? []));
+        return [name, next.$defs.g.required ?? []];
+      }),
+    );
+    expect(required).toEqual({
+      input: ["input"],
+      // Nextflow 26.10 starts without a Boolean: it is false
+      flag: [],
+      label: [],
+      extra: [],
+    });
+  });
+
   it("F-602 step 2: a type changed in the schema gives schema-param-type on the params block with a fix that changes the type", async () => {
     const changed = schema({
       greeting: { type: "string", default: "Hello" },

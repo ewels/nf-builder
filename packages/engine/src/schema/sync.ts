@@ -36,6 +36,15 @@ export interface SyncResult {
 const slice = (file: ScriptSourceFile, r: { start: number; end: number }) =>
   file.text.slice(r.start, r.end);
 
+/**
+ * Whether Nextflow refuses to start without the param (ADR 0132): no default, no `?` type, and not a Boolean, which is
+ * false when no value is given.
+ */
+function isRequiredParam(typeText: string, hasDefault: boolean): boolean {
+  const type = typeText.trim();
+  return !hasDefault && !type.endsWith("?") && type !== "Boolean";
+}
+
 /** The schema row a params-block param would get. */
 export function rowForParam(
   file: ScriptSourceFile,
@@ -62,7 +71,7 @@ export function rowForParam(
     enum: null,
     pattern: "",
     format: mapped?.format ?? "",
-    required: false,
+    required: isRequiredParam(typeText, param.defaultValue !== null),
     hidden: false,
     editable: true,
   };
