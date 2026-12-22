@@ -1,0 +1,50 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const src = fileURLToPath(new URL("../src/", import.meta.url));
+const pages = readdirSync(join(src, "content/docs"), {
+  recursive: true,
+  encoding: "utf8",
+}).filter((file) => /\.mdx?$/.test(file));
+const read = (page: string): string =>
+  readFileSync(join(src, "content/docs", page), "utf8");
+
+describe("ADR-0129: documentation pages", () => {
+  it.each(pages)(
+    "%s has a description for search, share cards and llms.txt",
+    (page) => {
+      expect(read(page)).toMatch(/^---\n(?:.*\n)*?description: \S.*\n/);
+    },
+  );
+
+  it("every screenshot is used and has a light and a dark capture", () => {
+    const used = pages.flatMap((page) =>
+      [...read(page).matchAll(/<Screenshot\s+name="([^"]+)"/g)].map(
+        (m) => m[1],
+      ),
+    );
+    const files = used.flatMap((name) => [
+      `${name}-dark.webp`,
+      `${name}-light.webp`,
+    ]);
+    expect(readdirSync(join(src, "assets/screens")).sort()).toEqual(
+      [...new Set(files)].sort(),
+    );
+  });
+
+  it("nothing outside the Pages build ships the docs", () => {
+    const root = join(src, "../../..");
+    for (const file of [
+      "netlify.toml",
+      "studio/Dockerfile",
+      "studio/Dockerfile.dockerignore",
+    ]) {
+      expect(existsSync(join(root, file)), file).toBe(true);
+      expect(readFileSync(join(root, file), "utf8"), file).not.toContain(
+        "apps/docs",
+      );
+    }
+  });
+});

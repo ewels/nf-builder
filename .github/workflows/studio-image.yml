@@ -8,7 +8,7 @@ on:
     paths:
       - studio/**
       - .seqera/**
-      - apps/**
+      - apps/web/**
       - packages/**
       - scripts/**
       - package.json
@@ -20,7 +20,7 @@ on:
     paths:
       - studio/**
       - .seqera/**
-      - apps/**
+      - apps/web/**
       - packages/**
       - scripts/**
       - package.json

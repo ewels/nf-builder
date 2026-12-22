@@ -103,6 +103,12 @@ export const NON_FETCHED_URLS: readonly NonFetchedUrl[] = [
   },
   {
     match: "exact",
+    url: `https://ewels.github.io/${PROJECT}`,
+    reason:
+      "The Docs link in the header (ADR 0129); opened by the user in a new tab, never fetched",
+  },
+  {
+    match: "exact",
     url: "https://github.com/$",
     reason:
       "The template of the Open on GitHub link (`https://github.com/${repo}`, the minifier keeps the `$`), which appends the repository the user typed (F-319, UX-61); opened in a new tab, never fetched",

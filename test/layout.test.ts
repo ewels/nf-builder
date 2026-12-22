@@ -14,6 +14,8 @@ const PACKAGES: Record<string, string> = {
     "Parse, model, projection, edits, printing. No DOM; runs in a worker",
   "packages/sources": "GitHub, zip and registry clients",
   "apps/web": "The app",
+  // Added by ADR 0129.
+  "apps/docs": "The documentation site",
 };
 
 const isDir = (path: string): boolean =>

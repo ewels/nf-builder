@@ -97,7 +97,7 @@ describe("CI workflows", () => {
     }
   });
 
-  it("F-011 step 2 ADR-0040: the site job builds with BASE_PATH=/nf-builder/ and runs pnpm check:site after pnpm build; budget and hosts use the same base", () => {
+  it("F-011 step 2 ADR-0040 ADR-0129: the site job builds the app with BASE_PATH=/nf-builder/app/, runs pnpm check:site after pnpm build, then builds the docs at /nf-builder/; budget and hosts use the app's base", () => {
     const ci = read(join(WORKFLOWS, "ci.yml"));
     const job = (name: string) =>
       (ci.split(new RegExp(`^ {2}${name}:\\s*$`, "m"))[1] ?? "").split(
@@ -106,15 +106,18 @@ describe("CI workflows", () => {
     const site = job("site");
     expect(site).toContain("name: Site build for GitHub Pages (QA-30)");
     expect(site).toMatch(
-      /^ {4}env:\n {6}(?:#.*\n {6})?BASE_PATH: \/nf-builder\/$/m,
+      /^ {4}env:\n {6}(?:#.*\n {6})?BASE_PATH: \/nf-builder\/app\/$/m,
     );
     expect(site.indexOf("run: pnpm build")).toBeGreaterThan(-1);
     expect(site.indexOf("run: pnpm check:site")).toBeGreaterThan(
       site.indexOf("run: pnpm build"),
     );
+    expect(site.split("run: pnpm check:site")[1]).toMatch(
+      /run: pnpm build:docs\n {8}env:\n {10}BASE_PATH: \/nf-builder\/$/m,
+    );
     for (const name of ["budget", "hosts"])
       expect(job(name), name).toMatch(
-        /^ {4}env:\n {6}BASE_PATH: \/nf-builder\/$/m,
+        /^ {4}env:\n {6}BASE_PATH: \/nf-builder\/app\/$/m,
       );
   });
 
@@ -672,35 +675,41 @@ describe("Pages workflow", () => {
     expect(text).not.toContain("contents: write");
   });
 
-  it("F-011 ADR-0040: configure-pages v6.0.0, upload-pages-artifact v5.0.0 and deploy-pages v5.0.1 are pinned to the recorded SHAs", () => {
+  it("F-011 ADR-0040: configure-pages v6.0.0, upload-pages-artifact v5.0.1 and deploy-pages v5.0.1 are pinned to the recorded SHAs", () => {
     expect(text).toContain(
       "actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0",
     );
     expect(text).toContain(
-      "actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0",
+      "actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1",
     );
     expect(text).toContain(
       "actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1",
     );
   });
 
-  it("F-011 step 2 ADR-0040: the build takes BASE_PATH from configure-pages' base_path and runs pnpm check:site before uploading apps/web/dist", () => {
+  it("F-011 step 2 ADR-0040 ADR-0129: the app builds under app/ of configure-pages' base_path and passes pnpm check:site, then pnpm build:docs builds the docs at base_path, before uploading apps/docs/dist", () => {
     const pages = step(build, "pages");
     expect(pages.uses).toContain("actions/configure-pages@");
     for (const needle of ["pnpm build", "pnpm check:site"])
       expect(step(build, needle).env?.BASE_PATH, needle).toBe(
-        expr("steps.pages.outputs.base_path"),
+        `${expr("steps.pages.outputs.base_path")}/app`,
       );
+    expect(step(build, "pnpm build:docs").env?.BASE_PATH).toBe(
+      expr("steps.pages.outputs.base_path"),
+    );
     expect(step(build, "pnpm build").env?.SITE_CONTEXT).toBe("production");
     expect(index(build, "pages")).toBeLessThan(index(build, "pnpm build"));
     expect(index(build, "pnpm build")).toBeLessThan(
       index(build, "pnpm check:site"),
     );
     expect(index(build, "pnpm check:site")).toBeLessThan(
+      index(build, "pnpm build:docs"),
+    );
+    expect(index(build, "pnpm build:docs")).toBeLessThan(
       index(build, "actions/upload-pages-artifact@"),
     );
     expect(step(build, "actions/upload-pages-artifact@").with?.path).toBe(
-      "apps/web/dist",
+      "apps/docs/dist",
     );
     expect(build?.steps.some((s) => s.uses === "./.github/actions/setup")).toBe(
       true,
@@ -747,7 +756,7 @@ describe("Pages workflow", () => {
     );
     expect(setup?.with).toEqual({ install: "false" });
     const site = step(verify, "pnpm check:site --url");
-    expect(site.run).toContain('--url "$PAGE_URL"');
+    expect(site.run).toContain('--url "${PAGE_URL}app/"');
     expect(site.run).toContain('--commit "$GITHUB_SHA"');
     expect(site.run).toContain("--context production");
     expect(site.env?.PAGE_URL).toBe(expr("needs.deploy.outputs.page-url"));
@@ -761,7 +770,7 @@ describe("Pages workflow", () => {
     expect(registry.if).toBe(
       "github.event_name == 'workflow_run' && needs.build.outputs.generated-at != ''",
     );
-    expect(registry.run).toContain('--url "$PAGE_URL"');
+    expect(registry.run).toContain('--url "${PAGE_URL}app/"');
     expect(registry.run).toContain('--generated-at "$GENERATED_AT"');
     expect(registry.env?.GENERATED_AT).toBe(
       expr("needs.build.outputs.generated-at"),
@@ -811,7 +820,7 @@ describe("Studio image workflow (F-412)", () => {
     jobs: Record<string, Job>;
   };
 
-  it("F-412 ADR-0115: studio-image.yml runs on pull requests and main pushes with the studio, apps, packages, scripts and lockfile paths, and on dispatch", () => {
+  it("F-412 ADR-0115: studio-image.yml runs on pull requests and main pushes with the studio, web app, packages, scripts and lockfile paths, not the docs site's (ADR 0129), and on dispatch", () => {
     expect(Object.keys(workflow.on).sort()).toEqual([
       "pull_request",
       "push",
@@ -823,7 +832,7 @@ describe("Studio image workflow (F-412)", () => {
       for (const path of [
         "studio/**",
         ".seqera/**",
-        "apps/**",
+        "apps/web/**",
         "packages/**",
         "scripts/**",
         "package.json",
@@ -831,6 +840,7 @@ describe("Studio image workflow (F-412)", () => {
         ".github/workflows/studio-image.yml",
       ])
         expect(paths, `${trigger} ${path}`).toContain(path);
+      expect(paths, trigger).not.toContain("apps/**");
     }
   });
 

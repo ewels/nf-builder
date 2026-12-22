@@ -1,0 +1,80 @@
+---
+title: Edit processes and other nodes
+description: Use the edit form to change a process's inputs, outputs, directives, script and documentation, and to edit params, operators and workflows.
+---
+
+import Screenshot from "../../../components/Screenshot.astro";
+
+Double-click a node to edit it. From the keyboard, press <kbd>Enter</kbd> on a selected node. Workflow nodes open in a tab instead: use the pencil button in the details pane to edit their name, takes and emits.
+
+<Screenshot
+  name="popup-process"
+  alt="The edit form of a FASTQC process, with its name, description and a record input of three fields."
+/>
+
+The form has up to three tabs:
+
+- **Configure** is a form for everything that the node supports.
+- **Code** shows only the code of this declaration.
+- **Docs** has the descriptions of a process, its inputs and its outputs.
+
+All tabs edit the same draft. **Apply** saves it as one undo step, and **Cancel** discards it.
+
+## Inputs
+
+Each input has a name and a type, such as `Path` or `String`. Tick **Optional** if the value can be missing.
+
+Use **Add record** when several values belong together, such as a sample name and its reads. A record is one input with named fields, so the values can't get out of order.
+
+## Outputs and topics
+
+An output has a value and an optional name. The buttons next to the value set how it is read:
+
+| Mode | You enter | Code |
+|---|---|---|
+| File | `report.html` | `file('report.html')` |
+| Files | `*.bam` | `files('*.bam')` |
+| String | `done` | `'done'` |
+| Expr | `sample.id` | `sample.id` |
+
+In **String** mode, `$` has no special meaning. To use a variable, choose **Expr** and write the quotes yourself: `"${id}.bam"`.
+
+Use **Topics** for values that go to a shared channel, such as tool versions.
+
+## Directives
+
+**Add directive** opens a searchable list with a short description of each directive. The common ones come first.
+
+<Screenshot
+  name="popup-directive-picker"
+  alt="The list that Add directive opens, with a search field and the common directives container, label, tag and conda first."
+/>
+
+## Script
+
+The script is Nextflow code, including its triple quotes. Refer to inputs by name, as in `${reads}`. The optional **Stub** is a quick stand-in for the script, used by `nextflow run -stub`.
+
+## Documentation
+
+Descriptions are saved as a comment above the process, in the format that [nf-docs](https://github.com/ewels/nf-docs) reads:
+
+```nextflow
+/**
+ * Runs FastQC on the reads of one sample.
+ *
+ * @param id The sample name.
+ * @param fastq_1 The first reads file.
+ */
+```
+
+## Other nodes
+
+| Node | What the form edits |
+|---|---|
+| Params | Each parameter's name, type and default. Renaming one updates the scripts, the parameter schema and the config files. |
+| Output | Each output's name, type and folder. |
+| Operator | Each step of the chain, with its arguments and closure. |
+| Factory | The factory and its arguments. |
+| Workflow | The name, the takes and emits, and their descriptions. |
+
+Code nodes have no form. Edit them in the [code view](/nf-builder/build/code/).

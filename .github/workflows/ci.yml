@@ -133,7 +133,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      BASE_PATH: /nf-builder/
+      BASE_PATH: /nf-builder/app/
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -161,7 +161,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      BASE_PATH: /nf-builder/
+      BASE_PATH: /nf-builder/app/
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -180,8 +180,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # The base path Pages serves a project site under (ADR 0040); tests are the only place that names it.
-      BASE_PATH: /nf-builder/
+      # Where Pages serves the app: under the docs, at the project site's root (ADRs 0040 and 0129).
+      BASE_PATH: /nf-builder/app/
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -194,6 +194,9 @@ jobs:
           key: metro-runtime-v1-${{ hashFiles('scripts/metro-runtime.json') }}
       - run: pnpm build
       - run: pnpm check:site
+      - run: pnpm build:docs
+        env:
+          BASE_PATH: /nf-builder/
 
   adr-lint:
     name: ADR lint
@@ -203,7 +206,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
       - run: node scripts/check-adrs.ts
@@ -216,7 +219,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
       - run: node scripts/check-features.ts

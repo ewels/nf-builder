@@ -22,6 +22,7 @@ async function template(page: Page) {
   await createFromTemplate(page, "Samplesheet to MultiQC", "rnaseq-lite", { metroMap: true, publishDocs: true });
   await canvasReady(page);
   await layoutSettled(page);
+  await page.getByRole("button", { name: "Hide storage notice" }).click();
 }
 
 test.use({ actionTimeout: 10_000 });

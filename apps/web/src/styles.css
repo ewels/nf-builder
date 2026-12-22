@@ -249,6 +249,22 @@ html.is-resizing body * {
   height: 28px;
 }
 
+/* a project linked to GitHub fills the header: at 1024 px it fits only without these two (the mark and the picker's own name stay) */
+@media not all and (min-width: 1200px) {
+  .app-header .app-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .version-label {
+    display: none;
+  }
+}
+
 .app-columns {
   display: grid;
   grid-template-rows: minmax(0, 1fr);

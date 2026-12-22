@@ -1,0 +1,67 @@
+---
+title: Build Nextflow pipelines visually
+description: nf-builder is a free, open-source visual editor for Nextflow pipelines. It runs in your browser and always writes real, formatted Nextflow code.
+template: splash
+hero:
+  tagline: Drag processes, operators and registry modules onto a canvas, connect them, and get real, formatted Nextflow code. It runs entirely in your browser.
+  actions:
+    - text: Open the app
+      link: /nf-builder/app/
+      icon: right-arrow
+    - text: Build your first pipeline
+      link: /nf-builder/start/first-pipeline/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from "@astrojs/starlight/components";
+import Screenshot from "../../components/Screenshot.astro";
+
+<Screenshot
+  name="builder"
+  alt="A pipeline open in nf-builder: the component palette at the left, the workflow as connected nodes in the centre, and the details of the selected FASTQC process at the right."
+  eager
+/>
+
+## The code is the source of truth
+
+<CardGrid>
+  <Card title="What you see is what is in the files">
+    The canvas is a view of your Nextflow code. Every change on it is a code edit that you can read, undo and commit.
+  </Card>
+  <Card title="Existing pipelines keep their code">
+    Open a pipeline from GitHub or a zip. Anything the canvas can't draw is kept exactly as it was written.
+  </Card>
+  <Card title="Modern by default">
+    New code uses static typing, records, topics and workflow outputs. Legacy DSL2 code still opens and can be edited.
+  </Card>
+  <Card title="Nothing to install, nothing uploaded">
+    There is no server and no account. Projects stay in your browser until you export them or push them to GitHub.
+  </Card>
+</CardGrid>
+
+## Where to go next
+
+<CardGrid>
+  <LinkCard
+    title="Build your first pipeline"
+    description="Extend a small template, export it and run it."
+    href="/nf-builder/start/first-pipeline/"
+  />
+  <LinkCard
+    title="Open an existing pipeline"
+    description="Import from GitHub or a zip file."
+    href="/nf-builder/start/open-a-pipeline/"
+  />
+  <LinkCard
+    title="Use registry modules"
+    description="Search nf-core modules and plugins, and add them."
+    href="/nf-builder/build/registry/"
+  />
+  <LinkCard
+    title="Push to GitHub"
+    description="Commit your changes to a branch from the app."
+    href="/nf-builder/share/github/"
+  />
+</CardGrid>
+
+Reading with an AI assistant? Every page has a Markdown copy, and the whole site is in [llms.txt](/nf-builder/llms.txt).

@@ -1,0 +1,49 @@
+---
+title: Keyboard shortcuts
+description: Every keyboard shortcut in nf-builder, for the canvas, views, files and code editor.
+---
+
+You can do everything in nf-builder without a mouse. On a Mac, use <kbd>⌘</kbd> where this page says <kbd>Ctrl</kbd>.
+
+Single-letter shortcuts don't work while you type in a field or an editor.
+
+## Canvas
+
+| Keys | Action |
+|---|---|
+| <kbd>Enter</kbd> | Select the focused node; press it again to edit the node or open the workflow |
+| <kbd>Shift</kbd>+<kbd>F10</kbd> | Open the menu of the focused node, line or canvas |
+| <kbd>Delete</kbd> or <kbd>Backspace</kbd> | Delete the selected nodes, or disconnect the selected line |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>V</kbd> | Copy and paste nodes |
+| <kbd>Escape</kbd> | Clear the selection |
+| <kbd>F</kbd> | Fit the workflow in view |
+| <kbd>L</kbd> | Lay out the nodes |
+
+To connect nodes from the keyboard, open the menu of a node and choose **Connect…**.
+
+## Views and history
+
+| Keys | Action |
+|---|---|
+| <kbd>G</kbd> | First view of the tab: Graph, Form or Preview |
+| <kbd>S</kbd> | Split view |
+| <kbd>C</kbd> | Code view |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Redo |
+
+## Components and files
+
+| Keys | Action |
+|---|---|
+| <kbd>/</kbd> | Search components |
+| <kbd>Enter</kbd> | Add the focused component |
+| <kbd>F2</kbd> | Rename the focused file |
+| <kbd>Delete</kbd> | Delete the focused file |
+
+## Edit form and code editor
+
+| Keys | Action |
+|---|---|
+| <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the focused row up or down |
+| <kbd>Escape</kbd> | Close the form |
+| <kbd>Ctrl</kbd>+<kbd>K</kbd>, then <kbd>Ctrl</kbd>+<kbd>I</kbd> | Show help for the code at the cursor |

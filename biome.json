@@ -9,6 +9,7 @@
     "includes": [
       "**",
       "!**/*.md",
+      "!**/*.astro",
       "!.claude/skills",
       "!packages/lang-*/src/generated",
       "!packages/engine/src/generated",

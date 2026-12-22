@@ -1,0 +1,167 @@
+/*
+ * Starlight on nf-builder's design tokens (DESIGN.md, apps/web/src/tokens.css). The tokens switch on the same data-theme
+ * attribute as Starlight, so one mapping serves both themes. Teal is for what you can act on, blue for focus.
+ */
+:root,
+:root[data-theme="light"] {
+  --sl-color-white: var(--text);
+  --sl-color-gray-1: var(--text);
+  --sl-color-gray-2: var(--text-muted);
+  --sl-color-gray-3: var(--text-subtle);
+  --sl-color-gray-4: var(--border-strong);
+  --sl-color-gray-5: var(--border);
+  --sl-color-gray-6: var(--surface-2);
+  --sl-color-gray-7: var(--surface-2);
+  --sl-color-black: var(--surface);
+
+  --sl-color-accent-low: var(--accent-subtle);
+  --sl-color-accent: var(--accent);
+  --sl-color-accent-high: var(--accent-text);
+
+  --sl-color-text: var(--text);
+  --sl-color-text-accent: var(--accent);
+  --sl-color-text-invert: var(--text-on-accent);
+  --sl-color-bg: var(--surface);
+  --sl-color-bg-nav: var(--surface);
+  --sl-color-bg-sidebar: var(--surface-2);
+  --sl-color-bg-inline-code: var(--surface-sunken);
+  --sl-color-bg-accent: var(--accent);
+  --sl-color-hairline-light: var(--border);
+  --sl-color-hairline: var(--border);
+  --sl-color-hairline-shade: var(--border);
+  --sl-color-backdrop-overlay: var(--overlay);
+
+  /* asides: note, tip, caution, danger */
+  --sl-color-blue-low: var(--info-subtle);
+  --sl-color-blue: var(--info);
+  --sl-color-blue-high: var(--info-text);
+  --sl-color-purple-low: var(--success-subtle);
+  --sl-color-purple: var(--success);
+  --sl-color-purple-high: var(--success-text);
+  --sl-color-orange-low: var(--warning-subtle);
+  --sl-color-orange: var(--warning);
+  --sl-color-orange-high: var(--warning-text);
+  --sl-color-red-low: var(--danger-subtle);
+  --sl-color-red: var(--danger);
+  --sl-color-red-high: var(--danger-text);
+  --sl-color-green-low: var(--success-subtle);
+  --sl-color-green: var(--success);
+  --sl-color-green-high: var(--success-text);
+
+  --sl-shadow-sm: var(--shadow-1);
+  --sl-shadow-md: var(--shadow-2);
+  --sl-shadow-lg: var(--shadow-3);
+
+  --sl-font: var(--font-ui);
+  --sl-font-mono: var(--font-mono);
+  --sl-line-height: 1.65;
+
+  /* Reading sizes: a step up from the app's 13 px, with its quiet heading steps */
+  --sl-text-body: 0.9375rem;
+  --sl-text-h1: 1.75rem;
+  --sl-text-h2: 1.25rem;
+  --sl-text-h3: 1.0625rem;
+  --sl-text-h4: 0.9375rem;
+  --sl-text-code: 0.8125rem;
+  --sl-nav-height: 3.25rem;
+}
+
+/* DESIGN.md: no bold; semibold is the heaviest weight */
+.sl-markdown-content :is(strong, th),
+:is(h1, h2, h3, h4) {
+  font-weight: var(--weight-semibold);
+}
+:is(h1, h2) {
+  letter-spacing: -0.01em;
+}
+code,
+kbd {
+  font-variant-ligatures: none;
+}
+
+.site-title {
+  gap: var(--space-2);
+  font-size: var(--text-lg);
+  color: var(--text);
+}
+.site-title img {
+  height: 22px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The app's selected row: a tint with accent text, not a solid block */
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:is(:hover, :focus) {
+  background-color: var(--accent-subtle);
+  color: var(--accent-text);
+  font-weight: var(--weight-medium);
+}
+.sidebar-content a {
+  border-radius: var(--radius-1);
+}
+.sidebar-content .group-label .large {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-muted);
+}
+
+.sl-markdown-content kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-1);
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+.sl-link-button {
+  border-radius: var(--radius-1);
+  font-weight: var(--weight-medium);
+}
+.sl-link-button.primary:hover {
+  background: var(--accent-hover);
+  color: var(--text-on-accent);
+}
+.card,
+.sl-link-card,
+.starlight-aside {
+  border-radius: var(--radius-2);
+}
+
+.open-app {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-md);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-1);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.open-app:hover {
+  background: var(--accent-hover);
+}
+
+/* Marked lines in the accent tint: the default grey is hard to see on the sunken surface */
+.expressive-code {
+  --ec-tm-markBg: var(--accent-subtle);
+  --ec-tm-markBrdCol: var(--accent);
+}
+
+.screenshot {
+  margin-block: var(--space-6);
+}
+.screenshot img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  box-shadow: var(--shadow-2);
+}

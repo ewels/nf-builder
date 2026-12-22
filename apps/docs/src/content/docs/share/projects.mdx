@@ -1,0 +1,38 @@
+---
+title: Manage and back up projects
+description: Where nf-builder stores projects, how to export and back them up, and how to avoid losing them when the browser clears its data.
+---
+
+import Screenshot from "../../../components/Screenshot.astro";
+
+Projects are stored in your browser, on your computer. nf-builder saves each change after about half a second, and the header shows **Saved in this browser**.
+
+:::danger[Your browser holds the only copy]
+If you clear the site data for this address, your projects are deleted. A browser can also clear them when it runs out of space. Back up your projects, or push them to GitHub.
+:::
+
+A project is only in the browser where you made it. To move it to another browser or computer, use a backup, a zip or GitHub.
+
+## Create a project
+
+Choose **New project…** and start from an empty pipeline, a template, an [import](/nf-builder/start/open-a-pipeline/) or a backup.
+
+<Screenshot
+  name="new-project"
+  alt="The New project dialog on its template page, with the Hello world and Samplesheet to MultiQC templates and the options below them."
+/>
+
+The menu with the project's name lets you switch between projects, and rename, close or delete the open one. Deleting a project can't be undone.
+
+## Export one project
+
+**Export .zip** downloads the project as an ordinary pipeline. For a project linked to GitHub, choose **Export project…** from the project menu instead.
+
+The option **Include the layout** adds `.nf-builder/layout.json`, which holds the positions of the nodes. Keep it if you or others will open the project in nf-builder again.
+
+## Back up all projects
+
+1. Open the project menu and choose **Export all projects…**.
+2. Keep the downloaded file, `nf-builder-backup-<date>.zip`, in a safe place.
+
+To restore it, choose **New project…**, then **Restore backup**. Restored projects are added as new projects, so nothing is overwritten.

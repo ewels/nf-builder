@@ -130,6 +130,22 @@ test.describe("F-409", () => {
     test.skip(testInfo.project.name !== "chromium", "mocked GitHub, Chromium");
   });
 
+  test("UX-01 UX-63 ADR-0129: the header of a linked project, with its Docs link, fits a 1024 px window", async ({
+    page,
+  }) => {
+    await mockGithub(page, [pushRepo()], {}, { tokens: tokens() });
+    await openLinkedProject(page);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const header = page.locator(".app-header");
+    await expect(header.getByRole("link", { name: /^Docs/ })).toBeVisible();
+    await expect(
+      header.getByRole("heading", { name: "nf-builder" }),
+    ).toBeAttached();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(1024);
+  });
+
   test("F-409 step 1 IO-17 IO-18 UX-63: signed in, edit, add and delete, then open the dialog from the header and push", async ({
     page,
   }) => {

@@ -16,6 +16,7 @@
     "arch": "depcruise . --config .dependency-cruiser.cjs --output-type err-long",
     "dev": "pnpm --filter @nf-builder/web dev",
     "build": "pnpm --filter @nf-builder/web build",
+    "build:docs": "pnpm --filter @nf-builder/docs build && cp -R apps/web/dist apps/docs/dist/app",
     "preview": "pnpm --filter @nf-builder/web preview",
     "test:e2e": "node scripts/run-playwright.ts",
     "smoke": "node scripts/smoke.ts",

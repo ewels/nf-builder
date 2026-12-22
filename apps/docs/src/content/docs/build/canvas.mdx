@@ -1,0 +1,73 @@
+---
+title: Work on the canvas
+description: Read the node and channel shapes, connect ports, select, copy and lay out nodes, and open subworkflows in their own tabs.
+---
+
+import Screenshot from "../../../components/Screenshot.astro";
+
+The canvas shows one workflow. Each node is a call, a channel factory, a chain of operators, or a block such as `params`. Each line is a channel or a value.
+
+## Read the nodes
+
+A node's header shows its kind and its name. Inputs are on the left edge and outputs are on the right.
+
+| Kind | Colour | What it is |
+|---|---|---|
+| Process | Blue | A call of a process. A registry module also shows its namespace, such as `nf-core`. |
+| Workflow | Purple | A call of a named workflow or an included pipeline. You can open it. |
+| Params | Amber | The `params` block, with one output for each parameter. |
+| Factory | Green | A channel factory, such as `channel.fromPath`. |
+| Operator | Grey pill | One operator, or a chain of them. Expand it to see each step. |
+| Output | Pink | The `output` block, with one input for each published output. |
+| Code | Grey | Code that has no node of its own. It is kept as written. |
+
+A **typed** badge means that the process or workflow uses static typing. No badge means legacy syntax.
+
+## Read the channels
+
+| Line | Port | Meaning |
+|---|---|---|
+| Solid | Round | A queue channel, which carries many values |
+| Dashed | Diamond | A value channel, which carries one value that can be read many times |
+| Dotted | Diamond | A plain value, such as a parameter |
+| Red, thicker | | The types don't match |
+
+Hover over a line to see its type and where it comes from.
+
+## Connect nodes
+
+Drag from an output port to an input port. While you drag, ports that can't take the connection are dimmed. A port with a red ring accepts the connection, but its type doesn't match.
+
+To add an input and connect it in one step, hold the dragged output over a process or workflow node, away from its ports. After about a second the node offers to add an input with the output's name and type.
+
+To disconnect, select the line and press <kbd>Delete</kbd>.
+
+You can also connect from the keyboard: focus a node, press <kbd>Shift</kbd>+<kbd>F10</kbd> and choose **Connect…**. The list shows every input that the output can reach.
+
+## Select, copy and delete
+
+- Click a node to see its details at the right.
+- <kbd>Shift</kbd>-click adds a node to the selection, and <kbd>Shift</kbd>-drag selects an area.
+- <kbd>Delete</kbd> removes the selected nodes. A deleted call leaves the module's file in the project.
+- <kbd>Ctrl</kbd>+<kbd>C</kbd> and <kbd>Ctrl</kbd>+<kbd>V</kbd> (<kbd>⌘</kbd> on a Mac) copy nodes, also between projects. Processes and workflows bring their files with them.
+
+Every change is one step in **Undo**.
+
+## Arrange the nodes
+
+Press <kbd>L</kbd> to lay out the whole workflow and <kbd>F</kbd> to fit it in view. To lay out only some nodes, select them, then choose **Auto-layout selected** from the context menu. nf-builder remembers where you put each node.
+
+## Open a subworkflow
+
+Double-click a workflow node to open it in its own tab. The path above the canvas shows where you are and takes you back.
+
+Inside a named workflow, grey pills stand for its `take` inputs and its `emit` outputs. Add them from the details pane with **Add take** and **Add emit**. When you rename one, every call of the workflow follows.
+
+## See the code beside the canvas
+
+Each tab has three views: **Graph** (<kbd>G</kbd>), **Split** (<kbd>S</kbd>) and **Code** (<kbd>C</kbd>). In **Split**, selecting a node highlights its lines.
+
+<Screenshot
+  name="split-view"
+  alt="The split view: the workflow's nodes at the left and its main.nf at the right, in one tab."
+/>
