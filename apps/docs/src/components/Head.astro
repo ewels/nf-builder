@@ -1,17 +1,12 @@
 ---
-import { getCollection } from "astro:content";
 import Default from "@astrojs/starlight/components/Head.astro";
 
-const ids = new Set((await getCollection("docs")).map((entry) => entry.id));
 const { id } = Astro.locals.starlightRoute;
-// Starlight calls the home page "", the collection calls it "index".
-const slug = id === "" ? "index" : id;
-const isPage = ids.has(slug);
+// Starlight calls the home page "", the collection calls it "index". The 404 page is not in the collection.
+const slug = id || "index";
+const isPage = id !== "404";
 const url = (path: string) =>
-  new URL(
-    `${import.meta.env.BASE_URL}/${path}`.replace(/\/{2,}/g, "/"),
-    Astro.site,
-  );
+  new URL(`${import.meta.env.BASE_URL}${path}`, Astro.site);
 const image = url(`og/${isPage ? slug : "index"}.png`);
 ---
 

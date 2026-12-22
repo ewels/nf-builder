@@ -29,7 +29,7 @@ To connect nodes from the keyboard, open the menu of a node and choose **Connect
 | <kbd>S</kbd> | Split view |
 | <kbd>C</kbd> | Code view |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Redo |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>, or <kbd>Ctrl</kbd>+<kbd>Y</kbd> on Windows and Linux | Redo |
 
 ## Components and files
 
@@ -38,7 +38,7 @@ To connect nodes from the keyboard, open the menu of a node and choose **Connect
 | <kbd>/</kbd> | Search components |
 | <kbd>Enter</kbd> | Add the focused component |
 | <kbd>F2</kbd> | Rename the focused file |
-| <kbd>Delete</kbd> | Delete the focused file |
+| <kbd>Delete</kbd> (<kbd>Fn</kbd>+<kbd>Delete</kbd> on a Mac laptop) | Delete the focused file |
 
 ## Edit form and code editor
 

@@ -2,8 +2,7 @@
  * Starlight on nf-builder's design tokens (DESIGN.md, apps/web/src/tokens.css). The tokens switch on the same data-theme
  * attribute as Starlight, so one mapping serves both themes. Teal is for what you can act on, blue for focus.
  */
-:root,
-:root[data-theme="light"] {
+:root {
   --sl-color-white: var(--text);
   --sl-color-gray-1: var(--text);
   --sl-color-gray-2: var(--text-muted);
@@ -21,7 +20,6 @@
   --sl-color-text: var(--text);
   --sl-color-text-accent: var(--accent);
   --sl-color-text-invert: var(--text-on-accent);
-  --sl-color-bg: var(--surface);
   --sl-color-bg-nav: var(--surface);
   --sl-color-bg-sidebar: var(--surface-2);
   --sl-color-bg-inline-code: var(--surface-sunken);
@@ -94,8 +92,7 @@ kbd {
 }
 
 /* The app's selected row: a tint with accent text, not a solid block */
-.sidebar-content a[aria-current="page"],
-.sidebar-content a[aria-current="page"]:is(:hover, :focus) {
+.sidebar-content a[aria-current="page"] {
   background-color: var(--accent-subtle);
   color: var(--accent-text);
   font-weight: var(--weight-medium);

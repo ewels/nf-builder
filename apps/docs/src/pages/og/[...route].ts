@@ -3,6 +3,8 @@ import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { OGImageRoute } from "astro-og-canvas";
 import sharp from "sharp";
+import { readTokens } from "../../../../../scripts/gen-design.ts";
+import tokensCss from "../../../../web/src/tokens.css?raw";
 
 const entries = await getCollection("docs");
 const font = (file: string) =>
@@ -16,17 +18,22 @@ await sharp("src/assets/mark.svg", { density: 600 })
   .png()
   .toFile(logo);
 
-// The dark theme's surface, text, text-muted and brand tokens.
+const { dark } = readTokens(tokensCss);
+const rgb = (name: string): [number, number, number] => {
+  const hex = /^#(..)(..)(..)$/.exec(dark.get(name) ?? "");
+  if (!hex) throw new Error(`--${name} is not a #rrggbb colour`);
+  const [r, g, b] = hex.slice(1).map((pair) => Number.parseInt(pair, 16));
+  return [r as number, g as number, b as number];
+};
+
 export const { getStaticPaths, GET } = await OGImageRoute({
-  pages: Object.fromEntries(
-    entries.map((entry) => [entry.id || "index", entry.data]),
-  ),
+  pages: Object.fromEntries(entries.map((entry) => [entry.id, entry.data])),
   getImageOptions: (_path, page) => ({
     title: page.title,
     description: page.description ?? "",
     logo: { path: logo, size: [96] },
-    bgGradient: [[21, 25, 31]],
-    border: { color: [13, 192, 157], width: 16, side: "inline-start" },
+    bgGradient: [rgb("surface")],
+    border: { color: rgb("brand"), width: 16, side: "inline-start" },
     padding: 70,
     fonts: [
       font("600SemiBold/Inter_600SemiBold.ttf"),
@@ -34,14 +41,14 @@ export const { getStaticPaths, GET } = await OGImageRoute({
     ],
     font: {
       title: {
-        color: [232, 236, 241],
+        color: rgb("text"),
         size: 68,
         lineHeight: 1.2,
         weight: "SemiBold",
         families: ["Inter"],
       },
       description: {
-        color: [170, 179, 192],
+        color: rgb("text-muted"),
         size: 34,
         lineHeight: 1.45,
         families: ["Inter"],

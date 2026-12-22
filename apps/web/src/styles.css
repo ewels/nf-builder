@@ -27,6 +27,7 @@ html.is-resizing body * {
 
 .app-shell {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   /* the second row holds the read-only note (F-703): empty, so 0 px high, while the app is editable */
   grid-template-rows: var(--header-height) auto minmax(0, 1fr) var(
       --status-height
@@ -514,15 +515,17 @@ html.is-resizing body * {
   white-space: nowrap;
 }
 
+/* a long project name gives way before the header overflows */
 .project-switcher {
   position: relative;
+  min-width: 0;
 }
 
 .project-switcher-button {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  max-width: 280px;
+  max-width: min(280px, 100%);
 }
 
 .project-switcher-name {
