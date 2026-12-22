@@ -1384,4 +1384,9 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Did: maintainer request. A search box at the top of the Files sidebar replaces the tree with a flat list of the files that match a text or glob; results keep the tree's keys and menu.
 - Decisions: [ADR 0130](../adr/0130-search-in-the-files-view.md); UX-16 amended. The ignore list's matcher moves to `packages/lang-core/src/glob.ts` and gains classes, braces and escapes as an option; `picomatch` was rejected because it backtracks.
 - State: `pnpm check` green; the new `e2e/file-search.spec.ts` and the F-210 and F-313 e2e green on Chromium. The F-210 keyboard test expects the search box as the first tab stop (requirement change). `@visual` baselines that show the Files view change and come from CI (ADR 0021). The docs screenshots and `docs/design/screens/` still show the view without the box.
+
+## 2026-12-22 · App page metadata and share card · Claude (maintainer-directed)
+- Did: maintainer request. The app page (`apps/web/index.html`) has a description, a fuller title, a canonical link, an SVG icon, an Apple touch icon, a theme colour per system theme, and Open Graph and Twitter tags that use the docs home page's share card. `scripts/site-url.ts` fills in the absolute addresses at build time.
+- Decisions: a Studio image's page names the public site as canonical, as it is the same build. `theme-color` follows the system theme, not the app's own theme choice. No web app manifest: the app isn't offered for installation.
+- State: see the PR.
 - Blockers: none new.

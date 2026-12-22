@@ -1,3 +1,5 @@
+import { SITE_URL } from "./site-url.ts";
+
 /**
  * Absolute URLs that appear in the built app but are never fetched, so the IO-41 host scan skips them.
  * This is NOT the runtime allow-list (scripts/allow-list.ts) and grants no network access; the CSP still blocks them.
@@ -103,9 +105,21 @@ export const NON_FETCHED_URLS: readonly NonFetchedUrl[] = [
   },
   {
     match: "exact",
-    url: `https://ewels.github.io/${PROJECT}`,
+    url: SITE_URL,
     reason:
       "The Docs link in the header (ADR 0129); opened by the user in a new tab, never fetched",
+  },
+  {
+    match: "exact",
+    url: `${SITE_URL}/app/`,
+    reason:
+      "The canonical and og:url address in index.html; read by crawlers, never fetched by the app",
+  },
+  {
+    match: "exact",
+    url: `${SITE_URL}/og/index.png`,
+    reason:
+      "The share card (og:image) in index.html; fetched by link previews, never by the app",
   },
   {
     match: "exact",
