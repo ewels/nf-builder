@@ -37,7 +37,7 @@ In another shell:
 cp docs/design/screens/screens.cap.ts.txt docs/design/screens/screens.cap.ts && cp docs/design/screens/capture.config.ts.txt docs/design/screens/capture.config.ts && npx playwright test --config docs/design/screens/capture.config.ts; rm docs/design/screens/screens.cap.ts docs/design/screens/capture.config.ts
 ```
 
-The screenshots land in `docs/design/screens/` (set `SCREENS_DIR` to change that, `SCREENS_BASE_URL` for another server, `PW_CHROMIUM_EXECUTABLE` for another browser). The documentation site uses some of the same screens, as WebP in `apps/docs/src/assets/screens/<name>-<theme>.webp`. Quantise them to 256 colours to keep the repository small, then run `pnpm gen:design --pdf`.
+The screenshots land in `docs/design/screens/` (set `SCREENS_DIR` to change that, `SCREENS_BASE_URL` for another server, `PW_CHROMIUM_EXECUTABLE` for another browser). The documentation site uses some of the same screens, as WebP in `apps/docs/src/assets/screens/<name>-<theme>.webp`. Screens 16 and 17 are only for its tutorial: keep them out of this folder. Quantise them to 256 colours to keep the repository small, then run `pnpm gen:design --pdf`.
 
 ## History
 
