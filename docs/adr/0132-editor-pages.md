@@ -10,9 +10,9 @@ ADR 0131 gives every project editor a full page. F-720 moves the parameter schem
 ## Decision
 
 1. **One routing rule** in `openFile` and `openPath`, so every way to open a file follows it: the root `nextflow_schema.json` opens Params, `assets/metro_map.mmd` Metro map, every config file Config (the root file, `conf/`, those of included pipelines and registry modules), and a samplesheet schema Samplesheet. Everything else opens in a tab on Workflow, `nf-test.config` and a subfolder's `nextflow_schema.json` included.
-2. **A page never touches the tabs**, so Workflow comes back as it was. The tab kinds `config` and `schema` and the metro file editor are gone.
+2. **A page never touches the tabs**, so Workflow comes back as it was. The one exception is a file tab whose file now has a page (renamed to a page's path, or left open from before): it closes when the page takes the file. The tab kinds `config` and `schema` and the metro file editor are gone.
 3. **View modes are kept per file**, for the session, as they were per tab. ADR 0127 still holds: a file's first showing uses the mode last chosen, and a mode the app sets isn't remembered. G, S and C work on pages. The metro map's first mode reads "Map".
-4. **A problem opens its page in Split at the place**; Describe opens the form at the field.
+4. **A problem opens its page in Split at the place**, or in Code when that was the mode last chosen; Describe opens the form at the field.
 5. **A missing file has a page** that says what the file is for, what it starts with, and one button that creates it as one undo step. When the file appears or goes, by create, undo or delete, the page changes in place. With no `nextflow.config`, Config offers an empty one.
 6. **Config lists its files** when there are two or more, the root file first; a registry module's config is listed only while open. The details column with the option help shows on Config and Workflow only.
 7. **Docs site** lists the four files once they exist, with links, and the one-time GitHub Pages step. With some missing it adds only those.
@@ -24,8 +24,9 @@ ADR 0131 gives every project editor a full page. F-720 moves the parameter schem
 ### What this supersedes
 
 - ADR 0061 (config tabs), ADRs 0092 and 0096 (schema tabs and their routing).
-- ADR 0071 (the Configuration button), ADR 0095 (the project menu's action), ADR 0097 (the map in the details pane), ADR 0107 points 9 and 10 (the two dialogs).
-- ADR 0109 points 1, 8 and 12 (the Parameters / Samplesheet rows switch, where the badge sits, the schema details). With the details go the Groups, Parameters and Used by counts: the page's first line counts parameters and groups, and the Samplesheets page names the record and parameter that use its file.
+- ADR 0071 (the Configuration button), ADR 0095 (the project menu's action), ADR 0097 (the map in the details pane), ADR 0107 points 9 and 10 (the two dialogs; the "already exists" error of Add metro map can't occur on a page that shows only without a map), ADR 0126 point 2 (their two items in the project switcher).
+- ADR 0131 point 2, for the view-mode keys only: G, S and C act on pages too.
+- ADR 0109 points 1, 8 and 12 (the Parameters / Samplesheet rows switch, where the badge sits, the schema details). With the details go the Groups, Parameters and Used by counts, and a samplesheet's column and required counts: the page's first line counts parameters and groups, and the Samplesheets page names the record and parameter that use its file.
 - ADR 0110 points 4 to 7 and 10 (the Configuration button, the metro tab, its banner button and details).
 - ADR 0127 is extended to page files.
 
@@ -35,7 +36,7 @@ ADR 0131 gives every project editor a full page. F-720 moves the parameter schem
 - Adding a config scope from the palette leaves Workflow for Config, as it left the canvas tab before.
 - Undoing Add metro map leaves the SVG, which is written outside the history (ADR 0097); the page and the "+" still follow the `.mmd`.
 - The dialogs' baselines give way to page baselines, from CI (ADR 0021).
-- Spec: UX-04, UX-16, UX-20, UX-27, UX-31, FI-01, FI-05, FI-10, FI-13, FI-42, FI-43, FI-50 and FI-55 amended.
+- Spec: UX-01, UX-04, UX-16, UX-20, UX-27, UX-31, UX-70, FI-01, FI-05, FI-10, FI-13, FI-42, FI-43, FI-50 and FI-55 amended.
 
 ## Alternatives
 
