@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { createCanvasStore } from "../src/canvas/canvas-store";
 import { createConfigStore } from "../src/config/config-store";
+import { pageStore, revealOnPage } from "../src/shell/page-store";
 
 const range = {
   start: 0,
@@ -99,7 +100,20 @@ function setup(
       return { revision: at, view: viewAt(path, at) };
     },
   } as unknown as EngineApi;
-  const workspace = createCanvasStore(() => engine);
+  pageStore.getState().reset();
+  const workspace = createCanvasStore(
+    () => engine,
+    undefined,
+    undefined,
+    undefined,
+    {
+      show: () => pageStore.getState().open("workflow"),
+      reset: () => pageStore.getState().reset(),
+      openFile: (page, path) => pageStore.getState().openFile(page, path),
+      reveal: revealOnPage,
+      follow: () => {},
+    },
+  );
   const queue: (() => void)[] = [];
   const plugins = createStore<{ pluginsKey: string }>()(() => ({
     pluginsKey: "",
@@ -133,12 +147,12 @@ function setup(
 }
 
 describe("config store", () => {
-  it("F-601: opening a config tab pulls its view and the schema once; a new revision pulls the view again", async () => {
+  it("F-601: watching a config file pulls its view and the schema once; a new revision pulls the view again", async () => {
     const { workspace, config, calls, settle, bump } = setup();
     await workspace.getState().show(summaryAt(1));
     await settle();
     expect(calls.filter((c) => c.startsWith("view"))).toEqual([]);
-    await workspace.getState().openFile("nextflow.config");
+    config.getState().watch("nextflow.config");
     expect(config.getState().tabs["nextflow.config"]?.status).toBe("loading");
     await settle();
     const tab = config.getState().tabs["nextflow.config"];
@@ -157,7 +171,7 @@ describe("config store", () => {
   it("F-505 FI-01: a new plugin scopes key pulls the schema and the open views again without a new revision", async () => {
     const { workspace, config, calls, settle, plugins } = setup();
     await workspace.getState().show(summaryAt(1));
-    await workspace.getState().openFile("nextflow.config");
+    config.getState().watch("nextflow.config");
     await settle();
     expect(calls.filter((c) => c.startsWith("view"))).toHaveLength(1);
     plugins.setState({ pluginsKey: "nf-schema@3.1.0" });
@@ -177,7 +191,7 @@ describe("config store", () => {
         call === 1 ? new Promise((r) => gates.push(r)) : undefined,
     });
     await workspace.getState().show(summaryAt(1));
-    await workspace.getState().openFile("nextflow.config");
+    config.getState().watch("nextflow.config");
     await settle();
     expect(calls.filter((c) => c.startsWith("view"))).toHaveLength(1);
     await bump();
@@ -191,10 +205,10 @@ describe("config store", () => {
     expect(calls.filter((c) => c.startsWith("view"))).toHaveLength(2);
   });
 
-  it("F-601 FI-04: select records one key per tab; toggle collapses and expands a card", async () => {
+  it("F-601 FI-04: select records one key per file; toggle collapses and expands a card", async () => {
     const { workspace, config, settle } = setup();
     await workspace.getState().show(summaryAt(1));
-    await workspace.getState().openFile("nextflow.config");
+    config.getState().watch("nextflow.config");
     await settle();
     config.getState().select("nextflow.config", "scope:/:process");
     expect(config.getState().tabs["nextflow.config"]?.selected).toBe(
@@ -208,18 +222,17 @@ describe("config store", () => {
     expect(config.getState().tabs["nextflow.config"]?.toggled).toEqual([]);
   });
 
-  it("F-601: editInCode switches the tab to Split and records a reveal for the range", async () => {
+  it("F-601 ADR-0132: editInCode switches the page to Split and records a reveal for the range", async () => {
     const { workspace, config, settle } = setup();
     await workspace.getState().show(summaryAt(1));
-    await workspace.getState().openFile("nextflow.config");
+    pageStore.getState().openFile("config", "nextflow.config");
+    config.getState().watch("nextflow.config");
     await settle();
     config
       .getState()
       .editInCode("nextflow.config", { ...range, start: 4, end: 9 });
-    const tab = workspace
-      .getState()
-      .tabs.find((t) => t.id === "config:nextflow.config");
-    expect(tab?.mode).toBe("split");
+    expect(pageStore.getState().page).toBe("config");
+    expect(pageStore.getState().modes["nextflow.config"]).toBe("split");
     expect(workspace.getState().reveal).toMatchObject({
       path: "nextflow.config",
       start: 4,
@@ -236,13 +249,9 @@ describe("config store", () => {
       readOnly: () => true,
     });
     await calls.workspace.getState().show(summaryAt(1));
-    await calls.workspace.getState().openFile("nextflow.config");
+    pageStore.getState().openFile("config", "nextflow.config");
     readOnly.getState().editInCode("nextflow.config", { ...range, end: 3 });
-    expect(
-      calls.workspace
-        .getState()
-        .tabs.find((t) => t.id === "config:nextflow.config")?.mode,
-    ).toBe("graph");
+    expect(pageStore.getState().modes["nextflow.config"]).toBeUndefined();
     expect(calls.workspace.getState().reveal).toBeNull();
   });
 });
@@ -301,7 +310,7 @@ describe("config store edits", () => {
   it("F-601 F-209: set flushes pending code, then sends one setConfigOption through the canvas store", async () => {
     const { workspace, config, calls, settle } = setup();
     await workspace.getState().show(summaryAt(1));
-    await workspace.getState().openFile("nextflow.config");
+    config.getState().watch("nextflow.config");
     await settle();
     const before = calls.length;
     const outcome = await config
@@ -321,7 +330,7 @@ describe("config store edits", () => {
   it("F-601: remove, addBlock, addPlugin and removePlugin send their commands", async () => {
     const { workspace, config, calls, settle } = setup();
     await workspace.getState().show(summaryAt(1));
-    await workspace.getState().openFile("nextflow.config");
+    config.getState().watch("nextflow.config");
     await settle();
     const before = calls.length;
     const s = config.getState();
@@ -337,7 +346,7 @@ describe("config store edits", () => {
     ]);
   });
 
-  it("F-601: a refusal becomes the tab's notice and pulls the view again at the same revision", async () => {
+  it("F-601: a refusal becomes the file's notice and pulls the view again at the same revision", async () => {
     const refused = {
       ok: false,
       revision: 1,
@@ -350,7 +359,7 @@ describe("config store edits", () => {
       apply: () => refused,
     });
     await workspace.getState().show(summaryAt(1));
-    await workspace.getState().openFile("nextflow.config");
+    config.getState().watch("nextflow.config");
     await settle();
     const views = () => calls.filter((c) => c.startsWith("view")).length;
     const before = views();
@@ -371,7 +380,7 @@ describe("config store edits", () => {
   it("F-601: a pending row is UI state until its value is committed, and goes when it is committed or discarded", async () => {
     const { workspace, config, settle } = setup();
     await workspace.getState().show(summaryAt(1));
-    await workspace.getState().openFile("nextflow.config");
+    config.getState().watch("nextflow.config");
     await settle();
     const row = {
       key: "pending:::cleanup",

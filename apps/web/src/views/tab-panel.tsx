@@ -2,7 +2,6 @@ import { type JSX, lazy, Suspense } from "react";
 import { CanvasHost } from "../canvas/canvas-host";
 import { useWorkspace, type WorkflowTab } from "../canvas/canvas-store";
 import { LoadBoundary } from "../code/load-boundary";
-import { ConfigPane } from "../config/config-pane";
 import { fileEditorOf } from "../files/file-kinds";
 import { MarkdownPane } from "../markdown/markdown-pane";
 import { MetroPane } from "../metro/metro-pane";
@@ -77,18 +76,13 @@ export function TabPanel(): JSX.Element {
             </LoadBoundary>
           )
         ) : (tab.kind === "file" && fileMode === null) ||
-          ((tab.kind === "config" || tab.kind === "moduleSpec") && readOnly) ? (
+          (tab.kind === "moduleSpec" && readOnly) ? (
           <ReadOnlyFileNote />
         ) : (
           <PanelLayout
             mode={mode}
             visual={
-              tab.kind === "config" ? (
-                <ConfigPane
-                  key={`form:${session}:${tab.path}`}
-                  path={tab.path}
-                />
-              ) : tab.kind === "moduleSpec" ? (
+              tab.kind === "moduleSpec" ? (
                 <ModuleSpecPane
                   key={`spec:${session}:${tab.path}`}
                   path={tab.path}

@@ -58,9 +58,9 @@ test.beforeEach(({ browserName: _b }, testInfo) => {
 });
 
 const PAGES = [
-  { item: /^Params/, title: "Params" },
-  { item: /^Samplesheet/, title: "Samplesheet" },
-  { item: /^Config/, title: "Config" },
+  { item: /^Params/, title: "Parameters" },
+  { item: /^Samplesheet/, title: "Samplesheets" },
+  { item: /^Config/, title: "Configuration" },
   { item: /^Metro map/, title: "Metro map" },
   { item: /^Docs site/, title: "Docs site" },
   { item: /^Settings/, title: "Project settings" },
@@ -448,7 +448,7 @@ test("F-719 step 4 UX-03: a problem chosen on Settings shows Workflow at its pla
   );
   await expect.poll(() => editorSelection(page)).toBe("3:1-3:9");
 
-  // a config problem: the configuration's tab
+  // a config problem: the Configuration page, in Split (ADR 0132)
   await page.evaluate(
     async (text) => {
       await (
@@ -475,10 +475,12 @@ test("F-719 step 4 UX-03: a problem chosen on Settings shows Workflow at its pla
     .first()
     .locator(".problem-go")
     .click();
-  await expect(current(page)).toHaveAccessibleName("Workflow");
-  await expect(
-    page.getByRole("tab", { name: "nextflow.config" }),
-  ).toHaveAttribute("aria-selected", "true");
+  await expect(current(page)).toHaveAccessibleName("Config");
+  await expect(page.locator(".page-path")).toHaveText("nextflow.config");
+  await expect(page.locator(".page-panel")).toHaveAttribute(
+    "data-view-mode",
+    "split",
+  );
 });
 
 test("F-719 step 4 UX-03 UX-70: Describe on Settings opens the popup on Workflow, and Escape leaves focus in the centre", async ({
@@ -804,7 +806,7 @@ test("F-719 step 3 UX-01: opening, creating or importing a project from Settings
   await expect(page.locator(".welcome")).toBeVisible();
 });
 
-test("F-719 step 1 ADR-0131: each interim page's button leads to today's tab or dialog", async ({
+test("F-719 step 1 ADR-0131: each interim page's button leads to today's tab or dialog, and the editor pages hold their files", async ({
   page,
 }) => {
   await blank(page, "Interim");
@@ -815,8 +817,14 @@ test("F-719 step 1 ADR-0131: each interim page's button leads to today's tab or 
     await expect(current(page)).toHaveAccessibleName("Workflow");
     await expect(tab(opened)).toHaveAttribute("aria-selected", "true");
   };
-  await follow(/^Params/, "Open parameters", /nextflow_schema\.json/);
-  await follow(/^Config/, "Open configuration", /nextflow\.config/);
+  // F-720: Params and Config are pages with their editor (ADR 0132)
+  const editorPage = async (item: RegExp, path: string) => {
+    await openPage(page, item);
+    await expect(page.locator(".page-path")).toHaveText(path);
+    await expect(page.locator(".page-panel")).toBeVisible();
+  };
+  await editorPage(/^Params/, "nextflow_schema.json");
+  await editorPage(/^Config/, "nextflow.config");
 
   // the two dialogs leave the page open, with focus back on the button
   for (const [item, add, title, open, opened] of [
@@ -865,16 +873,14 @@ test("F-719 step 1 ADR-0131: each interim page's button leads to today's tab or 
       ),
     },
   ]);
-  await follow(/^Samplesheet/, "Open samplesheet", /schema_input\.json/);
+  await editorPage(/^Samplesheet/, "assets/schema_input.json");
   await openPage(page, /^Config/);
-  await page.getByRole("button", { name: "Open files" }).click();
-  await expect(current(page)).toHaveAccessibleName("Workflow");
-  await expect
-    .poll(() =>
-      page.evaluate(() => document.activeElement?.getAttribute("role")),
-    )
-    .toBe("treeitem");
-  await follow(/^Params/, "Create schema", /nextflow_schema\.json/);
+  await expect(
+    page.getByRole("button", { name: "Create nextflow.config" }),
+  ).toBeVisible();
+  await openPage(page, /^Params/);
+  await page.getByRole("button", { name: "Create schema" }).click();
+  await editorPage(/^Params/, "nextflow_schema.json");
 });
 
 test("F-719 step 2 UX-63: a changed file chosen from Settings shows the Changes tab, and a moved branch shows ! on the GitHub item", async ({

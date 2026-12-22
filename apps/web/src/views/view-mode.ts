@@ -21,22 +21,22 @@ export const MARKDOWN_MODES: readonly ModeOption[] = [
   { mode: "code", label: "Code", key: "c" },
 ];
 
-/** A config tab shows its form where a workflow tab shows the graph (F-601, UX-27). */
+/** A form where a workflow tab shows the graph: config, schema and meta.yml (F-601, UX-27). */
 export const CONFIG_MODES: readonly ModeOption[] = [
   { mode: "graph", label: "Form", key: "g" },
   { mode: "split", label: "Split", key: "s" },
   { mode: "code", label: "Code", key: "c" },
 ];
 
-/** The modes a tab offers (UX-27): Graph, Split, Code for a workflow; Form, Split, Code for a config or a module's meta.yml (F-604); Preview, Split, Code for Markdown and the metro map (F-716); none for other files, which show code only. */
+/** The modes a tab offers (UX-27): Graph, Split, Code for a workflow; Form, Split, Code for a module's meta.yml (F-604); Preview, Split, Code for Markdown and the metro map (F-716); none for other files, which show code only. */
 export function modesFor(
-  kind: "workflow" | "file" | "config" | "moduleSpec" | "changes",
+  kind: "workflow" | "file" | "moduleSpec" | "changes",
   path: string,
 ): readonly ModeOption[] {
   if (kind === "workflow") return VIEW_MODES;
   // the Changes tab has no file behind it, so no view to switch (F-411)
   if (kind === "changes") return [];
-  if (kind === "config" || kind === "moduleSpec") return CONFIG_MODES;
+  if (kind === "moduleSpec") return CONFIG_MODES;
   // Markdown and the metro map (F-716) both show a preview
   return fileEditorOf(path) === "code" ? [] : MARKDOWN_MODES;
 }

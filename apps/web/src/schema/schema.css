@@ -60,6 +60,7 @@
 
 .schema-group {
   overflow: hidden;
+  container: schema-group / inline-size;
 }
 
 .schema-offers {
@@ -180,6 +181,37 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
+}
+
+/* a narrow form (Split): the description and the default go under the name and wrap, so nothing is cut off */
+@container schema-group (max-width: 640px) {
+  .schema-row-head {
+    grid-template-columns: 20px 20px minmax(0, 1fr) auto 32px;
+    row-gap: var(--space-0);
+  }
+
+  .schema-row-name,
+  .schema-row-label {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .schema-row-head > :nth-child(7) {
+    grid-column: 5;
+    grid-row: 1;
+  }
+
+  .schema-row-desc,
+  .schema-row-default {
+    grid-column: 3 / -1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .schema-row-desc:empty,
+  .schema-row-default:empty {
+    display: none;
+  }
 }
 
 .schema-handle {

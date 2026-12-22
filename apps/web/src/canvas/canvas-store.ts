@@ -47,7 +47,6 @@ import {
   type QuickFix,
   type ReadOnlyReason,
   readOnlyReason,
-  type SchemaKindResult,
   type WorkflowRef,
   type WorkflowTarget,
 } from "@nf-builder/engine";
@@ -99,7 +98,7 @@ export interface WorkflowTab {
   /** `<path>#<workflow>`, the empty name for the entry workflow (the projection key prefix, ADR 0036); `file:<path>` for a file tab, `config:<path>` for a config tab (F-601), `meta:<path>` for a meta.yml tab (F-604), `changes:` for the Changes tab (F-411). */
   readonly id: string;
   /** A workflow's canvas tab, or a code-only tab of a file (F-309, UX-20). */
-  readonly kind: "workflow" | "file" | "config" | "moduleSpec" | "changes";
+  readonly kind: "workflow" | "file" | "moduleSpec" | "changes";
   readonly path: string;
   /** Null for the entry workflow. */
   readonly workflow: string | null;
@@ -653,20 +652,6 @@ export function fileTabFor(path: string): WorkflowTab {
   };
 }
 
-/** A config tab (F-601, UX-27): the form of a `.config` file, shown as Graph mode, with its code beside it in Split. */
-export function configTabFor(path: string): WorkflowTab {
-  return {
-    id: `config:${path}`,
-    kind: "config",
-    path,
-    workflow: null,
-    label: fileLabel(path),
-    title: path,
-    mode: "graph",
-    readOnly: readOnlyReason(path),
-  };
-}
-
 /** The schema builder's tab (F-602, UX-27): the form of `nextflow_schema.json`, shown as Graph mode, with its code beside it in Split. */
 export function moduleSpecTabFor(path: string): WorkflowTab {
   return {
@@ -719,16 +704,12 @@ const NO_PAGES: CanvasPages = {
   follow() {},
 };
 
-/** The tab of a file that is not a workflow: a config, a meta.yml or a code-only file. */
+/** The tab of a file that is not a workflow: a meta.yml or a code-only file. */
 function fileLikeTabFor(path: string): WorkflowTab {
-  return languageOf(path) === "config"
-    ? configTabFor(path)
-    : isModuleSpecPath(path)
-      ? moduleSpecTabFor(path)
-      : fileTabFor(path);
+  return isModuleSpecPath(path) ? moduleSpecTabFor(path) : fileTabFor(path);
 }
 
-/** Whether a tab has no canvas projection: a code-only file tab or a config tab. */
+/** Whether a tab has no canvas projection: a code-only, meta.yml or Changes tab. */
 export const isFileLike = (tab: { readonly kind: string }): boolean =>
   tab.kind !== "workflow";
 
@@ -1699,8 +1680,10 @@ export function createCanvasStore(
      */
     async function pageOf(
       path: string,
-    ): Promise<"params" | "samplesheets" | null> {
-      if (pageForPath(path) === "params") return "params";
+    ): Promise<"params" | "samplesheets" | "config" | null> {
+      // the metro map stays a tab until its page exists
+      const named = pageForPath(path);
+      if (named === "params" || named === "config") return named;
       if (!path.endsWith(".json")) return null;
       try {
         const answer = await engine().schemaKind(path);
@@ -1966,11 +1949,9 @@ export function createCanvasStore(
           const to = movedPath(t.path, moves);
           if (to === t.path) return t;
           return {
-            ...(t.kind === "config"
-              ? configTabFor(to)
-              : t.kind === "moduleSpec" || isModuleSpecPath(to)
-                ? moduleSpecTabFor(to)
-                : fileTabFor(to)),
+            ...(t.kind === "moduleSpec"
+              ? moduleSpecTabFor(to)
+              : fileLikeTabFor(to)),
             mode: t.mode,
           };
         };
@@ -1987,7 +1968,11 @@ export function createCanvasStore(
         const before = get().tabs.map(following);
         const tabs = before
           // a file renamed to a page's file has its editor there, not in a tab
-          .filter((t) => t.kind !== "file" || pageForPath(t.path) !== "params")
+          .filter(
+            (t) =>
+              t.kind !== "file" ||
+              !["params", "config"].includes(pageForPath(t.path) ?? ""),
+          )
           .filter((t) => renamed.has(t.id) || !taken.has(t.id))
           // a script's workflow tabs go with it too (F-313)
           .filter((t) => t.kind === "changes" || !deleted.has(t.path))

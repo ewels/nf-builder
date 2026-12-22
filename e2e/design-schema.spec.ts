@@ -14,7 +14,7 @@ import {
 import {
   configCard,
   F601_FORMS_AFTER,
-  openConfigTab,
+  openConfigPage,
   projectFile,
 } from "./config.ts";
 import { chooseOption } from "./controls.ts";
@@ -329,7 +329,7 @@ for (const scheme of SCHEMES) {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     const page = await freshPage(browser, testInfo, scheme);
     await page.goto("./");
-    await openConfigTab(page, F601_FORMS_AFTER);
+    await openConfigPage(page, F601_FORMS_AFTER);
     const config = page.locator('[data-config-state="ready"]');
     await expect(config).toBeVisible();
     const accent = await tokenColour(page, "--accent");
@@ -440,7 +440,7 @@ for (const scheme of SCHEMES) {
 
     page = await freshPage(browser, testInfo, scheme);
     await page.goto("./");
-    await openConfigTab(page, F601_FORMS_AFTER);
+    await openConfigPage(page, F601_FORMS_AFTER);
     await expect(page.locator('[data-config-state="ready"]')).toBeVisible();
     await expectNoAxeViolations(page, "the config form");
   });
@@ -494,12 +494,12 @@ test(
 
       page = await freshPage(browser, testInfo, scheme);
       await page.goto("./");
-      await openConfigTab(page, F601_FORMS_AFTER);
+      await openConfigPage(page, F601_FORMS_AFTER);
       await expect(page.locator('[data-config-state="ready"]')).toBeVisible();
       await expect(page.getByText("Loading the form…")).toHaveCount(0);
       await settle(page);
       await baseline(page, testInfo, `config-design-${scheme}.png`, {
-        target: page.locator(".tab-panel"),
+        target: page.locator(".page-panel"),
       });
     }
     expect(failures, failures.join("\n")).toEqual([]);

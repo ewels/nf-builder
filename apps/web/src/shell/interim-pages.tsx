@@ -2,10 +2,9 @@
 import type { JSX } from "react";
 import { canvasStore, useWorkspace } from "../canvas/canvas-store";
 import { useProjects } from "../project/project-store";
-import { openFilesView } from "./left-view";
 import { PAGE_PATHS } from "./page-files";
 
-type InterimPageName = "config" | "metro" | "docs";
+type InterimPageName = "metro" | "docs";
 
 interface Route {
   readonly text: string;
@@ -22,16 +21,7 @@ function route(
   showDialog: (dialog: { kind: "add-metro" | "add-docs" }) => void,
 ): Route {
   const path = PAGE_PATHS[page];
-  const files = { label: "Open files", run: openFilesView };
   switch (page) {
-    case "config":
-      return present
-        ? {
-            text: "The configuration opens in a tab on the Workflow page.",
-            label: "Open configuration",
-            run: () => void canvasStore.getState().openFile(path),
-          }
-        : { text: "This project has no nextflow.config.", ...files };
     case "metro":
       return present
         ? {

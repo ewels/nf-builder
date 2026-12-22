@@ -2,7 +2,7 @@ import type { FileTreeRow } from "@nf-builder/engine";
 import { fileSearchRows, fileTreeRows } from "@nf-builder/engine";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { FilesPanelView, hasRootConfig } from "../src/files/files-panel";
+import { FilesPanelView } from "../src/files/files-panel";
 
 const noop = () => undefined;
 const html = (
@@ -125,28 +125,21 @@ describe("F-716 files panel design", () => {
       />,
     );
 
-  it("F-716 step 3 UX-16: Configuration is a full-width button with the gear before New file, New folder and Upload files; no project-name heading", () => {
-    const markup = view({ onOpenConfig: noop });
+  it("F-716 step 3 UX-16 ADR-0132: the header has New file, New folder and Upload files, no Configuration button and no project-name heading", () => {
+    const markup = view();
     expect(markup).not.toContain("<h3");
     const header = /<header[\s\S]*?<\/header>/.exec(markup)?.[0] ?? "";
-    const names = [
-      ...header.matchAll(
-        /(?:class="[^"]*files-config[^"]*"|aria-label="([^"]+)")/g,
-      ),
-    ].map((m) => m[1] ?? "Configuration");
+    const names = [...header.matchAll(/aria-label="([^"]+)"/g)].map(
+      (m) => m[1],
+    );
     expect(names).toEqual([
-      "Configuration",
       "New file",
       "New folder",
       "Upload files",
       "Files to upload",
     ]);
-    expect(header).toMatch(
-      /<button[^>]*class="[^"]*btn btn-secondary btn-sm[^"]*files-config[^"]*"[^>]*><svg[\s\S]*?<\/svg>Configuration<\/button>/,
-    );
     expect(header.match(/icon-btn-outline/g)).toHaveLength(3);
-    // without a root nextflow.config there is no Configuration button
-    expect(view()).not.toContain("Configuration");
+    expect(markup).not.toContain("Configuration");
   });
 
   it("F-716 step 3 UX-16: the drop text renders only while a drag is over the panel", () => {
@@ -200,34 +193,6 @@ describe("F-407 binary rows", () => {
   });
 });
 
-describe("F-318 files configuration button", () => {
-  const view = (onOpenConfig?: () => void) =>
-    renderToStaticMarkup(
-      <FilesPanelView
-        status="ready"
-        message={null}
-        rows={rows}
-        selected={null}
-        onSelect={noop}
-        onActivate={noop}
-        onOpenConfig={onOpenConfig}
-      />,
-    );
-
-  it("F-318 UX-16 FI-01: Configuration shows above the tree when nextflow.config exists, and not otherwise", () => {
-    const out = view(noop);
-    expect(out).toContain(">Configuration<");
-    expect(out.indexOf(">Configuration<")).toBeLessThan(
-      out.indexOf('role="tree"'),
-    );
-    expect(view()).not.toContain("Configuration");
-    expect(
-      hasRootConfig([{ path: "nextflow.config" }, { path: "main.nf" }]),
-    ).toBe(true);
-    expect(hasRootConfig([{ path: "conf/nextflow.config" }])).toBe(false);
-  });
-});
-
 describe("files search (UX-16, ADR-0130)", () => {
   const results = fileSearchRows({
     files: [file("main.nf"), file("modules/local/greet/main.nf")],
@@ -244,12 +209,11 @@ describe("files search (UX-16, ADR-0130)", () => {
         query="main"
         onSelect={noop}
         onActivate={noop}
-        onOpenConfig={noop}
         {...extra}
       />,
     );
 
-  it("UX-16 ADR-0130: the search box comes first, above Configuration", () => {
+  it("UX-16 ADR-0130: the search box comes first, above the header buttons", () => {
     const markup = view({ query: "", rows });
     expect(markup).toMatch(
       /<search class="files-search">[\s\S]*<input[^>]*type="search"[^>]*aria-label="Search files"/,
@@ -257,7 +221,7 @@ describe("files search (UX-16, ADR-0130)", () => {
     expect(markup).toContain('placeholder="e.g. main.nf or *.config"');
     expect(markup).toContain('maxLength="1000"');
     expect(markup.indexOf("files-search")).toBeLessThan(
-      markup.indexOf(">Configuration<"),
+      markup.indexOf('aria-label="New file"'),
     );
     expect(markup).toContain('aria-label="Project files"');
     expect(markup).not.toContain("file-folder");

@@ -147,16 +147,6 @@
   padding-right: var(--space-2);
 }
 
-.files-config {
-  flex: 1;
-  min-width: 0;
-}
-
-.files-config svg {
-  width: 16px;
-  height: 16px;
-}
-
 .files-status:empty {
   display: none;
 }

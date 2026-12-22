@@ -21,7 +21,7 @@ import {
   selectNode,
 } from "./canvas.ts";
 import { editor, radio } from "./code-view.ts";
-import { F601_FORMS_AFTER, openConfigTab } from "./config.ts";
+import { F601_FORMS_AFTER, openConfigPage } from "./config.ts";
 import {
   expectDialogLook,
   freshPage,
@@ -423,7 +423,7 @@ for (const scheme of SCHEMES) {
     // config
     page = await fresh();
     await page.goto("./");
-    await openConfigTab(page, F601_FORMS_AFTER);
+    await openConfigPage(page, F601_FORMS_AFTER);
     const config = page.locator('[data-config-state="ready"]');
     await expectFormLook(page, config, ".config-card.is-card");
     expect(

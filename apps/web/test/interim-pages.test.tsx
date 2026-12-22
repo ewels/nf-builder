@@ -13,12 +13,6 @@ import { INITIAL_STATUS, type ProjectMeta } from "../src/workspace/types";
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-const filesView = vi.hoisted(() => vi.fn());
-vi.mock("../src/shell/left-view", async (original) => ({
-  ...(await original<typeof import("../src/shell/left-view")>()),
-  openFilesView: filesView,
-}));
-
 const originals = {
   canvas: canvasStore.getState(),
   project: projectStore().getState(),
@@ -73,17 +67,6 @@ async function press(page: Page, paths: string[]): Promise<[string, string]> {
 
 describe("interim pages", () => {
   it("F-719 step 1: each interim page opens today's route", async () => {
-    expect(await press("config", ["nextflow.config"])).toEqual([
-      "The configuration opens in a tab on the Workflow page.",
-      "Open configuration",
-    ]);
-    expect(openFile).toHaveBeenLastCalledWith("nextflow.config");
-    expect(await press("config", [])).toEqual([
-      "This project has no nextflow.config.",
-      "Open files",
-    ]);
-    expect(filesView).toHaveBeenCalledTimes(1);
-
     expect(await press("metro", ["assets/metro_map.mmd"])).toEqual([
       "The metro map opens in a tab on the Workflow page.",
       "Open metro map",

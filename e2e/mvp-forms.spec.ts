@@ -5,7 +5,6 @@ import { canvasReady, layoutSettled, node } from "./canvas.ts";
 import { configCard, configReady } from "./config.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
-import { filesPanel, showFiles } from "./files.ts";
 import { historyStatus, openStoredFixture, storedFiles } from "./history.ts";
 import {
   addDirective,
@@ -16,6 +15,7 @@ import {
 } from "./popup.ts";
 import { engineDiagnostics } from "./problems.ts";
 import { appStarted, createProjectInUi } from "./projects.ts";
+import { openPage } from "./rail.ts";
 import { registryRegion } from "./registry-snapshots.ts";
 import { createFromTemplate } from "./templates.ts";
 
@@ -76,9 +76,8 @@ test("F-318 step 2 FI-02: a Hello world manifest card shows only the set options
   await appStarted(page);
   await createFromTemplate(page, "Hello world", "Forms config");
   await canvasReady(page);
-  // The Files view's Configuration button opens the config tab.
-  await showFiles(page);
-  await filesPanel(page).getByRole("button", { name: "Configuration" }).click();
+  // the rail's Config opens the Configuration page (ADR 0132)
+  await openPage(page, "Config");
   await configReady(page);
 
   const card = configCard(page, "manifest");

@@ -4,6 +4,7 @@ import { type JSX, lazy, Suspense, useEffect } from "react";
 import { useStore } from "zustand";
 import { LoadBoundary } from "../code/load-boundary";
 import { LoadingState } from "../ui/state";
+import { ConfigPage } from "./config-page";
 import { PAGE_PATHS } from "./page-files";
 import { PageFrame } from "./page-frame";
 import { type Page, pageStore } from "./page-store";
@@ -20,10 +21,9 @@ const languageVersions = installedPackVersions();
 type ProjectPageName = Exclude<Page, "workflow">;
 
 const TITLES: Record<
-  Exclude<ProjectPageName, "params" | "samplesheets">,
+  Exclude<ProjectPageName, "params" | "samplesheets" | "config">,
   string
 > = {
-  config: "Config",
   metro: "Metro map",
   docs: "Docs site",
   github: "GitHub",
@@ -34,7 +34,7 @@ const TITLES: Record<
 function Interim({
   page,
 }: {
-  readonly page: Exclude<ProjectPageName, "params" | "samplesheets">;
+  readonly page: Exclude<ProjectPageName, "params" | "samplesheets" | "config">;
 }): JSX.Element {
   // nothing opens the GitHub page until F-722
   const path =
@@ -72,5 +72,6 @@ export function ProjectPage({
   }, [pending]);
   if (page === "params") return <ParamsPage />;
   if (page === "samplesheets") return <SamplesheetsPage />;
+  if (page === "config") return <ConfigPage />;
   return <Interim page={page} />;
 }

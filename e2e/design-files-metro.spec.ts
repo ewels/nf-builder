@@ -225,15 +225,20 @@ for (const scheme of SCHEMES)
         height: number;
       };
     const hostBox = await box(host);
-    const config = panel.getByRole("button", { name: "Configuration" });
-    const configBox = await box(config);
-    expect(Math.round(configBox.x - hostBox.x)).toBe(10);
-    await expect(config.locator("svg")).toHaveCount(1);
     const actions = ["New file", "New folder", "Upload files"].map((name) =>
       panel.getByRole("button", { name }),
     );
-    let right = configBox.x + configBox.width;
-    const middle = configBox.y + configBox.height / 2;
+    // no Configuration button (ADR 0132): the three actions sit together at the right
+    await expect(
+      panel.getByRole("button", { name: "Configuration" }),
+    ).toHaveCount(0);
+    const first = await box(actions[0] as ReturnType<typeof page.locator>);
+    const last = await box(actions[2] as ReturnType<typeof page.locator>);
+    expect(Math.round(hostBox.x + hostBox.width - (last.x + last.width))).toBe(
+      10,
+    );
+    let right = first.x - 1;
+    const middle = first.y + first.height / 2;
     for (const action of actions) {
       await expect(action).toHaveClass(/icon-btn-outline/);
       const a = await box(action);

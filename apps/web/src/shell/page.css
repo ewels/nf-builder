@@ -257,3 +257,81 @@
 .settings-delete-row .btn {
   flex: none;
 }
+
+/* the Configuration page: the config files, the panes and the details column (ADR 0132) */
+.config-files {
+  flex: none;
+  width: 300px;
+  overflow: auto;
+  padding: var(--space-2);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+.config-files ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.config-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-md);
+  padding: var(--space-1) var(--space-2);
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-size: var(--text-sm);
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-1);
+  cursor: pointer;
+}
+
+.config-file:hover {
+  background: var(--surface-2);
+}
+
+.config-file[aria-current="true"] {
+  color: var(--accent);
+  background: var(--accent-subtle);
+}
+
+.config-file-state {
+  font-family: var(--font-ui);
+  color: var(--text-subtle);
+}
+
+.config-missing {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: var(--space-8) var(--space-4) var(--space-6);
+}
+
+.config-missing code {
+  font-family: var(--font-mono);
+}
+
+.config-side {
+  display: flex;
+  flex: none;
+  min-height: 0;
+}
+
+.config-side .column {
+  flex: 1;
+}
+
+@media (max-width: 1199px) {
+  .config-files {
+    width: 220px;
+  }
+}

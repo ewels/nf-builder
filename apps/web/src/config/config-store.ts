@@ -1,5 +1,5 @@
-// The config store (F-601, AR-30): the page's read-only copy of each open config tab's view, pulled from the engine once
-// per revision, and the tabs' session-only state (selection, collapsed cards). The engine is injected so tests use a fake.
+// The config store (F-601, AR-30): the page's read-only copy of each watched config file's view, pulled from the engine
+// once per revision, and the files' session-only state (selection, collapsed cards). The engine is injected so tests use a fake.
 import {
   type ApplyOutcome,
   type ConfigContext,
@@ -52,7 +52,7 @@ export interface ConfigState {
 }
 
 export interface ConfigActions {
-  /** Pulls the views of the open config tabs that are not at the current revision, and the schema once. */
+  /** Pulls the views of the watched config files that are not at the current revision, and the schema once. */
   refresh(): Promise<void>;
   /** Pulls `path`'s view, at once and at each new revision, until the returned release is called (ADR 0132). */
   watch(path: string): () => void;
@@ -123,13 +123,8 @@ export function createConfigStore(options: {
 
     /** How many mounted pages watch each path. */
     const watched = new Map<string, number>();
-    /** The paths whose views are kept up to date: open config tabs and watched files. */
-    const openPaths = (state: WorkspaceState): string[] => [
-      ...new Set([
-        ...state.tabs.filter((t) => t.kind === "config").map((t) => t.path),
-        ...watched.keys(),
-      ]),
-    ];
+    /** The paths whose views are kept up to date: the watched files. */
+    const openPaths = (): string[] => [...watched.keys()];
 
     const update = (path: string, patch: Partial<ConfigTabState>): void =>
       set((s) => ({
@@ -152,7 +147,7 @@ export function createConfigStore(options: {
           const { summary } = now;
           if (summary === null) break;
           const mine = now.session;
-          if (get().schema === null && openPaths(now).length > 0) {
+          if (get().schema === null && openPaths().length > 0) {
             try {
               const schema = await engine().configSchema(summary.version);
               if (workspace.getState().session === mine) set({ schema });
@@ -160,7 +155,7 @@ export function createConfigStore(options: {
               // the form still shows its rows; the details pane says there is no description
             }
           }
-          for (const path of openPaths(workspace.getState())) {
+          for (const path of openPaths()) {
             const state = workspace.getState();
             if (state.session !== mine || state.summary === null) break;
             const have = get().tabs[path];
@@ -226,7 +221,7 @@ export function createConfigStore(options: {
       if (revision === null) return;
       const tabs = get().tabs;
       let needed = false;
-      for (const path of openPaths(state)) {
+      for (const path of openPaths()) {
         const have = tabs[path];
         if (have === undefined) update(path, NEW_TAB);
         if (have?.revision !== revision) needed = true;
@@ -328,9 +323,7 @@ export function createConfigStore(options: {
 
       editInCode(path, range) {
         if (readOnly()) return;
-        const ws = workspace.getState();
-        ws.setMode(`config:${path}`, "split");
-        ws.revealCode(path, range);
+        workspace.getState().revealCode(path, range);
       },
     };
   });

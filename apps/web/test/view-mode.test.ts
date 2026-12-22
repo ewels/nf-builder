@@ -96,17 +96,6 @@ describe("F-703 shown mode", () => {
   });
 });
 
-describe("F-601 view mode labels", () => {
-  const label = (kind: "workflow" | "file" | "config", mode: string) =>
-    modesFor(kind, "x").find((m) => m.mode === mode)?.label;
-  it("F-601 UX-27: a config tab calls Graph mode Form; other tabs keep their labels", () => {
-    expect(label("config", "graph")).toBe("Form");
-    expect(label("config", "split")).toBe("Split");
-    expect(label("config", "code")).toBe("Code");
-    expect(label("workflow", "graph")).toBe("Graph");
-  });
-});
-
 describe("F-604 meta.yml modes", () => {
   it("F-604 UX-27: meta.yml tabs offer Form, Split, Code", () => {
     const modes = modesFor("moduleSpec", "modules/local/a/meta.yml");
@@ -134,7 +123,9 @@ describe("F-716 metro modes", () => {
 describe("UX-27 ADR-0127 openingMode", () => {
   it("UX-27 ADR-0127: a tab that offers the preferred mode opens in it, otherwise in its default", () => {
     expect(openingMode("workflow", "main.nf", "graph", "split")).toBe("split");
-    expect(openingMode("config", "a.config", "graph", "code")).toBe("code");
+    expect(openingMode("moduleSpec", "a/meta.yml", "graph", "code")).toBe(
+      "code",
+    );
     expect(openingMode("file", "README.md", "preview", "split")).toBe("split");
     expect(openingMode("workflow", "main.nf", "graph", null)).toBe("graph");
     expect(openingMode("file", "README.md", "preview", null)).toBe("preview");

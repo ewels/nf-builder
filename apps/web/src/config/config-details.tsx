@@ -1,4 +1,4 @@
-// The right pane on a config tab (F-601, FI-04): the selected option's name, types, description and docs link.
+// The details column of the Configuration page (F-601, FI-04): the selected option's name, types, description and docs link.
 import type {
   ConfigSchemaNode,
   ConfigView,
@@ -177,7 +177,7 @@ export function ConfigDetailsView({
   );
 }
 
-/** The details pane of the active config tab. */
+/** The details of the config file shown. */
 export function ConfigDetails({
   path,
 }: {

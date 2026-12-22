@@ -65,7 +65,7 @@ const countText = (found: number, query: string): string =>
       ? "1 file found"
       : `${found} files found`;
 
-/** The panel's layout: the search box, the header with Configuration and its actions, the status line, the tree or why there isn't one, and the drop hint while a file is dragged over. */
+/** The panel's layout: the search box, the header with its actions, the status line, the tree or why there isn't one, and the drop hint while a file is dragged over. */
 export function FilesPanelView({
   status,
   message,
@@ -83,7 +83,6 @@ export function FilesPanelView({
   onSelect,
   onActivate,
   onContextMenu,
-  onOpenConfig,
   onKeyDown,
   dialogs,
 }: {
@@ -109,8 +108,6 @@ export function FilesPanelView({
     row: FileTreeRow,
     at: { readonly x: number; readonly y: number },
   ) => void;
-  /** Opens the root nextflow.config; given only when that file exists (F-318). */
-  readonly onOpenConfig?: () => void;
   readonly onKeyDown?: (
     event: KeyboardEvent<HTMLUListElement>,
     focused: string | null,
@@ -125,16 +122,6 @@ export function FilesPanelView({
     <div className="files-panel">
       <FileSearch value={query} onChange={onQuery} onKey={onSearchKey} />
       <header className="files-header">
-        {onOpenConfig === undefined ? null : (
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm files-config"
-            onClick={onOpenConfig}
-          >
-            <GlyphIcon name="settings" />
-            Configuration
-          </button>
-        )}
         <IconButton
           size="sm"
           variant="outline"
@@ -219,11 +206,6 @@ export function FilesPanelView({
     </div>
   );
 }
-
-/** Whether the project has a nextflow.config at its root. */
-export const hasRootConfig = (files: readonly { path: string }[]): boolean =>
-  files.some((f) => f.path === "nextflow.config");
-
 /** The Files view of the left column (UX-16). */
 export function FilesPanel(): JSX.Element {
   const status = useFiles((s) => s.status);
@@ -237,7 +219,6 @@ export function FilesPanel(): JSX.Element {
   // typing doesn't wait for the search; the rows, their label and the count all answer this one
   const searched = useDeferredValue(query);
   const session = useWorkspace((s) => s.session);
-  const openFile = useWorkspace((s) => s.openFile);
   const treeRows = useMemo(
     () => fileTreeRows({ files, registry, expanded }),
     [files, registry, expanded],
@@ -516,11 +497,6 @@ export function FilesPanel(): JSX.Element {
           if (row.kind === "folder") filesStore.getState().toggle(row.path);
           else void filesStore.getState().open(row.path);
         }}
-        onOpenConfig={
-          hasRootConfig(files)
-            ? () => void openFile("nextflow.config")
-            : undefined
-        }
         onContextMenu={(row, at) => {
           if (isReadOnly()) return;
           filesStore.getState().select(row.path);

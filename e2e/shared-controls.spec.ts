@@ -12,7 +12,7 @@ import {
   addScope,
   configCard,
   F601_CONFIG,
-  openConfigTab,
+  openConfigPage,
   optionField,
   projectFile,
 } from "./config.ts";
@@ -242,7 +242,7 @@ test("F-707 step 2 QA-10: the config form has no native select; Kind lists withN
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await page.goto("./");
-  await openConfigTab(page, F601_CONFIG);
+  await openConfigPage(page, F601_CONFIG);
   await noNativeSelect(page);
   // the process card exists once it is added, and offers Add selector… once it has a row, as in F-601's steps
   await addScope(page, "process");

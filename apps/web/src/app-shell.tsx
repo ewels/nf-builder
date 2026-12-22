@@ -95,12 +95,7 @@ export function AppShell(): JSX.Element {
   const content = useWorkspace((s) => s.content);
   const onFile = useWorkspace((s) => {
     const kind = s.tabs.find((t) => t.id === s.activeTab)?.kind;
-    return (
-      kind === "file" ||
-      kind === "config" ||
-      kind === "moduleSpec" ||
-      kind === "changes"
-    );
+    return kind === "file" || kind === "moduleSpec" || kind === "changes";
   });
   const onWorkflow = page === "workflow";
   const counts = onFile || !onWorkflow ? null : canvasCounts(content);

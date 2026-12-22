@@ -18,7 +18,6 @@ import {
   CHANGES_TAB_ID,
   changesTabFor,
   closesTab,
-  configTabFor,
   createCanvasStore,
   fileTabFor,
   tabFor,
@@ -207,14 +206,13 @@ describe("F-205 canvas store", () => {
     expect(defaultWorkflowRef([])).toBeNull();
   });
 
-  it("F-307 F-210 UX-50: closesTab lets file and config tabs close, and a workflow tab unless it is the default workflow's", () => {
+  it("F-307 F-210 UX-50: closesTab lets file tabs close, and a workflow tab unless it is the default workflow's", () => {
     const workflows = [ref("main.nf", null), ref("a.nf", "A")];
     const tab = (path: string, name: string | null) => tabFor({ path, name });
     expect(closesTab(tab("main.nf", null), workflows, 2)).toBe(false);
     expect(closesTab(tab("a.nf", "A"), workflows, 2)).toBe(true);
     expect(closesTab(tab("main.nf", null), [], 2)).toBe(false);
     expect(closesTab(fileTabFor("a.txt"), workflows, 2)).toBe(true);
-    expect(closesTab(configTabFor("nextflow.config"), [], 2)).toBe(true);
   });
 
   it("F-714 step 2 UX-20: closesTab lets the default workflow's tab close only when it is the only tab", () => {
@@ -567,7 +565,7 @@ describe("UX-27 ADR-0127 new tabs open in the last chosen mode", () => {
   const modeOf = (store: ReturnType<typeof createCanvasStore>, id: string) =>
     store.getState().tabs.find((t) => t.id === id)?.mode;
 
-  it("UX-27 ADR-0127: after chooseMode split, new workflow, config and Markdown tabs open in Split; open tabs keep theirs; a code-only file stays code", async () => {
+  it("UX-27 ADR-0127: after chooseMode split, new workflow, meta.yml and Markdown tabs open in Split; open tabs keep theirs; a code-only file stays code", async () => {
     const store = createCanvasStore(() => fake(wf).engine);
     await store.getState().open(request);
     await store.getState().openWorkflow("lib.nf", "LIB");
@@ -584,10 +582,10 @@ describe("UX-27 ADR-0127 new tabs open in the last chosen mode", () => {
     await store.getState().openWorkflow("lib.nf", "LIB");
     expect(modeOf(store, "lib.nf#LIB")).toBe("split");
     // the other kinds, by position
-    await store.getState().openFile("nextflow.config");
+    await store.getState().openFile("modules/local/a/meta.yml");
     await store.getState().openFile("README.md");
     await store.getState().openFile("notes.txt");
-    expect(modeOf(store, "config:nextflow.config")).toBe("split");
+    expect(modeOf(store, "meta:modules/local/a/meta.yml")).toBe("split");
     expect(modeOf(store, "file:README.md")).toBe("split");
     expect(modeOf(store, "file:notes.txt")).toBe("code");
   });
@@ -1847,32 +1845,32 @@ describe("F-209 history", () => {
     expect(store.getState().viewports.size).toBe(0);
   });
 
-  it("F-601 UX-20: openFile opens a .config file once as a config tab in Form mode, and other files as file tabs", async () => {
+  it("F-601 UX-20 ADR-0132: openFile opens a .config file on its page, not in a tab, and other files as file tabs", async () => {
     const wf = [ref("main.nf", null)];
     const { engine, calls } = fake(wf);
-    const store = createCanvasStore(() => engine);
+    const pages = pageSpies();
+    const store = createCanvasStore(
+      () => engine,
+      undefined,
+      undefined,
+      undefined,
+      pages,
+    );
     await store.getState().open(request);
     const before = calls.length;
     await store.getState().openFile("conf/base.config");
-    await store.getState().openFile("conf/base.config");
+    expect(pages.openFile).toHaveBeenLastCalledWith(
+      "config",
+      "conf/base.config",
+    );
+    // a config file is never projected
+    expect(calls).toHaveLength(before);
+    expect(store.getState().tabs.map((t) => t.id)).toEqual(["main.nf#"]);
     await store.getState().openFile("notes.txt");
-    const tabs = store.getState().tabs;
-    expect(tabs.map((t) => [t.id, t.kind, t.mode])).toEqual([
+    expect(store.getState().tabs.map((t) => [t.id, t.kind, t.mode])).toEqual([
       ["main.nf#", "workflow", "graph"],
-      ["config:conf/base.config", "config", "graph"],
       ["file:notes.txt", "file", "code"],
     ]);
-    expect(tabs[1]).toMatchObject({
-      label: "base.config",
-      title: "conf/base.config",
-      workflow: null,
-      readOnly: null,
-    });
-    // a config tab is never projected
-    expect(calls).toHaveLength(before);
-    await store.getState().selectTab("config:conf/base.config");
-    expect(store.getState().content.status).toBe("empty");
-    expect(calls).toHaveLength(before);
   });
 
   it("F-603 FI-13 ADR-0132: a .json file the engine calls a samplesheet schema opens on its page; a null answer, or no answer, opens a file tab", async () => {
@@ -1996,54 +1994,37 @@ describe("F-209 history", () => {
     expect(pages.show).toHaveBeenCalledTimes(1);
   });
 
-  it("F-601: changed() never projects a config tab, a deleted file takes its config tab with it, and modes are kept per config tab", async () => {
+  it("F-601 ADR-0132: changed() hands moves and deletions of config files to the pages, and a file tab renamed to a .config path goes", async () => {
     const wf = [ref("main.nf", null)];
-    const { engine, calls } = fake(wf);
-    const store = createCanvasStore(() => engine);
+    const { engine } = fake(wf);
+    const pages = pageSpies();
+    const store = createCanvasStore(
+      () => engine,
+      undefined,
+      undefined,
+      undefined,
+      pages,
+    );
     await store.getState().open(request);
-    await store.getState().openFile("nextflow.config");
-    await store.getState().openFile("conf/a.config");
-    const id = "config:nextflow.config";
-    store.getState().setMode(id, "split");
-    store.getState().setMode("config:conf/a.config", "code");
-    const modes = () =>
-      Object.fromEntries(store.getState().tabs.map((t) => [t.id, t.mode]));
-    expect(modes()).toMatchObject({
-      [id]: "split",
-      "config:conf/a.config": "code",
-    });
-    await store.getState().selectTab(id);
-    const before = calls.length;
-    const change = (files: { path: string; text: string | null }[]) =>
-      ({
-        revision: 2,
-        workflows: wf,
-        files,
-        history: EMPTY_HISTORY,
-      }) as never;
-    await store
-      .getState()
-      .changed(change([{ path: "nextflow.config", text: "x" }]));
-    expect(calls).toHaveLength(before);
-    expect(store.getState().activeTab).toBe(id);
-    await store
-      .getState()
-      .changed(change([{ path: "conf/a.config", text: null }]));
-    expect(store.getState().tabs.map((t) => t.id)).toEqual(["main.nf#", id]);
-    await store
-      .getState()
-      .changed(change([{ path: "nextflow.config", text: null }]));
-    expect(store.getState().activeTab).toBe("main.nf#");
-    expect(store.getState().content.status).toBe("ready");
-  });
-
-  it("F-601 F-210: closeTab closes a config tab like a file tab", async () => {
-    const store = createCanvasStore(() => fake([ref("main.nf", null)]).engine);
-    await store.getState().open(request);
-    await store.getState().openFile("nextflow.config");
-    await store.getState().closeTab("config:nextflow.config");
+    await store.getState().openFile("conf/a.txt");
+    const moves = [{ from: "conf/a.txt", to: "conf/a.config" }];
+    await store.getState().changed({
+      revision: 2,
+      workflows: wf,
+      files: [
+        { path: "conf/a.txt", text: null },
+        { path: "conf/a.config", text: "x" },
+      ],
+      moves,
+      history: EMPTY_HISTORY,
+    } as never);
+    expect(pages.follow).toHaveBeenLastCalledWith(
+      moves,
+      new Set(["conf/a.txt"]),
+    );
     expect(store.getState().tabs.map((t) => t.id)).toEqual(["main.nf#"]);
     expect(store.getState().activeTab).toBe("main.nf#");
+    expect(store.getState().content.status).toBe("ready");
   });
 
   it("F-210 IO-02: a .nf-builder/ file tab is read-only, any other is not", async () => {
