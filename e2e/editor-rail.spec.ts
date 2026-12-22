@@ -43,6 +43,7 @@ import {
   expectNoProject,
   openProjectFromSwitcher,
   readFile,
+  readStoredDatabase,
   reopenAfterReload,
   saveState,
   switcher,
@@ -182,22 +183,25 @@ test("F-719 step 1 UX-01: adding a metro map clears its + and undo brings it bac
   ).toBeVisible();
 });
 
-test("F-719 step 2 UX-01 UX-63: the top bar holds only the project menu, save state, undo, redo, Docs and theme", async ({
-  page,
-}) => {
-  await blank(page, "Bar");
-  const header = page.getByRole("banner");
-  const controls = await header.evaluate((el) =>
-    [...el.querySelectorAll("button, a[href], input, select, [role=combobox]")]
-      .filter((c) => c.getClientRects().length > 0)
-      .map((c) =>
-        c.classList.contains("project-switcher-button")
-          ? "switcher"
-          : c.closest(".theme-control") !== null
-            ? "theme"
-            : (c.getAttribute("aria-label") ?? c.textContent ?? "").trim(),
-      ),
-  );
+/** Every control the banner shows, in order: nothing but these. */
+async function expectBannerControls(page: Page): Promise<void> {
+  const controls = await page
+    .getByRole("banner")
+    .evaluate((el) =>
+      [
+        ...el.querySelectorAll(
+          "button, a[href], input, select, [role=combobox]",
+        ),
+      ]
+        .filter((c) => c.getClientRects().length > 0)
+        .map((c) =>
+          c.classList.contains("project-switcher-button")
+            ? "switcher"
+            : c.closest(".theme-control") !== null
+              ? "theme"
+              : (c.getAttribute("aria-label") ?? c.textContent ?? "").trim(),
+        ),
+    );
   expect(controls).toEqual([
     "switcher",
     expect.stringMatching(/^Undo/),
@@ -205,6 +209,14 @@ test("F-719 step 2 UX-01 UX-63: the top bar holds only the project menu, save st
     expect.stringMatching(/^Docs/),
     "theme",
   ]);
+}
+
+test("F-719 step 2 UX-01 UX-63: the top bar holds only the project menu, save state, undo, redo, Docs and theme", async ({
+  page,
+}) => {
+  await blank(page, "Bar");
+  const header = page.getByRole("banner");
+  await expectBannerControls(page);
   await expect(header.locator(".save-state")).toBeVisible();
 
   // New project…, Export and the GitHub state are all still reachable
@@ -230,6 +242,8 @@ test("F-719 step 2 UX-63 ADR-0131: the GitHub item of a linked project counts th
   await signInToGithub(page, FAKE_TOKEN);
   await importLinked(page);
   await expect(railGithub(page)).toHaveAccessibleName("GitHub, up to date");
+  // a linked project's top bar is the same: no sync button, no View on GitHub
+  await expectBannerControls(page);
   const badge = githubControl(page).locator(".rail-count");
   await expect(badge).toHaveCount(0);
   await page.evaluate(() =>
@@ -262,6 +276,12 @@ async function importLinked(page: Page): Promise<void> {
   await canvasReady(page);
 }
 
+const storedNames = async (page: Page): Promise<string[]> => {
+  const store = (await readStoredDatabase(page)).stores.projects;
+  if (store === undefined) throw new Error("no projects store");
+  return (store.records as { name: string }[]).map((p) => p.name);
+};
+
 test("F-719 step 3 UX-01 IO-01: Settings renames the project, shows the Nextflow version and deletes after confirmation", async ({
   page,
 }) => {
@@ -291,6 +311,7 @@ test("F-719 step 3 UX-01 IO-01: Settings renames the project, shows the Nextflow
   await reopenAfterReload(page, "After");
   await openSettings(page);
   await expect(name).toHaveValue("After");
+  expect(await storedNames(page)).toEqual(["After"]);
 
   const remove = page.getByRole("button", { name: "Delete project…" });
   await remove.click();
@@ -303,6 +324,7 @@ test("F-719 step 3 UX-01 IO-01: Settings renames the project, shows the Nextflow
   await dialog.getByRole("button", { name: "Delete project" }).click();
   await expectNoProject(page);
   await expect(page.locator(".welcome")).toBeVisible();
+  await expect.poll(() => storedNames(page)).toEqual([]);
 });
 
 /** The canvas viewport's transform. */
@@ -322,6 +344,7 @@ test("F-719 step 4 UX-02: leaving Workflow and coming back keeps tabs, modes, se
   await canvasReady(page);
   await selectNode(page, ALIGNED);
   await canvasStill(page);
+  const fitted = await viewport(page);
   // pan and zoom, so a refit would show
   const pane = page.locator(".react-flow__pane");
   const box = await pane.boundingBox();
@@ -336,6 +359,7 @@ test("F-719 step 4 UX-02: leaving Workflow and coming back keeps tabs, modes, se
   await selectNode(page, ALIGNED);
   await canvasStill(page);
   const before = await viewport(page);
+  expect(before).not.toBe(fitted);
   const tabs = await page.getByRole("tab").allTextContents();
 
   await openSettings(page);
@@ -354,8 +378,35 @@ test("F-719 step 4 UX-02: leaving Workflow and coming back keeps tabs, modes, se
   await page.waitForTimeout(500);
   expect(await viewport(page)).toBe(before);
 
-  await page.getByRole("tab", { name: "ALIGN" }).click();
+  // leaving from the other tab, in Split, comes back to it
+  const align = page.getByRole("tab", { name: "ALIGN" });
+  await align.click();
   await expect(radio(page, "Split")).toHaveAttribute("aria-checked", "true");
+  await openSettings(page);
+  await openPage(page, "Workflow");
+  await expect(align).toHaveAttribute("aria-selected", "true");
+  await expect(radio(page, "Split")).toHaveAttribute("aria-checked", "true");
+});
+
+test("F-719 step 4 UX-02 UX-27: a zoom from the toolbar is kept when the problems panel is opened while away", async ({
+  page,
+}) => {
+  await openStoredFixture(page, "Zoomed", F309_FIXTURE);
+  await canvasStill(page);
+  await expect(problemsReady(page)).toBeVisible();
+  const fitted = await viewport(page);
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await canvasStill(page);
+  const zoomed = await viewport(page);
+  expect(zoomed).not.toBe(fitted);
+  await openSettings(page);
+  await statusCount(page, "problems").click();
+  await expect(page.locator("#problems-panel")).toBeVisible();
+  await openPage(page, "Workflow");
+  await canvasReady(page);
+  await canvasStill(page);
+  await page.waitForTimeout(500);
+  expect(await viewport(page)).toBe(zoomed);
 });
 
 test("F-719 step 4 UX-02: the palette search text outlives a page change and another project starts clean", async ({
@@ -445,11 +496,17 @@ test("F-719 step 4 UX-03 UX-70: Describe on Settings opens the popup on Workflow
   await expect(current(page)).toHaveAccessibleName("Workflow");
   await page.keyboard.press("Escape");
   await expect(popup(page)).toHaveCount(0);
+  // in the centre column, not on the body and not in the problems panel
   await expect
     .poll(() =>
-      page.evaluate(
-        () => document.activeElement?.closest("main") !== null && true,
-      ),
+      page.evaluate(() => {
+        const at = document.activeElement;
+        return (
+          at !== null &&
+          at.closest("main") !== null &&
+          at.closest("#problems-panel") === null
+        );
+      }),
     )
     .toBe(true);
 });
@@ -484,7 +541,9 @@ test("F-719 step 4 UX-70: canvas keys do nothing on Settings; undo works", async
     });
   const id = "main.nf#/numbers";
   await selectNode(page, id);
+  await canvasStill(page);
   const before = await revision();
+  const left = await viewport(page);
   await openSettings(page);
   for (const key of [
     "Delete",
@@ -501,7 +560,14 @@ test("F-719 step 4 UX-70: canvas keys do nothing on Settings; undo works", async
     await page.keyboard.press(key);
   await page.waitForTimeout(300);
   expect(await revision()).toBe(before);
+  // "/" neither changed page nor moved the focus to the search
+  await expect(pageTitle(page)).toHaveText("Project settings");
   await openPage(page, "Workflow");
+  await canvasStill(page);
+  expect(await viewport(page)).toBe(left);
+  await expect(
+    page.getByRole("searchbox", { name: "Search components" }),
+  ).not.toBeFocused();
   await expect(node(page, id)).toHaveClass(/selected/);
   await expect(radio(page, "Graph")).toHaveAttribute("aria-checked", "true");
 
@@ -533,16 +599,18 @@ test("F-719 step 4 UX-70: canvas keys do nothing on Settings; undo works", async
   expect(await viewport(page)).toBe(place);
 });
 
-/** The names of what is wider than its box among the header, the rail, its items and the page bar. */
-const clipped = (page: Page): Promise<string[]> =>
-  page.evaluate(() =>
-    [
-      ...document.querySelectorAll(
-        ".app-header, .rail, .rail-item, .page-bar, .settings-card",
-      ),
-    ]
-      .filter((el) => el.scrollWidth > el.clientWidth)
-      .map((el) => `${el.className}: ${el.scrollWidth} > ${el.clientWidth}`),
+/** What is wider than its box among `selectors`; a selector that matches nothing is reported too. */
+const clipped = (page: Page, selectors: string[]): Promise<string[]> =>
+  page.evaluate(
+    (selectors) =>
+      selectors.flatMap((selector) => {
+        const found = [...document.querySelectorAll(selector)];
+        if (found.length === 0) return [`nothing matches ${selector}`];
+        return found
+          .filter((el) => el.scrollWidth > el.clientWidth)
+          .map((el) => `${selector}: ${el.scrollWidth} > ${el.clientWidth}`);
+      }),
+    selectors,
   );
 
 test("F-719 step 5 UX-04: nothing overflows at 1440, 1200 and 1024 px wide, and below 1024 px there is no rail", async ({
@@ -568,7 +636,10 @@ test("F-719 step 5 UX-04: nothing overflows at 1440, 1200 and 1024 px wide, and 
       await openPage(page, item);
       const at = `${width} px, ${item}`;
       expect(await horizontalOverflow(page), at).toBe(0);
-      expect(await clipped(page), at).toEqual([]);
+      const boxes = [".app-header", ".rail", ".rail-item"];
+      if (item !== "Workflow") boxes.push(".page-bar");
+      if (String(item).includes("Settings")) boxes.push(".settings-card");
+      expect(await clipped(page, boxes), at).toEqual([]);
       expect((await rail(page).boundingBox())?.width, at).toBe(railWidth);
     }
     // labels from 1200 px, icons below, with the names still on the buttons
@@ -794,7 +865,13 @@ test("F-719 step 1 ADR-0131: each interim page's button leads to today's tab or 
   ]);
   await follow(/^Samplesheet/, "Open samplesheet", /schema_input\.json/);
   await openPage(page, /^Config/);
-  await expect(page.getByRole("button", { name: "Open files" })).toBeVisible();
+  await page.getByRole("button", { name: "Open files" }).click();
+  await expect(current(page)).toHaveAccessibleName("Workflow");
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.activeElement?.getAttribute("role")),
+    )
+    .toBe("treeitem");
   await follow(/^Params/, "Create schema", /nextflow_schema\.json/);
 });
 
@@ -824,6 +901,90 @@ test("F-719 step 2 UX-63: a changed file chosen from Settings shows the Changes 
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(railGithub(page)).toHaveAccessibleName("GitHub, branch moved");
   await expect(railGithub(page).locator(".rail-count")).toHaveText("!");
+});
+
+/** The ids of the nodes that reach past the canvas. */
+const outside = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const pane = document
+      .querySelector(".workflow-canvas")
+      ?.getBoundingClientRect();
+    if (pane === undefined) return ["no canvas"];
+    return [...document.querySelectorAll(".react-flow__node")]
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          r.left < pane.left ||
+          r.top < pane.top ||
+          r.right > pane.right ||
+          r.bottom > pane.bottom
+        );
+      })
+      .map((el) => el.getAttribute("data-id") ?? "");
+  });
+
+test("F-719 step 4 UX-02: after a resize while away, a fitted canvas is fitted again and a panned one is left where it was", async ({
+  page,
+}) => {
+  await openStoredFixture(page, "Refit", F309_FIXTURE);
+  await canvasStill(page);
+  expect(await outside(page)).toEqual([]);
+  const fitted = await viewport(page);
+  const away = async () => {
+    await openSettings(page);
+    await resize(page, { width: 1100, height: 900 });
+    await openPage(page, "Workflow");
+    await canvasReady(page);
+    await canvasStill(page);
+  };
+  await away();
+  await expect.poll(() => outside(page)).toEqual([]);
+  expect(await viewport(page)).not.toBe(fitted);
+
+  await resize(page, { width: 1440, height: 900 });
+  await canvasStill(page);
+  const before = await viewport(page);
+  const box = await page.locator(".react-flow__pane").boundingBox();
+  if (box === null) throw new Error("no canvas pane");
+  // from an empty corner: a drag that starts on a node would move the node
+  await page.mouse.move(box.x + 40, box.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 240, box.y + 150, { steps: 5 });
+  await page.mouse.up();
+  await canvasStill(page);
+  const panned = await viewport(page);
+  expect(panned).not.toBe(before);
+  await away();
+  await page.waitForTimeout(500);
+  expect(await viewport(page)).toBe(panned);
+});
+
+test("F-719 step 4 UX-03: a node problem chosen on Settings, with the panel changing the canvas height, ends centred", async ({
+  page,
+}) => {
+  await openStoredFixture(page, "Centred", F309_FIXTURE);
+  await canvasStill(page);
+  await expect(problemsReady(page)).toBeVisible();
+  await openSettings(page);
+  await statusCount(page, "problems").click();
+  await problemRow(page, "deprecated-channel")
+    .locator(".problem-go")
+    .click({ position: { x: 24, y: 12 } });
+  const target = node(page, "main.nf#/numbers");
+  await expect(target).toHaveClass(/selected/);
+  /** How far the node's centre is from the canvas's, in px. */
+  const off = async () => {
+    const n = await target.boundingBox();
+    const c = await page.locator(".workflow-canvas").boundingBox();
+    if (n === null || c === null) return Number.POSITIVE_INFINITY;
+    return Math.max(
+      Math.abs(n.x + n.width / 2 - (c.x + c.width / 2)),
+      Math.abs(n.y + n.height / 2 - (c.y + c.height / 2)),
+    );
+  };
+  await expect.poll(off).toBeLessThan(3);
+  await page.waitForTimeout(500);
+  expect(await off()).toBeLessThan(3);
 });
 
 for (const scheme of SCHEMES)

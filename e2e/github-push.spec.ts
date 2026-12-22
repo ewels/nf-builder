@@ -173,7 +173,7 @@ test.describe("F-409", () => {
     }
   });
 
-  test("F-409 step 1 IO-17 IO-18 UX-63: signed in, edit, add and delete, then open the dialog from the header and push", async ({
+  test("F-409 step 1 IO-17 IO-18 UX-63: signed in, edit, add and delete, then open the dialog from the rail and push", async ({
     page,
   }) => {
     const repo = pushRepo();

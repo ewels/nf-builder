@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { Projection } from "@nf-builder/engine";
-import { act } from "react";
+import { act, type ComponentProps, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TabViewport } from "../src/canvas/canvas-store";
@@ -16,7 +16,7 @@ const flow = vi.hoisted(() => {
   const api = {
     fitView: fits,
     setViewport: fits,
-    getNode: () => undefined,
+    getNode: (): unknown => undefined,
     getNodes: () => [],
     getZoom: () => 1,
     setCenter: () => Promise.resolve(true),
@@ -37,13 +37,24 @@ vi.mock("@xyflow/react", async (importOriginal) => {
     useReactFlowStoreApi: () => ({
       viewportStore: { getState: () => flow.size },
     }),
+    useViewportStore: () => 100,
+    Background: () => null,
+    MiniMap: () => null,
+    Controls: ({ children }: { children: ReactNode }) => children,
+    ControlButton: ({ children, ...props }: ComponentProps<"button">) => (
+      <button type="button" {...props}>
+        {children}
+      </button>
+    ),
     ReactFlow: ({
       onMoveEnd,
+      children,
     }: {
       onMoveEnd: (event: null, v: unknown) => void;
+      children: ReactNode;
     }) => {
       flow.moveEnd.current = onMoveEnd;
-      return null;
+      return children;
     },
   };
 });
@@ -81,13 +92,19 @@ const projection = {
 } as unknown as Projection;
 
 const onViewportChange = vi.fn();
-const mount = async (viewport: TabViewport) => {
+const mount = async (
+  viewport: TabViewport,
+  props: {
+    refit?: boolean;
+    focus?: { id: string; seq: number } | null;
+  } = {},
+) => {
   const none = () => {};
   await act(async () =>
     root.render(
       <WorkflowCanvas
         tab="main.nf"
-        refit={true}
+        refit={props.refit ?? true}
         onPaletteDrop={none}
         onOperatorDrop={none}
         selectedEdge={null}
@@ -102,7 +119,7 @@ const mount = async (viewport: TabViewport) => {
         onSelect={none}
         selection={[]}
         onSelectNodes={none}
-        focus={null}
+        focus={props.focus ?? null}
         viewport={viewport}
         onViewportChange={onViewportChange}
         positions={{}}
@@ -157,5 +174,47 @@ describe("F-719 F-319 UX-27: a canvas that comes back", () => {
       width: 800,
       height: 600,
     });
+  });
+
+  it("F-719 UX-27: a fitted viewport is fitted again at another size, even after a palette add", async () => {
+    await mount(
+      { ...at, user: false, size: { width: 1000, height: 600 } },
+      { refit: false },
+    );
+    expect(flow.fits).toHaveBeenCalledTimes(1);
+  });
+
+  const press = (name: string) =>
+    act(async () =>
+      host
+        .querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
+        ?.click(),
+    );
+  const fitted = {
+    ...at,
+    user: false,
+    size: { width: 800, height: 600 },
+  } as const;
+  const reportedUser = () => {
+    act(() => flow.moveEnd.current?.(null, at));
+    return onViewportChange.mock.lastCall?.[1];
+  };
+
+  for (const name of ["Zoom in", "Zoom out"])
+    it(`F-719 UX-27: ${name} makes the viewport the user's own, until a fit`, async () => {
+      await mount(fitted);
+      expect(reportedUser()).toBe(false);
+      await press(name);
+      expect(reportedUser()).toBe(true);
+      await press("Fit view");
+      expect(reportedUser()).toBe(false);
+    });
+
+  it("F-719 UX-30: centring on a problem's node makes the viewport the user's own", async () => {
+    flow.api.getNode = () => ({ position: { x: 0, y: 0 } });
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    await mount(fitted, { focus: { id: "a", seq: 1 } });
+    expect(reportedUser()).toBe(true);
+    flow.api.getNode = () => undefined;
   });
 });

@@ -704,7 +704,8 @@ function CanvasInner({
     const resized =
       was !== undefined &&
       (was.width !== now.width || was.height !== now.height);
-    if (keepViewport.current || (restored.current && !resized)) {
+    // `resized` wins over both: a fit kept through a palette add is still a fit made at the other size
+    if ((keepViewport.current || restored.current) && !resized) {
       setReady(true);
       return;
     }
@@ -727,6 +728,8 @@ function CanvasInner({
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    // where a problem took the canvas is the user's choice: no resize or return refits over it (F-719)
+    userSet.current = true;
     void setCenter(node.position.x + width / 2, node.position.y + height / 2, {
       zoom: getZoom(),
       duration: reduced ? 0 : 200,
@@ -1073,7 +1076,10 @@ function CanvasInner({
                 <>
                   <Tooltip text="Zoom out" side="top">
                     <ControlButton
-                      onClick={() => void zoomOut()}
+                      onClick={() => {
+                        userSet.current = true;
+                        void zoomOut();
+                      }}
                       aria-label="Zoom out"
                       className="react-flow__controls-zoomout"
                     >
@@ -1083,7 +1089,10 @@ function CanvasInner({
                   <ZoomLevel />
                   <Tooltip text="Zoom in" side="top">
                     <ControlButton
-                      onClick={() => void zoomIn()}
+                      onClick={() => {
+                        userSet.current = true;
+                        void zoomIn();
+                      }}
                       aria-label="Zoom in"
                       className="react-flow__controls-zoomin"
                     >
