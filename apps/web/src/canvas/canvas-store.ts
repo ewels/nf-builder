@@ -75,6 +75,7 @@ import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
 import { liveOnlyReason, noComponentReason } from "../registry/registry-insert";
 import { registryStore } from "../registry/registry-store";
 import { leftViewStore } from "../shell/left-view";
+import { movedPath } from "../shell/page-files";
 import { pageStore, showWorkflow } from "../shell/page-store";
 import { toast } from "../ui/toast-store";
 import {
@@ -284,6 +285,8 @@ export interface WorkspaceActions {
   setMode(tabId: string, mode: ViewMode): void;
   /** `setMode` for the user's own pick (toggle, G, S, C): the mode is also remembered for tabs opened later (UX-27, ADR 0127). */
   chooseMode(tabId: string, mode: ViewMode): void;
+  /** Keeps the user's pick for files opened later (ADR 0127), a tab's or a page's. */
+  rememberMode(mode: ViewMode): void;
   setPortLabels(value: boolean): void;
   /**
    * The single UI path for edit commands: sends `command` at the current revision; the change then reaches `changed`.
@@ -841,19 +844,6 @@ const IDLE: DetailsContent = { status: "idle" };
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
-
-/** Where a file went when the change moved it or a folder above it (F-303). */
-function movedPath(
-  path: string,
-  moves: readonly { readonly from: string; readonly to: string }[],
-): string {
-  for (const m of moves) {
-    if (path === m.from) return m.to;
-    if (path.startsWith(`${m.from}/`))
-      return `${m.to}${path.slice(m.from.length)}`;
-  }
-  return path;
-}
 
 /** `modules/local/<lower name>`, the folder of a module of that name, or `subworkflows/local/<lower name>` for a workflow (LA-12). */
 const folderOf = (name: string, workflow = false): string =>
@@ -2236,6 +2226,10 @@ export function createCanvasStore(
         const tab = get().tabs.find((t) => t.id === tabId);
         const modes = tab === undefined ? [] : modesFor(tab.kind, tab.path);
         if (!modes.some((m) => m.mode === mode)) return;
+        get().rememberMode(mode);
+      },
+
+      rememberMode(mode) {
         set({
           preferredMode: mode === "split" || mode === "code" ? mode : null,
         });

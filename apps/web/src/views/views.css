@@ -19,6 +19,30 @@
   min-height: 0;
 }
 
+/* A page's panes, laid out as a tab's (ADR 0132). */
+.page-panel {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.page-panel > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+.page-panel:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.page-panel[data-view-mode="split"] {
+  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+}
+
 .tab-panel[data-view-mode="split"] .panel-body {
   grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
 }

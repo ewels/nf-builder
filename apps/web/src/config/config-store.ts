@@ -54,6 +54,8 @@ export interface ConfigState {
 export interface ConfigActions {
   /** Pulls the views of the open config tabs that are not at the current revision, and the schema once. */
   refresh(): Promise<void>;
+  /** Pulls `path`'s view, at once and at each new revision, until the returned release is called (ADR 0132). */
+  watch(path: string): () => void;
   /** Each sends one command as one undo step, after the pending code edits; null when no project is open. */
   set(
     path: string,
@@ -119,8 +121,15 @@ export function createConfigStore(options: {
     let again = false;
     let session = -1;
 
-    const openPaths = (state: WorkspaceState): string[] =>
-      state.tabs.filter((t) => t.kind === "config").map((t) => t.path);
+    /** How many mounted pages watch each path. */
+    const watched = new Map<string, number>();
+    /** The paths whose views are kept up to date: open config tabs and watched files. */
+    const openPaths = (state: WorkspaceState): string[] => [
+      ...new Set([
+        ...state.tabs.filter((t) => t.kind === "config").map((t) => t.path),
+        ...watched.keys(),
+      ]),
+    ];
 
     const update = (path: string, patch: Partial<ConfigTabState>): void =>
       set((s) => ({
@@ -250,6 +259,20 @@ export function createConfigStore(options: {
       tabs: {},
 
       refresh: pull,
+
+      watch(path) {
+        watched.set(path, (watched.get(path) ?? 0) + 1);
+        if (get().tabs[path] === undefined) update(path, NEW_TAB);
+        void pull();
+        let released = false;
+        return () => {
+          if (released) return;
+          released = true;
+          const left = (watched.get(path) ?? 1) - 1;
+          if (left > 0) watched.set(path, left);
+          else watched.delete(path);
+        };
+      },
 
       set: async (path, context, option, value) => {
         const outcome = await send(path, {

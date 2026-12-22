@@ -52,6 +52,8 @@ export interface SchemaState {
 export interface SchemaActions {
   /** Pulls the views of the open schema tabs that are not at the current revision. */
   refresh(): Promise<void>;
+  /** Pulls `path`'s view, at once and at each new revision, until the returned release is called (ADR 0132). */
+  watch(path: string): () => void;
   /** Sends `form` as one `UpdateSchema` and one undo step, after the pending code edits; null when no project is open. */
   apply(
     path: string,
@@ -100,8 +102,15 @@ export function createSchemaStore(options: {
     let again = false;
     let session = -1;
 
-    const openPaths = (state: WorkspaceState): string[] =>
-      state.tabs.filter((t) => t.kind === "schema").map((t) => t.path);
+    /** How many mounted pages watch each path. */
+    const watched = new Map<string, number>();
+    /** The paths whose views are kept up to date: open schema tabs and watched files. */
+    const openPaths = (state: WorkspaceState): string[] => [
+      ...new Set([
+        ...state.tabs.filter((t) => t.kind === "schema").map((t) => t.path),
+        ...watched.keys(),
+      ]),
+    ];
 
     const update = (path: string, patch: Partial<SchemaTabState>): void =>
       set((s) => ({
@@ -224,6 +233,20 @@ export function createSchemaStore(options: {
       tabs: {},
 
       refresh: pull,
+
+      watch(path) {
+        watched.set(path, (watched.get(path) ?? 0) + 1);
+        if (get().tabs[path] === undefined) update(path, NEW_TAB);
+        void pull();
+        let released = false;
+        return () => {
+          if (released) return;
+          released = true;
+          const left = (watched.get(path) ?? 1) - 1;
+          if (left > 0) watched.set(path, left);
+          else watched.delete(path);
+        };
+      },
 
       apply: (path, form, label) => send(path, form, label),
 

@@ -48,6 +48,24 @@
   padding: var(--space-8) var(--space-4) var(--space-6);
 }
 
+.page-body[data-layout="fill"] {
+  display: flex;
+  overflow: hidden;
+  padding: 0;
+}
+
+.page-bar .badge {
+  flex: none;
+}
+
+.page-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
 .page-column {
   display: flex;
   flex-direction: column;

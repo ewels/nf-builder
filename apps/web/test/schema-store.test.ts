@@ -153,6 +153,33 @@ function setup(options: { refuse?: boolean; view?: SchemaView } = {}) {
 const PATH = "nextflow_schema.json";
 const SHEET = "assets/schema_input.json";
 
+describe("F-720 schema store watched paths", () => {
+  const views = (calls: string[]) => calls.filter((c) => c.startsWith("view"));
+
+  it("F-720 step 1 ADR-0132: watch pulls a path with no tab at each new revision, until every watch is released", async () => {
+    const { workspace, schema, calls, settle, bump } = setup();
+    await workspace.getState().show(summaryAt(1));
+    await settle();
+    const first = schema.getState().watch(PATH);
+    const second = schema.getState().watch(PATH);
+    expect(schema.getState().tabs[PATH]?.status).toBe("loading");
+    await settle();
+    expect(schema.getState().tabs[PATH]?.status).toBe("ready");
+    expect(views(calls)).toHaveLength(1);
+    expect(workspace.getState().tabs.map((t) => t.path)).not.toContain(PATH);
+    first();
+    first();
+    await bump();
+    await settle();
+    expect(views(calls)).toHaveLength(2);
+    second();
+    await bump();
+    await settle();
+    expect(views(calls)).toHaveLength(2);
+    expect(schema.getState().tabs[PATH]?.revision).toBe(2);
+  });
+});
+
 describe("F-602 schema store", () => {
   it("F-602 FI-10: opening the schema tab pulls its view once per revision", async () => {
     const { workspace, schema, calls, settle, bump } = setup();

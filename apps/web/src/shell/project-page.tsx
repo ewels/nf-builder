@@ -28,12 +28,21 @@ const TITLES: Record<ProjectPageName, string> = {
 export function PageFrame({
   title,
   path,
+  badge,
   actions,
+  layout = "column",
   children,
 }: {
   readonly title: string;
   readonly path?: string;
+  readonly badge?: {
+    readonly tone: "neutral" | "success" | "warning" | "danger";
+    readonly text: string;
+  };
+  /** At the right of the page bar. */
   readonly actions?: ReactNode;
+  /** `fill` gives the body to its child: no padding and no scrolling of its own. */
+  readonly layout?: "column" | "fill";
   readonly children: ReactNode;
 }): JSX.Element {
   return (
@@ -45,9 +54,16 @@ export function PageFrame({
         {path === undefined ? null : (
           <span className="page-path mono">{path}</span>
         )}
-        {actions}
+        {badge === undefined ? null : (
+          <span className={`badge badge-${badge.tone}`}>{badge.text}</span>
+        )}
+        {actions === undefined ? null : (
+          <div className="page-actions">{actions}</div>
+        )}
       </div>
-      <div className="page-body">{children}</div>
+      <div className="page-body" data-layout={layout}>
+        {children}
+      </div>
       <ProblemsPanel />
     </main>
   );

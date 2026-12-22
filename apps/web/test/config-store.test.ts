@@ -247,6 +247,54 @@ describe("config store", () => {
   });
 });
 
+describe("config store watched paths", () => {
+  const views = (calls: string[]) => calls.filter((c) => c.startsWith("view"));
+
+  it("F-720 step 1 ADR-0132: watch pulls a path with no tab, at once and at each new revision, until it is released", async () => {
+    const { workspace, config, calls, settle, bump } = setup();
+    await workspace.getState().show(summaryAt(1));
+    await settle();
+    const release = config.getState().watch("conf/base.config");
+    expect(config.getState().tabs["conf/base.config"]?.status).toBe("loading");
+    await settle();
+    expect(config.getState().tabs["conf/base.config"]?.status).toBe("ready");
+    expect(config.getState().schema).toBe(schema);
+    expect(workspace.getState().tabs.map((t) => t.path)).not.toContain(
+      "conf/base.config",
+    );
+    await bump();
+    await settle();
+    expect(config.getState().tabs["conf/base.config"]?.revision).toBe(2);
+    config.getState().select("conf/base.config", "k");
+    release();
+    await bump();
+    await settle();
+    expect(views(calls)).toHaveLength(2);
+    // the session state survives, and watching again pulls the missed revision
+    expect(config.getState().tabs["conf/base.config"]?.selected).toBe("k");
+    config.getState().watch("conf/base.config");
+    await settle();
+    expect(config.getState().tabs["conf/base.config"]?.revision).toBe(3);
+  });
+
+  it("F-720 ADR-0132: watches are counted, and a release counts once", async () => {
+    const { workspace, config, calls, settle, bump } = setup();
+    await workspace.getState().show(summaryAt(1));
+    const first = config.getState().watch("nextflow.config");
+    const second = config.getState().watch("nextflow.config");
+    await settle();
+    first();
+    first();
+    await bump();
+    await settle();
+    expect(views(calls)).toHaveLength(2);
+    second();
+    await bump();
+    await settle();
+    expect(views(calls)).toHaveLength(2);
+  });
+});
+
 const top = { profile: null, selector: null };
 
 describe("config store edits", () => {

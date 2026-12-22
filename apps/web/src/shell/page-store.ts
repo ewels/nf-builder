@@ -3,6 +3,8 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { isReadOnly, useReadOnly } from "../read-only/read-only-store";
+import type { ViewMode } from "../views/view-mode";
+import { movedPath, PAGE_PATHS, pageForPath } from "./page-files";
 
 export type Page =
   | "workflow"
@@ -14,22 +16,100 @@ export type Page =
   | "github"
   | "settings";
 
+/** The pages that edit a file. */
+export type FilePage = "params" | "samplesheets" | "config" | "metro";
+
+/** The pages with more than one file, and the one last picked. */
+interface ChosenFiles {
+  readonly config: string | null;
+  readonly samplesheets: string | null;
+}
+
 export interface PageState {
   readonly page: Page;
   /** True from a page opening until that page has taken the focus. */
   readonly focusPending: boolean;
+  readonly files: ChosenFiles;
+  /** The view mode of each page file, by path (ADR 0132). */
+  readonly modes: Readonly<Record<string, ViewMode>>;
   open(page: Page): void;
+  /** Opens a page on a file; while read-only it is only recorded, and widening shows it. */
+  openFile(page: FilePage, path: string): void;
+  /** A pick from the page's own list: the focus stays. */
+  chooseFile(page: keyof ChosenFiles, path: string): void;
+  setMode(path: string, mode: ViewMode): void;
+  /** Files that moved (or whose folder did) keep their place and mode; deleted ones lose them. */
+  follow(
+    moves: readonly { readonly from: string; readonly to: string }[],
+    deleted: ReadonlySet<string>,
+  ): void;
   reset(): void;
   clearFocus(): void;
+}
+
+const NO_FILES: ChosenFiles = { config: null, samplesheets: null };
+
+/** The file a page works on; null for a page without one, or a Samplesheet page with none picked. */
+function fileOf(page: Page, files: ChosenFiles): string | null {
+  switch (page) {
+    case "params":
+      return PAGE_PATHS.params;
+    case "metro":
+      return PAGE_PATHS.metro;
+    case "config":
+      return files.config ?? PAGE_PATHS.config;
+    case "samplesheets":
+      return files.samplesheets;
+    default:
+      return null;
+  }
 }
 
 export const pageStore = createStore<PageState>()((set, get) => ({
   page: "workflow",
   focusPending: false,
+  files: NO_FILES,
+  modes: {},
   open: (page) => {
     if (get().page !== page) set({ page, focusPending: true });
   },
-  reset: () => set({ page: "workflow", focusPending: false }),
+  openFile: (page, path) => {
+    const now = get();
+    const changed = now.page !== page || fileOf(page, now.files) !== path;
+    set({
+      page,
+      files:
+        page === "config" || page === "samplesheets"
+          ? { ...now.files, [page]: path }
+          : now.files,
+      focusPending: !isReadOnly() && (changed || now.focusPending),
+    });
+  },
+  chooseFile: (page, path) => set({ files: { ...get().files, [page]: path } }),
+  setMode: (path, mode) => set({ modes: { ...get().modes, [path]: mode } }),
+  follow: (moves, deleted) => {
+    const to = (path: string): string | null =>
+      deleted.has(path) ? null : movedPath(path, moves);
+    const { files, modes } = get();
+    const config = files.config === null ? null : to(files.config);
+    set({
+      files: {
+        // a config file renamed to another kind of file isn't the Config page's any more
+        config:
+          config === null || pageForPath(config) !== "config" ? null : config,
+        samplesheets:
+          files.samplesheets === null ? null : to(files.samplesheets),
+      },
+      modes: Object.fromEntries(
+        Object.entries(modes).flatMap(([path, mode]) => {
+          const at = to(path);
+          return at === null ? [] : [[at, mode]];
+        }),
+      ),
+    });
+  },
+  reset: () =>
+    set({ page: "workflow", focusPending: false, files: NO_FILES, modes: {} }),
   clearFocus: () => set({ focusPending: false }),
 }));
 
@@ -45,3 +125,15 @@ export function usePage(): Page {
 }
 
 export const onWorkflowPage = (): boolean => currentPage() === "workflow";
+
+/** The file the current page shows, or null. */
+export const shownPath = (): string | null =>
+  fileOf(currentPage(), pageStore.getState().files);
+
+/** Whether the current page shows `path`; its form or map then makes room for the code (ADR 0132). */
+export function revealOnPage(path: string): boolean {
+  if (shownPath() !== path) return false;
+  const { modes, setMode } = pageStore.getState();
+  if ((modes[path] ?? "graph") === "graph") setMode(path, "split");
+  return true;
+}
