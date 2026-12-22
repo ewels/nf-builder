@@ -1379,3 +1379,9 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Decisions: `apps/docs` is checked with `astro sync && tsc`, which needs no new dependency but doesn't read `.astro` files; `astro check` would need `@astrojs/check`.
 - State: typecheck, lint, architecture, ADR and features checks, the repository and docs unit tests and the docs build are green locally. `docs/design/screens/` still shows the header without the Docs link; recapture with the next design-book refresh.
 - Blockers: none new.
+
+## 2026-12-22 · App page metadata and share card · Claude (maintainer-directed)
+- Did: maintainer request. The app page (`apps/web/index.html`) has a description, a fuller title, a canonical link, an SVG icon, an Apple touch icon, a theme colour per system theme, and Open Graph and Twitter tags that use the docs home page's share card. `scripts/site-url.ts` fills in the absolute addresses at build time.
+- Decisions: a Studio image's page names the public site as canonical, as it is the same build. `theme-color` follows the system theme, not the app's own theme choice. No web app manifest: the app isn't offered for installation.
+- State: see the PR.
+- Blockers: none new.
