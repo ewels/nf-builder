@@ -45,6 +45,6 @@ To find a file, type in the search box at the top. The tree becomes a flat list 
 
 Upper and lower case are the same. Press <kbd>Escape</kbd> to go back to the tree.
 
-Each file opens in the editor that suits it: a form for `nextflow.config` and the schema files, a preview for Markdown, and a code editor for other text. Binary files are kept and exported, but can't be opened.
+Each file opens in the editor that suits it: `nextflow.config`, the schema files and the metro map open on their own page, Markdown opens with a preview, and other text in a code editor. Binary files are kept and exported, but can't be opened.
 
 Uploading files clears the undo history. Everything else in the list can be undone.

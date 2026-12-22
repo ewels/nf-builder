@@ -16,11 +16,13 @@ Drag **Params** onto the canvas to add a parameter, or double-click the params n
   alt="The form of the params block, with one parameter called input of type Channel of Sample and no default."
 />
 
-A parameter with no default is required. Add `?` to the type if it can be missing.
+A parameter with no default is required, except a `Boolean`, which is then `false`. Add `?` to the type if it can be missing.
 
 ## Describe parameters in the schema
 
-Open `nextflow_schema.json` from the **Files** tab. Parameters are in groups, and each has a description, a default, help text and rules such as a pattern or a list of allowed values. Drag rows to reorder them or to move them between groups.
+Choose **Params** in the bar on the left. If the project has no `nextflow_schema.json`, the page lists the parameters of `main.nf`, and **Create schema** writes the file with them.
+
+Parameters are in groups, and each has a description, a default, help text and rules such as a pattern or a list of allowed values. Drag rows to reorder them or to move them between groups.
 
 <Screenshot
   name="schema-builder"
@@ -35,7 +37,7 @@ If a parameter is in one place but not in the other, or the types differ, the [p
 
 ## Describe a samplesheet
 
-A samplesheet has its own schema, usually `assets/schema_input.json`. In the schema builder, choose **Samplesheet rows** to edit its columns.
+A samplesheet has its own schema, usually `assets/schema_input.json`. Choose **Samplesheet** in the bar on the left to edit its columns.
 
 In a typed pipeline, a record gives the same columns to the code:
 

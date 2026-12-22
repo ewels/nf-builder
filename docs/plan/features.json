@@ -1084,7 +1084,7 @@
       ],
       "steps": [
         "In the edit popup add a `container` directive with an unquoted image URL in Text mode, an output `*.html` in File mode and a topic `words`, then Apply: the code shows `container 'quay.io/…'`, `file('*.html')` and `'words'`, has no problems, and matches oracle case `f318-value-modes`, which lints clean and stub-runs",
-        "Open Hello world's `nextflow.config`: the `manifest` card lists only the options the file sets, Add option… lists the pinned options under Suggested first, and removing a set pinned option is one undo step; the Files view's Configuration button opens the config tab",
+        "Open Hello world's `nextflow.config`: the `manifest` card lists only the options the file sets, Add option… lists the pinned options under Suggested first, and removing a set pinned option is one undo step; the rail's Config opens the config page (ADR 0132)",
         "With an empty search the registry section says \"Type to search modules and plugins\", links registry.nextflow.io and lists no rows; searching `fastqc` shows nf-core/fastqc",
         "The palette lists Processes, Workflows, Params & outputs, then Channel factories; a new blank project's template lints clean (oracle case `template-blank`), and it has no `output` block because an empty one doesn't lint clean on 26.10 (LA-40, ADR 0071: the first output added creates it, F-314)"
       ],
@@ -1121,7 +1121,7 @@
         "F-401"
       ],
       "steps": [
-        "Add nf-schema from the palette: a toast says \"Added plugin nf-schema@<version> to nextflow.config.\" with Open configuration, a chip appears in the Plugins strip of the default workflow's canvas, the active tab doesn't change, and the chip opens the config tab",
+        "Add nf-schema from the palette: a toast says \"Added plugin nf-schema@<version> to nextflow.config.\" with Open configuration, a chip appears in the Plugins strip of the default workflow's canvas, the active tab doesn't change, and the chip opens the Config page (ADR 0132)",
         "Pan and zoom in workflow tab A, switch to tab B and back: tab A's viewport is unchanged",
         "Focus each canvas control: its tooltip shows at once; Shift+F10 on a focused node opens the context menu, and Delete there removes the node as one undo step",
         "Delete the last project: the welcome screen shows; From template opens the New project dialog on that route and creates a project",
@@ -1823,7 +1823,7 @@
         "New project matches the NewProject artboard in light and dark: a two-pane dialog with a \"How to start\" list (Start blank, From a template, Import, Restore backup) and the chosen route on the right; template cards with title, description and mono metadata, the chosen one in the accent tint; form rows for Name (hint \"Used for the folder and the exported zip\"), Nextflow version and Options; the primary reads \"Create project\"; no project list in the dialog; footer hint \"Stored in this browser only\"",
         "Import step 1 shows a GitHub / Zip file segmented control with the placeholders \"owner/name or URL\" and \"Default branch\"; the review shows file and skipped counts as badges and skipped files grouped by reason with mono paths, with Back and Create",
         "Regenerate metro map and Update meta.yml show a unified diff with the file path above it, line numbers, a + and − column and tinted rows",
-        "Add docs publishing lists files with a + or ✓ icon and a status (New, Kept as it is), an info note about turning on Pages, and a primary that says what it does (\"Add 3 files\"); Add metro map has a short description, a Title field, \"Show it in the README\", the primary \"Add metro map\" and an inline error when the file exists",
+        "Add docs publishing lists files with a + or ✓ icon and a status (New, Kept as it is), an info note about turning on Pages, and a primary that says what it does (\"Add 3 files\"); Add metro map has a short description, a Title field, \"Show it in the README\" and the primary \"Add metro map\"; both are pages, not dialogs (ADR 0132)",
         "Delete project asks \"Delete <name>?\", its primary reads \"Delete project\", and the danger button stays disabled until the project name is typed",
         "@visual baselines for each dialog in light and dark are compared side by side with the NewProject and Dialogs artboard PNGs before merge"
       ],
@@ -1905,10 +1905,10 @@
         "F-711"
       ],
       "steps": [
-        "The schema builder matches the Schema artboard in light and dark: a header strip with the file path and a \"Valid 2020-12\" badge; a Parameters / Samplesheet rows segmented control; group cards showing title and description as text with a grip, an edit button and a More button; parameter rows in fixed columns (grip, chevron, mono name with a red * when required, type badge, description, default, More); \"+ Add parameter\" per group and Add group in the toolbar",
+        "The schema builder matches the Schema artboard in light and dark: a header strip with the file path and a \"Valid 2020-12\" badge; parameters and samplesheet rows on their own pages (ADR 0132); group cards showing title and description as text with a grip, an edit button and a More button; parameter rows in fixed columns (grip, chevron, mono name with a red * when required, type badge, description, default, More); \"+ Add parameter\" per group and Add group in the toolbar",
         "An expanded parameter uses form rows: Type as a select, Description, Pattern with its hint, Schema, and Required and Hidden on one Flags row",
         "Samplesheet rows show as a table (Column, Type, Format, Meta, Required) with \"+ Add column\"",
-        "The details pane for the schema file shows the file, \"Pipeline parameter schema\", and the Groups, Parameters and Used by counts",
+        "The Params page shows the file and counts its parameters and groups, and the Samplesheet page names the record and parameter that use its file (ADR 0132)",
         "The config form uses form rows, ghost \"Add scope\" and \"Add option\" buttons in section heads and × icon buttons for Remove",
         "@visual baselines for the schema builder (parameters, an expanded row, samplesheet rows) and the config form, light and dark, are compared side by side with the Schema PNGs before merge"
       ],
@@ -1936,8 +1936,8 @@
       "steps": [
         "The meta.yml form matches the MetaYml artboard in light and dark: a Module card and a Tools card with form rows and \"Not set\" placeholders, \"+ Add tool\" in the Tools head and a danger \"Remove tool\"; keywords, authors and maintainers as chip inputs (Enter or comma adds, Backspace removes the last); the update banner (\"Inputs and outputs differ from the process…\", Review update) only when they differ",
         "The details pane for meta.yml shows \"Module spec (YAML)\" and its problem note",
-        "Files matches the FilesMetro artboard in light and dark: a full-width Configuration button with a gear and icon buttons for new file and new folder; mono tree rows with folder icons at 26 px; drop text only while files are dragged over",
-        "`assets/metro_map.mmd` opens in a metro map view with Preview, Split and Code, the out-of-date banner with \"Regenerate…\", the legend, and a zoom and download toolbar; its details pane shows \"Metro map (nf-metro)\", where the map comes from, \"Regenerate…\" and \"About nf-metro\"; while rendering it shows a spinner and \"Drawing the metro map…\" instead of the raw text; the map in the workflow details pane is not cut off",
+        "Files matches the FilesMetro artboard in light and dark: icon buttons for new file, new folder and upload (Configuration is on the rail, ADR 0132); mono tree rows with folder icons at 26 px; drop text only while files are dragged over",
+        "`assets/metro_map.mmd` opens on the Metro map page with Map, Split and Code, the out-of-date notice with \"Regenerate…\", the legend, a zoom and download toolbar, where the map comes from and \"About nf-metro\"; while rendering it shows a spinner and \"Drawing the metro map…\" instead of the raw text; the map is not cut off (ADR 0132)",
         "@visual baselines for the meta.yml form, the Files view and the metro map view, light and dark, are compared side by side with the MetaYml and FilesMetro PNGs before merge"
       ],
       "passes": true,
