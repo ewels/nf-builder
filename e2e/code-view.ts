@@ -1,7 +1,7 @@
 // Helpers for the Code view end-to-end tests (F-208).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import {
   initialJsFiles,
   type Manifest,
@@ -61,9 +61,37 @@ export const codeStatus = (page: Page): Locator => page.locator(".code-status");
 export const openCodeFixture = (page: Page) =>
   openProject(page, readProject(F208_BEFORE));
 
+/**
+ * Clicks near the left edge of the code, which gives the editor the focus. Not the middle of `.view-lines`, a very wide
+ * element: that point can be on the vertical scrollbar, and Playwright's retries then scroll `.editor-scrollable`
+ * sideways natively, which Monaco never undoes. `scope` holds one editor. y 50 is below the scroll shadow; an editor
+ * shorter than that is clicked at its middle height.
+ */
+export async function clickCode(
+  scope: Page | Locator,
+  options: { button?: "right" } = {},
+): Promise<void> {
+  const code = scope.locator(".monaco-editor .editor-scrollable");
+  await code.waitFor();
+  const height = (await code.boundingBox())?.height ?? 0;
+  await code.click({
+    ...options,
+    position: { x: 5, y: Math.min(50, height / 2) },
+  });
+}
+
+/** Asserts no code editor has been scrolled sideways behind Monaco's back, so a shot starts at the code's left edge. */
+export async function expectCodeUnscrolled(page: Page): Promise<void> {
+  const lefts = await page
+    .locator(".monaco-editor .editor-scrollable")
+    .evaluateAll((els) => els.map((el) => el.scrollLeft));
+  expect(lefts.length).toBeGreaterThan(0);
+  expect(lefts).toEqual(lefts.map(() => 0));
+}
+
 /** Puts the cursor at the end of 1-based `line`. */
 async function toLineEnd(page: Page, line: number): Promise<void> {
-  await page.locator(".monaco-editor .view-lines").click();
+  await clickCode(page);
   await page.keyboard.press("ControlOrMeta+Home");
   for (let i = 1; i < line; i++) await page.keyboard.press("ArrowDown");
   await page.keyboard.press("End");

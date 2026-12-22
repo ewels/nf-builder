@@ -27,12 +27,6 @@
   cursor: pointer;
 }
 
-.select-trigger.is-sm {
-  height: var(--control-sm);
-  padding: 0 var(--space-2);
-  font-size: var(--text-sm);
-}
-
 .select-trigger.is-mono {
   font-family: var(--font-mono);
   font-size: var(--text-sm);

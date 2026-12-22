@@ -9,7 +9,7 @@ import {
   layoutSettled,
   openProject,
 } from "./canvas.ts";
-import { editor, monacoChunks, radio } from "./code-view.ts";
+import { clickCode, editor, monacoChunks, radio } from "./code-view.ts";
 import {
   addOption,
   addScope,
@@ -277,7 +277,7 @@ test("F-601 UX-27: on a config tab a form edit updates the Split code and a code
     "cpus = 3",
   );
   // a code edit reaches the form
-  await page.locator(".monaco-editor .view-lines").click();
+  await clickCode(page);
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.insertText("\nworkDir = 'work'\n");
   await expect(

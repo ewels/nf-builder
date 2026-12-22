@@ -25,6 +25,7 @@ import {
 } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
 import { isReadOnly } from "../read-only/read-only-store";
+import { pageStore, showWorkflow } from "../shell/page-store";
 import { toast } from "../ui/toast-store";
 import type { PageEngineApi } from "../workspace/types";
 
@@ -603,6 +604,15 @@ export function createPopupStore(deps: {
         fields: outcome.fields,
       });
     };
+    // the popup belongs to the Workflow page: leaving it drops a form still loading, so it can't open over another (F-719)
+    pageStore.subscribe(({ page }, before) => {
+      if (
+        page !== before.page &&
+        page !== "workflow" &&
+        get().status === "loading"
+      )
+        get().closePopup();
+    });
     return {
       status: "closed",
 
@@ -872,6 +882,9 @@ export const popupStore = createPopupStore({
 export function usePopup<T>(select: (state: PopupStore) => T): T {
   return useStore(popupStore, select);
 }
-export const openPopup = (request: PopupRequest): Promise<void> =>
-  popupStore.getState().openPopup(request);
+/** The popup belongs to the Workflow page, so that shows first (F-719). */
+export const openPopup = (request: PopupRequest): Promise<void> => {
+  showWorkflow();
+  return popupStore.getState().openPopup(request);
+};
 export const closePopup = (): void => popupStore.getState().closePopup();

@@ -74,6 +74,8 @@ import {
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
 import { liveOnlyReason, noComponentReason } from "../registry/registry-insert";
 import { registryStore } from "../registry/registry-store";
+import { leftViewStore } from "../shell/left-view";
+import { pageStore, showWorkflow } from "../shell/page-store";
 import { toast } from "../ui/toast-store";
 import {
   modesFor,
@@ -157,6 +159,13 @@ export interface TabViewport {
   readonly y: number;
   readonly zoom: number;
   readonly user: boolean;
+  /** The canvas's size when this was stored: a fitted viewport is fitted again when it comes back at another (F-719). */
+  readonly size?: CanvasSize;
+}
+
+export interface CanvasSize {
+  readonly width: number;
+  readonly height: number;
 }
 
 export interface WorkspaceState {
@@ -265,6 +274,7 @@ export interface WorkspaceActions {
     tab: string,
     viewport: { readonly x: number; readonly y: number; readonly zoom: number },
     user: boolean,
+    size?: CanvasSize,
   ): void;
   /** Asks the file's code editor to select and scroll to a range; the editor shows it when it is mounted (F-309). */
   revealCode(path: string, range: { start: number; end: number }): void;
@@ -923,6 +933,31 @@ function nodeAfterStatementEdit(
     : nodeAfterRename(node, key.local.callee, to, content);
 }
 
+/**
+ * `files` after a change, so what is read from the summary follows a create, delete or move (F-719): a move arrives as a
+ * null text for the old path and the content at the new one. An existing entry is kept.
+ */
+function foldFiles(
+  files: ProjectSummary["files"],
+  changes: ProjectChange["files"],
+): ProjectSummary["files"] {
+  const next = new Map(files.map((f) => [f.path, f]));
+  for (const { path, text, bytes } of changes) {
+    if (text === null && bytes === undefined) next.delete(path);
+    else if (!next.has(path))
+      next.set(path, {
+        path,
+        language: bytes === undefined ? languageOf(path) : "text",
+        status: "plain",
+        problems: 0,
+        ...(bytes === undefined
+          ? {}
+          : { binary: true as const, size: bytes.byteLength }),
+      });
+  }
+  return [...next.values()];
+}
+
 export type CanvasStore = StoreApi<WorkspaceState & WorkspaceActions>;
 
 export function createCanvasStore(
@@ -931,6 +966,8 @@ export function createCanvasStore(
   registry: () => Pick<RegistryClient, "index" | "bundle"> = () =>
     registryStore.getState().client(),
   pipeline: () => Pick<WorkspaceApi, "importPipelinePlan"> = getEngine,
+  // what opening or closing something does to the page shown (F-719, ADR 0131)
+  pages: { show(): void; reset(): void } = { show() {}, reset() {} },
 ): CanvasStore {
   return createStore<WorkspaceState & WorkspaceActions>()((set, get, store) => {
     // a result for a superseded tab or project is dropped
@@ -1685,6 +1722,7 @@ export function createCanvasStore(
     });
 
     async function openTab(opened: WorkflowTab): Promise<void> {
+      pages.show();
       const isNew = !get().tabs.some((t) => t.id === opened.id);
       const tab = isNew ? opening(opened) : opened;
       if (isNew) set({ tabs: [...get().tabs, tab] });
@@ -1850,6 +1888,7 @@ export function createCanvasStore(
       },
 
       async show(summary, source = "project") {
+        pages.reset();
         generation++;
         pendingMove = null;
         pendingPlacement = null;
@@ -1879,6 +1918,7 @@ export function createCanvasStore(
 
       projectGone() {
         if (get().source !== "project") return;
+        pages.reset();
         generation++;
         pendingPlacement = null;
         clearSelection();
@@ -1997,6 +2037,11 @@ export function createCanvasStore(
           historyNotice: null,
           summary: {
             ...summary,
+            // read from the store: a `changed` before this one may have landed while this one waited
+            files: foldFiles(
+              get().summary?.files ?? summary.files,
+              change.files,
+            ),
             revision: change.revision,
             workflows: change.workflows,
           },
@@ -2051,6 +2096,7 @@ export function createCanvasStore(
           toast({ text: result.message, tone: "error", key: "navigation" });
           return { ok: false, message: result.message };
         }
+        pages.show();
         // the path the user took replaces whatever trail an open tab had
         const crumbed = tabFor(result, [
           ...(active.trail ?? []),
@@ -2150,26 +2196,28 @@ export function createCanvasStore(
         set({ activeTab: null, content: EMPTY });
       },
 
-      setViewport(tab, viewport, user) {
+      setViewport(tab, viewport, user, size) {
         const viewports = new Map(get().viewports);
         // a fit (the button, a refit) is not the user's own: it lets the next resize refit again
-        viewports.set(tab, { ...viewport, user });
+        viewports.set(tab, { ...viewport, user, size });
         set({ viewports });
       },
 
       revealCode(path, range) {
+        pages.show();
         set({
           reveal: { path, start: range.start, end: range.end, seq: ++requests },
         });
       },
 
       focusOn(id) {
+        pages.show();
         set({ focusNode: { id, seq: ++requests } });
       },
 
       async selectTab(id) {
         const tab = get().tabs.find((t) => t.id === id);
-        if (tab !== undefined) await load(tab);
+        if (tab !== undefined) await openTab(tab);
       },
 
       setMode(tabId, mode) {
@@ -2984,7 +3032,20 @@ export function createCanvasStore(
   });
 }
 
-export const canvasStore = createCanvasStore(getEngine, isReadOnly);
+export const canvasStore = createCanvasStore(
+  getEngine,
+  isReadOnly,
+  undefined,
+  undefined,
+  {
+    show: showWorkflow,
+    reset: () => {
+      pageStore.getState().reset();
+      // the palette search belongs to the project it was typed in
+      leftViewStore.getState().setQuery("");
+    },
+  },
+);
 onEngineChange((change) => void canvasStore.getState().changed(change));
 
 export function useWorkspace<T>(

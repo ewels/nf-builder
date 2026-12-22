@@ -2,8 +2,11 @@ import { installedPackVersions } from "@nf-builder/engine";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { AppShell, canvasCounts } from "../src/app-shell";
+import { railGithubView } from "../src/github/control-view";
 import { COLUMN_LIMITS } from "../src/layout/layout-store";
-import { AppHeader } from "../src/shell/app-header";
+import { AppHeader, WelcomeHeader } from "../src/shell/app-header";
+import { Rail } from "../src/shell/rail";
+import SettingsPage from "../src/shell/settings-page";
 import { SideColumn } from "../src/shell/side-column";
 
 // the builder shell shows once the app has started; before that the page is the welcome chrome (ADR 0112)
@@ -50,41 +53,39 @@ describe("@nf-builder/web", () => {
     ]);
     expect(html.indexOf("</header>")).toBeLessThan(html.indexOf("<aside"));
   });
-  it("UX-01 LA-02: the header has the project switcher, save state, New project… and Export (no Import, ADR 0123), and a Nextflow version selector listing exactly the engine's installed packs", () => {
+  it("UX-01: the header has the project switcher and save state, and no Import, New project…, Export or version (the rail and Settings have them, F-719)", () => {
     const html = renderToStaticMarkup(<AppShell />);
-    const header = /<header[\s\S]*<\/header>/.exec(html)?.[0] ?? "";
-    expect(header).toContain("No project");
+    const whole = /<header[\s\S]*?<\/header>/.exec(html)?.[0] ?? "";
+    expect(whole).toContain("No project");
+    // the project switcher's menu has its own New project… and Export project…
+    const header = whole.replace(
+      /<div class="project-switcher">[\s\S]*(?=<p class="save-state")/,
+      "",
+    );
     expect(header).toMatch(/<p[^>]*role="status"[^>]*>Nothing to save<\/p>/);
-    expect(header).toMatch(
-      /<button(?![^>]*disabled)[^>]*>New project…<\/button>/,
+    for (const gone of ["Import", "New project…", "Export", "Nextflow version"])
+      expect(header).not.toContain(gone);
+    // Export is disabled with no project (F-404)
+    expect(html).toMatch(
+      /<button[^>]*disabled=""[^>]*aria-label="Export"|<button[^>]*aria-label="Export"[^>]*disabled=""/,
     );
-    // Export is disabled with no project (F-404); there is no Import button: importing is in New project… (UX-01, ADR 0123)
-    expect(header).not.toContain("Import");
-    expect(header).toMatch(
-      /<button[^>]*disabled[^>]*>(<svg.*?<\/svg>)?Export \.zip<\/button>/,
+  });
+
+  it("UX-01 LA-02: Settings has a Nextflow version selector listing exactly the engine's installed packs (F-719)", () => {
+    const html = renderToStaticMarkup(
+      <SettingsPage languageVersions={installedPackVersions()} />,
     );
-    expect(header).toContain('aria-label="Nextflow version"');
+    expect(html).toContain("Nextflow version");
     const options = [
-      ...header.matchAll(/<div role="option"[^>]*data-value="([^"]+)"/g),
+      ...html.matchAll(/<div role="option"[^>]*data-value="([^"]+)"/g),
     ].map((m) => m[1]);
     expect(options).toEqual([...installedPackVersions()]);
     expect(options.length).toBeGreaterThan(0);
   });
 
-  it("F-203 F-319 UX-01: New project… is enabled and opens the dialog on its last route", () => {
+  it("F-203 F-319 UX-01: New project… is enabled on the welcome header and opens the dialog on its last route", () => {
     const onNewProject = vi.fn();
-    const tree = AppHeader({
-      languageVersions: ["26.10"],
-      projectControls: null,
-      saveLabel: "Saved",
-      saved: true,
-      saveFailed: null,
-      history: null,
-      onNewProject,
-      onExport: () => undefined,
-      onExportNow: () => undefined,
-      canExport: false,
-    });
+    const tree = WelcomeHeader({ onNewProject });
     const found: { disabled?: boolean; onClick?: () => void }[] = [];
     const walk = (node: unknown): void => {
       if (Array.isArray(node)) {
@@ -108,14 +109,11 @@ describe("@nf-builder/web", () => {
   it("F-319 UX-01 ADR-0123: the header has no Import button: it is in the New project dialog and the welcome page", () => {
     const html = renderToStaticMarkup(
       AppHeader({
-        languageVersions: ["26.10"],
         projectControls: null,
         saveLabel: "Saved",
         saved: true,
         saveFailed: null,
         history: null,
-        onNewProject: () => undefined,
-        onExport: () => undefined,
         onExportNow: () => undefined,
         canExport: false,
       }),
@@ -251,14 +249,11 @@ describe("F-703 shell", () => {
   it("F-703 F-717 UX-04 UX-01: the read-only header shows the app name, project switcher and a one-click Export .zip, with no visible save state, New project…, Import, Export dialog button or version selector", () => {
     const html = renderToStaticMarkup(
       AppHeader({
-        languageVersions: ["26.10"],
         projectControls: <span>switcher</span>,
         saveLabel: "Saved",
         saved: true,
         saveFailed: null,
         history: null,
-        onNewProject: () => undefined,
-        onExport: () => undefined,
         onExportNow: () => undefined,
         canExport: false,
         readOnly: true,
@@ -290,51 +285,48 @@ describe("F-703 shell", () => {
   it("F-201 F-703: editable, the shell has only an empty notices container after the header", () => {
     const html = renderToStaticMarkup(<AppShell />);
     expect(html).toContain(
-      '</header><div class="app-notices"><div class="read-only-note" role="status"></div></div><div class="app-columns"',
+      '</header><div class="app-notices"><div class="read-only-note" role="status"></div></div><div class="app-body"><nav class="rail" aria-label="Project">',
     );
+    expect(html).toContain('</nav><div class="app-columns"');
     expect(html).toContain('<div class="app-shell">');
   });
 });
 
-describe("F-404 header Export", () => {
-  const props = {
-    languageVersions: ["26.10"],
-    projectControls: null,
-    saveLabel: "Saved",
-    saved: true,
-    saveFailed: null,
-    history: null,
-    onNewProject: () => undefined,
-  };
+describe("F-404 Export", () => {
+  const rail = (canExport: boolean) =>
+    renderToStaticMarkup(
+      <Rail
+        page="workflow"
+        missing={new Set()}
+        github={railGithubView({
+          projectId: null,
+          source: null,
+          mode: "none",
+          login: null,
+          changes: null,
+          remote: null,
+        })}
+        canExport={canExport}
+        onOpen={() => undefined}
+        onGithub={() => undefined}
+        onExport={() => undefined}
+      />,
+    );
+  const button = (html: string) =>
+    /<button[^>]*aria-label="Export"[^>]*>/.exec(html)?.[0] ?? "";
   it("F-404 F-717 UX-62: Export is disabled with no project and enabled with one; read-only renders the small secondary Export .zip that downloads at once (ADR 0056, ADR 0103)", () => {
-    const off = renderToStaticMarkup(
-      <AppHeader
-        {...props}
-        canExport={false}
-        onExport={() => undefined}
-        onExportNow={() => undefined}
-      />,
-    );
-    expect(off).toMatch(
-      /<button[^>]*disabled[^>]*>(<svg.*?<\/svg>)?Export \.zip<\/button>/,
-    );
-    const on = renderToStaticMarkup(
-      <AppHeader
-        {...props}
-        canExport
-        onExport={() => undefined}
-        onExportNow={() => undefined}
-      />,
-    );
-    expect(on).toMatch(
-      /<button(?![^>]*disabled)[^>]*>(<svg.*?<\/svg>)?Export \.zip<\/button>/,
-    );
+    expect(button(rail(false))).toContain("disabled");
+    expect(button(rail(true))).toContain('class="rail-item"');
+    expect(button(rail(true))).not.toContain("disabled");
     const ro = renderToStaticMarkup(
       <AppHeader
-        {...props}
+        projectControls={null}
+        saveLabel="Saved"
+        saved={true}
+        saveFailed={null}
+        history={null}
         readOnly
         canExport
-        onExport={() => undefined}
         onExportNow={() => undefined}
       />,
     );

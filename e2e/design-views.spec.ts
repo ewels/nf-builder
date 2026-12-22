@@ -15,8 +15,10 @@ import {
 } from "./canvas.ts";
 import {
   appendToLine,
+  clickCode,
   codeStatus,
   editor,
+  expectCodeUnscrolled,
   F208_BEFORE,
   GREETED_LINE,
   lineNumberOf,
@@ -315,7 +317,7 @@ test("F-717 step 2 UX-27: the code view has a status line and no file-name strip
   );
 
   // the cursor's place, at line 9, column 5
-  await page.locator(".monaco-editor .view-lines").click();
+  await clickCode(page);
   await page.keyboard.press("ControlOrMeta+Home");
   for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowDown");
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
@@ -613,6 +615,7 @@ async function codeReady(page: Page): Promise<void> {
   await expect(page.locator(".monaco-editor .scrollbar.visible")).toHaveCount(
     0,
   );
+  await expectCodeUnscrolled(page);
 }
 
 test(
@@ -677,7 +680,7 @@ test(
       await template(page);
       await radio(page, "Split").click();
       await expect(editor(page)).toBeVisible();
-      await page.locator(".monaco-editor .view-lines").click();
+      await clickCode(page);
       await page.keyboard.press("ControlOrMeta+Home");
       for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowDown");
       for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");

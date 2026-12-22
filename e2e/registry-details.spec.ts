@@ -6,6 +6,7 @@ import {
   node,
   selectNode,
 } from "./canvas.ts";
+import { clickCode } from "./code-view.ts";
 import { dragConnection } from "./connect.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { detailsPane, detailsReady } from "./details.ts";
@@ -126,7 +127,7 @@ test("F-506 FI-22: registry files open read-only, and Edit and Code are disabled
   );
   const before = await readFile(page, `${FOLDER}/main.nf`);
   const lines = page.locator(".monaco-editor .view-lines");
-  await lines.click();
+  await clickCode(page);
   await page.keyboard.type("x");
   await page.keyboard.press("ControlOrMeta+s");
   await page.waitForTimeout(500);

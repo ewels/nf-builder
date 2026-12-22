@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { layoutSettled, node } from "./canvas.ts";
+import { clickCode } from "./code-view.ts";
 import { chooseSegment } from "./controls.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { readProject } from "./engine.ts";
@@ -62,7 +63,7 @@ const codeOf = (form: Locator): Promise<string> =>
 async function setClosure(form: Locator, field: string, text: string) {
   const host = form.locator(`.closure-editor-host[data-field="${field}"]`);
   await expect(host).toBeVisible();
-  await host.locator(".view-lines").click();
+  await clickCode(host);
   await form.page().keyboard.press("ControlOrMeta+a");
   await form.page().keyboard.insertText(text);
 }
@@ -205,7 +206,7 @@ test("F-305 UX-43 UX-44: the Code tab of a chain shows its expression and applie
   await expect
     .poll(() => codeOf(form))
     .toBe("greetings.map { g -> g.toUpperCase() }");
-  await form.locator(".code-tab .monaco-editor .view-lines").click();
+  await clickCode(form.locator(".code-tab"));
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.insertText("greetings.map { g -> g.trim() }.view()");
   await expect(form.getByRole("button", { name: "Apply" })).toBeEnabled();

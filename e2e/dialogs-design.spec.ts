@@ -28,6 +28,7 @@ import {
   readFile,
   switcher,
 } from "./projects.ts";
+import { railItem } from "./rail.ts";
 import { createFromTemplate, openNewProjectDialog } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
 import { chooseZip, closeImportReport, writeZip } from "./zips.ts";
@@ -109,8 +110,7 @@ const OPENERS: readonly Opener[] = [
   {
     title: "Export project",
     hint: false,
-    open: (page) =>
-      page.getByRole("banner").getByRole("button", { name: "Export" }).click(),
+    open: (page) => railItem(page, "Export").click(),
   },
   {
     title: "Add docs publishing",

@@ -1,0 +1,124 @@
+/* A rail page: the page bar, a scrolling body with one centred column, and the problems panel (F-719, ADR 0131). */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.page:focus-visible,
+.page-bar h2:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.page-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--page-bar-height);
+  padding: 0 var(--space-4);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.page-bar h2 {
+  flex: none;
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.page-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.page-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-8) var(--space-4) var(--space-6);
+}
+
+.page-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.interim-page {
+  align-items: flex-start;
+}
+
+.interim-page p,
+.settings-text {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.settings-card {
+  padding: var(--space-4) var(--space-5);
+}
+
+.settings-card h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: var(--weight-semibold);
+}
+
+/* a control with no trailing button runs to the card's edge */
+.settings-card .form-row > input,
+.settings-card .form-row > .select-trigger {
+  grid-column: 2 / -1;
+}
+
+.settings-card .select-trigger {
+  width: 100%;
+}
+
+.settings-card .form-row:last-child {
+  padding-bottom: 0;
+}
+
+/* a value row is a description list, laid out as any form row */
+.settings-card dl.form-row,
+.settings-card dd {
+  margin: 0;
+}
+
+.settings-action {
+  display: flex;
+}
+
+.settings-value {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--control-md);
+  overflow-wrap: anywhere;
+}
+
+.settings-delete-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.settings-delete-row p {
+  flex: 1;
+}
+
+.settings-delete-row .btn {
+  flex: none;
+}

@@ -250,14 +250,11 @@ describe("F-202 project UI", () => {
   it("F-202 QA-10: the header exposes the save error as visually hidden text", () => {
     const html = renderToStaticMarkup(
       <AppHeader
-        languageVersions={["26.10"]}
         projectControls={null}
         saveLabel="Save failed"
         saved={false}
         saveFailed="disk full"
         history={null}
-        onNewProject={noop}
-        onExport={noop}
         onExportNow={noop}
         canExport={false}
       />,

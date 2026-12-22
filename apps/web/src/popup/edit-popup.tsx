@@ -72,7 +72,7 @@ function PopupDialog(): JSX.Element | null {
     }
     focusField(dialog.current, fieldName(focus.section, focus.row, focus.part));
   }, []);
-  // the focus goes back to what opened the popup, or to its node if that was replaced
+  // the focus goes back to what opened the popup, or to its node if that was replaced; with neither, to the centre
   useEffect(
     () => () => {
       const back =
@@ -81,7 +81,7 @@ function PopupDialog(): JSX.Element | null {
           : document.querySelector<HTMLElement>(
               `.react-flow__node[data-id="${CSS.escape(node ?? "")}"]`,
             );
-      back?.focus();
+      (back ?? document.querySelector<HTMLElement>("main"))?.focus();
     },
     [opener, node],
   );

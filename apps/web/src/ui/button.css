@@ -52,6 +52,18 @@
   background: var(--surface-2);
 }
 
+/* opens a destructive confirmation from a page: a secondary button in the danger colours */
+.btn-danger-outline {
+  background: var(--surface);
+  color: var(--danger-text);
+  border-color: var(--danger);
+}
+
+.btn-danger-outline:hover {
+  border-color: var(--danger-text);
+  background: var(--surface-2);
+}
+
 .btn-ghost {
   background: transparent;
   color: var(--text);
@@ -153,7 +165,7 @@ a.btn-secondary {
   text-decoration: none;
 }
 
-/* The header's View on GitHub and Docs links (UX-01, UX-63, ADR 0123) look like its ghost buttons, with no underline. */
+/* The header's Docs link (UX-01) looks like its ghost buttons, with no underline. */
 .app-header a.btn-ghost {
   text-decoration: none;
 }

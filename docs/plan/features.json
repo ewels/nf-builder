@@ -1852,14 +1852,14 @@
       ],
       "steps": [
         "The builder with a process selected matches the Builder artboard in light and the BuilderDark artboard in dark",
-        "Header: New project… as a ghost button, a primary \"Export .zip\" with a download icon (no Import button, ADR 0123), \"✓ Saved in this browser\" with Undo and Redo icon buttons beside it, \"Nextflow\" before the version, a plain project switcher with a chevron, dividers between groups, a theme icon button with a menu for Light, Dark and System, and the storage-persistence message as a banner instead of header text",
+        "Header: \"✓ Saved in this browser\" with Undo and Redo icon buttons beside it, a plain project switcher with a chevron, a divider after the app name, a Docs link, a theme icon button with a menu for Light, Dark and System, and the storage-persistence message as a banner instead of header text; New project…, Export and the version are in the project switcher, the rail and Project settings (ADR 0131)",
         "Palette: search with a search icon, the `/` key hint and the placeholder \"Search components\"; letter badges (P, W, A, p, o) in the kind tints; Processes, Workflows and Params & outputs open by default; the registry block reads \"Registry\" and \"Type to search modules and plugins. Snapshot from <date>.\"; the Components and Files switch spans the column",
         "Canvas: a + button in the tab strip; the breadcrumb shows \"<file> / <workflow>\" with the plugin strip beside it; the view-mode control floats at the canvas's top right; node badges sit inside the strip; nodes use the anatomy in ADR 0103 and both templates open with readable labels; the minimap is smaller with kind-tinted nodes and the selection in the selection colour; the React Flow attribution as ADR 0103 decides; context menu items have icons, separators, keys and Delete in the danger colour",
         "Details pane: kind tile, name and subtitle (\"Typed process · local module\"); a definition list for File, Label, Container and Tag; input and output cards with the link right-aligned on the name line and the description under it; a status note (\"✓ Valid for Nextflow 26.10\" or the problem count); the status bar shows the `nextflow.enable.types = true` hint when types are on",
         "@visual baselines for the builder with a process selected, light and dark, and for both templates' initial fit are compared side by side with the Builder and BuilderDark PNGs before merge"
       ],
       "passes": true,
-      "notes": "Audit: Builder. ADR 0103 decides the node anatomy and fit zoom (revisits ADR 0101 Metrics) and the attribution. The grouped type-ahead palette search from the component spec is not adopted: the palette stays a filter (UX-11, UX-14, UX-15; ADR 0103). From F-710: the canvas min zoom is 0.2 so a Split pane can fit a template graph; the 0.85 fit floor from ADR 0103 applies to the first fit and Fit view, not the refit after Split (F-710 step 4 keeps every node inside the pane). Run expectNoAxeViolations (F-701's e2e/a11y.ts) on the screens it changes. Built on feat/F-713; settled points and differences in ADR 0106. Baselines from CI run 47618284774 are committed (67ed238). Follow-ups after review: the details header has Edit, Code and More icon buttons with Copy and Delete in More (ADR 0106 point 15); canvas dots are 2 px, tabs start with a glyph, port descriptions render code spans (point 16). Compared side by side with the Builder artboards on 2026-12-06 (CI run 47618284774 and the follow-up); differences fixed or recorded in ADR 0106 point 17; passes true. 2026-12-16: step 2 reworded, the header has no Import button (maintainer; ADR 0123)."
+      "notes": "Audit: Builder. ADR 0103 decides the node anatomy and fit zoom (revisits ADR 0101 Metrics) and the attribution. The grouped type-ahead palette search from the component spec is not adopted: the palette stays a filter (UX-11, UX-14, UX-15; ADR 0103). From F-710: the canvas min zoom is 0.2 so a Split pane can fit a template graph; the 0.85 fit floor from ADR 0103 applies to the first fit and Fit view, not the refit after Split (F-710 step 4 keeps every node inside the pane). Run expectNoAxeViolations (F-701's e2e/a11y.ts) on the screens it changes. Built on feat/F-713; settled points and differences in ADR 0106. Baselines from CI run 47618284774 are committed (67ed238). Follow-ups after review: the details header has Edit, Code and More icon buttons with Copy and Delete in More (ADR 0106 point 15); canvas dots are 2 px, tabs start with a glyph, port descriptions render code spans (point 16). Compared side by side with the Builder artboards on 2026-12-06 (CI run 47618284774 and the follow-up); differences fixed or recorded in ADR 0106 point 17; passes true. 2026-12-16: step 2 reworded, the header has no Import button (maintainer; ADR 0123). 2026-12-22: step 2 reworded for the editor rail (F-719, ADR 0131)."
     },
     {
       "id": "F-714",
@@ -2151,12 +2151,12 @@
         "F-408"
       ],
       "steps": [
-        "The header control shows not linked, signed out, up to date and 'N changes' for the matching projects, and opens the push dialog",
+        "The rail's GitHub item says not linked, signed out, up to date and 'N changes' for the matching projects, and opens the push dialog",
         "The welcome page lists each linked project's change count",
         "With unpushed changes a reload asks first; after a push, or with no changes, it does not"
       ],
       "passes": true,
-      "notes": "Passes 2026-12-16 (e2e/github-status.spec.ts). For a linked project the account dialog is reached through Commit and push (ADR 0118 point 11). F-201 and F-714 baselines updated from CI run 49708793712. 2026-12-16: the control reads Connect GitHub, Not synced and Sync · … (ADR 0120 point 2). The Sync control is primary in every linked state the account states carry the GitHub mark, and an unlinked project shows the account control instead of Not synced (maintainer; ADR 0121), reading Not linked once GitHub is connected (ADR 0122). A linked project's header shows View on GitHub instead of Export .zip, which moves to the project switcher (maintainer; ADR 0123). Sync is primary only with changes to push, secondary otherwise (maintainer; ADR 0124)."
+      "notes": "Passes 2026-12-16 (e2e/github-status.spec.ts). For a linked project the account dialog is reached through Commit and push (ADR 0118 point 11). F-201 and F-714 baselines updated from CI run 49708793712. 2026-12-16: the control reads Connect GitHub, Not synced and Sync · … (ADR 0120 point 2). The Sync control is primary in every linked state the account states carry the GitHub mark, and an unlinked project shows the account control instead of Not synced (maintainer; ADR 0121), reading Not linked once GitHub is connected (ADR 0122). A linked project's header shows View on GitHub instead of Export .zip, which moves to the project switcher (maintainer; ADR 0123). Sync is primary only with changes to push, secondary otherwise (maintainer; ADR 0124). 2026-12-22: step 1 reworded for the editor rail (F-719, ADR 0131)."
     },
     {
       "id": "F-411",
@@ -2217,14 +2217,14 @@
         "F-410"
       ],
       "steps": [
-        "Signed in, Start blank with Create a GitHub repository ticked creates a private repository named after the project under the signed-in account, links the project to it and opens Commit and push with Commit directly to its default branch selected; after the push the header reads Sync · up to date",
+        "Signed in, Start blank with Create a GitHub repository ticked creates a private repository named after the project under the signed-in account, links the project to it and opens Commit and push with Commit directly to its default branch selected; after the push the rail's GitHub item says up to date",
         "From a template does the same; the template's README.md shows as modified and replaces GitHub's starting README on the first push",
         "A name that already exists and a token that may not create repositories each keep the New project dialog open with a message on the repository fields saying what to do, and create nothing",
         "Signed out, the option is unavailable and offers Sign in to GitHub…",
         "The GitHub account dialog asks for Contents, Workflows and Repository creation: Read and write, says Repository creation is needed only to create new repositories, and its token link opens GitHub's new-token page prefilled with those three permissions"
       ],
       "passes": true,
-      "notes": "Passes 2026-12-16 (e2e/github-create.spec.ts) against the mocked GitHub; live checks of the name-taken text and selected-repository tokens wait for the maintainer (#121)."
+      "notes": "Passes 2026-12-16 (e2e/github-create.spec.ts) against the mocked GitHub; live checks of the name-taken text and selected-repository tokens wait for the maintainer (#121). 2026-12-22: step 1 reworded for the editor rail (F-719, ADR 0131)."
     },
     {
       "id": "F-414",
@@ -2254,6 +2254,193 @@
       ],
       "passes": true,
       "notes": "Added 2026-12-20 (maintainer request: pass a GitHub repo name and import it as a building block, typed only; nested params from the command line set up automatically; an import wizard with checkboxes for which config files to include; scope-change, ADR 0128). The command-line params form also replaces ADR 0076's record placeholders on Include pipeline's local route; f314-include-calls changes accordingly. Reuse F-401's client, `planImport` and `importErrorView`; the worker decodes bytes (ADR 0057); refuse in read-only (ADR 0056). Out of scope: legacy pipelines and their named workflows, a repository subfolder, an editable ignore list, a config step on the local route, rewriting selectors, wiring single nested params on the canvas, and recording where the folder came from. Done 2026-12-20: every step passes (e2e/github-pipeline.spec.ts against a mocked GitHub; oracle cases f414-pipeline-repo, f414-import-pipeline, f414-cli-params and f414-required-nested-param lint clean and stub-run); the plan was deleted when the feature landed. The `@visual` shot of both dialog steps needs its baselines from CI (ADR 0021). Follow-ups: the config view's selector match counts don't follow calls into an included pipeline; a typed entry script with a UTF-8 BOM is refused, as Nextflow 26.10.7 can't parse it (upstream-bugs 49). 2026-12-20: the four `@visual` baselines (include-pipeline-{1,2}-{light,dark}) were committed from PR #127's CI run; an empty config file in the review gets the warning \"It's empty.\"."
+    },
+    {
+      "id": "F-719",
+      "milestone": "M7",
+      "description": "Editor rail, pages, slim top bar and project settings page.",
+      "spec": [
+        "UX-01",
+        "UX-02",
+        "UX-03",
+        "UX-04",
+        "UX-63",
+        "QA-01",
+        "QA-10",
+        "ADR-0131"
+      ],
+      "depends_on": [
+        "F-717",
+        "F-413"
+      ],
+      "steps": [
+        "The rail lists the nine items (Workflow, Params, Samplesheet, Config, Metro map, Docs site, GitHub, Export, Settings); choosing one opens its page and marks it current, by mouse and by keyboard",
+        "The top bar holds only the project menu, save state, undo, redo, Docs and theme; New project…, Export and the GitHub state are all still reachable",
+        "Settings renames the project, shows the Nextflow version and deletes the project after confirmation",
+        "Leaving Workflow and coming back keeps tabs, modes, selection and canvas position",
+        "At 1440, 1200 and 1024 px wide nothing overflows; below 1024 px the rail is absent"
+      ],
+      "passes": true,
+      "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
+    },
+    {
+      "id": "F-720",
+      "milestone": "M7",
+      "description": "Params, Config, Metro map and Docs site as full pages with a no-file-yet state.",
+      "spec": [
+        "UX-16",
+        "UX-20",
+        "UX-27",
+        "FI-10",
+        "FI-13",
+        "FI-42",
+        "FI-43",
+        "FI-50",
+        "FI-51",
+        "FI-52",
+        "FI-53",
+        "FI-54",
+        "FI-55",
+        "QA-10",
+        "ADR-0131"
+      ],
+      "depends_on": [
+        "F-719"
+      ],
+      "steps": [
+        "Each page opens from the rail, from Files and from a problem, and never as a tab",
+        "With no nextflow_schema.json, Params shows the \"+\" and Create schema creates it with the script's params; one undo removes it and the \"+\" returns",
+        "With no metro map, Add metro map creates the map with the typed title, honours \"Show it in the README\", and shows the drawn map full page",
+        "With no docs workflow, Docs site adds only the missing files",
+        "The metro map fills the page beside the rail, with no details column"
+      ],
+      "passes": false,
+      "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
+    },
+    {
+      "id": "F-721",
+      "milestone": "M7",
+      "description": "Samplesheets page: none, one or several samplesheet schemas under any file name.",
+      "spec": [
+        "FI-13",
+        "QA-10",
+        "ADR-0096",
+        "ADR-0131"
+      ],
+      "depends_on": [
+        "F-720"
+      ],
+      "steps": [
+        "A project whose param links assets/schema_fubar.json opens it from the rail",
+        "Two linked schemas and one unlinked are listed in the right groups, and each can be edited",
+        "A project with none shows the empty page with no \"+\" and no problem reported",
+        "Add samplesheet with a record type creates the file with that record's columns, links it, and creates nextflow_schema.json when missing; one undo reverts all of it",
+        "Linking an unlinked file moves it to the linked group and changes only the schema key",
+        "The new schemas pass the existing validation, and pnpm oracle stays green"
+      ],
+      "passes": false,
+      "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
+    },
+    {
+      "id": "F-722",
+      "milestone": "M7",
+      "description": "GitHub page: changes, diff, commit and push in one full page.",
+      "spec": [
+        "UX-63",
+        "QA-10",
+        "ADR-0118",
+        "ADR-0120",
+        "ADR-0131"
+      ],
+      "depends_on": [
+        "F-720"
+      ],
+      "steps": [
+        "The rail badge shows the number of changes, and the page lists them by Added, Modified and Deleted",
+        "Choosing a file shows its diff without losing the commit message",
+        "Pushing to the branch and to a new branch both work against the mocked GitHub, and end up to date",
+        "Every failure state of the old dialog is reachable and offers the same recovery",
+        "Signed out, the page shows the changes and offers Sign in to GitHub…"
+      ],
+      "passes": false,
+      "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
+    },
+    {
+      "id": "F-723",
+      "milestone": "M7",
+      "description": "Metro map settings (title, style, legend, line names and colours) that survive regeneration.",
+      "spec": [
+        "FI-50",
+        "FI-51",
+        "FI-52",
+        "FI-53",
+        "FI-54",
+        "FI-55",
+        "ADR-0097",
+        "ADR-0110",
+        "ADR-0131"
+      ],
+      "depends_on": [
+        "F-720"
+      ],
+      "steps": [
+        "Each setting changes the drawing, and one undo restores it",
+        "After renaming and recolouring a line, adding a process and a new branch keeps that line's name and colour",
+        "After removing the branch, the remaining lines keep theirs",
+        "A map with no settings is byte for byte what it was; the existing goldens don't change",
+        "Regenerating a hand-edited map keeps its style, legend and line settings",
+        "New fixtures render in pnpm oracle --nf-metro"
+      ],
+      "passes": false,
+      "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
+    },
+    {
+      "id": "F-724",
+      "milestone": "M7",
+      "description": "Imported metro maps are drawn and never written.",
+      "spec": [
+        "FI-50",
+        "FI-51",
+        "FI-52",
+        "FI-53",
+        "FI-54",
+        "FI-55",
+        "ADR-0097",
+        "ADR-0110",
+        "ADR-0131"
+      ],
+      "depends_on": [
+        "F-720"
+      ],
+      "steps": [
+        "An imported nf-core style map is drawn, and the project's files are unchanged afterwards",
+        "Download SVG saves the drawing",
+        "Replacing needs confirmation, and leaves the user's SVG alone unless ticked",
+        "A broken map shows the reason and a way to Code"
+      ],
+      "passes": false,
+      "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
+    },
+    {
+      "id": "F-725",
+      "milestone": "M7",
+      "description": "Create a GitHub repository for an open project from the GitHub page.",
+      "spec": [
+        "UX-60",
+        "UX-63",
+        "IO-22",
+        "ADR-0125",
+        "ADR-0131"
+      ],
+      "depends_on": [
+        "F-722"
+      ],
+      "steps": [
+        "A project started blank can be linked to a new repository, then pushed (mocked GitHub)",
+        "A taken name and a refused token keep the form open, say what to do, and link nothing"
+      ],
+      "passes": false,
+      "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
     }
   ]
 }

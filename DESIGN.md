@@ -384,7 +384,7 @@ Everything else is neutral (`bg`, `surface`, `surface-2`, `surface-sunken`, `bor
 ## Layout
 
 - A 4 px grid: `space-0` 2 to `space-12` 48. Controls are 24 (`control-sm`, dense strips), 32 (`control-md`, default) or 40 (`control-lg`, dialog primary actions and the welcome page).
-- The shell is a header (44), an optional notice, three columns (palette 264, canvas, details 320) and a status bar (26). Side columns collapse; nothing may overflow into a neighbouring column. Long tab strips scroll sideways.
+- The shell is a header (44), an optional notice, a rail (80, or 48 below 1200 px) beside the current page, and a status bar (26). The Workflow page has three columns (palette 264, canvas, details 320); every other page has a page bar (48) over one body. Side columns collapse; nothing may overflow into a neighbouring column. Long tab strips scroll sideways.
 - The canvas fits the whole graph on open and on Fit, down to a 50% zoom floor, leaving room for the floating toolbars. Prefer showing the whole pipeline over a larger zoom that crops it.
 - Forms are grids: a 132 px label column, then the control. In declaration lists, one row per declaration on one line; a description, when there is one, sits on a quiet second line under the name and type.
 - Pointer targets are at least `hit-min` (24, 44 under a coarse pointer).
@@ -416,12 +416,15 @@ Four shadows, used by role, not taste: `shadow-1` nodes, `shadow-2` the canvas t
 The shared components live in `apps/web/src/ui/`. Reuse them. Don't restyle a browser control in a feature.
 
 - **No native pickers.** Never use `<select>` or `<datalist>`: they can't be styled, don't follow the theme and behave differently per browser. Use `Select` for a fixed set, `Combobox` for search and pick, and `SuggestField` for free text with suggestions (types, stage names, operators, factories). The design lint test fails on either element in `apps/web/src`.
-- **Buttons:** primary (one per dialog or region, last in the footer), secondary, ghost (Add buttons in section heads, in the accent colour, with a plus), danger (destructive confirmations), link. Sizes sm 24, md 32, lg 40.
+- **Buttons:** primary (one per dialog or region, last in the footer), secondary, ghost (Add buttons in section heads, in the accent colour, with a plus), danger (destructive confirmations), danger outline (opens a destructive confirmation from a page), link. Sizes sm 24, md 32, lg 40.
 - **Text fields:** 32 px, `border-strong` edge, 10 px padding, focus border plus ring, invalid with a message under the field tied by `aria-describedby`. Mono variant for code.
 - **Lists and pickers:** anchored to their trigger, `shadow-3`, 28 px options, the active option in the selection tint. Long lists are searchable and grouped, with the useful few first: the directive picker leads with the directives nf-core modules actually set in a process (container, label, tag, conda; resources such as cpus and memory belong in config), then all directives with a one-line summary each, and marks the ones already added.
 - **Segmented control:** value modes (String, File, Files, Expr), view modes (Graph, Split, Code), sidebar (Components, Files).
 - **Declaration rows** (inputs, outputs, takes, emits, params, directives): grip, name (mono), the value or type, Remove. Add with the section head's Add button; never leave an empty trailing row to type into. Reorder by drag or Alt+Up and Alt+Down.
 - **Records** are first-class. A record input or output is a block with an accent left edge and a `record` tag, its fields as rows (name and type, or name and value) with Add field. Each input field has an Optional box and a description, read from and written to its `@param` tag. Renaming a field renames its uses in the script.
+- **Rail:** the nine places of a project, icon over a `text-xs` label, on `surface-2`. The current page has the `accent-subtle` background and `accent-text`. A dashed "+" marks an editor whose file doesn't exist yet; a filled count marks changes to push. Below 1200 px the labels become tooltips. Items never disappear or move with the project's state.
+- **Page bar:** the page's title (`text-lg`, semibold), its file's path in mono, a status badge, then actions and the view modes at the right. The title takes the focus when the page opens.
+- **Page cards:** a page that is a form is one centred column of cards, each with a heading and rows of label and control.
 - **Edit popup:** 720 px dialog; header with the kind badge, name and path; tabs Configure, Code, Docs; sections with Add buttons in their heads; a footer with a hint, Cancel and Apply. Title, tabs and footer stay put while the body scrolls.
 - **Palette:** search on top; "This project" (the project's own processes and workflows, found by name or path) first when it has matches; then the Nextflow language categories; then the registry. Every item can be dragged or added with Enter.
 - **Canvas nodes:** 220 px cards with the kind word and name in a header strip; ports in two columns; queue channels as circles and solid lines, value channels as diamonds and dashed lines.
@@ -438,7 +441,7 @@ Do:
 - Read the tokens from `tokens.css` through `var(--name)`; add a token there (and run `pnpm gen:design`) before using a new value twice.
 - Use the shared `ui/` components and the patterns above; extend them rather than forking them.
 - Give every field a placeholder and every icon button a name.
-- Check light, dark, 1440 and 1024 px wide, keyboard only, and long names before calling a UI change done.
+- Check light, dark, 1440, 1200 and 1024 px wide, keyboard only, and long names before calling a UI change done.
 - Pick defaults from evidence (nf-core modules, the corpus) rather than taste, and say where they came from in a comment.
 - Recapture `docs/design/screens/` and run `pnpm gen:design --pdf` after a visible change, so the references stay true.
 

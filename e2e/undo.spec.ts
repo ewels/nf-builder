@@ -1,6 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 import { canvasReady } from "./canvas.ts";
-import { canvasIds, editor, radio, syncStatus } from "./code-view.ts";
+import {
+  canvasIds,
+  clickCode,
+  editor,
+  radio,
+  syncStatus,
+} from "./code-view.ts";
 import { readProject } from "./engine.ts";
 import {
   applyThroughStore,
@@ -32,7 +38,7 @@ const redoCountIs = (page: Page, n: number) =>
  */
 async function expectEditorLacks(page: Page, text: string): Promise<void> {
   for (const key of ["Home", "End"]) {
-    await page.locator(".monaco-editor .view-lines").click();
+    await clickCode(page);
     await page.keyboard.press(`ControlOrMeta+${key}`);
     await expect(editor(page)).not.toContainText(text);
   }

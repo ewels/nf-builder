@@ -79,14 +79,11 @@ describe("F-706 theme control (ADR 0098, ADR 0103)", () => {
   it("F-706 UX-04: the control is in the read-only header as well", () => {
     const host = mount(
       <AppHeader
-        languageVersions={["26.10"]}
         projectControls={null}
         history={null}
         saveLabel="Saved in this browser"
         saved
         saveFailed={null}
-        onNewProject={() => undefined}
-        onExport={() => undefined}
         onExportNow={() => undefined}
         canExport={false}
         readOnly

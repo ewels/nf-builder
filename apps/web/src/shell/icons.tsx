@@ -80,13 +80,22 @@ export const GLYPH_PATHS = {
     "M8 5.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5zM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4",
   info: "M8 2a6 6 0 110 12A6 6 0 018 2zM8 7.5v3.5M8 5v.5",
   workflow: "M3 4h5v3H3zM8 9h5v3H8zM5.5 7v2.5H8",
+  // the rail's editors (F-719)
+  params:
+    "M2.5 4.5h6M12 4.5h1.5M2.5 11.5h1.5M7.5 11.5h6M10.2 2.8a1.7 1.7 0 110 3.4 1.7 1.7 0 010-3.4zM5.8 9.8a1.7 1.7 0 110 3.4 1.7 1.7 0 010-3.4z",
+  samplesheet: "M2.5 3h11v10h-11zM2.5 6.5h11M2.5 9.8h11M6.5 3v10",
+  config:
+    "M6 2.5c-1.8 0-2 .8-2 2v1.6C4 7.3 3.4 8 2.5 8c.9 0 1.5.7 1.5 1.9v1.6c0 1.2.2 2 2 2M10 2.5c1.8 0 2 .8 2 2v1.6c0 1.2.6 1.9 1.5 1.9-.9 0-1.5.7-1.5 1.9v1.6c0 1.2-.2 2-2 2",
+  "metro-map":
+    "M2 11.5h3.5L10 5h4M3.6 10a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM12 3.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3z",
+  "docs-site": "M3 2.5h7.5L13 5v8.5H3zM5.5 7h5M5.5 10h5",
   error: "M8 2 14.5 13h-13zM8 6.5v3M8 11.2v.1",
   // the Welcome and States artboards' glyphs (F-714)
   search: "M7 2.5a4.5 4.5 0 110 9 4.5 4.5 0 010-9zM10.5 10.5L14 14",
   warning: "M8 2l6.5 11.5h-13zM8 6.5v3M8 11.5v.5",
   alert: "M8 2a6 6 0 110 12A6 6 0 018 2zM8 5v3.5M8 11v.5",
   external: "M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5",
-  // two curved arrows: the GitHub sync control (UX-63)
+  // two curved arrows: sync with GitHub (UX-63)
   sync: "M13 6.5A5 5 0 0 0 3.6 5M3 9.5A5 5 0 0 0 12.4 11M3.5 2.5V5H6M12.5 13.5V11H10",
   template:
     "M4 2.5h8A1.5 1.5 0 0113.5 4v8a1.5 1.5 0 01-1.5 1.5H4A1.5 1.5 0 012.5 12V4A1.5 1.5 0 014 2.5zM2.5 6.5h11M6.5 6.5v7",

@@ -3,6 +3,7 @@ import {
   controlView,
   OPENS_ACCOUNT,
   OPENS_PUSH,
+  railGithubView,
 } from "../src/github/control-view";
 import type { ChangeList, GithubSource } from "../src/workspace/types";
 
@@ -129,6 +130,24 @@ describe("F-410 step 1 UX-63: controlView", () => {
     expect(v.ariaLabel).toBe(
       "Sync · 3 changes: GitHub repository o/n. Opens Commit and push.",
     );
+    // the rail's item says the same states, in the same precedence (F-719)
+    const rail = (over: object) =>
+      railGithubView({ ...withId, ...over } as never).ariaLabel;
+    expect(rail({ mode: "none", login: null })).toBe("GitHub, signed out");
+    expect(rail({ changes: { kind: "no-baseline", source } })).toBe(
+      "GitHub, changes not checked yet",
+    );
+    expect(rail({ changes: ok(2), remote: moved })).toBe(
+      "GitHub, branch moved",
+    );
+    expect(rail({ changes: ok(2), remote: { ...moved, projectId: "q" } })).toBe(
+      "GitHub, 2 changes to push",
+    );
+    expect(rail({ changes: ok(1) })).toBe("GitHub, 1 change to push");
+    expect(rail({ remote: { ...moved, head: SHA } })).toBe(
+      "GitHub, up to date",
+    );
+    expect(rail({ changes: null })).toBe("GitHub, checking changes");
   });
 
   it("F-410 UX-63: a linked project whose changes aren't read yet reads Sync, not Sync · up to date", () => {

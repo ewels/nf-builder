@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady, clickEmptyCanvas, layoutSettled } from "./canvas.ts";
-import { editor } from "./code-view.ts";
+import { clickCode, editor } from "./code-view.ts";
 import { readProject } from "./engine.ts";
 import {
   appStarted,
@@ -173,7 +173,7 @@ export async function openStoredFixture(
 /** Types a new last line `text` into the open code view. */
 export async function typeComment(page: Page, text: string): Promise<void> {
   await expect(editor(page)).toBeVisible();
-  await page.locator(".monaco-editor .view-lines").click();
+  await clickCode(page);
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.press("Enter");
   await page.keyboard.insertText(text);

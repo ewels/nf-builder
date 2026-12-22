@@ -7,6 +7,7 @@ import {
   layoutSettled,
   openFixture,
 } from "./canvas.ts";
+import { clickCode } from "./code-view.ts";
 import { watchForCspViolations } from "./csp.ts";
 import {
   addDialog,
@@ -402,7 +403,7 @@ test("F-210 UX-20 UX-52 IO-02: a script with a workflow opens its canvas tab, RE
   const lines = page.locator(".monaco-editor .view-lines");
   await expect(lines).not.toHaveText("");
   const shown = await lines.textContent();
-  await lines.click();
+  await clickCode(page);
   await page.keyboard.type("x");
   await page.keyboard.press("ControlOrMeta+s");
   await page.waitForTimeout(500);

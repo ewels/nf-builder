@@ -6,6 +6,7 @@ import { githubAccount } from "../src/github/account-store";
 import { GithubControlHost } from "../src/github/github-control";
 import { githubSync } from "../src/github/sync-store";
 import { projectStore } from "../src/project/project-store";
+import { RailHost } from "../src/shell/rail";
 import { INITIAL_STATUS, type ProjectMeta } from "../src/workspace/types";
 
 (
@@ -41,7 +42,7 @@ const meta = (linked: boolean): ProjectMeta =>
       : undefined,
   }) as unknown as ProjectMeta;
 
-const show = (linked: boolean) => {
+const show = (linked: boolean, view = <GithubControlHost />) => {
   act(() => {
     projectStore().setState({
       status: { ...INITIAL_STATUS, current: meta(linked) },
@@ -57,22 +58,33 @@ const show = (linked: boolean) => {
         count: 2,
       },
     });
-    root.render(<GithubControlHost />);
+    root.render(view);
   });
   return host.querySelector("button") as HTMLButtonElement;
 };
 
+/** A linked project's state is the rail's GitHub item (F-719). */
+const showRail = () => {
+  show(true, <RailHost />);
+  return host.querySelector(".rail-github button") as HTMLButtonElement;
+};
+
 describe("F-410 step 1 UX-63: the header control", () => {
-  it("F-410 UX-63: a linked project gets one status button that opens Commit and push", () => {
-    const button = show(true);
-    expect(host.querySelectorAll("button")).toHaveLength(1);
-    expect(button.textContent).toBe("Sync · 2 changes");
-    expect(button.querySelector("svg.action-icon")).not.toBeNull();
-    expect(button.classList.contains("btn-primary")).toBe(true);
-    expect(button.querySelector("svg")?.getAttribute("data-icon")).toBe("sync");
+  it("F-410 UX-63: a linked project's GitHub item on the rail says how many changes there are and opens Commit and push", () => {
+    const button = showRail();
+    expect(button.getAttribute("aria-label")).toBe("GitHub, 2 changes to push");
+    expect(button.querySelector(".rail-count")?.textContent).toBe("2");
+    expect(button.querySelector("svg")?.getAttribute("data-icon")).toBe(
+      "github",
+    );
     act(() => button.click());
     expect(githubSync().getState().push.open).toBe(true);
     expect(githubAccount().getState().dialogOpen).toBe(false);
+    act(() => githubSync().getState().closePush());
+  });
+
+  it("F-719 UX-63: the welcome header's control shows nothing for a linked project", () => {
+    expect(show(true)).toBeNull();
   });
 
   it("F-410 UX-63: a project that isn't linked keeps the account button, which opens the account dialog and says so", () => {
@@ -115,14 +127,14 @@ describe("F-410 step 1 UX-63: the header control", () => {
     expect(icon()).toBe("github");
   });
 
-  it("F-410 UX-63 ADR 0124: the status button is btn-primary only for changes and btn-secondary in signed out, check changes, branch moved and up to date", () => {
+  it("F-410 UX-63 ADR 0124: the GitHub item is enabled in every state, shows a count only for changes and opens Commit and push", () => {
     const states: [string, () => void][] = [
       [
-        "Sync · signed out",
+        "GitHub, signed out",
         () => githubAccount().setState({ mode: "none", login: null }),
       ],
       [
-        "Sync · check changes",
+        "GitHub, changes not checked yet",
         () =>
           githubSync().setState({
             current: {
@@ -132,7 +144,7 @@ describe("F-410 step 1 UX-63: the header control", () => {
           }),
       ],
       [
-        "Sync · branch moved",
+        "GitHub, branch moved",
         () =>
           githubSync().setState({
             remote: {
@@ -142,9 +154,12 @@ describe("F-410 step 1 UX-63: the header control", () => {
             },
           } as never),
       ],
-      ["Sync · 2 changes", () => githubSync().setState({ remote: null })],
       [
-        "Sync · up to date",
+        "GitHub, 2 changes to push",
+        () => githubSync().setState({ remote: null }),
+      ],
+      [
+        "GitHub, up to date",
         () =>
           githubSync().setState({
             remote: null,
@@ -158,22 +173,19 @@ describe("F-410 step 1 UX-63: the header control", () => {
           }),
       ],
     ];
-    for (const [label, arrange] of states) {
-      const button = show(true);
-      act(() => {
-        arrange();
-        root.render(<GithubControlHost />);
-      });
-      const now = host.querySelector("button") as HTMLButtonElement;
-      expect(now.textContent, label).toBe(label);
-      const primary = label === "Sync · 2 changes";
-      expect(now.classList.contains("btn-primary"), label).toBe(primary);
-      expect(now.classList.contains("btn-secondary"), label).toBe(!primary);
-      expect(now.disabled, label).toBe(false);
-      expect(now.classList.contains("btn-ghost"), label).toBe(false);
-      expect(button.querySelector("svg")?.getAttribute("data-icon")).toBe(
-        "sync",
-      );
+    for (const [name, arrange] of states) {
+      showRail();
+      act(() => arrange());
+      const now = host.querySelector(
+        ".rail-github button",
+      ) as HTMLButtonElement;
+      expect(now.getAttribute("aria-label"), name).toBe(name);
+      expect(now.getAttribute("data-action"), name).toBe("push");
+      expect(now.disabled, name).toBe(false);
+      expect(
+        now.querySelector(".rail-count:not(.is-attention)") !== null,
+        name,
+      ).toBe(name === "GitHub, 2 changes to push");
       act(() => githubAccount().setState({ mode: "token", login: "octo" }));
     }
   });

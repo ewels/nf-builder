@@ -67,7 +67,12 @@ import {
   nodeFacts,
 } from "./canvas-actions";
 import { ChainToggleContext, NODE_TYPES } from "./canvas-nodes";
-import { type Placement, type TabViewport, useWorkspace } from "./canvas-store";
+import {
+  type CanvasSize,
+  type Placement,
+  type TabViewport,
+  useWorkspace,
+} from "./canvas-store";
 import { ConnectDialog } from "./connect-dialog";
 import {
   ConnectTargetsContext,
@@ -216,6 +221,7 @@ interface WorkflowCanvasProps {
   readonly onViewportChange: (
     viewport: { readonly x: number; readonly y: number; readonly zoom: number },
     user: boolean,
+    size: CanvasSize,
   ) => void;
   /** The stored positions, kept up to date by the store (F-207). */
   readonly positions: Positions;
@@ -661,6 +667,8 @@ function CanvasInner({
   // true while the viewport is the user's own: a resize doesn't refit it, and any fit clears it
   const userSet = useRef(viewport?.user === true);
   const { viewportStore } = useReactFlowStoreApi();
+  // a restored viewport that was a fit holds for the size it was made at; looked at once, when the canvas is back (F-719)
+  const fittedAt = useRef(viewport?.user === false ? viewport.size : undefined);
   const empty = isEmptyWorkflow(projection);
   // every fit keeps the zoom at or above the floor (ADR 0103), except in read-only; the refit on resize below does too, except after a view-mode switch
   const fit = () => {
@@ -690,7 +698,14 @@ function CanvasInner({
       setReady(true);
       return;
     }
-    if (keepViewport.current || restored.current) {
+    const was = fittedAt.current;
+    fittedAt.current = undefined;
+    const now = viewportStore.getState();
+    const resized =
+      was !== undefined &&
+      (was.width !== now.width || was.height !== now.height);
+    // `resized` wins over both: a fit kept through a palette add is still a fit made at the other size
+    if ((keepViewport.current || restored.current) && !resized) {
       setReady(true);
       return;
     }
@@ -713,6 +728,8 @@ function CanvasInner({
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    // where a problem took the canvas is the user's choice: no resize or return refits over it (F-719)
+    userSet.current = true;
     void setCenter(node.position.x + width / 2, node.position.y + height / 2, {
       zoom: getZoom(),
       duration: reduced ? 0 : 200,
@@ -984,7 +1001,10 @@ function CanvasInner({
             onMoveStart={(event) => {
               if (event !== null) userSet.current = true;
             }}
-            onMoveEnd={(_event, v) => onViewportChange(v, userSet.current)}
+            onMoveEnd={(_event, v) => {
+              const { width, height } = viewportStore.getState();
+              onViewportChange(v, userSet.current, { width, height });
+            }}
             nodesDraggable={!readOnly}
             nodesConnectable={!readOnly}
             connectionMode={ConnectionMode.Strict}
@@ -1056,7 +1076,10 @@ function CanvasInner({
                 <>
                   <Tooltip text="Zoom out" side="top">
                     <ControlButton
-                      onClick={() => void zoomOut()}
+                      onClick={() => {
+                        userSet.current = true;
+                        void zoomOut();
+                      }}
                       aria-label="Zoom out"
                       className="react-flow__controls-zoomout"
                     >
@@ -1066,7 +1089,10 @@ function CanvasInner({
                   <ZoomLevel />
                   <Tooltip text="Zoom in" side="top">
                     <ControlButton
-                      onClick={() => void zoomIn()}
+                      onClick={() => {
+                        userSet.current = true;
+                        void zoomIn();
+                      }}
                       aria-label="Zoom in"
                       className="react-flow__controls-zoomin"
                     >

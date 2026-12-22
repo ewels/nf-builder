@@ -6,6 +6,7 @@ import { importFromGithub, reportDialog } from "./github-import.ts";
 import { mockGithub, type Reply } from "./github-mock.ts";
 import {
   directOption,
+  githubControl,
   newBranchOption,
   openPushDialog,
   PUSH_REPO,
@@ -19,6 +20,7 @@ import {
   saveState,
   switcher,
 } from "./projects.ts";
+import { rail } from "./rail.ts";
 
 interface StoredProject {
   id: string;
@@ -163,10 +165,15 @@ test.describe("F-409", () => {
       expect(await header.evaluate((h) => h.scrollWidth - h.clientWidth)).toBe(
         0,
       );
+      // F-719: the rail, with its GitHub count, fits too
+      await expect(githubControl(page)).toBeVisible();
+      expect(
+        await rail(page).evaluate((r) => r.scrollWidth - r.clientWidth),
+      ).toBe(0);
     }
   });
 
-  test("F-409 step 1 IO-17 IO-18 UX-63: signed in, edit, add and delete, then open the dialog from the header and push", async ({
+  test("F-409 step 1 IO-17 IO-18 UX-63: signed in, edit, add and delete, then open the dialog from the rail and push", async ({
     page,
   }) => {
     const repo = pushRepo();

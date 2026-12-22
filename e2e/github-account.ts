@@ -1,10 +1,11 @@
-// The shared GitHub account in the header, for the F-402 end-to-end tests: its button and dialog, signing in, and a private
+// The shared GitHub account, for the F-402 end-to-end tests: its button and dialog, signing in, and a private
 // repository for the mocked GitHub.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { type MockRepo, repoFromFiles } from "./github-mock.ts";
+import { railGithub } from "./rail.ts";
 
 /**
  * Fake tokens. They are neither real nor shaped like one (no `ghp_` or `github_pat_` prefix), so GitHub's secret scanning
@@ -19,7 +20,7 @@ export const tokens = (): Record<string, string> => ({
   [FAKE_TOKEN]: FAKE_LOGIN,
 });
 
-/** The header's GitHub control, whichever header is showing. */
+/** The welcome header's GitHub control; with a project open it is the rail's item (`railGithub`). */
 export const accountButton = (page: Page): Locator =>
   page
     .getByRole("banner")
@@ -29,26 +30,26 @@ export const accountDialog = (page: Page): Locator =>
   page.getByRole("dialog", { name: "GitHub account" });
 
 /**
- * Opens the account dialog the way a person does: from the header's account button, or, for a GitHub-linked project (whose header
- * control is the status button, F-410), from the GitHub account entry in Commit and push.
+ * Opens the account dialog the way a person does: from the welcome header's account button, or, with a project open, from the
+ * rail's GitHub item, which for a GitHub-linked project is Commit and push (F-410, F-719) and its GitHub account entry.
  */
 export async function openAccountDialog(page: Page): Promise<void> {
-  const direct = accountButton(page);
-  if ((await direct.count()) > 0) {
-    await direct.click();
+  const welcome = accountButton(page);
+  if ((await welcome.count()) > 0) {
+    await welcome.click();
     return;
   }
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: /Opens Commit and push\.$/ })
-    .click();
-  await page
-    .getByRole("dialog", { name: "Commit and push" })
-    .getByRole("button", { name: "GitHub account…" })
-    .click();
+  const item = railGithub(page);
+  const push = (await item.getAttribute("data-action")) === "push";
+  await item.click();
+  if (push)
+    await page
+      .getByRole("dialog", { name: "Commit and push" })
+      .getByRole("button", { name: "GitHub account…" })
+      .click();
 }
 
-/** Opens the account dialog from the header, signs in and closes the dialog; waits for the signed-in view first. */
+/** Opens the account dialog, signs in and closes the dialog; waits for the signed-in view first. */
 export async function signInToGithub(
   page: Page,
   token: string,

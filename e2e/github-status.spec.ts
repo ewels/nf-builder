@@ -25,6 +25,7 @@ import {
   saveState,
   switcher,
 } from "./projects.ts";
+import { openPage, openSettings, railGithub, railItem } from "./rail.ts";
 
 /** Imports the repository (the project opens) and closes the report. */
 async function importProject(page: Page): Promise<void> {
@@ -58,48 +59,59 @@ test.describe("F-410", () => {
     test.skip(testInfo.project.name !== "chromium", "mocked GitHub, Chromium");
   });
 
-  test("F-410 step 1 UX-63: the header control reads the account, Sync · signed out, Sync · up to date and Sync · 2 changes, and opens the matching dialog", async ({
+  test("F-410 step 1 F-719 step 2 UX-63: the rail's GitHub item reads not linked, signed out, up to date and 2 changes to push, and opens the matching dialog", async ({
     page,
   }) => {
     await mockGithub(page, [pushRepo()], {}, { tokens: tokens() });
     await page.goto("./");
     await appStarted(page);
-    // a project that isn't linked: the account button, which says so
+    // a project that isn't linked: the GitHub item, which says so and opens the account dialog
     await createProjectInUi(page, "Blank");
-    const exportButton = page
-      .getByRole("banner")
-      .getByRole("button", { name: "Export .zip" });
-    await expect(exportButton).toHaveClass(/\bbtn-primary\b/);
-    await expect(accountButton(page)).toHaveText("Connect GitHub");
-    await expect(accountButton(page)).toHaveAccessibleName(
-      /isn't linked to a GitHub repository/,
-    );
-    await accountButton(page).click();
+    await expect(railItem(page, "Export")).toBeEnabled();
+    await expect(railGithub(page)).toHaveAccessibleName("GitHub, not linked");
+    await expect(railGithub(page)).toHaveAttribute("data-state", "not-linked");
+    await expect(railGithub(page)).toHaveAttribute("data-action", "account");
+    await railGithub(page).click();
     await expect(accountDialog(page)).toBeVisible();
     await accountDialog(page).getByRole("button", { name: "Cancel" }).click();
     await accountDialog(page).waitFor({ state: "hidden" });
+    await openSettings(page);
+    await expect(
+      page.getByText("This project isn't linked to a GitHub repository."),
+    ).toBeVisible();
+    await openPage(page, "Workflow");
 
     // linked and signed out
     await importProject(page);
     await expect(accountButton(page)).toHaveCount(0);
-    await expect(githubControl(page)).toHaveText("Sync · signed out");
-    // linked: no Export .zip, View on GitHub links to the repository, the Sync control is secondary unless there are changes to push (ADR 0123, ADR 0124)
-    await expect(exportButton).toHaveCount(0);
-    const viewOnGithub = page
-      .getByRole("banner")
-      .getByRole("link", { name: /^View on GitHub/ });
-    await expect(viewOnGithub).toHaveClass(/\bbtn-ghost\b/);
+    await expect(githubControl(page)).toHaveAccessibleName(
+      "GitHub, signed out",
+    );
+    await expect(githubControl(page)).toHaveAttribute(
+      "data-state",
+      "signed-out",
+    );
+    // the count badge shows only when there are changes to push (ADR 0131)
+    const badge = githubControl(page).locator(".rail-count");
+    await expect(badge).toHaveCount(0);
+    // linked: the repository and View on GitHub are in Settings (ADR 0123, ADR 0131)
+    await openSettings(page);
+    await expect(page.locator(".settings-value").first()).toHaveText("o/n");
+    const viewOnGithub = page.getByRole("link", { name: /^View on GitHub/ });
     await expect(viewOnGithub).toHaveAttribute("target", "_blank");
     await expect(viewOnGithub).toHaveAttribute("rel", "noopener noreferrer");
     await expect(viewOnGithub).toHaveAttribute(
       "href",
       "https://github.com/o/n",
     );
-    await expect(githubControl(page)).toHaveClass(/\bbtn-secondary\b/);
-    await expect(githubControl(page)).not.toHaveClass(/\bbtn-primary\b/);
-    await expect(githubControl(page)).toHaveAccessibleName(
-      /^Sync · signed out: GitHub repository o\/n\./,
-    );
+    await openPage(page, "Workflow");
+    // the switcher's Export project… route stays for a linked project (ADR 0123)
+    await switcher(page).click();
+    await page.getByRole("button", { name: "Export project…" }).click();
+    const exportDialog = page.getByRole("dialog", { name: "Export project" });
+    await expect(exportDialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await exportDialog.waitFor({ state: "hidden" });
     await githubControl(page).click();
     await expect(pushDialog(page)).toBeVisible();
     await expect(
@@ -109,22 +121,21 @@ test.describe("F-410", () => {
 
     // signed in: up to date, then two changes
     await signInToGithub(page, FAKE_TOKEN);
-    await expect(githubControl(page)).toHaveText("Sync · up to date");
-    await expect(githubControl(page)).toHaveClass(/\bbtn-secondary\b/);
-    await expect(githubControl(page)).not.toHaveClass(/\bbtn-primary\b/);
+    await expect(githubControl(page)).toHaveAccessibleName(
+      "GitHub, up to date",
+    );
+    await expect(badge).toHaveCount(0);
     await githubControl(page).click();
     await expect(pushDialog(page)).toContainText(
       "There are no changes to push.",
     );
     await pushDialog(page).getByRole("button", { name: "Cancel" }).click();
     await editTwoFiles(page);
-    await expect(githubControl(page)).toHaveText("Sync · 2 changes");
-    // changes to push: the GitHub control is the header's primary button
-    await expect(githubControl(page)).toHaveClass(/\bbtn-primary\b/);
-    await expect(exportButton).toHaveCount(0);
     await expect(githubControl(page)).toHaveAccessibleName(
-      "Sync · 2 changes: GitHub repository o/n. Opens Commit and push.",
+      "GitHub, 2 changes to push",
     );
+    await expect(githubControl(page)).toHaveAttribute("data-state", "changes");
+    await expect(badge).toHaveText("2");
     await githubControl(page).click();
     const dialog = pushDialog(page);
     await expect(dialog).toContainText("Added (1)");
@@ -139,11 +150,13 @@ test.describe("F-410", () => {
     await appStarted(page);
     await createProjectInUi(page, "Blank");
     await signInToGithub(page, FAKE_TOKEN);
-    await expect(accountButton(page)).toHaveText("Not linked");
+    await expect(railGithub(page)).toHaveAccessibleName("GitHub, not linked");
     await importProject(page);
     await importProject(page);
     await editTwoFiles(page);
-    await expect(githubControl(page)).toHaveText("Sync · 2 changes");
+    await expect(githubControl(page)).toHaveAccessibleName(
+      "GitHub, 2 changes to push",
+    );
     await expect(saveState(page)).toContainText("Saved");
     await switcher(page).click();
     await page
@@ -170,7 +183,9 @@ test.describe("F-410", () => {
     await appStarted(page);
     await signInToGithub(page, FAKE_TOKEN, { remember: true });
     await importProject(page);
-    await expect(githubControl(page)).toHaveText("Sync · up to date");
+    await expect(githubControl(page)).toHaveAccessibleName(
+      "GitHub, up to date",
+    );
     const prompts: Dialog[] = [];
     page.on("dialog", (d) => {
       prompts.push(d);
@@ -184,14 +199,18 @@ test.describe("F-410", () => {
     expect(prompts).toEqual([]);
     await reopenAfterReload(page);
     await canvasReady(page);
-    await expect(githubControl(page)).toHaveText("Sync · up to date");
+    await expect(githubControl(page)).toHaveAccessibleName(
+      "GitHub, up to date",
+    );
 
     // an edit made in the editor (a user gesture, so the browser may ask)
     await radio(page, "Code").click();
     await expect(editor(page)).toBeVisible();
     await appendToLine(page, 1, " // unpushed");
     await expect(syncStatus(page)).toHaveAttribute("data-sync", "idle");
-    await expect(githubControl(page)).toHaveText("Sync · 1 change");
+    await expect(githubControl(page)).toHaveAccessibleName(
+      "GitHub, 1 change to push",
+    );
     await expect(saveState(page)).toHaveText("Saved in this browser");
     await page.evaluate(() => setTimeout(() => window.location.reload(), 0));
     await expect
@@ -206,7 +225,9 @@ test.describe("F-410", () => {
       .getByRole("button", { name: "Close", exact: true })
       .last()
       .click();
-    await expect(githubControl(page)).toHaveText("Sync · up to date");
+    await expect(githubControl(page)).toHaveAccessibleName(
+      "GitHub, up to date",
+    );
     prompts.length = 0;
     await page.reload();
     await appStarted(page);

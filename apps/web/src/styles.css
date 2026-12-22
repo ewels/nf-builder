@@ -233,24 +233,7 @@ html.is-resizing body * {
   margin-left: auto;
 }
 
-.version-picker {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.version-label {
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-}
-
-.version-picker .select-trigger {
-  width: 76px;
-  min-width: 0;
-  height: 28px;
-}
-
-/* a project linked to GitHub fills the header: at 1024 px it fits only without these two (the mark and the picker's own name stay) */
+/* a long project name fills the header: below 1200 px the app's name goes (the mark stays) */
 @media not all and (min-width: 1200px) {
   .app-header .app-name {
     position: absolute;
@@ -260,10 +243,19 @@ html.is-resizing body * {
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
 
-  .version-label {
-    display: none;
-  }
+/* the rail beside the current page (F-719); read-only has no rail, so its column is empty */
+.app-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.app-body > .app-columns,
+.app-body > .page {
+  grid-column: 2;
 }
 
 .app-columns {

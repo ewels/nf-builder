@@ -9,7 +9,7 @@ import {
   selectNode,
   viewportZoom,
 } from "./canvas.ts";
-import { editor, radio } from "./code-view.ts";
+import { clickCode, editor, radio } from "./code-view.ts";
 import {
   DESCRIBE,
   F302_START,
@@ -193,7 +193,7 @@ test("F-701 UX-70: / focuses the palette search; F fits; L lays out; none fire i
   // Monaco keeps its letters
   await page.keyboard.press("s");
   await expect(editor(page)).toBeVisible();
-  await page.locator(".monaco-editor .view-lines").click();
+  await clickCode(page);
   // a click before Monaco has taken its focus would leave the letters with the page
   await expect(editor(page)).toHaveClass(/\bfocused\b/);
   // The page's key handler calls preventDefault when it fits or lays out, and a window listener runs after it. The zoom

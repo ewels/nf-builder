@@ -70,9 +70,10 @@ test("F-002 UX-02: the left column is 264 px and the right 320 px by default; th
   const right = await page
     .getByRole("complementary", { name: "Details" })
     .boundingBox();
-  expect(left?.x).toBe(0);
+  // F-719: the 80 px rail is at the left, and the centre gives it the width
+  expect(left?.x).toBe(80);
   expect(left?.width).toBe(264);
-  expect(centre?.width).toBe(856);
+  expect(centre?.width).toBe(776);
   expect(right?.width).toBe(320);
 });
 

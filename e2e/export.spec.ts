@@ -22,6 +22,7 @@ import {
   waitSaved,
 } from "./layout.ts";
 import { appStarted, expectNoProject, readFile, switcher } from "./projects.ts";
+import { openPage } from "./rail.ts";
 import {
   canvasNodeIds,
   createFromTemplate,
@@ -234,10 +235,7 @@ test("F-404 QA-30: exporting logs no CSP violation and no console error, at top 
   const download = framed
     .waitForEvent("download", { timeout: 10_000 })
     .catch(() => null);
-  await frame
-    .getByRole("banner")
-    .getByRole("button", { name: "Export" })
-    .click();
+  await openPage(frame, "Export");
   await frame
     .getByRole("dialog", { name: "Export project" })
     .getByRole("button", { name: "Export", exact: true })

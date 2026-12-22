@@ -1,4 +1,5 @@
-// What the header's GitHub control says and does (F-410, UX-63, ADR 0118 point 6): pure, so the states are tested without React (AR-31).
+// What the GitHub control says and does, on the welcome header and the rail's GitHub item (F-410, F-719, UX-63,
+// ADR 0118 point 6, ADR 0131): pure, so the states are tested without React (AR-31).
 
 import type { GithubSource, ProjectChanges } from "../workspace/types";
 import type { GithubMode } from "./account-store";
@@ -111,4 +112,40 @@ export function controlView(input: ControlInput): ControlView {
   if (changes.count > 0)
     return make("changes", `Sync · ${plural(changes.count)}`);
   return make("up-to-date", "Sync · up to date");
+}
+
+/** What the rail's GitHub item says and does (F-719, UX-63): the same states, in words for its name. */
+export interface RailGithubView {
+  readonly state: ControlState;
+  readonly action: "account" | "push";
+  /** The number of changes to push; only for state `changes`. */
+  readonly count: number | null;
+  readonly stateText: string;
+  readonly ariaLabel: string;
+}
+
+export function railGithubView(input: ControlInput): RailGithubView {
+  const { state, action } = controlView(input);
+  const count =
+    state === "changes" && input.changes?.kind === "ok"
+      ? input.changes.count
+      : null;
+  const texts: Record<ControlState, string> = {
+    account: "not linked",
+    "not-linked": "not linked",
+    "signed-out": "signed out",
+    "no-baseline": "changes not checked yet",
+    "up-to-date": "up to date",
+    changes: `${plural(count ?? 0)} to push`,
+    moved: "branch moved",
+    unknown: "checking changes",
+  };
+  const stateText = texts[state];
+  return {
+    state,
+    action,
+    count,
+    stateText,
+    ariaLabel: `GitHub, ${stateText}`,
+  };
 }

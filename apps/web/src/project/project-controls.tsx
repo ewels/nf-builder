@@ -1,6 +1,6 @@
 // The connected project switcher and whichever dialog is open (F-202, F-203, F-714). The dialog state is in the store, so
-// the header's New project… button and the welcome page open the dialogs too: `ProjectDialogs` is mounted once by the
-// shell, outside the header, in both layouts; `ProjectSwitcherHost` is the builder header's switcher.
+// the welcome header's New project… button and the welcome page open the dialogs too: `ProjectDialogs` is mounted once
+// by the shell, outside the header, in both layouts; `ProjectSwitcherHost` is the builder header's switcher.
 import { installedPackVersions, METRO_MMD_PATH } from "@nf-builder/engine";
 import { createRef, type JSX, useEffect, useRef } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
