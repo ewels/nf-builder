@@ -1,0 +1,185 @@
+/* The project's rail (F-719, ADR 0131): icon over label, 80 px wide; icons with tooltips below 1200 px. */
+.rail {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  width: var(--rail-width);
+  min-height: 0;
+  overflow: hidden auto;
+  padding: var(--space-2) 0;
+  background: var(--surface-2);
+  border-right: 1px solid var(--border);
+}
+
+.rail ul {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rail li {
+  display: flex;
+  flex: none;
+}
+
+.rail ul.rail-foot {
+  margin-top: auto;
+  padding-top: var(--space-1);
+}
+
+.rail-foot::before {
+  content: "";
+  align-self: stretch;
+  height: 1px;
+  margin: 0 var(--space-3);
+  background: var(--border);
+}
+
+.rail-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 72px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.rail-item > svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  stroke-width: 1.25;
+}
+
+.rail-item:hover {
+  background: var(--surface-sunken);
+}
+
+.rail-item[aria-current="page"] {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* inset: the rail scrolls, so an outer ring would be clipped */
+.rail-item:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.rail-item:disabled {
+  background: transparent;
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.rail-missing,
+.rail-count {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+}
+
+.rail-missing {
+  top: var(--space-1);
+  right: 14px;
+  width: 14px;
+  height: 14px;
+  border: 1px dashed var(--text-subtle);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.rail-missing svg {
+  width: 8px;
+  height: 8px;
+  stroke-width: 2.5;
+}
+
+.rail-count {
+  top: var(--space-0);
+  right: var(--space-3);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 var(--space-1);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.rail-count.is-attention {
+  background: var(--warning-subtle);
+  color: var(--warning-text);
+  border: 1px solid var(--warning);
+}
+
+/* the rail clips what overflows it, so its tooltips are fixed to the window */
+.rail .tooltip[data-side="right"] {
+  position: fixed;
+  align-self: center;
+  top: auto;
+  left: calc(var(--rail-width) + var(--space-1));
+  transform: none;
+  white-space: nowrap;
+}
+
+/* the labels say it at this width; GitHub's tooltip also carries its state */
+@media (min-width: 1200px) {
+  .rail li:not(.rail-github) .tooltip {
+    display: none;
+  }
+}
+
+@media not all and (min-width: 1200px) {
+  .rail {
+    width: var(--rail-width-narrow);
+  }
+
+  .rail-item {
+    width: 40px;
+    height: 40px;
+  }
+
+  .rail-label {
+    display: none;
+  }
+
+  .rail-missing {
+    top: 0;
+    right: 0;
+  }
+
+  .rail-count {
+    top: 0;
+    right: 0;
+  }
+
+  .rail-foot::before {
+    margin: 0 var(--space-2);
+  }
+
+  .rail .tooltip[data-side="right"] {
+    left: calc(var(--rail-width-narrow) + var(--space-1));
+  }
+}

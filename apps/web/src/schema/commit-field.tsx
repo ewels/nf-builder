@@ -13,6 +13,7 @@ export function CommitField({
   mono = false,
   ariaLabel,
   check,
+  normalise,
   onCommit,
   onFocused,
 }: {
@@ -29,6 +30,8 @@ export function CommitField({
   readonly ariaLabel?: string;
   /** A message for text that can't be committed, else null. */
   readonly check?: (draft: string) => string | null;
+  /** The form the text takes before it is compared and committed. */
+  readonly normalise?: (draft: string) => string;
   readonly onCommit: (draft: string) => void;
   readonly onFocused?: () => void;
 }): JSX.Element {
@@ -47,13 +50,15 @@ export function CommitField({
   }, [focus, onFocused]);
   const finish = (): void => {
     if (draft === null) return;
-    if (draft === value) {
+    const text = normalise?.(draft) ?? draft;
+    if (text === value) {
       setDraft(null);
+      setMessage(null);
       return;
     }
-    const problem = check?.(draft) ?? null;
+    const problem = check?.(text) ?? null;
     setMessage(problem);
-    if (problem === null) onCommit(draft);
+    if (problem === null) onCommit(text);
   };
   const shared = (control: FormRowControl) => ({
     id: control.id,

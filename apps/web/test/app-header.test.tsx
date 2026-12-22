@@ -4,15 +4,14 @@ import { describe, expect, it } from "vitest";
 import { ReadOnlyNoteView } from "../src/read-only/read-only-note";
 import { AppHeader, WelcomeHeader } from "../src/shell/app-header";
 
+const noop = () => undefined;
+
 const props = {
-  languageVersions: ["26.10"],
   projectControls: null,
   saveLabel: "Saved in this browser",
   saved: true,
   saveFailed: null,
   history: null,
-  onNewProject: () => undefined,
-  onExport: () => undefined,
   onExportNow: () => undefined,
   canExport: true,
 } as const;
@@ -48,33 +47,16 @@ describe("F-708 header brand and read-only badge", () => {
     expect(badge?.closest("button, a, [tabindex]")).toBeNull();
   });
 
-  it("F-410 UX-63 ADR-0123: for a project linked to GitHub, View on GitHub is a ghost link that opens the repository in a new tab and there is no Export .zip", () => {
-    const url = "https://github.com/acme/rnaseq/tree/main";
-    const host = document.createElement("div");
-    host.innerHTML = renderToStaticMarkup(
-      <AppHeader {...props} githubUrl={url} />,
-    );
-    const link = host.querySelector<HTMLAnchorElement>(".header-actions > a");
-    expect(link?.textContent).toBe("View on GitHub (opens in a new tab)");
-    expect(link?.getAttribute("href")).toBe(url);
-    expect(link?.getAttribute("target")).toBe("_blank");
-    expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
-    expect(link?.className).toBe("btn btn-ghost");
-    expect(link?.querySelector("svg")).not.toBeNull();
-    expect(host.textContent).not.toContain("Export .zip");
-    expect(host.querySelector(".btn-primary")).toBeNull();
-  });
-
   it("UX-01 ADR-0123: neither the project header nor the slim header has an Import button", () => {
     expect(header(false).textContent).not.toContain("Import");
     const slim = document.createElement("div");
     slim.innerHTML = renderToStaticMarkup(
-      <WelcomeHeader onNewProject={props.onNewProject} />,
+      <WelcomeHeader onNewProject={noop} />,
     );
     expect(slim.textContent).not.toContain("Import");
   });
 
-  it("F-713 step 2 UX-01: ghost New project…, primary Export .zip with svg; Undo and Redo icon buttons beside the save state; two dividers", () => {
+  it("F-719 step 2 F-713 UX-01: Docs and Theme are the only header actions; Undo and Redo stay beside the save state; one divider", () => {
     const history = (
       <div className="history-controls">
         <button type="button" aria-label="Undo" />
@@ -86,17 +68,16 @@ describe("F-708 header brand and read-only badge", () => {
     host.innerHTML = renderToStaticMarkup(
       <AppHeader {...props} history={history} />,
     );
-    const buttons = [...host.querySelectorAll(".header-actions > button")];
-    expect(buttons.map((b) => b.textContent)).toEqual([
-      "New project…",
-      "Export .zip",
-    ]);
-    expect(buttons.map((b) => b.className)).toEqual([
-      "btn btn-ghost",
-      "btn btn-primary",
-    ]);
-    expect(buttons[1]?.querySelector("svg")).not.toBeNull();
-    expect(host.querySelectorAll(".header-divider")).toHaveLength(2);
+    const actions = host.querySelector(".header-actions");
+    expect(actions?.querySelectorAll(":scope > *")).toHaveLength(2);
+    const docs = actions?.querySelector(":scope > a");
+    expect(docs?.textContent).toBe("Docs (opens in a new tab)");
+    expect(docs?.querySelector("svg")).not.toBeNull();
+    expect(actions?.querySelector(".theme-control")).not.toBeNull();
+    for (const gone of ["New project", "Export", "GitHub", "Nextflow version"])
+      expect(host.textContent, gone).not.toContain(gone);
+    expect(host.querySelector(".btn-primary")).toBeNull();
+    expect(host.querySelectorAll(".header-divider")).toHaveLength(1);
     const save = host.querySelector(".save-state");
     expect(save?.textContent).toBe("Saved in this browser");
     expect(save?.querySelector("svg")).not.toBeNull();
@@ -104,9 +85,7 @@ describe("F-708 header brand and read-only badge", () => {
     expect(
       host.querySelector(".history-controls")?.querySelectorAll("button"),
     ).toHaveLength(2);
-    expect(host.querySelector(".version-picker")?.textContent).toContain(
-      "Nextflow",
-    );
+    expect(host.querySelector(".version-picker")).toBeNull();
   });
 
   it("F-209 QA-10 F-713: the history controls keep their place after the save state whether or not the save failed, so the live region is not remounted", () => {
@@ -184,7 +163,7 @@ describe("F-714 slim header", () => {
   it('F-714 step 1 UX-01: the slim header has the mark, "No project open", New project… and Theme, and no switcher, save state, Undo, Export or version', () => {
     const host = document.createElement("div");
     host.innerHTML = renderToStaticMarkup(
-      <WelcomeHeader onNewProject={props.onNewProject} />,
+      <WelcomeHeader onNewProject={noop} />,
     );
     expect(host.querySelector(".brand svg")?.getAttribute("aria-label")).toBe(
       "Nextflow",
@@ -220,19 +199,7 @@ describe("F-402 header GitHub control", () => {
       GitHub
     </button>
   );
-  const order = (host: HTMLElement) =>
-    [...(host.querySelector("header")?.children ?? [])].map(
-      (el) => el.className.split(" ")[0],
-    );
-  it("F-402 UX-63: the github slot sits after the last divider and before the version picker in the full header, before Docs and Theme in the slim header, and not at all in the read-only header", () => {
-    const full = document.createElement("div");
-    full.innerHTML = renderToStaticMarkup(
-      <AppHeader {...props} github={github} />,
-    );
-    const o = order(full);
-    expect(o.lastIndexOf("header-divider")).toBeLessThan(o.indexOf("gh-slot"));
-    expect(o.indexOf("gh-slot")).toBeLessThan(o.indexOf("version-picker"));
-
+  it("F-402 UX-63: the github slot sits before Docs and Theme in the slim header, and not in the read-only one; the project header has none (the rail has it, F-719)", () => {
     const slim = document.createElement("div");
     slim.innerHTML = renderToStaticMarkup(
       <WelcomeHeader onNewProject={() => undefined} github={github} />,
@@ -246,11 +213,6 @@ describe("F-402 header GitHub control", () => {
     ).not.toBeNull();
     expect(slimChildren).toHaveLength(at + 3);
 
-    const readOnly = document.createElement("div");
-    readOnly.innerHTML = renderToStaticMarkup(
-      <AppHeader {...props} readOnly github={github} />,
-    );
-    expect(readOnly.querySelector(".gh-slot")).toBeNull();
     const slimReadOnly = document.createElement("div");
     slimReadOnly.innerHTML = renderToStaticMarkup(
       <WelcomeHeader onNewProject={() => undefined} readOnly github={github} />,
@@ -268,7 +230,7 @@ describe("ADR-0129 docs link", () => {
     (_, header) => {
       const html = renderToStaticMarkup(header);
       expect(html).toMatch(
-        /<a class="btn btn-ghost[^"]*" href="https:\/\/ewels\.github\.io\/nf-builder" target="_blank" rel="noopener noreferrer">Docs<span class="visually-hidden"> \(opens in a new tab\)<\/span><\/a>/,
+        /<a class="btn btn-ghost[^"]*" href="https:\/\/ewels\.github\.io\/nf-builder" target="_blank" rel="noopener noreferrer">(<svg.*?<\/svg>)?Docs<span class="visually-hidden"> \(opens in a new tab\)<\/span><\/a>/,
       );
     },
   );

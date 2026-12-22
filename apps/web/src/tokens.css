@@ -355,6 +355,9 @@
   --status-height: 26px;
   --column-left: 264px;
   --column-right: 320px;
+  --rail-width: 80px;
+  --rail-width-narrow: 48px;
+  --page-bar-height: 48px;
 
   /* motion */
   --motion-fast: 120ms;

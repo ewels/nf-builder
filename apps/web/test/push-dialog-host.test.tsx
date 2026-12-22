@@ -4,10 +4,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANGES_TAB_ID, canvasStore } from "../src/canvas/canvas-store";
 import { githubAccount } from "../src/github/account-store";
-import { GithubControlHost } from "../src/github/github-control";
 import { PushDialogHost } from "../src/github/push-dialog-host";
 import { githubSync, watchProjects } from "../src/github/sync-store";
 import { projectStore } from "../src/project/project-store";
+import { RailHost } from "../src/shell/rail";
 import { INITIAL_STATUS, type ProjectMeta } from "../src/workspace/types";
 
 const SHA = "a".repeat(40);
@@ -98,7 +98,7 @@ const openDialog = async (view: React.ReactElement, use: object = client) => {
 };
 
 describe("F-409 F-410 F-411 push dialog host", () => {
-  it("F-410 UX-63 ADR-0118: after the push dialog adopts a legacy project's baseline the header shows its change count", async () => {
+  it("F-410 UX-63 ADR-0118: after the push dialog adopts a legacy project's baseline the rail shows its change count", async () => {
     let adopted = false;
     const ok = {
       kind: "ok",
@@ -116,15 +116,18 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     };
     await openDialog(
       <>
-        <GithubControlHost />
+        <RailHost />
         <PushDialogHost />
       </>,
     );
-    const control = host.querySelector(".github-control") as HTMLElement;
-    expect(control.textContent).toBe("Sync · 2 changes");
+    const control = host.querySelector(".rail-github button") as HTMLElement;
+    expect(control.getAttribute("aria-label")).toBe(
+      "GitHub, 2 changes to push",
+    );
+    expect(control.querySelector(".rail-count")?.textContent).toBe("2");
   });
 
-  it("F-413 UX-63: a push dialog opened with no opener (right after creating a repository) returns focus to the header Sync button when it closes (WCAG 2.4.3)", async () => {
+  it("F-413 UX-63: a push dialog opened with no opener (right after creating a repository) returns focus to the rail's GitHub button when it closes (WCAG 2.4.3)", async () => {
     engine.current = {
       changes: async () => ({
         kind: "ok",
@@ -136,7 +139,7 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     };
     await openDialog(
       <>
-        <GithubControlHost />
+        <RailHost />
         <PushDialogHost />
       </>,
     );
@@ -148,11 +151,11 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     await flush();
     expect(document.querySelector("dialog")).toBeNull();
     expect(document.activeElement).toBe(
-      document.querySelector(".github-control"),
+      document.querySelector(".rail-github button"),
     );
   });
 
-  it("F-411 UX-63: after a failed push a changed path still closes the dialog and opens the Changes tab on that file, without returning focus to the header control", async () => {
+  it("F-411 UX-63: after a failed push a changed path still closes the dialog and opens the Changes tab on that file, without returning focus to the rail's GitHub button", async () => {
     const ok = {
       kind: "ok",
       source,
@@ -178,7 +181,7 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     });
     await openDialog(
       <>
-        <GithubControlHost />
+        <RailHost />
         <PushDialogHost />
       </>,
     );
@@ -204,7 +207,7 @@ describe("F-409 F-410 F-411 push dialog host", () => {
     ]);
     expect(canvasStore.getState().activeTab).toBe(CHANGES_TAB_ID);
     expect(document.activeElement).not.toBe(
-      document.querySelector(".github-control"),
+      document.querySelector(".rail-github button"),
     );
   });
 

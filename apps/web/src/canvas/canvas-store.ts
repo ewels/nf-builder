@@ -74,6 +74,7 @@ import {
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
 import { liveOnlyReason, noComponentReason } from "../registry/registry-insert";
 import { registryStore } from "../registry/registry-store";
+import { leftViewStore } from "../shell/left-view";
 import { pageStore, showWorkflow } from "../shell/page-store";
 import { toast } from "../ui/toast-store";
 import {
@@ -3030,7 +3031,14 @@ export const canvasStore = createCanvasStore(
   isReadOnly,
   undefined,
   undefined,
-  { show: showWorkflow, reset: () => pageStore.getState().reset() },
+  {
+    show: showWorkflow,
+    reset: () => {
+      pageStore.getState().reset();
+      // the palette search belongs to the project it was typed in
+      leftViewStore.getState().setQuery("");
+    },
+  },
 );
 onEngineChange((change) => void canvasStore.getState().changed(change));
 
