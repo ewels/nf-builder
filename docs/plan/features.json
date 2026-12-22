@@ -2254,6 +2254,193 @@
       ],
       "passes": true,
       "notes": "Added 2026-12-20 (maintainer request: pass a GitHub repo name and import it as a building block, typed only; nested params from the command line set up automatically; an import wizard with checkboxes for which config files to include; scope-change, ADR 0128). The command-line params form also replaces ADR 0076's record placeholders on Include pipeline's local route; f314-include-calls changes accordingly. Reuse F-401's client, `planImport` and `importErrorView`; the worker decodes bytes (ADR 0057); refuse in read-only (ADR 0056). Out of scope: legacy pipelines and their named workflows, a repository subfolder, an editable ignore list, a config step on the local route, rewriting selectors, wiring single nested params on the canvas, and recording where the folder came from. Done 2026-12-20: every step passes (e2e/github-pipeline.spec.ts against a mocked GitHub; oracle cases f414-pipeline-repo, f414-import-pipeline, f414-cli-params and f414-required-nested-param lint clean and stub-run); the plan was deleted when the feature landed. The `@visual` shot of both dialog steps needs its baselines from CI (ADR 0021). Follow-ups: the config view's selector match counts don't follow calls into an included pipeline; a typed entry script with a UTF-8 BOM is refused, as Nextflow 26.10.7 can't parse it (upstream-bugs 49). 2026-12-20: the four `@visual` baselines (include-pipeline-{1,2}-{light,dark}) were committed from PR #127's CI run; an empty config file in the review gets the warning \"It's empty.\"."
+    },
+    {
+      "id": "F-719",
+      "milestone": "M7",
+      "description": "Editor rail, pages, slim top bar and project settings page.",
+      "spec": [
+        "UX-01",
+        "UX-02",
+        "UX-03",
+        "UX-04",
+        "UX-63",
+        "QA-01",
+        "QA-10",
+        "ADR-0131"
+      ],
+      "depends_on": [
+        "F-717",
+        "F-413"
+      ],
+      "steps": [
+        "The rail lists the nine items (Workflow, Params, Samplesheet, Config, Metro map, Docs site, GitHub, Export, Settings); choosing one opens its page and marks it current, by mouse and by keyboard",
+        "The top bar holds only the project menu, save state, undo, redo, Docs and theme; New project…, Export and the GitHub state are all still reachable",
+        "Settings renames the project, shows the Nextflow version and deletes the project after confirmation",
+        "Leaving Workflow and coming back keeps tabs, modes, selection and canvas position",
+        "At 1440, 1200 and 1024 px wide nothing overflows; below 1024 px the rail is absent"
+      ],
+      "passes": false,
+      "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
+    },
+    {
+      "id": "F-720",
+      "milestone": "M7",
+      "description": "Params, Config, Metro map and Docs site as full pages with a no-file-yet state.",
+      "spec": [
+        "UX-16",
+        "UX-20",
+        "UX-27",
+        "FI-10",
+        "FI-13",
+        "FI-42",
+        "FI-43",
+        "FI-50",
+        "FI-51",
+        "FI-52",
+        "FI-53",
+        "FI-54",
+        "FI-55",
+        "QA-10",
+        "ADR-0131"
+      ],
+      "depends_on": [
+        "F-719"
+      ],
+      "steps": [
+        "Each page opens from the rail, from Files and from a problem, and never as a tab",
+        "With no nextflow_schema.json, Params shows the \"+\" and Create schema creates it with the script's params; one undo removes it and the \"+\" returns",
+        "With no metro map, Add metro map creates the map with the typed title, honours \"Show it in the README\", and shows the drawn map full page",
+        "With no docs workflow, Docs site adds only the missing files",
+        "The metro map fills the page beside the rail, with no details column"
+      ],
+      "passes": false,
+      "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
+    },
+    {
+      "id": "F-721",
+      "milestone": "M7",
+      "description": "Samplesheets page: none, one or several samplesheet schemas under any file name.",
+      "spec": [
+        "FI-13",
+        "QA-10",
+        "ADR-0096",
+        "ADR-0131"
+      ],
+      "depends_on": [
+        "F-720"
+      ],
+      "steps": [
+        "A project whose param links assets/schema_fubar.json opens it from the rail",
+        "Two linked schemas and one unlinked are listed in the right groups, and each can be edited",
+        "A project with none shows the empty page with no \"+\" and no problem reported",
+        "Add samplesheet with a record type creates the file with that record's columns, links it, and creates nextflow_schema.json when missing; one undo reverts all of it",
+        "Linking an unlinked file moves it to the linked group and changes only the schema key",
+        "The new schemas pass the existing validation, and pnpm oracle stays green"
+      ],
+      "passes": false,
+      "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
+    },
+    {
+      "id": "F-722",
+      "milestone": "M7",
+      "description": "GitHub page: changes, diff, commit and push in one full page.",
+      "spec": [
+        "UX-63",
+        "QA-10",
+        "ADR-0118",
+        "ADR-0120",
+        "ADR-0131"
+      ],
+      "depends_on": [
+        "F-720"
+      ],
+      "steps": [
+        "The rail badge shows the number of changes, and the page lists them by Added, Modified and Deleted",
+        "Choosing a file shows its diff without losing the commit message",
+        "Pushing to the branch and to a new branch both work against the mocked GitHub, and end up to date",
+        "Every failure state of the old dialog is reachable and offers the same recovery",
+        "Signed out, the page shows the changes and offers Sign in to GitHub…"
+      ],
+      "passes": false,
+      "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
+    },
+    {
+      "id": "F-723",
+      "milestone": "M7",
+      "description": "Metro map settings (title, style, legend, line names and colours) that survive regeneration.",
+      "spec": [
+        "FI-50",
+        "FI-51",
+        "FI-52",
+        "FI-53",
+        "FI-54",
+        "FI-55",
+        "ADR-0097",
+        "ADR-0110",
+        "ADR-0131"
+      ],
+      "depends_on": [
+        "F-720"
+      ],
+      "steps": [
+        "Each setting changes the drawing, and one undo restores it",
+        "After renaming and recolouring a line, adding a process and a new branch keeps that line's name and colour",
+        "After removing the branch, the remaining lines keep theirs",
+        "A map with no settings is byte for byte what it was; the existing goldens don't change",
+        "Regenerating a hand-edited map keeps its style, legend and line settings",
+        "New fixtures render in pnpm oracle --nf-metro"
+      ],
+      "passes": false,
+      "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
+    },
+    {
+      "id": "F-724",
+      "milestone": "M7",
+      "description": "Imported metro maps are drawn and never written.",
+      "spec": [
+        "FI-50",
+        "FI-51",
+        "FI-52",
+        "FI-53",
+        "FI-54",
+        "FI-55",
+        "ADR-0097",
+        "ADR-0110",
+        "ADR-0131"
+      ],
+      "depends_on": [
+        "F-720"
+      ],
+      "steps": [
+        "An imported nf-core style map is drawn, and the project's files are unchanged afterwards",
+        "Download SVG saves the drawing",
+        "Replacing needs confirmation, and leaves the user's SVG alone unless ticked",
+        "A broken map shows the reason and a way to Code"
+      ],
+      "passes": false,
+      "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
+    },
+    {
+      "id": "F-725",
+      "milestone": "M7",
+      "description": "Create a GitHub repository for an open project from the GitHub page.",
+      "spec": [
+        "UX-60",
+        "UX-63",
+        "IO-22",
+        "ADR-0125",
+        "ADR-0131"
+      ],
+      "depends_on": [
+        "F-722"
+      ],
+      "steps": [
+        "A project started blank can be linked to a new repository, then pushed (mocked GitHub)",
+        "A taken name and a refused token keep the form open, say what to do, and link nothing"
+      ],
+      "passes": false,
+      "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
     }
   ]
 }
