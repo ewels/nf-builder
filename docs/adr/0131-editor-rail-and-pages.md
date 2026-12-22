@@ -12,7 +12,7 @@ Until now those editors were reached in four ways: tabs opened from the Files vi
 ## Decision
 
 1. **A rail with nine items** at the left of an open project: Workflow, Params, Samplesheet, Config, Metro map and Docs site, then at the bottom GitHub, Export and Settings. It is `<nav aria-label="Project">`. The current page has `aria-current="page"`. Accessible names hold the visible label plus the state ("Params, not created yet"; "GitHub, 3 changes to push"). Export opens the Export dialog, so it is never current.
-2. **One page at a time.** `shell/page-store.ts` holds the current page, for the session only. The Workflow page is the three-column builder as it was. Switching page keeps its tabs, view modes, selection and canvas position, and moves the focus to the new page. Opening another project returns to Workflow and clears the palette search. The canvas, palette and view-mode shortcuts (Delete, copy and paste, `/`, `F`, `L`, `G`, `S`, `C`) act on the Workflow page only; undo and redo work on every page.
+2. **One page at a time.** `shell/page-store.ts` holds the current page, for the session only. The Workflow page is the three-column builder as it was. Switching page keeps its tabs, view modes, selection and canvas position, and moves the focus to the new page. Opening another project returns to Workflow and clears the palette search. The canvas, palette and view-mode shortcuts (Delete, copy and paste, `/`, `F`, `L`, `G`, `S`, `C`) act on the Workflow page only; undo and redo work on every page. A canvas still at the app's own fit is fitted again if it comes back at another size, for example after the window was narrowed on Settings; a position the user chose by panning, zooming or going to a problem is always restored as it was.
 3. **One home per file (F-720, F-721).** A file with a page opens there from everywhere and never as a tab. Module files, `meta.yml`, Markdown and other files keep their tabs. A page whose file is missing says so and offers to create it, as one undo step.
 4. **A small "+"** marks Params, Metro map and Docs site while their file doesn't exist. Samplesheet never has one, because a pipeline without a samplesheet is complete.
 5. **The top bar** holds the project menu, save state, Undo and Redo, Docs and the theme. New project… stays in the project menu, which already had it. Export .zip, View on GitHub, the GitHub control and the version picker leave it. With no primary button in the header, a count on the rail's GitHub item says there is something to push.
@@ -26,6 +26,7 @@ It is built in steps. F-719 adds the rail with short interim pages that lead to 
 ### What this supersedes
 
 - ADR 0054: the panel sits under the tabs of the centre column. It now sits under the current page.
+- ADR 0071, viewport per tab: the exception for a fitted canvas in point 2 above.
 - ADRs 0061, 0092 and 0110 (point 5): config files, `nextflow_schema.json` and `assets/metro_map.mmd` open in tabs. From F-720 they open on pages.
 - ADR 0106, points 1 and 2: the header's layout for the parts listed in point 5 above.
 - ADR 0110, point 7: the map in the details pane goes in F-720.
