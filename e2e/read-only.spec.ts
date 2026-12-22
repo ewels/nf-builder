@@ -33,11 +33,13 @@ import {
 } from "./problems.ts";
 import {
   appStarted,
+  clickNewProject,
   createProjectInUi,
   readFile,
   reopenAfterReload,
   switcher,
 } from "./projects.ts";
+import { rail } from "./rail.ts";
 import {
   applyOutcome,
   horizontalOverflow,
@@ -71,6 +73,8 @@ test("F-703 UX-04: at 390 px the app starts read-only with the note and without 
   await expect(palette(page)).toHaveCount(0);
   await expect(page.locator('[role="separator"]')).toHaveCount(0);
   await expect(page.getByLabel("Nextflow version")).toHaveCount(0);
+  // F-719: no rail below 1024 px
+  await expect(rail(page)).toHaveCount(0);
   await expect(
     page.getByRole("banner").getByRole("button", { name: "New project…" }),
   ).toHaveCount(0);
@@ -167,10 +171,7 @@ test("F-703 UX-04: entering read-only closes an open dialog and leaves only the 
   page,
 }) => {
   await openStoredCanvas(page, "Dialog project");
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "New project…" })
-    .click();
+  await clickNewProject(page);
   const dialog = page.getByRole("dialog", { name: "New project" });
   await expect(dialog).toBeVisible();
   await resize(page, PHONE);

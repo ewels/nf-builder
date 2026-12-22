@@ -9,6 +9,7 @@ import {
 } from "../packages/sources/test/fixtures/github/fake-remote.ts";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { type MockRepo, repoFromFiles } from "./github-mock.ts";
+import { rail } from "./rail.ts";
 
 const read = (...parts: string[]): Buffer =>
   readFileSync(join(REPO_ROOT, ...parts));
@@ -60,11 +61,9 @@ export function pushRepo(): MockRepo & { readonly remote: FakeRemote } {
   };
 }
 
-/** The header's status control of a GitHub-linked project (F-410): "Sync · 2 changes: GitHub repository o/n. Opens Commit and push." */
+/** The rail's GitHub item of a GitHub-linked project (F-410, F-719): it opens Commit and push; its name is "GitHub, <state>". */
 export const githubControl = (page: Page): Locator =>
-  page
-    .getByRole("banner")
-    .getByRole("button", { name: /Opens Commit and push\.$/ });
+  rail(page).locator('[data-action="push"]');
 
 /** The Changes tab (F-411) and the panel it fills. */
 export const changesTab = (page: Page): Locator =>
@@ -75,7 +74,7 @@ export const changesPanel = (page: Page): Locator =>
 export const pushDialog = (page: Page): Locator =>
   page.getByRole("dialog", { name: "Commit and push" });
 
-/** Opens the Commit and push dialog from the header and waits for the changes to load. */
+/** Opens the Commit and push dialog from the rail and waits for the changes to load. */
 export async function openPushDialog(page: Page): Promise<Locator> {
   await githubControl(page).click();
   const dialog = pushDialog(page);

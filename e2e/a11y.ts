@@ -27,6 +27,8 @@ import {
   popup,
 } from "./popup.ts";
 import { openProblemsFixture, problemsReady, statusCount } from "./problems.ts";
+import { createProjectInUi } from "./projects.ts";
+import { openPage, openSettings } from "./rail.ts";
 import { NARROW, openStoredCanvas, resize } from "./read-only.ts";
 
 /** The rule sets QA-14 asks for: WCAG 2.0, 2.1 and 2.2, levels A and AA. */
@@ -274,6 +276,30 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       await expect(problemsReady(page)).toBeVisible();
       await statusCount(page, "problems").click();
       await expect(page.locator("main #problems-panel")).toBeVisible();
+    },
+  },
+  {
+    id: "settings",
+    name: "the Settings page",
+    open: async (page) => {
+      await page.goto("./");
+      await createProjectInUi(page, "a11y-settings");
+      await openSettings(page);
+      await expect(
+        page.getByRole("button", { name: "Delete project…" }),
+      ).toBeVisible();
+    },
+  },
+  {
+    id: "metro-page",
+    name: "the Metro map page",
+    open: async (page) => {
+      await page.goto("./");
+      await createProjectInUi(page, "a11y-metro-page");
+      await openPage(page, /^Metro map/);
+      await expect(
+        page.getByRole("button", { name: "Add metro map…" }),
+      ).toBeVisible();
     },
   },
   {

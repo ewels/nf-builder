@@ -11,6 +11,7 @@ import {
   saveState,
   stubStorage,
 } from "./projects.ts";
+import { openPage, openSettings, railItem } from "./rail.ts";
 
 const BASELINE = "app-shell-default.png";
 
@@ -53,7 +54,8 @@ test("F-201 step 1 UX-02 QA-30: dragging the separators resizes both side column
   await expect(leftSep(page)).toHaveAttribute("aria-valuenow", "364");
   await drag(page, rightSep(page), -60);
   expect(await width(right(page))).toBe(380);
-  expect(await width(centre(page))).toBe(1440 - 364 - 380);
+  // less the 80 px rail (F-719)
+  expect(await width(centre(page))).toBe(1440 - 80 - 364 - 380);
   const max = Number(await leftSep(page).getAttribute("aria-valuemax"));
   await drag(page, leftSep(page), 600);
   expect(await width(left(page))).toBe(max);
@@ -140,7 +142,7 @@ test("F-201 step 1 UX-02 UX-70: Enter on a separator collapses its column and mo
   ).toHaveAttribute("aria-expanded", "true");
 });
 
-test("F-201 UX-01: the header shows the project switcher, save state, New project… and Export, no Import, and a Nextflow version selector listing the installed packs", async ({
+test("F-201 F-719 UX-01: the header shows the project switcher and save state; New project… is in the switcher, Export in the rail, no Import, and Settings has a Nextflow version selector listing the installed packs", async ({
   page,
 }) => {
   await page.goto("./");
@@ -149,26 +151,33 @@ test("F-201 UX-01: the header shows the project switcher, save state, New projec
   const header = page.getByRole("banner");
   // F-202: the switcher is a live disclosure button once storage is ready. F-203: New project… is enabled; Export
   // is enabled while a project is open (F-404).
-  const switcher = header.getByRole("button", { name: "Header" });
-  await expect(switcher).toBeEnabled();
-  await expect(switcher).toHaveAttribute("aria-expanded", "false");
+  const projectButton = header.getByRole("button", { name: "Header" });
+  await expect(projectButton).toBeEnabled();
+  await expect(projectButton).toHaveAttribute("aria-expanded", "false");
+  // F-719: neither is in the header any more
   await expect(
     header.getByRole("button", { name: "New project…" }),
-  ).toBeEnabled();
-  await expect(header.getByRole("button", { name: "Export" })).toBeEnabled();
+  ).toHaveCount(0);
+  await expect(header.getByRole("button", { name: /Export/ })).toHaveCount(0);
+  await expect(header.getByRole("combobox")).toHaveCount(0);
+  await expect(railItem(page, "Export")).toBeEnabled();
   // UX-01, ADR 0123: no Import button in the header; importing is the New project dialog's Import route
   await expect(header.getByRole("button", { name: "Import" })).toHaveCount(0);
-  await header.getByRole("button", { name: "New project…" }).click();
-  await page
-    .getByRole("dialog", { name: "New project" })
-    .getByRole("radio", { name: "Import" })
-    .check();
+  await projectButton.click();
+  const newProject = page
+    .locator(".project-panel")
+    .getByRole("button", { name: "New project…" });
+  await expect(newProject).toBeEnabled();
+  await newProject.click();
+  const dialog = page.getByRole("dialog", { name: "New project" });
+  await dialog.getByRole("radio", { name: "Import" }).check();
   await expect(header.getByText("Saved in this browser")).toBeVisible();
-  // the open New project dialog sits inside the header and has a version select of its own, named by its label
-  const select = header.locator(
-    '[role="combobox"][aria-label="Nextflow version"]',
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await openSettings(page);
+  const values = await selectOptions(
+    page.getByRole("combobox", { name: "Nextflow version" }),
   );
-  const values = await selectOptions(select);
   expect(values.length).toBeGreaterThan(0);
   for (const v of values) expect(v).toMatch(/^\d+\.\d+$/);
 });
@@ -178,9 +187,12 @@ test("F-201 UX-03: the status bar shows problems and suggestions counts, node an
 }) => {
   await page.goto("./");
   await createProjectInUi(page, "Status");
+  // F-719: the version selector is in Settings; the node and channel counts show on Workflow only
+  await openSettings(page);
   const version = await selectedValue(
     page.getByRole("combobox", { name: "Nextflow version" }),
   );
+  await openPage(page, "Workflow");
   const bar = page.getByRole("contentinfo");
   // the blank project's entry workflow has its params node only
   for (const text of [

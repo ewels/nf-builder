@@ -28,7 +28,8 @@ import {
   openPopupByDoubleClick,
   popup,
 } from "./popup.ts";
-import { appStarted, createProjectInUi } from "./projects.ts";
+import { appStarted, clickNewProject, createProjectInUi } from "./projects.ts";
+import { openSettings } from "./rail.ts";
 import { createFromTemplate } from "./templates.ts";
 
 const CASES = join(REPO_ROOT, "tools/oracle/cases");
@@ -214,23 +215,26 @@ test("F-707 step 1 QA-10: the directive picker is a combobox: typing filters, Ar
   await expect(dialog).toBeVisible();
 });
 
-test("F-707 step 2 QA-10: the New project dialog and the header have no native select, and the version selects list the installed pack", async ({
+test("F-707 step 2 QA-10: the New project dialog, the header and Settings have no native select, and the version selects list the installed pack", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await page.goto("./");
   await createProjectInUi(page, "Selects");
   await noNativeSelect(page);
-  await page.getByRole("button", { name: "New project…" }).click();
+  await clickNewProject(page);
   const dialog = page.getByRole("dialog", { name: "New project" });
   await expect(dialog).toBeVisible();
   await noNativeSelect(page);
   const dialogVersion = dialog.getByLabel("Nextflow version");
   expect(await selectOptions(dialogVersion)).toEqual([packVersion()]);
-  const header = page.locator(
-    '[role="combobox"][aria-label="Nextflow version"]',
-  );
-  expect(await selectOptions(header)).toEqual([packVersion()]);
+  // F-719: the project's version selector is in Settings
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await openSettings(page);
+  await noNativeSelect(page);
+  const settings = page.getByRole("combobox", { name: "Nextflow version" });
+  expect(await selectOptions(settings)).toEqual([packVersion()]);
 });
 
 test("F-707 step 2 QA-10: the config form has no native select; Kind lists withName and withLabel and the boolean lists Not set, true, false, and choosing them edits the file", async ({

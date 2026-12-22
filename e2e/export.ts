@@ -1,4 +1,4 @@
-// Helpers for the export end-to-end tests (F-404): the header's Export dialog, the downloaded zip read back with fflate.
+// Helpers for the export end-to-end tests (F-404): the rail's Export dialog, the downloaded zip read back with fflate.
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { unzipSync } from "fflate";
@@ -6,7 +6,8 @@ import {
   type CentralEntry,
   centralEntries,
 } from "../packages/sources/test/fixtures/zip-attrs.ts";
-import { appStarted, switcher } from "./projects.ts";
+import { appStarted } from "./projects.ts";
+import { openPage } from "./rail.ts";
 import { chooseZip, closeImportReport } from "./zips.ts";
 
 export interface ExportedZip {
@@ -24,15 +25,7 @@ export async function exportZip(
   page: Page,
   options: { layout?: boolean } = {},
 ): Promise<ExportedZip> {
-  // a project linked to GitHub has no Export .zip in the header: its Export project… is in the switcher (UX-63, ADR 0123)
-  const headerExport = page
-    .getByRole("banner")
-    .getByRole("button", { name: "Export .zip" });
-  if ((await headerExport.count()) > 0) await headerExport.click();
-  else {
-    await switcher(page).click();
-    await page.getByRole("button", { name: "Export project…" }).click();
-  }
+  await openPage(page, "Export");
   const dialog = page.getByRole("dialog", { name: "Export project" });
   await dialog.waitFor();
   const button = dialog.getByRole("button", { name: "Export", exact: true });

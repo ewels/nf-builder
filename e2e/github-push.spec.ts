@@ -6,6 +6,7 @@ import { importFromGithub, reportDialog } from "./github-import.ts";
 import { mockGithub, type Reply } from "./github-mock.ts";
 import {
   directOption,
+  githubControl,
   newBranchOption,
   openPushDialog,
   PUSH_REPO,
@@ -19,6 +20,7 @@ import {
   saveState,
   switcher,
 } from "./projects.ts";
+import { rail } from "./rail.ts";
 
 interface StoredProject {
   id: string;
@@ -163,6 +165,11 @@ test.describe("F-409", () => {
       expect(await header.evaluate((h) => h.scrollWidth - h.clientWidth)).toBe(
         0,
       );
+      // F-719: the rail, with its GitHub count, fits too
+      await expect(githubControl(page)).toBeVisible();
+      expect(
+        await rail(page).evaluate((r) => r.scrollWidth - r.clientWidth),
+      ).toBe(0);
     }
   });
 

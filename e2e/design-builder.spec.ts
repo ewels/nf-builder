@@ -20,7 +20,8 @@ import { freshPage, SCHEMES, type Scheme } from "./design.ts";
 import { detailsPane, detailsReady } from "./details.ts";
 import { readProject } from "./engine.ts";
 import { statusCount } from "./problems.ts";
-import { appStarted, createProjectInUi } from "./projects.ts";
+import { appStarted, createProjectInUi, switcher } from "./projects.ts";
+import { railItem } from "./rail.ts";
 import { createFromTemplate, TEMPLATES } from "./templates.ts";
 import { chooseTheme, dataTheme } from "./theme.ts";
 import { tokenColour } from "./tokens.ts";
@@ -139,7 +140,7 @@ for (const scheme of SCHEMES)
     const order = await header.evaluate((el) =>
       [
         ...el.querySelectorAll(
-          "button:not(.project-panel *), .header-divider, .save-state, h1",
+          "button:not(.project-panel *), a, .header-divider, .save-state, h1",
         ),
       ]
         .map((e) =>
@@ -156,18 +157,24 @@ for (const scheme of SCHEMES)
     expect(at("nf-builder")).toBeLessThan(at("|"));
     expect(at("saved")).toBeLessThan(at("Undo"));
     expect(at("Undo")).toBeLessThan(at("Redo"));
-    expect(at("Redo")).toBeLessThan(at("New project"));
-    expect(at("New project")).toBeLessThan(at("Export"));
-    expect(at("Import")).toBe(-1);
-    expect(at("Export")).toBeLessThan(names.lastIndexOf("|"));
-    expect(names.indexOf("|")).not.toBe(names.lastIndexOf("|"));
+    // F-719: after undo and redo come only Docs and theme, with one divider, after the name
+    expect(at("Redo")).toBeLessThan(at("Docs"));
+    expect(at("Docs")).toBeLessThan(at("Theme"));
+    for (const gone of ["New project", "Export", "Import"])
+      expect(at(gone)).toBe(-1);
+    expect(names.filter((n) => n === "|")).toHaveLength(1);
     expect(at("Theme")).toBe(names.length - 1);
-    await expect(
-      header.getByRole("button", { name: "New project…" }),
-    ).toHaveClass(/\bbtn-ghost\b/);
     await expect(header.getByRole("button", { name: "Import" })).toHaveCount(0);
-    const exportButton = header.getByRole("button", { name: "Export .zip" });
-    await expect(exportButton).toHaveClass(/\bbtn-primary\b/);
+    // New project… and Export moved to the switcher and the rail
+    await switcher(page).click();
+    await expect(
+      page
+        .locator(".project-panel")
+        .getByRole("button", { name: "New project…" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    const exportButton = railItem(page, "Export");
+    await expect(exportButton).toBeEnabled();
     await expect(exportButton.locator("svg")).toBeVisible();
 
     await expect(header.locator(".save-state")).toHaveText(

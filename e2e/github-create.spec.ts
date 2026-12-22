@@ -63,7 +63,7 @@ test.describe("F-413", () => {
     test.skip(testInfo.project.name !== "chromium", "mocked GitHub, Chromium");
   });
 
-  test("F-413 step 1 UX-60 IO-22 UX-63: Start blank with Create a GitHub repository ticked creates a private repository, links the project, opens Commit and push on the direct option, and the header reads Sync · up to date after the push", async ({
+  test("F-413 step 1 UX-60 IO-22 UX-63: Start blank with Create a GitHub repository ticked creates a private repository, links the project, opens Commit and push on the direct option, and the rail's GitHub item reads up to date after the push", async ({
     page,
   }) => {
     const log = await mockGithub(page, [], {}, { tokens: tokens() });
@@ -104,7 +104,9 @@ test.describe("F-413", () => {
       push.getByRole("button", { name: "Commit and push" }),
     ).toBeEnabled();
     await pushAsOpened(page);
-    await expect(githubControl(page)).toHaveText("Sync · up to date");
+    await expect(githubControl(page)).toHaveAccessibleName(
+      "GitHub, up to date",
+    );
 
     const created = log.created[0];
     expect(created?.repo).toBe(`${FAKE_LOGIN}/f413-blank`);
@@ -150,7 +152,9 @@ test.describe("F-413", () => {
     expect(remote?.blobText(starting?.sha ?? "")).toBe("# f413-template\n");
 
     await pushAsOpened(page);
-    await expect(githubControl(page)).toHaveText("Sync · up to date");
+    await expect(githubControl(page)).toHaveAccessibleName(
+      "GitHub, up to date",
+    );
     const head = remote?.headOf("main") as string;
     expect(remote?.parentsOf(head)).toEqual([remote?.initialCommit]);
     const tree = remote?.treeOf(head);

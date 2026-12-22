@@ -46,13 +46,13 @@ export async function appStarted(root: Page | FrameLocator): Promise<void> {
     .waitFor();
 }
 
-/** The "New project…" button of the header, which both the builder header and the welcome header have (F-714). */
+/** The "New project…" button of the welcome header (F-714); the builder header has none, it is in the switcher (F-719). */
 export const headerNewProject = (root: Page | FrameLocator): Locator =>
   root.getByRole("banner").getByRole("button", { name: "New project…" });
 
 /**
  * Opens the New project dialog the way a person does on whichever header is showing: through the project panel when
- * the builder header has one (focus returns to the switcher, QA-10), else the welcome header's button (F-714).
+ * there is a switcher (focus returns to it, QA-10), else the welcome header's button (F-714).
  */
 export async function clickNewProject(
   root: Page | FrameLocator,
