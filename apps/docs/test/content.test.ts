@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { screenshotsToImages } from "../src/markdown-screenshots.ts";
 
 const src = fileURLToPath(new URL("../src/", import.meta.url));
 const pages = readdirSync(join(src, "content/docs"), {
@@ -32,6 +33,18 @@ describe("ADR-0129: documentation pages", () => {
     expect(readdirSync(join(src, "assets/screens")).sort()).toEqual(
       [...new Set(files)].sort(),
     );
+  });
+
+  it("the Markdown copy of a page has images in place of its Screenshot tags", () => {
+    const url = (name: string) => `https://example.org/${name}.webp`;
+    for (const page of pages) {
+      const tags = read(page).split("<Screenshot").length - 1;
+      const images = screenshotsToImages(read(page), url).split(
+        "](https://example.org/",
+      );
+      expect(images.length - 1, page).toBe(tags);
+    }
+    expect(() => screenshotsToImages('<Screenshot alt="a" />', url)).toThrow();
   });
 
   it("nothing outside the Pages build ships the docs", () => {

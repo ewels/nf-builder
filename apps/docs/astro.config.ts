@@ -9,6 +9,7 @@ import starlightPageActions from "starlight-page-actions";
 import { basePath } from "../../scripts/base-path.ts";
 import { readTokens } from "../../scripts/gen-design.ts";
 import { codeTheme } from "../web/src/code/code-theme.ts";
+import { markdownScreenshots } from "./src/markdown-screenshots.ts";
 
 // Links in the pages spell this base out, so the links validator fails the build if Pages serves another one.
 const base = basePath({ BASE_PATH: process.env.BASE_PATH ?? "/nf-builder/" });
@@ -126,5 +127,6 @@ export default defineConfig({
         },
       ],
     }),
+    markdownScreenshots(),
   ],
 });

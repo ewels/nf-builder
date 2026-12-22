@@ -2,10 +2,12 @@
 // under /nf-builder/ (see docs/design/README.md). Reuses the e2e helpers.
 import { type Page, test } from "@playwright/test";
 import { canvasReady, layoutSettled, node, selectNode } from "../../../e2e/canvas.ts";
+import { dragConnection, handle } from "../../../e2e/connect.ts";
 import { expandPath, showFiles, treeRow } from "../../../e2e/files.ts";
+import { dragToCanvas } from "../../../e2e/palette-add.ts";
 import { openPopupByDoubleClick } from "../../../e2e/popup.ts";
 import { appStarted } from "../../../e2e/projects.ts";
-import { createFromTemplate, openNewProjectDialog } from "../../../e2e/templates.ts";
+import { canvasNodeIds, createFromTemplate, openNewProjectDialog } from "../../../e2e/templates.ts";
 
 const OUT = process.env.SCREENS_DIR ?? "docs/design/screens";
 const shot = async (page: Page, name: string) => {
@@ -23,6 +25,7 @@ async function template(page: Page) {
   await canvasReady(page);
   await layoutSettled(page);
   await page.getByRole("button", { name: "Hide storage notice" }).click();
+  await page.mouse.move(0, 0);
 }
 
 test.use({ actionTimeout: 10_000 });
@@ -92,4 +95,65 @@ test("read-only below 1024 px", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 900 });
   await page.waitForTimeout(1500);
   await shot(page, "15-read-only");
+});
+
+// The steps of apps/docs/src/content/docs/start/first-pipeline.mdx. Only the documentation site uses these two.
+test("tutorial", async ({ page }) => {
+  await page.goto("./");
+  await appStarted(page);
+  await createFromTemplate(page, "Hello world", "hello");
+  await canvasReady(page);
+  await layoutSettled(page);
+  await page.getByRole("button", { name: "Hide storage notice" }).click();
+  await page.mouse.move(0, 0);
+  const nodeId = async (name: RegExp) => {
+    const id = (await canvasNodeIds(page)).find((i) => name.test(i));
+    if (!id) throw new Error(`No node ${name}`);
+    return id;
+  };
+  const dialog = page.getByRole("dialog").first();
+  const field = (name: string) => dialog.locator(`[data-field="${name}"]`);
+  const apply = async () => {
+    await dialog.getByRole("button", { name: "Apply" }).click();
+    await dialog.waitFor({ state: "hidden" });
+    await page.waitForTimeout(800);
+  };
+  await dragToCanvas(page, "Process", { x: 600, y: 520 });
+  await page.waitForTimeout(800);
+  await openPopupByDoubleClick(page, await nodeId(/new_process/i));
+  await field("name").fill("SHOUT");
+  await apply();
+  const shout = await nodeId(/shout/i);
+  const from = await handle(page, await nodeId(/\/greeting_file/), "out:out").boundingBox();
+  const to = await node(page, shout).boundingBox();
+  if (!from || !to) throw new Error("A node is not on the canvas");
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 30, from.y + 10, { steps: 4 });
+  await page.mouse.move(to.x + to.width / 2, to.y + 14, { steps: 12 });
+  await page.waitForTimeout(1600);
+  await page.mouse.up();
+  await page.waitForTimeout(800);
+  await page.locator("[data-toast]").first().waitFor({ state: "hidden" });
+  await openPopupByDoubleClick(page, shout);
+  await field("description").fill("Turns a greeting into upper case.");
+  await dialog.getByRole("button", { name: "Add output", exact: true }).click();
+  await field("outputs.0.value").fill("shouted.txt");
+  await field("script").fill('"""\ntr a-z A-Z < ${greeting_file} > shouted.txt\n"""');
+  await field("name").scrollIntoViewIfNeeded();
+  await shot(page, "16-tutorial-popup");
+  await apply();
+  await dragToCanvas(page, "Output", { x: 760, y: 200 });
+  await page.waitForTimeout(800);
+  await openPopupByDoubleClick(page, "main.nf#/:output");
+  await field("outputs.1.name").fill("shouted");
+  await field("outputs.1.path").fill("shouted");
+  await apply();
+  await dragConnection(page, { node: shout, handle: "out:out" }, { node: "main.nf#/:output", handle: "in:shouted" });
+  await page.waitForTimeout(800);
+  await page.getByRole("button", { name: /^Auto-layout/ }).click();
+  await layoutSettled(page);
+  await page.getByRole("button", { name: /^Fit view/ }).click();
+  await page.waitForTimeout(6500);
+  await shot(page, "17-tutorial-result");
 });
