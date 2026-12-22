@@ -1,5 +1,5 @@
 import type { FileTreeRow } from "@nf-builder/engine";
-import { fileTreeRows } from "@nf-builder/engine";
+import { fileSearchRows, fileTreeRows } from "@nf-builder/engine";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { FilesPanelView, hasRootConfig } from "../src/files/files-panel";
@@ -225,5 +225,82 @@ describe("F-318 files configuration button", () => {
       hasRootConfig([{ path: "nextflow.config" }, { path: "main.nf" }]),
     ).toBe(true);
     expect(hasRootConfig([{ path: "conf/nextflow.config" }])).toBe(false);
+  });
+});
+
+describe("files search (UX-16, ADR-0130)", () => {
+  const results = fileSearchRows({
+    files: [file("main.nf"), file("modules/local/greet/main.nf")],
+    registry: [],
+    query: "main",
+  }) as readonly FileTreeRow[];
+  const view = (extra: Record<string, unknown> = {}) =>
+    renderToStaticMarkup(
+      <FilesPanelView
+        status="ready"
+        message={null}
+        rows={results}
+        selected={null}
+        query="main"
+        onSelect={noop}
+        onActivate={noop}
+        onOpenConfig={noop}
+        {...extra}
+      />,
+    );
+
+  it("UX-16 ADR-0130: the search box comes first, above Configuration", () => {
+    const markup = view({ query: "", rows });
+    expect(markup).toMatch(
+      /<search class="files-search">[\s\S]*<input[^>]*type="search"[^>]*aria-label="Search files"/,
+    );
+    expect(markup).toContain('placeholder="e.g. main.nf or *.config"');
+    expect(markup).toContain('maxLength="1000"');
+    expect(markup.indexOf("files-search")).toBeLessThan(
+      markup.indexOf(">Configuration<"),
+    );
+    expect(markup).toContain('aria-label="Project files"');
+    expect(markup).not.toContain("file-folder");
+    expect(markup).toMatch(/role="status"[^>]*><\/p>/);
+  });
+
+  it("UX-16 ADR-0130: results are a flat list labelled Search results, with the folder after the name and the path as title", () => {
+    const markup = view();
+    expect(markup).toContain('aria-label="Search results"');
+    expect(markup).toContain('value="main"');
+    const items = markup.match(/<li [^>]*>[\s\S]*?<\/li>/g) ?? [];
+    expect(items).toHaveLength(2);
+    expect(items[0]).toContain('title="main.nf"');
+    expect(items[0]).not.toContain("file-folder");
+    expect(items[1]).toContain('title="modules/local/greet/main.nf"');
+    expect(items[1]).toMatch(
+      /main\.nf<\/span><span class="file-folder">modules\/local\/greet<\/span>/,
+    );
+  });
+
+  it("UX-16 ADR-0130: one status line counts the results, and a status notice wins", () => {
+    expect(view()).toMatch(/role="status"[^>]*>2 files found</);
+    expect(view({ rows: results.slice(0, 1) })).toMatch(
+      /role="status"[^>]*>1 file found</,
+    );
+    const none = view({ rows: [], query: " zzz " });
+    expect(none).toMatch(
+      /role="status"[^>]*>No files match &quot;zzz&quot;\.</,
+    );
+    expect(none).not.toContain('role="tree"');
+    expect(none.match(/role="status"/g)).toHaveLength(1);
+    expect(view({ notice: { tone: "status", text: "Added." } })).toMatch(
+      /role="status"[^>]*>Added\.</,
+    );
+    expect(view({ status: "loading", rows: [] })).not.toContain("No files");
+  });
+
+  it("UX-16 ADR-0130: the status and label follow the query the rows answer, not the typed one", () => {
+    const markup = view({ query: "mainx", searched: "main" });
+    expect(markup).toContain('value="mainx"');
+    expect(markup).toContain("2 files found");
+    const before = view({ query: "m", searched: "", rows });
+    expect(before).toContain('aria-label="Project files"');
+    expect(before).not.toContain("found");
   });
 });

@@ -28,6 +28,27 @@ export const failedParse = (f: FileSummary): boolean =>
 
 const nameOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
+/** A file's row, in the tree or in the search results. */
+export function fileRow(
+  file: FileSummary,
+  place: Pick<FileTreeRow, "level" | "setSize" | "posInSet" | "parent">,
+  registry: readonly RegistryFolder[],
+): FileTreeRow {
+  return {
+    path: file.path,
+    name: nameOf(file.path),
+    ...place,
+    readOnly: readOnlyReason(file.path, registry),
+    kind: "file",
+    expanded: null,
+    language: file.language,
+    registry: null,
+    problems: file.problems,
+    failed: failedParse(file),
+    ...(file.binary ? { binary: true as const, size: file.size } : {}),
+  };
+}
+
 /** The visible rows: at each level files come before folders, and a collapsed folder hides what is below it. */
 export function fileTreeRows(input: {
   readonly files: readonly FileSummary[];
@@ -56,19 +77,19 @@ export function fileTreeRows(input: {
         compareNames(nameOf(a.path), nameOf(b.path)),
     );
     list.forEach((item, i) => {
-      const common = {
-        path: item.path,
-        name: nameOf(item.path),
+      const place = {
         level,
         setSize: list.length,
         posInSet: i + 1,
         parent: folder === "" ? null : folder,
-        readOnly: readOnlyReason(item.path, registry),
       };
       if (item.folder) {
         const open = expanded.has(item.path);
         rows.push({
-          ...common,
+          path: item.path,
+          name: nameOf(item.path),
+          ...place,
+          readOnly: readOnlyReason(item.path, registry),
           kind: "folder",
           expanded: open,
           language: null,
@@ -79,16 +100,7 @@ export function fileTreeRows(input: {
         if (open) visit(item.path, level + 1);
       } else {
         const file = byPath.get(item.path) as FileSummary;
-        rows.push({
-          ...common,
-          kind: "file",
-          expanded: null,
-          language: file.language,
-          registry: null,
-          problems: file.problems,
-          failed: failedParse(file),
-          ...(file.binary ? { binary: true as const, size: file.size } : {}),
-        });
+        rows.push(fileRow(file, place, registry));
       }
     });
   };

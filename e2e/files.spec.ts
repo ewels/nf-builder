@@ -278,9 +278,13 @@ test("F-210 UX-70 QA-10: the tree works by keyboard (arrows, Right and Left, Hom
   await canvasReady(page);
   await showFiles(page);
   await expect(treeRow(page, ".nf-builder")).toBeVisible();
-  // the actions come first in the panel's tab order, then the tree's one tab stop
+  // the search and the actions come first in the panel's tab order, then the tree's one tab stop
   await page.getByRole("tab", { name: "Files" }).focus();
   await page.keyboard.press("Tab"); // the column's collapse button
+  await page.keyboard.press("Tab");
+  await expect(
+    filesPanel(page).getByRole("searchbox", { name: "Search files" }),
+  ).toBeFocused();
   for (const name of ["New file", "New folder", "Upload files"]) {
     await page.keyboard.press("Tab");
     await expect(filesPanel(page).getByRole("button", { name })).toBeFocused();

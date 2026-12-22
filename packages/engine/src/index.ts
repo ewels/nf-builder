@@ -219,6 +219,7 @@ export {
   protectedPathReason,
   readOnlyReason,
 } from "./files/paths";
+export { fileSearchRows } from "./files/search";
 export {
   fileTreeRows,
   folderSet,

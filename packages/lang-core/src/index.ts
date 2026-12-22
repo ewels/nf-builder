@@ -200,6 +200,12 @@ export {
   type UpdateStatement,
   type WorkflowTarget,
 } from "./edit.ts";
+export {
+  ANY_FOLDER,
+  type GlobTokens,
+  globMatches,
+  globTokens,
+} from "./glob.ts";
 export type {
   Includable,
   IncludableDeclaration,
