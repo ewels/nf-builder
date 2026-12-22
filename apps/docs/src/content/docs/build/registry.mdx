@@ -1,0 +1,52 @@
+---
+title: Use registry modules and plugins
+description: Search the Nextflow registry, add nf-core modules and plugins to a pipeline, update them, and make a local copy to edit.
+---
+
+import Screenshot from "../../../components/Screenshot.astro";
+
+nf-builder searches the modules and plugins of [registry.nextflow.io](https://registry.nextflow.io), including all nf-core modules.
+
+<Screenshot
+  name="palette-search"
+  alt="A search for fast in the Components column, listing the project's own FASTQC process and the matching nf-core modules from the registry."
+/>
+
+## Add a module
+
+1. Type in the search box of the **Components** column. The search covers names, descriptions and keywords.
+2. Drag a module onto the canvas.
+
+nf-builder copies the module to `modules/<namespace>/<name>/` and includes it:
+
+```nextflow
+include { FASTQC } from 'nf-core/fastqc'
+```
+
+If the module is already in the project, that copy is used. Modules that it depends on come with it, as with `nextflow module install`.
+
+The registry data is a daily snapshot, and the **Registry** section shows its date. A module that was published today may appear tomorrow.
+
+## Edit a module
+
+Registry modules are read-only, so that you can update them. To change one, select its node and choose **Make local copy** in the details pane. The module moves to `modules/local/<name>/`, and every include of it follows.
+
+If you only need other resources, containers or arguments, you don't need a copy. Set them for the process in [`nextflow.config`](/nf-builder/files/config/#set-options-for-some-processes).
+
+## Update a module
+
+When a newer release exists, the details pane offers **Update to** with the version. The update replaces the module's folder and is one undo step.
+
+There is no update for a module whose files were changed by hand. The details pane then says **Modified locally**. Make a local copy to keep the changes.
+
+## Add a plugin
+
+Search for the plugin and add it in the same way. nf-builder declares it in `nextflow.config`:
+
+```groovy title="nextflow.config"
+plugins {
+    id 'nf-schema@3.1.0'
+}
+```
+
+The plugin's functions, operators and channel factories then appear in the **Components** column, and its options appear in the [config editor](/nf-builder/files/config/).

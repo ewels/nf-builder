@@ -13,7 +13,12 @@ import {
   pushRepo,
   pushWith,
 } from "./github-push.ts";
-import { appStarted, readStoredDatabase, saveState } from "./projects.ts";
+import {
+  appStarted,
+  readStoredDatabase,
+  saveState,
+  switcher,
+} from "./projects.ts";
 
 interface StoredProject {
   id: string;
@@ -128,6 +133,37 @@ const localDate = (d: Date) =>
 test.describe("F-409", () => {
   test.beforeEach(({ browserName: _b }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "mocked GitHub, Chromium");
+  });
+
+  test("UX-01 UX-63 ADR-0129: the header of a linked project with a long name and unpushed changes, with its Docs link, fits from 1024 px", async ({
+    page,
+  }) => {
+    await mockGithub(page, [pushRepo()], {}, { tokens: tokens() });
+    const id = await openLinkedProject(page);
+    await editProject(page, id);
+    await switcher(page).click();
+    await page.getByRole("button", { name: "Rename project…" }).click();
+    const rename = page.getByRole("dialog", { name: "Rename project" });
+    await rename
+      .getByRole("textbox")
+      .fill("differentialabundance-with-a-very-long-project-name");
+    await rename.getByRole("button", { name: "Rename" }).click();
+    await expect(rename).toBeHidden();
+    const header = page.locator(".app-header");
+    for (const width of [1024, 1200, 1280]) {
+      await page.setViewportSize({ width, height: 768 });
+      await expect(header.getByRole("link", { name: /^Docs/ })).toBeVisible();
+      await expect(
+        header.getByRole("heading", { name: "nf-builder" }),
+      ).toBeAttached();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width);
+      expect((await switcher(page).boundingBox())?.width).toBeGreaterThan(40);
+      expect(await header.evaluate((h) => h.scrollWidth - h.clientWidth)).toBe(
+        0,
+      );
+    }
   });
 
   test("F-409 step 1 IO-17 IO-18 UX-63: signed in, edit, add and delete, then open the dialog from the header and push", async ({

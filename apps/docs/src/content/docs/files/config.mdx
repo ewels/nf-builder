@@ -1,0 +1,47 @@
+---
+title: Edit nextflow.config
+description: Use the config form to set manifest, process, profile and container options, and to give some processes other resources.
+---
+
+import Screenshot from "../../../components/Screenshot.astro";
+
+Open the **Files** tab and choose **Configuration** to edit `nextflow.config` as a form. **Split** and **Code** show the file itself.
+
+<Screenshot
+  name="config-form"
+  alt="The nextflow.config form, with a card for the manifest scope and a card for profiles that holds a test profile."
+/>
+
+## Set an option
+
+Each card is a config scope, such as `manifest` or `docker`, and shows only the options that the file sets.
+
+- **Add option…** lists the other options of that scope, with the usual ones first.
+- **Add scope…** lists every scope that Nextflow knows. Scopes of plugins that you use are there too.
+
+Select an option to see its description and a link to the Nextflow documentation.
+
+Enter memory and time as Nextflow writes them, such as `8.GB` and `2.h`. A value that the form can't show, such as a closure, appears as code with an **Edit in code** button.
+
+## Set options for some processes
+
+In the `process` card you can add selectors. `withName` matches the name of a process, and `withLabel` matches a label:
+
+```groovy title="nextflow.config"
+process {
+    cpus = 2
+
+    withLabel: 'high_memory' {
+        memory = 64.GB
+    }
+    withName: 'FASTQC' {
+        ext.args = '--quiet'
+    }
+}
+```
+
+Each selector shows how many processes it matches. If it matches none, check the spelling.
+
+## Work with several config files
+
+An `includeConfig` line is a link. Choose it to open that file in its own tab. nf-builder keeps options that it doesn't know, and marks them with a warning.

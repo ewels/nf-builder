@@ -6,6 +6,8 @@ import { NextflowMark } from "./nextflow-mark";
 import { ThemeControl } from "./theme-control";
 
 const APP_NAME = "nf-builder";
+// Absolute: only GitHub Pages serves the docs beside the app; the Studio image and Netlify builds don't have them.
+const DOCS_URL = "https://ewels.github.io/nf-builder";
 
 interface AppHeaderProps {
   readonly languageVersions: readonly string[];
@@ -24,7 +26,7 @@ interface AppHeaderProps {
   readonly onExportNow: () => void;
   /** A project is open (F-404). */
   readonly canExport: boolean;
-  /** Below 1024 px (F-703, UX-04): the mark, the switcher, a Read-only badge, Export .zip and the theme; no New project…, save state or version selector. */
+  /** Below 1024 px (F-703, UX-04): the mark, the switcher, a Read-only badge, Export .zip and the theme; no New project…, save state, Docs or version selector. */
   readonly readOnly?: boolean;
   /** The GitHub account control (F-402, UX-63): after the last divider; not shown when read-only. */
   readonly github?: ReactNode;
@@ -102,7 +104,19 @@ const Divider = (): JSX.Element => (
   <span className="header-divider" aria-hidden="true" />
 );
 
-/** The header with no project open (F-714, UX-01): the brand, "No project open", New project… and the theme control only; there is no Import button, importing is in the New project dialog and the welcome page (UX-01, ADR 0123). */
+const DocsLink = (): JSX.Element => (
+  <a
+    className="btn btn-ghost"
+    href={DOCS_URL}
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    Docs
+    <span className="visually-hidden"> (opens in a new tab)</span>
+  </a>
+);
+
+/** The header with no project open (F-714, UX-01): the brand, "No project open", New project…, Docs and the theme control only; there is no Import button, importing is in the New project dialog and the welcome page (UX-01, ADR 0123). */
 export function WelcomeHeader({
   onNewProject,
   readOnly = false,
@@ -137,6 +151,7 @@ export function WelcomeHeader({
         </div>
       )}
       {readOnly ? null : github}
+      {readOnly ? null : <DocsLink />}
       <ThemeControl />
     </header>
   );
@@ -222,6 +237,7 @@ export function AppHeader({
       <Divider />
       {github}
       <VersionPicker languageVersions={languageVersions} />
+      <DocsLink />
       <ThemeControl />
     </header>
   );

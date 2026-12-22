@@ -27,14 +27,15 @@ This table lists every root `package.json` script that `pnpm check` doesn't alre
 | `pnpm install` | First run, and after lockfile changes |
 | `pnpm smoke` | Session start: a fresh build plus the `@smoke` end-to-end test on Chromium; fails unless it finishes in under 60 s |
 | `pnpm dev` | Local dev server (http://localhost:5173; no CSP, see ADR 0040) |
-| `pnpm build` | Production build of `apps/web` into `apps/web/dist` (what the `Pages` workflow deploys); the first build downloads the pinned metro map runtime (about 17 MB, `scripts/metro-runtime.json`) from `cdn.jsdelivr.net` and `files.pythonhosted.org` into `.cache/metro-runtime/` (or `METRO_RUNTIME_DIR`) and fails without it (ADR 0097) |
-| `pnpm preview` | After `pnpm build`: serve `apps/web/dist` on http://localhost:4173 as GitHub Pages does, with no response headers and no single-page-app fallback (the policy is in `<meta>` elements, ADR 0040); the end-to-end tests do the same under `/nf-builder/` |
+| `pnpm build` | Production build of `apps/web` into `apps/web/dist` (what the `Pages` workflow deploys under `app/`); the first build downloads the pinned metro map runtime (about 17 MB, `scripts/metro-runtime.json`) from `cdn.jsdelivr.net` and `files.pythonhosted.org` into `.cache/metro-runtime/` (or `METRO_RUNTIME_DIR`) and fails without it (ADR 0097) |
+| `pnpm build:docs` | After `pnpm build`: build the documentation site (`apps/docs`, ADR 0129) with the app under `app/` into `apps/docs/dist`, as the `Pages` workflow deploys it; fails on a broken internal link. Build the app with `BASE_PATH=/nf-builder/app/` first. `pnpm --filter @nf-builder/docs dev` serves the docs alone |
+| `pnpm preview` | After `pnpm build`: serve `apps/web/dist` on http://localhost:4173 as GitHub Pages does, with no response headers and no single-page-app fallback (the policy is in `<meta>` elements, ADR 0040); the end-to-end tests do the same under `/nf-builder/app/` |
 | `pnpm --filter <package> test` | While iterating on one package |
 | `pnpm format` | Before `pnpm check`: apply Biome's formatting and safe fixes |
 | `pnpm check` | Before every commit: typecheck, Biome, unit tests, dependency-cruiser, ADR lint, `features.json` validation |
 | `pnpm check:budget` and `pnpm check:hosts` | After `pnpm build`, with the same `BASE_PATH`: QA-01 bundle budget and IO-41 host allow-list (ADR 0015) |
 | `pnpm studio:smoke --image <tag>` | After `BASE_PATH=/ pnpm build` and `docker build -f studio/Dockerfile -t <tag> .`: the Studio container smoke test against stub GitHub upstreams, with `--port <n>` for the host port (needs Docker; CI workflow `Studio image`, ADRs 0115 and 0116) |
-| `pnpm check:site [<dir>]` | After `pnpm build` with `BASE_PATH=/nf-builder/` (as the CI `site` job does): every page starts `<head>` with the QA-30 policy meta, asset URLs sit under the base, `version.json` is valid; `--url <site> --commit <sha>` polls a deployed site (ADR 0040) |
+| `pnpm check:site [<dir>]` | After `pnpm build` with `BASE_PATH=/nf-builder/app/` (as the CI `site` job does): every page starts `<head>` with the QA-30 policy meta, asset URLs sit under the base, `version.json` is valid; `--url <site> --commit <sha>` polls a deployed site (ADR 0040) |
 | `pnpm test:e2e -- --grep F-123` | The feature's end-to-end test |
 | `pnpm bench` | After `pnpm corpus:fetch`: sarek open time (QA-03) and edit p95 (QA-04) in the engine worker on Chromium; report in `.cache/reports/bench.{json,md}`; CI job `bench`, reported not gated |
 | `pnpm budget:report <dir>` | After the budget jobs' `budget-*.json` files are in `<dir>` (CI job `budget-report` downloads them): merge the QA-01 to QA-06 measurements, print the table (and to `$GITHUB_STEP_SUMMARY`), exit 1 when QA-01, QA-03 or QA-06 is over or has no row; QA-02, QA-04 and QA-05 are reported only (ADR 0104) |
@@ -55,7 +56,7 @@ This table lists every root `package.json` script that `pnpm check` doesn't alre
 
 Run `pnpm test:corpus` when touching the parser, model, projection or printer. The catalogue (`catalogue` job), the corpus parse (`corpus-parse` job) and the Nextflow oracle (`oracle` job) always run in CI. Running Nextflow locally as well is allowed for a faster loop (ADR 0018): use `pnpm nextflow` and `pnpm oracle`, which run the version pinned in `packages/lang-2610/upstream.json` (Java 17 to 26; ADR 0019); CI stays the authority.
 
-`pnpm test:e2e` and `pnpm smoke` build the app and serve it under `/nf-builder/` with no response headers, as Pages does. In the Claude Code cloud sandbox only an older Chromium is installed: export `PW_CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell` first, and never run `playwright install`. CI runs Chromium in four `--shard=<i>/4` legs, and `pnpm test:e2e -- --shard=1/4` does the same locally. Visual baselines in `e2e/__screenshots__/` come only from CI (ADR 0021): when a `@visual` test fails, download the `playwright-chromium` artifact (the shards' results merged), view the `-actual.png` and commit it at the expected path; never run `--update-snapshots` locally.
+`pnpm test:e2e` and `pnpm smoke` build the app and serve it under `/nf-builder/app/` with no response headers, as Pages does. In the Claude Code cloud sandbox only an older Chromium is installed: export `PW_CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell` first, and never run `playwright install`. CI runs Chromium in four `--shard=<i>/4` legs, and `pnpm test:e2e -- --shard=1/4` does the same locally. Visual baselines in `e2e/__screenshots__/` come only from CI (ADR 0021): when a `@visual` test fails, download the `playwright-chromium` artifact (the shards' results merged), view the `-actual.png` and commit it at the expected path; never run `--update-snapshots` locally.
 
 ## Boundaries
 
@@ -117,6 +118,7 @@ If your change adds a dependency, moves a package boundary, changes a stored or 
 
 - UI copy and docs in British English, sentence case, no emoji.
 - Front-end work follows `DESIGN.md` (tokens, components, do's and don'ts); read it before changing `apps/web/`. `apps/web/test/design-lint.test.ts` enforces the parts a test can check.
+- User documentation is in `apps/docs/src/content/docs/`. Update it in the same PR when a change makes a page wrong.
 - React Flow node components are presentational. Logic belongs in `packages/engine` (AR-31).
 - Conventional Commits, with the package name as scope: `feat(engine): …`.
 

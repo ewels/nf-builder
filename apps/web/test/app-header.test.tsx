@@ -224,7 +224,7 @@ describe("F-402 header GitHub control", () => {
     [...(host.querySelector("header")?.children ?? [])].map(
       (el) => el.className.split(" ")[0],
     );
-  it("F-402 UX-63: the github slot sits after the last divider and before the version picker in the full header, before Theme in the slim header, and not at all in the read-only header", () => {
+  it("F-402 UX-63: the github slot sits after the last divider and before the version picker in the full header, before Docs and Theme in the slim header, and not at all in the read-only header", () => {
     const full = document.createElement("div");
     full.innerHTML = renderToStaticMarkup(
       <AppHeader {...props} github={github} />,
@@ -240,10 +240,11 @@ describe("F-402 header GitHub control", () => {
     const slimChildren = [...(slim.querySelector("header")?.children ?? [])];
     const at = slimChildren.findIndex((el) => el.className === "gh-slot");
     expect(at).toBeGreaterThan(0);
+    expect(slimChildren[at + 1]?.textContent).toMatch(/^Docs/);
     expect(
-      slimChildren[at + 1]?.querySelector(".theme-control"),
+      slimChildren[at + 2]?.querySelector(".theme-control"),
     ).not.toBeNull();
-    expect(slimChildren).toHaveLength(at + 2);
+    expect(slimChildren).toHaveLength(at + 3);
 
     const readOnly = document.createElement("div");
     readOnly.innerHTML = renderToStaticMarkup(
@@ -255,5 +256,28 @@ describe("F-402 header GitHub control", () => {
       <WelcomeHeader onNewProject={() => undefined} readOnly github={github} />,
     );
     expect(slimReadOnly.querySelector(".gh-slot")).toBeNull();
+  });
+});
+
+describe("ADR-0129 docs link", () => {
+  it.each([
+    ["the project header", <AppHeader key="h" {...props} />],
+    ["the welcome header", <WelcomeHeader key="w" onNewProject={() => {}} />],
+  ])(
+    "UX-01 ADR-0129: %s links to the published docs in a new tab",
+    (_, header) => {
+      const html = renderToStaticMarkup(header);
+      expect(html).toMatch(
+        /<a class="btn btn-ghost[^"]*" href="https:\/\/ewels\.github\.io\/nf-builder" target="_blank" rel="noopener noreferrer">Docs<span class="visually-hidden"> \(opens in a new tab\)<\/span><\/a>/,
+      );
+    },
+  );
+
+  it("UX-04 ADR-0129: the read-only headers have no Docs link", () => {
+    for (const header of [
+      <AppHeader key="h" {...props} readOnly />,
+      <WelcomeHeader key="w" onNewProject={() => {}} readOnly />,
+    ])
+      expect(renderToStaticMarkup(header)).not.toContain("Docs");
   });
 });

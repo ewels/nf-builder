@@ -1,0 +1,56 @@
+---
+title: Define parameters and samplesheets
+description: Declare typed parameters, build nextflow_schema.json in a form, describe samplesheet columns, and keep the three in step.
+---
+
+import Screenshot from "../../../components/Screenshot.astro";
+
+A pipeline's parameters live in two places: the `params` block in `main.nf`, which gives each one a type, and `nextflow_schema.json`, which describes them to people and to tools. nf-builder helps you to keep them the same.
+
+## Declare a parameter
+
+Drag **Params** onto the canvas to add a parameter, or double-click the params node to edit them all.
+
+<Screenshot
+  name="popup-params"
+  alt="The form of the params block, with one parameter called input of type Channel of Sample and no default."
+/>
+
+A parameter with no default is required. Add `?` to the type if it can be missing.
+
+## Describe parameters in the schema
+
+Open `nextflow_schema.json` from the **Files** tab. Parameters are in groups, and each has a description, a default, help text and rules such as a pattern or a list of allowed values. Drag rows to reorder them or to move them between groups.
+
+<Screenshot
+  name="schema-builder"
+  alt="The schema builder, showing one group called Input/output options with a required input parameter."
+/>
+
+The bar at the top says whether the file is valid. The file follows JSON Schema draft 2020-12, as the [nf-schema](https://nextflow-io.github.io/nf-schema/) plugin expects.
+
+## Keep them in step
+
+If a parameter is in one place but not in the other, or the types differ, the [problems panel](/nf-builder/build/problems/) says so and offers a fix. When you rename a parameter in the form, nf-builder renames it in the scripts, the schema and the config files.
+
+## Describe a samplesheet
+
+A samplesheet has its own schema, usually `assets/schema_input.json`. In the schema builder, choose **Samplesheet rows** to edit its columns.
+
+In a typed pipeline, a record gives the same columns to the code:
+
+```nextflow title="main.nf"
+record Sample {
+    id: String
+    fastq_1: Path
+    fastq_2: Path?
+}
+
+params {
+    input: Channel<Sample>
+}
+```
+
+Nextflow then reads the file given with `--input` and sends one `Sample` for each row. nf-builder compares the record with the samplesheet schema and reports columns that are missing or have another type.
+
+The **Samplesheet to MultiQC** template is a complete example.

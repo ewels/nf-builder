@@ -1,0 +1,152 @@
+---
+title: Build your first pipeline
+description: Start from the Hello world template, add a process on the canvas, publish its output, then export the pipeline and run it with Nextflow.
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../components/Screenshot.astro";
+
+In this tutorial you add a second step to a small pipeline. The template writes a greeting to a file. Your new process turns that greeting into upper case.
+
+You need a desktop browser. To run the result you also need [Nextflow 26.10](https://docs.seqera.io/nextflow/install) or later.
+
+## Create the project
+
+<Steps>
+
+1. [Open the app](/nf-builder/app/) and choose **From template**.
+
+2. Select **Hello world** and name the project `hello`.
+
+3. Clear **Publish docs to GitHub Pages** and **Generate metro map**. You can add both later.
+
+4. Choose **Create project**.
+
+</Steps>
+
+The canvas shows four nodes: the pipeline's parameters, a channel made from the greeting, the `SAY_HELLO` process and the published output.
+
+## Add a process
+
+<Steps>
+
+1. In the **Components** column, drag **Process** onto an empty part of the canvas.
+
+   nf-builder creates `modules/local/new_process/main.nf`, includes it in `main.nf` and calls it.
+
+2. Drag from the `out` port of `SAY_HELLO` and hold the pointer over the new node, away from its ports. After about a second it says **Drop to add input and connect**. Release.
+
+   The process now has an input called `greeting_file` with the type `Path`, taken from the output you dragged.
+
+3. Double-click the new node to open its form.
+
+4. Set **Name** to `SHOUT`, and **Description** to `Turns a greeting into upper case.`
+
+5. Next to **Outputs**, choose **Add output**. Leave the mode on **File** and enter `shouted.txt`.
+
+6. Replace the **Script** with:
+
+   ```nextflow
+   """
+   tr a-z A-Z < ${greeting_file} > shouted.txt
+   """
+   ```
+
+7. Choose **Apply**.
+
+</Steps>
+
+<Screenshot
+  name="tutorial-popup"
+  alt="The edit form of the SHOUT process, with its name, description, the greeting_file input, the shouted.txt output and the script filled in."
+/>
+
+Because you renamed the process, its folder is now `modules/local/shout/`, and the include and the call follow. The whole form is one undo step.
+
+## Publish the result
+
+<Steps>
+
+1. Drag **Output**, under **Params & outputs**, onto the canvas. The output node gains a port called `new_output`.
+
+2. Double-click the output node. Change both the name and the path of `new_output` to `shouted`, then choose **Apply**.
+
+3. Drag from the `out` port of `SHOUT` to the `shouted` port of the output node.
+
+4. Press <kbd>L</kbd> to lay out the nodes, then <kbd>F</kbd> to fit them in view.
+
+</Steps>
+
+<Screenshot
+  name="tutorial-result"
+  alt="The finished pipeline on the canvas: params, channel.of, SAY_HELLO, SHOUT and output, connected from left to right. The status bar says No problems."
+/>
+
+## Read the code
+
+Press <kbd>S</kbd> to see the code beside the canvas. This is the `main.nf` that you built:
+
+```nextflow title="main.nf" {4,18,22,29-31}
+nextflow.enable.types = true
+
+include { SAY_HELLO } from './modules/local/say_hello/main.nf'
+include { SHOUT } from './modules/local/shout/main.nf' // [!annotate] Added when you dropped the process, and renamed with it.
+
+params {
+    greeting: String = 'Hello, world!'
+}
+
+/**
+ * Writes the greeting to a text file and publishes it.
+ */
+workflow {
+
+    main:
+    greetings = channel.of(params.greeting)
+    greeting_file = SAY_HELLO(greetings)
+    // [!annotate] The connection from `SAY_HELLO` is the argument. The connection to the output gave the result a name.
+    shout = SHOUT(greeting_file)
+
+    publish:
+    greeting_file = greeting_file
+    shouted = shout
+}
+
+output {
+    greeting_file: Channel<Path> {
+        path 'greetings'
+    }
+    shouted: Channel<Path> {
+        path 'shouted'
+    }
+}
+```
+
+## Run it
+
+<Steps>
+
+1. Choose **Export .zip**, then confirm.
+
+2. Unzip the file and run the pipeline:
+
+   ```sh
+   unzip hello.zip
+   cd hello
+   nextflow run .
+   ```
+
+3. Look at the result:
+
+   ```console
+   $ cat results/shouted/shouted.txt
+   HELLO, WORLD!
+   ```
+
+</Steps>
+
+## Next steps
+
+- [Work on the canvas](/nf-builder/build/canvas/) covers connections, selection and layout.
+- [Add registry modules](/nf-builder/build/registry/) replaces hand-written processes with tested ones.
+- [Push to GitHub](/nf-builder/share/github/) saves your work outside the browser.

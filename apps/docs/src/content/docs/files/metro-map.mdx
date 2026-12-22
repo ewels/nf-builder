@@ -1,0 +1,32 @@
+---
+title: Draw a metro map
+description: Generate a metro map of your pipeline from its workflow, keep it up to date, and show it in the README.
+---
+
+import Screenshot from "../../../components/Screenshot.astro";
+
+A metro map is a simple picture of a pipeline: each step is a station, and each route through the pipeline is a line. nf-builder draws one from the entry workflow with [nf-metro](https://github.com/seqeralabs/nf-metro).
+
+<Screenshot
+  name="metro-map"
+  alt="The metro map of a small pipeline: one line with the stations FASTQC and MULTIQC."
+/>
+
+## Turn it on
+
+- **In a new project:** leave **Generate metro map** ticked.
+- **In an existing project:** open the menu with the project's name and choose **Add metro map**.
+
+The first drawing downloads about 17 MB to your browser. After that it is cached.
+
+## What it adds
+
+| File | Contents |
+|---|---|
+| `assets/metro_map.mmd` | The map as text, which you can edit |
+| `docs/images/metro_map.svg` | The picture, which the README shows |
+| `nextflow.config` | `manifest.diagram`, set to the picture |
+
+## Keep it up to date
+
+nf-builder redraws the map when the workflow changes. If you edit `metro_map.mmd` by hand, it stops, so that your changes are safe. The problems panel then tells you when the map is out of date. **Regenerate** shows you the difference before it replaces your version.
