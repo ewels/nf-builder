@@ -403,7 +403,7 @@
   overflow: hidden;
 }
 
-/* A canvas too narrow to hold the minimap beside the toolbar goes without it (F-719, UX-01, UX-27): the toolbar ends
+/* A canvas too narrow to hold the minimap beside the toolbar goes without it (F-719, UX-26, ADR 0138): the toolbar ends
    230 px from the left and the minimap starts 167 px from the right. The container is React Flow's root, not
    .workflow-canvas, so that the menus and the fixed edge tooltip beside it stay outside the containment. */
 .workflow-canvas .react-flow {
@@ -412,6 +412,18 @@
 @container flow-pane (max-width: 420px) {
   .react-flow__minimap {
     display: none;
+  }
+}
+
+/* Under about 290 px the attribution (bottom right) would cover the toolbar's last button, so it goes to the top right
+   (UX-26, ADR 0138), and in Graph view below the bar that floats there with the view switch, even when its breadcrumb wraps. */
+@container flow-pane (max-width: 300px) {
+  .workflow-canvas .react-flow .react-flow__attribution {
+    top: 0;
+    bottom: auto;
+  }
+  .panel-bar[data-floating="true"] ~ .panel-body .react-flow__attribution {
+    top: calc(var(--space-2) + var(--control-md) * 2);
   }
 }
 
@@ -519,7 +531,8 @@
   color: var(--text-muted);
 }
 
-/* the attribution sits at the bottom right, under the minimap, clear of the controls on the left (F-709, UX-26, ADR 0103) */
+/* the attribution sits at the bottom right, under the minimap, clear of the controls on the left (F-709, UX-26, ADR 0103);
+   a canvas of 300 px or less has it at the top right instead (ADR 0138, above) */
 .workflow-canvas .react-flow__attribution {
   font-size: 10px;
 }

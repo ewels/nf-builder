@@ -708,7 +708,9 @@ test("F-709 UX-26 QA-10: after Fit view the floating overlays cover no node; not
       ".react-flow__controls",
     ),
   ).toEqual([]);
-  // F-713 ADR-0103: the attribution sits under the minimap, not on it
+  // F-713 ADR-0103: the attribution sits under the minimap, not on it. At this width there is no minimap (F-719), so
+  // this holds for want of one; the comparison before narrowing is the one that tests it
+  await expect(page.locator(".react-flow__minimap")).toBeHidden();
   expect(
     await overlapping(page, ".react-flow__attribution", ".react-flow__minimap"),
   ).toEqual([]);
