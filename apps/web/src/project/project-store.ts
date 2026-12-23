@@ -1,6 +1,7 @@
 // The main-thread project store (F-202): it mirrors the workspace status pushed from the worker and runs the storage checks
 // of IO-03. Nothing starts at import. Storage trouble (no API, a refusal, an unreachable worker) shows up as state, never
 // as an exception, so the app also works in a cross-origin frame (ADR 0044).
+
 import {
   installedPackVersions,
   type ProjectSummary,
@@ -16,6 +17,7 @@ import { linkFor } from "../github/create-repo-flow";
 import { download, githubClient, type Review } from "../import/github-import";
 import type { ImportReport } from "../import/import-report-dialog";
 import type { MetroSettingsChange } from "../metro/metro-settings";
+import type { RegenerateOptions } from "../metro/regenerate-dialog";
 import { requestPaletteView } from "../palette/use-palette-view";
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
 import { toast } from "../ui/toast-store";
@@ -119,8 +121,11 @@ interface ProjectActions {
     readonly title?: string;
     readonly readme?: boolean;
   }): Promise<void>;
-  /** The same for replacing a hand-edited map with the generated one, labelled "Regenerate metro map" (F-607, FI-52). */
-  regenerateMetroMap(): Promise<void>;
+  /**
+   * The same for replacing a map with the generated one, labelled "Regenerate metro map" (F-607, FI-52), or "Replace
+   * metro map" for one nf-builder didn't make; `replaceSvg` removes the user's own SVG in the same step (F-724).
+   */
+  regenerateMetroMap(options?: RegenerateOptions): Promise<void>;
   /** Changes settings of the builder's metro map as one undo step, with no toast; throws the refusal's message (F-723, FI-55). */
   updateMetroMap(change: MetroSettingsChange): Promise<void>;
   /** Flushes pending code edits, zips every stored project into one backup and downloads it; throws the refusal's message (F-406, IO-04). */
@@ -198,16 +203,19 @@ export function createProjectStore(
     const applyMetro = async (
       command:
         | { kind: "addMetroMap"; title?: string; readme?: boolean }
-        | { kind: "regenerateMetroMap" }
+        | { kind: "regenerateMetroMap"; replaceSvg?: boolean }
         | UpdateMetroMap,
       done?: { readonly text: string; readonly key: string },
+      label?: string,
     ) => {
       refuseWhenReadOnly();
       const before = canvasStore.getState();
       if (before.summary === null) throw new Error("No project is open.");
       const session = before.session;
       await (deps.flushEdits ?? (() => canvasStore.getState().flushEdits()))();
-      const outcome = await canvasStore.getState().apply(command, session);
+      const outcome = await (label === undefined
+        ? canvasStore.getState().apply(command, session)
+        : canvasStore.getState().apply(command, session, { label }));
       if (!outcome.ok) throw new Error(outcome.message);
       if (done) toast({ ...done, tone: "success" });
     };
@@ -488,10 +496,18 @@ export function createProjectStore(
         );
       },
 
-      async regenerateMetroMap() {
+      async regenerateMetroMap(options) {
+        const replacing = options?.replacing === true;
         await applyMetro(
-          { kind: "regenerateMetroMap" },
-          { text: "Regenerated the metro map.", key: "regenerate-metro" },
+          {
+            kind: "regenerateMetroMap",
+            ...(options?.replaceSvg ? { replaceSvg: true } : {}),
+          },
+          {
+            text: `${replacing ? "Replaced" : "Regenerated"} the metro map.`,
+            key: "regenerate-metro",
+          },
+          replacing ? "Replace metro map" : undefined,
         );
       },
 

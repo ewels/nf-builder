@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEngineService, type EngineRefusal, metroHash } from "../../src";
-import { readMetroHeader } from "../../src/metro/format";
+import { METRO_HEADER_PREFIX, readMetroHeader } from "../../src/metro/format";
 import { svgSourceHash } from "../../src/metro/svg";
 import { installedPackVersions } from "../../src/packs";
 
@@ -147,17 +147,18 @@ describe("F-607 engine service metro map", () => {
   });
 
   it("F-607 FI-54: setMetroSvg leaves an SVG without the builder's marker alone", async () => {
+    const marked = `${METRO_HEADER_PREFIX}0\ngraph LR\n    a[A]\n`;
     const service = createEngineService();
     await service.open({
       version,
       files: [
         { path: "main.nf", text: MAIN },
-        { path: "assets/metro_map.mmd", text: "graph LR\n    a[A]\n" },
+        { path: "assets/metro_map.mmd", text: marked },
         { path: "docs/images/metro_map.svg", text: "<svg>mine</svg>\n" },
       ],
     });
     const refused = await service.setMetroSvg({
-      mmd: "graph LR\n    a[A]\n",
+      mmd: marked,
       svg: "<svg>theirs</svg>\n",
     });
     expect(refused).toMatchObject({ ok: false, code: "invalid" });
@@ -282,4 +283,93 @@ describe("F-607 engine service metro map", () => {
       ).toEqual([]);
     },
   );
+});
+
+describe("F-724 engine service and imported maps", () => {
+  const SVG = "docs/images/metro_map.svg";
+  const theirs = "%%metro title: mine\ngraph LR\n    a[A]\n";
+  const picture = "<svg>mine</svg>\n";
+  const open = async (files: Record<string, string>) => {
+    const service = createEngineService();
+    await service.open({
+      version,
+      files: Object.entries({ "main.nf": MAIN, ...files }).map(
+        ([path, text]) => ({ path, text }),
+      ),
+    });
+    return service;
+  };
+  const draw = async (service: Awaited<ReturnType<typeof open>>) =>
+    must(
+      await service.setMetroSvg({
+        mmd: (await service.readFile(MMD)) as string,
+        svg: "<svg>drawn</svg>\n",
+      }),
+    );
+
+  it("F-724 step 3 AR-23: after replacing and redrawing, one undo restores both files byte for byte; redo works", async () => {
+    const service = await open({ [MMD]: theirs, [SVG]: picture });
+    must(
+      await service.apply(
+        { kind: "regenerateMetroMap", replaceSvg: true },
+        await rev(service),
+      ),
+    );
+    const generated = await service.readFile(MMD);
+    expect(await service.readFile(SVG)).toBeNull();
+    await draw(service);
+    const drawn = await service.readFile(SVG);
+    must(await service.undo(await rev(service)));
+    expect(await service.readFile(MMD)).toBe(theirs);
+    expect(await service.readFile(SVG)).toBe(picture);
+    must(await service.redo(await rev(service)));
+    expect(await service.readFile(MMD)).toBe(generated);
+    expect(await service.readFile(SVG)).toBeNull();
+    await draw(service);
+    expect(await service.readFile(SVG)).toBe(drawn);
+    must(await service.undo(await rev(service)));
+    expect(await service.readFile(SVG)).toBe(picture);
+  });
+
+  it("F-724 FI-54: undoing a deleted SVG that was redrawn works and keeps the history", async () => {
+    const service = await open({ "README.md": "# P\n" });
+    must(await service.apply({ kind: "addMetroMap" }, await rev(service)));
+    await draw(service);
+    const before = await service.readFile(SVG);
+    must(
+      await service.apply(
+        { kind: "deleteFile", path: SVG },
+        await rev(service),
+      ),
+    );
+    await draw(service);
+    must(await service.undo(await rev(service)));
+    expect(await service.readFile(SVG)).toBe(before);
+    expect((await service.history()).undoCount).toBe(1);
+    must(await service.redo(await rev(service)));
+    expect(await service.readFile(SVG)).toBeNull();
+  });
+
+  it("F-724 step 1 FI-54: setMetroSvg refuses an unmarked map", async () => {
+    const service = await open({ [MMD]: theirs });
+    expect(
+      await service.setMetroSvg({ mmd: theirs, svg: "<svg/>\n" }),
+    ).toMatchObject({
+      ok: false,
+      code: "invalid",
+      message:
+        "assets/metro_map.mmd wasn't made by nf-builder, so its drawing isn't saved. Nothing was saved.",
+    });
+    expect(await service.readFile(SVG)).toBeNull();
+  });
+
+  it("F-724: metroPreview says none, own or foreign", async () => {
+    const kind = async (service: Awaited<ReturnType<typeof open>>) =>
+      must(await service.metroPreview()).svg;
+    expect(await kind(await open({}))).toBe("none");
+    expect(await kind(await open({ [SVG]: picture }))).toBe("foreign");
+    const service = await opened();
+    await draw(service);
+    expect(await kind(service)).toBe("own");
+  });
 });

@@ -66,6 +66,7 @@ import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { getEngine, onEngineChange } from "../engine/engine-client";
 import { fileEditorOf, openTargetOf } from "../files/file-kinds";
+import { candidateMmds, hasMetroLine } from "../metro/metro-files";
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
 import { liveOnlyReason, noComponentReason } from "../registry/registry-insert";
 import { registryStore } from "../registry/registry-store";
@@ -1671,6 +1672,21 @@ export function createCanvasStore(
       mode: openingMode(tab.kind, tab.path, tab.mode, get().preferredMode),
     });
 
+    /** A metro map elsewhere than the main one opens on the Metro map page too (F-724, UX-16). */
+    async function isMetroMap(path: string): Promise<boolean> {
+      try {
+        const listed = await engine().listFiles();
+        if (!("files" in listed)) return false;
+        const file = listed.files.find((f) => f.path === path);
+        if (file === undefined || file.binary) return false;
+        if (!candidateMmds(listed.files).includes(path)) return false;
+        const text = await engine().readFile(path);
+        return text !== null && hasMetroLine(text);
+      } catch {
+        return false;
+      }
+    }
+
     /**
      * The editor page of a file that has one, asking the engine whether a `.json` file is a samplesheet schema (F-603).
      * A refusal or an error leaves it to a tab.
@@ -1678,6 +1694,8 @@ export function createCanvasStore(
     async function pageOf(path: string): Promise<FilePage | null> {
       const named = pageForPath(path);
       if (named !== null) return named;
+      if (path.endsWith(".mmd"))
+        return (await isMetroMap(path)) ? "metro" : null;
       if (!path.endsWith(".json")) return null;
       try {
         const answer = await engine().schemaKind(path);

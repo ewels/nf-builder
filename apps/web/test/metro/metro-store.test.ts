@@ -17,6 +17,7 @@ function setup(
     hidden?: boolean;
     stations?: number;
     refuse?: { code: string; message: string };
+    binary?: string[];
   } = {},
 ) {
   const timers: (() => void)[] = [];
@@ -26,6 +27,13 @@ function setup(
   const disposed = vi.fn();
   const store = createMetroStore({
     read: async (path) => files[path] ?? null,
+    list: async () =>
+      Object.keys(files)
+        .filter((path) => files[path] !== null)
+        .map((path) => ({
+          path,
+          ...(over.binary?.includes(path) ? { binary: true } : {}),
+        })),
     write: async (w) => {
       if (over.refuse) return over.refuse;
       written.push(w);
@@ -149,5 +157,153 @@ describe("F-607 metro store", () => {
     await r.fire();
     expect(r.render.mock.calls.length).toBeLessThanOrEqual(1);
     expect(r.timers).toEqual([]);
+  });
+});
+
+const THEIRS =
+  "%%metro title: theirs\n%%metro logo: logo.png\ngraph LR\n    a[A]\n";
+const DRAWN = "%%metro title: theirs\ngraph LR\n    a[A]\n";
+const settle = async () => {
+  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+};
+
+describe("F-724 metro store", () => {
+  it("F-724 UX-16: the scan lists metro maps by their content and never starts the renderer", async () => {
+    const s = setup(
+      {
+        [MMD]: "graph LR\n",
+        "docs/flow.mmd": "graph TD\n",
+        "docs/metro.mmd": THEIRS,
+        "docs/bin.mmd": THEIRS,
+        "docs/huge.mmd": `%%metro title: x\n${"x".repeat(1_000_001)}`,
+      },
+      { binary: ["docs/bin.mmd"] },
+    );
+    expect(s.store.getState().maps).toBeNull();
+    await s.store.getState().scan();
+    expect(s.store.getState().maps).toEqual([MMD, "docs/metro.mmd"]);
+    expect(s.renderers).not.toHaveBeenCalled();
+  });
+
+  it("F-724 step 1 FI-54: no renderer before show, then one drawing and no write", async () => {
+    const s = setup({ [MMD]: THEIRS });
+    await s.store.getState().check();
+    await s.fire();
+    expect(s.renderers).not.toHaveBeenCalled();
+    s.store.getState().show(MMD);
+    await settle();
+    expect(s.renderers).toHaveBeenCalledTimes(1);
+    expect(s.render.mock.calls).toEqual([[DRAWN]]);
+    expect(s.store.getState().drawing).toEqual({
+      path: MMD,
+      text: THEIRS,
+      svg: `<svg>${DRAWN.length}</svg>`,
+      status: "idle",
+      message: null,
+      logoLeftOut: true,
+    });
+    expect(s.written).toEqual([]);
+    expect(s.files[SVG]).toBeUndefined();
+  });
+
+  it("F-724: the same text is drawn once; release and a newer text discard late results", async () => {
+    const s = setup({ [MMD]: THEIRS });
+    let finish: (svg: string) => void = () => {};
+    s.render.mockImplementationOnce(
+      () =>
+        new Promise<string>((r) => {
+          finish = r;
+        }),
+    );
+    const release = s.store.getState().show(MMD);
+    await settle();
+    expect(s.store.getState().drawing).toMatchObject({
+      status: "loading",
+      svg: null,
+    });
+    release();
+    expect(s.store.getState().drawing).toBeNull();
+    finish("<svg>late</svg>");
+    await settle();
+    expect(s.store.getState().drawing).toBeNull();
+    // the finished drawing is kept for this text
+    const again = s.store.getState().show(MMD);
+    await settle();
+    expect(s.render).toHaveBeenCalledTimes(1);
+    expect(s.store.getState().drawing?.svg).toBe("<svg>late</svg>");
+    // an edit waits, keeps the earlier drawing, and only the newest text is drawn
+    s.files[MMD] = `${THEIRS}    b[B]\n`;
+    s.store.getState().changed([MMD]);
+    await settle();
+    s.files[MMD] = `${THEIRS}    c[C]\n`;
+    s.store.getState().changed([MMD]);
+    await settle();
+    expect(s.render).toHaveBeenCalledTimes(1);
+    expect(s.store.getState().drawing?.svg).toBe("<svg>late</svg>");
+    await s.fire();
+    s.timers.length = 0;
+    await settle();
+    expect(s.render.mock.calls.at(-1)).toEqual([`${DRAWN}    c[C]\n`]);
+    // a change elsewhere draws nothing again
+    s.store.getState().changed(["main.nf"]);
+    await settle();
+    await s.fire();
+    expect(s.render).toHaveBeenCalledTimes(2);
+    again();
+  });
+
+  it("F-724 step 4: an error isn't kept: showing the map again tries again", async () => {
+    const s = setup({ [MMD]: THEIRS });
+    s.render.mockRejectedValueOnce(new Error("broken"));
+    const release = s.store.getState().show(MMD);
+    await settle();
+    expect(s.store.getState().drawing).toMatchObject({
+      status: "error",
+      message: "broken",
+      svg: null,
+    });
+    release();
+    s.store.getState().show(MMD);
+    await settle();
+    expect(s.store.getState().drawing).toMatchObject({ status: "idle" });
+  });
+
+  it("F-724: a marked map with a foreign SVG is drawn in memory", async () => {
+    const s = setup({ [MMD]: MAP, [SVG]: "<svg>mine</svg>" });
+    s.store.getState().show(MMD);
+    await settle();
+    expect(s.render).toHaveBeenCalledWith(MAP);
+    expect(s.written).toEqual([]);
+    expect(s.files[SVG]).toBe("<svg>mine</svg>");
+    // the picture goes: the map is drawn and saved as usual
+    s.files[SVG] = null;
+    s.store.getState().changed([SVG]);
+    await settle();
+    expect(s.store.getState().drawing).toBeNull();
+  });
+
+  it("F-724: a marked map with its own SVG, or none, and a map with no station beside a foreign SVG aren't drawn in memory", async () => {
+    for (const s of [
+      setup({ [MMD]: MAP, [SVG]: marked(MAP) }),
+      setup({ [MMD]: MAP }),
+      setup({ [MMD]: MAP, [SVG]: "<svg>mine</svg>" }, { stations: 0 }),
+    ]) {
+      s.store.getState().show(MMD);
+      await settle();
+      expect(s.store.getState().drawing).toBeNull();
+      expect(s.renderers).not.toHaveBeenCalled();
+    }
+  });
+
+  it("F-724: a new project forgets the maps and the drawings", async () => {
+    const s = setup({ [MMD]: THEIRS });
+    await s.store.getState().scan();
+    s.store.getState().show(MMD);
+    await settle();
+    s.store.getState().reset();
+    expect(s.store.getState()).toMatchObject({ maps: null, drawing: null });
+    s.store.getState().show(MMD);
+    await settle();
+    expect(s.render).toHaveBeenCalledTimes(2);
   });
 });
