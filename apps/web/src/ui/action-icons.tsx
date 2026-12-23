@@ -58,6 +58,28 @@ const SHAPES = {
   ),
   chain: <path d="M3 6h10M3 10h10M10 3l3 3-3 3" />,
   sync: <path d={GLYPH_PATHS.sync} />,
+  // the documentation editor's toolbar (F-726)
+  paragraph: <path d="M13 3H6.5a2.75 2.75 0 000 5.5H8M8 3v10M11 3v10" />,
+  heading1: <path d="M2.5 3.5v9M8.5 3.5v9M2.5 8h6M11 8.5l2-1.5v5.5" />,
+  heading2: (
+    <path d="M2.5 3.5v9M8.5 3.5v9M2.5 8h6M11 8.25a1.5 1.5 0 013 0c0 1.5-3 2.5-3 4.25h3" />
+  ),
+  heading3: (
+    <path d="M2.5 3.5v9M8.5 3.5v9M2.5 8h6M11 7h3l-1.75 2.25a1.75 1.75 0 11-1.4 2.8" />
+  ),
+  bold: (
+    <path d="M4.5 3h4a2.5 2.5 0 010 5h-4zM4.5 8h4.75a2.5 2.5 0 010 5H4.5z" />
+  ),
+  italic: <path d="M7 3h5M4 13h5M9.5 3l-3 10" />,
+  link: (
+    <path d="M6.5 9.5l3-3M7.5 4.5L9 3a2.8 2.8 0 014 4l-1.5 1.5M8.5 11.5L7 13a2.8 2.8 0 01-4-4l1.5-1.5" />
+  ),
+  bulletList: <path d="M6 4h8M6 8h8M6 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01" />,
+  orderedList: (
+    <path d="M7 4h7M7 8h7M7 12h7M2 3.5l1.25-.75v3M2 10.25a1 1 0 012 0c0 .75-2 1.5-2 3h2" />
+  ),
+  quote: <path d="M3 3v10M6.5 5h7M6.5 8h7M6.5 11h4" />,
+  codeBlock: <path d="M2 3h12v10H2zM6 6.5L4.5 8 6 9.5M10 6.5L11.5 8 10 9.5" />,
   // GitHub's mark, filled: Primer Octicons 19.43.0 mark-github-16.svg (MIT, copyright GitHub Inc.).
   github: (
     <path
