@@ -14,7 +14,12 @@ import {
 } from "./canvas.ts";
 import { appendToLine, editor, F208_BEFORE, radio } from "./code-view.ts";
 import { selectOptions } from "./controls.ts";
-import { baselineCollector, grantPersistence, SCHEMES } from "./design.ts";
+import {
+  baselineCollector,
+  grantPersistence,
+  SCHEMES,
+  uncovered,
+} from "./design.ts";
 import { exportZip } from "./export.ts";
 import { FAKE_TOKEN, signInToGithub, tokens } from "./github-account.ts";
 import { mockGithub } from "./github-mock.ts";
@@ -26,7 +31,6 @@ import {
   pushRepo,
 } from "./github-push.ts";
 import { openStoredFixture } from "./history.ts";
-import { keyboardFocus } from "./keyboard-focus.ts";
 import { addStatus, paletteItem } from "./palette-add.ts";
 import { popup } from "./popup.ts";
 import {
@@ -684,15 +688,7 @@ test("F-719 step 5 QA-10: below 1200 px a rail tooltip names its item and isn't 
       const shown = tip.filter({ hasText: text }).first();
       await expect(shown).toBeVisible();
       // nothing covers it or cuts it off at its far edge
-      const seen = await shown.evaluate((el) => {
-        (el as HTMLElement).style.pointerEvents = "auto";
-        const r = el.getBoundingClientRect();
-        return [r.left + 2, r.left + r.width / 2, r.right - 2].every((x) => {
-          const hit = document.elementFromPoint(x, r.top + r.height / 2);
-          return hit !== null && el.contains(hit);
-        });
-      });
-      expect(seen, `${text} by ${by}`).toBe(true);
+      expect(await uncovered(shown), `${text} by ${by}`).toBe(true);
     }
 });
 
@@ -718,7 +714,9 @@ test("F-722 UX-21 QA-10: a click or Enter on a rail item closes its tooltip unti
   await expect(tips).toHaveCount(0);
 
   const params = railItem(page, "Params");
-  await keyboardFocus(params);
+  // a key first: script focus after a mouse click isn't :focus-visible
+  await page.keyboard.press("Shift");
+  await params.focus();
   await expect(tips).toHaveText("Params");
   await page.keyboard.press("Enter");
   await expect(pageTitle(page)).toHaveText("Parameters");

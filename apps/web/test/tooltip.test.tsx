@@ -25,6 +25,12 @@ afterEach(() => {
 });
 
 const tip = (host: HTMLElement) => host.querySelector('[role="tooltip"]');
+const pointer = (host: HTMLElement, type: "mouseover" | "mouseout") =>
+  act(() => {
+    host
+      .querySelector(".tooltip-anchor")
+      ?.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+  });
 
 describe("F-319 tooltip", () => {
   it("F-717 QA-10: describe={false} shows the tooltip but adds no aria-describedby", () => {
@@ -175,12 +181,6 @@ describe("F-319 tooltip", () => {
 describe("F-722 a tooltip after a click", () => {
   const button = (host: HTMLElement) =>
     host.querySelector("button") as HTMLButtonElement;
-  const pointer = (host: HTMLElement, type: "mouseover" | "mouseout") =>
-    act(() => {
-      host
-        .querySelector(".tooltip-anchor")
-        ?.dispatchEvent(new MouseEvent(type, { bubbles: true }));
-    });
 
   it("F-722 UX-21: a click or Enter closes it, and it stays closed until the pointer has left or focus comes back", () => {
     vi.useFakeTimers();
@@ -238,20 +238,6 @@ describe("F-722 a tooltip after a click", () => {
 });
 
 describe("F-319 tooltip in the window", () => {
-  const pointer = (host: HTMLElement, type: "mouseover" | "mouseout") =>
-    act(() => {
-      host
-        .querySelector(".tooltip-anchor")
-        ?.dispatchEvent(new MouseEvent(type, { bubbles: true }));
-    });
-  /** jsdom counts every focus as visible, so say which kind this one is. */
-  const focus = (button: HTMLButtonElement, visible: boolean) => {
-    const matches = button.matches.bind(button);
-    vi.spyOn(button, "matches").mockImplementation((selector) =>
-      selector === ":focus-visible" ? visible : matches(selector),
-    );
-    act(() => button.focus());
-  };
   const mountButton = () => {
     const host = mount(
       <Tooltip text="Undo: Describe FASTQC" shortcut="Ctrl+Z">
@@ -279,7 +265,9 @@ describe("F-319 tooltip in the window", () => {
     const { host, button } = mountButton();
     pointer(host, "mouseover");
     act(() => void vi.advanceTimersByTime(500));
-    focus(button, false);
+    // jsdom counts every focus as visible
+    vi.spyOn(button, "matches").mockReturnValue(false);
+    act(() => button.focus());
     pointer(host, "mouseout");
     act(() => void vi.advanceTimersByTime(300));
     expect(tip(host)).toBeNull();
@@ -288,7 +276,7 @@ describe("F-319 tooltip in the window", () => {
   it("F-319 UX-21 QA-10: keyboard focus shows it at once, and the pointer leaving closes it", () => {
     vi.useFakeTimers();
     const { host, button } = mountButton();
-    focus(button, true);
+    act(() => button.focus());
     expect(tip(host)).not.toBeNull();
     pointer(host, "mouseover");
     pointer(host, "mouseout");

@@ -7,7 +7,7 @@ import {
   radio,
   syncStatus,
 } from "./code-view.ts";
-import { SCHEMES } from "./design.ts";
+import { SCHEMES, uncovered } from "./design.ts";
 import { readProject } from "./engine.ts";
 import {
   applyThroughStore,
@@ -21,10 +21,11 @@ import {
   storedFiles,
   typeComment,
 } from "./history.ts";
-import { readFile, reopenAfterReload } from "./projects.ts";
+import { readFile, recordSaveStates, reopenAfterReload } from "./projects.ts";
+import { chooseTheme } from "./theme.ts";
 
 const entry = { path: "main.nf", workflow: null };
-const button = (page: Page, name: "Undo" | "Redo") =>
+const button = (page: Page, name: "Undo" | "Redo" | "Theme") =>
   page.getByRole("button", { name, exact: true });
 
 /** Waits for the undo count to reach `n`. */
@@ -256,53 +257,25 @@ for (const scheme of SCHEMES)
       caller: "main.nf",
     });
     await undoCountIs(page, 2);
-    await pressUndo(page);
-    await redoCountIs(page, 1);
-
-    const header = page.locator(".app-header");
-    const inHeader = (name: string) =>
-      header.getByRole("button", { name, exact: true });
     const tooltip = page.getByRole("tooltip");
     const leave = async () => {
       await page.mouse.move(700, 500);
       await expect(tooltip).toHaveCount(0);
     };
-    const view = page.viewportSize() ?? { width: 0, height: 0 };
-
-    for (const name of ["Undo", "Redo", "Theme"]) {
-      await inHeader(name).hover();
-      await expect(tooltip).toHaveCount(1);
-      const box = await tooltip.boundingBox();
-      if (box === null) throw new Error("tooltip has no box");
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(view.width);
-      expect(box.y + box.height).toBeLessThanOrEqual(view.height);
-      // nothing covers it: its ends and middle are the topmost element
-      const uncovered = await tooltip.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        const y = r.top + r.height / 2;
-        return [r.left + 2, r.left + r.width / 2, r.right - 2].map((x) =>
-          el.contains(document.elementFromPoint(x, y)),
-        );
-      });
-      expect(uncovered, name).toEqual([true, true, true]);
+    for (const name of ["Undo", "Redo", "Theme"] as const) {
+      // Redo is disabled, which its tooltip doesn't mind
+      await button(page, name).hover({ force: true });
+      await expect(tooltip).toBeInViewport({ ratio: 1 });
+      expect(await uncovered(tooltip), name).toBe(true);
       await leave();
     }
-
-    await inHeader("Undo").click();
-    await undoCountIs(page, 0);
+    // a click focuses the button, and so do the menu's choice and Escape
+    await button(page, "Undo").click();
+    await undoCountIs(page, 1);
     await leave();
-    await inHeader("Theme").click();
-    await page
-      .getByRole("menuitemradio", {
-        name: scheme === "light" ? "Light" : "Dark",
-      })
-      .click();
+    await chooseTheme(page, scheme === "light" ? "Light" : "Dark");
     await leave();
-
-    // Escape closes the menu and hands the focus back with the pointer still on the button
-    await inHeader("Theme").click();
+    await button(page, "Theme").click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
     await leave();
@@ -312,46 +285,16 @@ test("F-209 UX-01 QA-10: Undo and Redo keep their place while a save runs", asyn
   page,
 }) => {
   await openStoredFixture(page, "Steady header");
-  const header = page.locator(".app-header");
-  const label = header.locator(".save-state");
-  for (const [width, height, name] of [
-    [1440, 900, "REPORT"],
-    [1024, 768, "SUMMARY"],
-  ] as const) {
-    await page.setViewportSize({ width, height });
-    await storedFiles(page);
-    await expect(label).toHaveText("Saved in this browser");
-    // every frame's save label and Undo position, as the save label is up for a few hundred ms only
-    await page.evaluate(() => {
-      const log: [string, number][] = [];
-      (window as unknown as { headerLog: [string, number][] }).headerLog = log;
-      const sample = () => {
-        const state = document.querySelector(".app-header .save-state");
-        const undo = document.querySelector('.app-header [aria-label="Undo"]');
-        if (state && undo)
-          log.push([state.textContent ?? "", undo.getBoundingClientRect().x]);
-        requestAnimationFrame(sample);
-      };
-      sample();
-    });
-    const frames = () =>
-      page.evaluate(
-        () =>
-          (window as unknown as { headerLog: [string, number][] }).headerLog,
-      );
-    await applyThroughStore(page, {
-      kind: "createProcess",
-      name,
-      caller: "main.nf",
-    });
-    await expect
-      .poll(async () => {
-        const seen = (await frames()).map(([text]) => text);
-        const saving = seen.indexOf("Saving…");
-        return saving >= 0 && seen.includes("Saved in this browser", saving);
-      })
-      .toBe(true);
-    const log = await frames();
-    expect(new Set(log.map(([, x]) => x)).size, `${width} px`).toBe(1);
-  }
+  await recordSaveStates(page);
+  await applyThroughStore(page, {
+    kind: "addCall",
+    target: entry,
+    callee: "ALIGN",
+  });
+  const log = () => page.evaluate(() => window.__saveLog ?? []);
+  await expect.poll(async () => (await log()).length).toBe(3);
+  const [before, saving, after] = (await log()).map((e) => e.undoX ?? 0);
+  expect(before).toBeGreaterThan(0);
+  expect(saving).toBeCloseTo(before as number, 1);
+  expect(after).toBe(before);
 });

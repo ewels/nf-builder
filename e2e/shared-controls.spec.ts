@@ -20,7 +20,6 @@ import { chooseOption, expectSelected, selectOptions } from "./controls.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { expandPath, rowMenu, showFiles, treeRow } from "./files.ts";
 import { openStoredFixture } from "./history.ts";
-import { keyboardFocus } from "./keyboard-focus.ts";
 import { openPathInUi } from "./markdown.ts";
 import {
   CONFIGURE_START,
@@ -357,6 +356,8 @@ test("F-707 step 3 QA-10 UX-21: icon-only buttons have a name and show a tooltip
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await hello(page, "shared-icons");
   await showFiles(page);
+  // a key first: script focus after a mouse click isn't :focus-visible
+  await page.keyboard.press("Shift");
   for (const name of [
     "Collapse components and files",
     "New file",
@@ -364,7 +365,7 @@ test("F-707 step 3 QA-10 UX-21: icon-only buttons have a name and show a tooltip
     "Upload files",
   ]) {
     const button = page.getByRole("button", { name, exact: true });
-    await keyboardFocus(button);
+    await button.focus();
     await expect(page.getByRole("tooltip")).toHaveText(name);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("tooltip")).toHaveCount(0);

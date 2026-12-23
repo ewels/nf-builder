@@ -21,7 +21,7 @@ This amends ADR 0071's Tooltips point.
 ## Consequences
 
 - A caller doesn't have to choose a side that fits the window. Only the window is measured, so a list that scrolls, such as the problems list, can still cut off a very long tooltip.
-- End-to-end tests of a tooltip on focus move the focus with a key, as script focus after a mouse click isn't visible focus.
+- End-to-end tests of a tooltip on focus press a key first, as script focus after a mouse click isn't visible focus.
 - The place is worked out when the tooltip opens or its text changes, not while the window is resized.
 - `apps/web/test/tooltip-placement.test.ts`, `apps/web/test/tooltip.test.tsx` and an end-to-end test of the header's buttons in light and dark check it.
 
@@ -29,5 +29,5 @@ This amends ADR 0071's Tooltips point.
 
 - `tooltipSide="bottom"` on Undo and Redo: fixes two buttons, and not the right edge or the next caller.
 - `useAnchoredPopup`: made for lists. It closes on scrolling and an outside press, and sets a maximum height.
-- The top layer (Popover API): nothing would clip a tooltip, but it would then have to follow its button by script.
+- The top layer (Popover API), as `DESIGN.md` asked of tooltips too: nothing would clip a tooltip, but it would then have to follow its button by script. It is the next step if clipping becomes a problem; `DESIGN.md` now says tooltips are outside it.
 - CSS anchor positioning: it would need a fallback for browsers without it.

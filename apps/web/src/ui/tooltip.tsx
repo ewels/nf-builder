@@ -3,7 +3,6 @@
 // focus. It describes the child only when its text adds to the child's accessible name (a shortcut), so a screen reader
 // doesn't hear the name twice. It stays inside the window (ADR 0139).
 import {
-  type CSSProperties,
   cloneElement,
   type JSX,
   type ReactElement,
@@ -85,7 +84,7 @@ export function Tooltip({
       { width: window.innerWidth, height: window.innerHeight },
     );
     // a canvas tooltip is inside React Flow's zoomed viewport, where a CSS px isn't a screen px
-    const scale = tip.offsetWidth === 0 ? 1 : rect.width / tip.offsetWidth;
+    const scale = rect.width / tip.offsetWidth || 1;
     setPlacement({ side: placed.side, shift: placed.shift / scale });
   }, [shown, label, side]);
   const named = !describe || children.props["aria-label"] === label;
@@ -100,9 +99,7 @@ export function Tooltip({
     hovered.current = false;
     clear();
     // a short grace lets the pointer travel from the child onto the tooltip
-    timer.current = setTimeout(() => {
-      if (!hovered.current) setShown(false);
-    }, LEAVE_GRACE_MS);
+    timer.current = setTimeout(() => setShown(false), LEAVE_GRACE_MS);
   };
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the child is a button, whose Enter and Space are clicks
@@ -152,7 +149,7 @@ export function Tooltip({
           id={id}
           className="tooltip"
           data-side={placement.side}
-          style={{ "--tooltip-shift": `${placement.shift}px` } as CSSProperties}
+          style={{ marginLeft: placement.shift }}
           onMouseEnter={enter}
           onMouseLeave={leave}
         >

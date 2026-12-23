@@ -25,7 +25,7 @@ States use these names throughout: rest, hover, active (pressed), focus (keyboar
 ### Tooltip
 
 - Dark chip on light, light chip on dark; label plus `kbd` shortcut.
-- Shows after 500 ms hover, at once on focus; stays while hovered; Escape closes (WCAG 1.4.13). `role="tooltip"`, linked by `aria-describedby` only when its text differs from the accessible name.
+- Shows after 500 ms hover, at once on keyboard focus; stays while hovered, closes when the pointer leaves; Escape closes (WCAG 1.4.13). Stays inside the window (ADR 0139). `role="tooltip"`, linked by `aria-describedby` only when its text differs from the accessible name.
 
 ### Text field
 

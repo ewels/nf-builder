@@ -12,7 +12,6 @@ import { watchForCspViolations } from "./csp.ts";
 import { reviewGithub } from "./github-import.ts";
 import { mockGithub, reportRepo } from "./github-mock.ts";
 import { historyStatus, openStoredFixture, pressUndo } from "./history.ts";
-import { keyboardFocus } from "./keyboard-focus.ts";
 import { dragNode } from "./layout.ts";
 import {
   appStarted,
@@ -202,6 +201,8 @@ test("F-319 step 3 UX-21 QA-10: the canvas controls show a tooltip on keyboard f
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await blankProject(page, "tooltips");
   const controls = page.locator(".react-flow__controls");
+  // a key first: script focus after a mouse click isn't :focus-visible
+  await page.keyboard.press("Shift");
   for (const name of [
     "Zoom in",
     "Zoom out",
@@ -210,7 +211,7 @@ test("F-319 step 3 UX-21 QA-10: the canvas controls show a tooltip on keyboard f
     "Auto-layout all nodes",
   ]) {
     const button = controls.getByRole("button", { name, exact: true });
-    await keyboardFocus(button);
+    await button.focus();
     await expect(page.getByRole("tooltip")).toHaveText(name);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("tooltip")).toHaveCount(0);
