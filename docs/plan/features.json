@@ -2362,7 +2362,7 @@
         "Every failure state of the old dialog is reachable and offers the same recovery",
         "Signed out, the page shows the changes and offers Sign in to GitHub…"
       ],
-      "passes": false,
+      "passes": true,
       "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
     },
     {

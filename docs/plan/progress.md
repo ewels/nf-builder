@@ -1409,3 +1409,10 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Review: nothing blocking. Fixed from it: focus fell to the body when undo removed the config file being shown, Samplesheet said there was none when `nextflow_schema.json` couldn't be read, and a failed schema view left Params on "Loading…". The simplifier's ten proposals were taken.
 - Follow-up: F-721 should share the pull-once-per-revision code of the config, schema and module spec stores before it adds another copy. The docs screenshots and `docs/design/screens/` still show the old UI; retake them, and update their capture spec, once the last page of issue 132 is in.
 - Blockers: none new.
+
+## 2026-12-23 · F-722: GitHub page · Claude (maintainer-directed)
+- Did: a step of issue 132. GitHub in the rail opens a page with the changed files, the chosen file's diff beside them, and the commit form under them. The Commit and push dialog and the Changes tab are gone. The draft, the branch check and a running push live in a store per project (`apps/web/src/github/push-store.ts`), so they survive leaving the page or the project.
+- Decisions: [ADR 0134](../adr/0134-github-page.md) (lists what it supersedes in ADRs 0118, 0120 to 0122 and 0125). The rules for what is pushed and refused don't change. `features.json` scope change: F-409, F-410, F-411 and F-413 name the page in place of the dialog and the tab (label `scope-change`).
+- State: `pnpm check` green (626 files, 5610 tests); the full Chromium e2e suite green locally (707 passed, 2 skipped). Tests of the dialog and the tab moved to the page. `@visual` baselines come from the PR's CI artifacts (ADR 0021).
+- Review: one blocking finding, fixed: after an undo on the page the diff kept the old text while a push would send the new. Also fixed: a push that ended for one project cleared "branch moved" on another, Retry lost the focus, and the names of the two sides of every diff, which Monaco clears.
+- Blockers: none new.
