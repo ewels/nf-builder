@@ -1426,3 +1426,12 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Review: one blocking finding, fixed: opening the file already chosen did nothing while the add form was open. Also fixed: refusals weren't shown on the page or took the focus away, and a `schema` value that isn't text couldn't be unlinked. The second review found nothing blocking; from it, a redo no longer closes an open Add samplesheet form.
 - Follow-up: linking a parameter that has no `format: file-path` adds only the `schema` key. Renaming a linked schema in Files doesn't update the key that names it; the page then shows it as missing.
 - Blockers: none new.
+
+## 2026-12-23 · F-724: imported metro maps · Claude (maintainer-directed)
+- Did: a step of issue 132. A metro map that nf-builder didn't make is drawn in memory while its page is open, and never written. A picker chooses between several maps. "Replace with a generated map…" shows the diff first, and replaces the user's picture only when a box is ticked. A map that can't be drawn shows nf-metro's reason and Open Code.
+- Decisions: [ADR 0136](../adr/0136-imported-metro-maps.md) (amends ADRs 0097, 0110 and 0132). The maintainer may change the metro map feature later, so bugs found in it are recorded in issues instead of fixed.
+- State: `pnpm check` green (637 files, 5759 tests). The full Chromium e2e suite was green locally before the branch moved onto `main` and before the last simplifications; CI ran it on the final code. `@visual` baselines come from the PR's CI artifacts (ADR 0021).
+- Review: one blocking finding, merged unfixed at the maintainer's request: undo after replacing a picture that isn't UTF-8 fails, clears the history and loses the user's files (issue 138). The smaller findings are in issues 139 and 140.
+- Follow-up: issues 138 to 140.
+- Upstream: nf-metro 2.1.0 can't read a map that ends in a space or a tab ([upstream bug 51](../research/upstream-bugs.md)).
+- Blockers: none new.
