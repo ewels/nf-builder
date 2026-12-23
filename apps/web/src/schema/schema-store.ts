@@ -19,6 +19,11 @@ import {
   type WorkspaceState,
 } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
+import {
+  createRevisionViews,
+  createWatchList,
+  messageOf,
+} from "../workspace/revision-views";
 import type { PageEngineApi } from "../workspace/types";
 import {
   addRow,
@@ -86,9 +91,6 @@ const NEW_TAB: SchemaTabState = {
   notice: null,
 };
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 export function createSchemaStore(options: {
   engine: () => PageEngineApi;
   workspace: StoreApi<WorkspaceState & WorkspaceActions>;
@@ -96,16 +98,8 @@ export function createSchemaStore(options: {
   schedule?: (fn: () => void) => void;
 }): StoreApi<SchemaState & SchemaActions> {
   const { engine, workspace } = options;
-  const schedule = options.schedule ?? ((fn) => void setTimeout(fn, 0));
   return createStore<SchemaState & SchemaActions>()((set, get) => {
-    let inFlight = false;
-    let again = false;
-    let session = -1;
-
-    /** How many mounted pages watch each path. */
-    const watched = new Map<string, number>();
-    /** The paths whose views are kept up to date. */
-    const openPaths = (): string[] => [...watched.keys()];
+    const watched = createWatchList();
 
     const update = (path: string, patch: Partial<SchemaTabState>): void =>
       set((s) => ({
@@ -115,132 +109,58 @@ export function createSchemaStore(options: {
         },
       }));
 
-    async function pull(): Promise<void> {
-      if (inFlight) {
-        again = true;
-        return;
-      }
-      inFlight = true;
-      try {
-        do {
-          again = false;
-          const now = workspace.getState();
-          if (now.summary === null) break;
-          const mine = now.session;
-          for (const path of openPaths()) {
-            const state = workspace.getState();
-            if (state.session !== mine || state.summary === null) break;
-            if (get().tabs[path]?.revision === state.summary.revision) continue;
-            let next: Partial<SchemaTabState>;
-            try {
-              const result = await engine().schemaView(path);
-              if ("ok" in result)
-                next = { status: "failed", message: result.message };
-              else {
-                const after = workspace.getState();
-                // a result for another project or revision is dropped: the change that moved on pulls again
-                if (
-                  after.session !== mine ||
-                  after.summary?.revision !== result.revision
-                ) {
-                  again = true;
-                  continue;
-                }
-                next = {
-                  status: "ready",
-                  revision: result.revision,
-                  view: result.view,
-                  message: null,
-                };
-              }
-            } catch (error) {
-              next = { status: "failed", message: messageOf(error) };
-            }
-            if (workspace.getState().session === mine) update(path, next);
-          }
-        } while (again);
-      } finally {
-        inFlight = false;
-      }
-    }
+    const views = createRevisionViews<SchemaView>({
+      workspace,
+      schedule: options.schedule,
+      paths: () => watched.paths(),
+      revisionOf: (path) => get().tabs[path]?.revision,
+      load: (path) => engine().schemaView(path),
+      update,
+      reset: () => set({ tabs: {} }),
+    });
 
-    /** Sends one command: pending code edits first, so they can't overwrite the change later. */
-    async function send(
+    const send = (
       path: string,
       form: SchemaForm,
       label: string,
-    ): Promise<ApplyOutcome | null> {
-      const ws = workspace.getState();
-      if (ws.summary === null) return null;
-      const mine = ws.session;
-      await ws.flushEdits();
-      // a samplesheet schema's columns travel as the one group of the shared form (F-603)
-      const command =
-        get().tabs[path]?.view?.mode === "rows"
-          ? ({
-              kind: "updateSamplesheetSchema",
-              path,
-              form: columnsOfForm(form),
-            } as const)
-          : ({ kind: "updateSchema", path, form } as const);
-      const outcome = await workspace.getState().apply(command, mine);
-      if (workspace.getState().session !== mine) return outcome;
-      if (outcome.ok) {
-        // a renamed row keeps its selection and its open editor
-        const renames = renamesOf(form);
-        const tab = get().tabs[path] ?? NEW_TAB;
-        const follow = (name: string): string => renames.get(name) ?? name;
-        update(path, {
-          notice: label || commandLabel(command),
-          selected: tab.selected === null ? null : follow(tab.selected),
-          expanded: tab.expanded.map(follow),
-        });
-      } else {
-        update(path, { notice: outcome.message, revision: null });
-        schedule(() => void pull());
-      }
-      return outcome;
-    }
-
-    const follow = (state: WorkspaceState): void => {
-      if (state.session !== session) {
-        session = state.session;
-        set({ tabs: {} });
-      }
-      const revision = state.summary?.revision ?? null;
-      if (revision === null) return;
-      const tabs = get().tabs;
-      let needed = false;
-      for (const path of openPaths()) {
-        const have = tabs[path];
-        if (have === undefined) update(path, NEW_TAB);
-        if (have?.revision !== revision) needed = true;
-      }
-      if (needed) schedule(() => void pull());
-    };
-    // the first state comes after the initialiser returns
-    queueMicrotask(() => {
-      workspace.subscribe(follow);
-      follow(workspace.getState());
-    });
+    ): Promise<ApplyOutcome | null> =>
+      views.send(
+        // a samplesheet schema's columns travel as the one group of the shared form (F-603)
+        () =>
+          get().tabs[path]?.view?.mode === "rows"
+            ? {
+                kind: "updateSamplesheetSchema",
+                path,
+                form: columnsOfForm(form),
+              }
+            : { kind: "updateSchema", path, form },
+        (outcome, command) => {
+          if (!outcome.ok) {
+            update(path, { notice: outcome.message, revision: null });
+            return;
+          }
+          // a renamed row keeps its selection and its open editor
+          const renames = renamesOf(form);
+          const tab = get().tabs[path] ?? NEW_TAB;
+          const follow = (name: string): string => renames.get(name) ?? name;
+          update(path, {
+            notice: label || commandLabel(command),
+            selected: tab.selected === null ? null : follow(tab.selected),
+            expanded: tab.expanded.map(follow),
+          });
+        },
+      );
 
     return {
       tabs: {},
 
-      refresh: pull,
+      refresh: views.pull,
 
       watch(path) {
-        watched.set(path, (watched.get(path) ?? 0) + 1);
+        const release = watched.add(path);
         if (get().tabs[path] === undefined) update(path, NEW_TAB);
-        void pull();
-        let released = false;
-        return () => {
-          if (released) return;
-          released = true;
-          const left = (watched.get(path) ?? 1) - 1;
-          if (left > 0) watched.set(path, left);
-          else watched.delete(path);
-        };
+        void views.pull();
+        return release;
       },
 
       apply: (path, form, label) => send(path, form, label),

@@ -6,6 +6,7 @@ import { getEngine } from "../engine/engine-client";
 import { useEnginePreview } from "../engine/use-engine-preview";
 import { CheckIcon } from "../shell/icons";
 import { PAGE_PATHS } from "../shell/page-files";
+import { MissingActions } from "../shell/page-frame";
 import { pageStore } from "../shell/page-store";
 import { ErrorState, LoadingState } from "../ui/state";
 import { schemaStore, useSchema } from "./schema-store";
@@ -68,7 +69,14 @@ export function ParamsMissingView({
           </>
         )}
       </div>
-      <div className="page-missing-action">
+      <MissingActions
+        hint={
+          <>
+            Adds <code>{PATH}</code>. You can undo this.
+          </>
+        }
+        error={error}
+      >
         <button
           type="button"
           className="btn btn-primary btn-lg"
@@ -77,15 +85,7 @@ export function ParamsMissingView({
         >
           Create schema
         </button>
-        <p className="page-hint">
-          Adds <code>{PATH}</code>. You can undo this.
-        </p>
-      </div>
-      {error === null ? null : (
-        <p className="page-error" role="alert">
-          {error}
-        </p>
-      )}
+      </MissingActions>
     </div>
   );
 }

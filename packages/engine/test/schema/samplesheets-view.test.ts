@@ -224,6 +224,13 @@ describe("F-721 samplesheets view", () => {
     ]);
     const unreadable = await open({ ...FILES, "nextflow_schema.json": "[]" });
     expect(unreadable.view.schema).toBe("unreadable");
+    // nothing is known to be linked, so every samplesheet schema is listed as not linked
+    expect(unreadable.view.linked).toEqual([]);
+    expect(unreadable.view.unlinked.map((u) => u.path)).toEqual([
+      "assets/schema_a.json",
+      "assets/schema_b.json",
+      "assets/shared.json",
+    ]);
   });
 
   it("F-721 FI-13: differences are counted per param and offers aren't repeated for a shared file", async () => {

@@ -1,10 +1,6 @@
 import type { Diagnostic } from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
-import {
-  schemaStatus,
-  schemaSummary,
-  schemaSwitch,
-} from "../../src/schema/summary";
+import { schemaStatus, schemaSummary } from "../../src/schema/summary";
 import { samplesheetView, schemaView } from "../../src/schema/view";
 
 const PARAMS = JSON.stringify({
@@ -131,36 +127,6 @@ describe("F-715 schema summary", () => {
     expect(schemaStatus(rows('{"type":"object"}')).text).toBe("Not an array");
     expect(schemaStatus(rows("{")).text).toBe("Invalid JSON");
     expect(schemaStatus(rows("[]")).text).toBe("Not an object");
-  });
-
-  it("F-715 step 1 FI-13: schemaSwitch gives the first linked samplesheet from params mode, nextflow_schema.json from a linked sheet, null otherwise", () => {
-    const linked = params(PARAMS, {
-      samplesheets: { flag: "b.json", input: "a.json" },
-    });
-    expect(schemaSwitch(linked, "nextflow_schema.json")).toEqual({
-      params: "nextflow_schema.json",
-      rows: "a.json",
-    });
-    expect(schemaSwitch(params(PARAMS), "nextflow_schema.json")).toEqual({
-      params: "nextflow_schema.json",
-      rows: null,
-    });
-    const sheet = (link: boolean) =>
-      samplesheetView({
-        text: SHEET,
-        link: link ? { param: "input", record: null, recordPath: null } : null,
-        offers: [],
-        diagnostics: [],
-        usedBy: [],
-      });
-    expect(schemaSwitch(sheet(true), "a.json")).toEqual({
-      params: "nextflow_schema.json",
-      rows: "a.json",
-    });
-    expect(schemaSwitch(sheet(false), "a.json")).toEqual({
-      params: null,
-      rows: "a.json",
-    });
   });
 
   it("F-715 step 1 FI-12: an unknown $schema reads as the Other draft warning, and a schema with no $schema reads Valid 2020-12", () => {

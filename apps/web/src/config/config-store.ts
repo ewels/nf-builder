@@ -21,6 +21,10 @@ import {
 import { getEngine } from "../engine/engine-client";
 import { isReadOnly } from "../read-only/read-only-store";
 import { pluginStore } from "../registry/plugin-store";
+import {
+  createRevisionViews,
+  createWatchList,
+} from "../workspace/revision-views";
 import type { PageEngineApi } from "../workspace/types";
 
 /** An option the user picked in Add option or Add parameter, shown as an empty row until a value is committed. */
@@ -101,9 +105,6 @@ export const pendingKey = (
 ): string =>
   `pending:${context.profile ?? ""}:${context.selector === null ? "" : `${context.selector.kind}:${context.selector.pattern}`}:${option.join(".")}`;
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 export function createConfigStore(options: {
   engine: () => PageEngineApi;
   workspace: StoreApi<WorkspaceState & WorkspaceActions>;
@@ -115,16 +116,8 @@ export function createConfigStore(options: {
 }): StoreApi<ConfigState & ConfigActions> {
   const { engine, workspace } = options;
   const readOnly = options.readOnly ?? isReadOnly;
-  const schedule = options.schedule ?? ((fn) => void setTimeout(fn, 0));
   return createStore<ConfigState & ConfigActions>()((set, get) => {
-    let inFlight = false;
-    let again = false;
-    let session = -1;
-
-    /** How many mounted pages watch each path. */
-    const watched = new Map<string, number>();
-    /** The paths whose views are kept up to date: the watched files. */
-    const openPaths = (): string[] => [...watched.keys()];
+    const watched = createWatchList();
 
     const update = (path: string, patch: Partial<ConfigTabState>): void =>
       set((s) => ({
@@ -134,105 +127,40 @@ export function createConfigStore(options: {
         },
       }));
 
-    async function pull(): Promise<void> {
-      if (inFlight) {
-        again = true;
-        return;
-      }
-      inFlight = true;
-      try {
-        do {
-          again = false;
-          const now = workspace.getState();
-          const { summary } = now;
-          if (summary === null) break;
-          const mine = now.session;
-          if (get().schema === null && openPaths().length > 0) {
-            try {
-              const schema = await engine().configSchema(summary.version);
-              if (workspace.getState().session === mine) set({ schema });
-            } catch {
-              // the form still shows its rows; the details pane says there is no description
-            }
-          }
-          for (const path of openPaths()) {
-            const state = workspace.getState();
-            if (state.session !== mine || state.summary === null) break;
-            const have = get().tabs[path];
-            if (have?.revision === state.summary.revision) continue;
-            let next: Partial<ConfigTabState>;
-            try {
-              const result = await engine().configView(path);
-              if ("ok" in result)
-                next = { status: "failed", message: result.message };
-              else {
-                const after = workspace.getState();
-                // a result for another project or revision is dropped: the change that moved on pulls again
-                if (
-                  after.session !== mine ||
-                  after.summary?.revision !== result.revision
-                ) {
-                  again = true;
-                  continue;
-                }
-                next = {
-                  status: "ready",
-                  revision: result.revision,
-                  view: result.view,
-                  message: null,
-                };
-              }
-            } catch (error) {
-              next = { status: "failed", message: messageOf(error) };
-            }
-            if (workspace.getState().session === mine) update(path, next);
-          }
-        } while (again);
-      } finally {
-        inFlight = false;
-      }
-    }
+    const views = createRevisionViews<ConfigView | null>({
+      workspace,
+      schedule: options.schedule,
+      paths: () => watched.paths(),
+      revisionOf: (path) => get().tabs[path]?.revision,
+      load: (path) => engine().configView(path),
+      update,
+      reset: () => set({ schema: null, tabs: {} }),
+      async prepare(summary, mine) {
+        if (get().schema !== null || watched.paths().length === 0) return;
+        try {
+          const schema = await engine().configSchema(summary.version);
+          if (workspace.getState().session === mine) set({ schema });
+        } catch {
+          // the form still shows its rows; the details pane says there is no description
+        }
+      },
+    });
 
-    /** Sends one command: pending code edits first, so they can't overwrite the change later. */
-    async function send(
+    const send = (
       path: string,
       command: EditCommand,
-    ): Promise<ApplyOutcome | null> {
-      const ws = workspace.getState();
-      if (ws.summary === null) return null;
-      const mine = ws.session;
-      await ws.flushEdits();
-      const outcome = await workspace.getState().apply(command, mine);
-      if (workspace.getState().session !== mine) return outcome;
-      if (outcome.ok) update(path, { notice: commandLabel(command) });
-      else {
-        update(path, { notice: outcome.message, revision: null });
-        schedule(() => void pull());
-      }
-      return outcome;
-    }
+    ): Promise<ApplyOutcome | null> =>
+      views.send(
+        () => command,
+        (outcome) =>
+          update(
+            path,
+            outcome.ok
+              ? { notice: commandLabel(command) }
+              : { notice: outcome.message, revision: null },
+          ),
+      );
 
-    const follow = (state: WorkspaceState): void => {
-      if (state.session !== session) {
-        session = state.session;
-        set({ schema: null, tabs: {} });
-      }
-      const revision = state.summary?.revision ?? null;
-      if (revision === null) return;
-      const tabs = get().tabs;
-      let needed = false;
-      for (const path of openPaths()) {
-        const have = tabs[path];
-        if (have === undefined) update(path, NEW_TAB);
-        if (have?.revision !== revision) needed = true;
-      }
-      if (needed) schedule(() => void pull());
-    };
-    // the first state comes after the initialiser returns
-    queueMicrotask(() => {
-      workspace.subscribe(follow);
-      follow(workspace.getState());
-    });
     // the plugins' scopes changed what the rules and the schema know: the same revision is viewed again
     options.pluginsKey?.subscribe(({ pluginsKey }, prev) => {
       if (pluginsKey === prev.pluginsKey) return;
@@ -246,27 +174,20 @@ export function createConfigStore(options: {
           ]),
         ),
       });
-      schedule(() => void pull());
+      views.later();
     });
 
     return {
       schema: null,
       tabs: {},
 
-      refresh: pull,
+      refresh: views.pull,
 
       watch(path) {
-        watched.set(path, (watched.get(path) ?? 0) + 1);
+        const release = watched.add(path);
         if (get().tabs[path] === undefined) update(path, NEW_TAB);
-        void pull();
-        let released = false;
-        return () => {
-          if (released) return;
-          released = true;
-          const left = (watched.get(path) ?? 1) - 1;
-          if (left > 0) watched.set(path, left);
-          else watched.delete(path);
-        };
+        void views.pull();
+        return release;
       },
 
       set: async (path, context, option, value) => {

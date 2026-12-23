@@ -148,7 +148,7 @@ test("F-715 step 1 FI-13: Edit samplesheet opens the Samplesheets page in rows m
   await params.getByRole("button", { name: "Edit samplesheet" }).click();
   const sheet = page.getByRole("region", { name: `Schema form of ${SHEET}` });
   await expect(sheet).toBeVisible();
-  await expect(sheet.locator(".schema-link")).toBeVisible();
+  await expect(sheet.locator(".sheet-head")).toBeVisible();
   await expect(heading(page)).toHaveText("Samplesheets");
   await expect(railItem(page, "Samplesheet")).toHaveAttribute(
     "aria-current",
@@ -405,9 +405,9 @@ test("F-715 step 4 FI-10 FI-13: each schema page says what its file is and holds
   await expect(
     sheet.locator('[data-col="required"]', { hasText: "Yes" }),
   ).toHaveCount(2);
-  await expect(sheet.locator(".schema-link")).toContainText(
-    "through params.input",
-  );
+  await expect(
+    sheet.getByRole("combobox", { name: "Checks the file given to" }),
+  ).toHaveText("--input");
   await expect(
     page.getByRole("complementary", { name: "Details" }),
   ).toHaveCount(0);

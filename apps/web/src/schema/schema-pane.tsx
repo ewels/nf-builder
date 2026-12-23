@@ -1,5 +1,4 @@
-import type { JSX } from "react";
-import { lazy, Suspense } from "react";
+import { type JSX, lazy, type ReactNode, Suspense } from "react";
 import { CanvasErrorBoundary } from "../canvas/canvas-error-boundary";
 import { useSchema } from "./schema-store";
 
@@ -7,7 +6,13 @@ import { useSchema } from "./schema-store";
 const SchemaEditor = lazy(() => import("./schema-editor"));
 
 /** The form of a schema file on its page: `nextflow_schema.json` or a samplesheet schema (F-602, F-603, UX-27). */
-export function SchemaPane({ path }: { readonly path: string }): JSX.Element {
+export function SchemaPane({
+  path,
+  head,
+}: {
+  readonly path: string;
+  readonly head?: ReactNode;
+}): JSX.Element {
   const status = useSchema((s) => s.tabs[path]?.status ?? "loading");
   return (
     <section
@@ -17,7 +22,7 @@ export function SchemaPane({ path }: { readonly path: string }): JSX.Element {
     >
       <CanvasErrorBoundary message="The schema form couldn't load. Reload the page.">
         <Suspense fallback={<p className="muted">Loading the form…</p>}>
-          <SchemaEditor path={path} />
+          <SchemaEditor path={path} head={head} />
         </Suspense>
       </CanvasErrorBoundary>
     </section>

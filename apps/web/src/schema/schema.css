@@ -242,15 +242,6 @@
   border-color: var(--danger);
 }
 
-.schema-link {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.schema-link {
-  margin: 0;
-}
-
 /* the expanded editor: form rows in a bordered box under the row head */
 .schema-editor-fields {
   display: flex;

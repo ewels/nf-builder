@@ -5,7 +5,7 @@ import {
   type SchemaView,
   schemaSummary,
 } from "@nf-builder/engine";
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 import { canvasStore } from "../canvas/canvas-store";
 import { GlyphIcon } from "../shell/icons";
 import { ColumnsTable } from "./schema-columns-table";
@@ -120,6 +120,7 @@ export function SchemaEditorView({
   onToggle,
   onFocused = () => {},
   onOpenSheet = () => {},
+  head,
 }: {
   readonly view: SchemaView;
   readonly selected: string | null;
@@ -131,6 +132,8 @@ export function SchemaEditorView({
   readonly onToggle: (name: string) => void;
   readonly onFocused?: () => void;
   readonly onOpenSheet?: (path: string) => void;
+  /** Rows mode: the line above the table (F-721). */
+  readonly head?: ReactNode;
 }): JSX.Element {
   const rowsMode = view.mode === "rows";
   const form = rowsMode
@@ -149,6 +152,7 @@ export function SchemaEditorView({
   if (form === null)
     return (
       <div className="schema-editor" data-editable="false">
+        {head}
         {banner === null ? null : (
           <p className="schema-banner" role="note">
             {banner}
@@ -190,13 +194,7 @@ export function SchemaEditorView({
       <p className="schema-notice" role="status">
         {notice}
       </p>
-      {rowsMode ? (
-        <p className="schema-link" data-link={view.link?.param ?? ""}>
-          {view.link?.record
-            ? `Matches record ${view.link.record} (${view.link.recordPath}) through params.${view.link.param}`
-            : "No record type matches this samplesheet schema."}
-        </p>
-      ) : null}
+      {rowsMode ? head : null}
       <SchemaOffers
         offers={view.offers}
         form={form}
@@ -219,8 +217,10 @@ export function SchemaEditorView({
 
 export default function SchemaEditor({
   path,
+  head,
 }: {
   readonly path: string;
+  readonly head?: ReactNode;
 }): JSX.Element {
   const tab = useSchema((s) => s.tabs[path]);
   const store = useSchema((s) => s);
@@ -234,6 +234,7 @@ export default function SchemaEditor({
     );
   return (
     <SchemaEditorView
+      head={head}
       view={tab.view}
       selected={tab.selected}
       expanded={tab.expanded}
