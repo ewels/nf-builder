@@ -28,7 +28,7 @@ This supersedes ADR 0118 points 6, 7 and 11 and the labels in its point 12; ADR 
 
 - The Commit and push dialog and the Changes tab are gone.
 - Signed out, the rail shows no count (ADR 0131), and the page still lists the changes.
-- Undo on this page goes to the page where the change was made, as it does everywhere.
+- Undo and redo work on the page and stay on it; the list and the open diff follow.
 - At 1024 px each side of the diff is about 330 px wide, so long lines scroll.
 - Each visit reads the branch from GitHub, as each opening of the dialog did.
 
