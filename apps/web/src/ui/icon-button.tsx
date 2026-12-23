@@ -4,6 +4,7 @@
 import type { ButtonHTMLAttributes, JSX, ReactNode, Ref } from "react";
 import "./controls.css";
 import { Tooltip } from "./tooltip";
+import type { TooltipSide } from "./tooltip-placement";
 
 export interface IconButtonProps
   extends Omit<
@@ -19,7 +20,7 @@ export interface IconButtonProps
   readonly pressed?: boolean;
   readonly size?: "sm" | "md";
   readonly variant?: "ghost" | "outline";
-  readonly tooltipSide?: "top" | "right" | "bottom";
+  readonly tooltipSide?: TooltipSide;
   /** Hover delay of the tooltip in ms (default the tooltip's own). */
   readonly tooltipDelay?: number;
   readonly ref?: Ref<HTMLButtonElement>;

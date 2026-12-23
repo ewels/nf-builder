@@ -1,4 +1,4 @@
-// F-726 (ADR 0139): the Docs site page as a preview of the site that is edited in place, with the code beside it in Split.
+// F-726 (ADR 0140): the Docs site page as a preview of the site that is edited in place, with the code beside it in Split.
 import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";

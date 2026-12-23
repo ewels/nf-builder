@@ -391,7 +391,7 @@ Everything else is neutral (`bg`, `surface`, `surface-2`, `surface-sunken`, `bor
 
 ## Elevation & Depth
 
-Four shadows, used by role, not taste: `shadow-1` nodes, `shadow-2` the canvas toolbars, `shadow-3` menus, lists, toasts and the directive picker, `shadow-4` dialogs and the edit popup. A dialog sits over `overlay`. Everything that floats (lists, menus, tooltips, toasts) is in the browser's top layer through the Popover API and has a solid `surface` background and a `border`.
+Four shadows, used by role, not taste: `shadow-1` nodes, `shadow-2` the canvas toolbars, `shadow-3` menus, lists, toasts and the directive picker, `shadow-4` dialogs and the edit popup. A dialog sits over `overlay`. Everything that floats (lists, menus, toasts) is in the browser's top layer through the Popover API and has a solid `surface` background and a `border`. A tooltip is an inverted chip beside its control, not in the top layer (ADR 0139).
 
 ## Shapes
 

@@ -15,7 +15,7 @@ declare global {
   interface Window {
     __persistCalls?: number;
     __usageFraction?: number;
-    __saveLog?: { text: string; at: number }[];
+    __saveLog?: { text: string; at: number; undoX?: number }[];
   }
 }
 
@@ -163,7 +163,7 @@ export function editReadme(
   );
 }
 
-/** Logs every change of the save-state text with the page's `performance.now()`, in `window.__saveLog`. */
+/** Logs every change of the save-state text with the page's `performance.now()` and Undo's x, in `window.__saveLog`. */
 export async function recordSaveStates(page: Page): Promise<void> {
   await page.evaluate(() => {
     const target = document.querySelector(".save-state");
@@ -173,7 +173,13 @@ export async function recordSaveStates(page: Page): Promise<void> {
       const text = target.textContent ?? "";
       const last = window.__saveLog?.at(-1);
       if (last?.text !== text)
-        window.__saveLog?.push({ text, at: performance.now() });
+        window.__saveLog?.push({
+          text,
+          at: performance.now(),
+          undoX: document
+            .querySelector('[aria-label="Undo"]')
+            ?.getBoundingClientRect().x,
+        });
     };
     log();
     new MutationObserver(log).observe(target, {

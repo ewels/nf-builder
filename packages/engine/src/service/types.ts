@@ -545,7 +545,7 @@ export interface EngineApi {
   hover(request: HoverRequest): Promise<HoverResult | null>;
   /** The config editor's view of a config file: cards, rows, selector counts and the diagnostics in them (F-601). `not-found` for a path that isn't a config file. */
   configView(path: string): Promise<ConfigViewResult | EngineRefusal>;
-  /** The Docs site page's preview: the descriptions nf-docs reads, and which of them the site shows (F-726, ADR 0139; amends ADR 0043's API list). */
+  /** The Docs site page's preview: the descriptions nf-docs reads, and which of them the site shows (F-726, ADR 0140; amends ADR 0043's API list). */
   docsView(): Promise<DocsViewResult | EngineRefusal>;
   /** The schema builder's view of `nextflow_schema.json`: form, offers and diagnostics (F-602). `not-found` for any other path. */
   schemaView(path: string): Promise<SchemaViewResult | EngineRefusal>;

@@ -1,4 +1,4 @@
-// EditDocs (F-726, FI-45, AR-21, ADR 0139): one description, written to the schema or to a doc comment. Only the
+// EditDocs (F-726, FI-45, AR-21, ADR 0140): one description, written to the schema or to a doc comment. Only the
 // member's value, or the comment, changes; a declaration is never reprinted.
 import {
   type Comment,

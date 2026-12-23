@@ -40,7 +40,7 @@ Seven tasks, run in order, with one builder run and one commit each. Nothing in 
   "id": "F-726",
   "milestone": "M7",
   "description": "Turn the Docs site page into a preview of the site that you edit in place.",
-  "spec": ["UX-01", "UX-80", "UX-81", "UX-82", "UX-83", "UX-84", "FI-42", "FI-43", "FI-45", "FI-46", "LA-50", "LA-51", "LA-52", "AR-21", "AR-23", "AR-30", "QA-01", "QA-10", "QA-14", "QA-31", "IO-41", "ADR-0139"],
+  "spec": ["UX-01", "UX-80", "UX-81", "UX-82", "UX-83", "UX-84", "FI-42", "FI-43", "FI-45", "FI-46", "LA-50", "LA-51", "LA-52", "AR-21", "AR-23", "AR-30", "QA-01", "QA-10", "QA-14", "QA-31", "IO-41", "ADR-0140"],
   "depends_on": ["F-720"],
   "steps": [
     "With docs.yml in the project, the page shows Overview, Parameters, Workflows, Processes and Functions as the site does, and Usage, Output and Publishing apart from them",
@@ -50,13 +50,13 @@ Seven tasks, run in order, with one builder run and one commit each. Nothing in 
     "The editors work with the keyboard and pass axe, imported content runs no script and makes no request, and the initial bundle doesn't grow"
   ],
   "passes": false,
-  "notes": "Scope change 2026-12-23 (maintainer request: the Docs site page becomes a preview and rich-text editor; ADR 0139)."
+  "notes": "Scope change 2026-12-23 (maintainer request: the Docs site page becomes a preview and rich-text editor; ADR 0140)."
 }
 ```
 
-If the validator wants fewer spec IDs, drop from the end, keeping ADR-0139.
+If the validator wants fewer spec IDs, drop from the end, keeping ADR-0140.
 
-## 2. ADR 0139: "Edit the documentation in a preview of the site"
+## 2. ADR 0140: "Edit the documentation in a preview of the site"
 
 Status `Accepted (agent)`, date 2026-12-23. List it in `docs/adr/README.md`.
 
@@ -88,7 +88,7 @@ Status `Accepted (agent)`, date 2026-12-23. List it in `docs/adr/README.md`.
 
 | ID | Requirement |
 |---|---|
-| UX-80 | When the project has `.github/workflows/docs.yml`, the Docs site page is a preview of the published site in the app's own style. A list at its left has Overview, Parameters, Workflows, Processes and Functions, each only when the site has that section, with the declarations under their section. A second group, "In the repository, not on the site", has Usage and Output. Publishing is last and has the files, the missing ones to add, and the GitHub Pages step (ADR 0139). |
+| UX-80 | When the project has `.github/workflows/docs.yml`, the Docs site page is a preview of the published site in the app's own style. A list at its left has Overview, Parameters, Workflows, Processes and Functions, each only when the site has that section, with the declarations under their section. A second group, "In the repository, not on the site", has Usage and Output. Publishing is last and has the files, the missing ones to add, and the GitHub Pages step (ADR 0140). |
 | UX-81 | The rendered text is the editor: README, parameter, workflow, process and function descriptions are edited where they are shown, with no edit mode. Empty descriptions show a placeholder. A toolbar and shortcuts format headings, bold, italic, code, links, lists, quotes and code blocks. Typing Markdown (`# `, `- `, `1. `, `> `, three backticks, `**x**`, `*x*`, `` `x` ``) formats it. Names, types, defaults and patterns are read-only. |
 | UX-82 | Each region names its source as path and line, and a button opens it there. Text the site leaves out is marked "Not on the site" and stays editable. |
 | UX-83 | Edits reach the project 300 ms after typing stops, on blur, on leaving the page, and before undo, redo, export and push. A burst of typing in one field is one undo step. Ctrl+Z in a field undoes in that field. A refused text stays in the field with the reason. A change from elsewhere replaces the text of a field with no unsent edit and keeps its focus. |
@@ -98,13 +98,13 @@ Status `Accepted (agent)`, date 2026-12-23. List it in `docs/adr/README.md`.
 
 | ID | Requirement |
 |---|---|
-| FI-45 | The Docs site page writes each edit to where nf-docs reads it: `README.md`, the schema's title, descriptions and help texts, or the doc comment above the declaration (LA-50 to LA-52). Text in a registry module and text from `meta.yml` is read-only there (ADR 0139). |
+| FI-45 | The Docs site page writes each edit to where nf-docs reads it: `README.md`, the schema's title, descriptions and help texts, or the doc comment above the declaration (LA-50 to LA-52). Text in a registry module and text from `meta.yml` is read-only there (ADR 0140). |
 | FI-46 | Editing one block of a Markdown file changes only that block's bytes. Markdown the editor can't represent (HTML, alerts, task lists, reference definitions, front matter, images, footnotes) is shown rendered where possible, kept byte for byte, and edited in code. |
 
 **Small amendments**
 - UX-01: "Docs site" is a preview once set up (UX-80).
 - FI-42 and FI-43: the Pages step and the Add button are under Publishing once `docs.yml` exists.
-- AR-21: add `EditDocs` (a description in the schema or a doc comment, ADR 0139).
+- AR-21: add `EditDocs` (a description in the schema or a doc comment, ADR 0140).
 - AR-23: `docsView`.
 - AR-30: "a mounted Code view, Markdown preview or docs editor holds its own file's text, never the stores; refused docs texts are kept as drafts until the project closes".
 
@@ -558,7 +558,7 @@ Fix the format when the editor mounts, so typing can't switch it.
 | `docs-publishing.spec.ts` step 3 | Should pass unchanged |
 | "load no Monaco", `markdown.spec.ts` chunk test, `f720-docs-missing-*` | Must pass unchanged |
 
-**Budgets and hosts:** `BASE_PATH=/nf-builder/app/ pnpm build`, then `pnpm check:budget` and `pnpm check:hosts`. Compare the initial JavaScript with `main`: it may differ by a few hundred bytes from the page switch, and no ProseMirror file may be in it. A URL literal inside ProseMirror that fails the host scan gets an entry in `scripts/non-fetched-urls.ts` with its reason. Write the lazy chunk's size in ADR 0139.
+**Budgets and hosts:** `BASE_PATH=/nf-builder/app/ pnpm build`, then `pnpm check:budget` and `pnpm check:hosts`. Compare the initial JavaScript with `main`: it may differ by a few hundred bytes from the page switch, and no ProseMirror file may be in it. A URL literal inside ProseMirror that fails the host scan gets an entry in `scripts/non-fetched-urls.ts` with its reason. Write the lazy chunk's size in ADR 0140.
 
 **Docs**
 - `apps/docs/src/content/docs/files/documentation.md`: a section on editing in the preview, what the site leaves out, and Publishing.
@@ -581,7 +581,7 @@ Fix the format when the editor mounts, so typing can't switch it.
 
 ## Open points
 
-Nothing needs the maintainer under autonomous mode. New dependencies, the API addition and the ADR 0132 change are recorded in ADR 0139. Two choices of mine you may want to overrule:
+Nothing needs the maintainer under autonomous mode. New dependencies, the API addition and the ADR 0132 change are recorded in ADR 0140. Two choices of mine you may want to overrule:
 
 1. **Tab leaves the editor even inside a list**, so indenting is Ctrl+]. This follows your accessibility point, but people used to other editors may expect Tab to indent.
 2. **The README's title and badges are dimmed in the same editor**, not split into a separate box, so the file reads as one document.

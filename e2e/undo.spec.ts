@@ -7,6 +7,7 @@ import {
   radio,
   syncStatus,
 } from "./code-view.ts";
+import { SCHEMES, uncovered } from "./design.ts";
 import { readProject } from "./engine.ts";
 import {
   applyThroughStore,
@@ -20,10 +21,11 @@ import {
   storedFiles,
   typeComment,
 } from "./history.ts";
-import { readFile, reopenAfterReload } from "./projects.ts";
+import { readFile, recordSaveStates, reopenAfterReload } from "./projects.ts";
+import { chooseTheme } from "./theme.ts";
 
 const entry = { path: "main.nf", workflow: null };
-const button = (page: Page, name: "Undo" | "Redo") =>
+const button = (page: Page, name: "Undo" | "Redo" | "Theme") =>
   page.getByRole("button", { name, exact: true });
 
 /** Waits for the undo count to reach `n`. */
@@ -163,7 +165,7 @@ test("F-209 AR-23 UX-26: disconnect, delete node and connect are undone and redo
   const titles: string[] = [];
   for (let left = 4; left >= 0; left--) {
     const top = (await historyStatus(page)).undo;
-    await button(page, "Undo").focus();
+    await button(page, "Undo").hover();
     await expect(page.getByRole("tooltip")).toHaveText(
       new RegExp(`^Undo: ${top} \\(`),
     );
@@ -236,4 +238,64 @@ test("F-209 IO-01: an undo survives a reload; the history doesn't", async ({
     .toBe(readProject(HISTORY_FIXTURE).find((f) => f.path === "main.nf")?.text);
   await expect(button(page, "Undo")).toBeDisabled();
   await expect(button(page, "Redo")).toBeDisabled();
+});
+
+for (const scheme of SCHEMES)
+  test(`F-319 F-209 UX-21 QA-10: the header's tooltips stay inside the window and close when the pointer leaves in ${scheme}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await openStoredFixture(page, "Header tooltips");
+    await applyThroughStore(page, {
+      kind: "addCall",
+      target: entry,
+      callee: "ALIGN",
+    });
+    await applyThroughStore(page, {
+      kind: "createProcess",
+      name: "REPORT",
+      caller: "main.nf",
+    });
+    await undoCountIs(page, 2);
+    const tooltip = page.getByRole("tooltip");
+    const leave = async () => {
+      await page.mouse.move(700, 500);
+      await expect(tooltip).toHaveCount(0);
+    };
+    for (const name of ["Undo", "Redo", "Theme"] as const) {
+      // Redo is disabled, which its tooltip doesn't mind
+      await button(page, name).hover({ force: true });
+      await expect(tooltip).toBeInViewport({ ratio: 1 });
+      expect(await uncovered(tooltip), name).toBe(true);
+      await leave();
+    }
+    // a click focuses the button, and so do the menu's choice and Escape
+    await button(page, "Undo").click();
+    await undoCountIs(page, 1);
+    await leave();
+    await chooseTheme(page, scheme === "light" ? "Light" : "Dark");
+    await leave();
+    await button(page, "Theme").click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await leave();
+  });
+
+test("F-209 UX-01 QA-10: Undo and Redo keep their place while a save runs", async ({
+  page,
+}) => {
+  await openStoredFixture(page, "Steady header");
+  await recordSaveStates(page);
+  await applyThroughStore(page, {
+    kind: "addCall",
+    target: entry,
+    callee: "ALIGN",
+  });
+  const log = () => page.evaluate(() => window.__saveLog ?? []);
+  await expect.poll(async () => (await log()).length).toBe(3);
+  const [before, saving, after] = (await log()).map((e) => e.undoX ?? 0);
+  expect(before).toBeGreaterThan(0);
+  // fonts render a fraction of a pixel apart from one browser build to the next
+  expect(saving).toBeCloseTo(before as number, 0);
+  expect(after).toBe(before);
 });

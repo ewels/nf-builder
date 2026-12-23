@@ -1,5 +1,5 @@
 // F-726, UX-81, UX-83, UX-84: rendered Markdown that is its own editor. The text in and out is Markdown, and only
-// what was changed is written again (FI-46). Loaded with the docs preview only (ADR 0139).
+// what was changed is written again (FI-46). Loaded with the docs preview only (ADR 0140).
 import type { Node } from "prosemirror-model";
 import { EditorState, Selection, type Transaction } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";

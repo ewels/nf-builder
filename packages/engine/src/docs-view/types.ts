@@ -1,4 +1,4 @@
-// What the Docs site page's preview shows (F-726, UX-80 to UX-83, ADR 0139): the descriptions nf-docs reads, where each
+// What the Docs site page's preview shows (F-726, UX-80 to UX-83, ADR 0140): the descriptions nf-docs reads, where each
 // comes from, and which of them the site leaves out. Plain data; whole files are read by the mounted editor.
 import type { DocsTarget } from "@nf-builder/lang-core";
 

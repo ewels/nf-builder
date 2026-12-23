@@ -134,7 +134,7 @@ test("F-717 step 1 UX-03 QA-12: problem rows sit in fixed columns with a one-lin
     (locationBox?.x ?? 0) + 1,
   );
 
-  await warning.locator(".problem-go").focus();
+  await warning.locator(".problem-message").hover();
   await expect(panel.getByRole("tooltip")).toHaveText(
     (await warning.locator(".problem-message").textContent()) ?? "",
   );

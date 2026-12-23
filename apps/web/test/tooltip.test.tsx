@@ -21,9 +21,16 @@ afterEach(() => {
   for (const unmount of mounted.splice(0)) unmount();
   document.body.replaceChildren();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const tip = (host: HTMLElement) => host.querySelector('[role="tooltip"]');
+const pointer = (host: HTMLElement, type: "mouseover" | "mouseout") =>
+  act(() => {
+    host
+      .querySelector(".tooltip-anchor")
+      ?.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+  });
 
 describe("F-319 tooltip", () => {
   it("F-717 QA-10: describe={false} shows the tooltip but adds no aria-describedby", () => {
@@ -174,12 +181,6 @@ describe("F-319 tooltip", () => {
 describe("F-722 a tooltip after a click", () => {
   const button = (host: HTMLElement) =>
     host.querySelector("button") as HTMLButtonElement;
-  const pointer = (host: HTMLElement, type: "mouseover" | "mouseout") =>
-    act(() => {
-      host
-        .querySelector(".tooltip-anchor")
-        ?.dispatchEvent(new MouseEvent(type, { bubbles: true }));
-    });
 
   it("F-722 UX-21: a click or Enter closes it, and it stays closed until the pointer has left or focus comes back", () => {
     vi.useFakeTimers();
@@ -233,5 +234,55 @@ describe("F-722 a tooltip after a click", () => {
     act(() => button(host).focus());
     act(() => button(host).click());
     expect(tip(host)).not.toBeNull();
+  });
+});
+
+describe("F-319 tooltip in the window", () => {
+  const mountButton = () => {
+    const host = mount(
+      <Tooltip text="Undo: Describe FASTQC" shortcut="Ctrl+Z">
+        <button type="button">Undo</button>
+      </Tooltip>,
+    );
+    return { host, button: host.querySelector("button") as HTMLButtonElement };
+  };
+
+  it("F-319 UX-21 QA-10: a top tooltip on a button at the top of the window is placed below it", () => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        return this.classList.contains("tooltip")
+          ? new DOMRect(0, 0, 238, 28)
+          : new DOMRect(400, 5.5, 32, 32);
+      },
+    );
+    const { host, button } = mountButton();
+    act(() => button.focus());
+    expect(tip(host)?.getAttribute("data-side")).toBe("bottom");
+  });
+
+  it("F-319 UX-21 QA-10: a mouse click's focus doesn't keep it open after the pointer leaves", () => {
+    vi.useFakeTimers();
+    const { host, button } = mountButton();
+    pointer(host, "mouseover");
+    act(() => void vi.advanceTimersByTime(500));
+    // jsdom counts every focus as visible
+    vi.spyOn(button, "matches").mockReturnValue(false);
+    act(() => button.focus());
+    pointer(host, "mouseout");
+    act(() => void vi.advanceTimersByTime(300));
+    expect(tip(host)).toBeNull();
+  });
+
+  it("F-319 UX-21 QA-10: WCAG 1.4.13: keyboard focus shows it at once, and a pointer passing over doesn't close it", () => {
+    vi.useFakeTimers();
+    const { host, button } = mountButton();
+    act(() => button.focus());
+    expect(tip(host)).not.toBeNull();
+    pointer(host, "mouseover");
+    pointer(host, "mouseout");
+    act(() => void vi.advanceTimersByTime(300));
+    expect(tip(host)).not.toBeNull();
+    act(() => button.blur());
+    expect(tip(host)).toBeNull();
   });
 });

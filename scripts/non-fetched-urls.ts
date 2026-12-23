@@ -214,7 +214,7 @@ export const NON_FETCHED_URLS: readonly NonFetchedUrl[] = [
     match: "exact",
     url: "https://prosemirror.net/docs/guide/#generatable",
     reason:
-      "Text of a prosemirror-model error message in the docs preview chunk (F-726, ADR 0139); shown as text, never fetched",
+      "Text of a prosemirror-model error message in the docs preview chunk (F-726, ADR 0140); shown as text, never fetched",
   },
   {
     match: "prefix",

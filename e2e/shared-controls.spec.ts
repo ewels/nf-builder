@@ -356,6 +356,8 @@ test("F-707 step 3 QA-10 UX-21: icon-only buttons have a name and show a tooltip
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await hello(page, "shared-icons");
   await showFiles(page);
+  // a key first: script focus after a mouse click isn't :focus-visible
+  await page.keyboard.press("Shift");
   for (const name of [
     "Collapse components and files",
     "New file",

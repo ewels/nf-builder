@@ -1,4 +1,4 @@
-// F-726, ADR 0139: what the documentation editor can hold. Everything else stays raw Markdown, so it is never lost.
+// F-726, ADR 0140: what the documentation editor can hold. Everything else stays raw Markdown, so it is never lost.
 // The DOM rules are all a paste can produce (QA-31): no images, no styles, no raw HTML.
 import {
   type DOMOutputSpec,

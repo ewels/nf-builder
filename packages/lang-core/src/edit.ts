@@ -642,7 +642,7 @@ export type DocsTarget =
         | { readonly kind: "return"; readonly name: string | null };
     };
 
-/** Sets one description in the schema or in a doc comment (F-726, AR-21, ADR 0139). */
+/** Sets one description in the schema or in a doc comment (F-726, AR-21, ADR 0140). */
 export interface EditDocs {
   readonly kind: "editDocs";
   readonly target: DocsTarget;

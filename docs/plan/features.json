@@ -2475,7 +2475,7 @@
         "QA-14",
         "QA-31",
         "IO-41",
-        "ADR-0139"
+        "ADR-0140"
       ],
       "depends_on": [
         "F-720"
@@ -2489,7 +2489,7 @@
         "In Split, the code shows the file of the field in use, the edit appears in it, and typing in the code changes the preview"
       ],
       "passes": true,
-      "notes": "Scope change 2026-12-23 (maintainer request: the Docs site page becomes a preview and rich-text editor; ADR 0139)."
+      "notes": "Scope change 2026-12-23 (maintainer request: the Docs site page becomes a preview and rich-text editor; ADR 0140)."
     }
   ]
 }

@@ -29,7 +29,7 @@ const SNAPSHOT_LINE =
   "Type to search 3 modules and 2 plugins. Snapshot from 22 Nov 2026.";
 /** The age and source the Refresh button's tooltip carries (UX-14, ADR 0103). */
 const refreshTooltip = async (scope: Page | FrameLocator): Promise<void> => {
-  await refreshButton(scope).focus();
+  await refreshButton(scope).hover();
 };
 const refreshButton = (scope: Page | FrameLocator): Locator =>
   registry(scope).getByRole("button", { name: "Refresh registry data" });

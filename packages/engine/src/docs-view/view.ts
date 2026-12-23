@@ -1,4 +1,4 @@
-// The Docs site page's preview as data (F-726, UX-80 to UX-83, FI-45, ADR 0139).
+// The Docs site page's preview as data (F-726, UX-80 to UX-83, FI-45, ADR 0140).
 import {
   type Declaration,
   type DocsTarget,
