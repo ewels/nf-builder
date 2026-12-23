@@ -20,6 +20,8 @@ export default function TextDiff(props: {
   readonly modified: string;
   /** The editor's accessible name. */
   readonly label: string;
+  /** Stays side by side however narrow it is; otherwise Monaco turns inline at 900 px (F-722). */
+  readonly sideBySide?: boolean;
 }): JSX.Element {
   const host = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -61,6 +63,9 @@ export default function TextDiff(props: {
         readOnly: true,
         originalEditable: false,
         renderSideBySide: true,
+        ...(latest.current.sideBySide === true
+          ? { useInlineViewWhenSpaceIsLimited: false }
+          : {}),
         enableSplitViewResizing: false,
         minimap: { enabled: false },
         scrollBeyondLastLine: false,

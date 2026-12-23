@@ -1,10 +1,11 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { draftCount, subscribeDrafts } from "../code/draft-registry";
+import { usePushing } from "../github/push-store";
 import { useGithubSync } from "../github/sync-store";
 import { useProjects } from "../project/project-store";
 import { confirmLeave, hasUnsavedWork } from "./unsaved";
 
-/** Registers a `beforeunload` prompt only while work isn't in IndexedDB yet or the linked project has unpushed changes, so a normal reload never asks (IO-01). */
+/** Registers a `beforeunload` prompt only while work isn't in IndexedDB yet the linked project has unpushed changes or a push is running, so a normal reload never asks (IO-01). */
 export function useUnsavedGuard(): void {
   const save = useProjects((s) => s.status.save);
   const drafts = useSyncExternalStore(subscribeDrafts, draftCount, draftCount);
@@ -13,7 +14,14 @@ export function useUnsavedGuard(): void {
   const unpushed = useGithubSync((s) =>
     s.current?.kind === "ok" && s.currentId === projectId ? s.current.count : 0,
   );
-  const unsaved = hasUnsavedWork({ hasProject, save, drafts, unpushed });
+  const pushing = usePushing();
+  const unsaved = hasUnsavedWork({
+    hasProject,
+    save,
+    drafts,
+    unpushed,
+    pushing,
+  });
   useEffect(() => {
     if (!unsaved) return;
     window.addEventListener("beforeunload", confirmLeave);

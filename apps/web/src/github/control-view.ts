@@ -149,3 +149,19 @@ export function railGithubView(input: ControlInput): RailGithubView {
     ariaLabel: `GitHub, ${stateText}`,
   };
 }
+
+/** The GitHub page's badge: the rail item's state, capitalised (F-722). */
+export function githubBadge(view: RailGithubView): {
+  readonly tone: "neutral" | "success" | "warning";
+  readonly text: string;
+} {
+  return {
+    tone:
+      view.state === "up-to-date"
+        ? "success"
+        : view.state === "moved"
+          ? "warning"
+          : "neutral",
+    text: view.stateText.charAt(0).toUpperCase() + view.stateText.slice(1),
+  };
+}

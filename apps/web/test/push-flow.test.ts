@@ -183,6 +183,22 @@ describe("F-409 push flow", () => {
     expect(network.workspace.recordPush).not.toHaveBeenCalled();
   });
 
+  it("F-722 UX-63: a project that moved since the branch was checked says to check it again, and pushes nothing", async () => {
+    const t = await setup();
+    const prep = await preparePush(t.deps, "p");
+    const out = await runPush(
+      t.deps,
+      { ...prep, source: { ...prep.source, sha: "f".repeat(40) } },
+      "m",
+      BRANCH,
+      {},
+    );
+    expect(out.kind === "failed" && out.problem.message).toBe(
+      "This project was updated since the branch was checked. Choose Check the branch again. Nothing was pushed.",
+    );
+    expect(t.workspace.recordPush).not.toHaveBeenCalled();
+  });
+
   it("F-409 IO-18: a push that succeeds remotely but fails to record returns pushed-unrecorded with the links", async () => {
     const t = await setup({ recordFails: true });
     const prep = await preparePush(t.deps, "p");

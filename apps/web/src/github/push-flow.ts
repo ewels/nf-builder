@@ -242,7 +242,7 @@ export async function runPush(
   if (plan.source.sha !== source.sha)
     return fail(
       "The project changed",
-      "This project was updated since the dialog opened. Close it and open it again. Nothing was pushed.",
+      "This project was updated since the branch was checked. Choose Check the branch again. Nothing was pushed.",
     );
   let result: PushResult;
   try {

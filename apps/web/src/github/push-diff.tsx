@@ -33,6 +33,7 @@ export function PushDiff(props: {
             original={original}
             modified={modified}
             label={`Changes to ${path}`}
+            sideBySide
           />
         </Suspense>
       </LoadBoundary>

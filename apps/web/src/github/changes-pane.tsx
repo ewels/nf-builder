@@ -3,8 +3,9 @@
 import { type JSX, useMemo, useRef } from "react";
 import { useProjects } from "../project/project-store";
 import { useGithubAccount } from "./account-store";
+import type { ChangesState } from "./changes-list";
 import { pickChange } from "./changes-tab";
-import { type ChangesState, ChangesView } from "./changes-view";
+import { ChangesView } from "./changes-view";
 import { diffSourcesFor } from "./diff-sources";
 import { PushDiffLoader } from "./push-diff";
 import { githubSync, useGithubSync } from "./sync-store";
