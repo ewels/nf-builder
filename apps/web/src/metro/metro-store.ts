@@ -239,15 +239,13 @@ export function createMetroStore(
 
     const drawInMemory = async (
       mine: number,
-      path: string,
-      text: string,
+      source: string,
+      next: Pick<MemoryDrawing, "path" | "text" | "logoLeftOut" | "message">,
     ): Promise<void> => {
       // overtaken while it waited
       if (mine !== turn) return;
-      const { text: source, removed } = withoutLogo(text);
       const before = get().drawing;
-      const svg = before?.path === path ? before.svg : null;
-      const next = { path, text, logoLeftOut: removed, message: null };
+      const svg = before?.path === next.path ? before.svg : null;
       set({ drawing: { ...next, svg, status: busy() } });
       try {
         const made = await (await boot()).render(source);
@@ -300,28 +298,25 @@ export function createMetroStore(
       forget();
       wanted = text;
       const run = turn;
-      const source = withoutLogo(text);
-      const kept = cache.get(metroHash(source.text));
+      const { text: source, removed } = withoutLogo(text);
+      const next = {
+        path: target.path,
+        text,
+        logoLeftOut: removed,
+        message: null,
+      };
+      const kept = cache.get(metroHash(source));
       if (kept !== undefined) {
-        set({
-          drawing: {
-            path: target.path,
-            text,
-            svg: kept,
-            status: "idle",
-            message: null,
-            logoLeftOut: source.removed,
-          },
-        });
+        set({ drawing: { ...next, svg: kept, status: "idle" } });
         return;
       }
       if (!edit) {
-        void drawInMemory(run, target.path, text);
+        void drawInMemory(run, source, next);
         return;
       }
       wait = setTimer(() => {
         wait = undefined;
-        void drawInMemory(run, target.path, text);
+        void drawInMemory(run, source, next);
       }, delay);
     };
 

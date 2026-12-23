@@ -3,13 +3,14 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectNoAxeViolations } from "./a11y.ts";
 import { VISUAL_TAG } from "./browsers.ts";
-import { canvasReady, layoutSettled } from "./canvas.ts";
+import { canvasReady } from "./canvas.ts";
 import {
   baselineCollector,
   freshPage,
   grantPersistence,
   SCHEMES,
 } from "./design.ts";
+import type { EngineHook } from "./engine.ts";
 import { showFiles, treeRow } from "./files.ts";
 import { FAKE_TOKEN, signInToGithub, tokens } from "./github-account.ts";
 import { importFromGithub, reportDialog } from "./github-import.ts";
@@ -17,19 +18,26 @@ import { mockGithub } from "./github-mock.ts";
 import { githubControl, PUSH_REPO, pushRepo } from "./github-push.ts";
 import { historyStatus } from "./history.ts";
 import {
+  drawn,
   goldenFile,
+  image,
   MMD,
+  openStored,
+  RENDER_MS,
   SVG,
   svgIsCurrent,
   watchMetroRequests,
   withoutMarker,
+  writeFiles,
 } from "./metro.ts";
 import { problemsReady } from "./problems.ts";
-import { appStarted, readFile } from "./projects.ts";
+import {
+  appStarted,
+  readFile,
+  saveState,
+  type WorkspaceHook,
+} from "./projects.ts";
 import { openPage, railItem } from "./rail.ts";
-import { createFromTemplate } from "./templates.ts";
-
-const RENDER_MS = 150_000;
 
 const RNASEQ = goldenFile("rnaseq_metro", "mmd", "upstream");
 /** The upstream map with a logo line, which the drawing leaves out. */
@@ -42,32 +50,27 @@ const THEIRS =
 const SMALL = (title: string) =>
   `%%metro title: ${title}\n%%metro line: a | Reads | #4f7cff\ngraph LR\n    x[Fetch]\n    y[Count]\n    x -->|a| y\n`;
 
-type Hook = {
-  nfBuilderEngine: {
-    writeFiles(f: { path: string; text: string }[]): Promise<unknown>;
-    listFiles(): Promise<{ files: { path: string }[] }>;
-    readFile(path: string): Promise<string | null>;
-  };
-};
-
-const write = (page: Page, files: Record<string, string>) =>
-  page.evaluate(
-    (list) => (window as unknown as Hook).nfBuilderEngine.writeFiles(list),
+const write = (page: Page, files: Record<string, string | null>) =>
+  writeFiles(
+    page,
     Object.entries(files).map(([path, text]) => ({ path, text })),
   );
 
 /** Every text file of the project, by path. */
 const allFiles = (page: Page): Promise<Record<string, string | null>> =>
   page.evaluate(async () => {
-    const engine = (window as unknown as Hook).nfBuilderEngine;
+    const engine = (
+      window as unknown as {
+        nfBuilderEngine: WorkspaceHook & Pick<EngineHook, "listFiles">;
+      }
+    ).nfBuilderEngine;
     const out: Record<string, string | null> = {};
-    for (const { path } of (await engine.listFiles()).files)
+    for (const { path } of (await engine.listFiles()).files ?? [])
       out[path] = await engine.readFile(path);
     return out;
   });
 
 const pane = (page: Page) => page.locator(".metro-pane");
-const image = (page: Page) => page.locator(".metro-pane img.metro-map-image");
 const note = (page: Page) => page.getByRole("note");
 const badge = (page: Page) => page.locator(".page-bar .badge");
 const undo = (page: Page) => page.getByRole("button", { name: /^Undo/ });
@@ -77,17 +80,6 @@ const picker = (page: Page) =>
   page.getByRole("combobox", { name: "Metro map file" });
 const replaceDialog = (page: Page) =>
   page.getByRole("dialog", { name: "Replace with a generated map" });
-
-/** The pane's picture is drawn and nothing is being drawn. */
-async function drawn(page: Page): Promise<void> {
-  await expect(pane(page)).toHaveAttribute("data-metro-status", "idle", {
-    timeout: RENDER_MS,
-  });
-  await expect(image(page)).toBeVisible({ timeout: RENDER_MS });
-  await expect
-    .poll(() => image(page).evaluate((el: HTMLImageElement) => el.naturalWidth))
-    .toBeGreaterThan(0);
-}
 
 /** What Download SVG saves. */
 async function download(page: Page): Promise<{ name: string; text: string }> {
@@ -119,11 +111,7 @@ async function importedProject(
   page: Page,
   files: Record<string, string>,
 ): Promise<void> {
-  await page.goto("./");
-  await appStarted(page);
-  await createFromTemplate(page, "Hello world", "imported-map");
-  await canvasReady(page);
-  await layoutSettled(page);
+  await openStored(page, "Hello world", "imported-map");
   await write(page, files);
 }
 
@@ -144,6 +132,18 @@ async function openReplace(page: Page): Promise<void> {
   await expect(
     replaceDialog(page).getByRole("button", { name: "Replace map" }),
   ).toBeEnabled();
+}
+
+const alsoReplace = (page: Page) =>
+  replaceDialog(page).getByRole("checkbox", {
+    name: "Also replace docs/images/metro_map.svg",
+  });
+
+async function confirmReplace(page: Page): Promise<void> {
+  await replaceDialog(page)
+    .getByRole("button", { name: "Replace map" })
+    .click();
+  await expect(replaceDialog(page)).toHaveCount(0);
 }
 
 test.beforeEach(({ browserName }) => {
@@ -179,7 +179,7 @@ test("F-724 step 1 FI-54 FI-55 QA-01: an nf-core style map is drawn once the pag
   await page.waitForTimeout(3000);
   expect(await allFiles(page)).toEqual({ ...before, "main.nf": main });
   // nothing else was saved either
-  await expect(page.locator(".save-state")).toHaveText("Saved in this browser");
+  await expect(saveState(page)).toHaveText("Saved in this browser");
   await page.reload();
   await appStarted(page);
   await page.getByRole("button", { name: "Open imported-map" }).click();
@@ -234,20 +234,14 @@ test("F-724 step 3 FI-52: Cancel changes nothing; unticked leaves the SVG alone;
   await openMap(page, { [MMD]: RNASEQ, [SVG]: THEIRS });
   const before = await allFiles(page);
   await openReplace(page);
-  const box = replaceDialog(page).getByRole("checkbox", {
-    name: "Also replace docs/images/metro_map.svg",
-  });
-  await expect(box).not.toBeChecked();
+  await expect(alsoReplace(page)).not.toBeChecked();
   await replaceDialog(page).getByRole("button", { name: "Cancel" }).click();
   await expect(replaceDialog(page)).toHaveCount(0);
   await expect(bar(page, "Replace with a generated map…")).toBeFocused();
   expect(await allFiles(page)).toEqual(before);
 
   await openReplace(page);
-  await replaceDialog(page)
-    .getByRole("button", { name: "Replace map" })
-    .click();
-  await expect(replaceDialog(page)).toHaveCount(0);
+  await confirmReplace(page);
   await expect(page.getByText("Replaced the metro map.")).toBeVisible();
   await expect(bar(page, "Regenerate…")).toBeFocused();
   await expect(badge(page)).toHaveText("Follows the workflow");
@@ -265,13 +259,8 @@ test("F-724 step 3 FI-54: ticked replaces the SVG, and one undo restores both", 
   await openMap(page, { [MMD]: RNASEQ, [SVG]: THEIRS });
   const before = await allFiles(page);
   await openReplace(page);
-  await replaceDialog(page)
-    .getByRole("checkbox", { name: "Also replace docs/images/metro_map.svg" })
-    .check();
-  await replaceDialog(page)
-    .getByRole("button", { name: "Replace map" })
-    .click();
-  await expect(replaceDialog(page)).toHaveCount(0);
+  await alsoReplace(page).check();
+  await confirmReplace(page);
   await expect
     .poll(() => svgIsCurrent(page), { timeout: RENDER_MS })
     .toBe(true);
@@ -301,13 +290,7 @@ test("F-724 FI-54: a generated map beside the user's own SVG is drawn on the pag
   expect((await download(page)).text).not.toContain("theirs");
   expect(await readFile(page, SVG)).toBe(THEIRS);
   // the picture is deleted: the map is drawn and saved as usual
-  await page.evaluate(
-    (path) =>
-      (window as unknown as Hook).nfBuilderEngine.writeFiles([
-        { path, text: null as unknown as string },
-      ]),
-    SVG,
-  );
+  await write(page, { [SVG]: null });
   await expect
     .poll(() => svgIsCurrent(page), { timeout: RENDER_MS })
     .toBe(true);
@@ -417,17 +400,12 @@ test(
       });
       await grantPersistence(page);
       await openMap(page, { [MMD]: RNASEQ, [SVG]: THEIRS });
-      const still = async () => {
-        await page.evaluate(() =>
-          (document.activeElement as HTMLElement | null)?.blur(),
-        );
-        await page.mouse.move(0, 0);
-        await expect(page.locator(".save-state")).toHaveText(
-          "Saved in this browser",
-        );
-        await expect(problemsReady(page)).toBeVisible();
-      };
-      await still();
+      await page.evaluate(() =>
+        (document.activeElement as HTMLElement | null)?.blur(),
+      );
+      await page.mouse.move(0, 0);
+      await expect(saveState(page)).toHaveText("Saved in this browser");
+      await expect(problemsReady(page)).toBeVisible();
       await baseline(page, testInfo, `f724-metro-imported-${scheme}.png`);
       await openReplace(page);
       await page.mouse.move(0, 0);

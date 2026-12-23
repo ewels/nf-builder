@@ -18,7 +18,7 @@ import {
   type MetroFileLine,
   readMetroFile,
 } from "../../metro/read";
-import { svgSourceHash } from "../../metro/svg";
+import { svgKind } from "../../metro/svg";
 import { manifestName } from "../../metro/title";
 import type { EditState } from "../apply";
 import { stringLiteral } from "../nodes";
@@ -154,14 +154,9 @@ export function regenerateMetroMap(
   const text = metroMapText(state);
   if (text === null) throw noEntry();
   if (text === current) throw invalid("The metro map is already up to date.");
-  const svg = state.model.file(METRO_SVG_PATH)?.source.text;
-  const theirs =
-    svg === undefined
-      ? state.model.isBinary(METRO_SVG_PATH)
-      : svgSourceHash(svg) === null;
   return [
     replaceAll(METRO_MMD_PATH, current, text),
-    ...(c.replaceSvg && theirs
+    ...(c.replaceSvg && svgKind(state.model) === "foreign"
       ? [{ kind: "delete" as const, path: METRO_SVG_PATH }]
       : []),
   ];

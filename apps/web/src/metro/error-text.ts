@@ -4,9 +4,7 @@ const EXCEPTION_CLASS = /^(?:[A-Za-z_]\w*\.)*\w*(?:Error|Exception): /;
 
 export function metroErrorText(message: string): string {
   const lines = message.split("\n");
-  let frame = -1;
-  for (let i = 0; i < lines.length; i++)
-    if (lines[i]?.startsWith('  File "')) frame = i;
+  const frame = lines.findLastIndex((line) => line.startsWith('  File "'));
   let text = message;
   if (frame >= 0) {
     // the frame's own source and caret lines are indented further

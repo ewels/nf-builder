@@ -33,10 +33,9 @@ export function missingPages(
 /** The page a path's editor is, as far as the name alone tells; a samplesheet schema takes the engine (ADR 0132). */
 export function pageForPath(
   path: string,
-  metroMaps: readonly string[] = [],
 ): "params" | "metro" | "config" | null {
   if (path === PAGE_PATHS.params) return "params";
-  if (path === PAGE_PATHS.metro || metroMaps.includes(path)) return "metro";
+  if (path === PAGE_PATHS.metro) return "metro";
   return languageOf(path) === "config" ? "config" : null;
 }
 

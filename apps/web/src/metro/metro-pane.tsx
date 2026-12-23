@@ -164,7 +164,7 @@ export function MetroPane({ path }: { readonly path: string }): JSX.Element {
       status={map.status}
       message={map.message}
       stations={map.inMemory ? 1 : stations}
-      foreign={map.foreign && map.state !== "imported"}
+      foreign={map.foreign}
       outOfDate={main && outOfDate}
       // an imported map's note is in the bar under it (F-724)
       note={

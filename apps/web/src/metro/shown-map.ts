@@ -27,7 +27,7 @@ export function useShownMap(path: string): ShownMap {
   const drawing = held?.path === path ? held : null;
   const mmd = files?.mmd ?? null;
   const state = !main ? "imported" : mmd === null ? null : metroFileState(mmd);
-  const foreign = main && foreignSvg;
+  const foreign = state !== "imported" && foreignSvg;
   const inMemory = state === "imported" || (foreign && stations > 0);
   if (inMemory)
     return {

@@ -106,7 +106,12 @@ import { inRange } from "../layout/sidecar";
 import { isHandEdited, readMetroHeader } from "../metro/format";
 import { metroMap, metroMapText } from "../metro/generate";
 import { METRO_MMD_PATH, METRO_SVG_PATH } from "../metro/paths";
-import { overDrawnSvg, svgSourceHash, withSourceMarker } from "../metro/svg";
+import {
+  overDrawnSvg,
+  svgKind,
+  svgSourceHash,
+  withSourceMarker,
+} from "../metro/svg";
 import { manifestName } from "../metro/title";
 import type { ConfigIncludeModel } from "../model/file-model";
 import type { ModelEvent, ProjectModel } from "../model/project";
@@ -296,14 +301,6 @@ interface BeforeCarry {
   readonly projections: ReadonlyMap<string, Projection>;
   readonly changed: ReadonlySet<string>;
 }
-
-/** Whose the SVG beside the metro map is (F-724). */
-const svgKind = (model: ProjectModel): MetroPreview["svg"] => {
-  const text = model.file(METRO_SVG_PATH)?.source.text;
-  if (text === undefined)
-    return model.isBinary(METRO_SVG_PATH) ? "foreign" : "none";
-  return svgSourceHash(text) === null ? "foreign" : "own";
-};
 
 export function createEngineService(
   options: EngineServiceOptions = {},

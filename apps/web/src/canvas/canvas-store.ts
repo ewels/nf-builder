@@ -1674,17 +1674,11 @@ export function createCanvasStore(
 
     /** A metro map elsewhere than the main one opens on the Metro map page too (F-724, UX-16). */
     async function isMetroMap(path: string): Promise<boolean> {
-      try {
-        const listed = await engine().listFiles();
-        if (!("files" in listed)) return false;
-        const file = listed.files.find((f) => f.path === path);
-        if (file === undefined || file.binary) return false;
-        if (!candidateMmds(listed.files).includes(path)) return false;
-        const text = await engine().readFile(path);
-        return text !== null && hasMetroLine(text);
-      } catch {
-        return false;
-      }
+      const listed = await engine().listFiles();
+      if (!("files" in listed)) return false;
+      if (!candidateMmds(listed.files).includes(path)) return false;
+      const text = await engine().readFile(path);
+      return text !== null && hasMetroLine(text);
     }
 
     /**
@@ -1694,10 +1688,10 @@ export function createCanvasStore(
     async function pageOf(path: string): Promise<FilePage | null> {
       const named = pageForPath(path);
       if (named !== null) return named;
-      if (path.endsWith(".mmd"))
-        return (await isMetroMap(path)) ? "metro" : null;
-      if (!path.endsWith(".json")) return null;
+      const mmd = path.endsWith(".mmd");
+      if (!mmd && !path.endsWith(".json")) return null;
       try {
+        if (mmd) return (await isMetroMap(path)) ? "metro" : null;
         const answer = await engine().schemaKind(path);
         return "kind" in answer && answer.kind === "rows"
           ? "samplesheets"

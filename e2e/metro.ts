@@ -5,8 +5,11 @@ import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { REPO_ROOT } from "../scripts/check-common.ts";
 import { canvasReady, layoutSettled } from "./canvas.ts";
-import { appStarted, readFile } from "./projects.ts";
+import { appStarted, readFile, type WorkspaceHook } from "./projects.ts";
 import { createFromTemplate } from "./templates.ts";
+
+/** How long a drawing may take: the first one loads the runtime. */
+export const RENDER_MS = 150_000;
 
 export const MMD = "assets/metro_map.mmd";
 export const SVG = "docs/images/metro_map.svg";
@@ -49,6 +52,49 @@ export async function svgIsCurrent(page: Page): Promise<boolean> {
   return markerHash(await readFile(page, SVG)) === sha256(mmd);
 }
 
+export const image = (page: Page) =>
+  page.locator(".metro-pane img.metro-map-image");
+
+/** The page's map is drawn: the image holds a picture and nothing is being drawn. */
+export async function drawn(page: Page): Promise<void> {
+  await expect(page.locator(".metro-pane")).toHaveAttribute(
+    "data-metro-status",
+    "idle",
+    { timeout: RENDER_MS },
+  );
+  await expect(image(page)).toBeVisible({ timeout: RENDER_MS });
+  await expect
+    .poll(() => image(page).evaluate((el: HTMLImageElement) => el.naturalWidth))
+    .toBeGreaterThan(0);
+}
+
+/** Writes the open project's files through the workspace; a null text deletes. */
+export async function writeFiles(
+  page: Page,
+  files: { path: string; text: string | null }[],
+): Promise<void> {
+  await page.evaluate(
+    (list) =>
+      (
+        window as unknown as { nfBuilderEngine: WorkspaceHook }
+      ).nfBuilderEngine.writeFiles(list),
+    files,
+  );
+}
+
+/** A new stored project from a template, with its canvas ready. */
+export async function openStored(
+  page: Page,
+  template: string,
+  name: string,
+): Promise<void> {
+  await page.goto("./");
+  await appStarted(page);
+  await createFromTemplate(page, template, name);
+  await canvasReady(page);
+  await layoutSettled(page);
+}
+
 /** The metro map's runtime files a page has requested so far. */
 export function watchMetroRequests(page: Page): string[] {
   const urls: string[] = [];
@@ -87,12 +133,8 @@ export async function openMetroFixture(
   const mmd = opts.outOfDate
     ? staleMarkedMmd(golden.slice(golden.indexOf("\n") + 1))
     : golden;
-  await page.goto("./");
-  await appStarted(page);
-  await createFromTemplate(page, "Samplesheet to MultiQC", "metro-fixture");
-  await canvasReady(page);
-  await layoutSettled(page);
-  const files = [
+  await openStored(page, "Samplesheet to MultiQC", "metro-fixture");
+  await writeFiles(page, [
     { path: MMD, text: mmd },
     ...(opts.svg === false
       ? []
@@ -102,16 +144,5 @@ export async function openMetroFixture(
             text: markedSvg(goldenFile("samplesheet-multiqc", "svg"), mmd),
           },
         ]),
-  ];
-  await page.evaluate(
-    (files) =>
-      (
-        window as unknown as {
-          nfBuilderEngine: {
-            writeFiles(f: { path: string; text: string }[]): Promise<unknown>;
-          };
-        }
-      ).nfBuilderEngine.writeFiles(files),
-    files,
-  );
+  ]);
 }

@@ -38,11 +38,6 @@ describe("missingPages", () => {
 });
 
 describe("F-724 other metro maps", () => {
-  it("F-724 UX-16 UX-20: a listed map opens on the page", () => {
-    expect(pageForPath("docs/x.mmd", ["docs/x.mmd"])).toBe("metro");
-    expect(pageForPath("docs/y.mmd", ["docs/x.mmd"])).toBeNull();
-  });
-
   it("F-724 UX-16: the Metro map is marked only while there is no map at all", () => {
     const files = [{ path: "docs/x.mmd" }];
     expect(missingPages(files, ["docs/x.mmd"]).has("metro")).toBe(false);

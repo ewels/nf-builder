@@ -1,7 +1,6 @@
 // The main-thread project store (F-202): it mirrors the workspace status pushed from the worker and runs the storage checks
 // of IO-03. Nothing starts at import. Storage trouble (no API, a refusal, an unreachable worker) shows up as state, never
 // as an exception, so the app also works in a cross-origin frame (ADR 0044).
-
 import {
   installedPackVersions,
   type ProjectSummary,
@@ -206,16 +205,16 @@ export function createProjectStore(
         | { kind: "regenerateMetroMap"; replaceSvg?: boolean }
         | UpdateMetroMap,
       done?: { readonly text: string; readonly key: string },
-      label?: string,
+      options?: { readonly label: string },
     ) => {
       refuseWhenReadOnly();
       const before = canvasStore.getState();
       if (before.summary === null) throw new Error("No project is open.");
       const session = before.session;
       await (deps.flushEdits ?? (() => canvasStore.getState().flushEdits()))();
-      const outcome = await (label === undefined
-        ? canvasStore.getState().apply(command, session)
-        : canvasStore.getState().apply(command, session, { label }));
+      const outcome = await canvasStore
+        .getState()
+        .apply(command, session, options);
       if (!outcome.ok) throw new Error(outcome.message);
       if (done) toast({ ...done, tone: "success" });
     };
@@ -507,7 +506,7 @@ export function createProjectStore(
             text: `${replacing ? "Replaced" : "Regenerated"} the metro map.`,
             key: "regenerate-metro",
           },
-          replacing ? "Replace metro map" : undefined,
+          replacing ? { label: "Replace metro map" } : undefined,
         );
       },
 

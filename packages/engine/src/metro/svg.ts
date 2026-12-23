@@ -1,6 +1,8 @@
 // The source marker in the rendered SVG (F-607, FI-54): a comment after the XML declaration naming the hash of the
 // `.mmd` it was rendered from, so a stale SVG can be told from a current one after a reload.
 import type { TextPatch } from "@nf-builder/lang-core";
+import type { ProjectModel } from "../model/project";
+import type { MetroPreview } from "../service/types";
 import { hashText } from "./format";
 import { METRO_MMD_PATH, METRO_SVG_PATH } from "./paths";
 
@@ -16,6 +18,16 @@ export function withSourceMarker(svg: string, mmdText: string): string {
 
 export function svgSourceHash(svg: string): string | null {
   return MARKER.exec(svg)?.[1] ?? null;
+}
+
+/** Whose the SVG beside the metro map is (F-724). */
+export function svgKind(
+  model: Pick<ProjectModel, "file" | "isBinary">,
+): MetroPreview["svg"] {
+  const text = model.file(METRO_SVG_PATH)?.source.text;
+  if (text === undefined)
+    return model.isBinary(METRO_SVG_PATH) ? "foreign" : "none";
+  return svgSourceHash(text) === null ? "foreign" : "own";
 }
 
 /**

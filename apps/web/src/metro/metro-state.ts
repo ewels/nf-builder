@@ -4,11 +4,10 @@ import { readMetroHeader } from "@nf-builder/engine";
 export type MetroFileState = "drawn" | "edited" | "imported";
 
 /** Where the map comes from, by state. */
-export const METRO_COPY: Record<MetroFileState, string> = {
+export const METRO_COPY: Record<Exclude<MetroFileState, "imported">, string> = {
   drawn:
     "Drawn from the entry workflow by nf-metro. Each line runs to a final step.",
   edited: "Edited by hand, so it no longer follows the canvas.",
-  imported: "nf-builder draws this map but doesn't change it. Edit it in Code.",
 };
 
 /** The state of the map text: no marker line, a marker whose hash no longer matches what follows it, or the builder's own. */

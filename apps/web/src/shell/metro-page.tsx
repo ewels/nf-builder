@@ -1,7 +1,7 @@
 // The Metro map page (F-720, ADR 0132): the map over the whole page, or how to add one. It works on
 // assets/metro_map.mmd or another metro map of the project; a map nf-builder didn't make is drawn and never written
 // (F-724).
-import { METRO_MMD_PATH, METRO_SVG_PATH } from "@nf-builder/engine";
+import { METRO_MMD_PATH } from "@nf-builder/engine";
 import { type JSX, lazy, useEffect } from "react";
 import { useStore } from "zustand";
 import { useWorkspace } from "../canvas/canvas-store";
@@ -112,9 +112,7 @@ export function MetroPage(): JSX.Element {
     );
   const download = (): void => {
     if (map.svg === null) return;
-    const name = map.inMemory
-      ? `${path.slice(path.lastIndexOf("/") + 1, -".mmd".length)}.svg`
-      : METRO_SVG_PATH.slice(METRO_SVG_PATH.lastIndexOf("/") + 1);
+    const name = `${path.slice(path.lastIndexOf("/") + 1, -".mmd".length)}.svg`;
     downloadBytes(
       new TextEncoder().encode(map.svg),
       name,
@@ -202,11 +200,11 @@ function MetroBody({
           <GlyphIcon name="info" />
           {note}
         </p>
-      ) : path === METRO_MMD_PATH ? (
+      ) : (
         <LazyBody message="The map settings couldn't load.">
           <MetroSettings key={session} />
         </LazyBody>
-      ) : null}
+      )}
     </div>
   );
 }
