@@ -690,6 +690,11 @@ test("F-709 UX-26 QA-10: after Fit view the floating overlays cover no node; not
     await overlapping(page, ".react-flow__node", ".react-flow__controls"),
   ).toEqual([]);
   await expect(page.locator(".canvas-notices p").first()).toBeVisible();
+  // F-713 ADR-0103: at this width the minimap shows, and the attribution sits under it (at 1024 px it is hidden, F-719)
+  await expect(page.locator(".react-flow__minimap")).toBeVisible();
+  expect(
+    await overlapping(page, ".react-flow__attribution", ".react-flow__minimap"),
+  ).toEqual([]);
   // narrow: 1024 px wide
   await page.setViewportSize({ width: 1024, height: 720 });
   await layoutSettled(page);

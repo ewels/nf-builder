@@ -403,6 +403,34 @@
   overflow: hidden;
 }
 
+/* A canvas too narrow to hold the minimap beside the toolbar goes without it (F-719, UX-01, UX-27): the toolbar ends
+   230 px from the left and the minimap starts 167 px from the right. The container is React Flow's root, not
+   .workflow-canvas, so that the menus and the fixed edge tooltip beside it stay outside the containment. */
+.workflow-canvas .react-flow {
+  container: flow-pane / inline-size;
+}
+@container flow-pane (max-width: 420px) {
+  .react-flow__minimap {
+    display: none;
+  }
+}
+
+/* The toolbar ends 230 px from the canvas's left edge (15 px of margin and 215 px of buttons), so a narrower canvas
+   would cut off its last button. There the zoom percentage (44 px) is hidden visually, as .visually-hidden does, and
+   screen readers still read it. */
+@container flow-pane (max-width: 235px) {
+  .canvas-zoom-level {
+    position: absolute;
+    width: 1px;
+    min-width: 0;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* An operator chain (F-308, UX-28): the disclosure button, and the rows of an expanded chain's steps. */
 .canvas-chain-toggle {
   display: inline-flex;

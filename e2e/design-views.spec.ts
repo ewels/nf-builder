@@ -374,6 +374,13 @@ test("F-717 step 2 UX-27: the Split canvas shows the hint, and selecting a node 
   expect(overlaps(hintBox, controls)).toBe(false);
   expect(overlaps(hintBox, minimap)).toBe(false);
   expect(overlaps(hintBox, attribution)).toBe(false);
+  // at 1440 px the Split canvas has no minimap (F-719); at 1600 px it has, and the hint stays clear of it
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await expect(page.locator(".react-flow__minimap")).toBeVisible();
+  expect(
+    overlaps(await hint.boundingBox(), await box(".react-flow__minimap")),
+  ).toBe(false);
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   const host = page.locator(".code-editor-host");
   const rangeOf = (id: string) =>

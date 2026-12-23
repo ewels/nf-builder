@@ -39,6 +39,7 @@ import {
   switcher,
   type WorkspaceHook,
 } from "./projects.ts";
+import { createFromTemplate } from "./templates.ts";
 
 const mode = (page: Page) => page.locator("#canvas-panel");
 
@@ -487,6 +488,62 @@ test("F-208 UX-27: the editor paints no current-line highlight while it is not f
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
   await expect.poll(painted).toBe(0);
 });
+
+/** The canvas toolbar's buttons that something else covers at their centre, and whether the minimap overlaps it. */
+const toolbarCover = (page: Page) =>
+  page.evaluate(() => {
+    const bar = document.querySelector(".react-flow__controls");
+    if (bar === null) throw new Error("no canvas toolbar");
+    const buttons = [...bar.querySelectorAll("button")];
+    const covered = buttons
+      .filter((button) => {
+        const r = button.getBoundingClientRect();
+        const top = document.elementFromPoint(
+          r.left + r.width / 2,
+          r.top + r.height / 2,
+        );
+        return !button.contains(top);
+      })
+      .map((button) => button.getAttribute("aria-label"));
+    const a = bar.getBoundingClientRect();
+    const b = document
+      .querySelector(".react-flow__minimap")
+      ?.getBoundingClientRect();
+    const overlaps =
+      b !== undefined &&
+      b.width > 0 &&
+      a.left < b.right &&
+      b.left < a.right &&
+      a.top < b.bottom &&
+      b.top < a.bottom;
+    return { count: buttons.length, covered, overlaps };
+  });
+
+for (const { width, height } of [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+]) {
+  test(`F-719 UX-01 UX-27: at ${width}x${height} the minimap never covers the canvas toolbar`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("./");
+    await createFromTemplate(page, "Hello world", "Narrow canvas");
+    await canvasReady(page);
+    const minimap = page.locator(".react-flow__minimap");
+    const clear = { count: 5, covered: [], overlaps: false };
+    for (const view of ["Graph", "Split", "Graph"] as const) {
+      await radio(page, view).click();
+      if (view === "Split") await expect(editor(page)).toBeVisible();
+      await layoutSettled(page);
+      // at 1024 px the canvas is narrow in both views
+      await expect(minimap).toBeVisible({
+        visible: view === "Graph" && width === 1440,
+      });
+      await expect.poll(() => toolbarCover(page)).toEqual(clear);
+    }
+  });
+}
 
 /** Waits for the editor, Shiki's token colours and a settled layout, then hides what blinks or follows focus. */
 async function visualReady(page: Page): Promise<Locator[]> {
