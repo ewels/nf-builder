@@ -5,7 +5,7 @@ import { REPO_ROOT } from "../scripts/check-common.ts";
 import { expectNoAxeViolations } from "./a11y.ts";
 import { VISUAL_TAG } from "./browsers.ts";
 import { openProject } from "./canvas.ts";
-import { clickCode, monacoChunks, radio } from "./code-view.ts";
+import { clickCode, codeReady, monacoChunks, radio } from "./code-view.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { baselineCollector, freshPage, SCHEMES } from "./design.ts";
 import { readProject } from "./engine.ts";
@@ -269,6 +269,16 @@ test("F-726 step 4 UX-83: a burst is one undo step, */ is refused and stays, and
   await expectFile(page, FASTQC, before);
   await expect(about).toHaveText(ABOUT);
   await expect(about).toBeFocused();
+  // cleared, then brought back: no empty paragraph is left above it
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await expect.poll(() => file(page, FASTQC)).not.toContain(ABOUT);
+  await page
+    .getByRole("button", { name: "Undo", exact: true })
+    .evaluate((button: HTMLButtonElement) => button.click());
+  await expectFile(page, FASTQC, before);
+  await expect(about).toHaveText(ABOUT);
+  await expect(about.locator("p")).toHaveCount(1);
   await applyThroughStore(page, {
     kind: "replaceFileText",
     path: FASTQC,
@@ -479,6 +489,8 @@ test("F-726 step 6 UX-85: Split shows the file of the focused field, an edit app
 const SHOTS: readonly {
   readonly name: string;
   show(page: Page): Promise<void>;
+  /** Waited for once the focus and the pointer are away. */
+  settled?(page: Page): Promise<void>;
 }[] = [
   { name: "overview", show: async () => {} },
   {
@@ -504,6 +516,21 @@ const SHOTS: readonly {
       await expect(codeHost(page)).toHaveAttribute("data-mark-lines", /\d/);
       await expect(path(page)).toHaveText(FASTQC);
     },
+    settled: async (page) => {
+      // Monaco colours the code after it shows it: the comment then has a colour of its own
+      const lines = page.locator(".monaco-editor .view-line");
+      const spans = lines.locator("span[class^='mtk']");
+      await expect
+        .poll(() =>
+          spans.evaluateAll((els) => new Set(els.map((e) => e.className)).size),
+        )
+        .toBeGreaterThan(1);
+      await expect(
+        lines.filter({ hasText: "/**" }).locator("span[class^='mtk']").first(),
+      ).not.toHaveClass(/\bmtk1\b/);
+      // and its scrollbar has faded
+      await codeReady(page);
+    },
   },
 ];
 
@@ -526,6 +553,7 @@ test(
         );
         await page.mouse.move(0, 0);
         await expect(problemsReady(page)).toBeVisible();
+        await shot.settled?.(page);
         await baseline(page, testInfo, `f726-${shot.name}-${scheme}.png`);
       }
       await page.context().close();

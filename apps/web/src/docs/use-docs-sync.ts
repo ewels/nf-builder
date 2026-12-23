@@ -16,6 +16,7 @@ import { docsStore } from "./docs-store";
 export const BURST_MS = 2000;
 
 const GONE = "This was removed from the project.";
+const UNSAVED = "This text wasn't saved. Edit it to try again.";
 
 // across fields and mounts, so that no two bursts share a group
 let bursts = 0;
@@ -79,12 +80,19 @@ export function useDocsSync(options: {
         return;
       }
       const why = next.status === "idle" ? null : gone ? GONE : next.message;
-      // what was removed or renamed can't be written again, so nothing of it is left unsaved
-      const lost = why === null || gone;
-      docsStore
-        .getState()
-        .keep(draftKey, lost ? null : { text: shown, message: why });
-      markDraft(draftKey, !lost);
+      const { drafts, keep } = docsStore.getState();
+      // it may be named back, where "removed" would be wrong: keep why the text was refused before, if it was
+      keep(
+        draftKey,
+        why === null
+          ? null
+          : {
+              text: shown,
+              message: gone ? (drafts.get(draftKey)?.message ?? UNSAVED) : why,
+            },
+      );
+      // what was removed or renamed can't be written, so it doesn't count as unsaved; named back, the text is there
+      markDraft(draftKey, why !== null && !gone);
       setMessage(why);
     };
 

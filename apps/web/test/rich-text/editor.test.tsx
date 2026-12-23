@@ -629,3 +629,18 @@ describe("F-726 what Markdown doesn't write, through a change from elsewhere", (
     expect(changes.at(-1)).toBe("mine\n\nnew\n\nlast, and more\n");
   });
 });
+
+describe("F-726 a text from elsewhere in an empty field", () => {
+  it.each(["line", "blocks", "plain"] as const)(
+    "F-726 UX-85: a %s field takes it with no empty paragraph before it",
+    (format) => {
+      for (const focused of [false, true]) {
+        const { box, render } = mount({ format, text: "" });
+        if (!focused) act(() => box().blur());
+        render({ text: "Written elsewhere." });
+        expect(box().querySelectorAll("p")).toHaveLength(1);
+        expect(box().textContent).toBe("Written elsewhere.");
+      }
+    },
+  );
+});

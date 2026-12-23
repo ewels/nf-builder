@@ -307,8 +307,39 @@ describe("F-726 what is unsent", () => {
     await show(null);
     await wait(0);
     expect(draftCount()).toBe(0);
-    expect(docsStore.getState().drafts.size).toBe(0);
   });
+
+  it.each([
+    [
+      "a refused text, with why it was refused",
+      " */",
+      true,
+      "A doc comment can't hold */.",
+    ],
+    [
+      "a text not yet sent, as unsaved",
+      " more",
+      false,
+      "This text wasn't saved. Edit it to try again.",
+    ],
+  ])(
+    "F-726 UX-83: a declaration named back has %s",
+    async (_, typed, sentFirst, why) => {
+      await show(editor("Reads."));
+      if (sentFirst)
+        refusal = { code: "invalid", message: "A doc comment can't hold */." };
+      type(focus(NAME), typed);
+      if (sentFirst) await wait(400);
+      // renamed within the 300 ms, or after the refusal
+      refusal = { code: "not-found", message: "No such process." };
+      await show(null);
+      await wait(0);
+      await show(editor("Reads.", "b"));
+      expect(box(NAME).textContent).toBe(`Reads.${typed}`);
+      expect(host.querySelector('[role="alert"]')?.textContent).toBe(why);
+      expect(draftCount()).toBe(0);
+    },
+  );
 
   it("F-726 UX-85: a change to the file beside unsent text is merged into it", async () => {
     engine.files.set("README.md", "One.\n\nTwo.\n");

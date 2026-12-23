@@ -5,6 +5,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canvasStore } from "../../src/canvas/canvas-store";
+import { CodePane } from "../../src/code/code-pane";
 import { docsStore } from "../../src/docs/docs-store";
 import { pageStore } from "../../src/shell/page-store";
 import { ProjectPage } from "../../src/shell/project-page";
@@ -348,5 +349,21 @@ describe("F-726 docs site Split", () => {
     await settle(() => marked()?.[0] === "4-5");
     expect(radio("split")?.getAttribute("aria-checked")).toBe("true");
     expect(openPath).not.toHaveBeenCalled();
+  });
+});
+
+describe("F-726 a code pane beside no editors", () => {
+  it("F-726 UX-85: without a mark it doesn't wrap, and unsent text isn't merged", async () => {
+    window.matchMedia ??= (() => ({ matches: false })) as never;
+    act(() => canvasStore.setState({ session: ++session }));
+    await act(async () => root.render(<CodePane path="fastqc.nf" />));
+    await showsCode("fastqc.nf");
+    expect(code()?.wordWrap).toBe("off");
+    const typed = `${NF}// mine\n`;
+    act(() => code()?.model.setValue(typed));
+    engine.files.set("fastqc.nf", NF.replace("Runs it.", "Runs that."));
+    await act(async () => changed("fastqc.nf"));
+    await act(async () => undefined);
+    expect(code()?.model.getValue()).toBe(typed);
   });
 });

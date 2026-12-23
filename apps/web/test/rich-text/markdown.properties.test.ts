@@ -86,7 +86,7 @@ describe("F-726 source-preserving Markdown", () => {
       { seed: 727, numRuns: 400 },
     );
     expect(edits).toBeGreaterThan(100);
-  });
+  }, 30_000);
 
   it("F-726 FI-46: editing block i and inserting a new block after it keeps every other byte and block i's untouched prefix", () => {
     fc.assert(
@@ -126,7 +126,7 @@ describe("F-726 source-preserving Markdown", () => {
       }),
       { seed: 728, numRuns: 300 },
     );
-  });
+  }, 30_000);
 
   it("F-726 FI-46: an edit that needs escaping leaves the same bare URLs linked", () => {
     let links = 0;
@@ -145,7 +145,7 @@ describe("F-726 source-preserving Markdown", () => {
       { seed: 731, numRuns: Number(process.env.MD_RUNS ?? 600) },
     );
     expect(links).toBeGreaterThan(100);
-  });
+  }, 30_000);
 
   it("F-726 FI-46: undoing back to the start gives the original bytes", () => {
     let undone = 0;

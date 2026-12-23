@@ -89,6 +89,20 @@ export async function expectCodeUnscrolled(page: Page): Promise<void> {
   expect(lefts).toEqual(lefts.map(() => 0));
 }
 
+/** Waits until the code shots are still: Monaco's tokens drawn, fonts loaded, and its scrollbars faded. */
+export async function codeReady(page: Page): Promise<void> {
+  await expect(page.getByText("Loading editor…")).toHaveCount(0);
+  await expect(
+    page.locator(".monaco-editor .view-line span span").first(),
+  ).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.mouse.move(0, 0);
+  await expect(page.locator(".monaco-editor .scrollbar.visible")).toHaveCount(
+    0,
+  );
+  await expectCodeUnscrolled(page);
+}
+
 /** Puts the cursor at the end of 1-based `line`. */
 async function toLineEnd(page: Page, line: number): Promise<void> {
   await clickCode(page);

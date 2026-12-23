@@ -68,6 +68,9 @@ function keepUnwritten(before: EditorState, tr: Transaction): Transaction {
   const { $head, empty } = before.selection;
   const block = $head.parent;
   if (!empty || !block.isTextblock || block.type.spec.code) return tr;
+  // an empty field is one empty paragraph, which nobody typed
+  if (before.doc.childCount === 1 && before.doc.firstChild?.content.size === 0)
+    return tr;
   if ($head.parentOffset !== block.content.size) return tr;
   /** Where the textblock like `like`, with the text `text`, is now: the one nearest the cursor. */
   const find = (like: Node, text: string) => {
