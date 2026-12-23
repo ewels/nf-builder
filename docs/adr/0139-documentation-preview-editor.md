@@ -1,0 +1,38 @@
+# 0139. Edit the documentation in a preview of the site
+
+- Status: Accepted (agent)
+- Date: 2026-12-23
+
+## Context
+
+The Docs site page listed four files and the GitHub Pages step (ADR 0132 point 7). The maintainer found that not useful, and asked for a preview of the documentation, once publishing is set up, that is also a rich-text editor: edit the rendered text, and the right place in the code changes.
+
+nf-docs 0.4.0 builds the site from the README, `nextflow_schema.json` and doc comments (ADRs 0013, 0072, 0095). It needs Java and Python, so it can't run in the browser. Its source and its output for three test projects were read on 2026-12-23. The site leaves out some text that a pipeline documents: workflow takes and emits, group descriptions, function tags, some process inputs and outputs, `docs/usage.md` and `docs/output.md`.
+
+## Decision
+
+1. **When `.github/workflows/docs.yml` exists, the page is the preview.** Without it, the page is unchanged.
+2. **The rendered text is the editor.** There is no edit mode. Empty descriptions show a placeholder to click.
+3. **The preview copies nf-docs 0.4.0's structure in the app's own style.** Text the site leaves out is shown and marked, never hidden.
+4. **`docsView()` gives the descriptions and where each one is written.** Whole files (README, usage, output) are read by the editor that shows them, as the Code view does (amends AR-30).
+5. **One new command, `EditDocs`**, writes one description in the schema or a doc comment. Whole files use `ReplaceFileText`.
+6. **ProseMirror is used directly**, in a lazy chunk, with `marked` as the only Markdown parser.
+7. **The Markdown source is kept.** Only the blocks that changed are printed; every other block keeps its bytes. What the editor can't represent (HTML, alerts, task lists, images and so on) stays as raw text and is edited in code. A printed block is used only if it reads back as the same content.
+8. **Ctrl+Z in a field undoes in that field.** The header's Undo undoes the project, one step per burst of typing.
+9. **A doc comment is rewritten under ADR 0072's rules**, so editing one description writes the whole comment in tag style.
+10. **Tab leaves an editor**, inside a list too, so the keyboard is never trapped. Ctrl+] and Ctrl+[ change a list item's level.
+
+Supersedes in part ADR 0132 point 7: the file list and the Pages step are now under Publishing. Extends ADRs 0043, 0048, 0059, 0072 and 0095.
+
+## Consequences
+
+- Nine new runtime packages, all MIT: `prosemirror-model`, `-state`, `-view`, `-transform`, `-commands`, `-keymap`, `-history`, `-inputrules` and `-schema-list`. They load with the page, so the initial bundle doesn't grow.
+- The preview follows nf-docs 0.4.0. When its pin moves, a recorded nf-docs result in the engine's tests shows what changed.
+- An `Inputs:` list in a doc comment becomes `@param` tags on the first edit.
+
+## Alternatives
+
+- TipTap or Milkdown: layers over ProseMirror that print the whole document again, so a one-word edit would reformat a README.
+- prosemirror-markdown: brings a second Markdown parser and also prints everything again.
+- A preview beside a Markdown source pane: not what was asked for.
+- Running nf-docs in the browser: it needs Java and Python.
