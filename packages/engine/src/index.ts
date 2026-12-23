@@ -261,7 +261,6 @@ export {
 export {
   type MetroFile,
   type MetroFileLine,
-  type MetroFileStation,
   readMetroFile,
 } from "./metro/read";
 export { svgSourceHash } from "./metro/svg";

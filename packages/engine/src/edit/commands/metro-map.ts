@@ -20,6 +20,7 @@ import {
 } from "../../metro/read";
 import { manifestName } from "../../metro/title";
 import type { EditState } from "../apply";
+import { stringLiteral } from "../nodes";
 import { applyPatches } from "../patches";
 import { EditRefusal } from "../refusal";
 import { setConfigOption } from "./config";
@@ -32,6 +33,21 @@ const noEntry = (): EditRefusal =>
     "invalid",
     "The project has no entry workflow to draw. Nothing was changed.",
   );
+
+const invalid = (message: string): EditRefusal =>
+  new EditRefusal("invalid", `${message} Nothing was changed.`, METRO_MMD_PATH);
+
+/** The map's text, refused when there is none. */
+function currentMap(state: EditState, to: "regenerate" | "change"): string {
+  const text = state.model.file(METRO_MMD_PATH)?.source.text;
+  if (text === undefined)
+    throw new EditRefusal(
+      "not-found",
+      `There is no ${METRO_MMD_PATH} to ${to}.`,
+      METRO_MMD_PATH,
+    );
+  return text;
+}
 
 /** The README.md patch: the section appended (or the file created), none when the README already names the SVG. */
 function readmePatch(state: EditState): TextPatch[] {
@@ -51,46 +67,35 @@ function readmePatch(state: EditState): TextPatch[] {
   ];
 }
 
-/** `manifest.diagram` set to the SVG; a project with no nextflow.config gets one holding just that. */
-function diagramPatch(state: EditState): TextPatch[] {
+/** One `manifest` option set to a string; a project with no nextflow.config gets one holding just that. */
+function manifestPatch(
+  state: EditState,
+  option: "name" | "diagram",
+  value: string,
+): TextPatch[] {
   if (state.model.file(CONFIG_PATH) === undefined)
     return [
       {
         kind: "create",
         path: CONFIG_PATH,
-        text: `manifest {\n    diagram = '${METRO_SVG_PATH}'\n}\n`,
+        text: `manifest {\n    ${option} = ${stringLiteral(value).text}\n}\n`,
       },
     ];
   return setConfigOption(state, {
     kind: "setConfigOption",
     path: CONFIG_PATH,
     context: { profile: null, selector: null },
-    option: ["manifest", "diagram"],
-    value: { kind: "string", value: METRO_SVG_PATH },
+    option: ["manifest", option],
+    value: { kind: "string", value },
   });
 }
 
-const quoted = (text: string): string =>
-  `'${text.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
-
-/** `manifest.name` set to the title; a project with no nextflow.config gets one holding just that. */
-function titlePatch(state: EditState, name: string): TextPatch[] {
-  if (state.model.file(CONFIG_PATH) === undefined)
-    return [
-      {
-        kind: "create",
-        path: CONFIG_PATH,
-        text: `manifest {\n    name = ${quoted(name)}\n}\n`,
-      },
-    ];
-  return setConfigOption(state, {
-    kind: "setConfigOption",
-    path: CONFIG_PATH,
-    context: { profile: null, selector: null },
-    option: ["manifest", "name"],
-    value: { kind: "string", value: name },
-  });
-}
+/** The whole file replaced. */
+const replaceAll = (path: string, before: string, text: string): TextPatch => ({
+  kind: "edit",
+  path,
+  edits: [{ start: 0, end: before.length, text }],
+});
 
 /** `manifest.name` and `manifest.diagram` in one patch for nextflow.config: the name is set first and the diagram on the text that results, then the file is replaced whole. */
 function namePatch(state: EditState, name: string): TextPatch[] {
@@ -100,10 +105,10 @@ function namePatch(state: EditState, name: string): TextPatch[] {
       {
         kind: "create",
         path: CONFIG_PATH,
-        text: `manifest {\n    name = ${quoted(name)}\n    diagram = '${METRO_SVG_PATH}'\n}\n`,
+        text: `manifest {\n    name = ${stringLiteral(name).text}\n    diagram = '${METRO_SVG_PATH}'\n}\n`,
       },
     ];
-  const named = titlePatch(state, name);
+  const named = manifestPatch(state, "name", name);
   const withName = applyPatches(
     new Map([[CONFIG_PATH, before]]),
     named,
@@ -112,26 +117,16 @@ function namePatch(state: EditState, name: string): TextPatch[] {
   fork.setFile(CONFIG_PATH, withName);
   const after = applyPatches(
     new Map([[CONFIG_PATH, withName]]),
-    diagramPatch({ ...state, model: fork }),
+    manifestPatch({ ...state, model: fork }, "diagram", METRO_SVG_PATH),
   ).files.get(CONFIG_PATH) as string;
-  return [
-    {
-      kind: "edit",
-      path: CONFIG_PATH,
-      edits: [{ start: 0, end: before.length, text: after }],
-    },
-  ];
+  return [replaceAll(CONFIG_PATH, before, after)];
 }
 
 export function addMetroMap(state: EditState, c: AddMetroMap): TextPatch[] {
   if (state.model.file(METRO_MMD_PATH) !== undefined)
-    throw new EditRefusal(
-      "invalid",
-      `${METRO_MMD_PATH} already exists. Nothing was changed.`,
-      METRO_MMD_PATH,
-    );
+    throw invalid(`${METRO_MMD_PATH} already exists.`);
   // a title that isn't `manifest.name` yet is written there, so a regenerated map keeps it (F-712, FI-50)
-  const typed = c.title?.replace(/[\r\n]+/g, " ").trim();
+  const typed = c.title === undefined ? undefined : cleanLineName(c.title);
   const title =
     typed !== undefined && typed !== "" && typed !== manifestName(state)
       ? typed
@@ -140,7 +135,9 @@ export function addMetroMap(state: EditState, c: AddMetroMap): TextPatch[] {
   if (text === null) throw noEntry();
   return [
     { kind: "create", path: METRO_MMD_PATH, text },
-    ...(title === undefined ? diagramPatch(state) : namePatch(state, title)),
+    ...(title === undefined
+      ? manifestPatch(state, "diagram", METRO_SVG_PATH)
+      : namePatch(state, title)),
     ...(c.readme === false ? [] : readmePatch(state)),
   ];
 }
@@ -149,32 +146,12 @@ export function regenerateMetroMap(
   state: EditState,
   _c: RegenerateMetroMap,
 ): TextPatch[] {
-  const current = state.model.file(METRO_MMD_PATH)?.source.text;
-  if (current === undefined)
-    throw new EditRefusal(
-      "not-found",
-      `There is no ${METRO_MMD_PATH} to regenerate.`,
-      METRO_MMD_PATH,
-    );
+  const current = currentMap(state, "regenerate");
   const text = metroMapText(state);
   if (text === null) throw noEntry();
-  if (text === current)
-    throw new EditRefusal(
-      "invalid",
-      "The metro map is already up to date. Nothing was changed.",
-      METRO_MMD_PATH,
-    );
-  return [
-    {
-      kind: "edit",
-      path: METRO_MMD_PATH,
-      edits: [{ start: 0, end: current.length, text }],
-    },
-  ];
+  if (text === current) throw invalid("The metro map is already up to date.");
+  return [replaceAll(METRO_MMD_PATH, current, text)];
 }
-
-const invalid = (message: string): EditRefusal =>
-  new EditRefusal("invalid", `${message} Nothing was changed.`, METRO_MMD_PATH);
 
 /** The map's lines with one of them renamed or recoloured. */
 function changeLine(
@@ -211,13 +188,7 @@ export function updateMetroMap(
   state: EditState,
   c: UpdateMetroMap,
 ): TextPatch[] {
-  const current = state.model.file(METRO_MMD_PATH)?.source.text;
-  if (current === undefined)
-    throw new EditRefusal(
-      "not-found",
-      `There is no ${METRO_MMD_PATH} to change.`,
-      METRO_MMD_PATH,
-    );
+  const current = currentMap(state, "change");
   const file = readMetroFile(current);
   if (file === null)
     throw invalid(
@@ -227,7 +198,7 @@ export function updateMetroMap(
     throw invalid(
       `${METRO_MMD_PATH} was edited by hand. Regenerate it before changing its settings.`,
     );
-  const title = c.title?.replace(/[\r\n]+/g, " ").trim();
+  const title = c.title === undefined ? undefined : cleanLineName(c.title);
   if (title === "") throw invalid("Enter a title.");
   if (c.style !== undefined && c.style !== "nfcore" && c.style !== "seqera")
     throw invalid(`Unknown metro map style "${c.style}".`);
@@ -246,15 +217,7 @@ export function updateMetroMap(
   if (text === current && named === undefined)
     throw invalid("The metro map already has these settings.");
   return [
-    ...(text === current
-      ? []
-      : [
-          {
-            kind: "edit" as const,
-            path: METRO_MMD_PATH,
-            edits: [{ start: 0, end: current.length, text }],
-          },
-        ]),
-    ...(named === undefined ? [] : titlePatch(state, named)),
+    ...(text === current ? [] : [replaceAll(METRO_MMD_PATH, current, text)]),
+    ...(named === undefined ? [] : manifestPatch(state, "name", named)),
   ];
 }

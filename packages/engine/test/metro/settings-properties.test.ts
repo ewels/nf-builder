@@ -122,4 +122,42 @@ describe("F-723 settings properties", () => {
       }),
     );
   });
+
+  it("F-723 FI-51: no customised line is lost while its last station stays", () => {
+    fc.assert(
+      fc.property(
+        graphArb,
+        settingsArb,
+        fc.array(fc.boolean(), { minLength: 14, maxLength: 14 }),
+        (graph, s, cut) => {
+          const custom = customise(graph, s);
+          const first = formatMetroMap(graph, custom);
+          const less: MetroGraph = {
+            ...graph,
+            edges: graph.edges.filter((_, i) => !cut[i]),
+          };
+          const between = formatMetroMap(less, readMetroFile(first));
+          const back = readMetroFile(
+            formatMetroMap(graph, readMetroFile(between)),
+          ) as MetroFile;
+          const before = readMetroFile(first) as MetroFile;
+          const connected = new Set(less.edges.flatMap((e) => [e.from, e.to]));
+          before.lines.forEach((line, i) => {
+            const end = before.stations[line.path[0] as number]?.id as string;
+            const customised =
+              !line.automatic || line.colour !== LINE_COLOURS[i % 8];
+            if (!customised || connected.has(end)) return;
+            const found = back.lines.find(
+              (l) => back.stations[l.path[0] as number]?.id === end,
+            );
+            expect([found?.name, found?.colour]).toEqual([
+              line.name,
+              line.colour,
+            ]);
+          });
+        },
+      ),
+      { numRuns: 500 },
+    );
+  });
 });

@@ -216,6 +216,25 @@ describe("F-723 updateMetroMap", () => {
     );
   });
 
+  it("F-723 FI-50: a title is cleaned like a line name, typed or read from manifest.name", async () => {
+    const state = await withMap();
+    commit(state, accepted(state, update({ title: "a\u0001b\tc\u007f" })));
+    expect(mmd(state)).toContain("%%metro title: a b c\n");
+    expect(texts(state)["nextflow.config"]).toContain("name = 'a b c'");
+
+    const added = await stateFor(files);
+    commit(added, accepted(added, { kind: "addMetroMap", title: "x\u0002y" }));
+    expect(texts(added)[METRO_MMD_PATH]).toContain("%%metro title: x y\n");
+    expect(texts(added)["nextflow.config"]).toContain("name = 'x y'");
+
+    const read = await stateFor({
+      ...files,
+      "nextflow.config": "manifest {\n    name = 'p\\u0001q'\n}\n",
+    });
+    commit(read, accepted(read, add));
+    expect(texts(read)[METRO_MMD_PATH]).toContain("%%metro title: p q\n");
+  });
+
   it("F-723: every refusal", async () => {
     const state = await withMap();
     const before = texts(state);

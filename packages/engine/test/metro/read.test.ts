@@ -53,6 +53,7 @@ describe("F-723 readMetroFile", () => {
           path: [3, 1, 0],
         },
       ],
+      waiting: [],
     });
     expect(readMetroFile(body)).toBeNull();
     expect(readMetroFile(marked(body.replace(/\n/g, "\r\n")))).toEqual(
@@ -125,5 +126,52 @@ describe("F-723 readMetroFile", () => {
         },
       ),
     );
+  });
+
+  it("F-723 FI-52: waiting line settings are read beside the lines; malformed and unknown ones are ignored", () => {
+    const body = [
+      "%%metro line: main | Main | #4f7cff",
+      "%% line settings: c | QC | #e7298a",
+      "%% line settings: b |  | #a6761d",
+      "%% line settings: nowhere | Gone | #a6761d",
+      "%% line settings: c | only two",
+      "%% line settings: c | a | b | #a6761d",
+      "%% line settings: c | Bad | red",
+      "%% line settings:",
+      "graph LR",
+      "    a[A]",
+      "    b[B]",
+      "    c[C]",
+      "    a -->|main| b",
+      "",
+    ].join("\n");
+    expect(readMetroFile(marked(body))?.waiting).toEqual([
+      { station: 2, name: "QC", colour: "#e7298a" },
+      { station: 1, name: "", colour: "#a6761d" },
+    ]);
+  });
+
+  it("F-723 FI-52: one very long line is read in linear time", () => {
+    const n = 100_000;
+    const long = [
+      `a[${" ".repeat(n)}x`,
+      `a[x]${" ".repeat(n)}y`,
+      `a -->${" ".repeat(n)}!`,
+      `a[${"]".repeat(n)}x] --> b`,
+      `a[${"(".repeat(n)}`,
+      `a[${"---".repeat(n / 3)}!`,
+      `a[${"--> ".repeat(n / 4)}!`,
+      `a${" ".repeat(n)}x`,
+      `subgraph s${" ".repeat(n)}[x`,
+    ];
+    for (const line of long) {
+      const started = performance.now();
+      readMetroFile(marked(`graph LR\n    ${line}\n`));
+      expect(performance.now() - started, line.slice(0, 12)).toBeLessThan(500);
+    }
+    expect(
+      readMetroFile(marked(`graph LR\n    a[${"]".repeat(n)}x] -->|main| b\n`))
+        ?.stations,
+    ).toHaveLength(2);
   });
 });

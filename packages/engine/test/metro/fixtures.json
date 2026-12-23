@@ -66,6 +66,14 @@
       }
     },
     {
+      "id": "f723-waiting",
+      "mmd": "cases/f723-waiting.mmd",
+      "svg": "cases/f723-waiting.svg",
+      "validate": {
+        "expect": "ok"
+      }
+    },
+    {
       "id": "rnaseq-metro",
       "mmd": "upstream/rnaseq_metro.mmd",
       "svg": "upstream/rnaseq_metro.svg",

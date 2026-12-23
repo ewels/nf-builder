@@ -48,20 +48,45 @@ function mapStations(
   });
 }
 
-/** The new lines with the old map's names and colours; unchanged when the old map had none of its own. */
+/** The settings of a line that has no place in the new map yet, by its last station's new id. */
+export interface WaitingSettings {
+  readonly station: string;
+  readonly name: string;
+  readonly colour: string | null;
+}
+
+/**
+ * The new lines with the old map's names and colours; unchanged when the old map had none of its own. A customised line
+ * whose last station is left with no edge waits for it to be connected again.
+ */
 export function carryLines(
   graph: MetroGraph,
   assigned: ReturnType<typeof assignLines>,
   old: MetroFile,
-): readonly MetroLine[] {
+): {
+  readonly lines: readonly MetroLine[];
+  readonly waiting: readonly WaitingSettings[];
+} {
   const { lines, edgeLines } = assigned;
-  const custom = old.lines.map(
+  // a waiting line is an old line whose path is its last station alone
+  const before = [
+    ...old.lines,
+    ...old.waiting.map((w) => ({
+      id: "",
+      name: w.name,
+      automatic: w.name === "",
+      colour: w.colour,
+      path: [w.station],
+    })),
+  ];
+  const custom = before.map(
     (l, i) =>
+      i >= old.lines.length ||
       !l.automatic ||
       (l.colour !== null &&
         l.colour.toLowerCase() !== LINE_COLOURS[i % LINE_COLOURS.length]),
   );
-  if (!custom.includes(true)) return lines;
+  if (!custom.includes(true)) return { lines, waiting: [] };
 
   const now = mapStations(old.stations, graph);
   /** New line index to the old line it takes over. */
@@ -78,17 +103,29 @@ export function carryLines(
     return true;
   };
 
-  old.lines.forEach((line, i) => {
+  const connected = new Set(graph.edges.flatMap((e) => [e.from, e.to]));
+  const waiting: WaitingSettings[] = [];
+  const parked = new Set<number>();
+  before.forEach((line, i) => {
+    const station = now[line.path[0] ?? -1];
+    if (!custom[i] || station === undefined || connected.has(station)) return;
+    parked.add(i);
+    const name = line.automatic ? "" : cleanLineName(line.name);
+    waiting.push({ station, name, colour: line.colour });
+  });
+
+  before.forEach((line, i) => {
     const end = now[line.path[0] ?? -1];
     if (end !== undefined) take(i, (l) => l.last === end);
   });
   const rank = (i: number): number =>
-    old.lines[i]?.id === "main" ? 0 : custom[i] ? 1 : 2;
-  const free = [...old.lines.keys()]
-    .filter((i) => !matched.has(i))
+    before[i]?.id === "main" ? 0 : custom[i] ? 1 : 2;
+  // a waiting line takes no other branch's place
+  const free = [...before.keys()]
+    .filter((i) => !matched.has(i) && !parked.has(i))
     .sort((a, b) => rank(a) - rank(b));
   for (const i of free)
-    for (const station of old.lines[i]?.path ?? []) {
+    for (const station of before[i]?.path ?? []) {
       const id = now[station];
       if (id === undefined) continue;
       if (take(i, (l) => l.last === id)) break;
@@ -99,16 +136,17 @@ export function carryLines(
       );
       if (take(i, (l) => touching.has(l.id))) break;
     }
-  const main = old.lines.findIndex((l) => l.id === "main");
-  if (main >= 0 && !matched.has(main)) take(main, (l) => l.id === "main");
+  const main = free.find((i) => before[i]?.id === "main");
+  if (main !== undefined && !matched.has(main))
+    take(main, (l) => l.id === "main");
 
   const used = new Set(
-    [...taken.values()].map((i) => old.lines[i]?.colour?.toLowerCase()),
+    [...taken.values(), ...parked].map((i) => before[i]?.colour?.toLowerCase()),
   );
-  return lines.map((line, j) => {
-    const before = old.lines[taken.get(j) ?? -1];
-    const name = before && !before.automatic ? cleanLineName(before.name) : "";
-    let colour = before?.colour ?? null;
+  const carried = lines.map((line, j) => {
+    const from = before[taken.get(j) ?? -1];
+    const name = from && !from.automatic ? cleanLineName(from.name) : "";
+    let colour = from?.colour ?? null;
     if (colour === null) {
       colour =
         LINE_COLOURS.find((c) => !used.has(c)) ??
@@ -117,4 +155,5 @@ export function carryLines(
     }
     return { ...line, name: name || line.name, colour };
   });
+  return { lines: carried, waiting };
 }

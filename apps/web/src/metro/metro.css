@@ -151,6 +151,14 @@
   color: var(--text-muted);
 }
 
+/* the title's own message sits under the field */
+.metro-title-error {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--danger-text);
+}
+
 .metro-settings input.metro-title {
   width: 200px;
   height: 28px;
@@ -179,7 +187,6 @@
 
 .metro-settings-toggle {
   flex: none;
-  align-self: flex-start;
   color: var(--text-muted);
 }
 

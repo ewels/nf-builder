@@ -21,12 +21,21 @@ export interface MetroFileLine {
   /** Indices into `stations`: the line's last station, then those leading to it, nearest first. */
   readonly path: readonly number[];
 }
+/** The settings of a line whose last station has no edge, kept until it is connected again. */
+export interface MetroWaitingLine {
+  /** Index into `stations`: the line's last station. */
+  readonly station: number;
+  /** Empty when the name was the builder's own. */
+  readonly name: string;
+  readonly colour: string | null;
+}
 export interface MetroFile {
   readonly title: string | null;
   readonly style: MetroStyle;
   readonly legend: MetroLegend;
   readonly stations: readonly MetroFileStation[];
   readonly lines: readonly MetroFileLine[];
+  readonly waiting: readonly MetroWaitingLine[];
 }
 
 const STYLES: ReadonlyMap<string, MetroStyle> = new Map([
@@ -55,15 +64,59 @@ const SUBGRAPH = new RegExp(
   `^subgraph\\b[ \\t]*(${ID})?[ \\t]*(?:\\[(.*)\\])?`,
 );
 const NODE = new RegExp(`^(${ID})[ \\t]*([[({].*)?$`);
-const EDGE = new RegExp(
-  `^(${ID})[ \\t]*([[({][^|]*?)?[ \\t]*(?:-->|---|==>)[ \\t]*(?:\\|([^|]*)\\|)?[ \\t]*(${ID})[ \\t]*([[({].*)?$`,
+// an edge is read in parts, so that a very long line costs no more than its length
+const EDGE_HEAD = new RegExp(`^(${ID})[ \\t]*`);
+const ARROW = /-->|---|==>/g;
+const EDGE_TAIL = new RegExp(
+  `[ \\t]*(?:\\|([^|]*)\\|[ \\t]*)?(${ID})[ \\t]*([[({].*)?$`,
+  "y",
 );
+/** Where `%% line settings: <station id> | <name> | <colour>` starts its value. */
+export const WAITING_PREFIX = "%% line settings:";
+const COLOUR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
-const labelOfShape = (shape: string): string =>
-  shape
-    .replace(/^[[({]+|[\])}]+$/g, "")
+/** `from[shape] -->|lines| to[shape]`: the first arrow the rest of the line fits after. */
+function readEdge(line: string): {
+  readonly from: string;
+  readonly fromShape: string | undefined;
+  readonly lines: string;
+  readonly to: string;
+  readonly toShape: string | undefined;
+} | null {
+  const head = EDGE_HEAD.exec(line);
+  if (head === null) return null;
+  const at = head[0].length;
+  // without a shape the arrow follows the id; a shape ends before the first "|"
+  const shaped = "[({".includes(line.charAt(at) || " ");
+  const bar = line.indexOf("|", at);
+  ARROW.lastIndex = at;
+  for (let arrow = ARROW.exec(line); arrow; arrow = ARROW.exec(line)) {
+    if (shaped ? bar >= 0 && arrow.index > bar : arrow.index > at) break;
+    ARROW.lastIndex = arrow.index + 1;
+    EDGE_TAIL.lastIndex = arrow.index + arrow[0].length;
+    const tail = EDGE_TAIL.exec(line);
+    if (tail)
+      return {
+        from: head[1] as string,
+        fromShape: shaped ? line.slice(at, arrow.index).trimEnd() : undefined,
+        lines: tail[1] ?? "",
+        to: tail[2] as string,
+        toShape: tail[3],
+      };
+  }
+  return null;
+}
+
+function labelOfShape(shape: string): string {
+  let start = 0;
+  let end = shape.length;
+  while (start < end && "[({".includes(shape.charAt(start))) start++;
+  while (end > start && "])}".includes(shape.charAt(end - 1))) end--;
+  return shape
+    .slice(start, end)
     .trim()
     .replace(/^"(.*)"$/, "$1");
+}
 
 interface Edge {
   readonly from: number;
@@ -81,6 +134,7 @@ export function readMetroFile(text: string): MetroFile | null {
   const stations: { id: string; label: string; section: string | null }[] = [];
   const index = new Map<string, number>();
   const edges: Edge[] = [];
+  const settings: string[] = [];
   let section: string | null = null;
 
   const station = (id: string, shape: string | undefined): number => {
@@ -119,7 +173,7 @@ export function readMetroFile(text: string): MetroFile | null {
         if (declared.has(id)) return;
         declared.set(id, {
           name,
-          colour: /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(colour) ? colour : null,
+          colour: COLOUR.test(colour) ? colour : null,
         });
         break;
       }
@@ -130,6 +184,8 @@ export function readMetroFile(text: string): MetroFile | null {
     const line = raw.trim();
     if (line.startsWith("%%")) {
       if (line.startsWith("%%metro")) directive(line.slice(7).trim());
+      else if (line.startsWith(WAITING_PREFIX))
+        settings.push(line.slice(WAITING_PREFIX.length));
       continue;
     }
     const sub = SUBGRAPH.exec(line);
@@ -141,12 +197,12 @@ export function readMetroFile(text: string): MetroFile | null {
       section = null;
       continue;
     }
-    const edge = EDGE.exec(line);
+    const edge = readEdge(line);
     if (edge) {
       edges.push({
-        from: station(edge[1] as string, edge[2]),
-        to: station(edge[4] as string, edge[5]),
-        lines: (edge[3] ?? "").split(",").map((l) => l.trim()),
+        from: station(edge.from, edge.fromShape),
+        to: station(edge.to, edge.toShape),
+        lines: edge.lines.split(",").map((l) => l.trim()),
       });
       continue;
     }
@@ -158,7 +214,7 @@ export function readMetroFile(text: string): MetroFile | null {
   const lines = [...declared].map(([id, { name, colour }]): MetroFileLine => {
     const own = edges.filter((e) => e.lines.includes(id));
     const path = pathOf(own, sources);
-    const last = path[0] === undefined ? undefined : stations[path[0]];
+    const last = stations[path[0] ?? -1];
     return {
       id,
       name,
@@ -169,7 +225,15 @@ export function readMetroFile(text: string): MetroFile | null {
       path,
     };
   });
-  return { title, style, legend, stations, lines };
+  const waiting = settings.flatMap((value): MetroWaitingLine[] => {
+    const parts = value.split("|").map((part) => part.trim());
+    const [id = "", name = "", colour = ""] = parts;
+    const at = index.get(id);
+    if (parts.length !== 3 || at === undefined) return [];
+    if (colour !== "" && !COLOUR.test(colour)) return [];
+    return [{ station: at, name, colour: colour || null }];
+  });
+  return { title, style, legend, stations, lines, waiting };
 }
 
 /**
@@ -183,21 +247,13 @@ function pathOf(own: readonly Edge[], sources: ReadonlySet<number>): number[] {
     ? ends.reduce((a, b) => Math.min(a, b))
     : own.find((e) => !left.has(e.to))?.to;
   if (last === undefined) return [];
-  const incoming = new Map<number, number[]>();
-  for (const e of own) {
-    const list = incoming.get(e.to);
-    if (list) list.push(e.from);
-    else incoming.set(e.to, [e.from]);
-  }
   const path = [last];
-  const seen = new Set(path);
-  for (let i = 0; i < path.length; i++)
-    for (const from of (incoming.get(path[i] as number) ?? []).sort(
-      (a, b) => a - b,
-    ))
-      if (!seen.has(from)) {
-        seen.add(from);
-        path.push(from);
-      }
+  // the loop also visits the stations it adds
+  for (const at of path)
+    for (const from of own
+      .filter((e) => e.to === at)
+      .map((e) => e.from)
+      .sort((a, b) => a - b))
+      if (!path.includes(from)) path.push(from);
   return path;
 }

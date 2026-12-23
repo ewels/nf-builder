@@ -68,4 +68,16 @@ describe("F-607 metro format", () => {
       "%%metro legend: none",
     ]);
   });
+
+  it("F-723 FI-52: an older build reads a map with a workflow hash as edited by hand, without failing", async () => {
+    const graph = graphOf(await stateFor({ "main.nf": BRANCHING }));
+    const styled = formatMetroMap(graph, {
+      ...settingsOf(graph, {}),
+      style: "seqera",
+    });
+    // readMetroHeader as it was before F-723: everything after the prefix is the hash
+    const end = styled.indexOf("\n");
+    const hash = styled.slice(METRO_HEADER_PREFIX.length, end).trim();
+    expect(hash).not.toBe(readMetroHeader(styled)?.bodyHash);
+  });
 });

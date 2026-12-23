@@ -211,6 +211,30 @@ test("F-723 step 2 step 3 FI-51: a renamed line keeps its name and colour as a b
   expect(await readFile(page, SVG)).toContain("Quality");
 });
 
+test("F-723 step 3 FI-51: a line cut off and connected again keeps its name and colour", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  test.setTimeout(2 * RENDER_MS);
+  await openSettingsProject(page);
+  await setLine(page, /^To FASTQC/, { name: "Quality", colour: "Pink" });
+  await expect
+    .poll(async () => lines(await readFile(page, MMD)))
+    .toEqual(["main | Main | #4f7cff", "l2 | Quality | #e7298a"]);
+  const connected = await readFile(page, MMD);
+  await write(page, "main.nf", mainNf().replace("FASTQC(raw)", "FASTQC()"));
+  await expect
+    .poll(() => readFile(page, MMD))
+    .toContain("%% line settings: fastqc | Quality | #e7298a\n");
+  // nf-metro draws the map with the comment in it
+  await rendered(page);
+  await drawn(page);
+  await expect(lineButton(page, /^Quality/)).toHaveCount(0);
+  await write(page, "main.nf", mainNf());
+  await expect.poll(() => readFile(page, MMD)).toBe(connected);
+  await expect(lineButton(page, /^Quality/)).toContainText("Pink");
+});
+
 test("F-723 step 5 FI-52: a hand-edited map disables the settings, and Regenerate keeps them", async ({
   page,
 }, testInfo) => {

@@ -12,7 +12,7 @@ import {
 import { useAnchoredPopup } from "../ui/popover";
 import { LINE_COLOUR_NAMES } from "./line-colours";
 
-export interface LineChange {
+interface LineChange {
   readonly name?: string;
   readonly colour?: string;
 }

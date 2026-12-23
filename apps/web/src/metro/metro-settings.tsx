@@ -8,7 +8,7 @@ import {
   readMetroFile,
   type UpdateMetroMap,
 } from "@nf-builder/engine";
-import { type JSX, useId, useMemo, useRef, useState } from "react";
+import { type JSX, useEffect, useId, useMemo, useRef, useState } from "react";
 import { projectStore } from "../project/project-store";
 import { ChevronIcon } from "../shell/icons";
 import { Select, type SelectOption } from "../ui/select";
@@ -54,7 +54,13 @@ export function MetroSettingsView({
 }): JSX.Element {
   const id = useId();
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
+  /** The line whose popover is open, and what it was then. */
+  const [editing, setEditing] = useState<{
+    readonly id: string;
+    readonly was: string;
+  } | null>(null);
+  const section = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   const anchor = useRef<HTMLElement | null>(null);
   // a refusal is about the map as it was
   const [seen, setSeen] = useState(file);
@@ -71,9 +77,23 @@ export function MetroSettingsView({
   };
   const note = `${id}-note`;
   const help = `${id}-help`;
-  const line = disabled ? undefined : file.lines.find((l) => l.id === editing);
+  const line = disabled
+    ? undefined
+    : file.lines.find(
+        (l) => l.id === editing?.id && identity(file, l) === editing.was,
+      );
+  // ids are positions: an open popover would apply to whatever line has this one now
+  const stale = editing !== null && line === undefined ? editing.id : null;
+  useEffect(() => {
+    if (stale === null) return;
+    const button = section.current?.querySelector<HTMLButtonElement>(
+      `button[data-line="${stale}"]:not(:disabled)`,
+    );
+    (button ?? toggle.current)?.focus();
+    setEditing(null);
+  }, [stale]);
   return (
-    <section className="metro-settings" aria-label="Map settings">
+    <section ref={section} className="metro-settings" aria-label="Map settings">
       <h3>Map settings</h3>
       <div className="metro-settings-fields" id={`${id}-fields`}>
         {open ? (
@@ -83,7 +103,6 @@ export function MetroSettingsView({
               disabled={disabled}
               describedBy={note}
               onCommit={(title) => send({ title })}
-              onError={setError}
             />
             <div className="metro-field">
               <span aria-hidden="true">Style</span>
@@ -121,6 +140,7 @@ export function MetroSettingsView({
         ) : null}
       </div>
       <button
+        ref={toggle}
         type="button"
         className="btn btn-ghost btn-sm metro-settings-toggle"
         aria-expanded={open}
@@ -150,7 +170,7 @@ export function MetroSettingsView({
                   aria-describedby={disabled ? note : undefined}
                   onClick={(event) => {
                     anchor.current = event.currentTarget;
-                    setEditing(l.id);
+                    setEditing({ id: l.id, was: identity(file, l) });
                   }}
                 >
                   <Swatch colour={l.colour} />
@@ -177,6 +197,15 @@ export function MetroSettingsView({
   );
 }
 
+/** What a line's popover was opened on: its id, name, colour and last station. */
+const identity = (file: MetroFile, line: MetroFileLine): string =>
+  JSON.stringify([
+    line.id,
+    line.name,
+    line.colour,
+    file.stations[line.path[0] ?? -1]?.id,
+  ]);
+
 const colourName = (line: MetroFileLine): string =>
   LINE_COLOUR_NAMES[line.colour?.toLowerCase() ?? ""] ?? "custom colour";
 
@@ -186,63 +215,81 @@ function TitleField({
   disabled,
   describedBy,
   onCommit,
-  onError,
 }: {
   readonly title: string | null;
   readonly disabled: boolean;
   readonly describedBy: string;
   readonly onCommit: (title: string) => Promise<string | null>;
-  readonly onError: (error: string | null) => void;
 }): JSX.Element {
+  const id = useId();
   const [draft, setDraft] = useState(title ?? "");
   const [seen, setSeen] = useState(title);
   /** The value on its way, so leaving the field after Enter doesn't send it again. */
-  const sent = useRef<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
+  /** The field's own error, apart from the engine's refusals: it stays while the field is empty. */
+  const [error, setError] = useState<string | null>(null);
   if (seen !== title) {
     setSeen(title);
-    setDraft(title ?? "");
-    sent.current = null;
+    setSent(null);
+    // what was typed after sending stays
+    if (sent === null || draft.trim() === sent) {
+      setDraft(title ?? "");
+      setError(null);
+    }
   }
   const revert = (): void => {
     setDraft(title ?? "");
-    onError(null);
+    setError(null);
   };
   const commit = (): void => {
-    const value = draft.replace(/[\r\n]+/g, " ").trim();
+    const value = draft.trim();
     if (value === (title ?? "")) {
       setDraft(value);
       return;
     }
     if (value === "") {
-      onError("Enter a title.");
+      setError("Enter a title.");
       return;
     }
-    if (sent.current === value) return;
-    sent.current = value;
+    if (sent === value) return;
+    setSent(value);
     void onCommit(value).then((refusal) => {
-      if (refusal !== null) sent.current = null;
+      if (refusal !== null) setSent(null);
     });
   };
   return (
-    <label className="metro-field">
-      Title
-      <input
-        type="text"
-        className="metro-title"
-        value={draft}
-        placeholder="e.g. my-pipeline"
-        disabled={disabled}
-        aria-describedby={describedBy}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") commit();
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          revert();
-        }}
-      />
-    </label>
+    <div className="metro-title-field">
+      <label className="metro-field">
+        Title
+        <input
+          type="text"
+          className="metro-title"
+          value={draft}
+          placeholder="e.g. my-pipeline"
+          disabled={disabled}
+          aria-invalid={error === null ? undefined : true}
+          aria-describedby={
+            error === null ? describedBy : `${id} ${describedBy}`
+          }
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setError(null);
+          }}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") commit();
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            revert();
+          }}
+        />
+      </label>
+      {error === null ? null : (
+        <p id={id} className="metro-title-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

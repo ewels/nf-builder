@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 // The Map settings strip and its line popover (F-723, FI-55).
-import { LINE_COLOURS, type MetroFile } from "@nf-builder/engine";
+import {
+  LINE_COLOURS,
+  type MetroFile,
+  type MetroFileLine,
+} from "@nf-builder/engine";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,6 +31,7 @@ afterEach(() => {
 });
 
 const FILE: MetroFile = {
+  waiting: [],
   title: "pipe",
   style: "nfcore",
   legend: "bottom",
@@ -288,5 +293,86 @@ describe("F-723 map settings", () => {
     root = createRoot(host);
     await show({ file: { ...FILE, lines: [] } });
     expect(host.querySelector(".metro-lines")).toBeNull();
+  });
+
+  it.each([
+    ["id", { id: "l3" }, "toggle"],
+    ["name", { name: "Quality" }, "l2"],
+    ["colour", { colour: "#d95f02" }, "l2"],
+    ["last station", { path: [0] }, "l2"],
+  ])(
+    "F-723 FI-55: an open popover closes when its line's %s changes underneath",
+    async (_what, change, focus) => {
+      await show();
+      await click(line("l2"));
+      const [main, l2] = FILE.lines as [MetroFileLine, MetroFileLine];
+      // another object with the same line leaves it open
+      await show({ file: { ...FILE, lines: [main, { ...l2 }] } });
+      expect(popover()).not.toBeNull();
+      await show({
+        file: { ...FILE, lines: [main, { ...l2, ...change }] },
+      });
+      expect(popover()).toBeNull();
+      expect(document.activeElement).toBe(
+        focus === "toggle" ? button("Hide") : line(focus),
+      );
+      await show();
+      expect(popover()).toBeNull();
+    },
+  );
+
+  it("F-723 FI-55: text typed after Enter stays when the sent title arrives", async () => {
+    const onChange = await show();
+    await type(title(), "new");
+    await key(title(), "Enter");
+    await type(title(), "newer");
+    const later = await show({ file: { ...FILE, title: "new" } });
+    expect(title().value).toBe("newer");
+    await type(title(), "newest");
+    await key(title(), "Enter");
+    await show({ file: { ...FILE, title: "newest" } });
+    expect(title().value).toBe("newest");
+    await show({ file: { ...FILE, title: "undone" } });
+    expect(title().value).toBe("undone");
+    expect(onChange.mock.calls).toEqual([[{ title: "new" }]]);
+    expect(later.mock.calls).toEqual([[{ title: "newest" }]]);
+  });
+
+  it("F-723 FI-55: the title's error stays with the field until it is typed in or reverted", async () => {
+    await show();
+    const error = () => {
+      const ids = title().getAttribute("aria-describedby")?.split(" ") ?? [];
+      return ids
+        .map((id) => document.getElementById(id))
+        .find((el) => el?.textContent === "Enter a title.");
+    };
+    const empty = async () => {
+      await type(title(), "");
+      await key(title(), "Enter");
+      expect(error()).toBeDefined();
+      expect(title().getAttribute("aria-invalid")).toBe("true");
+    };
+    expect(title().getAttribute("aria-invalid")).toBeNull();
+    await empty();
+    await blur(title());
+    await click(
+      host.querySelector(
+        '[role="combobox"][aria-label="Style"]',
+      ) as HTMLButtonElement,
+    );
+    await click(
+      [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+        (o) => o.textContent === "Seqera",
+      ) as HTMLElement,
+    );
+    expect(error()).toBeDefined();
+    expect(title().value).toBe("");
+    await type(title(), "p");
+    expect(error()).toBeUndefined();
+    expect(title().getAttribute("aria-invalid")).toBeNull();
+    await empty();
+    await key(title(), "Escape");
+    expect(error()).toBeUndefined();
+    expect(title().value).toBe("pipe");
   });
 });

@@ -73,6 +73,30 @@ describe("F-723 oracle case maps", () => {
       await expect(text).toMatchFileSnapshot(`./cases/${id}.mmd`);
     }
   });
+
+  it("F-723 step 6: a map with a waiting line equals its golden", async () => {
+    const state = await createEditState(
+      version,
+      readTree(join(CASES, "f205-canvas")),
+    );
+    state.model.setFile(METRO_MMD_PATH, metroMapText(state) as string);
+    const changed = accepted(state, {
+      kind: "updateMetroMap",
+      line: { id: "l2", name: "Upper case", colour: "#e7298a" },
+    });
+    state.model.setFile(
+      METRO_MMD_PATH,
+      changed.files.find((f) => f.path === METRO_MMD_PATH)?.text as string,
+    );
+    const code = state.model.file("main.nf")?.source.text as string;
+    state.model.setFile(
+      "main.nf",
+      code.replace("UPPER(record(input: shouted))", "UPPER()"),
+    );
+    const text = metroMapText(state);
+    expect(text).toContain("%% line settings: upper | Upper case | #e7298a\n");
+    await expect(text).toMatchFileSnapshot("./cases/f723-waiting.mmd");
+  });
 });
 
 describe("F-607 templateFiles with metroMap", () => {

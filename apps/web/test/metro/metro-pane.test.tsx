@@ -111,6 +111,19 @@ describe("F-723 metro pane redraw", () => {
       false,
     );
   });
+
+  it("F-723 FI-54: a cold renderer keeps the earlier drawing too", () => {
+    show({ svgUrl: "blob:t" });
+    const image = host.querySelector("img.metro-map-image");
+    show({ svgUrl: "blob:t", status: "loading" });
+    expect(host.querySelector("img.metro-map-image")).toBe(image);
+    expect(host.querySelector(".metro-stage")?.getAttribute("aria-busy")).toBe(
+      "true",
+    );
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(
+      "Drawing the metro map…",
+    );
+  });
 });
 
 const button = (name: string) =>

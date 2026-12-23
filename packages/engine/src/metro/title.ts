@@ -2,6 +2,7 @@
 import { readValue } from "../config/values";
 import type { EditState } from "../edit/apply";
 import { occurrences } from "../edit/config/locate";
+import { cleanLineName } from "./carry";
 
 export function manifestName(state: Pick<EditState, "model">): string | null {
   const source = state.model.file("nextflow.config")?.source;
@@ -14,6 +15,7 @@ export function manifestName(state: Pick<EditState, "model">): string | null {
   if (last === undefined) return null;
   const value = readValue(last.node.value, "string");
   if (value?.kind !== "string") return null;
-  const text = value.value.replace(/[\r\n]+/g, " ").trim();
+  // one line without control characters, which would leave the SVG ill-formed
+  const text = cleanLineName(value.value);
   return text === "" ? null : text;
 }
