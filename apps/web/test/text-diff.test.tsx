@@ -139,6 +139,29 @@ describe("F-722 side by side diff", () => {
     act(() => root.unmount());
   });
 
+  it("F-722 step 2 UX-63: a leading byte order mark is no part of either side's text", async () => {
+    models.length = 0;
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    created.length = 0;
+    await act(async () =>
+      root.render(
+        <TextDiff {...diff} original={"\uFEFFa"} modified={"\uFEFFb"} />,
+      ),
+    );
+    await vi.waitFor(() => expect(created).toHaveLength(1));
+    expect(models.map((m) => m.value)).toEqual(["a", "b"]);
+    // the same text with its mark is not a change to follow
+    expect(models[1]?.edits).toBe(0);
+    await act(async () =>
+      root.render(
+        <TextDiff {...diff} original={"\uFEFFa"} modified={"\uFEFFbc"} />,
+      ),
+    );
+    expect(models[1]?.edits).toBe(1);
+    act(() => root.unmount());
+  });
+
   it("F-722 step 2 UX-63: the diff of a change is side by side", async () => {
     expect(
       await rendered(<PushDiff path="main.nf" original="a" modified="b" />),

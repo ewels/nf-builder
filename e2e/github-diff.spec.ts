@@ -16,7 +16,7 @@ import {
 } from "./projects.ts";
 import { openPage, rail } from "./rail.ts";
 
-/** Signs in, imports the repository, edits it (modify main.nf, add added.md, delete docs/usage.md) leaves the GitHub page to be opened. */
+/** Signs in, imports the repository, edits it (modify main.nf, add added.md, delete docs/usage.md); leaves the GitHub page to be opened. */
 async function changeProject(page: Page): Promise<void> {
   await page.goto("./");
   await appStarted(page);

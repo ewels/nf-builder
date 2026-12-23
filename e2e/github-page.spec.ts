@@ -519,6 +519,46 @@ test("F-722 UX-63: a moved branch shows ! on the rail and disables the direct op
   await expect(newBranchOption(page)).toBeChecked();
 });
 
+test("F-722 step 4 UX-63: Retry with a blank commit message does nothing, and typing a new one pushes nothing", async ({
+  page,
+}) => {
+  let drop = 1;
+  const log = await mockGithub(
+    page,
+    [pushRepo()],
+    {
+      api(key, method) {
+        if (drop > 0 && method === "POST" && key.endsWith("/git/commits")) {
+          drop--;
+          return { status: 0, abort: true };
+        }
+        return undefined;
+      },
+    },
+    { tokens: tokens() },
+  );
+  await openLinked(page);
+  await edit(page);
+  await openGithubPage(page);
+  await pushWith(page, "x", { direct: true });
+  const alert = githubPage(page).getByRole("alert");
+  await expect(alert).toContainText("Couldn't reach GitHub");
+  const commits = () =>
+    log.writes.filter((w) => w.path.endsWith("/git/commits")).length;
+  const sent = commits();
+  const subject = githubPage(page).getByLabel("Commit message");
+  await subject.fill("");
+  const retry = alert.getByRole("button", { name: "Retry" });
+  // forced: Playwright waits for an aria-disabled button to be enabled
+  await retry.click({ force: true });
+  await subject.click();
+  await page.keyboard.type("A better message", { delay: 30 });
+  await expect(subject).toBeFocused();
+  await expect(subject).toHaveValue("A better message");
+  await expect(retry).not.toHaveAttribute("aria-disabled");
+  expect(commits()).toBe(sent);
+});
+
 test("F-722 step 5 UX-63: signed out, the page shows the changes and offers Sign in to GitHub…", async ({
   page,
 }) => {

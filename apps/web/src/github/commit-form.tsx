@@ -176,19 +176,28 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
   }, [last]);
   // Retry takes its alert away: the focus goes on to the push button, else to the title (WCAG 2.4.3)
   const pushRef = useRef<HTMLButtonElement>(null);
-  const retried = useRef(false);
+  // the phase a started Retry left: only its end moves the focus, never an edit
+  const retried = useRef<PushPhase | null>(null);
   useEffect(() => {
-    if (!retried.current) return;
-    retried.current = false;
+    if (retried.current === null || retried.current === phase) return;
+    retried.current = null;
     const push = pushRef.current;
     (push !== null && !push.disabled
       ? push
       : document.getElementById("page-title")
     )?.focus();
-  });
+  }, [phase]);
   // a failed push is retried by pushing again, which takes a token; signed out, Sign in is the recovery
   const retryPushes =
     phase.kind === "failed" && prep?.check != null && count > 0;
+  // why that push can't start now; the Retry stays focusable, so the focus is never lost
+  const retryWhy =
+    !retryPushes || canPush(phase, form, count)
+      ? null
+      : form.subject.trim() === ""
+        ? "Enter a commit message to retry."
+        : "Fix the branch name to retry.";
+  const retryWhyId = `${ids}-retry-why`;
   // a name that already exists, or a refused fast-forward, leaves a new branch to name: the cursor goes to the field
   const refocus =
     phase.kind === "ready" &&
@@ -332,8 +341,11 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
               <button
                 type="button"
                 className="btn btn-secondary"
+                aria-disabled={retryWhy === null ? undefined : true}
+                aria-describedby={retryWhy === null ? undefined : retryWhyId}
                 onClick={() => {
-                  retried.current = true;
+                  if (retryWhy !== null) return;
+                  retried.current = phase;
                   if (retryPushes) props.onPush();
                   else props.onCheck();
                 }}
@@ -343,6 +355,9 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
             ) : null}{" "}
             {problem.signIn ? signInButton("btn btn-secondary") : null}
           </p>
+          {retryWhy !== null && problem.retry && props.signedIn ? (
+            <p id={retryWhyId}>{retryWhy}</p>
+          ) : null}
         </div>
       )}
       {hasFields ? (

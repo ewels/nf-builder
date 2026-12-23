@@ -350,6 +350,55 @@ describe("F-722 commit form", () => {
     expect(document.activeElement).toBe(title);
   });
 
+  it("F-722 step 4 UX-63: Retry is off, with its reason, while the push can't start; editing then never moves the focus", async () => {
+    const failed = {
+      kind: "failed" as const,
+      prep: prep(),
+      problem: problem(),
+    };
+    for (const [over, why] of [
+      [{ subject: "  " }, "Enter a commit message to retry."],
+      [
+        { target: "new-branch" as const, branchName: "a b" },
+        "Fix the branch name to retry.",
+      ],
+    ] as const) {
+      const p = await show({ phase: failed, form: form(over) });
+      const retry = button("Retry") as HTMLButtonElement;
+      // off but focusable, so the focus is never lost to the body
+      expect(retry.getAttribute("aria-disabled")).toBe("true");
+      expect(retry.disabled).toBe(false);
+      expect(
+        document.getElementById(retry.getAttribute("aria-describedby") ?? "")
+          ?.textContent,
+      ).toBe(why);
+      retry.focus();
+      await act(async () => retry.click());
+      expect(p.onPush).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(retry);
+      const field = host.querySelector("textarea") as HTMLTextAreaElement;
+      field.focus();
+      await show({ phase: failed, form: form() });
+      expect(document.activeElement).toBe(field);
+      expect(button("Retry")?.getAttribute("aria-disabled")).toBeNull();
+      expect(text()).not.toContain(why);
+    }
+  });
+
+  it("F-722 step 4 UX-63: a Retry that changes nothing leaves no focus to move at a later edit", async () => {
+    const failed = {
+      kind: "failed" as const,
+      prep: prep(),
+      problem: problem(),
+    };
+    await show({ phase: failed });
+    await act(async () => button("Retry")?.click());
+    const field = host.querySelector("textarea") as HTMLTextAreaElement;
+    field.focus();
+    await show({ phase: failed, form: form({ subject: "Other" }) });
+    expect(document.activeElement).toBe(field);
+  });
+
   it("F-722 step 5 IO-15: signed out, a failed push offers Sign in and no Retry that would push without a token", async () => {
     await show({
       signedIn: false,

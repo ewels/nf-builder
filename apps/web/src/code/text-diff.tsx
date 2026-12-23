@@ -8,6 +8,9 @@ import { followModel } from "./follow-model";
 import { codeEditorLook, registerLanguage } from "./languages";
 import { monaco } from "./monaco";
 
+/** The text without a byte order mark, which the model made from it holds apart: an edit would add it as a character. */
+const bare = (text: string): string => text.replace(/^\uFEFF/, "");
+
 interface Mounted {
   readonly original: monaco.editor.ITextModel;
   readonly modified: monaco.editor.ITextModel;
@@ -44,12 +47,12 @@ export default function TextDiff(props: {
           fragment: name,
         });
       const original = monaco.editor.createModel(
-        latest.current.original,
+        bare(latest.current.original),
         language,
         uri("original"),
       );
       const modified = monaco.editor.createModel(
-        latest.current.modified,
+        bare(latest.current.modified),
         language,
         uri("modified"),
       );
@@ -102,8 +105,10 @@ export default function TextDiff(props: {
   // the modified side follows its prop (the types the user enters in Migrate to typed, an undo on the GitHub page) by
   // an edit, so the scroll position stays
   useEffect(() => {
-    if (mounted !== null && mounted.modified.getValue() !== props.modified)
-      followModel(mounted.modified, props.modified);
+    if (mounted === null) return;
+    const text = bare(props.modified);
+    if (mounted.modified.getValue() !== text)
+      followModel(mounted.modified, text);
   }, [mounted, props.modified]);
 
   return (
