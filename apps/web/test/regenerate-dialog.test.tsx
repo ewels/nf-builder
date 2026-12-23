@@ -90,7 +90,7 @@ describe("F-607 regenerate dialog", () => {
     // the marker's hash is not that of what follows it
     await show("new\n", `${header}${"0".repeat(64)}\nmine\n`);
     expect(lead()).toBe(
-      "assets/metro_map.mmd was edited by hand, so it no longer follows the canvas. Regenerating replaces it with the map drawn from the entry workflow, and your edits are lost (undo brings them back). Nothing changes until you confirm.",
+      "assets/metro_map.mmd was edited by hand, so it no longer follows the canvas. Regenerating replaces it with the map drawn from the entry workflow. The style, legend, and line names and colours are kept; your other edits are lost (undo brings them back). Nothing changes until you confirm.",
     );
     const body = "mine\n";
     const hash = createHash("sha256").update(body).digest("hex");

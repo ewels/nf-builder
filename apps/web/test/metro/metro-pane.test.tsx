@@ -44,7 +44,7 @@ describe("F-716 metro pane states", () => {
     const img = host.querySelector("img.metro-map-image") as HTMLImageElement;
     expect(img.getAttribute("src")).toBe("blob:test/1");
     expect(host.querySelector("pre")).toBeNull();
-    show({ svgUrl: "blob:test/1", status: "rendering" });
+    show({ svgUrl: null, status: "rendering" });
     expect(host.querySelector("img")).toBeNull();
     expect(host.querySelector('[role="status"]')?.textContent).toContain(
       "Drawing the metro map…",
@@ -91,6 +91,28 @@ describe("F-716 metro pane states", () => {
   });
 });
 
+describe("F-723 metro pane redraw", () => {
+  it("F-723 step 1 FI-54: the earlier drawing stays while it is redrawn, marked busy, with the zoom kept", () => {
+    show({ svgUrl: "blob:t" });
+    act(() => button("Zoom in")?.click());
+    const image = host.querySelector("img.metro-map-image");
+    show({ svgUrl: "blob:t", status: "rendering" });
+    expect(host.querySelector("img.metro-map-image")).toBe(image);
+    expect(host.querySelector(".metro-zoom-level")?.textContent).toBe("150%");
+    expect(host.querySelector(".metro-stage")?.getAttribute("aria-busy")).toBe(
+      "true",
+    );
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(
+      "Drawing the metro map…",
+    );
+    show({ svgUrl: "blob:t" });
+    expect(host.querySelector('[role="status"]')?.textContent ?? "").toBe("");
+    expect(host.querySelector(".metro-stage")?.hasAttribute("aria-busy")).toBe(
+      false,
+    );
+  });
+});
+
 const button = (name: string) =>
   host.querySelector(
     `button[aria-label="${name}"]`,
@@ -121,8 +143,8 @@ describe("F-716 metro pane chrome", () => {
     expect(button("Zoom out")?.disabled).toBe(true);
     act(() => button("Fit map")?.click());
     expect(zoom().style.width).toBe("100%");
-    // busy: no card, no image
-    show({ svgUrl: "blob:t", status: "rendering" });
+    // busy with no earlier drawing: no card, no image
+    show({ svgUrl: null, status: "rendering" });
     expect(button("Zoom in")).toBeNull();
     expect(host.querySelector("pre")).toBeNull();
   });
