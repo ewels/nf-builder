@@ -507,9 +507,9 @@ describe("F-722 commit form", () => {
   });
 
   it("F-722 step 4 UX-63: a repeated keydown from a held key does nothing on Retry or the push button", async () => {
-    const repeat = (el: Element, on: boolean) => {
+    const repeat = (el: Element, on: boolean, key = "Enter") => {
       const event = new KeyboardEvent("keydown", {
-        key: "Enter",
+        key,
         repeat: on,
         bubbles: true,
         cancelable: true,
@@ -523,6 +523,8 @@ describe("F-722 commit form", () => {
     for (const el of [button("Retry"), pushButton()]) {
       expect(repeat(el as Element, true)).toBe(true);
       expect(repeat(el as Element, false)).toBe(false);
+      // a held Tab must move on; a held Space clicks once, on release
+      expect(repeat(el as Element, true, "Tab")).toBe(false);
     }
   });
 

@@ -91,9 +91,13 @@ export function createPushStore(deps: PushStoreDeps): PushStore {
       checks.get(id)?.abort();
       const abort = new AbortController();
       checks.set(id, abort);
+      const epoch = deps.epoch();
+      // what another account could read isn't shown to this one; `prep` too, as `update` keeps a checked one as `lastGood`
+      const changed = before.epoch !== epoch;
       update(id, {
-        phase: { kind: "loading", prep: before.phase.prep },
-        epoch: deps.epoch(),
+        phase: { kind: "loading", prep: changed ? null : before.phase.prep },
+        ...(changed ? { lastGood: undefined } : {}),
+        epoch,
         last: keepLast ? before.last : null,
       });
       try {
@@ -140,7 +144,8 @@ export function createPushStore(deps: PushStoreDeps): PushStore {
         const preview = await freeBranchName(deps.flow(), prep.source).catch(
           () => prep.preview,
         );
-        next = { ...prep, preview };
+        // the old check is proved stale here too
+        next = { ...prep, check: null, preview };
       }
       const problem = refusedFastForward(
         importedBranch(next) ?? importedBranch(prep),
@@ -279,7 +284,9 @@ export function createPushStore(deps: PushStoreDeps): PushStore {
         update(id, {
           last: { result, unrecorded },
           draft: NO_DRAFT,
-          phase: { kind: "loading", prep },
+          // the check from before the push is stale
+          phase: { kind: "loading", prep: null },
+          lastGood: undefined,
         });
         if (unrecorded === null)
           tell(id, `Pushed ${name} to ${result.branch}.`, "success");

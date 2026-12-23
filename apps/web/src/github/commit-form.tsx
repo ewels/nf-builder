@@ -158,9 +158,9 @@ const inField = (el: Element | null): boolean =>
     "input, textarea, select, [contenteditable=true], [role=textbox]",
   ) === true;
 
-/** A held key repeats its keydown, and each would click the button again. */
+/** A held Enter repeats its keydown, and each would click the button again. Space clicks once, on release. */
 const ignoreRepeat = (event: KeyboardEvent): void => {
-  if (event.repeat) event.preventDefault();
+  if (event.repeat && event.key === "Enter") event.preventDefault();
 };
 
 export function CommitForm(props: CommitFormProps): JSX.Element {

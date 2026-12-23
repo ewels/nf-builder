@@ -48,6 +48,7 @@ function setup() {
     unrecorded: null as string | null,
     exists: false,
     refused: false,
+    headFail: null as Error | null,
     hold: null as Promise<void> | null,
     holdCheck: null as Promise<void> | null,
   };
@@ -96,7 +97,10 @@ function setup() {
   const client = {
     authenticated: true,
     repository: async () => ({ defaultBranch: "main" }),
-    branchHead: async () => state.head,
+    branchHead: async () => {
+      if (state.headFail !== null) throw state.headFail;
+      return state.head;
+    },
     branchesWithPrefix: async () => [],
     commitTree: async () => "t0",
     createTree: async () => {
@@ -461,5 +465,68 @@ describe("F-722 push store", () => {
         text: "Pushed P, but nf-builder couldn't record it: This project was deleted in another tab.",
       },
     ]);
+  });
+
+  const unreadable = [
+    ["the branch", new GithubError("not-found", "Not Found"), null],
+    ["the project", null, new Error("offline")],
+  ] as const;
+
+  it("F-722 UX-63 QA-33: after the account changes, no earlier account's check is kept when the next one can't read", async () => {
+    for (const [, head, read] of unreadable) {
+      const t = setup();
+      await t.enter();
+      t.store.getState().edit("p", { subject: "Mine", branchName: "typed" });
+      t.state.epoch = 2;
+      t.state.headFail = head;
+      if (read !== null) {
+        t.state.holdCheck = Promise.reject(read);
+        t.state.holdCheck.catch(() => {});
+      }
+      await t.enter();
+      expect(t.session().lastGood).toBeUndefined();
+      expect(t.session().phase.prep?.check ?? null).toBeNull();
+      expect(t.session().draft.subject).toBe("Mine");
+      expect(t.session().draft.branchName).toBe("typed");
+    }
+  });
+
+  it("F-722 UX-63: after a push, a check that can't answer doesn't show the old target", async () => {
+    for (const [, head, read] of unreadable) {
+      const t = setup();
+      await t.enter();
+      t.store
+        .getState()
+        .edit("p", { target: "new-branch", branchName: "feature/new" });
+      const held = gate();
+      t.state.hold = held.wait;
+      const running = t.push();
+      await tick();
+      t.state.headFail = head;
+      if (read !== null) {
+        t.state.holdCheck = Promise.reject(read);
+        t.state.holdCheck.catch(() => {});
+      }
+      held.open();
+      await running;
+      expect(t.state.created).toEqual(["feature/new"]);
+      expect(t.session().lastGood).toBeUndefined();
+      expect(t.session().phase.prep?.check ?? null).toBeNull();
+    }
+  });
+
+  it("F-722 step 4 IO-17: when the look after a refused update throws, the old check isn't kept", async () => {
+    const t = setup();
+    await t.enter();
+    t.state.refused = true;
+    t.state.holdCheck = Promise.reject(new Error("offline"));
+    t.state.holdCheck.catch(() => {});
+    await t.push();
+    const { phase, lastGood } = t.session();
+    expect(phase.kind === "ready" && phase.problem?.code).toBe(
+      "not-fast-forward",
+    );
+    expect(phase.prep?.check).toBeNull();
+    expect(lastGood).toBeUndefined();
   });
 });

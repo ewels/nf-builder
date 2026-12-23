@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The GitHub page's body (F-722), driven through the page: what the Commit and push dialog's host used to cover (F-409,
 // F-410, F-413), and what a page adds (a draft and a running push that outlive it).
+import { GithubError } from "@nf-builder/sources/github";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -412,6 +413,43 @@ describe("F-722 GitHub page body", () => {
     expect(nameField().getAttribute("aria-invalid")).toBe("false");
     await pushNow();
     expect(created).toEqual(["feature/taken", "feature/free"]);
+  });
+
+  it("F-722 step 4 UX-63 QA-33: after an account change a check that can't read the branch shows no earlier branch options", async () => {
+    let fail = false;
+    const github = pushable(
+      () => {
+        if (fail) throw new GithubError("not-found", "Not Found");
+        return SHA;
+      },
+      [],
+      { pushed: true },
+    );
+    await openPage(github);
+    type(subject(), "Mine");
+    act(() => radios()[1]?.click());
+    type(nameField(), "feature/mine");
+    fail = true;
+    await click("Check the branch again");
+    // the same account keeps them
+    expect(radios()).toHaveLength(2);
+    expect(nameField().value).toBe("feature/mine");
+    for (const [mode, login] of [
+      ["none", null],
+      ["token", "other"],
+    ] as const) {
+      act(() =>
+        githubAccount().setState((s) => ({
+          mode,
+          login,
+          epoch: s.epoch + 1,
+        })),
+      );
+      await settle();
+      expect(radios()).toEqual([]);
+      expect(host.querySelector(".push-target")).toBeNull();
+      expect(subject().value).toBe("Mine");
+    }
   });
 
   it("F-722 step 3 UX-63: the commit gets the message and the description, and a blank message can't be pushed", async () => {
