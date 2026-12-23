@@ -1473,3 +1473,10 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Review: one finding, fixed: a tooltip on the new button covered the rail's Workflow item and took its clicks, so the button has none. The button also reuses `.btn-ghost`. An F-717 test measured the header while it changed to read-only; it now waits for it.
 - Follow-up: the screens in `docs/design/screens/` and the documentation site still show the old icon. Tooltips of controls at the right edge of the window ("Collapse details", "Theme") are cut off, which is older than this change.
 - Blockers: none new.
+
+## 2026-12-23 · Header tooltips and a steady save label · Claude (maintainer-directed)
+- Did: maintainer request. A tooltip opens on the other side of its button when it doesn't fit, and moves sideways to stay in the window: Undo's and Redo's were above the window, and Theme's ran past its right edge. A tooltip closes when the pointer leaves, also after a click. The save label keeps the width of "Saved in this browser", so Undo and Redo no longer move 91 px while a save runs.
+- Decisions: [ADR 0139](../adr/0139-tooltip-placement.md) (amends ADR 0071's Tooltips point). UX-01 amended.
+- Tests: seven end-to-end specs focused a button by script after mouse clicks, which isn't keyboard focus. They now use a key or the pointer, with the same assertions.
+- Follow-up: `e2e/layout.spec.ts` (F-207 step 2) and `e2e/palette-add.spec.ts` (F-301 UX-15, panned viewport) fail now and then in the sandbox, on `main` too. A very long tooltip on the first problem row can be cut off by the list.
+- Blockers: none new.

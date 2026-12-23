@@ -307,3 +307,51 @@ for (const scheme of SCHEMES)
     await expect(page.getByRole("menu")).toHaveCount(0);
     await leave();
   });
+
+test("F-209 UX-01 QA-10: Undo and Redo keep their place while a save runs", async ({
+  page,
+}) => {
+  await openStoredFixture(page, "Steady header");
+  const header = page.locator(".app-header");
+  const label = header.locator(".save-state");
+  for (const [width, height, name] of [
+    [1440, 900, "REPORT"],
+    [1024, 768, "SUMMARY"],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await storedFiles(page);
+    await expect(label).toHaveText("Saved in this browser");
+    // every frame's save label and Undo position, as the save label is up for a few hundred ms only
+    await page.evaluate(() => {
+      const log: [string, number][] = [];
+      (window as unknown as { headerLog: [string, number][] }).headerLog = log;
+      const sample = () => {
+        const state = document.querySelector(".app-header .save-state");
+        const undo = document.querySelector('.app-header [aria-label="Undo"]');
+        if (state && undo)
+          log.push([state.textContent ?? "", undo.getBoundingClientRect().x]);
+        requestAnimationFrame(sample);
+      };
+      sample();
+    });
+    const frames = () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { headerLog: [string, number][] }).headerLog,
+      );
+    await applyThroughStore(page, {
+      kind: "createProcess",
+      name,
+      caller: "main.nf",
+    });
+    await expect
+      .poll(async () => {
+        const seen = (await frames()).map(([text]) => text);
+        const saving = seen.indexOf("Saving…");
+        return saving >= 0 && seen.includes("Saved in this browser", saving);
+      })
+      .toBe(true);
+    const log = await frames();
+    expect(new Set(log.map(([, x]) => x)).size, `${width} px`).toBe(1);
+  }
+});

@@ -212,13 +212,24 @@ html.is-resizing body * {
 }
 
 .save-state {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto;
   align-items: center;
-  gap: var(--space-1);
+  column-gap: var(--space-1);
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
   white-space: nowrap;
+}
+
+/* a hidden second row, always as wide as the saved state (tick, gap, text), so Undo and Redo beside it stay put while a save runs */
+.save-state::after {
+  content: "Saved in this browser";
+  grid-column: 1 / -1;
+  visibility: hidden;
+  height: 0;
+  overflow: hidden;
+  padding-left: calc(14px + var(--space-1));
 }
 
 .header-divider {
