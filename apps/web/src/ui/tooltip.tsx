@@ -1,7 +1,7 @@
 // A tooltip for one focusable child (F-319, UX-21, WCAG 1.4.13): shown on hover after 500 ms and on keyboard focus at
 // once, dismissed with Escape, and kept while the pointer is over it. It closes when the pointer leaves, unless the
-// keyboard put the focus there. It describes the child only when its text adds to the child's accessible name (a shortcut), so a screen reader
-// doesn't hear the name twice. It stays inside the window (ADR 0139).
+// keyboard put the focus there. It describes the child only when its text adds to the child's accessible name (a
+// shortcut), so a screen reader doesn't hear the name twice. It stays inside the window (ADR 0139).
 import {
   cloneElement,
   type JSX,
