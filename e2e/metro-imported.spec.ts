@@ -11,6 +11,10 @@ import {
   SCHEMES,
 } from "./design.ts";
 import { showFiles, treeRow } from "./files.ts";
+import { FAKE_TOKEN, signInToGithub, tokens } from "./github-account.ts";
+import { importFromGithub, reportDialog } from "./github-import.ts";
+import { mockGithub } from "./github-mock.ts";
+import { githubControl, PUSH_REPO, pushRepo } from "./github-push.ts";
 import { historyStatus } from "./history.ts";
 import {
   goldenFile,
@@ -183,6 +187,35 @@ test("F-724 step 1 FI-54 FI-55 QA-01: an nf-core style map is drawn once the pag
   expect(await allFiles(page)).toEqual({ ...before, "main.nf": main });
 });
 
+test("F-724 step 1 IO-04: opening an imported map of a GitHub-linked project leaves the change count as it was", async ({
+  page,
+}) => {
+  test.setTimeout(2 * RENDER_MS);
+  const repo = pushRepo({ [MMD]: { bytes: Buffer.from(SMALL("Linked")) } });
+  await mockGithub(page, [repo], {}, { tokens: tokens() });
+  await page.goto("./");
+  await appStarted(page);
+  await signInToGithub(page, FAKE_TOKEN);
+  const dialog = await importFromGithub(page, PUSH_REPO, "");
+  await dialog.waitFor({ state: "hidden" });
+  await reportDialog(page).getByRole("button", { name: "Done" }).click();
+  await canvasReady(page);
+  await expect(githubControl(page)).toHaveAccessibleName("GitHub, up to date");
+
+  await openPage(page, /^Metro map/);
+  await drawn(page);
+  await shows(page, "Linked");
+  // past the delay of a generated map's redraw
+  await page.waitForTimeout(3000);
+  await expect(githubControl(page)).toHaveAccessibleName("GitHub, up to date");
+  await expect(githubControl(page).locator(".rail-count")).toHaveCount(0);
+  // the count is live: a file written now is the only change
+  await write(page, { "added.md": "new\n" });
+  await expect(githubControl(page)).toHaveAccessibleName(
+    "GitHub, 1 change to push",
+  );
+});
+
 test("F-724 step 2 FI-55: Download SVG saves the drawing", async ({ page }) => {
   test.setTimeout(2 * RENDER_MS);
   await openMap(page, { [MMD]: WITH_LOGO });
@@ -292,7 +325,9 @@ test("F-724 step 4: a broken map shows nf-metro's reason without a traceback, an
   await expect(alert).toContainText("The metro map couldn't be drawn.", {
     timeout: RENDER_MS,
   });
-  await expect(alert).toContainText("no stations");
+  await expect(alert.locator(".metro-error-reason")).toHaveText(
+    /^the map defines no stations/,
+  );
   await expect(alert).not.toContainText("Traceback");
   await expect(alert).not.toContainText('File "');
   await expect(bar(page, "Download SVG")).toBeDisabled();

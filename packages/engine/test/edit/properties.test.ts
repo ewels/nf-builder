@@ -6,7 +6,7 @@ import { applyCommand, createEditState } from "../../src/edit/apply";
 import { connectionTargets } from "../../src/edit/connection-targets";
 import { createProjector } from "../../src/projection/project";
 import { readTree } from "../model/read-tree";
-import { assertSequences, Stats, sequenceArb } from "./harness";
+import { assertSequences, REPLACED_SVG, Stats, sequenceArb } from "./harness";
 import { version } from "./helpers";
 
 const root = new URL("../../../../", import.meta.url).pathname;
@@ -82,6 +82,10 @@ describe("F-111 properties", () => {
         startStats.accepted.get(kind) ?? 0,
         `${kind} accepted`,
       ).toBeGreaterThan(0);
+    expect(
+      startStats.accepted.get(REPLACED_SVG) ?? 0,
+      REPLACED_SVG,
+    ).toBeGreaterThan(0);
   });
 
   it("F-302 UX-25: a target the dry run marks refused is refused by apply; one apply accepts is never marked refused", async () => {
