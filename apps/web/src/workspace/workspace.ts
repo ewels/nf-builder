@@ -44,6 +44,7 @@ import {
   type ImportProject,
   INITIAL_STATUS,
   type NewProject,
+  type NewProjectLink,
   type OpenedProject,
   type ProjectChanges,
   type ProjectMeta,
@@ -89,6 +90,17 @@ const NOTHING_TO_ADD =
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
+
+/** The link's source and baseline rebuilt from the fields it may hold; throws when either isn't valid. */
+function validLink(link: NewProjectLink): NewProjectLink {
+  const { kind, repo, ref, sha } = link.source;
+  if (kind !== "github" || !/^[0-9a-f]{40}$/.test(sha) || repo === "")
+    throw new Error("The repository link's source is not valid.");
+  const baseline = validBaseline(link.baseline);
+  if (baseline === null)
+    throw new Error("The repository link's baseline is not valid.");
+  return { source: { kind, repo, ref, sha }, baseline };
+}
 
 export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
   const { engine } = options;
@@ -559,28 +571,14 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
             },
           );
         if (input.github !== undefined) {
-          const link = input.github.source;
-          if (
-            link.kind !== "github" ||
-            !/^[0-9a-f]{40}$/.test(link.sha) ||
-            link.repo === ""
-          )
-            throw new Error("The repository link's source is not valid.");
-          const valid = validBaseline(input.github.baseline);
-          if (valid === null)
-            throw new Error("The repository link's baseline is not valid.");
+          const link = validLink(input.github);
           const created = new Set(files.map((f) => f.path));
-          baseline = valid.filter((e) => created.has(e.path));
+          baseline = link.baseline.filter((e) => created.has(e.path));
           if (baseline.length === 0)
             throw new Error(
               "The new repository shares no file with the project.",
             );
-          source = {
-            kind: "github",
-            repo: link.repo,
-            ref: link.ref,
-            sha: link.sha,
-          };
+          source = link.source;
         }
         const time = now();
         const meta: ProjectMeta = {
@@ -803,6 +801,21 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
       serial(async (): Promise<ProjectMeta> => {
         const store = needDb();
         const next = await store.recordPush(id, recorded);
+        push({
+          projects: await store.listProjects(),
+          ...(currentId === id ? { current: next } : {}),
+        });
+        return next;
+      }),
+
+    linkProject: (id, link) =>
+      serial(async (): Promise<ProjectMeta> => {
+        const store = needDb();
+        const { source, baseline } = validLink(link);
+        // an empty one would read as no baseline, and nothing could be pushed
+        if (baseline.length === 0)
+          throw new Error("The repository link's baseline is not valid.");
+        const next = await store.linkProject(id, source, baseline);
         push({
           projects: await store.listProjects(),
           ...(currentId === id ? { current: next } : {}),

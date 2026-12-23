@@ -120,7 +120,7 @@ export interface AddPreview {
 
 export type AddPreviewResult = AddPreview | ImportRefusal | EngineRefusal;
 
-/** A repository created for the new project (F-413, ADR 0125): the worker stores the source and keeps the baseline entries for the files it creates. */
+/** A repository just created for a project: a new one (F-413, ADR 0125), keeping the baseline entries for the files it creates, or an open one linked from the GitHub page (F-725), keeping them all. */
 export interface NewProjectLink {
   /** `ref: null` (the default branch) and `sha`: the repository's starting commit. */
   readonly source: GithubSource;
@@ -379,6 +379,8 @@ export interface WorkspaceApi extends PageEngineApi {
   pushPlan(projectId: string): Promise<PushPlan | EngineRefusal>;
   /** IO-18: records a push in one transaction (source, written and deleted baseline entries) and pushes the new `current` and `projects`. Rejects when the project's `source.sha` is no longer `push.from`. */
   recordPush(projectId: string, push: RecordedPush): Promise<ProjectMeta>;
+  /** F-725: links a stored project that has no GitHub source to a repository just created for it: source and the whole starting tree as baseline, in one transaction. Not an edit. */
+  linkProject(projectId: string, link: NewProjectLink): Promise<ProjectMeta>;
   /** The number of files in each stored project, counted from the keys; `.nf-builder/` is left out and an empty project has no entry (F-714, UX-60). */
   projectFileCounts(): Promise<Readonly<Record<string, number>>>;
   flush(): Promise<SaveState>;

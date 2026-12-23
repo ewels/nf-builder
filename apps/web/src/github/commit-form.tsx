@@ -1,15 +1,9 @@
 // The commit block of the GitHub page (F-722, F-409, IO-17, UX-63): the result, the status, the alert, the message, where the
 // push goes and the account. Presentational: `GithubBody` reads the stores (AR-31).
 import type { PushStep } from "@nf-builder/sources/github";
-import {
-  type JSX,
-  type KeyboardEvent,
-  type RefObject,
-  useEffect,
-  useId,
-  useRef,
-} from "react";
+import { type JSX, type RefObject, useEffect, useId, useRef } from "react";
 import { CheckIcon } from "../shell/icons";
+import { ignoreRepeat, inField } from "../ui/focus-rules";
 import {
   branchOptionProblem,
   canFastForward,
@@ -151,17 +145,6 @@ function PushTo(props: {
     </fieldset>
   );
 }
-
-/** The user is typing somewhere, the diff's editors included: nothing takes the focus from there (WCAG 3.2). */
-const inField = (el: Element | null): boolean =>
-  el?.matches(
-    "input, textarea, select, [contenteditable=true], [role=textbox]",
-  ) === true;
-
-/** A held key repeats its keydown, and each would click the button again. */
-const ignoreRepeat = (event: KeyboardEvent): void => {
-  if (event.repeat) event.preventDefault();
-};
 
 export function CommitForm(props: CommitFormProps): JSX.Element {
   const { list, phase, last, form } = props;

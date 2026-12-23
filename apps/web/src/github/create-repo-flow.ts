@@ -4,13 +4,29 @@ import { baselineFromTree } from "@nf-builder/sources";
 import {
   type CreatedRepository,
   type GithubClient,
+  ownerProblem,
   ownsAsUser,
   type RepositoryRequest,
   readCreatedRepository,
+  repoNameProblem,
 } from "@nf-builder/sources/github";
 import type { NewProjectLink } from "../workspace/types";
+import type { RepoForm } from "./repo-fields";
 
 export type RepositoryChoice = Omit<RepositoryRequest, "org">;
+
+/** The form's choice, or the message and the field it belongs on. */
+export function repoChoice(
+  form: RepoForm,
+):
+  | RepositoryChoice
+  | { readonly error: string; readonly field: "owner" | "name" } {
+  const owner = ownerProblem(form.owner);
+  if (owner !== null) return { error: owner, field: "owner" };
+  const name = repoNameProblem(form.name);
+  if (name !== null) return { error: name, field: "name" };
+  return { owner: form.owner, name: form.name, private: form.private };
+}
 
 export interface CreateRepoDeps {
   client(): GithubClient;
@@ -60,7 +76,12 @@ export async function createRemoteRepository(
 export async function linkFor(
   client: GithubClient,
   created: CreatedRepository,
-  o: { sleep?(ms: number): Promise<void>; signal?: AbortSignal } = {},
+  o: {
+    sleep?(ms: number): Promise<void>;
+    signal?: AbortSignal;
+    /** What the user can do when the repository can't be read yet. */
+    retry?: string;
+  } = {},
 ): Promise<NewProjectLink> {
   try {
     const { sha, entries } = await readCreatedRepository(client, created, o);
@@ -74,7 +95,7 @@ export async function linkFor(
   } catch (error) {
     if (o.signal?.aborted === true) throw error;
     throw new Error(
-      `Created ${created.fullName} on GitHub, but couldn't read it yet. Press Create project to try again.`,
+      `Created ${created.fullName} on GitHub, but couldn't read it yet. ${o.retry ?? "Press Create project to try again."}`,
     );
   }
 }

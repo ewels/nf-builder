@@ -143,4 +143,18 @@ describe("F-722 the last head check", () => {
     expect(t.sync.getState().remote).toBe(mine);
     t.stop();
   });
+
+  it('F-725 UX-63: linking the open project clears "not linked" before its changes are read', async () => {
+    const t = setup();
+    t.changes.mockResolvedValueOnce({ kind: "not-linked" });
+    t.set({
+      current: { id: "p" },
+      save: { status: "saved", error: null },
+    } as unknown as WorkspaceStatus);
+    await settle();
+    expect(t.sync.getState().current).toEqual({ kind: "not-linked" });
+    t.changes.mockReturnValueOnce(new Promise(() => {}));
+    t.set(status("p"));
+    expect(t.sync.getState().current).toBeNull();
+  });
 });

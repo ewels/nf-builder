@@ -590,3 +590,105 @@ describe("F-413 workspace create with a repository link", () => {
     expect(await s.db().listProjects()).toEqual([]);
   });
 });
+
+describe("F-725 linking a project to a repository created for it", () => {
+  const README = enc("# new\n");
+  const starting = async (): Promise<NewProjectLink> => ({
+    source: { kind: "github", repo: "o/new", ref: null, sha: SHA },
+    baseline: [
+      { path: "README.md", sha: await gitBlobSha(README), mode: "100644" },
+    ],
+  });
+  const blank = async (s: Setup, readme?: string) => {
+    await s.watching;
+    return s.workspace.createProject({
+      name: "Mine",
+      languageVersion: version,
+      files: [
+        { path: "main.nf", text: "workflow {\n}\n" },
+        ...(readme === undefined ? [] : [{ path: "README.md", text: readme }]),
+      ],
+    });
+  };
+
+  it("F-725 IO-16 IO-22: linking a project with its own README shows it modified and every other file added", async () => {
+    const s = setup();
+    const meta = await blank(s, "mine\n");
+    const opened = await s.workspace.openProject(meta.id);
+    ok(
+      await s.workspace.apply(
+        { kind: "replaceFileText", path: "main.nf", text: "// x\n" },
+        opened.summary.revision,
+      ),
+    );
+    let status: WorkspaceStatus | undefined;
+    await s.workspace.watch((next) => {
+      status = next;
+    });
+    const next = await s.workspace.linkProject(meta.id, await starting());
+    expect(next.source).toEqual({
+      kind: "github",
+      repo: "o/new",
+      ref: null,
+      sha: SHA,
+    });
+    expect(next.source).not.toHaveProperty("pushed");
+    expect(status?.current?.source).toEqual(next.source);
+    expect(status?.projects[0]?.source).toEqual(next.source);
+    const changes = names(await s.workspace.changes(meta.id));
+    expect(changes.modified).toEqual(["README.md"]);
+    expect(changes.added).toContain("main.nf");
+    expect(changes.deleted).toEqual([]);
+    // linking is no edit: the undo step made before it is still there
+    expect(ok(await s.workspace.undo(await revision(s)))).toMatchObject({
+      revision: expect.any(Number),
+    });
+  });
+
+  it("F-725 IO-16: without a README, GitHub's shows as deleted and the project can be pushed", async () => {
+    const s = setup();
+    const meta = await blank(s);
+    await s.workspace.openProject(meta.id);
+    await s.workspace.linkProject(meta.id, await starting());
+    const changes = names(await s.workspace.changes(meta.id));
+    expect(changes.deleted).toEqual(["README.md"]);
+    expect(await s.workspace.pushPlan(meta.id)).toMatchObject({
+      ok: true,
+      deleted: ["README.md"],
+    });
+  });
+
+  it("F-725 IO-22: a project that isn't open links too; a GitHub import, a bad SHA and an empty baseline are refused; a zip import links", async () => {
+    const s = setup();
+    const link = await starting();
+    const meta = await blank(s);
+    const other = await imported(s);
+    await expect(s.workspace.linkProject(other.id, link)).rejects.toThrow(
+      "This project was linked to GitHub in another tab.",
+    );
+    await expect(
+      s.workspace.linkProject(meta.id, {
+        ...link,
+        source: { ...link.source, sha: "xyz" },
+      }),
+    ).rejects.toThrow("The repository link's source is not valid.");
+    await expect(
+      s.workspace.linkProject(meta.id, { ...link, baseline: [] }),
+    ).rejects.toThrow("The repository link's baseline is not valid.");
+    expect(await s.db().readBaseline(meta.id)).toEqual([]);
+    expect((await s.workspace.linkProject(meta.id, link)).source?.kind).toBe(
+      "github",
+    );
+    await s.db().createProject(
+      {
+        ...meta,
+        id: "zip",
+        source: { kind: "zip", name: "a.zip", sha256: "f".repeat(64) },
+      },
+      [{ path: "main.nf", text: "" }],
+    );
+    expect((await s.workspace.linkProject("zip", link)).source?.kind).toBe(
+      "github",
+    );
+  });
+});

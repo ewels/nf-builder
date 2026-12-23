@@ -1,5 +1,6 @@
-// Helpers for the F-413 end-to-end tests: creating a GitHub repository from the New project dialog.
+// Helpers for creating a GitHub repository from the New project dialog (F-413) and from the GitHub page (F-725).
 import type { Locator, Page } from "@playwright/test";
+import { githubPage } from "./github-push.ts";
 import { openNewProjectDialog, setPublishDocs } from "./templates.ts";
 
 /** The "Create a GitHub repository" checkbox. */
@@ -40,4 +41,17 @@ export async function createWithRepository(
   if (o.submit !== false)
     await dialog.getByRole("button", { name: "Create project" }).click();
   return dialog;
+}
+
+/** Fills the GitHub page's form for a project that isn't linked and (unless `submit` is false) sends it. */
+export async function createRepositoryFromPage(
+  page: Page,
+  o: { name?: string; owner?: string; submit?: boolean } = {},
+): Promise<Locator> {
+  const view = githubPage(page);
+  if (o.owner !== undefined) await ownerField(view).fill(o.owner);
+  if (o.name !== undefined) await repoNameField(view).fill(o.name);
+  if (o.submit !== false)
+    await view.getByRole("button", { name: "Create repository" }).click();
+  return view;
 }

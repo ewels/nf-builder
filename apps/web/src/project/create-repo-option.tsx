@@ -4,14 +4,7 @@ import type { CreatedRepository } from "@nf-builder/sources/github";
 import { type JSX, useId } from "react";
 import type { GithubMode } from "../github/account-store";
 import type { RepoFieldProblem } from "../github/create-repo-messages";
-import { FormRow } from "../ui/form-row";
-
-export interface RepoForm {
-  readonly enabled: boolean;
-  readonly owner: string;
-  readonly name: string;
-  readonly private: boolean;
-}
+import { RepoFields, type RepoForm } from "../github/repo-fields";
 
 export interface CreateRepoOptionProps {
   readonly account: { readonly mode: GithubMode };
@@ -75,83 +68,16 @@ export function CreateRepoOption(props: CreateRepoOptionProps): JSX.Element {
       </p>
       {form.enabled && !signedOut ? (
         <div className="create-repo-fields">
-          {problem?.field === null ? (
-            <div className="create-repo-signin">
-              <p className="dialog-error" role="alert">
-                {problem.message}
-              </p>
-              {props.signIn ? (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={props.busy}
-                  onClick={(event) => props.onSignIn(event.currentTarget)}
-                >
-                  Sign in to GitHub…
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-          <FormRow
-            label="Owner"
-            required
-            help="Your account or an organisation"
-            error={problem?.field === "owner" ? problem.message : null}
-            announce
-          >
-            {(c) => (
-              <input
-                id={c.id}
-                aria-describedby={c.describedBy}
-                aria-invalid={c.invalid}
-                required
-                type="text"
-                value={form.owner}
-                placeholder="e.g. octocat"
-                readOnly={locked}
-                spellCheck={false}
-                autoComplete="off"
-                onChange={(event) =>
-                  props.onChange({ ...form, owner: event.target.value })
-                }
-              />
-            )}
-          </FormRow>
-          <FormRow
-            label="Repository name"
-            required
-            error={problem?.field === "name" ? problem.message : null}
-            announce
-          >
-            {(c) => (
-              <input
-                id={c.id}
-                aria-describedby={c.describedBy}
-                aria-invalid={c.invalid}
-                required
-                type="text"
-                value={form.name}
-                placeholder="e.g. my-pipeline"
-                readOnly={locked}
-                spellCheck={false}
-                autoComplete="off"
-                onChange={(event) =>
-                  props.onChange({ ...form, name: event.target.value })
-                }
-              />
-            )}
-          </FormRow>
-          <label className="create-repo-private">
-            <input
-              type="checkbox"
-              checked={form.private}
-              disabled={locked}
-              onChange={(event) =>
-                props.onChange({ ...form, private: event.target.checked })
-              }
-            />
-            Private
-          </label>
+          <RepoFields
+            variant="dialog"
+            form={form}
+            problem={problem}
+            signIn={props.signIn}
+            locked={locked}
+            busy={props.busy}
+            onChange={props.onChange}
+            onSignIn={props.onSignIn}
+          />
         </div>
       ) : null}
     </div>

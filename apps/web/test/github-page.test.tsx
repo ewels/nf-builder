@@ -134,27 +134,31 @@ describe("F-722 GitHub page", () => {
     });
   });
 
-  it("F-722 UX-63: a project that isn't linked says so and offers Export project… and GitHub account…", async () => {
+  it("F-725 UX-63: a project that isn't linked says so and offers to create a repository", async () => {
     await show(unlinked);
     expect(badge()?.textContent).toBe("Not linked");
     expect(host.querySelector(".page-path")).toBeNull();
     expect(host.querySelector(".page-actions")).toBeNull();
     await vi.waitFor(() =>
       expect(host.querySelector("h3")?.textContent).toBe(
-        "This project isn't on GitHub yet",
+        "Put this project on GitHub",
       ),
     );
-    expect(host.textContent).toContain(
-      "This project isn't linked to a GitHub repository. Export it and commit the files with Git, or tick Create a GitHub repository when you start a new project.",
+    expect(button("Create repository")?.className).toBe(
+      "btn btn-primary btn-lg",
     );
-    const exporting = button("Export project…") as HTMLButtonElement;
-    expect(exporting.className).toBe("btn btn-primary btn-lg");
-    await act(async () => exporting.click());
-    expect(projectStore().getState().dialog).toEqual({ kind: "export" });
     const account = button("GitHub account…") as HTMLButtonElement;
     expect(account.className).toBe("btn btn-secondary btn-lg");
     await act(async () => account.click());
     expect(githubAccount().getState().dialogOpen).toBe(true);
-    expect(githubAccount().getState().opener).toBe(account);
+  });
+
+  it("F-725 UX-63 WCAG-2.4.3: linking changes the page in place and moves the focus to its title", async () => {
+    await show(unlinked);
+    await vi.waitFor(() => expect(button("Create repository")).toBeDefined());
+    button("Create repository")?.focus();
+    await show(linked);
+    expect(host.querySelector(".page-path")?.textContent).toBe("o/n");
+    expect(document.activeElement?.id).toBe("page-title");
   });
 });

@@ -334,7 +334,7 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       await openPage(page, /^GitHub/);
       await expect(
         page.getByRole("heading", {
-          name: "This project isn't on GitHub yet",
+          name: "Put this project on GitHub",
         }),
       ).toBeVisible();
     },

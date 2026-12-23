@@ -55,11 +55,10 @@ test.describe("F-410", () => {
     await expect(railGithub(page)).toHaveAttribute("data-state", "account");
     await railGithub(page).click();
     await expect(railGithub(page)).toHaveAttribute("aria-current", "page");
-    await expect(githubPage(page)).toContainText(
-      "This project isn't linked to a GitHub repository.",
-    );
+    await expect(githubPage(page)).toContainText("Put this project on GitHub");
+    // signed out, the page's one button (F-725)
     await githubPage(page)
-      .getByRole("button", { name: "GitHub account…" })
+      .getByRole("button", { name: "Sign in to GitHub…" })
       .click();
     await expect(accountDialog(page)).toBeVisible();
     await accountDialog(page).getByRole("button", { name: "Cancel" }).click();

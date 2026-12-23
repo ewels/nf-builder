@@ -1,6 +1,9 @@
 import { GithubError } from "@nf-builder/sources/github";
 import { describe, expect, it } from "vitest";
-import { createRepoProblem } from "../src/github/create-repo-messages";
+import {
+  createRepoProblem,
+  creationProblem,
+} from "../src/github/create-repo-messages";
 
 const ctx = { owner: "octo", name: "pipe", org: false, studio: false };
 const SECRET = "ghp_secret123";
@@ -108,5 +111,18 @@ describe("F-413 create repository messages", () => {
     expect(
       createRepoProblem(new GithubError("aborted", "x"), ctx).message,
     ).toBe("Cancelled. Nothing was created.");
+  });
+});
+
+describe("F-725 creationProblem", () => {
+  const refused = new GithubError("repo-create-refused", "x");
+  const choice = { owner: "acme", name: "pipe", private: true };
+  const message = (mode: "token" | "studio", login: string | null) =>
+    creationProblem(refused, choice, { mode, login }).message;
+
+  it("F-725 IO-22: creationProblem words an organisation and a Studio from the choice and the account", () => {
+    expect(message("token", "octo")).toContain("organisation");
+    expect(message("token", "ACME")).not.toContain("organisation");
+    expect(message("studio", null)).toContain("This Studio's token");
   });
 });

@@ -31,7 +31,7 @@ export const accountDialog = (page: Page): Locator =>
 
 /**
  * Opens the account dialog the way a person does: from the welcome header's account button, or, with a project open, from the
- * GitHub page's "GitHub account…" (F-722).
+ * GitHub page's "GitHub account…" (F-722), or its "Sign in to GitHub…" when a project that isn't linked has no other (F-725).
  */
 export async function openAccountDialog(page: Page): Promise<void> {
   const welcome = accountButton(page);
@@ -42,7 +42,8 @@ export async function openAccountDialog(page: Page): Promise<void> {
   await railGithub(page).click();
   await page
     .getByRole("main", { name: "GitHub" })
-    .getByRole("button", { name: "GitHub account…" })
+    .getByRole("button", { name: /^(GitHub account…|Sign in to GitHub…)$/ })
+    .last()
     .click();
 }
 

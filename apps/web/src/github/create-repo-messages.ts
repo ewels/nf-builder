@@ -1,6 +1,8 @@
 // What the user reads when creating a repository fails (F-413, ADR 0125 point 5). British English, sentence case. Every text is fixed
 // or built from the owner and name the user typed; GitHub's own words appear only for a `rejected` call, already sanitised (QA-33).
-import { GithubError } from "@nf-builder/sources/github";
+import { GithubError, ownsAsUser } from "@nf-builder/sources/github";
+import type { GithubMode } from "./account-store";
+import type { RepositoryChoice } from "./create-repo-flow";
 import { when } from "./push-messages";
 
 export interface CreateRepoProblem {
@@ -75,4 +77,18 @@ export function createRepoProblem(
         `GitHub answered with an error${error.status === null ? "" : ` (HTTP ${error.status})`}.`,
       );
   }
+}
+
+/** createRepoProblem with the context worked out from the choice and the account. */
+export function creationProblem(
+  error: unknown,
+  choice: RepositoryChoice,
+  account: { readonly mode: GithubMode; readonly login: string | null },
+): CreateRepoProblem {
+  return createRepoProblem(error, {
+    owner: choice.owner,
+    name: choice.name,
+    org: account.login !== null && !ownsAsUser(choice.owner, account.login),
+    studio: account.mode === "studio",
+  });
 }

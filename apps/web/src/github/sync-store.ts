@@ -138,7 +138,14 @@ export function watchProjects(
     lastId = id;
     lastProject = project;
     lastSave = save;
-    if (projectChanged && sync.getState().currentId !== (c?.id ?? null))
+    // a project just linked to GitHub is no longer "not linked", before its changes are read
+    const linked =
+      sync.getState().current?.kind === "not-linked" &&
+      c?.source?.kind === "github";
+    if (
+      projectChanged &&
+      (linked || sync.getState().currentId !== (c?.id ?? null))
+    )
       sync.setState({ current: null, currentId: null });
     if (projectChanged || save === "saved") void sync.getState().refresh();
   };

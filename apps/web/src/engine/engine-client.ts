@@ -127,6 +127,7 @@ export function connectEngine(
       race(remote.adoptBaseline(projectId, sha, entries)),
     pushPlan: (projectId) => race(remote.pushPlan(projectId)),
     recordPush: (projectId, push) => race(remote.recordPush(projectId, push)),
+    linkProject: (projectId, link) => race(remote.linkProject(projectId, link)),
     projectFileCounts: () => race(remote.projectFileCounts()),
     readSetting: (key) => race(remote.readSetting(key)),
     writeSetting: (key, value) => race(remote.writeSetting(key, value)),
