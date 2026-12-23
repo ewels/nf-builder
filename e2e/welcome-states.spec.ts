@@ -1,5 +1,5 @@
 // F-714 end-to-end checks of the welcome page and the empty, loading and error states (ADR 0108). Chromium only.
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { contrastViolations, expectNoAxeViolations } from "./a11y.ts";
 import { seedV1Database } from "./binary.ts";
 import { VISUAL_TAG } from "./browsers.ts";
@@ -326,6 +326,78 @@ test("F-714 UX-60 ADR 0126: the welcome card's bin shows its tooltip at once, Ca
   await expect(page.locator("#welcome-title")).toBeFocused();
   await expect(rows).toHaveCount(1);
   await expect(rows.locator(".welcome-project-name")).toHaveText(["Keep me"]);
+});
+
+test("F-714 UX-60: a click anywhere on a welcome card row opens its project; the bin only asks to delete", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await page.goto("./");
+  await createProjectInUi(page, "Older");
+  await canvasReady(page);
+  await createProjectInUi(page, "Newer");
+  await canvasReady(page);
+  const welcome = page.locator("main.welcome");
+  const close = async () => {
+    await switcher(page).click();
+    await page
+      .locator(".project-panel")
+      .getByRole("button", { name: "Close project" })
+      .click();
+    await expect(welcome).toBeVisible();
+    await expectNoProject(page);
+  };
+  await close();
+  const rows = welcome.locator(".welcome-projects li");
+  const older = rows.filter({ hasText: "Older" });
+  const boxOf = async (locator: Locator) => {
+    const box = await locator.boundingBox();
+    if (box === null) throw new Error("no box");
+    return box;
+  };
+
+  // real mouse clicks: the Open button's overlay covers the text, which fails locator.click's hit-target check
+  const name = await boxOf(older.locator(".welcome-project-name"));
+  await page.mouse.click(name.x + 10, name.y + name.height / 2);
+  await expect(switcher(page)).toHaveText(/Older/);
+  await canvasReady(page);
+  await close();
+
+  // the row's left padding, level with the "Opened…" line
+  const row = await boxOf(older);
+  const hint = await boxOf(older.locator(".hint"));
+  await page.mouse.click(row.x + 4, hint.y + hint.height / 2);
+  await expect(switcher(page)).toHaveText(/Older/);
+  await canvasReady(page);
+  await close();
+
+  // the second row's bin tooltip reaches over the first row, and stays on top of it
+  await expect(rows).toHaveCount(2);
+  const bin = rows.nth(1).getByRole("button", { name: /^Delete / });
+  await bin.hover();
+  const tooltip = page.getByRole("tooltip");
+  await expect(tooltip).toHaveText("Delete project");
+  const tip = await boxOf(tooltip);
+  const first = await boxOf(rows.first());
+  expect(tip.y).toBeLessThan(first.y + first.height);
+  expect(
+    await tooltip.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return [box.left + 2, box.left + box.width / 2, box.right - 2].every(
+        (x) => document.elementFromPoint(x, box.top + 2) === el,
+      );
+    }),
+  ).toBe(true);
+
+  await bin.click();
+  const dialog = deleteDialog(page);
+  await expect(dialog).toContainText("Delete Newer?");
+  await expectNoProject(page);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(welcome).toBeVisible();
+  await expectNoProject(page);
+  await expect(rows).toHaveCount(2);
 });
 
 test("F-714 step 2 UX-60 IO-01 IO-04 UX-20: Close project and closing the only tab show the welcome with the project list, Back up all projects and Restore backup", async ({

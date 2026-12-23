@@ -132,6 +132,7 @@
 
 /* the artboard tints its first row; here a row is tinted under the pointer or the keyboard, so none looks selected (ADR 0108) */
 .welcome-projects li {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -144,8 +145,16 @@
   background: var(--surface-2);
 }
 
-/* the bin sits just left of Open */
+/* Open covers the whole row, so a click anywhere on it opens the project */
+.welcome-project-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+/* the bin sits just left of Open, above Open's overlay */
 .welcome-projects li .tooltip-anchor {
+  z-index: 1;
   margin-right: calc(var(--space-1) - 10px);
 }
 
