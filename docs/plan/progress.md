@@ -1442,3 +1442,11 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Follow-up: issues 138 to 140.
 - Upstream: nf-metro 2.1.0 can't read a map that ends in a space or a tab ([upstream bug 51](../research/upstream-bugs.md)).
 - Blockers: none new.
+
+## 2026-12-23 · F-725: a repository for an open project · Claude (maintainer-directed)
+- Did: the last step of issue 132. The GitHub page of a project that isn't linked has a form that creates a repository and links the project. The first push stays with the user. Creation goes on when the page or the project is left. A repository that was created but not linked is kept for the session, so trying again never creates a second one.
+- Decisions: [ADR 0137](../adr/0137-repository-for-an-open-project.md) (amends ADR 0125, supersedes ADR 0134 point 7). `features.json` scope change: a third step and more spec IDs on F-725 (label `scope-change`).
+- State: `pnpm check` green (642 files, 5839 tests); the F-725, F-722 and F-413 end-to-end tests green locally after the last fixes, the full Chromium suite before them. Everything ran against a mocked GitHub.
+- Review: one blocking finding, fixed: a second tab with an old project list could create repositories that could never be linked. The worker now reads the stored project again before GitHub is asked. Also fixed: a failure after signing out gave no reason, "Use another repository" could lose the focus, and long repository names ran off the page.
+- Follow-up: if the connection drops after GitHub created the repository, the app says nothing was created (New project does too). A live check of tokens limited to selected repositories (issue 121). The screens in `docs/design/screens/` and the documentation site are retaken in a PR of their own.
+- Blockers: none new.

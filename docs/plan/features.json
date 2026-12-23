@@ -2445,7 +2445,7 @@
         "A taken name and a refused token keep the form open, say what to do, and link nothing",
         "If GitHub created the repository but the project couldn't be linked, trying again links it without creating a second one"
       ],
-      "passes": false,
+      "passes": true,
       "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
     }
   ]
