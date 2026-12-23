@@ -119,7 +119,11 @@ describe("page store files and modes", () => {
     });
     state().reset();
     expect(state().modes).toEqual({});
-    expect(state().files).toEqual({ config: null, samplesheets: null });
+    expect(state().files).toEqual({
+      config: null,
+      samplesheets: null,
+      metro: null,
+    });
   });
 
   it("F-720 F-303: follow moves a chosen file and its mode with it, folders included, and drops deleted ones", () => {
@@ -167,5 +171,27 @@ describe("page store files and modes", () => {
     expect(state().modes["nextflow.config"]).toBe("code");
     readOnlyStore.setState({ readOnly: true });
     expect(revealOnPage("nextflow.config")).toBe(false);
+  });
+});
+
+describe("F-724 the Metro map page's file", () => {
+  it("F-724 UX-16: opening another map while the page shows one switches to it and takes the focus", () => {
+    pageStore.getState().reset();
+    pageStore.getState().open("metro");
+    pageStore.getState().clearFocus();
+    expect(shownPath()).toBe("assets/metro_map.mmd");
+    pageStore.getState().openFile("metro", "docs/flow.mmd");
+    expect(shownPath()).toBe("docs/flow.mmd");
+    expect(pageStore.getState().focusPending).toBe(true);
+    pageStore
+      .getState()
+      .follow(
+        [{ from: "docs/flow.mmd", to: "docs/b.mmd" }],
+        new Set(["docs/flow.mmd"]),
+      );
+    expect(shownPath()).toBe("docs/b.mmd");
+    pageStore.getState().follow([], new Set(["docs/b.mmd"]));
+    expect(shownPath()).toBe("assets/metro_map.mmd");
+    pageStore.getState().reset();
   });
 });

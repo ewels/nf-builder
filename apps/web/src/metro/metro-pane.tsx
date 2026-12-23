@@ -1,15 +1,19 @@
 // The metro map's drawing (F-716, F-720, FI-55, UX-27): the stored SVG as an image, or why there is none, with its zoom
 // card and where the map comes from. Presentational apart from reading the metro store (AR-31); the SVG text becomes a
 // `blob:` URL (ADR 0059).
+import { METRO_MMD_PATH } from "@nf-builder/engine";
 import { type JSX, useState } from "react";
 import { ActionIcon } from "../ui/action-icons";
 import { IconButton } from "../ui/icon-button";
 import { Notice } from "../ui/notice";
 import { EmptyState, ErrorState } from "../ui/state";
+import { choosePageMode } from "../views/page-modes";
+import { metroErrorText } from "./error-text";
 import { MetroDrawing } from "./metro-drawing";
-import { METRO_COPY, metroFileState } from "./metro-state";
+import { METRO_COPY } from "./metro-state";
 import { type MetroStatus, useMetro } from "./metro-store";
 import { useMetroOutOfDate } from "./out-of-date";
+import { useShownMap } from "./shown-map";
 import { useSvgUrl } from "./use-svg-url";
 import { zoomStep } from "./zoom";
 import "./metro.css";
@@ -19,14 +23,14 @@ export interface MetroPaneViewProps {
   readonly status: MetroStatus;
   readonly message: string | null;
   readonly stations: number;
-  /** The `.mmd` is one nf-builder made (it has the marker line). */
-  readonly marked: boolean;
   /** The SVG at the metro path isn't the builder's own. */
   readonly foreign: boolean;
   /** Edited by hand and the entry workflow changed since: the banner shows. */
   readonly outOfDate: boolean;
   /** Where the map comes from; null until the file is read. */
   readonly note: string | null;
+  /** Shows the file's code, from the error state. */
+  readonly onOpenCode: () => void;
 }
 
 export function MetroPaneView(p: MetroPaneViewProps): JSX.Element {
@@ -65,7 +69,22 @@ export function MetroPaneView(p: MetroPaneViewProps): JSX.Element {
         {busy ? (
           <MetroDrawing firstRun={p.status === "loading"} />
         ) : p.status === "error" ? (
-          <ErrorState>{`The metro map couldn't be drawn. ${p.message ?? ""}`}</ErrorState>
+          <ErrorState
+            action={
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={p.onOpenCode}
+              >
+                Open Code
+              </button>
+            }
+          >
+            The metro map couldn't be drawn.{" "}
+            <span className="metro-error-reason">
+              {metroErrorText(p.message ?? "")}
+            </span>
+          </ErrorState>
         ) : p.svgUrl !== null ? (
           <div
             className="metro-zoom"
@@ -77,10 +96,6 @@ export function MetroPaneView(p: MetroPaneViewProps): JSX.Element {
               alt="Metro map of the pipeline"
             />
           </div>
-        ) : !p.marked ? (
-          <EmptyState title="No map to draw">
-            This map wasn't made by nf-builder, so it isn't drawn here.
-          </EmptyState>
         ) : p.stations === 0 ? (
           <EmptyState title="No map to draw">
             Add a process to the entry workflow to draw the metro map.
@@ -137,26 +152,31 @@ export function MetroPaneView(p: MetroPaneViewProps): JSX.Element {
   );
 }
 
-export function MetroPane(): JSX.Element {
-  const files = useMetro((s) => s.files);
+export function MetroPane({ path }: { readonly path: string }): JSX.Element {
   const stations = useMetro((s) => s.stations);
-  const status = useMetro((s) => s.status);
-  const message = useMetro((s) => s.message);
-  const foreign = useMetro((s) => s.foreignSvg);
-  const svgUrl = useSvgUrl(files?.svg ?? null);
   const outOfDate = useMetroOutOfDate();
-  const mmd = files?.mmd ?? null;
-  const state = mmd === null ? null : metroFileState(mmd);
+  const map = useShownMap(path);
+  const svgUrl = useSvgUrl(map.svg);
+  const main = path === METRO_MMD_PATH;
   return (
     <MetroPaneView
       svgUrl={svgUrl}
-      status={status}
-      message={message}
-      stations={stations}
-      marked={state !== "unmarked"}
-      foreign={foreign}
-      outOfDate={outOfDate}
-      note={state === null ? null : METRO_COPY[state]}
+      status={map.status}
+      message={map.message}
+      stations={map.inMemory ? 1 : stations}
+      foreign={map.foreign}
+      outOfDate={main && outOfDate}
+      // an imported map's note is in the bar under it (F-724)
+      note={
+        map.state === null || map.state === "imported"
+          ? null
+          : METRO_COPY[map.state]
+      }
+      onOpenCode={() => {
+        choosePageMode(path, "code");
+        // the button goes with the map: the panel takes the focus
+        document.getElementById("page-panel")?.focus();
+      }}
     />
   );
 }

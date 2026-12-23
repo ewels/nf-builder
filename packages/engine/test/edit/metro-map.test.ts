@@ -325,3 +325,28 @@ describe("F-723 updateMetroMap", () => {
     expect(refused(state, regenerate).message).toContain("already up to date");
   });
 });
+
+describe("F-724 replacing an imported map", () => {
+  const SVG = "docs/images/metro_map.svg";
+  const mine = {
+    ...files,
+    [METRO_MMD_PATH]: "%%metro title: mine\ngraph LR\n    a[A]\n",
+  };
+
+  it("F-724 step 3 FI-52: replaceSvg deletes only an SVG nf-builder didn't draw; without it the SVG isn't touched", async () => {
+    const theirs = await stateFor({ ...mine, [SVG]: "<svg>mine</svg>\n" });
+    const kept = accepted(theirs, regenerate);
+    expect(kept.patches.map((p) => p.path)).toEqual([METRO_MMD_PATH]);
+    const replaced = accepted(theirs, { ...regenerate, replaceSvg: true });
+    expect(replaced.patches).toContainEqual({ kind: "delete", path: SVG });
+    commit(theirs, replaced);
+    expect(texts(theirs)[SVG]).toBeUndefined();
+
+    const drawn = `<!-- nf-builder: rendered from ${METRO_MMD_PATH} sha256:${"0".repeat(64)} -->\n<svg/>\n`;
+    for (const svg of [{ [SVG]: drawn }, {}] as Record<string, string>[]) {
+      const state = await stateFor({ ...mine, ...svg });
+      const result = accepted(state, { ...regenerate, replaceSvg: true });
+      expect(result.patches.map((p) => p.path)).toEqual([METRO_MMD_PATH]);
+    }
+  });
+});

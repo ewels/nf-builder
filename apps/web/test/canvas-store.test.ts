@@ -1939,6 +1939,36 @@ describe("F-209 history", () => {
     ]);
   });
 
+  it("F-724 UX-16 UX-20: openFile and openPath open another metro map on the page too; one in a module stays a tab", async () => {
+    const wf = [ref("main.nf", null)];
+    const metro = "%%metro title: x\ngraph LR";
+    const { engine } = fake(wf, {
+      files: { "docs/flow.mmd": metro, "modules/a/map.mmd": metro },
+    });
+    engine.listFiles = async () =>
+      ({
+        revision: 1,
+        files: ["docs/flow.mmd", "modules/a/map.mmd"].map((path) => ({ path })),
+      }) as never;
+    const pages = pageSpies();
+    const store = createCanvasStore(
+      () => engine,
+      undefined,
+      undefined,
+      undefined,
+      pages,
+    );
+    await store.getState().open(request);
+    await store.getState().openFile("docs/flow.mmd");
+    expect(await store.getState().openPath("docs/flow.mmd")).toBe("page");
+    expect(pages.openFile.mock.calls).toEqual([
+      ["metro", "docs/flow.mmd"],
+      ["metro", "docs/flow.mmd"],
+    ]);
+    await store.getState().openPath("modules/a/map.mmd");
+    expect(store.getState().tabs.at(-1)?.id).toBe("file:modules/a/map.mmd");
+  });
+
   it("F-720 ADR-0132: opening a page file closes a tab that still holds it", async () => {
     const wf = [ref("main.nf", null)];
     const sheets: string[] = [];

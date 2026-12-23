@@ -3,7 +3,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectNoAxeViolations } from "./a11y.ts";
 import { VISUAL_TAG } from "./browsers.ts";
-import { canvasReady, layoutSettled } from "./canvas.ts";
 import {
   baselineCollector,
   freshPage,
@@ -11,20 +10,23 @@ import {
   SCHEMES,
 } from "./design.ts";
 import {
+  drawn,
   goldenFile,
+  image,
   MMD,
   markedSvg,
   openMetroFixture,
+  openStored,
+  RENDER_MS,
   SVG,
   svgIsCurrent,
   withMarker,
+  writeFiles,
 } from "./metro.ts";
 import { problemsReady } from "./problems.ts";
 import { appStarted, readFile } from "./projects.ts";
 import { openPage } from "./rail.ts";
 import { createFromTemplate } from "./templates.ts";
-
-const RENDER_MS = 150_000;
 
 const proc = (name: string) =>
   `process ${name} {\n    input:\n    val x\n\n    output:\n    val y\n\n    script:\n    '${name}'\n}\n`;
@@ -44,17 +46,7 @@ const mainNf = (...extra: string[]) =>
   ].join("\n");
 
 const write = (page: Page, path: string, text: string) =>
-  page.evaluate(
-    (file) =>
-      (
-        window as unknown as {
-          nfBuilderEngine: {
-            writeFiles(f: { path: string; text: string }[]): Promise<unknown>;
-          };
-        }
-      ).nfBuilderEngine.writeFiles([file]),
-    { path, text },
-  );
+  writeFiles(page, [{ path, text }]);
 
 const rendered = (page: Page) =>
   expect
@@ -66,30 +58,12 @@ const strip = (page: Page) =>
 const lineButton = (page: Page, name: RegExp) =>
   strip(page).getByRole("button", { name });
 const popover = (page: Page) => page.getByRole("dialog", { name: /^Line / });
-const image = (page: Page) => page.locator(".metro-pane img.metro-map-image");
 const undo = (page: Page) => page.getByRole("button", { name: /^Undo/ });
-
-/** The page's map is drawn: the image holds a picture and nothing is being drawn. */
-async function drawn(page: Page): Promise<void> {
-  await expect(page.locator(".metro-pane")).toHaveAttribute(
-    "data-metro-status",
-    "idle",
-    { timeout: RENDER_MS },
-  );
-  await expect(image(page)).toBeVisible();
-  await expect
-    .poll(() => image(page).evaluate((el: HTMLImageElement) => el.naturalWidth))
-    .toBeGreaterThan(0);
-}
 
 /** A project with a few lines, its map added on the page and drawn. */
 async function openSettingsProject(page: Page): Promise<void> {
-  await page.goto("./");
-  await appStarted(page);
   // a stored project, so the Regenerate dialog can open
-  await createFromTemplate(page, "Hello world", "metro-settings");
-  await canvasReady(page);
-  await layoutSettled(page);
+  await openStored(page, "Hello world", "metro-settings");
   await write(page, "main.nf", mainNf());
   await openPage(page, /^Metro map/);
   await page.getByRole("button", { name: "Add metro map" }).click();

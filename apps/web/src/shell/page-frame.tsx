@@ -8,6 +8,7 @@ import "./page.css";
 export function PageFrame({
   title,
   path,
+  picker,
   badge,
   actions,
   layout = "column",
@@ -15,6 +16,8 @@ export function PageFrame({
 }: {
   readonly title: string;
   readonly path?: string;
+  /** In place of the path, where the page can work on more than one file. */
+  readonly picker?: ReactNode;
   readonly badge?: {
     readonly tone: "neutral" | "success" | "warning" | "danger";
     readonly text: string;
@@ -31,9 +34,10 @@ export function PageFrame({
         <h2 id="page-title" tabIndex={-1}>
           {title}
         </h2>
-        {path === undefined ? null : (
-          <span className="page-path mono">{path}</span>
-        )}
+        {picker ??
+          (path === undefined ? null : (
+            <span className="page-path mono">{path}</span>
+          ))}
         {badge === undefined ? null : (
           <span className={`badge badge-${badge.tone}`}>{badge.text}</span>
         )}

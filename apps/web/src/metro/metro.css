@@ -3,6 +3,10 @@
   max-height: 92vh;
 }
 
+.metro-dialog .dialog-option {
+  margin-top: var(--space-3);
+}
+
 /* the Metro map page's drawing (F-716, F-720): it fills the pane, a banner at the top, the map centred in a scrolling stage */
 .metro-pane {
   position: relative;
@@ -348,4 +352,40 @@
 
 .metro-redraw:empty {
   visibility: hidden;
+}
+
+/* the file picker in the page bar, where the path was (F-724) */
+.page-bar .metro-file-select {
+  min-width: 0;
+  max-width: 360px;
+  height: 28px;
+}
+
+/* under an imported map, where a generated one has its settings */
+.metro-imported-note {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.metro-imported-note svg {
+  flex: none;
+}
+
+/* the renderer's reason, with its own line breaks */
+.metro-error-reason {
+  display: block;
+  max-height: 240px;
+  margin-top: var(--space-2);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

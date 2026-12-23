@@ -1082,3 +1082,24 @@ graph LR
 - **What happens:** `RuntimeError: planned fan member route drifted`. Fans of 7, 8, 9, 10 and 12 fail; the same map with six branches renders.
 - **Expected:** the map renders, or an error names the limit.
 - **nf-builder:** a workflow where one step feeds seven or more final steps makes such a map. The `.mmd` is still written, and the Metro map page says it couldn't be drawn.
+
+### 51. nf-metro can't read a map that ends in a space or a tab
+
+- **Component:** nf-metro 2.1.0
+- **Checked:** 2026-12-23, nf-metro 2.1.0 in plain Python, no nf-builder code
+
+The file below, with one space after the last newline (`printf ' ' >> space.mmd`):
+
+```text
+%%metro line: main | Main | #4f7cff
+graph LR
+    a[A]
+    b[B]
+    a -->|main| b
+```
+
+`nf-metro render space.mmd -o space.svg`
+
+- **What happens:** `unexpected error: Earley should not generate multiple start symbol items! Please report this bug.` A tab does the same. The map renders without the space, with extra newlines, or with a line that holds only spaces.
+- **Expected:** the map renders.
+- **nf-builder:** a code editor that indents the last line leaves such a file. The Metro map page then says the map couldn't be drawn (issue 139).
