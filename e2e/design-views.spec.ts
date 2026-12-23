@@ -455,6 +455,8 @@ test("F-717 step 3 UX-04 ADR-0103: the read-only header holds the mark, switcher
   for (const size of FRAMES) {
     await resize(page, size);
     const header = page.getByRole("banner");
+    // the read-only header draws its own mark, so wait for it before measuring
+    await expect(header.locator(".read-only-badge")).toBeVisible();
     const mark = await header.locator(".brand svg").boundingBox();
     const switcher = await header
       .locator(".project-switcher-button")

@@ -196,6 +196,7 @@ async function expectBannerControls(page: Page): Promise<void> {
         ),
     );
   expect(controls).toEqual([
+    "nf-builder",
     "switcher",
     expect.stringMatching(/^Undo/),
     expect.stringMatching(/^Redo|^Nothing to redo/),
@@ -204,7 +205,7 @@ async function expectBannerControls(page: Page): Promise<void> {
   ]);
 }
 
-test("F-719 step 2 UX-01 UX-63: the top bar holds only the project menu, save state, undo, redo, Docs and theme", async ({
+test("F-719 step 2 UX-01 UX-63: the top bar holds only the brand button, the project menu, save state, undo, redo, Docs and theme", async ({
   page,
 }) => {
   await blank(page, "Bar");
@@ -224,6 +225,30 @@ test("F-719 step 2 UX-01 UX-63: the top bar holds only the project menu, save st
   await dialog.waitFor({ state: "hidden" });
   await expect(railItem(page, "Export")).toBeEnabled();
   await expect(railGithub(page)).toHaveAccessibleName("GitHub, not linked");
+});
+
+test("UX-01: the mark and name in the top bar open the Workflow page, by mouse, with the name hidden and by keyboard", async ({
+  page,
+}) => {
+  await blank(page, "Brand");
+  const header = page.getByRole("banner");
+  const brand = header.getByRole("button", { name: /nf-builder/ });
+
+  await openSettings(page);
+  await brand.click();
+  await expect(workflowMain(page)).toBeFocused();
+
+  await resize(page, { width: 1024, height: 800 });
+  await openSettings(page);
+  // below 1200 px the name is visually hidden: the mark alone is the button
+  expect((await header.locator(".app-name").boundingBox())?.width).toBe(1);
+  await brand.click();
+  await expect(workflowMain(page)).toBeFocused();
+
+  await openSettings(page);
+  await brand.focus();
+  await page.keyboard.press("Enter");
+  await expect(workflowMain(page)).toBeFocused();
 });
 
 test("F-719 step 2 UX-63 ADR-0131: the GitHub item of a linked project counts the changes to push", async ({
