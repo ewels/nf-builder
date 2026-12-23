@@ -27,6 +27,10 @@ The first drawing downloads about 17 MB to your browser. After that it is cached
 | `docs/images/metro_map.svg` | The picture, which the README shows |
 | `nextflow.config` | `manifest.diagram`, set to the picture |
 
+## Change how it looks
+
+The settings above the map change its title, its style, where the legend goes, and the name and colour of each line. They stay when nf-builder redraws the map: a line keeps its name and colour as long as the step at its end is still there.
+
 ## Keep it up to date
 
-nf-builder redraws the map when the workflow changes. If you edit `metro_map.mmd` by hand, it stops, so that your changes are safe. The page and the problems panel then tell you when the map is out of date. **Regenerate** shows you the difference before it replaces your version.
+nf-builder redraws the map when the workflow changes. If you edit `metro_map.mmd` by hand, it stops, so that your changes are safe. The page and the problems panel then tell you when the map is out of date. **Regenerate** shows you the difference before it replaces your version, and keeps the title, style, legend, names and colours that it can read.
