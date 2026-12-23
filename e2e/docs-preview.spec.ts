@@ -76,8 +76,11 @@ async function atEnd(page: Page, target: Locator): Promise<void> {
 /** An editor, not the text that stands in for it until it is near the view. */
 async function editorOf(page: Page, name: string): Promise<Locator> {
   const editor = field(page, name);
-  await editor.scrollIntoViewIfNeeded();
-  await expect(editor).toHaveClass(/rt-content/);
+  // again if the stand-in is replaced by the editor during the scroll, which fails on a detached element
+  await expect(async () => {
+    await editor.scrollIntoViewIfNeeded({ timeout: 2000 });
+    await expect(editor).toHaveClass(/rt-content/, { timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
   return editor;
 }
 
