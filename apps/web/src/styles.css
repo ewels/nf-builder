@@ -143,39 +143,19 @@ html.is-resizing body * {
 .brand-heading {
   display: flex;
   margin: 0;
-  font: inherit;
 }
 
-/* the padding and the margin cancel out: the hover background shows, and the mark and name don't move */
+/* a ghost button whose margin cancels its padding and border, so the mark and name don't move */
 .brand-home {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   gap: var(--space-2);
-  margin: calc(-1 * var(--space-1));
-  padding: var(--space-1);
-  border: 0;
-  border-radius: var(--radius-1);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  transition: background var(--motion-fast);
+  margin: 0 calc(-1 * var(--space-1) - 1px);
+  padding: 0 var(--space-1);
 }
 
-.brand-home:hover {
-  background: var(--surface-sunken);
-}
-
-.brand-home:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-/* at the window's edge: a centred tooltip would be cut off when the button is the mark alone */
-.brand-heading .tooltip[data-side="bottom"] {
-  left: 0;
-  transform: none;
+/* .btn draws its icons at 16 px */
+.brand-home .brand-mark {
+  width: 22px;
+  height: 22px;
 }
 
 .brand-mark {

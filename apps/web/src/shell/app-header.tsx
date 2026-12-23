@@ -1,6 +1,5 @@
 import type { JSX, ReactNode } from "react";
 import { ActionIcon } from "../ui/action-icons";
-import { Tooltip } from "../ui/tooltip";
 import { GlyphIcon } from "./icons";
 import { NextflowMark } from "./nextflow-mark";
 import { showWorkflow } from "./page-store";
@@ -169,12 +168,14 @@ export function AppHeader({
     <header className="app-header">
       <div className="brand">
         <h1 className="brand-heading">
-          <Tooltip text="Go to Workflow" side="bottom" closeOnClick>
-            <button type="button" className="brand-home" onClick={showWorkflow}>
-              <NextflowMark />
-              <span className="app-name">{APP_NAME}</span>
-            </button>
-          </Tooltip>
+          <button
+            type="button"
+            className="btn btn-ghost brand-home"
+            onClick={showWorkflow}
+          >
+            <NextflowMark />
+            <span className="app-name">{APP_NAME}</span>
+          </button>
         </h1>
       </div>
       <Divider />

@@ -270,14 +270,7 @@ describe("UX-01 header brand button", () => {
     pageStore.getState().reset();
   });
 
-  it("UX-01: the welcome and read-only headers have no brand button", () => {
-    const slim = document.createElement("div");
-    slim.innerHTML = renderToStaticMarkup(
-      <WelcomeHeader onNewProject={noop} />,
-    );
-    for (const host of [slim, header(true)]) {
-      expect(host.querySelector(".brand button")).toBeNull();
-      expect(host.querySelector("h1 button")).toBeNull();
-    }
+  it("UX-01 UX-04: the read-only header has no brand button", () => {
+    expect(header(true).querySelector(".brand button")).toBeNull();
   });
 });

@@ -236,7 +236,6 @@ test("UX-01: the mark and name in the top bar open the Workflow page, by mouse, 
 
   await openSettings(page);
   await brand.click();
-  await expect(workflowMain(page)).toBeVisible();
   await expect(workflowMain(page)).toBeFocused();
 
   await resize(page, { width: 1024, height: 800 });
@@ -244,7 +243,7 @@ test("UX-01: the mark and name in the top bar open the Workflow page, by mouse, 
   // below 1200 px the name is visually hidden: the mark alone is the button
   expect((await header.locator(".app-name").boundingBox())?.width).toBe(1);
   await brand.click();
-  await expect(workflowMain(page)).toBeVisible();
+  await expect(workflowMain(page)).toBeFocused();
 
   await openSettings(page);
   await brand.focus();
