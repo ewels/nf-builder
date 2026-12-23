@@ -119,4 +119,45 @@ describe("F-721 link samplesheet dialog", () => {
     expect(host.textContent).toContain("has none that takes a file");
     expect(submit().disabled).toBe(true);
   });
+
+  it("F-721 QA-11: Link stays focusable while busy and after a refusal, and sends once", async () => {
+    let done: (outcome: ApplyOutcome) => void = () => {};
+    spies.onLink.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          done = resolve;
+        }),
+    );
+    show("assets/b.json");
+    submit().focus();
+    act(() => click(submit()));
+    expect(submit().disabled).toBe(false);
+    expect(submit().getAttribute("aria-disabled")).toBe("true");
+    act(() => click(submit()));
+    expect(spies.onLink).toHaveBeenCalledTimes(1);
+    await act(async () =>
+      done({ ok: false, message: "Refused." } as ApplyOutcome),
+    );
+    expect(document.activeElement).toBe(submit());
+    expect(submit().getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("F-721 FI-13: with a param that has a bad entry it doesn't claim they all have a samplesheet", () => {
+    show("assets/b.json", {
+      params: [
+        { name: "reads", type: "Path", record: null, linked: "a.json" },
+        {
+          name: "bad",
+          type: "Path",
+          record: null,
+          linked: null,
+          badEntry: true,
+        },
+      ],
+    });
+    expect(host.textContent).toContain(
+      "No parameter is free. Open the list to see why.",
+    );
+    expect(host.textContent).not.toContain("already has a samplesheet");
+  });
 });

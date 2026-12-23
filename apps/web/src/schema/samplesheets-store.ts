@@ -186,12 +186,13 @@ export function createSamplesheetsStore(options: {
       if (state.opens !== before.opens && get().overlay !== null)
         set({ overlay: null });
     });
-    // redo puts the file back on the page's choice; it doesn't open the page
+    // redo puts the file back on the page's choice; it doesn't open the page, and it leaves a form being filled in
     workspace.subscribe(({ historyNotice }, before) => {
       if (historyNotice === before.historyNotice) return;
       const label = historyNotice?.match(/^Redone: (.*)$/)?.[1];
       const again = label === undefined ? undefined : made.get(label);
-      if (again) showRow(again.param, again.path);
+      if (again && get().overlay?.kind !== "adding")
+        showRow(again.param, again.path);
     });
 
     return {

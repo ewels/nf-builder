@@ -44,6 +44,7 @@ export default function LinkSamplesheetDialog({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (modal.busy) return;
     void modal.run(async () => {
       const outcome = await onLink(param, file);
       if (outcome === null) throw new Error("Open a project to link a file.");
@@ -131,7 +132,8 @@ export default function LinkSamplesheetDialog({
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={modal.busy || !usable || file === ""}
+            disabled={!usable || file === ""}
+            aria-disabled={modal.busy || undefined}
           >
             Link
           </button>

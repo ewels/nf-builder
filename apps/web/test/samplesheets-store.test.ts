@@ -300,4 +300,20 @@ describe("F-721 samplesheets store", () => {
       expect(pageStore.getState().page).toBe("workflow");
     }
   });
+
+  it("F-721 AR-23: redo leaves Add samplesheet and what is typed in it", async () => {
+    const { store, workspace, open } = setup();
+    await open();
+    await store.getState().create("reads", "assets/schema_x.json", "blank");
+    pageStore.getState().chooseFile("samplesheets", DEFAULT);
+    store.getState().startAdding();
+    workspace.setState({
+      historyNotice: "Redone: Add samplesheet assets/schema_x.json",
+    });
+    expect(store.getState().overlay).toEqual({
+      kind: "adding",
+      path: DEFAULT,
+    });
+    expect(pageStore.getState().files.samplesheets).toBe(DEFAULT);
+  });
 });

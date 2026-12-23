@@ -388,6 +388,39 @@ test("F-721 QA-11: a refused Add samplesheet by keyboard says why and puts the f
   await expect(fileField(page)).toBeFocused();
 });
 
+test("F-721 QA-11: a refused Link by keyboard says why in the dialog and keeps the focus on Link", async ({
+  page,
+}, testInfo) => {
+  onlyChromium(testInfo);
+  await start(
+    page,
+    project().map((f) =>
+      f.path === PARAMS
+        ? { ...f, text: f.text.replace(`"schema": "${CONTRASTS}",`, "") }
+        : f,
+    ),
+  );
+  await button(page, `Link… ${CONTRASTS}`).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  // the file goes while the dialog is open
+  await page.evaluate(async (path) => {
+    const engine = (
+      window as unknown as {
+        nfBuilderWorkspace: {
+          apply(command: unknown): Promise<unknown>;
+        };
+      }
+    ).nfBuilderWorkspace;
+    await engine.apply({ kind: "deleteFile", path });
+  }, CONTRASTS);
+  await linkIn(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+    CONTRASTS,
+  );
+  await expect(linkIn(page)).toBeFocused();
+});
+
 test("F-721 QA-11 AR-23: redo of a create or a link shows that file and keeps the focus on the page", async ({
   page,
 }, testInfo) => {
@@ -422,6 +455,25 @@ test("F-721 QA-11 AR-23: redo of a create or a link shows that file and keeps th
   expect(
     await page.evaluate(() => document.activeElement === document.body),
   ).toBe(false);
+});
+
+test("F-721 AR-23: redo leaves Add samplesheet open with the file name typed in it", async ({
+  page,
+}, testInfo) => {
+  onlyChromium(testInfo);
+  await startOnSheet(page);
+  await button(page, `Unlink ${FUBAR} from --reads`).click();
+  await addButton(page).click();
+  await formAdd(page).click();
+  await expect(pagePath(page)).toHaveText("assets/schema_reads.json");
+  await button(page, "Undo").click();
+  await expect(row(page, "reads")).toHaveCount(0);
+  await addButton(page).click();
+  await fileField(page).fill("sheets/draft.json");
+  await button(page, "Redo").click();
+  await expect(row(page, "reads")).toBeVisible();
+  await expect(heading(page)).toHaveText("Add a samplesheet");
+  await expect(fileField(page)).toHaveValue("sheets/draft.json");
 });
 
 /** `reads` names a file that doesn't end in .json, so moving its link is refused. */

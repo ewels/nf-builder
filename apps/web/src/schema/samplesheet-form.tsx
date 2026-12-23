@@ -59,8 +59,9 @@ export function NoParam({
   if (!view.params.some(isFree))
     return (
       <p>
-        Every parameter that takes a file already has a samplesheet. Unlink one
-        first.
+        {view.params.some((p) => p.badEntry)
+          ? "No parameter is free. Open the list to see why."
+          : "Every parameter that takes a file already has a samplesheet. Unlink one first."}
       </p>
     );
   return null;

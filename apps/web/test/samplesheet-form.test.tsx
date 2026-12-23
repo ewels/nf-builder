@@ -233,4 +233,17 @@ describe("F-721 samplesheet form", () => {
     show({ params: [{ ...READS, badEntry: true }, param("genome")] });
     expect(trigger().textContent).toContain("genome");
   });
+
+  it("F-721 FI-13: with no free param and a bad entry it sends to the list for why", () => {
+    show({
+      params: [
+        param("reads", { linked: "a.json" }),
+        param("genome", { badEntry: true }),
+      ],
+    });
+    expect(host.textContent).toContain(
+      "No parameter is free. Open the list to see why.",
+    );
+    expect(host.textContent).not.toContain("already has a samplesheet");
+  });
 });
