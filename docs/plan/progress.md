@@ -1469,6 +1469,7 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 ## 2026-12-23 · Settings cog and a clickable app name · Claude (maintainer-directed)
 - Did: maintainer request. The rail's Settings icon is a cog. With a project open, the Nextflow mark and "nf-builder" in the header are one button that opens the Workflow page; below 1200 px the mark alone is the button. The welcome and read-only headers are unchanged.
 - Decisions: UX-01 amended; no ADR.
-- State: `pnpm check` green; the F-708, F-717, F-719 and UX-01 end-to-end tests green locally.
-- Follow-up: `@visual` baselines that show the rail need retaking from CI's artifacts (ADR 0021). The screens in `docs/design/screens/` and the documentation site still show the old icon.
+- State: `pnpm check` green; the F-708, F-717, F-719 and UX-01 end-to-end tests green locally. The 57 changed `@visual` baselines come from PR #146's CI artifacts, viewed and committed (ADR 0021); only the icon changed in them.
+- Review: one finding, fixed: a tooltip on the new button covered the rail's Workflow item and took its clicks, so the button has none. The button also reuses `.btn-ghost`. An F-717 test measured the header while it changed to read-only; it now waits for it.
+- Follow-up: the screens in `docs/design/screens/` and the documentation site still show the old icon. Tooltips of controls at the right edge of the window ("Collapse details", "Theme") are cut off, which is older than this change.
 - Blockers: none new.
