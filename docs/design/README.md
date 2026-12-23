@@ -27,6 +27,12 @@ To recapture the screens, build the app, serve it under `/nf-builder/` on port 4
 BASE_PATH=/nf-builder/ pnpm build
 ```
 
+The palette needs the registry snapshot, which the `Pages` workflow adds to the site from the branch `registry-snapshot`. Without it, the screens say that no snapshot is available:
+
+```bash
+git fetch origin registry-snapshot && git archive FETCH_HEAD registry | tar -x -C apps/web/dist
+```
+
 ```bash
 mkdir -p .cache/site && ln -sfn "$PWD/apps/web/dist" .cache/site/nf-builder && python3 -m http.server 4180 --bind 127.0.0.1 --directory .cache/site
 ```

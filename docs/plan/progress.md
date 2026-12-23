@@ -1459,7 +1459,8 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Blockers: none new.
 
 ## 2026-12-23 · Screens retaken after the editor rail · Claude (maintainer-directed)
-- Did: closes the work of issue 132 (F-719 to F-725). Retook every screen in `docs/design/screens/` and the documentation site, and reprinted the style guide. New screens: Samplesheets, GitHub and Project settings. The capture spec opens the pages from the rail.
-- State: `pnpm check` green. No app code changed. The screens come from a production build of `main` at F-724, in the sandbox's Chromium; F-725 changes only the GitHub page of a project that isn't linked, which none of them shows.
+- Did: closes the work of issue 132 (F-719 to F-725). Retook every screen in `docs/design/screens/` and the documentation site, and reprinted the style guide. New screens: Samplesheets, GitHub and Project settings. The capture spec opens the pages from the rail, and `docs/design/README.md` now says to serve the registry snapshot with the build.
+- Fixed on the way, both from the canvas the rail made narrower (F-719): the minimap covered the end of the canvas toolbar in Split view at 1440 px, and the toolbar's last button was cut off in Split view at 1024 px. A canvas of 420 px or less has no minimap, and one of 235 px or less doesn't show the zoom percentage (screen readers still get it).
+- State: `pnpm check` green. The screens come from a production build of this branch, in the sandbox's Chromium, with the registry snapshot of 22 December.
 - Follow-up: issues 138 to 140 (metro map) and 144 (renaming in a second tab).
 - Blockers: none new.

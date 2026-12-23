@@ -1,15 +1,17 @@
 // Captures docs/design/screens/: the current app, 1440 x 900, light and dark. Run against a production build served
-// under /nf-builder/ (see docs/design/README.md). Reuses the e2e helpers.
-import { readFileSync } from "node:fs";
+// under /nf-builder/ with the registry snapshot (see docs/design/README.md). Reuses the e2e helpers.
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { createFakeRemote } from "../../../packages/sources/test/fixtures/github/fake-remote.ts";
 import { type Page, test } from "@playwright/test";
 import { canvasReady, layoutSettled, node, selectNode } from "../../../e2e/canvas.ts";
 import { dragConnection, handle } from "../../../e2e/connect.ts";
 import { expandPath, showFiles, treeRow } from "../../../e2e/files.ts";
 import { dragToCanvas } from "../../../e2e/palette-add.ts";
 import { openPopupByDoubleClick } from "../../../e2e/popup.ts";
-import { mockGithub } from "../../../e2e/github-mock.ts";
+import { importFromGithub, reportDialog } from "../../../e2e/github-import.ts";
+import { mockGithub, repoFromFiles } from "../../../e2e/github-mock.ts";
 import { FAKE_TOKEN, signInToGithub, tokens } from "../../../e2e/github-account.ts";
-import { githubPage, importLinked, openGithubPage, pushRepo } from "../../../e2e/github-push.ts";
+import { githubPage, openGithubPage } from "../../../e2e/github-push.ts";
 import { writeFiles } from "../../../e2e/metro.ts";
 import { appStarted } from "../../../e2e/projects.ts";
 import { openPage } from "../../../e2e/rail.ts";
@@ -36,9 +38,41 @@ async function template(page: Page) {
 
 test.use({ actionTimeout: 10_000 });
 
+/** The Samplesheet to MultiQC template as a repository on the mocked GitHub. */
+const REPO = "octo-tester/rnaseq-lite";
+const TEMPLATE = "packages/lang-2610/templates/samplesheet-multiqc";
+function templateRepo() {
+  const files = Object.fromEntries(
+    readdirSync(TEMPLATE, { recursive: true, encoding: "utf8" })
+      .filter((path) => statSync(`${TEMPLATE}/${path}`).isFile())
+      .map((path) => [path, { bytes: readFileSync(`${TEMPLATE}/${path}`) }]),
+  );
+  const remote = createFakeRemote({ repo: REPO, files });
+  const made = repoFromFiles(
+    REPO,
+    remote.initialCommit,
+    Object.entries(files).map(([path, f]) => ({ path, bytes: f.bytes })),
+  );
+  return {
+    ...made,
+    refs: { ...made.refs, main: made.sha },
+    blob: (sha: string) => {
+      const bytes = remote.blobBytes(sha);
+      return bytes === null ? null : Buffer.from(bytes);
+    },
+    remote,
+  };
+}
+
 test("welcome and new project", async ({ page }) => {
   await page.goto("./");
   await appStarted(page);
+  await createFromTemplate(page, "Hello world", "hello");
+  await canvasReady(page);
+  await template(page);
+  await page.goto("./");
+  await appStarted(page);
+  await page.waitForTimeout(1000);
   await shot(page, "01-welcome");
   const dialog = await openNewProjectDialog(page);
   await dialog.getByRole("radio", { name: "From a template" }).check({ force: true });
@@ -71,12 +105,17 @@ test("builder and edit popup", async ({ page }) => {
 test("palette, views and problems", async ({ page }) => {
   await template(page);
   await page.getByPlaceholder("Search components").fill("fast");
+  await page.getByText(/^Snapshot from|modules and .* plugins/).first().waitFor();
+  await page.waitForTimeout(1500);
   await shot(page, "08-palette-search");
   await page.getByPlaceholder("Search components").fill("");
+  await selectNode(page, "main.nf#/fastqc");
   await page.getByRole("radio", { name: "Split" }).first().click();
   await shot(page, "09-split-view");
   await page.getByRole("radio", { name: "Graph" }).first().click();
-  await page.getByRole("button", { name: /suggestion|problem/i }).first().click();
+  const mainNf = readFileSync(`${TEMPLATE}/main.nf`, "utf8");
+  await writeFiles(page, [{ path: "main.nf", text: mainNf.replace("MULTIQC(reports)", "MULTIQC(report)") }]);
+  await page.getByRole("button", { name: /^\d+ problems?$/ }).first().click();
   await shot(page, "10-problems-panel");
 });
 
@@ -109,16 +148,18 @@ test("code", async ({ page }) => {
 test("GitHub", async ({ page }) => {
   // the date is in the prefilled branch name
   await page.clock.setFixedTime(new Date(2026, 11, 16, 12, 0, 0));
-  await mockGithub(page, [pushRepo()], {}, { tokens: tokens() });
+  await mockGithub(page, [templateRepo()], {}, { tokens: tokens() });
   await page.goto("./");
   await appStarted(page);
   await signInToGithub(page, FAKE_TOKEN);
-  await importLinked(page);
+  await (await importFromGithub(page, REPO, "")).waitFor({ state: "hidden" });
+  await reportDialog(page).getByRole("button", { name: "Done" }).click();
+  await canvasReady(page);
   await page.getByRole("button", { name: "Hide storage notice" }).click();
-  const mainNf = readFileSync("tools/oracle/cases/s1-legacy-calls-typed-module/main.nf", "utf8");
+  const read = (path: string) => readFileSync(`${TEMPLATE}/${path}`, "utf8");
   await writeFiles(page, [
-    { path: "main.nf", text: mainNf.replace("count: ", "reads: ") },
-    { path: "nextflow.config", text: "process.cpus = 2\n" },
+    { path: "main.nf", text: read("main.nf").replace("One row of the samplesheet.", "One sample: a row of the samplesheet.") },
+    { path: "nextflow.config", text: `${read("nextflow.config")}\nprocess.cpus = 2\n` },
   ]);
   await openGithubPage(page);
   await githubPage(page).getByRole("button", { name: /main\.nf/ }).first().click();
@@ -191,6 +232,8 @@ test("tutorial", async ({ page }) => {
   await page.getByRole("button", { name: /^Auto-layout/ }).click();
   await layoutSettled(page);
   await page.getByRole("button", { name: /^Fit view/ }).click();
+  // a focused button keeps its tooltip open
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.mouse.move(700, 895);
   await page.waitForTimeout(6500);
   await shot(page, "17-tutorial-result");
