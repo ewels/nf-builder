@@ -20,6 +20,18 @@ describe("IO-01 unsaved work", () => {
     ).toBe(false);
   });
 
+  it("F-725 IO-01: creating a repository, or one not linked yet, asks before leaving", () => {
+    for (const hasProject of [true, false])
+      expect(
+        hasUnsavedWork({
+          hasProject,
+          save: save("saved"),
+          drafts: 0,
+          linking: true,
+        }),
+      ).toBe(true);
+  });
+
   it("F-722 IO-01: a running push asks before leaving, with or without an open project", () => {
     for (const hasProject of [true, false])
       expect(

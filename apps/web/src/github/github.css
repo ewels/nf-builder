@@ -201,3 +201,14 @@
     width: 280px;
   }
 }
+
+/* over the page's muted paragraphs: the form's alert reads as an error */
+.github-create .dialog-error {
+  color: var(--danger-text);
+}
+
+/* a repository name is one word of up to 100 characters */
+.github-create p,
+.github-create .error {
+  overflow-wrap: anywhere;
+}

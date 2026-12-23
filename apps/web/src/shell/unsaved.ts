@@ -14,8 +14,11 @@ export function hasUnsavedWork(input: {
   readonly unpushed?: number;
   /** A push is running, for any project (F-722). */
   readonly pushing?: boolean;
+  /** A repository is being created, or one isn't linked yet: a reload would lose the only record of it (F-725). */
+  readonly linking?: boolean;
 }): boolean {
-  if (input.drafts > 0 || input.pushing === true) return true;
+  if (input.drafts > 0 || input.pushing === true || input.linking === true)
+    return true;
   if (input.hasProject && (input.unpushed ?? 0) > 0) return true;
   return input.hasProject && input.save.status !== "saved";
 }

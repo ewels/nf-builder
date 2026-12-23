@@ -713,4 +713,45 @@ describe("F-408 baselines (ADR 0114, ADR 0118)", () => {
     expect((await db.readBaseline("a"))[0]?.sha).toBe(sha("5"));
     db.close();
   });
+
+  it("F-725 IO-22 IO-13: linkProject stores the source and the whole baseline in one transaction and leaves updatedAt alone", async () => {
+    const db = await fresh().db;
+    await db.createProject(
+      meta("a", {
+        source: { kind: "zip", name: "x.zip", sha256: "f".repeat(64) },
+        updatedAt: 55,
+      }),
+      [{ path: "m.nf", text: "1" }],
+    );
+    await db.createProject(
+      meta("b", { source: source(sha("1")) }),
+      [{ path: "m.nf", text: "1" }],
+      [entry("m.nf", "2")],
+    );
+    const link = source(sha("4"));
+    await expect(
+      db.linkProject("b", link, [entry("README.md", "5")]),
+    ).rejects.toThrow("This project was linked to GitHub in another tab.");
+    await expect(
+      db.linkProject("missing", link, [entry("README.md", "5")]),
+    ).rejects.toThrow("This project was deleted in another tab.");
+    expect((await db.readProject("b"))?.project.source).toEqual(
+      source(sha("1")),
+    );
+    expect((await db.readBaseline("b")).map((e) => e.path)).toEqual(["m.nf"]);
+    expect(await db.readBaseline("missing")).toEqual([]);
+
+    const next = await db.linkProject("a", link, [
+      entry("README.md", "5"),
+      entry("m.nf", "6"),
+    ]);
+    expect(next.source).toEqual(link);
+    expect(next.updatedAt).toBe(55);
+    expect((await db.readProject("a"))?.project).toEqual(next);
+    expect((await db.readBaseline("a")).map((e) => e.path)).toEqual([
+      "README.md",
+      "m.nf",
+    ]);
+    db.close();
+  });
 });

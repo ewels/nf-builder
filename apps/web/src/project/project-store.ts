@@ -23,6 +23,7 @@ import { toast } from "../ui/toast-store";
 import {
   INITIAL_STATUS,
   type NewProjectLink,
+  type ProjectMeta,
   type RestoredBackup,
   type WorkspaceApi,
   type WorkspaceStatus,
@@ -565,6 +566,14 @@ export function useProjects<T>(
   selector: (state: ProjectUiState & ProjectActions) => T,
 ): T {
   return useStore(projectStore(), selector);
+}
+
+/** A project by id: from the list, or the open one. */
+export function storedProject(id: string): ProjectMeta | null {
+  const { current, projects } = projectStore().getState().status;
+  return (
+    projects.find((p) => p.id === id) ?? (current?.id === id ? current : null)
+  );
 }
 
 /** Starts the workspace once from `main.tsx`. */

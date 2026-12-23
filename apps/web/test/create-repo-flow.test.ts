@@ -2,6 +2,7 @@ import type { GithubClient } from "@nf-builder/sources/github";
 import { describe, expect, it, vi } from "vitest";
 import {
   createRemoteRepository,
+  repoChoice,
   resolveOwner,
 } from "../src/github/create-repo-flow";
 
@@ -55,5 +56,23 @@ describe("F-413 create repository flow", () => {
     expect(await resolveOwner(deps("me"))).toBe("me");
     c.user.mockRejectedValue(new Error("no"));
     expect(await resolveOwner(deps(null))).toBeNull();
+  });
+});
+
+describe("F-725 shared parts", () => {
+  it("F-725 IO-22: repoChoice names the field a problem belongs on", () => {
+    const form = { enabled: true, owner: "octo", name: "n", private: false };
+    expect(repoChoice(form)).toEqual({
+      owner: "octo",
+      name: "n",
+      private: false,
+    });
+    expect(repoChoice({ ...form, owner: "" })).toEqual({
+      error: "Enter the account or organisation that will own it.",
+      field: "owner",
+    });
+    expect(repoChoice({ ...form, name: "a b" })).toMatchObject({
+      field: "name",
+    });
   });
 });
