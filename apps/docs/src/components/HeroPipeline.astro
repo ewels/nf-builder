@@ -99,7 +99,7 @@ const words = NODES.map((n) => n.word).join(", ");
     border: 1px solid var(--border);
     border-radius: var(--radius-2);
     background: var(--surface);
-    box-shadow: var(--shadow-2);
+    box-shadow: var(--shadow-1);
     color: var(--text);
     font-family: var(--font-ui);
     font-weight: var(--weight-semibold);
@@ -124,7 +124,7 @@ const words = NODES.map((n) => n.word).join(", ");
     border-radius: calc(var(--radius-2) - 1px) calc(var(--radius-2) - 1px) 0 0;
     background: var(--kind-bg);
     color: var(--kind-fg);
-    font-size: calc(13 * var(--u));
+    font-size: max(calc(13 * var(--u)), 11px);
     line-height: calc(26 * var(--u));
     letter-spacing: var(--tracking-caps);
     text-transform: uppercase;
@@ -239,7 +239,8 @@ const words = NODES.map((n) => n.word).join(", ");
 
         button.addEventListener("keydown", (event) => {
           const arrow = ARROWS[event.key];
-          if (!arrow) return;
+          // Alt+Left and the like belong to the browser.
+          if (!arrow || event.altKey || event.ctrlKey || event.metaKey) return;
           event.preventDefault();
           const step = event.shiftKey ? 32 : 8;
           move(node.x + arrow[0] * step, node.y + arrow[1] * step);

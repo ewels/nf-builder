@@ -1,5 +1,6 @@
-// The documentation share cards (1200x630). sharp draws an SVG base, then lays the text on top with the Inter files we
-// ship: <text> in the SVG would take whatever font the machine has.
+// The documentation share cards (1200x630). sharp draws an SVG base, then lays the text on top from the Inter files we
+// ship (a character Inter lacks still falls back to the machine's fonts): <text> in the SVG would take whatever font the
+// machine has.
 import { createRequire } from "node:module";
 import sharp from "sharp";
 import { readTokens } from "../../../scripts/gen-design.ts";
