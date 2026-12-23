@@ -13,14 +13,14 @@ ADR 0071 also shows a tooltip "at once on focus", and the component kept it whil
 
 This amends ADR 0071's Tooltips point.
 
-- A tooltip above or below its button opens on the other side when it doesn't fit on its own side and does fit there. It moves sideways to stay 4 px inside the window.
+- A tooltip asked for above its button opens below when it doesn't fit above and does fit below. One asked for below stays there: callers ask for it where above is covered or cut off. Both move sideways to stay 4 px inside the window.
 - Rail tooltips keep their place at the right of the rail.
 - Only a visible focus (`:focus-visible`) opens a tooltip. A focus from a mouse click, or one given back by script after a mouse action, doesn't.
-- When the pointer leaves the button and the tooltip, the tooltip closes, even if the button has the focus.
+- When the pointer leaves the button and the tooltip, the tooltip closes. It stays only if the keyboard brought the focus there before the pointer came (WCAG 1.4.13).
 
 ## Consequences
 
-- A caller doesn't have to choose a side that fits the window. Only the window is measured, so a list that scrolls, such as the problems list, can still cut off a very long tooltip.
+- A caller doesn't have to choose a side that fits the window. Only the window is measured, not a list that scrolls and cuts the tooltip off.
 - End-to-end tests of a tooltip on focus press a key first, as script focus after a mouse click isn't visible focus.
 - The place is worked out when the tooltip opens or its text changes, not while the window is resized.
 - `apps/web/test/tooltip-placement.test.ts`, `apps/web/test/tooltip.test.tsx` and an end-to-end test of the header's buttons in light and dark check it.

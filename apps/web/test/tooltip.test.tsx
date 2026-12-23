@@ -273,7 +273,7 @@ describe("F-319 tooltip in the window", () => {
     expect(tip(host)).toBeNull();
   });
 
-  it("F-319 UX-21 QA-10: keyboard focus shows it at once, and the pointer leaving closes it", () => {
+  it("F-319 UX-21 QA-10: WCAG 1.4.13: keyboard focus shows it at once, and a pointer passing over doesn't close it", () => {
     vi.useFakeTimers();
     const { host, button } = mountButton();
     act(() => button.focus());
@@ -281,6 +281,8 @@ describe("F-319 tooltip in the window", () => {
     pointer(host, "mouseover");
     pointer(host, "mouseout");
     act(() => void vi.advanceTimersByTime(300));
+    expect(tip(host)).not.toBeNull();
+    act(() => button.blur());
     expect(tip(host)).toBeNull();
   });
 });

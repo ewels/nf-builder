@@ -18,12 +18,12 @@ describe("F-319 UX-21 QA-10: tooltip placement", () => {
     ],
     ["top stays where it fits", "top", [700, 400], TIP, WINDOW, "top", 0],
     [
-      "bottom flips at the window's foot",
+      "bottom stays at the window's foot",
       "bottom",
       [700, 866],
       TIP,
       WINDOW,
-      "top",
+      "bottom",
       0,
     ],
     [

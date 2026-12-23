@@ -18,14 +18,11 @@ export function placeTooltip(
   view: { width: number; height: number },
 ): { side: TooltipSide; shift: number } {
   if (side === "right") return { side, shift: 0 };
-  const room = {
-    top: anchor.top - GAP - EDGE,
-    bottom: view.height - anchor.bottom - GAP - EDGE,
-  };
-  const other = side === "top" ? "bottom" : "top";
-  const flip = tip.height > room[side] && tip.height <= room[other];
+  // a caller asks for the bottom because above is covered or clipped, so only the top flips
+  const needed = tip.height + GAP + EDGE;
+  const flip = anchor.top < needed && view.height - anchor.bottom >= needed;
   const left = anchor.left + anchor.width / 2 - tip.width / 2;
   // the left edge wins, so a tooltip wider than the window can be read from its start
   const placed = Math.max(EDGE, Math.min(left, view.width - EDGE - tip.width));
-  return { side: flip ? other : side, shift: placed - left };
+  return { side: flip ? "bottom" : side, shift: placed - left };
 }

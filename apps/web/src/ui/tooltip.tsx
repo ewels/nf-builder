@@ -1,6 +1,6 @@
 // A tooltip for one focusable child (F-319, UX-21, WCAG 1.4.13): shown on hover after 500 ms and on keyboard focus at
-// once, dismissed with Escape, and kept while the pointer is over it. It closes when the pointer leaves, whatever has the
-// focus. It describes the child only when its text adds to the child's accessible name (a shortcut), so a screen reader
+// once, dismissed with Escape, and kept while the pointer is over it. It closes when the pointer leaves, unless the
+// keyboard put the focus there. It describes the child only when its text adds to the child's accessible name (a shortcut), so a screen reader
 // doesn't hear the name twice. It stays inside the window (ADR 0139).
 import {
   cloneElement,
@@ -46,6 +46,8 @@ export function Tooltip({
 }: TooltipProps): JSX.Element {
   const id = useId();
   const [shown, setShown] = useState(false);
+  /** The keyboard put the focus here; not a click, nor focus handed back while the pointer is on it. */
+  const focused = useRef(false);
   const hovered = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const anchor = useRef<HTMLSpanElement>(null);
@@ -99,7 +101,9 @@ export function Tooltip({
     hovered.current = false;
     clear();
     // a short grace lets the pointer travel from the child onto the tooltip
-    timer.current = setTimeout(() => setShown(false), LEAVE_GRACE_MS);
+    timer.current = setTimeout(() => {
+      if (!focused.current) setShown(false);
+    }, LEAVE_GRACE_MS);
   };
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the child is a button, whose Enter and Space are clicks
@@ -118,10 +122,12 @@ export function Tooltip({
       onFocus={(event) => {
         // a mouse click focuses too, and so does focus handed back by script after one
         if (!event.target.matches(":focus-visible")) return;
+        focused.current = !hovered.current;
         clear();
         setShown(true);
       }}
       onBlur={() => {
+        focused.current = false;
         if (!hovered.current) setShown(false);
       }}
       onKeyDown={(event) => {
