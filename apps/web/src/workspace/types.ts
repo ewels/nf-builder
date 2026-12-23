@@ -248,6 +248,12 @@ export interface WorkspaceStatus {
   readonly save: SaveState;
 }
 
+/** Why a project can't be linked to a repository (F-725): another tab got there first. */
+export const LINK_REFUSALS = {
+  linked: "This project was linked to GitHub in another tab.",
+  deleted: "This project was deleted in another tab.",
+} as const;
+
 /** The status before the database has opened, on both sides of the bridge. */
 export const INITIAL_STATUS: WorkspaceStatus = {
   seq: 0,
@@ -381,6 +387,8 @@ export interface WorkspaceApi extends PageEngineApi {
   recordPush(projectId: string, push: RecordedPush): Promise<ProjectMeta>;
   /** F-725: links a stored project that has no GitHub source to a repository just created for it: source and the whole starting tree as baseline, in one transaction. Not an edit. */
   linkProject(projectId: string, link: NewProjectLink): Promise<ProjectMeta>;
+  /** F-725: rejects as `linkProject` would for the stored project, read afresh, so no repository is created for it. Either refusal pushes the fresh `projects` and `current`. */
+  checkLinkable(projectId: string): Promise<void>;
   /** The number of files in each stored project, counted from the keys; `.nf-builder/` is left out and an empty project has no entry (F-714, UX-60). */
   projectFileCounts(): Promise<Readonly<Record<string, number>>>;
   flush(): Promise<SaveState>;

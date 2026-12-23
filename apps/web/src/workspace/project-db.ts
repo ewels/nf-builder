@@ -10,6 +10,7 @@ import type {
   RecordedPush,
   StoredFile,
 } from "./types";
+import { LINK_REFUSALS } from "./types";
 
 export const DB_NAME = "nf-builder";
 export const DB_VERSION = 3;
@@ -65,6 +66,8 @@ export interface ProjectDb {
     source: GithubSource,
     baseline: readonly BaselineEntry[],
   ): Promise<ProjectMeta>;
+  /** F-725: throws `linkProject`'s refusal for the stored project, if it has one. */
+  checkLinkable(id: string): Promise<void>;
   renameProject(
     id: string,
     name: string,
@@ -82,6 +85,13 @@ export interface ProjectDb {
   putSetting(key: string, value: unknown): Promise<void>;
   deleteSetting(key: string): Promise<void>;
   close(): void;
+}
+
+function assertLinkable(
+  meta: ProjectMeta | undefined,
+): asserts meta is ProjectMeta {
+  if (!meta) throw new Error(LINK_REFUSALS.deleted);
+  if (meta.source?.kind === "github") throw new Error(LINK_REFUSALS.linked);
 }
 
 /** `MIGRATIONS[v]` upgrades a database from version `v - 1` to `v`. A shipped step is never edited. */
@@ -373,9 +383,7 @@ export async function openProjectDb(
       let next: ProjectMeta | undefined;
       await write(async (tx) => {
         const meta = await readMeta(tx, id);
-        if (!meta) throw new Error("This project was deleted in another tab.");
-        if (meta.source?.kind === "github")
-          throw new Error("This project was linked to GitHub in another tab.");
+        assertLinkable(meta);
         next = { ...meta, source };
         tx.objectStore("projects").put(next);
         const baselines = tx.objectStore("baselines");
@@ -384,6 +392,10 @@ export async function openProjectDb(
         tx.commit?.();
       }, WITH_BASELINES);
       return next as ProjectMeta;
+    },
+
+    async checkLinkable(id) {
+      assertLinkable(await readMeta(db.transaction("projects"), id));
     },
 
     async fileCounts() {

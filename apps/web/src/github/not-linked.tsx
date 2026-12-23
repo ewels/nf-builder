@@ -2,6 +2,7 @@
 // to it. The attempt is `link-store`'s, so it goes on when the page is left.
 import { repoNameFor } from "@nf-builder/sources/github";
 import { type JSX, useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useProjects } from "../project/project-store";
 import { ignoreRepeat } from "../ui/focus-rules";
 import { githubAccount, useGithubAccount } from "./account-store";
@@ -24,6 +25,7 @@ export default function NotLinked(): JSX.Element {
   const session = useLinkSession(projectId);
   const { phase, typed, created } = session;
   const formRef = useRef<HTMLFormElement>(null);
+  const signInRef = useRef<HTMLButtonElement>(null);
   const reasonId = useId();
 
   // in a Studio the login is unknown: GET /user fills Owner
@@ -66,6 +68,7 @@ export default function NotLinked(): JSX.Element {
     <button
       // keyed apart from the submit button, so signing in replaces it and the focus goes on to the title
       key="sign-in"
+      ref={signInRef}
       type="button"
       className="btn btn-primary btn-lg"
       onClick={(event) => openDialog(event.currentTarget)}
@@ -84,8 +87,14 @@ export default function NotLinked(): JSX.Element {
   );
   if (signedOut && !busy && created === null)
     return (
-      <div className="page-missing">
+      <div className="page-missing github-create">
         {heading}
+        {/* signing out doesn't stop an attempt: how it ended is still said */}
+        {problem === null ? null : (
+          <p className="dialog-error" role="alert">
+            {problem.message}
+          </p>
+        )}
         <p>Sign in to GitHub to create a repository.</p>
         <div className="page-missing-action">{signInButton}</div>
       </div>
@@ -163,11 +172,17 @@ export default function NotLinked(): JSX.Element {
             type="button"
             className="btn btn-secondary btn-lg"
             onClick={() => {
-              if (projectId !== null) linkStore().getState().forget(projectId);
-              // the user's own click: on to what they can change now
-              formRef.current
-                ?.querySelectorAll<HTMLInputElement>('input[type="text"]')[1]
-                ?.focus();
+              // rendered first: signed out, the form gives way to Sign in
+              flushSync(() => {
+                if (projectId !== null)
+                  linkStore().getState().forget(projectId);
+              });
+              // the user's own click: on to what they can do now
+              const name =
+                formRef.current?.querySelectorAll<HTMLInputElement>(
+                  'input[type="text"]',
+                )[1];
+              (signInRef.current ?? name)?.focus();
             }}
           >
             Use another repository

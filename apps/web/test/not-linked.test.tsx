@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { GithubError } from "@nf-builder/sources/github";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -266,20 +265,32 @@ describe("F-725 the page of a project that isn't linked", () => {
     githubAccount().setState({ client });
   });
 
-  it("F-725 step 2 UX-63: a refusal shows on its field", async () => {
+  it("F-725 UX-63: a failure after signing out is still said", async () => {
     open(project("p", "Mine"));
-    await show();
+    await show("none");
     session("p", {
-      problem: {
-        message: new GithubError("repo-exists", "x").kind,
-        field: "name",
-        signIn: false,
-      },
+      problem: { message: "Couldn't.", field: "name", signIn: false },
       epoch: githubAccount().getState().epoch,
     });
-    expect(field("Repository name").getAttribute("aria-invalid")).toBe("true");
-    expect(host.querySelector('[role="alert"]')?.textContent).toBe(
-      "repo-exists",
-    );
+    expect(host.querySelector("form")).toBeNull();
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Couldn't.");
+  });
+
+  it("F-725 UX-63 WCAG-2.4.3: Use another repository while signed out leaves the focus on Sign in", async () => {
+    open(project("p", "Mine"));
+    session("p", { created: made });
+    await show("none");
+    const other = button("Use another repository") as HTMLButtonElement;
+    other.focus();
+    await act(async () => other.click());
+    expect(host.querySelector("form")).toBeNull();
+    expect(document.activeElement).toBe(button("Sign in to GitHub…"));
+  });
+
+  it("F-725 UX-63: Owner and Repository name are in the code font", async () => {
+    open(project("p", "Mine"));
+    await show();
+    expect(field("Owner").classList.contains("mono")).toBe(true);
+    expect(field("Repository name").classList.contains("mono")).toBe(true);
   });
 });

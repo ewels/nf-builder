@@ -206,3 +206,9 @@
 .github-create .dialog-error {
   color: var(--danger-text);
 }
+
+/* a repository name is one word of up to 100 characters */
+.github-create p,
+.github-create .error {
+  overflow-wrap: anywhere;
+}

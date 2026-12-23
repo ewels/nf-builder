@@ -151,6 +151,7 @@ describe("F-722 GitHub page", () => {
     expect(account.className).toBe("btn btn-secondary btn-lg");
     await act(async () => account.click());
     expect(githubAccount().getState().dialogOpen).toBe(true);
+    expect(githubAccount().getState().opener).toBe(account);
   });
 
   it("F-725 UX-63 WCAG-2.4.3: linking changes the page in place and moves the focus to its title", async () => {

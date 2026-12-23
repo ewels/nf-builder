@@ -691,4 +691,55 @@ describe("F-725 linking a project to a repository created for it", () => {
       "github",
     );
   });
+
+  it("F-725 IO-22: a project linked or deleted in another tab is refused before anything is created, and the tab is told", async () => {
+    const s = setup();
+    const link = await starting();
+    const meta = await blank(s);
+    await s.workspace.openProject(meta.id);
+    let status: WorkspaceStatus | undefined;
+    await s.workspace.watch((next) => {
+      status = next;
+    });
+    await s.workspace.checkLinkable(meta.id);
+    // the other tab, on the same database
+    const other = await openProjectDb(s.factory);
+    await other.linkProject(meta.id, link.source, link.baseline);
+    expect(status?.current?.source).toBeUndefined();
+    for (const refused of [
+      () => s.workspace.checkLinkable(meta.id),
+      () => s.workspace.linkProject(meta.id, link),
+    ]) {
+      await expect(refused()).rejects.toThrow(
+        "This project was linked to GitHub in another tab.",
+      );
+      expect(status?.current?.source).toEqual(link.source);
+      expect(status?.projects[0]?.source).toEqual(link.source);
+    }
+    await other.deleteProject(meta.id);
+    await expect(s.workspace.checkLinkable(meta.id)).rejects.toThrow(
+      "This project was deleted in another tab.",
+    );
+    expect(status?.current).toBeNull();
+    expect(status?.projects).toEqual([]);
+    other.close();
+  });
+
+  it("F-725 IO-22: linkProject refusing a project deleted in another tab closes it and pushes the list", async () => {
+    const s = setup();
+    const meta = await blank(s);
+    await s.workspace.openProject(meta.id);
+    let status: WorkspaceStatus | undefined;
+    await s.workspace.watch((next) => {
+      status = next;
+    });
+    const other = await openProjectDb(s.factory);
+    await other.deleteProject(meta.id);
+    await expect(
+      s.workspace.linkProject(meta.id, await starting()),
+    ).rejects.toThrow("This project was deleted in another tab.");
+    expect(status?.current).toBeNull();
+    expect(status?.projects).toEqual([]);
+    other.close();
+  });
 });

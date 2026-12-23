@@ -29,10 +29,15 @@ import {
 } from "./github-push.ts";
 import {
   appStarted,
+  confirmDelete,
   createProjectInUi,
+  deleteDialog,
+  expectNoProject,
   readFile,
   readStoredDatabase,
+  reopenAfterReload,
   saveState,
+  switcher,
   writeFiles,
 } from "./projects.ts";
 import { openPage } from "./rail.ts";
@@ -448,7 +453,17 @@ test("F-725 UX-63: a GitHub import whose repository is gone isn't offered the fo
 test("F-725 UX-01 at 1440, 1200 and 1024 px, and at 1200 by 480: nothing overflows and the button can be reached", async ({
   page,
 }) => {
-  await mockGithub(page, [], {}, { tokens: tokens() });
+  await mockGithub(
+    page,
+    [],
+    {
+      api: (key) =>
+        key.endsWith("/git/ref/heads/main")
+          ? { status: 500, body: "{}" }
+          : undefined,
+    },
+    { tokens: tokens() },
+  );
   await openUnlinked(
     page,
     "a-project-with-a-rather-long-name-for-its-repository",
@@ -464,7 +479,69 @@ test("F-725 UX-01 at 1440, 1200 and 1024 px, and at 1200 by 480: nothing overflo
     await primary(page).scrollIntoViewIfNeeded();
     await expect(primary(page)).toBeInViewport({ ratio: 1 });
   }
+
+  // the longest name GitHub takes, in the status and the alert
+  await resize(page, { width: 1024, height: 768 });
+  await createRepositoryFromPage(page, { name: "a".repeat(100) });
+  await expect(githubPage(page).getByRole("alert")).toContainText(
+    "couldn't read it yet",
+  );
+  expect(await horizontalOverflow(page)).toBe(0);
+  // nor inside the page: nothing scrolls or spills sideways
+  expect(
+    await primary(page, "Link this project").evaluate((button) => {
+      const wide: string[] = [];
+      for (let el = button.parentElement; el; el = el.parentElement)
+        if (el.scrollWidth > el.clientWidth) wide.push(el.className);
+      return wide;
+    }),
+  ).toEqual([]);
 });
+
+for (const [how, reason] of [
+  ["linked", "This project was linked to GitHub in another tab."],
+  ["deleted", "This project was deleted in another tab."],
+] as const)
+  test(`F-725 IO-22: a project ${how} in another tab gets no second repository`, async ({
+    page,
+    context,
+  }) => {
+    const log = await mockGithub(page, [], {}, { tokens: tokens() });
+    const name = `f725-tabs-${how}`;
+    await openUnlinked(page, name);
+    const second = await context.newPage();
+    const otherLog = await mockGithub(second, [], {}, { tokens: tokens() });
+    await second.goto("./");
+    await appStarted(second);
+    await signInToGithub(second, FAKE_TOKEN);
+    await reopenAfterReload(second, name);
+    await openPage(second, /^GitHub/);
+    await expect(primary(second)).toBeVisible();
+
+    if (how === "linked") {
+      await createRepositoryFromPage(page);
+      await githubPageReady(page);
+    } else {
+      await switcher(page).click();
+      await page.getByRole("button", { name: "Delete project…" }).click();
+      await confirmDelete(deleteDialog(page));
+      await expectNoProject(page);
+    }
+    // the second tab is stale: it still shows the form
+    await createRepositoryFromPage(second);
+
+    await expect(
+      second.getByText(`${reason} Nothing was created.`),
+    ).toBeVisible();
+    await expect(primary(second)).toHaveCount(0);
+    if (how === "linked")
+      await expect(githubPage(second).locator(".page-path")).toHaveText(
+        `${FAKE_LOGIN}/${name}`,
+      );
+    else await expectNoProject(second);
+    expect(posts(otherLog)).toEqual([]);
+    expect(posts(log)).toHaveLength(how === "linked" ? 1 : 0);
+  });
 
 for (const scheme of SCHEMES)
   test(`F-725 QA-10 QA-14 in ${scheme}: axe signed out, ready, with a problem, and created but not linked`, async ({

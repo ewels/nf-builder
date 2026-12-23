@@ -96,6 +96,7 @@ export async function linkFor(
     if (o.signal?.aborted === true) throw error;
     throw new Error(
       `Created ${created.fullName} on GitHub, but couldn't read it yet. ${o.retry ?? "Press Create project to try again."}`,
+      { cause: error },
     );
   }
 }

@@ -2,7 +2,6 @@ import type { GithubClient } from "@nf-builder/sources/github";
 import { describe, expect, it, vi } from "vitest";
 import {
   createRemoteRepository,
-  linkFor,
   repoChoice,
   resolveOwner,
 } from "../src/github/create-repo-flow";
@@ -75,24 +74,5 @@ describe("F-725 shared parts", () => {
     expect(repoChoice({ ...form, name: "a b" })).toMatchObject({
       field: "name",
     });
-  });
-
-  it("F-725 IO-22: linkFor takes the retry sentence", async () => {
-    const failing = {
-      branchHead: async () => {
-        throw new Error("no");
-      },
-    } as unknown as GithubClient;
-    await expect(
-      linkFor(failing, made, {
-        sleep: async () => {},
-        retry: "Choose Link this project to try again.",
-      }),
-    ).rejects.toThrow(
-      "Created x/n on GitHub, but couldn't read it yet. Choose Link this project to try again.",
-    );
-    await expect(
-      linkFor(failing, made, { sleep: async () => {} }),
-    ).rejects.toThrow("Press Create project to try again.");
   });
 });

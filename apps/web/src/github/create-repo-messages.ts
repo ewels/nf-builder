@@ -21,6 +21,9 @@ export interface CreateRepoContext {
 
 const NOTHING = "Nothing was created.";
 
+export const TOKEN_REFUSED =
+  "GitHub didn't accept the token. Sign in again with a new token.";
+
 export function createRepoProblem(
   error: unknown,
   ctx: CreateRepoContext,
@@ -48,11 +51,7 @@ export function createRepoProblem(
         "owner",
       );
     case "unauthorized":
-      return problem(
-        "GitHub didn't accept the token. Sign in again with a new token.",
-        null,
-        !ctx.studio,
-      );
+      return problem(TOKEN_REFUSED, null, !ctx.studio);
     case "network":
       return problem(
         "Couldn't reach GitHub. Check your connection and try again.",

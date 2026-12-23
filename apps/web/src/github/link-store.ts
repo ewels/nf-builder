@@ -1,8 +1,9 @@
 // Creating a repository for an open project (F-725, ADR 0137): save, create, read, link. One session per project, in memory
 // only, so an attempt outlives the page and a created repository is never posted twice. No session holds a token (QA-33).
-import type {
-  CreatedRepository,
-  GithubClient,
+import {
+  type CreatedRepository,
+  type GithubClient,
+  GithubError,
 } from "@nf-builder/sources/github";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
@@ -14,7 +15,11 @@ import {
 } from "../project/project-store";
 import { currentPage } from "../shell/page-store";
 import { type ToastInput, toast } from "../ui/toast-store";
-import type { ProjectMeta, WorkspaceApi } from "../workspace/types";
+import {
+  LINK_REFUSALS,
+  type ProjectMeta,
+  type WorkspaceApi,
+} from "../workspace/types";
 import { type GithubMode, githubAccount } from "./account-store";
 import {
   createRemoteRepository,
@@ -24,6 +29,7 @@ import {
 import {
   type CreateRepoProblem,
   creationProblem,
+  TOKEN_REFUSED,
 } from "./create-repo-messages";
 import type { RepoForm } from "./repo-fields";
 import { githubSync } from "./sync-store";
@@ -59,7 +65,7 @@ export const NEW_LINK: LinkSession = {
 };
 
 export interface LinkStoreDeps {
-  workspace(): Pick<WorkspaceApi, "flush" | "linkProject">;
+  workspace(): Pick<WorkspaceApi, "flush" | "checkLinkable" | "linkProject">;
   client(): GithubClient;
   account(): {
     readonly mode: GithubMode;
@@ -141,15 +147,21 @@ export function createLinkStore(deps: LinkStoreDeps): LinkStore {
         const client = deps.client();
         // the latest name: the project may be renamed or deleted before the end
         const nameNow = () => deps.project(id)?.name ?? project.name;
-        const ended = (problem: CreateRepoProblem): void => {
-          if (deps.project(id) === null) {
+        /** `reason` is what the worker said: another tab may have linked or deleted the project. */
+        const ended = (problem: CreateRepoProblem, reason = ""): void => {
+          const deleted =
+            reason === LINK_REFUSALS.deleted || deps.project(id) === null;
+          // the form is gone, or about to be: a toast, whatever the page shows
+          if (deleted || reason === LINK_REFUSALS.linked) {
             remove(id);
-            if (created !== null)
-              deps.notify({
-                key: `link:${id}`,
-                tone: "error",
-                text: `Created ${created.fullName} on GitHub, but the project was deleted before it could be linked.`,
-              });
+            const text =
+              created !== null && deleted
+                ? `Created ${created.fullName} on GitHub, but the project was deleted before it could be linked.`
+                : created !== null || reason !== ""
+                  ? problem.message
+                  : null;
+            if (text !== null)
+              deps.notify({ key: `link:${id}`, tone: "error", text });
             return;
           }
           fail(id, problem);
@@ -192,6 +204,20 @@ export function createLinkStore(deps: LinkStoreDeps): LinkStore {
             return;
           }
           try {
+            await deps.workspace().checkLinkable(id);
+          } catch (error) {
+            const reason = reasonOf(error);
+            ended(
+              {
+                message: `${sentence(reason)} Nothing was created.`,
+                field: null,
+                signIn: false,
+              },
+              reason,
+            );
+            return;
+          }
+          try {
             created = await createRemoteRepository(
               { client: () => client, login: () => login },
               choice,
@@ -207,6 +233,7 @@ export function createLinkStore(deps: LinkStoreDeps): LinkStore {
           phase: { kind: "reading", slug },
           problem: null,
         });
+        let linkReason = "";
         try {
           const link = await linkFor(client, created, {
             retry: "Choose Link this project to try again.",
@@ -218,12 +245,26 @@ export function createLinkStore(deps: LinkStoreDeps): LinkStore {
             deps.markCreated(id);
             await deps.workspace().linkProject(id, link);
           } catch (error) {
+            linkReason = reasonOf(error);
             throw new Error(
-              `Created ${slug} on GitHub, but couldn't link this project to it: ${sentence(reasonOf(error))}`,
+              `Created ${slug} on GitHub, but couldn't link this project to it: ${sentence(linkReason)}`,
             );
           }
         } catch (error) {
-          ended({ message: reasonOf(error), field: null, signIn: false });
+          const cause = error instanceof Error ? error.cause : undefined;
+          // trying again can't help with a refused token
+          const refused =
+            cause instanceof GithubError && cause.kind === "unauthorized";
+          ended(
+            {
+              message: refused
+                ? `Created ${slug} on GitHub, but ${TOKEN_REFUSED}`
+                : reasonOf(error),
+              field: null,
+              signIn: refused && mode !== "studio",
+            },
+            linkReason,
+          );
           return;
         }
         const name = nameNow();

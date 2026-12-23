@@ -78,6 +78,7 @@ export function RepoFields(props: RepoFieldsProps): JSX.Element {
             aria-invalid={c.invalid}
             required
             type="text"
+            className={page ? "mono" : undefined}
             value={form.owner}
             placeholder="e.g. octocat"
             readOnly={locked}
@@ -100,6 +101,7 @@ export function RepoFields(props: RepoFieldsProps): JSX.Element {
             aria-invalid={c.invalid}
             required
             type="text"
+            className={page ? "mono" : undefined}
             value={form.name}
             placeholder="e.g. my-pipeline"
             readOnly={locked}

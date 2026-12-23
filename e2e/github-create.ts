@@ -46,12 +46,9 @@ export async function createWithRepository(
 /** Fills the GitHub page's form for a project that isn't linked and (unless `submit` is false) sends it. */
 export async function createRepositoryFromPage(
   page: Page,
-  o: { name?: string; owner?: string; submit?: boolean } = {},
-): Promise<Locator> {
+  o: { name?: string } = {},
+): Promise<void> {
   const view = githubPage(page);
-  if (o.owner !== undefined) await ownerField(view).fill(o.owner);
   if (o.name !== undefined) await repoNameField(view).fill(o.name);
-  if (o.submit !== false)
-    await view.getByRole("button", { name: "Create repository" }).click();
-  return view;
+  await view.getByRole("button", { name: "Create repository" }).click();
 }

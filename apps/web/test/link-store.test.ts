@@ -36,6 +36,7 @@ function setup() {
     createFail: null as Error | null,
     readFail: null as Error | null,
     linkFail: null as Error | null,
+    checkFail: null as Error | null,
     hold: null as Promise<void> | null,
   };
   const workspace = {
@@ -44,6 +45,10 @@ function setup() {
       return state.saveError === null
         ? { status: "saved" as const, error: null }
         : { status: "failed" as const, error: state.saveError };
+    },
+    checkLinkable: async () => {
+      state.events.push("check");
+      if (state.checkFail !== null) throw state.checkFail;
     },
     linkProject: async (
       id: string,
@@ -106,6 +111,7 @@ describe("F-725 link store", () => {
     await t.submit();
     expect(t.state.events).toEqual([
       "save",
+      "check",
       "create",
       "read",
       "mark p",
@@ -274,6 +280,66 @@ describe("F-725 link store", () => {
     expect(t.toasts.at(-1)?.text).toBe(
       "Created octo/pipe on GitHub, but the project was deleted before it could be linked.",
     );
+  });
+
+  it("F-725 IO-22: a project linked or deleted in another tab gets no POST, and the reason is a toast", async () => {
+    for (const reason of [
+      "This project was linked to GitHub in another tab.",
+      "This project was deleted in another tab.",
+    ]) {
+      const t = setup();
+      t.state.checkFail = new Error(reason);
+      await t.submit();
+      expect(t.state.posts).toEqual([]);
+      expect(t.store.getState().sessions).toEqual({});
+      expect(t.toasts).toEqual([
+        {
+          key: "link:p",
+          tone: "error",
+          text: `${reason} Nothing was created.`,
+        },
+      ]);
+    }
+  });
+
+  it("F-725 IO-22: a link refused after creating names the repository in a toast, even on the page", async () => {
+    const t = setup();
+    t.state.linkFail = new Error(
+      "This project was linked to GitHub in another tab.",
+    );
+    await t.submit();
+    expect(t.store.getState().sessions).toEqual({});
+    expect(t.toasts.at(-1)?.text).toBe(
+      "Created octo/pipe on GitHub, but couldn't link this project to it: This project was linked to GitHub in another tab.",
+    );
+    const gone = setup();
+    gone.state.linkFail = new Error("This project was deleted in another tab.");
+    await gone.submit();
+    expect(gone.toasts.at(-1)?.text).toBe(
+      "Created octo/pipe on GitHub, but the project was deleted before it could be linked.",
+    );
+  });
+
+  it("F-725 IO-22 QA-33: a token refused while reading offers Sign in and keeps the repository", async () => {
+    const t = setup();
+    t.state.readFail = new GithubError("unauthorized", "x");
+    await t.submit();
+    expect(t.session().problem).toEqual({
+      message:
+        "Created octo/pipe on GitHub, but GitHub didn't accept the token. Sign in again with a new token.",
+      field: null,
+      signIn: true,
+    });
+    expect(t.session().created?.fullName).toBe("octo/pipe");
+    // a Studio has no sign-in
+    t.state.mode = "studio";
+    await t.submit();
+    expect(t.session().problem?.signIn).toBe(false);
+    t.state.mode = "token";
+    t.state.readFail = null;
+    await t.submit();
+    expect(t.state.posts).toEqual(["octo/pipe"]);
+    expect(t.state.linked).toEqual(["p"]);
   });
 
   it("F-725 QA-33: neither the state nor a toast holds the token", async () => {
