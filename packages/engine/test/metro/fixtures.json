@@ -42,6 +42,30 @@
       }
     },
     {
+      "id": "f723-seqera",
+      "mmd": "cases/f723-seqera.mmd",
+      "svg": "cases/f723-seqera.svg",
+      "validate": {
+        "expect": "ok"
+      }
+    },
+    {
+      "id": "f723-lines",
+      "mmd": "cases/f723-lines.mmd",
+      "svg": "cases/f723-lines.svg",
+      "validate": {
+        "expect": "ok"
+      }
+    },
+    {
+      "id": "f723-no-legend",
+      "mmd": "cases/f723-no-legend.mmd",
+      "svg": "cases/f723-no-legend.svg",
+      "validate": {
+        "expect": "ok"
+      }
+    },
+    {
       "id": "rnaseq-metro",
       "mmd": "upstream/rnaseq_metro.mmd",
       "svg": "upstream/rnaseq_metro.svg",

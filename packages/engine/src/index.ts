@@ -250,10 +250,17 @@ export { commandLabel } from "./history/labels";
 export type { HoverEntry, HoverKind, HoverResult } from "./hover/hover";
 export * from "./layout";
 export { hashText as metroHash, readMetroHeader } from "./metro/format";
+export { LINE_COLOURS } from "./metro/lines";
 export {
   METRO_MMD_PATH,
   METRO_SVG_PATH,
 } from "./metro/paths";
+export {
+  type MetroFile,
+  type MetroFileLine,
+  type MetroFileStation,
+  readMetroFile,
+} from "./metro/read";
 export { svgSourceHash } from "./metro/svg";
 export type {
   Binding,

@@ -174,4 +174,64 @@ describe("F-607 engine service metro map", () => {
     expect(result.files.map((f) => f.path)).toEqual(["README.md"]);
     expect(await service.readFile(MMD)).toBe(before);
   });
+
+  it("F-723 step 2 FI-52: adding a call keeps the settings in the same undo step", async () => {
+    const service = await opened();
+    must(
+      await service.apply(
+        {
+          kind: "updateMetroMap",
+          style: "seqera",
+          line: { id: "main", name: "Reads", colour: "#e7298a" },
+        },
+        await rev(service),
+      ),
+    );
+    const before = await service.readFile(MMD);
+    const applied = must(
+      await service.apply(
+        { kind: "addCall", target, callee: "C" },
+        await rev(service),
+      ),
+    ) as { files: readonly { path: string }[] };
+    expect(applied.files.map((f) => f.path).sort()).toEqual([MMD, "main.nf"]);
+    const after = await service.readFile(MMD);
+    expect(after).toContain("c[C]");
+    expect(after).toContain("%%metro style: seqera\n");
+    expect(after).toContain("| Reads | #e7298a\n");
+    must(await service.undo(await rev(service)));
+    expect(await service.readFile(MMD)).toBe(before);
+  });
+
+  it("F-723 FI-52: renaming a line by hand isn't out of date until the workflow changes", async () => {
+    const service = await opened();
+    must(
+      await service.apply(
+        { kind: "updateMetroMap", line: { id: "main", name: "Reads" } },
+        await rev(service),
+      ),
+    );
+    const mine = ((await service.readFile(MMD)) as string).replace(
+      "Reads",
+      "Mine",
+    );
+    must(
+      await service.apply(
+        { kind: "replaceFileText", path: MMD, text: mine },
+        await rev(service),
+      ),
+    );
+    const codes = async () =>
+      must(await service.diagnostics()).diagnostics.filter(
+        (d) => d.code === "metro-out-of-date",
+      );
+    expect(await codes()).toEqual([]);
+    must(
+      await service.apply(
+        { kind: "addCall", target, callee: "C" },
+        await rev(service),
+      ),
+    );
+    expect(await codes()).toHaveLength(1);
+  });
 });

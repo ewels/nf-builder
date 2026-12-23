@@ -4,8 +4,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { createEditState } from "../../src/edit/apply";
 import { metroMapText } from "../../src/metro/generate";
+import { METRO_MMD_PATH } from "../../src/metro/paths";
 import { loadTemplateSet, templateFiles } from "../../src/templates";
-import { version } from "../edit/helpers";
+import { accepted, version } from "../edit/helpers";
 import { readTree } from "../model/read-tree";
 
 describe("F-607 template maps", () => {
@@ -47,6 +48,28 @@ describe("F-607 oracle case maps", () => {
       const state = await createEditState(version, readTree(join(CASES, id)));
       const text = metroMapText(state);
       expect(text, id).not.toBeNull();
+      await expect(text).toMatchFileSnapshot(`./cases/${id}.mmd`);
+    }
+  });
+});
+
+describe("F-723 oracle case maps", () => {
+  it("F-723 step 6: maps with settings equal their goldens", async () => {
+    const state = await createEditState(
+      version,
+      readTree(join(CASES, "f205-canvas")),
+    );
+    state.model.setFile(METRO_MMD_PATH, metroMapText(state) as string);
+    const cases = {
+      "f723-seqera": { style: "seqera", legend: "right" },
+      "f723-lines": {
+        line: { id: "l2", name: 'QC "A" & <B>', colour: "#e7298a" },
+      },
+      "f723-no-legend": { legend: "none" },
+    } as const;
+    for (const [id, change] of Object.entries(cases)) {
+      const result = accepted(state, { kind: "updateMetroMap", ...change });
+      const text = result.files.find((f) => f.path === METRO_MMD_PATH)?.text;
       await expect(text).toMatchFileSnapshot(`./cases/${id}.mmd`);
     }
   });

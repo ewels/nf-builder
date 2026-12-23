@@ -1,3 +1,4 @@
+import type { EditCommand } from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
 import { applyPatches } from "../../src/edit/patches";
 import { METRO_MMD_PATH } from "../../src/metro/paths";
@@ -138,5 +139,163 @@ describe("F-607 addMetroMap and regenerateMetroMap", () => {
       result.inverse,
     );
     expect(undone.files.get(METRO_MMD_PATH)).toBe(`${generated}%% mine\n`);
+  });
+});
+
+describe("F-723 updateMetroMap", () => {
+  const branching = `${proc("A")}\n${proc("B")}\n${proc("C")}\nworkflow {\n    a = A(channel.of(1))\n    B(a)\n    C(a)\n}\n`;
+  const withMap = async (extra: Record<string, string> = {}) => {
+    const state = await stateFor({ ...files, "main.nf": branching, ...extra });
+    commit(state, accepted(state, add));
+    return state;
+  };
+  const update = (change: object) =>
+    ({ kind: "updateMetroMap", ...change }) as EditCommand;
+  const mmd = (state: Awaited<ReturnType<typeof withMap>>) =>
+    texts(state)[METRO_MMD_PATH] as string;
+
+  it("F-723 step 1 FI-50 AR-23: each setting is one undo step and undo restores every byte", async () => {
+    const state = await withMap();
+    const plain = mmd(state);
+    for (const [change, line] of [
+      [{ style: "seqera" }, "%%metro style: seqera\n"],
+      [{ legend: "none" }, "%%metro legend: none\n"],
+      [
+        { line: { id: "l2", name: " QC\treads " } },
+        "l2 | QC reads | #d95f02\n",
+      ],
+      [{ line: { id: "main", colour: "#e7298a" } }, "main | Main | #e7298a\n"],
+    ] as const) {
+      const before = texts(state);
+      const result = accepted(state, update(change));
+      expect(result.patches.map((p) => p.path)).toEqual([METRO_MMD_PATH]);
+      commit(state, result);
+      expect(mmd(state)).toContain(line);
+      const undone = applyPatches(
+        new Map(Object.entries(texts(state))),
+        result.inverse,
+      );
+      expect(undone.files.get(METRO_MMD_PATH)).toBe(before[METRO_MMD_PATH]);
+    }
+    // choosing the defaults and the automatic name again gives the first bytes
+    for (const change of [
+      { style: "nfcore", legend: "bottom" },
+      { line: { id: "l2", name: "" } },
+      { line: { id: "main", colour: "#4f7cff" } },
+    ])
+      commit(state, accepted(state, update(change)));
+    expect(mmd(state)).toBe(plain);
+    commit(state, accepted(state, update({ line: { id: "l2", name: "x" } })));
+    commit(state, accepted(state, update({ line: { id: "l2", name: null } })));
+    expect(mmd(state)).toBe(plain);
+  });
+
+  it("F-723 FI-50: a title writes manifest.name and the map together", async () => {
+    const state = await withMap();
+    const before = texts(state);
+    const result = accepted(state, update({ title: " New\r\nname " }));
+    expect(result.patches.map((p) => p.path).sort()).toEqual([
+      METRO_MMD_PATH,
+      "nextflow.config",
+    ]);
+    commit(state, result);
+    expect(mmd(state)).toContain("%%metro title: New name\n");
+    expect(texts(state)["nextflow.config"]).toContain("name = 'New name'");
+    const undone = applyPatches(
+      new Map(Object.entries(texts(state))),
+      result.inverse,
+    );
+    for (const [path, text] of undone.files)
+      if (text !== null) expect(text).toBe(before[path]);
+
+    const bare = await stateFor({ "main.nf": branching });
+    bare.model.setFile(METRO_MMD_PATH, mmd(await withMap()));
+    commit(bare, accepted(bare, update({ title: "It's" })));
+    expect(texts(bare)["nextflow.config"]).toBe(
+      "manifest {\n    name = 'It\\'s'\n}\n",
+    );
+  });
+
+  it("F-723: every refusal", async () => {
+    const state = await withMap();
+    const before = texts(state);
+    const message = (change: object) => {
+      const result = refused(state, update(change));
+      return [result.code, result.message];
+    };
+    expect(message({ line: { id: "l9", name: "x" } })).toEqual([
+      "not-found",
+      'The metro map has no line "l9". Nothing was changed.',
+    ]);
+    expect(message({ line: { id: "l2", colour: "#000000" } })).toEqual([
+      "invalid",
+      "#000000 isn't one of the metro map's eight line colours. Nothing was changed.",
+    ]);
+    expect(message({ line: { id: "l2", name: "a|b" } })).toEqual([
+      "invalid",
+      `A line name can't contain "|". Nothing was changed.`,
+    ]);
+    expect(message({ title: " \n " })).toEqual([
+      "invalid",
+      "Enter a title. Nothing was changed.",
+    ]);
+    expect(message({ style: "neon" })).toEqual([
+      "invalid",
+      'Unknown metro map style "neon". Nothing was changed.',
+    ]);
+    expect(message({ legend: "middle" })).toEqual([
+      "invalid",
+      'Unknown metro map legend "middle". Nothing was changed.',
+    ]);
+    for (const change of [
+      {},
+      { title: "pipe" },
+      { style: "nfcore", legend: "bottom" },
+      { line: { id: "l2", name: "To C", colour: "#d95f02" } },
+    ])
+      expect(message(change)).toEqual([
+        "invalid",
+        "The metro map already has these settings. Nothing was changed.",
+      ]);
+    expect(texts(state)).toEqual(before);
+
+    const style = update({ style: "seqera" });
+    state.model.setFile(METRO_MMD_PATH, `${mmd(state)}%% mine\n`);
+    expect(refused(state, style).message).toBe(
+      "assets/metro_map.mmd was edited by hand. Regenerate it before changing its settings. Nothing was changed.",
+    );
+    state.model.setFile(METRO_MMD_PATH, "graph LR\n    a[A]\n");
+    expect(refused(state, style).message).toBe(
+      "assets/metro_map.mmd wasn't made by nf-builder, so its settings can't be changed. Nothing was changed.",
+    );
+    expect(refused(await stateFor(files), style)).toMatchObject({
+      code: "not-found",
+      message: "There is no assets/metro_map.mmd to change.",
+    });
+    const none = await stateFor({ "main.nf": proc("A") });
+    none.model.setFile(METRO_MMD_PATH, before[METRO_MMD_PATH] as string);
+    expect(refused(none, style).message).toContain(
+      "The project has no entry workflow to draw.",
+    );
+  });
+
+  it("F-723 step 5 FI-52: regenerating a hand-edited map keeps style, legend and lines", async () => {
+    const state = await withMap();
+    commit(
+      state,
+      accepted(
+        state,
+        update({
+          style: "seqera",
+          legend: "right",
+          line: { id: "l2", name: "QC", colour: "#e7298a" },
+        }),
+      ),
+    );
+    const customised = mmd(state);
+    state.model.setFile(METRO_MMD_PATH, `${customised}%% mine\n`);
+    commit(state, accepted(state, regenerate));
+    expect(mmd(state)).toBe(customised);
+    expect(refused(state, regenerate).message).toContain("already up to date");
   });
 });
