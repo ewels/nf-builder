@@ -78,6 +78,8 @@
 .tooltip {
   position: absolute;
   z-index: var(--z-tooltip);
+  /* set by tooltip.tsx to keep a centred tooltip inside the window */
+  --tooltip-shift: 0px;
   padding: var(--space-1) var(--space-2);
   font-size: var(--text-sm);
   white-space: nowrap;
@@ -90,13 +92,13 @@
 .tooltip[data-side="top"] {
   bottom: calc(100% + var(--space-1));
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--tooltip-shift)));
 }
 
 .tooltip[data-side="bottom"] {
   top: calc(100% + var(--space-1));
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--tooltip-shift)));
 }
 
 .tooltip[data-side="right"] {

@@ -1,15 +1,19 @@
-// A tooltip for one focusable child (F-319, UX-21, WCAG 1.4.13): shown on hover after 500 ms and on focus at once,
-// dismissed with Escape, and kept while the pointer is over it. It describes the child only when its text adds to the
-// child's accessible name (a shortcut), so a screen reader doesn't hear the name twice.
+// A tooltip for one focusable child (F-319, UX-21, WCAG 1.4.13): shown on hover after 500 ms and on keyboard focus at
+// once, dismissed with Escape, and kept while the pointer is over it. It closes when the pointer leaves, whatever has the
+// focus. It describes the child only when its text adds to the child's accessible name (a shortcut), so a screen reader
+// doesn't hear the name twice. It stays inside the window (ADR 0139).
 import {
+  type CSSProperties,
   cloneElement,
   type JSX,
   type ReactElement,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import { placeTooltip, type TooltipSide } from "./tooltip-placement";
 import "./ui.css";
 
 const HOVER_DELAY_MS = 500;
@@ -19,7 +23,7 @@ interface TooltipProps {
   readonly text: string;
   /** Appended as "(F)". */
   readonly shortcut?: string;
-  readonly side?: "top" | "right" | "bottom";
+  readonly side?: TooltipSide;
   /** False when the child's own name already says the text, so the tooltip adds no `aria-describedby`. */
   readonly describe?: boolean;
   /** Hover delay in ms before it shows; 0 shows it synchronously on pointer enter. */
@@ -43,9 +47,11 @@ export function Tooltip({
 }: TooltipProps): JSX.Element {
   const id = useId();
   const [shown, setShown] = useState(false);
-  const focused = useRef(false);
   const hovered = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const anchor = useRef<HTMLSpanElement>(null);
+  const tooltip = useRef<HTMLSpanElement>(null);
+  const [placement, setPlacement] = useState({ side, shift: 0 });
   const clear = () => {
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
@@ -66,6 +72,22 @@ export function Tooltip({
     return () => document.removeEventListener("keydown", onKey);
   }, [shown]);
   const label = shortcut === undefined ? text : `${text} (${shortcut})`;
+  // measured and placed before paint; a new label changes the width
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `label` isn't read, but the measured size follows it
+  useLayoutEffect(() => {
+    const tip = tooltip.current;
+    if (!shown || anchor.current === null || tip === null) return;
+    const rect = tip.getBoundingClientRect();
+    const placed = placeTooltip(
+      side,
+      anchor.current.getBoundingClientRect(),
+      rect,
+      { width: window.innerWidth, height: window.innerHeight },
+    );
+    // a canvas tooltip is inside React Flow's zoomed viewport, where a CSS px isn't a screen px
+    const scale = tip.offsetWidth === 0 ? 1 : rect.width / tip.offsetWidth;
+    setPlacement({ side: placed.side, shift: placed.shift / scale });
+  }, [shown, label, side]);
   const named = !describe || children.props["aria-label"] === label;
   const enter = () => {
     hovered.current = true;
@@ -79,13 +101,14 @@ export function Tooltip({
     clear();
     // a short grace lets the pointer travel from the child onto the tooltip
     timer.current = setTimeout(() => {
-      if (!hovered.current && !focused.current) setShown(false);
+      if (!hovered.current) setShown(false);
     }, LEAVE_GRACE_MS);
   };
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the child is a button, whose Enter and Space are clicks
     // biome-ignore lint/a11y/noStaticElementInteractions: the wrapper only listens for pointer, focus and Escape of its one child
     <span
+      ref={anchor}
       className="tooltip-anchor"
       onMouseEnter={enter}
       onMouseLeave={leave}
@@ -95,13 +118,13 @@ export function Tooltip({
         clear();
         setShown(false);
       }}
-      onFocus={() => {
-        focused.current = true;
+      onFocus={(event) => {
+        // a mouse click focuses too, and so does focus handed back by script after one
+        if (!event.target.matches(":focus-visible")) return;
         clear();
         setShown(true);
       }}
       onBlur={() => {
-        focused.current = false;
         if (!hovered.current) setShown(false);
       }}
       onKeyDown={(event) => {
@@ -124,10 +147,12 @@ export function Tooltip({
       )}
       {shown ? (
         <span
+          ref={tooltip}
           role="tooltip"
           id={id}
           className="tooltip"
-          data-side={side}
+          data-side={placement.side}
+          style={{ "--tooltip-shift": `${placement.shift}px` } as CSSProperties}
           onMouseEnter={enter}
           onMouseLeave={leave}
         >

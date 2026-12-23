@@ -12,6 +12,7 @@ import { watchForCspViolations } from "./csp.ts";
 import { reviewGithub } from "./github-import.ts";
 import { mockGithub, reportRepo } from "./github-mock.ts";
 import { historyStatus, openStoredFixture, pressUndo } from "./history.ts";
+import { keyboardFocus } from "./keyboard-focus.ts";
 import { dragNode } from "./layout.ts";
 import {
   appStarted,
@@ -209,7 +210,7 @@ test("F-319 step 3 UX-21 QA-10: the canvas controls show a tooltip on keyboard f
     "Auto-layout all nodes",
   ]) {
     const button = controls.getByRole("button", { name, exact: true });
-    await button.focus();
+    await keyboardFocus(button);
     await expect(page.getByRole("tooltip")).toHaveText(name);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("tooltip")).toHaveCount(0);

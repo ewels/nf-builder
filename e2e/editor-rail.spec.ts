@@ -26,6 +26,7 @@ import {
   pushRepo,
 } from "./github-push.ts";
 import { openStoredFixture } from "./history.ts";
+import { keyboardFocus } from "./keyboard-focus.ts";
 import { addStatus, paletteItem } from "./palette-add.ts";
 import { popup } from "./popup.ts";
 import {
@@ -717,7 +718,7 @@ test("F-722 UX-21 QA-10: a click or Enter on a rail item closes its tooltip unti
   await expect(tips).toHaveCount(0);
 
   const params = railItem(page, "Params");
-  await params.focus();
+  await keyboardFocus(params);
   await expect(tips).toHaveText("Params");
   await page.keyboard.press("Enter");
   await expect(pageTitle(page)).toHaveText("Parameters");

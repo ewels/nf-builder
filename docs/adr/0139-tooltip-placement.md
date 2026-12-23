@@ -1,0 +1,33 @@
+# 0139. Keep tooltips inside the window and close them when the pointer leaves
+
+- Status: Accepted (agent)
+- Date: 2026-12-23
+
+## Context
+
+The shared tooltip (ADR 0071) always opened on the side its button asked for. The header's Undo and Redo ask for the top, so 26.5 px of their 28 px high tooltips were above the window. The Theme tooltip ran 1.7 px past the right edge.
+
+ADR 0071 also shows a tooltip "at once on focus", and the component kept it while the focus stayed. A mouse click focuses the button, so after a click on Undo the tooltip stayed when the pointer left. UX-21 says "at once on keyboard focus".
+
+## Decision
+
+This amends ADR 0071's Tooltips point.
+
+- A tooltip above or below its button opens on the other side when it doesn't fit on its own side and does fit there. It moves sideways to stay 4 px inside the window.
+- Rail tooltips keep their place at the right of the rail.
+- Only a visible focus (`:focus-visible`) opens a tooltip. A focus from a mouse click, or one given back by script after a mouse action, doesn't.
+- When the pointer leaves the button and the tooltip, the tooltip closes, even if the button has the focus.
+
+## Consequences
+
+- A caller doesn't have to choose a side that fits the window. Only the window is measured, so a list that scrolls, such as the problems list, can still cut off a very long tooltip.
+- End-to-end tests of a tooltip on focus move the focus with a key, as script focus after a mouse click isn't visible focus.
+- The place is worked out when the tooltip opens or its text changes, not while the window is resized.
+- `apps/web/test/tooltip-placement.test.ts`, `apps/web/test/tooltip.test.tsx` and an end-to-end test of the header's buttons in light and dark check it.
+
+## Alternatives
+
+- `tooltipSide="bottom"` on Undo and Redo: fixes two buttons, and not the right edge or the next caller.
+- `useAnchoredPopup`: made for lists. It closes on scrolling and an outside press, and sets a maximum height.
+- The top layer (Popover API): nothing would clip a tooltip, but it would then have to follow its button by script.
+- CSS anchor positioning: it would need a fallback for browsers without it.

@@ -21,6 +21,7 @@ afterEach(() => {
   for (const unmount of mounted.splice(0)) unmount();
   document.body.replaceChildren();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const tip = (host: HTMLElement) => host.querySelector('[role="tooltip"]');
@@ -233,5 +234,65 @@ describe("F-722 a tooltip after a click", () => {
     act(() => button(host).focus());
     act(() => button(host).click());
     expect(tip(host)).not.toBeNull();
+  });
+});
+
+describe("F-319 tooltip in the window", () => {
+  const pointer = (host: HTMLElement, type: "mouseover" | "mouseout") =>
+    act(() => {
+      host
+        .querySelector(".tooltip-anchor")
+        ?.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+    });
+  /** jsdom counts every focus as visible, so say which kind this one is. */
+  const focus = (button: HTMLButtonElement, visible: boolean) => {
+    const matches = button.matches.bind(button);
+    vi.spyOn(button, "matches").mockImplementation((selector) =>
+      selector === ":focus-visible" ? visible : matches(selector),
+    );
+    act(() => button.focus());
+  };
+  const mountButton = () => {
+    const host = mount(
+      <Tooltip text="Undo: Describe FASTQC" shortcut="Ctrl+Z">
+        <button type="button">Undo</button>
+      </Tooltip>,
+    );
+    return { host, button: host.querySelector("button") as HTMLButtonElement };
+  };
+
+  it("F-319 UX-21 QA-10: a top tooltip on a button at the top of the window is placed below it", () => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        return this.classList.contains("tooltip")
+          ? new DOMRect(0, 0, 238, 28)
+          : new DOMRect(400, 5.5, 32, 32);
+      },
+    );
+    const { host, button } = mountButton();
+    act(() => button.focus());
+    expect(tip(host)?.getAttribute("data-side")).toBe("bottom");
+  });
+
+  it("F-319 UX-21 QA-10: a mouse click's focus doesn't keep it open after the pointer leaves", () => {
+    vi.useFakeTimers();
+    const { host, button } = mountButton();
+    pointer(host, "mouseover");
+    act(() => void vi.advanceTimersByTime(500));
+    focus(button, false);
+    pointer(host, "mouseout");
+    act(() => void vi.advanceTimersByTime(300));
+    expect(tip(host)).toBeNull();
+  });
+
+  it("F-319 UX-21 QA-10: keyboard focus shows it at once, and the pointer leaving closes it", () => {
+    vi.useFakeTimers();
+    const { host, button } = mountButton();
+    focus(button, true);
+    expect(tip(host)).not.toBeNull();
+    pointer(host, "mouseover");
+    pointer(host, "mouseout");
+    act(() => void vi.advanceTimersByTime(300));
+    expect(tip(host)).toBeNull();
   });
 });

@@ -7,6 +7,7 @@ import {
   radio,
   syncStatus,
 } from "./code-view.ts";
+import { SCHEMES } from "./design.ts";
 import { readProject } from "./engine.ts";
 import {
   applyThroughStore,
@@ -163,7 +164,7 @@ test("F-209 AR-23 UX-26: disconnect, delete node and connect are undone and redo
   const titles: string[] = [];
   for (let left = 4; left >= 0; left--) {
     const top = (await historyStatus(page)).undo;
-    await button(page, "Undo").focus();
+    await button(page, "Undo").hover();
     await expect(page.getByRole("tooltip")).toHaveText(
       new RegExp(`^Undo: ${top} \\(`),
     );
@@ -237,3 +238,72 @@ test("F-209 IO-01: an undo survives a reload; the history doesn't", async ({
   await expect(button(page, "Undo")).toBeDisabled();
   await expect(button(page, "Redo")).toBeDisabled();
 });
+
+for (const scheme of SCHEMES)
+  test(`F-319 F-209 UX-21 QA-10: the header's tooltips stay inside the window and close when the pointer leaves in ${scheme}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await openStoredFixture(page, "Header tooltips");
+    await applyThroughStore(page, {
+      kind: "addCall",
+      target: entry,
+      callee: "ALIGN",
+    });
+    await applyThroughStore(page, {
+      kind: "createProcess",
+      name: "REPORT",
+      caller: "main.nf",
+    });
+    await undoCountIs(page, 2);
+    await pressUndo(page);
+    await redoCountIs(page, 1);
+
+    const header = page.locator(".app-header");
+    const inHeader = (name: string) =>
+      header.getByRole("button", { name, exact: true });
+    const tooltip = page.getByRole("tooltip");
+    const leave = async () => {
+      await page.mouse.move(700, 500);
+      await expect(tooltip).toHaveCount(0);
+    };
+    const view = page.viewportSize() ?? { width: 0, height: 0 };
+
+    for (const name of ["Undo", "Redo", "Theme"]) {
+      await inHeader(name).hover();
+      await expect(tooltip).toHaveCount(1);
+      const box = await tooltip.boundingBox();
+      if (box === null) throw new Error("tooltip has no box");
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(view.height);
+      // nothing covers it: its ends and middle are the topmost element
+      const uncovered = await tooltip.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const y = r.top + r.height / 2;
+        return [r.left + 2, r.left + r.width / 2, r.right - 2].map((x) =>
+          el.contains(document.elementFromPoint(x, y)),
+        );
+      });
+      expect(uncovered, name).toEqual([true, true, true]);
+      await leave();
+    }
+
+    await inHeader("Undo").click();
+    await undoCountIs(page, 0);
+    await leave();
+    await inHeader("Theme").click();
+    await page
+      .getByRole("menuitemradio", {
+        name: scheme === "light" ? "Light" : "Dark",
+      })
+      .click();
+    await leave();
+
+    // Escape closes the menu and hands the focus back with the pointer still on the button
+    await inHeader("Theme").click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await leave();
+  });
