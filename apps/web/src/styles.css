@@ -140,6 +140,24 @@ html.is-resizing body * {
   gap: var(--space-2);
 }
 
+.brand-heading {
+  display: flex;
+  margin: 0;
+}
+
+/* a ghost button whose margin cancels its padding and border, so the mark and name don't move */
+.brand-home {
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--space-1) - 1px);
+  padding: 0 var(--space-1);
+}
+
+/* .btn draws its icons at 16 px */
+.brand-home .brand-mark {
+  width: 22px;
+  height: 22px;
+}
+
 .brand-mark {
   flex: none;
   color: var(--brand);

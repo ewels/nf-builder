@@ -2,6 +2,7 @@ import type { JSX, ReactNode } from "react";
 import { ActionIcon } from "../ui/action-icons";
 import { GlyphIcon } from "./icons";
 import { NextflowMark } from "./nextflow-mark";
+import { showWorkflow } from "./page-store";
 import { ThemeControl } from "./theme-control";
 
 const APP_NAME = "nf-builder";
@@ -166,8 +167,16 @@ export function AppHeader({
   return (
     <header className="app-header">
       <div className="brand">
-        <NextflowMark />
-        <h1 className="app-name">{APP_NAME}</h1>
+        <h1 className="brand-heading">
+          <button
+            type="button"
+            className="btn btn-ghost brand-home"
+            onClick={showWorkflow}
+          >
+            <NextflowMark />
+            <span className="app-name">{APP_NAME}</span>
+          </button>
+        </h1>
       </div>
       <Divider />
       {projectControls}
