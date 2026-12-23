@@ -1,7 +1,9 @@
 // F-725 (ADR 0137, IO-22, UX-63): a repository for a project that is already open, created from the GitHub page.
+
 import { expect, type Page, test } from "@playwright/test";
 import { createFakeRemote } from "../packages/sources/test/fixtures/github/fake-remote.ts";
 import { expectNoAxeViolations } from "./a11y.ts";
+import { canvasReady } from "./canvas.ts";
 import { SCHEMES } from "./design.ts";
 import {
   accountDialog,
@@ -506,6 +508,8 @@ async function secondTab(page: Page, name: string) {
   await appStarted(second);
   await signInToGithub(second, FAKE_TOKEN);
   await reopenAfterReload(second, name);
+  // a project still opening shows Workflow when it arrives, so wait for it before leaving
+  await canvasReady(second);
   await openPage(second, /^GitHub/);
   await expect(primary(second)).toBeVisible();
   return { second, log };
@@ -559,6 +563,8 @@ test("F-725 IO-22: a project linked in another tab gets no second repository, an
   await second.reload();
   await appStarted(second);
   await reopenAfterReload(second, name);
+  // a project still opening shows Workflow when it arrives, so wait for it before leaving
+  await canvasReady(second);
   await openPage(second, /^GitHub/);
   await expect(githubPage(second).locator(".page-path")).toHaveText(
     `${FAKE_LOGIN}/${name}`,
@@ -615,3 +621,36 @@ test("F-725 IO-22: a project deleted in another tab while its repository is crea
     githubPage(second).getByRole("button", { name: "Use another repository" }),
   ).toHaveCount(0);
 });
+
+for (const scheme of SCHEMES)
+  test(`F-725 QA-10 QA-14 in ${scheme}: axe signed out, ready, with a problem, and created but not linked`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await resize(page, WIDE);
+    let fail = true;
+    await mockGithub(
+      page,
+      [repoFromFiles(`${FAKE_LOGIN}/axe`, "c".repeat(40), [])],
+      {
+        api: (key) =>
+          fail && key.endsWith("/git/ref/heads/main")
+            ? { status: 500, body: "{}" }
+            : undefined,
+      },
+      { tokens: tokens() },
+    );
+    await openUnlinked(page, "axe", { signedOut: true });
+    await expectNoAxeViolations(page, "the unlinked page signed out");
+    await openPage(page, "Workflow");
+    await signInToGithub(page, FAKE_TOKEN);
+    await openPage(page, /^GitHub/);
+    await expectNoAxeViolations(page, "the form");
+    await createRepositoryFromPage(page);
+    await expect(githubPage(page)).toContainText("already exists on GitHub");
+    await expectNoAxeViolations(page, "the form with a problem");
+    await createRepositoryFromPage(page, { name: "axe-2" });
+    await expect(primary(page, "Link this project")).toBeVisible();
+    await expectNoAxeViolations(page, "created but not linked");
+    fail = false;
+  });
