@@ -17,6 +17,8 @@ ADR 0096 knows one samplesheet schema: the first a parameter names, or `assets/s
 6. **`samplesheets()`** is a new engine query, which gives the page both groups, the parameters and the record each file matches.
 7. **Unlinked schemas are checked too**: `schemaKind` and `schemaView` accept them, so they open on the page, and their problems show in the panel.
 8. **When `nextflow_schema.json` can't be read** the links aren't known, so every file lists as not linked and stays editable. Creating, linking and unlinking are refused until it is fixed.
+9. **The file being shown stays** when an edit makes it something else than a samplesheet schema, with a line that says so, instead of the page jumping to another file. A file of a registry module or an included pipeline stays after it is unlinked, and can be linked again from there, but isn't listed.
+10. **A `schema` value that isn't text** has a row like a name outside the project, so that it can be unlinked.
 
 This amends ADR 0096 (one conventional path, routing, and what it deferred), ADR 0109 point 1 (the switch between parameters and rows), ADR 0132 point 8, and the command and query lists of ADR 0043.
 
