@@ -1201,6 +1201,6 @@ workflow {
 
 `nf-docs generate . --format json --no-cache -o out.json --language-server <pinned jar>`
 
-- **What happens:** `processes[0].inputs` has only `id`; `count` is missing. `outputs` is empty: `Path?` is left out, as is `List<Path>`. The inputs of bug 48 have the same cause.
+- **What happens:** `processes[0].inputs` has only `id`; `count` is missing. `outputs` is empty: `Path?` is left out, as is `List<Path>`. Bug 48 covers inputs with such types.
 - **Expected:** `count: Integer` is listed with its description, and so is `copy: Path?`.
 - **nf-builder:** the Docs site page marks these rows as not on the site (F-726).
