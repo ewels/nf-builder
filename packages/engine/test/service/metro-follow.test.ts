@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEngineService, type EngineRefusal, metroHash } from "../../src";
+import { readMetroHeader } from "../../src/metro/format";
 import { svgSourceHash } from "../../src/metro/svg";
 import { installedPackVersions } from "../../src/packs";
 
@@ -234,4 +235,51 @@ describe("F-607 engine service metro map", () => {
     );
     expect(await codes()).toHaveLength(1);
   });
+
+  it.each([
+    ["a double space", "my  pipe"],
+    ["a tab and a no-break space", "my\tpipe\u00a0two"],
+  ])(
+    "F-723 FI-50 FI-52: %s in manifest.name is drawn as written, and a hand-added line isn't out of date",
+    async (_what, name) => {
+      const service = createEngineService();
+      const config = `manifest {\n    name = '${name}'\n}\n`;
+      await service.open({
+        version,
+        files: [
+          { path: "main.nf", text: MAIN },
+          { path: "nextflow.config", text: config },
+        ],
+      });
+      // the Add dialog sends the title it started from: the name isn't rewritten
+      must(
+        await service.apply(
+          { kind: "addMetroMap", title: name },
+          await rev(service),
+        ),
+      );
+      expect(await service.readFile("nextflow.config")).toContain(
+        `name = '${name}'`,
+      );
+      // as origin/main writes it: the body with the title untouched, and no workflow hash
+      const mmd = (await service.readFile(MMD)) as string;
+      const header = readMetroHeader(mmd);
+      expect(mmd).toContain(`\n%%metro title: ${name}\n`);
+      expect(header).toMatchObject({
+        hash: header?.bodyHash,
+        workflowHash: null,
+      });
+      must(
+        await service.apply(
+          { kind: "replaceFileText", path: MMD, text: `${mmd}%% mine\n` },
+          await rev(service),
+        ),
+      );
+      expect(
+        must(await service.diagnostics()).diagnostics.filter(
+          (d) => d.code === "metro-out-of-date",
+        ),
+      ).toEqual([]);
+    },
+  );
 });

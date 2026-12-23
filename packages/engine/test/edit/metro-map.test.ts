@@ -233,6 +233,13 @@ describe("F-723 updateMetroMap", () => {
     });
     commit(read, accepted(read, add));
     expect(texts(read)[METRO_MMD_PATH]).toContain("%%metro title: p q\n");
+
+    const bell = await stateFor({
+      ...files,
+      "nextflow.config": "manifest {\n    name = 'p\\u0007'\n}\n",
+    });
+    commit(bell, accepted(bell, add));
+    expect(texts(bell)[METRO_MMD_PATH]).toContain("%%metro title: p\n");
   });
 
   it("F-723: every refusal", async () => {

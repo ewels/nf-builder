@@ -127,8 +127,11 @@ export function addMetroMap(state: EditState, c: AddMetroMap): TextPatch[] {
     throw invalid(`${METRO_MMD_PATH} already exists.`);
   // a title that isn't `manifest.name` yet is written there, so a regenerated map keeps it (F-712, FI-50)
   const typed = c.title === undefined ? undefined : cleanLineName(c.title);
+  // the dialog sends the name it started from, which cleaning alone mustn't rewrite
   const title =
-    typed !== undefined && typed !== "" && typed !== manifestName(state)
+    typed !== undefined &&
+    typed !== "" &&
+    typed !== cleanLineName(manifestName(state) ?? "")
       ? typed
       : undefined;
   const text = metroMapText(state, undefined, { title });
