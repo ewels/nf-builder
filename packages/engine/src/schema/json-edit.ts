@@ -94,6 +94,24 @@ export function insertMembers(
   ];
 }
 
+/** Delete the member at `index` with its separator; the only member leaves `{}`. Undoes `insertMember` byte for byte. */
+export function removeMember(obj: JsonObject, index: number): TextEdit[] {
+  const member = obj.members[index];
+  if (member === undefined) return [];
+  if (obj.members.length === 1) return [{ ...obj.range, text: "{}" }];
+  const next = obj.members[index + 1];
+  const previous = obj.members[index - 1] as JsonMember;
+  return [
+    next
+      ? { start: member.keyRange.start, end: next.keyRange.start, text: "" }
+      : {
+          start: previous.valueRange.end,
+          end: member.valueRange.end,
+          text: "",
+        },
+  ];
+}
+
 /** The text of `range` of `source` after `edits` (absolute offsets, sorted, inside the range) are applied. */
 export function textWithin(
   source: string,

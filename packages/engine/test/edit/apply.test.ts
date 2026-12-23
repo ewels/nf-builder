@@ -142,6 +142,18 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
     path: "assets/schema_input.json",
     form: { columns: [] },
   },
+  createSamplesheet: {
+    kind: "createSamplesheet",
+    param: "p",
+    path: "assets/schema_p.json",
+    columns: "blank",
+  },
+  linkSamplesheet: {
+    kind: "linkSamplesheet",
+    param: "p",
+    path: "assets/schema_p.json",
+  },
+  unlinkSamplesheet: { kind: "unlinkSamplesheet", param: "p" },
   updateOutputs: {
     kind: "updateOutputs",
     path: "main.nf",

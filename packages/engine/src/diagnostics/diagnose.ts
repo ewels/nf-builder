@@ -15,14 +15,15 @@ import { moduleSpecDiagnostics } from "../module-spec/validate";
 import { defaultWorkflowRef } from "../navigation";
 import type { Projector } from "../projection/project";
 import { readSchema, type SchemaDocument } from "../schema/document";
+import type { SamplesheetDocument } from "../schema/samplesheet-document";
 import {
-  readSamplesheetSchema,
-  type SamplesheetDocument,
-} from "../schema/samplesheet-document";
-import {
+  linksOf,
   type SamplesheetLink,
-  samplesheetLinks,
+  type SamplesheetRef,
+  samplesheetDocumentOf,
   samplesheetPaths,
+  samplesheetRefs,
+  unlinkedSamplesheets,
 } from "../schema/samplesheet-links";
 import { samplesheetSync } from "../schema/samplesheet-sync";
 import { type SyncResult, schemaSync } from "../schema/sync";
@@ -47,6 +48,20 @@ export interface SamplesheetInfo {
   readonly paths: readonly string[];
   /** Per samplesheet schema: the record's fields that have no column. */
   readonly offers: ReadonlyMap<string, readonly SchemaOffer[]>;
+  /** Every `schema` value, project paths or not (F-721). */
+  readonly refs: readonly SamplesheetRef[];
+  /** The documents of `paths`. */
+  readonly docs: ReadonlyMap<string, SamplesheetDocument>;
+  /** The samplesheet schemas no param names. */
+  readonly unlinked: readonly {
+    readonly path: string;
+    readonly doc: SamplesheetDocument;
+  }[];
+  /** Per linked param: the findings of its sheet against its record. */
+  readonly differences: ReadonlyMap<
+    string,
+    { readonly warnings: number; readonly suggestions: number }
+  >;
 }
 
 export interface Diagnoser {
@@ -125,28 +140,36 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
 
   /** The samplesheet schemas against their records (F-603), computed once per snapshot. */
   let sheets:
-    | (SamplesheetInfo & {
-        byPath: Map<string, Diagnostic[]>;
-        docs: Map<string, SamplesheetDocument>;
-      })
+    | (SamplesheetInfo & { byPath: Map<string, Diagnostic[]> })
     | undefined;
   const sheetsResult = () => {
     if (sheets) return sheets;
-    const links = samplesheetLinks({
+    const refs = samplesheetRefs({
       model,
       entryPath: defaultWorkflowRef(projector.workflows())?.path ?? "main.nf",
       schema: rootSchema(),
       schemaPath: SCHEMA_PATH,
     });
-    const paths = samplesheetPaths(
-      links,
-      (p) => p !== SCHEMA_PATH && model.file(p)?.source.language === "json",
+    const links = linksOf(refs);
+    const unlinked = unlinkedSamplesheets(
+      model,
+      new Set(links.map((l) => l.schemaPath)),
+      registry ?? [],
     );
+    const paths = [
+      ...new Set([
+        ...samplesheetPaths(
+          links,
+          (p) => p !== SCHEMA_PATH && model.file(p)?.source.language === "json",
+        ),
+        ...unlinked.map((u) => u.path),
+      ]),
+    ];
     const docs = new Map<string, SamplesheetDocument>();
     for (const p of paths) {
       const source = model.file(p)?.source;
       if (source?.language === "json")
-        docs.set(p, readSamplesheetSchema(source.text));
+        docs.set(p, samplesheetDocumentOf(source));
     }
     const sync = samplesheetSync({
       model,
@@ -155,7 +178,16 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
       schemaPath: SCHEMA_PATH,
       registry,
     });
-    sheets = { links, paths, docs, offers: sync.offers, byPath: sync.byPath };
+    sheets = {
+      links,
+      paths,
+      refs,
+      docs,
+      unlinked,
+      offers: sync.offers,
+      differences: sync.differences,
+      byPath: sync.byPath,
+    };
     return sheets;
   };
 

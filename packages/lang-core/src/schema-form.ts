@@ -106,3 +106,50 @@ export interface SchemaView {
   /** Rows mode: each column's nf-schema `meta` names, read-only (F-715, ADR 0096); `{}` in params mode. */
   readonly meta: Readonly<Record<string, readonly string[]>>;
 }
+
+/** A param that can name a samplesheet schema (F-721). */
+export interface SamplesheetParamView {
+  readonly name: string;
+  /** The type as written; "" for a param only the schema has, or an untyped one. */
+  readonly type: string;
+  /** The record of `Channel<R>`; `columns` counts its typed fields. */
+  readonly record: {
+    readonly name: string;
+    readonly path: string;
+    readonly columns: number;
+  } | null;
+  /** The `schema` value now; null when there is none. */
+  readonly linked: string | null;
+}
+
+/** A param whose schema entry names a samplesheet schema (F-721). */
+export interface SamplesheetRow {
+  readonly param: string;
+  /** The `schema` value as written. */
+  readonly value: string;
+  /** The project path; null when the value isn't one. */
+  readonly path: string | null;
+  readonly status: "ok" | "missing" | "invalid" | "outside";
+  readonly columns: number | null;
+  readonly record: { readonly name: string; readonly path: string } | null;
+  readonly warnings: number;
+  readonly suggestions: number;
+}
+
+/** What the Samplesheets page shows (F-721, FI-13). */
+export interface SamplesheetsView {
+  readonly script: string;
+  readonly schema: "ok" | "missing" | "unreadable";
+  readonly linked: readonly SamplesheetRow[];
+  readonly unlinked: readonly {
+    readonly path: string;
+    readonly columns: number;
+  }[];
+  /** Params that can name a file. */
+  readonly params: readonly SamplesheetParamView[];
+  /** JSON files a param can be linked to; `accepted`: the samplesheet reader takes it. */
+  readonly files: readonly {
+    readonly path: string;
+    readonly accepted: boolean;
+  }[];
+}

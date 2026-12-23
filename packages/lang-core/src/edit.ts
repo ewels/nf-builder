@@ -198,6 +198,29 @@ export interface UpdateSamplesheetSchema {
   readonly form: SamplesheetForm;
 }
 
+/** Writes a new samplesheet schema at `path` (from the param's record, or blank) and links it to `param`, creating `nextflow_schema.json` when there is none; a param that already names the missing `path` only gets the file (F-721, FI-13). */
+export interface CreateSamplesheet {
+  readonly kind: "createSamplesheet";
+  readonly param: string;
+  readonly path: string;
+  readonly columns: "record" | "blank";
+}
+
+/** Sets the `schema` key of `param`'s entry to the file at `path`; no other byte of the entry changes (F-721, FI-13). */
+export interface LinkSamplesheet {
+  readonly kind: "linkSamplesheet";
+  readonly param: string;
+  readonly path: string;
+  /** The param that links `path` now: its `schema` key is removed in the same step. */
+  readonly from?: string;
+}
+
+/** Removes the `schema` key of `param`'s entry; the file stays (F-721, FI-13). */
+export interface UnlinkSamplesheet {
+  readonly kind: "unlinkSamplesheet";
+  readonly param: string;
+}
+
 /** Adds the docs files a project lacks and the Settings → Pages section to README.md; never overwrites (F-606, FI-43). */
 export interface AddDocsPublishing {
   readonly kind: "addDocsPublishing";
@@ -595,6 +618,9 @@ export type EditCommand =
   | UpdateParams
   | UpdateSchema
   | UpdateSamplesheetSchema
+  | CreateSamplesheet
+  | LinkSamplesheet
+  | UnlinkSamplesheet
   | UpdateOutputs
   | CreateAgent
   | DeleteFile
@@ -644,6 +670,9 @@ export const EDIT_COMMAND_KINDS = [
   "updateParams",
   "updateSchema",
   "updateSamplesheetSchema",
+  "createSamplesheet",
+  "linkSamplesheet",
+  "unlinkSamplesheet",
   "updateOutputs",
   "createAgent",
   "deleteFile",

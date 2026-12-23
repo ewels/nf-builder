@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   insertMember,
   printJson,
+  removeMember,
   withEndings,
 } from "../../src/schema/json-edit";
 import { type JsonObject, parseJsonTree } from "../../src/schema/json-tree";
@@ -79,5 +80,20 @@ describe("F-602 json-edit", () => {
     expect(withEndings('{\r\n  "a": 1\r\n}', "x\ny")).toBe("x\r\ny");
     expect(withEndings('{\n  "a": 1\n}', "x\ny")).toBe("x\ny");
     expect(withEndings("{}", "x\ny")).toBe("x\ny");
+  });
+});
+
+describe("F-721 json-edit", () => {
+  it("F-721: removeMember undoes insertMember", () => {
+    const texts = [DOC, DOC.replace(/\n/g, "\r\n"), '{ "a": 1, "b": 2 }', "{}"];
+    for (const text of texts) {
+      const o = obj(text);
+      for (let at = 0; at <= o.members.length; at++) {
+        const after = apply(text, insertMember(o, at, "n", "0"));
+        const next = obj(after);
+        const index = next.members.findIndex((m) => m.key === "n");
+        expect(apply(after, removeMember(next, index))).toBe(text);
+      }
+    }
   });
 });

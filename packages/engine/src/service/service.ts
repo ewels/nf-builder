@@ -139,6 +139,8 @@ import {
   registryModuleInfo,
 } from "../registry/status";
 import { type ProjectReport, projectReport } from "../report/report";
+import { readSchema } from "../schema/document";
+import { samplesheetsView } from "../schema/samplesheets-view";
 import { samplesheetView, schemaKindOf, schemaView } from "../schema/view";
 import { createSourceFile } from "../source/source-file";
 import { docsPublishingFor, templateList } from "../templates";
@@ -178,6 +180,7 @@ import type {
   ProjectionResult,
   ProjectSummary,
   RegistryInsertPlanResult,
+  SamplesheetsResult,
   SchemaKindResult,
   SchemaViewResult,
 } from "./types";
@@ -1594,6 +1597,22 @@ export function createEngineService(
               defaultWorkflowRef(projectorOf(open).workflows())?.path ??
                 "main.nf",
             ],
+          }),
+        };
+      }),
+
+    samplesheets: () =>
+      guarded((open): SamplesheetsResult => {
+        const file = open.state.model.file(SCHEMA_PATH)?.source;
+        return {
+          revision,
+          view: samplesheetsView({
+            model: open.state.model,
+            entryPath:
+              defaultWorkflowRef(projectorOf(open).workflows())?.path ??
+              "main.nf",
+            schema: file?.language === "json" ? readSchema(file.text) : null,
+            info: diagnoserOf(open).samplesheets(),
           }),
         };
       }),

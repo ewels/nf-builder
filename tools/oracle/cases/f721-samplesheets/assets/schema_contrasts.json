@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Samplesheet schema",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "reference", "treatment"],
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "reference": {
+        "type": "string"
+      },
+      "treatment": {
+        "type": "string"
+      }
+    }
+  }
+}

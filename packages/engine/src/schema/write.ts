@@ -25,6 +25,19 @@ const ENTRY_ORDER = [
   "help_text",
   "hidden",
 ] as const;
+/** An entry that names a samplesheet schema (F-721): `schema` follows `format`. */
+type LinkedRow = SchemaParamRow & { readonly schema?: string };
+const LINKED_ORDER = [
+  "type",
+  "format",
+  "schema",
+  "pattern",
+  "enum",
+  "default",
+  "description",
+  "help_text",
+  "hidden",
+] as const;
 /** A samplesheet column's keys: `exists` follows `format`, `errorMessage` follows `description` (F-603). */
 const COLUMN_ORDER = [
   "type",
@@ -58,10 +71,12 @@ const ROOT_ORDER = [
   "required",
 ] as const;
 
-type EntryKey = (typeof COLUMN_ORDER)[number];
+type EntryKey = (typeof COLUMN_ORDER)[number] | "schema";
 
 function fieldOf(row: SchemaParamRow, key: EntryKey): unknown {
   switch (key) {
+    case "schema":
+      return (row as LinkedRow).schema;
     case "exists":
       return (row as Partial<SamplesheetColumn>).exists === true
         ? true
@@ -90,7 +105,7 @@ function fieldOf(row: SchemaParamRow, key: EntryKey): unknown {
 /** The JSON object of a row, keys in nf-schema's order. */
 export function entryObject(
   row: SchemaParamRow,
-  order: readonly EntryKey[] = ENTRY_ORDER,
+  order: readonly EntryKey[] = "schema" in row ? LINKED_ORDER : ENTRY_ORDER,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const key of order) {
@@ -242,7 +257,8 @@ class PropsWriter {
 
   /** `"name": { ... }` for a param that isn't in the file yet, at member indent `indent`. */
   newEntry(row: SchemaParamRow, indent: string): string {
-    return `${JSON.stringify(row.name)}: ${printJson(entryObject(row, this.order), this.unit, indent)}`;
+    const order = "schema" in row ? LINKED_ORDER : this.order;
+    return `${JSON.stringify(row.name)}: ${printJson(entryObject(row, order), this.unit, indent)}`;
   }
 
   /** The text of one param member in its new place, and whether anything about it changed. */
@@ -538,6 +554,26 @@ export function samplesheetEdits(
   return planObject(items, ops, GROUP_ORDER)
     .sort((a, b) => a.start - b.start)
     .map((e) => ({ ...e, text: withEndings(doc.text, e.text) }));
+}
+
+/** A new samplesheet schema with `columns` (F-721, FI-13). */
+export function newSamplesheetText(
+  columns: readonly SamplesheetColumn[],
+): string {
+  const required = columns.filter((c) => c.required).map((c) => c.name);
+  const value = {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    title: "Samplesheet schema",
+    type: "array",
+    items: {
+      type: "object",
+      required: required.length > 0 ? required : undefined,
+      properties: Object.fromEntries(
+        columns.map((c) => [c.name, entryObject(c, COLUMN_ORDER)]),
+      ),
+    },
+  };
+  return `${printJson(value, "  ", "")}\n`;
 }
 
 /** A new `nextflow_schema.json` for `form` (2020-12, one `$defs` group each, listed in `allOf`). */

@@ -226,6 +226,27 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     },
     "Edit assets/schema_input.json",
   ],
+  createSamplesheet: [
+    {
+      kind: "createSamplesheet",
+      param: "reads",
+      path: "assets/schema_reads.json",
+      columns: "blank",
+    },
+    "Add samplesheet assets/schema_reads.json",
+  ],
+  linkSamplesheet: [
+    {
+      kind: "linkSamplesheet",
+      param: "reads",
+      path: "assets/schema_input.json",
+    },
+    "Link assets/schema_input.json to --reads",
+  ],
+  unlinkSamplesheet: [
+    { kind: "unlinkSamplesheet", param: "reads" },
+    "Unlink the samplesheet of --reads",
+  ],
   updateOutputs: [
     {
       kind: "updateOutputs",
