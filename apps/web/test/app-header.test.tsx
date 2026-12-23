@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ReadOnlyNoteView } from "../src/read-only/read-only-note";
 import { AppHeader, WelcomeHeader } from "../src/shell/app-header";
+import { pageStore } from "../src/shell/page-store";
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 const noop = () => undefined;
 
@@ -241,5 +248,36 @@ describe("ADR-0129 docs link", () => {
       <WelcomeHeader key="w" onNewProject={() => {}} readOnly />,
     ])
       expect(renderToStaticMarkup(header)).not.toContain("Docs");
+  });
+});
+
+describe("UX-01 header brand button", () => {
+  it("UX-01: with a project open the mark and name are a button inside the h1 that opens the Workflow page", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    act(() => root.render(<AppHeader {...props} />));
+    const button = host.querySelector<HTMLButtonElement>("h1 button");
+    expect(button?.textContent).toBe("nf-builder");
+    expect(button?.querySelector('svg[aria-label="Nextflow"]')).not.toBeNull();
+    expect(button?.getAttribute("type")).toBe("button");
+    expect(button?.hasAttribute("aria-label")).toBe(false);
+    act(() => pageStore.getState().open("settings"));
+    act(() => button?.click());
+    expect(pageStore.getState().page).toBe("workflow");
+    act(() => root.unmount());
+    host.remove();
+    pageStore.getState().reset();
+  });
+
+  it("UX-01: the welcome and read-only headers have no brand button", () => {
+    const slim = document.createElement("div");
+    slim.innerHTML = renderToStaticMarkup(
+      <WelcomeHeader onNewProject={noop} />,
+    );
+    for (const host of [slim, header(true)]) {
+      expect(host.querySelector(".brand button")).toBeNull();
+      expect(host.querySelector("h1 button")).toBeNull();
+    }
   });
 });

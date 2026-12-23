@@ -1465,3 +1465,10 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - State: `pnpm check` green. The screens come from a production build of this branch, in the sandbox's Chromium, with the registry snapshot of 22 December.
 - Follow-up: issues 138 to 140 (metro map) and 144 (renaming in a second tab).
 - Blockers: none new.
+
+## 2026-12-23 · Settings cog and a clickable app name · Claude (maintainer-directed)
+- Did: maintainer request. The rail's Settings icon is a cog. With a project open, the Nextflow mark and "nf-builder" in the header are one button that opens the Workflow page; below 1200 px the mark alone is the button. The welcome and read-only headers are unchanged.
+- Decisions: UX-01 amended; no ADR.
+- State: `pnpm check` green; the F-708, F-717, F-719 and UX-01 end-to-end tests green locally.
+- Follow-up: `@visual` baselines that show the rail need retaking from CI's artifacts (ADR 0021). The screens in `docs/design/screens/` and the documentation site still show the old icon.
+- Blockers: none new.

@@ -37,7 +37,7 @@ describe("@nf-builder/web", () => {
   it("UX-01: the header shows the app name nf-builder", () => {
     const html = renderToStaticMarkup(<AppShell />);
     expect(html).toMatch(
-      /<header[^>]*>[\s\S]*<h1[^>]*>nf-builder<\/h1>[\s\S]*<\/header>/,
+      /<header[^>]*>[\s\S]*<h1[^>]*><span[^>]*><button[^>]*><svg[^>]*>(?:<path[^>]*><\/path>)*<\/svg><span class="app-name">nf-builder<\/span><\/button><\/span><\/h1>[\s\S]*<\/header>/,
     );
   });
 
