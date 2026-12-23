@@ -519,6 +519,116 @@ test("F-722 UX-63: a moved branch shows ! on the rail and disables the direct op
   await expect(newBranchOption(page)).toBeChecked();
 });
 
+/** The first `n` commits are dropped, as by a network that is down. */
+const dropCommits = (n: number) => {
+  let left = n;
+  return {
+    api(key: string, method: string) {
+      if (left > 0 && method === "POST" && key.endsWith("/git/commits")) {
+        left--;
+        return { status: 0 as const, abort: true };
+      }
+      return undefined;
+    },
+  };
+};
+
+const commitsSent = (log: GithubLog) =>
+  log.writes.filter((w) => w.path.endsWith("/git/commits")).length;
+
+test("F-722 step 4 UX-63: holding Enter on Retry sends one commit, not one per repeat", async ({
+  page,
+}) => {
+  const log = await mockGithub(page, [pushRepo()], dropCommits(1000), {
+    tokens: tokens(),
+  });
+  await openLinked(page);
+  await edit(page);
+  await openGithubPage(page);
+  await pushWith(page, "x", { direct: true });
+  const alert = githubPage(page).getByRole("alert");
+  await expect(alert).toContainText("Couldn't reach GitHub");
+  await alert.getByRole("button", { name: "Retry" }).focus();
+  const before = commitsSent(log);
+  // down again without up is a repeat, as a held key sends
+  for (let i = 0; i < 30; i++) {
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(50);
+  }
+  await page.keyboard.up("Enter");
+  await expect(alert).toContainText("Couldn't reach GitHub");
+  expect(commitsSent(log) - before).toBe(1);
+});
+
+test("F-722 step 4 WCAG-2.4.3: a taken name leaves the focus in the diff's find box", async ({
+  page,
+}) => {
+  const repo = pushRepo();
+  await mockGithub(page, [repo], {}, { tokens: tokens() });
+  await openLinked(page);
+  await edit(page);
+  await openGithubPage(page);
+  repo.remote.addBranch("taken");
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("https://api.github.com/**/git/blobs", async (route) => {
+    await gate;
+    await route.fallback();
+  });
+  await newBranchOption(page).check();
+  await githubPage(page).getByLabel("Branch name").fill("taken");
+  await pushWith(page, "Mine");
+  await githubPage(page)
+    .locator(".modified-in-monaco-diff-editor .view-line")
+    .first()
+    .click();
+  await page.keyboard.press("ControlOrMeta+f");
+  const find = githubPage(page).locator(".find-widget textarea").first();
+  await expect(find).toBeFocused();
+  release();
+  await expect(githubPage(page).getByRole("alert")).toContainText(
+    "already exists",
+  );
+  await expect(find).toBeFocused();
+});
+
+test("F-722 UX-63: a check that fails while the branch name is typed keeps the field and the focus", async ({
+  page,
+}) => {
+  await mockGithub(page, [pushRepo()], {}, { tokens: tokens() });
+  await openLinked(page);
+  await edit(page);
+  await openGithubPage(page);
+  await newBranchOption(page).check();
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("https://api.github.com/**", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    await gate;
+    await route.abort("failed");
+  });
+  await githubPage(page)
+    .getByRole("button", { name: "Check the branch again" })
+    .click();
+  const name = githubPage(page).getByLabel("Branch name");
+  await name.fill("feature/");
+  await name.focus();
+  release();
+  await expect(githubPage(page).getByRole("alert")).toContainText(
+    "Couldn't reach GitHub",
+  );
+  await expect(name).toBeFocused();
+  await page.keyboard.type("x");
+  await expect(name).toHaveValue("feature/x");
+  await expect(
+    githubPage(page).getByRole("button", { name: /^Commit and push/ }),
+  ).toBeDisabled();
+});
+
 test("F-722 step 4 UX-63: Retry with a blank commit message does nothing, and typing a new one pushes nothing", async ({
   page,
 }) => {

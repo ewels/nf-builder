@@ -71,10 +71,16 @@ export function createPushStore(deps: PushStoreDeps): PushStore {
   return createStore<PushState>((set, get) => {
     const session = (id: string): PushSession =>
       get().sessions[id] ?? NEW_SESSION;
-    const update = (id: string, change: Partial<PushSession>): void =>
+    const update = (id: string, change: Partial<PushSession>): void => {
+      const prep = change.phase?.prep;
+      const good = prep?.check != null ? { lastGood: prep } : {};
       set((s) => ({
-        sessions: { ...s.sessions, [id]: { ...session(id), ...change } },
+        sessions: {
+          ...s.sessions,
+          [id]: { ...session(id), ...good, ...change },
+        },
       }));
+    };
     const refreshOpen = async (id: string): Promise<void> => {
       if (deps.isOpen(id)) await deps.sync().getState().refresh();
     };
@@ -147,6 +153,8 @@ export function createPushStore(deps: PushStoreDeps): PushStore {
           branchName: null,
         },
         phase: { kind: "ready", prep: next, problem },
+        // the refusal proved the earlier check stale: its direct option mustn't come back
+        lastGood: next.check === null ? undefined : next,
       });
       return problem;
     }
@@ -158,9 +166,12 @@ export function createPushStore(deps: PushStoreDeps): PushStore {
         before.kind === "failed" || before.kind === "ready"
           ? before.problem
           : undefined;
+      const name = session(id).draft.branchName;
       await check(id, false);
-      const { phase } = session(id);
+      const { phase, draft } = session(id);
       if (phase.kind !== "ready" || problem === undefined) return;
+      // a new name is no longer the taken one
+      if (problem.code === "ref-exists" && draft.branchName !== name) return;
       update(id, {
         phase: { kind: before.kind as "failed", prep: phase.prep, problem },
       });

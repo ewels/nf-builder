@@ -297,7 +297,13 @@ describe("F-722 commit form", () => {
     await show({ last: done(false) });
     expect(document.activeElement).toBe(title);
     await show({ last: null });
-    host.querySelector("textarea")?.focus();
+    // a field the user is in keeps it, even beside the result
+    const field = host.querySelector("textarea") as HTMLTextAreaElement;
+    field.focus();
+    await show({ last: done(false) });
+    expect(document.activeElement).toBe(field);
+    await show({ last: null });
+    pushButton()?.focus();
     await show({ last: done(false) });
     expect(document.activeElement?.textContent).toBe("View commit");
   });
@@ -397,6 +403,127 @@ describe("F-722 commit form", () => {
     field.focus();
     await show({ phase: failed, form: form({ subject: "Other" }) });
     expect(document.activeElement).toBe(field);
+  });
+
+  it("F-722 step 4 WCAG-2.4.3: a refused push moves the focus to Branch name only from the body or the push button", async () => {
+    const named = form({ target: "new-branch", branchName: "feature/x" });
+    const taken = () => ({
+      kind: "ready" as const,
+      prep: prep(),
+      problem: problem({ retry: false, code: "ref-exists" as const }),
+    });
+    const outside = document.createElement("input");
+    document.body.append(outside);
+    await show({ form: named });
+    for (const field of [
+      host.querySelector("textarea") as HTMLTextAreaElement,
+      outside,
+    ]) {
+      field.focus();
+      await show({ phase: taken(), form: named });
+      expect(document.activeElement).toBe(field);
+      await show({ form: named });
+    }
+    pushButton()?.focus();
+    await show({ phase: taken(), form: named });
+    expect(document.activeElement).toBe(nameField());
+    outside.remove();
+  });
+
+  /** A focusable ancestor of the form, which Safari focuses on a button click. */
+  const inMain = () => {
+    const main = document.createElement("main");
+    main.tabIndex = -1;
+    document.body.append(main);
+    main.append(host);
+    main.focus();
+    return main;
+  };
+
+  it("F-722 step 4 WCAG-2.4.3: a refused push moves the focus to Branch name from a focused ancestor of the form", async () => {
+    const named = form({ target: "new-branch", branchName: "feature/x" });
+    const main = inMain();
+    await show({ form: named });
+    await show({
+      phase: {
+        kind: "ready",
+        prep: prep(),
+        problem: problem({ retry: false, code: "ref-exists" as const }),
+      },
+      form: named,
+    });
+    expect(document.activeElement).toBe(nameField());
+    main.replaceWith(host);
+  });
+
+  it("F-722 step 3 WCAG-2.4.3: a new result takes the focus from a focused ancestor of the form", async () => {
+    const main = inMain();
+    await show({ last: null });
+    await show({ last: done(true) });
+    expect(document.activeElement?.textContent).toBe("Start a pull request");
+    main.replaceWith(host);
+  });
+
+  it("F-722 step 4 WCAG-2.4.3: the end of a Retry never takes the focus from a field", async () => {
+    const failed = {
+      kind: "failed" as const,
+      prep: prep(),
+      problem: problem(),
+    };
+    await show({ phase: failed });
+    await act(async () => button("Retry")?.click());
+    const field = host.querySelector("textarea") as HTMLTextAreaElement;
+    field.focus();
+    await show({ phase: { kind: "ready", prep: prep() } });
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("F-722 UX-63: a check that fails keeps the last good branch options and the field, with push off and the reason shown", async () => {
+    const good = prep();
+    const named = form({ target: "new-branch", branchName: "feature/x" });
+    await show({ phase: { kind: "ready", prep: good }, form: named });
+    const field = nameField();
+    field.focus();
+    for (const phase of [
+      {
+        kind: "ready" as const,
+        prep: prep({
+          check: null,
+          checkProblem: problem({ title: "Couldn't check the branch" }),
+        }),
+      },
+      {
+        kind: "failed" as const,
+        prep: null,
+        problem: problem({ title: "Couldn't check the changes" }),
+      },
+    ]) {
+      await show({ phase, form: named, lastGood: good });
+      expect(nameField()).toBe(field);
+      expect(document.activeElement).toBe(field);
+      expect(pushButton()?.disabled).toBe(true);
+      expect(alert()?.textContent).toContain("Couldn't check the");
+    }
+  });
+
+  it("F-722 step 4 UX-63: a repeated keydown from a held key does nothing on Retry or the push button", async () => {
+    const repeat = (el: Element, on: boolean) => {
+      const event = new KeyboardEvent("keydown", {
+        key: "Enter",
+        repeat: on,
+        bubbles: true,
+        cancelable: true,
+      });
+      el.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    await show({
+      phase: { kind: "failed", prep: prep(), problem: problem() },
+    });
+    for (const el of [button("Retry"), pushButton()]) {
+      expect(repeat(el as Element, true)).toBe(true);
+      expect(repeat(el as Element, false)).toBe(false);
+    }
   });
 
   it("F-722 step 5 IO-15: signed out, a failed push offers Sign in and no Retry that would push without a token", async () => {

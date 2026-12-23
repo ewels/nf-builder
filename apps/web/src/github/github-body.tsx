@@ -53,7 +53,10 @@ export default function GithubBody({
         : failed
           ? { kind: "failed" }
           : { kind: "loading" };
-  const { prep } = session.phase;
+  const prep =
+    session.phase.prep?.check != null
+      ? session.phase.prep
+      : (session.lastGood ?? session.phase.prep);
   const live = liveChanges({ current, currentId }, projectId, prep);
   const form = pushForm(session.draft, {
     changes: live.changes,
@@ -92,6 +95,7 @@ export default function GithubBody({
           key={projectId}
           list={list}
           phase={session.phase}
+          lastGood={session.lastGood}
           last={session.last}
           form={form}
           signedIn={mode !== "none"}

@@ -186,7 +186,9 @@ const push = () =>
   buttons().find((b) =>
     /^Commit and push \d+ files?$/.test(b.textContent?.trim() ?? ""),
   ) as HTMLButtonElement;
+// a click focuses its button, as in Chromium; jsdom's click() doesn't
 const pushNow = async () => {
+  push().focus();
   act(() => push().click());
   await settle();
 };

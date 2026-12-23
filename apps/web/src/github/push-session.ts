@@ -56,6 +56,8 @@ export interface PushDraft {
 
 export interface PushSession {
   readonly phase: PushPhase;
+  /** The last check that answered: its branch options stay up while a later one can't (UX-63). */
+  readonly lastGood?: PushPreparation;
   readonly last: PushDone | null;
   readonly draft: PushDraft;
   /** The account's epoch when the phase began. */
