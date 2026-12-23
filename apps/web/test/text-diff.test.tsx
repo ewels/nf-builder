@@ -7,6 +7,30 @@ import { PushDiff } from "../src/github/push-diff";
 
 const created = vi.hoisted(() => [] as Record<string, unknown>[]);
 const sides = vi.hoisted(() => [] as string[]);
+/** One side's editor: its raw options, what listens for a change of them, and what clears its name as Monaco does. */
+const editors = vi.hoisted(() => {
+  const side = () => {
+    let options: { ariaLabel?: string } = {};
+    let listener = () => {};
+    return {
+      updateOptions: (o: { ariaLabel?: string }) => {
+        options = { ...options, ...o };
+        sides.push(o.ariaLabel ?? "");
+        listener();
+      },
+      getRawOptions: () => options,
+      onDidChangeConfiguration: (run: () => void) => {
+        listener = run;
+        return { dispose() {} };
+      },
+    };
+  };
+  return { side, last: [] as ReturnType<typeof side>[] };
+});
+/** The models made, with the edits applied to each. */
+const models = vi.hoisted(
+  () => [] as { value: string; edits: number; set: number }[],
+);
 vi.mock("../src/code/languages", () => ({
   codeEditorLook: () => ({}),
   registerLanguage: async () => {},
@@ -14,22 +38,38 @@ vi.mock("../src/code/languages", () => ({
 vi.mock("../src/code/monaco", () => ({
   monaco: {
     Uri: { from: (parts: unknown) => parts },
+    Range: class {},
     editor: {
-      createModel: () => ({
-        dispose() {},
-        getValue: () => "",
-        setValue() {},
-      }),
+      createModel: (value: string) => {
+        const model = { value, edits: 0, set: 0 };
+        models.push(model);
+        return {
+          dispose() {},
+          getValue: () => model.value,
+          setValue(next: string) {
+            model.value = next;
+            model.set++;
+          },
+          getPositionAt: (offset: number) => ({
+            lineNumber: 1,
+            column: offset + 1,
+          }),
+          pushStackElement() {},
+          pushEditOperations(_s: unknown, ops: unknown[]) {
+            model.edits += ops.length;
+          },
+        };
+      },
       createDiffEditor: (_host: unknown, options: Record<string, unknown>) => {
         created.push(options);
-        const side = {
-          updateOptions: (o: { ariaLabel: string }) => sides.push(o.ariaLabel),
-        };
+        const original = editors.side();
+        const modified = editors.side();
+        editors.last = [original, modified];
         return {
           setModel() {},
           dispose() {},
-          getOriginalEditor: () => side,
-          getModifiedEditor: () => side,
+          getOriginalEditor: () => original,
+          getModifiedEditor: () => modified,
         };
       },
     },
@@ -77,11 +117,31 @@ describe("F-722 side by side diff", () => {
     ]);
   });
 
+  it("F-722 QA-10: a side's name that Monaco clears, as when the layout turns inline or back, is set again", async () => {
+    await rendered(<TextDiff {...diff} />);
+    for (const side of editors.last) side.updateOptions({ ariaLabel: "" });
+    expect(editors.last.map((e) => e.getRawOptions().ariaLabel)).toEqual([
+      "Changes to main.nf, before",
+      "Changes to main.nf, after",
+    ]);
+  });
+
+  it("F-722 step 2 UX-63: new text is an edit of the model, not a new value, so the scroll position stays", async () => {
+    models.length = 0;
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    created.length = 0;
+    await act(async () => root.render(<TextDiff {...diff} />));
+    await vi.waitFor(() => expect(created).toHaveLength(1));
+    await act(async () => root.render(<TextDiff {...diff} modified="bc" />));
+    expect(models[1]).toMatchObject({ edits: 1, set: 0 });
+    expect(created).toHaveLength(1);
+    act(() => root.unmount());
+  });
+
   it("F-722 step 2 UX-63: the diff of a change is side by side", async () => {
     expect(
-      await rendered(
-        <PushDiff path="main.nf" change="modified" original="a" modified="b" />,
-      ),
+      await rendered(<PushDiff path="main.nf" original="a" modified="b" />),
     ).toHaveProperty("useInlineViewWhenSpaceIsLimited", false);
   });
 });

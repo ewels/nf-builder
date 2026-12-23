@@ -131,3 +131,16 @@ describe("F-410 step 1 UX-63: the sync store", () => {
     t.stop();
   });
 });
+
+describe("F-722 the last head check", () => {
+  it("F-722 UX-63: a check for a project that isn't open is ignored, so it can't replace the open project's", async () => {
+    const t = setup();
+    t.set(status("q"));
+    await settle();
+    t.sync.getState().noteRemote("q", "a".repeat(40), "b".repeat(40));
+    const mine = t.sync.getState().remote;
+    t.sync.getState().noteRemote("p", "a".repeat(40), "a".repeat(40));
+    expect(t.sync.getState().remote).toBe(mine);
+    t.stop();
+  });
+});

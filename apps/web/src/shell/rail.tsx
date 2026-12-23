@@ -2,9 +2,8 @@
 // Export dialog; the rest are pages.
 import type { JSX, ReactNode } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
-import { useGithubAccount } from "../github/account-store";
-import { type RailGithubView, railGithubView } from "../github/control-view";
-import { useGithubSync } from "../github/sync-store";
+import type { RailGithubView } from "../github/control-view";
+import { useRailGithub } from "../github/github-control";
 import { useProjects } from "../project/project-store";
 import { ActionIcon } from "../ui/action-icons";
 import { Tooltip } from "../ui/tooltip";
@@ -52,17 +51,17 @@ function Item({
   readonly current?: boolean;
   readonly disabled?: boolean;
   readonly "data-state"?: string;
-  onClick(button: HTMLElement): void;
+  onClick(): void;
 }): JSX.Element {
   return (
-    <Tooltip text={name} side="right" describe={false}>
+    <Tooltip text={name} side="right" describe={false} closeOnClick>
       <button
         {...rest}
         type="button"
         className="rail-item"
         aria-label={name}
         aria-current={current ? "page" : undefined}
-        onClick={(event) => onClick(event.currentTarget)}
+        onClick={onClick}
       >
         {icon}
         <span className="rail-label">{label}</span>
@@ -154,20 +153,7 @@ export function RailHost(): JSX.Element {
   const files = useWorkspace((s) => s.summary?.files);
   const status = useProjects((s) => s.status);
   const showDialog = useProjects((s) => s.showDialog);
-  const mode = useGithubAccount((s) => s.mode);
-  const changes = useGithubSync((s) => s.current);
-  const currentId = useGithubSync((s) => s.currentId);
-  const remote = useGithubSync((s) => s.remote);
-  const projectId = status.current?.id ?? null;
-  const source =
-    status.current?.source?.kind === "github" ? status.current.source : null;
-  const github = railGithubView({
-    projectId,
-    source,
-    mode,
-    changes: currentId === projectId ? changes : null,
-    remote,
-  });
+  const github = useRailGithub();
   return (
     <Rail
       page={page}

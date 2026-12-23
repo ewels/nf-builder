@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { canvasStore } from "../src/canvas/canvas-store";
 import { PushDiff, PushDiffLoader } from "../src/github/push-diff";
 
 vi.mock("../src/code/text-diff", () => ({
@@ -41,24 +42,18 @@ const show = async (el: React.ReactElement) => {
 
 describe("PushDiff", () => {
   it("F-411 step 2 UX-63: an added file diffs against an empty original, a deleted one against an empty modified", async () => {
-    await show(
-      <PushDiff path="a.nf" change="added" original="" modified="new" />,
-    );
+    await show(<PushDiff path="a.nf" original="" modified="new" />);
     const added = host.querySelector("[data-testid=stub]");
     expect(added?.getAttribute("data-original")).toBe("");
     expect(added?.getAttribute("data-modified")).toBe("new");
-    await show(
-      <PushDiff path="a.nf" change="deleted" original="old" modified="" />,
-    );
+    await show(<PushDiff path="a.nf" original="old" modified="" />);
     const gone = host.querySelector("[data-testid=stub]");
     expect(gone?.getAttribute("data-original")).toBe("old");
     expect(gone?.getAttribute("data-modified")).toBe("");
   });
 
   it("F-411 step 2 UX-63: a binary file shows the no-diff note", async () => {
-    await show(
-      <PushDiff path="a.bin" change="modified" original={null} modified="x" />,
-    );
+    await show(<PushDiff path="a.bin" original={null} modified="x" />);
     expect(host.textContent).toContain("Binary file");
     expect(host.querySelector("[data-testid=stub]")).toBeNull();
   });
@@ -118,5 +113,34 @@ describe("PushDiff", () => {
       />,
     );
     expect(host.textContent).toContain("Loading the diff");
+  });
+
+  it("F-722 step 2 UX-63: an edit, undo or redo of the shown path reloads the current side in place", async () => {
+    let text = "second";
+    const sources = {
+      baseline: async () => "base",
+      current: vi.fn(async () => text),
+    };
+    await show(
+      <PushDiffLoader path="a.nf" change="modified" sources={sources} />,
+    );
+    const stub = host.querySelector("[data-testid=stub]");
+    expect(stub?.getAttribute("data-modified")).toBe("second");
+    const change = async (revision: number, path: string) => {
+      await act(async () => {
+        canvasStore.setState({ lastChange: { revision, paths: [path] } });
+      });
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 0));
+      });
+    };
+    await change(7, "other.nf");
+    expect(sources.current).toHaveBeenCalledTimes(1);
+    text = "first";
+    await change(8, "a.nf");
+    expect(host.querySelector("[data-testid=stub]")).toBe(stub);
+    expect(stub?.getAttribute("data-modified")).toBe("first");
+    expect(host.textContent).not.toContain("Loading the diff");
+    canvasStore.setState({ lastChange: null });
   });
 });

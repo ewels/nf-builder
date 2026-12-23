@@ -9,6 +9,7 @@ import {
   createFakeRemote,
   type FakeRemote,
 } from "../../../packages/sources/test/fixtures/github/fake-remote";
+import { defaultCommitMessage } from "../src/github/commit-message";
 import {
   branchOptionProblem,
   canFastForward,
@@ -113,7 +114,7 @@ describe("F-409 push flow", () => {
     const t = await setup();
     const prep = await preparePush(t.deps, "p");
     expect(prep.check?.target).toEqual({ kind: "branch", branch: "main" });
-    expect(prep.message).toBe("Update main.nf");
+    expect(defaultCommitMessage(prep.changes)).toBe("Update main.nf");
     const progress: string[] = [];
     const out = await runPush(t.deps, prep, "  Edit it  ", BRANCH, {
       onProgress: (step) => progress.push(step),

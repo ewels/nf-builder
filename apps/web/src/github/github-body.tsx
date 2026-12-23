@@ -1,13 +1,13 @@
 // The GitHub page's body (F-722, UX-63, ADR 0131): the changes and the commit block beside the chosen file's diff. It reads the
 // sync, project, account and push stores. A lazy chunk, so the main bundle gets neither it nor Monaco's diff (QA-01).
 import { type JSX, useEffect, useMemo, useRef } from "react";
-import { useProjects } from "../project/project-store";
 import { useKeepPageFocus } from "../shell/page-frame";
 import { EmptyState } from "../ui/state";
+import type { ProjectMeta } from "../workspace/types";
 import { githubAccount, useGithubAccount } from "./account-store";
 import { pickChange } from "./change-entries";
-import { ChangesList, type ChangesState } from "./changes-list";
-import { CommitForm } from "./commit-form";
+import { ChangesList } from "./changes-list";
+import { type ChangesState, CommitForm } from "./commit-form";
 import { diffSourcesFor } from "./diff-sources";
 import { PushDiffLoader } from "./push-diff";
 import { createdName, liveChanges, pushForm } from "./push-session";
@@ -15,8 +15,14 @@ import { pushStore, usePushSession } from "./push-store";
 import { githubSync, useGithubSync } from "./sync-store";
 import "./github.css";
 
-export default function GithubBody(): JSX.Element {
-  const project = useProjects((s) => s.status.current);
+export default function GithubBody({
+  project,
+  repo,
+}: {
+  /** The open project, linked to `repo`. */
+  readonly project: ProjectMeta;
+  readonly repo: string;
+}): JSX.Element {
   const current = useGithubSync((s) => s.current);
   const currentId = useGithubSync((s) => s.currentId);
   const refreshFailed = useGithubSync((s) => s.refreshFailed);
@@ -25,14 +31,13 @@ export default function GithubBody(): JSX.Element {
   const mode = useGithubAccount((s) => s.mode);
   const login = useGithubAccount((s) => s.login);
   const epoch = useGithubAccount((s) => s.epoch);
-  const projectId = project?.id ?? null;
-  const repo = project?.source?.kind === "github" ? project.source.repo : "";
+  const projectId = project.id;
   const session = usePushSession(projectId);
 
   // check when the page opens or the project changes, and again after a sign-in or sign-out
   // biome-ignore lint/correctness/useExhaustiveDependencies: `repo` and `epoch` are triggers
   useEffect(() => {
-    if (projectId !== null) void pushStore().getState().enter(projectId);
+    void pushStore().getState().enter(projectId);
   }, [projectId, repo, epoch]);
 
   const mine = currentId === projectId ? current : null;
@@ -42,14 +47,14 @@ export default function GithubBody(): JSX.Element {
     mine?.kind === "not-linked" || (mine === null && refreshFailed);
   const list: ChangesState =
     ok !== null
-      ? { kind: "ok", changes: ok.changes, count: ok.count }
+      ? { kind: "ok", count: ok.count }
       : mine?.kind === "no-baseline"
         ? { kind: "no-baseline" }
         : failed
           ? { kind: "failed" }
           : { kind: "loading" };
   const { prep } = session.phase;
-  const live = liveChanges({ current, currentId }, projectId ?? "", prep);
+  const live = liveChanges({ current, currentId }, projectId, prep);
   const form = pushForm(session.draft, {
     changes: live.changes,
     prep,
@@ -71,9 +76,6 @@ export default function GithubBody(): JSX.Element {
   const retryChanges = () => void githubSync().getState().refresh();
   const openAccount = (opener: HTMLElement) =>
     githubAccount().getState().openDialog(opener);
-  const withProject = (run: (id: string) => void) => {
-    if (projectId !== null) run(projectId);
-  };
 
   return (
     <div className="github-page">
@@ -87,7 +89,7 @@ export default function GithubBody(): JSX.Element {
         ) : null}
         <CommitForm
           // another project has its own result and problem: they aren't news to it
-          key={projectId ?? ""}
+          key={projectId}
           list={list}
           phase={session.phase}
           last={session.last}
@@ -100,22 +102,16 @@ export default function GithubBody(): JSX.Element {
                 ? "Connected via Studio"
                 : "Not signed in"
           }
-          onEdit={(change) =>
-            withProject((id) => pushStore().getState().edit(id, change))
-          }
-          onPush={() =>
-            withProject((id) => void pushStore().getState().push(id))
-          }
+          onEdit={(change) => pushStore().getState().edit(projectId, change)}
+          onPush={() => void pushStore().getState().push(projectId)}
           onCheck={() => {
             if (list.kind === "failed") retryChanges();
-            withProject((id) => void pushStore().getState().prepare(id));
+            void pushStore().getState().prepare(projectId);
           }}
           onRetryChanges={retryChanges}
           onSignIn={openAccount}
           onAccount={openAccount}
-          onCloseResult={() =>
-            withProject((id) => pushStore().getState().closeResult(id))
-          }
+          onCloseResult={() => pushStore().getState().closeResult(projectId)}
         />
       </section>
       <section

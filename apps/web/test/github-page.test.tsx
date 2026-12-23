@@ -113,7 +113,6 @@ describe("F-722 GitHub page", () => {
       projectId: "p",
       source,
       mode: "token" as const,
-      login: "octo",
       changes: null,
       remote: null,
     };
@@ -148,12 +147,10 @@ describe("F-722 GitHub page", () => {
     expect(host.textContent).toContain(
       "This project isn't linked to a GitHub repository. Export it and commit the files with Git, or tick Create a GitHub repository when you start a new project.",
     );
-    const showDialog = vi.spyOn(projectStore().getState(), "showDialog");
     const exporting = button("Export project…") as HTMLButtonElement;
     expect(exporting.className).toBe("btn btn-primary btn-lg");
     await act(async () => exporting.click());
     expect(projectStore().getState().dialog).toEqual({ kind: "export" });
-    showDialog.mockRestore();
     const account = button("GitHub account…") as HTMLButtonElement;
     expect(account.className).toBe("btn btn-secondary btn-lg");
     await act(async () => account.click());

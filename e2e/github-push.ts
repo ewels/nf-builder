@@ -8,6 +8,8 @@ import {
   type FakeRemote,
 } from "../packages/sources/test/fixtures/github/fake-remote.ts";
 import { REPO_ROOT } from "../scripts/check-common.ts";
+import { canvasReady } from "./canvas.ts";
+import { importFromGithub, reportDialog } from "./github-import.ts";
 import { type MockRepo, repoFromFiles } from "./github-mock.ts";
 import { openPage, railGithub } from "./rail.ts";
 
@@ -59,6 +61,16 @@ export function pushRepo(): MockRepo & { readonly remote: FakeRemote } {
     },
     remote,
   };
+}
+
+/** Imports the repository through the dialog and closes the report: its project is open on Workflow. */
+export async function importLinked(page: Page): Promise<void> {
+  const dialog = await importFromGithub(page, PUSH_REPO, "");
+  await dialog.waitFor({ state: "hidden" });
+  const report = reportDialog(page);
+  await expect(report).toBeVisible({ timeout: 30_000 });
+  await report.getByRole("button", { name: "Done" }).click();
+  await canvasReady(page);
 }
 
 /** The rail's GitHub item (F-410, F-719): it opens the GitHub page; its name is "GitHub, <state>". */

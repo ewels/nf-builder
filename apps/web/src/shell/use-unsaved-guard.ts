@@ -5,7 +5,7 @@ import { useGithubSync } from "../github/sync-store";
 import { useProjects } from "../project/project-store";
 import { confirmLeave, hasUnsavedWork } from "./unsaved";
 
-/** Registers a `beforeunload` prompt only while work isn't in IndexedDB yet the linked project has unpushed changes or a push is running, so a normal reload never asks (IO-01). */
+/** Registers a `beforeunload` prompt only while work isn't in IndexedDB yet, the linked project has unpushed changes or a push is running, so a normal reload never asks (IO-01). */
 export function useUnsavedGuard(): void {
   const save = useProjects((s) => s.status.save);
   const drafts = useSyncExternalStore(subscribeDrafts, draftCount, draftCount);

@@ -39,7 +39,6 @@ const prep = (over: Partial<PushPreparation> = {}): PushPreparation => ({
   projectId: "p",
   source: { kind: "github", repo: "o/n", ref: "main", sha: "a".repeat(40) },
   changes,
-  baselineShas: {},
   count: 4,
   adopted: false,
   check: {
@@ -49,7 +48,6 @@ const prep = (over: Partial<PushPreparation> = {}): PushPreparation => ({
   },
   checkProblem: null,
   preview: "nf-builder/2026-12-16-1",
-  message: "Update 4 files",
   ...over,
 });
 const form = (over: Partial<PushForm> = {}): PushForm => ({
@@ -61,7 +59,6 @@ const form = (over: Partial<PushForm> = {}): PushForm => ({
 });
 const list = (count = 4): CommitFormProps["list"] => ({
   kind: "ok",
-  changes,
   count,
 });
 const props = (over: Partial<CommitFormProps> = {}): CommitFormProps => ({
@@ -324,6 +321,42 @@ describe("F-722 commit form", () => {
     expect(statuses()[1]?.textContent).toBe("");
     await act(async () => button("Retry")?.click());
     expect(q.onCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it("F-722 step 4 WCAG-2.4.3 QA-11: Retry hands the focus to the push button, or to the title when there is none to take it", async () => {
+    const failed = {
+      kind: "failed" as const,
+      prep: prep(),
+      problem: problem(),
+    };
+    await show({ phase: failed });
+    button("Retry")?.focus();
+    await act(async () => button("Retry")?.click());
+    await show({
+      phase: {
+        kind: "pushing",
+        prep: prep(),
+        step: "blobs",
+        done: 0,
+        total: 4,
+      },
+    });
+    expect(document.activeElement).toBe(pushButton());
+
+    await show({ phase: { ...failed, prep: null } });
+    button("Retry")?.focus();
+    await act(async () => button("Retry")?.click());
+    await show({ phase: { kind: "loading", prep: null } });
+    expect(document.activeElement).toBe(title);
+  });
+
+  it("F-722 step 5 IO-15: signed out, a failed push offers Sign in and no Retry that would push without a token", async () => {
+    await show({
+      signedIn: false,
+      phase: { kind: "failed", prep: prep(), problem: problem() },
+    });
+    expect(button("Retry")).toBeUndefined();
+    expect(button("Sign in to GitHub…")).toBeDefined();
   });
 
   it("F-722 step 4 UX-63: with nothing to push there are no fields and no push button, and the branch's problem still shows", async () => {

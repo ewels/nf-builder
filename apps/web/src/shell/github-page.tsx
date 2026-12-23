@@ -1,10 +1,9 @@
 // The GitHub page (F-722, UX-63, ADR 0131): the page bar, and the changes and commit block or how a project gets onto GitHub.
 import { type JSX, lazy } from "react";
-import { useGithubAccount } from "../github/account-store";
-import { githubBadge, railGithubView } from "../github/control-view";
+import { githubBadge } from "../github/control-view";
+import { useRailGithub } from "../github/github-control";
 import { pushStore, usePushSession } from "../github/push-store";
 import { repoPageUrl } from "../github/repo-page-url";
-import { useGithubSync } from "../github/sync-store";
 import { useProjects } from "../project/project-store";
 import { GlyphIcon, RefreshIcon } from "./icons";
 import { LazyBody, PageFrame } from "./page-frame";
@@ -14,23 +13,11 @@ const NotLinked = lazy(() => import("../github/not-linked"));
 
 export function GithubPage(): JSX.Element {
   const current = useProjects((s) => s.status.current);
-  const mode = useGithubAccount((s) => s.mode);
-  const changes = useGithubSync((s) => s.current);
-  const currentId = useGithubSync((s) => s.currentId);
-  const remote = useGithubSync((s) => s.remote);
   const projectId = current?.id ?? null;
   const source = current?.source?.kind === "github" ? current.source : null;
   const pushing = usePushSession(projectId).phase.kind === "pushing";
-  const badge = githubBadge(
-    railGithubView({
-      projectId,
-      source,
-      mode,
-      changes: currentId === projectId ? changes : null,
-      remote,
-    }),
-  );
-  if (source === null || projectId === null)
+  const badge = githubBadge(useRailGithub());
+  if (current === null || source === null)
     return (
       <PageFrame title="GitHub" badge={badge}>
         <LazyBody>
@@ -51,7 +38,7 @@ export function GithubPage(): JSX.Element {
             type="button"
             className="btn btn-secondary"
             disabled={pushing}
-            onClick={() => void pushStore().getState().prepare(projectId)}
+            onClick={() => void pushStore().getState().prepare(current.id)}
           >
             <RefreshIcon />
             Check the branch again
@@ -72,7 +59,7 @@ export function GithubPage(): JSX.Element {
       }
     >
       <LazyBody>
-        <GithubBody />
+        <GithubBody project={current} repo={source.repo} />
       </LazyBody>
     </PageFrame>
   );

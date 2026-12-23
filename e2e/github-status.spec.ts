@@ -8,15 +8,14 @@ import {
   signInToGithub,
   tokens,
 } from "./github-account.ts";
-import { importFromGithub, reportDialog } from "./github-import.ts";
 import { mockGithub } from "./github-mock.ts";
 import {
   closeResult,
   githubControl,
   githubPage,
   githubPageReady,
+  importLinked,
   openGithubPage,
-  PUSH_REPO,
   pushRepo,
   pushWith,
 } from "./github-push.ts";
@@ -27,35 +26,16 @@ import {
   reopenAfterReload,
   saveState,
   switcher,
+  writeFiles,
 } from "./projects.ts";
 import { openPage, openSettings, railGithub, railItem } from "./rail.ts";
 
-/** Imports the repository (the project opens) and closes the report. */
-async function importProject(page: Page): Promise<void> {
-  const dialog = await importFromGithub(page, PUSH_REPO, "");
-  await dialog.waitFor({ state: "hidden" });
-  const report = reportDialog(page);
-  await expect(report).toBeVisible({ timeout: 30_000 });
-  await report.getByRole("button", { name: "Done" }).click();
-  await canvasReady(page);
-}
-
 /** Edits main.nf and adds a file, through the workspace. */
 const editTwoFiles = (page: Page) =>
-  page.evaluate(() =>
-    (
-      window as unknown as {
-        nfBuilderEngine: {
-          writeFiles(
-            f: { path: string; text: string | null }[],
-          ): Promise<unknown>;
-        };
-      }
-    ).nfBuilderEngine.writeFiles([
-      { path: "main.nf", text: "// edited\n" },
-      { path: "added.md", text: "new\n" },
-    ]),
-  );
+  writeFiles(page, [
+    { path: "main.nf", text: "// edited\n" },
+    { path: "added.md", text: "new\n" },
+  ]);
 
 test.describe("F-410", () => {
   test.beforeEach(({ browserName: _b }, testInfo) => {
@@ -91,7 +71,7 @@ test.describe("F-410", () => {
     await openPage(page, "Workflow");
 
     // linked and signed out
-    await importProject(page);
+    await importLinked(page);
     await expect(accountButton(page)).toHaveCount(0);
     await expect(githubControl(page)).toHaveAccessibleName(
       "GitHub, signed out",
@@ -156,8 +136,8 @@ test.describe("F-410", () => {
     await createProjectInUi(page, "Blank");
     await signInToGithub(page, FAKE_TOKEN);
     await expect(railGithub(page)).toHaveAccessibleName("GitHub, not linked");
-    await importProject(page);
-    await importProject(page);
+    await importLinked(page);
+    await importLinked(page);
     await editTwoFiles(page);
     await expect(githubControl(page)).toHaveAccessibleName(
       "GitHub, 2 changes to push",
@@ -187,7 +167,7 @@ test.describe("F-410", () => {
     await page.goto("./");
     await appStarted(page);
     await signInToGithub(page, FAKE_TOKEN, { remember: true });
-    await importProject(page);
+    await importLinked(page);
     await expect(githubControl(page)).toHaveAccessibleName(
       "GitHub, up to date",
     );

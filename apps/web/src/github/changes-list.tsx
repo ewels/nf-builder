@@ -4,16 +4,6 @@ import type { ChangeList } from "@nf-builder/sources";
 import type { JSX } from "react";
 import { type ChangeEntry, GROUPS } from "./change-entries";
 
-export type ChangesState =
-  | { readonly kind: "loading" }
-  | { readonly kind: "no-baseline" }
-  | { readonly kind: "failed" }
-  | {
-      readonly kind: "ok";
-      readonly changes: ChangeList;
-      readonly count: number;
-    };
-
 export function ChangesList(props: {
   readonly changes: ChangeList;
   readonly selected: ChangeEntry | null;

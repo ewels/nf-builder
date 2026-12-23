@@ -43,7 +43,8 @@ const meta = (linked: boolean): ProjectMeta =>
       : undefined,
   }) as unknown as ProjectMeta;
 
-const show = (linked: boolean, view = <GithubControlHost />) => {
+/** A project's GitHub item is the rail's (F-719). */
+const show = (linked: boolean) => {
   act(() => {
     projectStore().setState({
       status: { ...INITIAL_STATUS, current: meta(linked) },
@@ -59,20 +60,14 @@ const show = (linked: boolean, view = <GithubControlHost />) => {
         count: 2,
       },
     });
-    root.render(view);
+    root.render(<RailHost />);
   });
-  return host.querySelector("button") as HTMLButtonElement;
-};
-
-/** A linked project's state is the rail's GitHub item (F-719). */
-const showRail = () => {
-  show(true, <RailHost />);
   return host.querySelector(".rail-github button") as HTMLButtonElement;
 };
 
 describe("F-410 step 1 UX-63: the header control", () => {
   it("F-410 UX-63: a linked project's GitHub item on the rail says how many changes there are and opens the GitHub page", () => {
-    const button = showRail();
+    const button = show(true);
     expect(button.getAttribute("aria-label")).toBe("GitHub, 2 changes to push");
     expect(button.querySelector(".rail-count")?.textContent).toBe("2");
     expect(button.querySelector("svg")?.getAttribute("data-icon")).toBe(
@@ -84,10 +79,7 @@ describe("F-410 step 1 UX-63: the header control", () => {
   });
 
   it("F-722 UX-63: the GitHub item of a project that isn't linked opens the page, not the account dialog", () => {
-    show(false, <RailHost />);
-    const button = host.querySelector(
-      ".rail-github button",
-    ) as HTMLButtonElement;
+    const button = show(false);
     expect(button.getAttribute("aria-label")).toBe("GitHub, not linked");
     expect(button.getAttribute("data-state")).toBe("account");
     act(() => button.click());
@@ -170,7 +162,7 @@ describe("F-410 step 1 UX-63: the header control", () => {
       ],
     ];
     for (const [name, arrange] of states) {
-      showRail();
+      show(true);
       act(() => arrange());
       const now = host.querySelector(
         ".rail-github button",

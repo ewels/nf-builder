@@ -115,11 +115,13 @@ function setup() {
     },
   };
   const toasts: ToastInput[] = [];
+  const noted: unknown[][] = [];
   const store = createPushStore({
     flow: () => ({
       workspace: () => workspace as never,
       client: () => client as never,
       now: () => new Date("2026-12-23T12:00:00Z"),
+      noteRemote: (...a: unknown[]) => noted.push(a),
     }),
     sync: () => sync as unknown as GithubSyncStore,
     project: (id) => projects.get(id as "p") ?? null,
@@ -135,7 +137,7 @@ function setup() {
   };
   const enter = (id = "p") => store.getState().enter(id);
   const push = (id = "p") => store.getState().push(id);
-  return { state, store, session, enter, push, toasts, sync };
+  return { state, store, session, enter, push, toasts, sync, noted, projects };
 }
 
 describe("F-722 push store", () => {
@@ -318,7 +320,7 @@ describe("F-722 push store", () => {
     expect(t.state.events).toEqual([]);
     expect(t.session().last?.result.branch).toBe("main");
     expect(t.toasts).toEqual([
-      { key: "push", tone: "success", text: "Pushed P to main." },
+      { key: "push:p", tone: "success", text: "Pushed P to main." },
     ]);
   });
 
@@ -339,7 +341,7 @@ describe("F-722 push store", () => {
     await failed.push();
     expect(failed.toasts).toEqual([
       {
-        key: "push",
+        key: "push:p",
         tone: "error",
         text: "Couldn't push P: Couldn't reach GitHub.",
       },
@@ -352,11 +354,74 @@ describe("F-722 push store", () => {
     await unrecorded.push();
     expect(unrecorded.toasts).toEqual([
       {
-        key: "push",
+        key: "push:p",
         tone: "error",
         text: "Pushed P, but nf-builder couldn't record it: Storage is full.",
       },
     ]);
     expect(unrecorded.session().last?.unrecorded).toBe("Storage is full.");
+  });
+
+  it("F-722 step 4 IO-17: the toast of a refused update gives the reason the page gives", async () => {
+    const t = setup();
+    await t.enter();
+    t.state.shown = false;
+    t.state.refused = true;
+    await t.push();
+    const phase = t.session().phase;
+    const title = phase.kind === "ready" ? phase.problem?.title : "";
+    expect(title).toBe("GitHub refused to update the branch");
+    expect(t.toasts.map((x) => x.text)).toEqual([`Couldn't push P: ${title}.`]);
+  });
+
+  it("F-722 step 4 IO-17: an account changed during a push that fails means the branch is checked again, keeping why it failed", async () => {
+    const t = setup();
+    await t.enter();
+    const held = gate();
+    t.state.hold = held.wait;
+    t.state.fail = new GithubError("network", "offline");
+    const running = t.push();
+    await tick();
+    t.state.epoch = 2;
+    const checks = t.state.checks;
+    held.open();
+    await running;
+    expect(t.state.checks).toBe(checks + 1);
+    const s = t.session();
+    expect(s.phase.kind === "failed" && s.phase.problem.title).toBe(
+      "Couldn't reach GitHub",
+    );
+    expect(s.epoch).toBe(2);
+  });
+
+  it("F-722 UX-63: entering a page that still shows why a push failed tells the rail what was checked", async () => {
+    const t = setup();
+    await t.enter();
+    t.state.fail = new GithubError("network", "offline");
+    await t.push();
+    t.noted.length = 0;
+    await t.enter();
+    expect(t.noted).toEqual([["p", SHA, SHA]]);
+  });
+
+  it("F-722 step 4 IO-01: the toast names a project deleted during its push, one toast to a project", async () => {
+    const t = setup();
+    await t.enter();
+    t.state.shown = false;
+    const held = gate();
+    t.state.hold = held.wait;
+    t.state.unrecorded = "This project was deleted in another tab.";
+    const running = t.push();
+    await tick();
+    t.projects.delete("p");
+    held.open();
+    await running;
+    expect(t.toasts).toEqual([
+      {
+        key: "push:p",
+        tone: "error",
+        text: "Pushed P, but nf-builder couldn't record it: This project was deleted in another tab.",
+      },
+    ]);
   });
 });

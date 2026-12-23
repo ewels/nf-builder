@@ -101,15 +101,15 @@ export function pushForm(
           changes === null ? "" : defaultCommitMessage(changes),
         );
   const fastForward = prep !== null && canFastForward(prep);
-  let target: PushTarget =
-    draft.target ??
-    (created !== null && fastForward
-      ? "branch"
-      : prep === null
-        ? "new-branch"
-        : defaultTarget(prep));
-  if (target === "branch" && prep !== null && !fastForward)
-    target = "new-branch";
+  const target: PushTarget =
+    prep !== null && !fastForward
+      ? "new-branch"
+      : (draft.target ??
+        (created !== null && fastForward
+          ? "branch"
+          : prep === null
+            ? "new-branch"
+            : defaultTarget(prep)));
   return {
     subject: draft.subject ?? message.subject,
     description: draft.description ?? message.description,

@@ -4,6 +4,7 @@
 import type { JSX } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { EditorLanguage } from "../files/file-kinds";
+import { followModel } from "./follow-model";
 import { codeEditorLook, registerLanguage } from "./languages";
 import { monaco } from "./monaco";
 
@@ -72,13 +73,20 @@ export default function TextDiff(props: {
         ariaLabel: label,
       });
       editor.setModel({ original, modified });
-      // the diff editor clears each side's own label when it first lays its options out (QA-10)
-      editor
-        .getOriginalEditor()
-        .updateOptions({ ariaLabel: `${label}, before` });
-      editor
-        .getModifiedEditor()
-        .updateOptions({ ariaLabel: `${label}, after` });
+      // the diff editor clears each side's own label whenever it lays its options out again, as when it turns inline
+      // or back (QA-10)
+      for (const [side, name] of [
+        [editor.getOriginalEditor(), `${label}, before`],
+        [editor.getModifiedEditor(), `${label}, after`],
+      ] as const) {
+        const keep = () => {
+          if (side.getRawOptions().ariaLabel !== name)
+            side.updateOptions({ ariaLabel: name });
+        };
+        const listener = side.onDidChangeConfiguration(keep);
+        cleanup.push(() => listener.dispose());
+        keep();
+      }
       cleanup.push(() => editor.dispose());
       setMounted({ original, modified });
       cleanup.push(() => setMounted(null));
@@ -91,10 +99,11 @@ export default function TextDiff(props: {
     };
   }, [name, language, label]);
 
-  // the modified side follows its prop (the types the user enters in Migrate to typed)
+  // the modified side follows its prop (the types the user enters in Migrate to typed, an undo on the GitHub page) by
+  // an edit, so the scroll position stays
   useEffect(() => {
     if (mounted !== null && mounted.modified.getValue() !== props.modified)
-      mounted.modified.setValue(props.modified);
+      followModel(mounted.modified, props.modified);
   }, [mounted, props.modified]);
 
   return (

@@ -3,7 +3,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectNoAxeViolations } from "./a11y.ts";
 import { VISUAL_TAG } from "./browsers.ts";
-import { canvasReady } from "./canvas.ts";
 import { monacoChunks } from "./code-view.ts";
 import { baselineCollector, grantPersistence, SCHEMES } from "./design.ts";
 import {
@@ -12,21 +11,21 @@ import {
   signInToGithub,
   tokens,
 } from "./github-account.ts";
-import { importFromGithub, reportDialog } from "./github-import.ts";
-import { type GithubLog, mockGithub, type Reply } from "./github-mock.ts";
+import { type GithubLog, mockGithub } from "./github-mock.ts";
 import {
   closeResult,
   directOption,
   githubControl,
   githubPage,
   githubPageReady,
+  importLinked,
   newBranchOption,
   openGithubPage,
-  PUSH_REPO,
   pushButton,
   pushRepo,
   pushWith,
 } from "./github-push.ts";
+import { applyThroughStore } from "./history.ts";
 import {
   appStarted,
   createProjectInUi,
@@ -34,6 +33,7 @@ import {
   readStoredDatabase,
   saveState,
   switcher,
+  writeFiles,
 } from "./projects.ts";
 import { openPage, rail } from "./rail.ts";
 import { horizontalOverflow, resize, WIDE } from "./read-only.ts";
@@ -42,20 +42,7 @@ test.beforeEach(({ browserName: _b }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "mocked GitHub, Chromium");
 });
 
-type Writes = { path: string; text: string | null }[];
-
-const writeFiles = (page: Page, files: Writes): Promise<unknown> =>
-  page.evaluate(
-    (files) =>
-      (
-        window as unknown as {
-          nfBuilderEngine: {
-            writeFiles(f: Writes): Promise<unknown>;
-          };
-        }
-      ).nfBuilderEngine.writeFiles(files),
-    files,
-  );
+type Writes = Parameters<typeof writeFiles>[1];
 
 /** Modifies main.nf, adds added.md and deletes docs/usage.md. */
 const THREE_CHANGES: Writes = [
@@ -72,12 +59,7 @@ async function openLinked(
   await page.goto("./");
   await appStarted(page);
   if (!o.signedOut) await signInToGithub(page, FAKE_TOKEN);
-  const dialog = await importFromGithub(page, PUSH_REPO, "");
-  await dialog.waitFor({ state: "hidden" });
-  const report = reportDialog(page);
-  await expect(report).toBeVisible({ timeout: 30_000 });
-  await report.getByRole("button", { name: "Done" }).click();
-  await canvasReady(page);
+  await importLinked(page);
 }
 
 async function edit(page: Page, files: Writes = THREE_CHANGES): Promise<void> {
@@ -168,9 +150,7 @@ test("F-722 step 1 UX-63 ADR-0131: the rail counts the changes and the page list
   await expect(pushButton(page)).toHaveText("Commit and push 3 files");
 
   await page.getByRole("banner").getByRole("button", { name: /^Undo/ }).click();
-  // undo goes to where the change was made; the GitHub page has what is left
-  await expect(railCount(page)).toHaveText("2");
-  await openGithubPage(page);
+  // undo stays on the page, which has what is left
   await expect(badgeOf(page)).toHaveText("2 changes to push");
   await expect(railCount(page)).toHaveText("2");
   await expect(
@@ -214,6 +194,48 @@ test("F-722 step 2 UX-63: choosing a file shows its diff and keeps the commit me
   await expect(switcher(page)).toContainText("n");
   await openGithubPage(page);
   await draft();
+});
+
+test("F-722 step 2 UX-63: undo and redo on the page reload the diff, the list and the count", async ({
+  page,
+}) => {
+  await mockGithub(page, [pushRepo()], {}, { tokens: tokens() });
+  await openLinked(page);
+  // through the store, so that each edit is an undo step
+  for (const text of ["// first edit\n", "// second edit\n"]) {
+    await applyThroughStore(page, {
+      kind: "replaceFileText",
+      path: "main.nf",
+      text,
+    });
+    await expect(saveState(page)).toContainText("Saved");
+  }
+  await openGithubPage(page);
+  await diffShows(page, "// second edit");
+  const press = (name: RegExp) =>
+    page.getByRole("banner").getByRole("button", { name }).click();
+  const modified = githubPage(page).getByRole("heading", {
+    name: "Modified (1)",
+  });
+
+  await press(/^Undo/);
+  await diffShows(page, "// first edit");
+  await expect(modified).toBeVisible();
+  await expect(railCount(page)).toHaveText("1");
+  await expect(githubControl(page)).toHaveAttribute("aria-current", "page");
+
+  // the only edit left: the file is no change any more
+  await press(/^Undo/);
+  await expect(githubPage(page)).toContainText("No changes to push");
+  await expect(modified).toHaveCount(0);
+  await expect(railCount(page)).toHaveCount(0);
+
+  await press(/^Redo/);
+  await diffShows(page, "// first edit");
+  await press(/^Redo/);
+  await diffShows(page, "// second edit");
+  await expect(modified).toBeVisible();
+  await expect(railCount(page)).toHaveText("1");
 });
 
 for (const width of [1440, 1200, 1024])
@@ -418,16 +440,6 @@ test("F-722 step 4 IO-17: a taken name and a refused fast-forward go back to the
   );
 });
 
-const refusedOnce = (match: (key: string, method: string) => boolean) => {
-  const state = { on: false };
-  const api = (key: string, method = "GET"): Reply | undefined => {
-    if (!state.on || !match(key, method)) return undefined;
-    state.on = false;
-    return { status: 0, abort: true };
-  };
-  return { state, api };
-};
-
 test("F-722 step 4 UX-63: a failed check and a failed push each offer Retry, and it works", async ({
   page,
 }) => {
@@ -470,13 +482,7 @@ test("F-722 step 4 UX-63: a failed check and a failed push each offer Retry, and
 test("F-722 step 4: a push that fails while another page shows says so there and on return", async ({
   page,
 }) => {
-  const never = refusedOnce(() => false);
-  await mockGithub(
-    page,
-    [pushRepo()],
-    { api: never.api },
-    { tokens: tokens() },
-  );
+  await mockGithub(page, [pushRepo()], {}, { tokens: tokens() });
   await openLinked(page);
   await edit(page);
   await openGithubPage(page);
@@ -672,6 +678,9 @@ for (const scheme of SCHEMES)
       await openGithubPage(page);
       await file(page, "main.nf").click();
       await diffShows(page, "// edited here");
+      await expect(
+        githubPage(page).locator(".line-delete, .line-insert").first(),
+      ).toBeVisible();
       await expect(pushButton(page)).toBeEnabled();
       await page.mouse.move(900, 880);
       // the rail's tooltip goes a moment after the pointer

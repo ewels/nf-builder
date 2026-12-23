@@ -1,12 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import { clearStorage, exportAll, restoreBackup } from "./backup.ts";
-import { canvasReady } from "./canvas.ts";
 import { appendToLine } from "./code-view.ts";
 import { createInFiles, deleteRow, expandPath, showFiles } from "./files.ts";
-import { importFromGithub, reportDialog } from "./github-import.ts";
 import { mockGithub } from "./github-mock.ts";
-import { PUSH_REPO, pushRepo } from "./github-push.ts";
-import { appStarted, readStoredDatabase } from "./projects.ts";
+import { importLinked, pushRepo } from "./github-push.ts";
+import { appStarted, readStoredDatabase, writeFiles } from "./projects.ts";
 
 interface Baseline {
   projectId: string;
@@ -59,12 +57,7 @@ async function importPushRepo(page: Page) {
   await mockGithub(page, [repo]);
   await page.goto("./");
   await appStarted(page);
-  const dialog = await importFromGithub(page, PUSH_REPO, "");
-  await dialog.waitFor({ state: "hidden" });
-  const report = reportDialog(page);
-  await expect(report).toBeVisible({ timeout: 30_000 });
-  await report.getByRole("button", { name: "Done" }).click();
-  await canvasReady(page);
+  await importLinked(page);
   return repo;
 }
 
@@ -144,21 +137,11 @@ test.describe("F-408", () => {
     await importPushRepo(page);
     const before = await stored(page);
     const id = (before.projects[0] as { id: string }).id;
-    await page.evaluate(async () =>
-      (
-        window as unknown as {
-          nfBuilderEngine: {
-            writeFiles(
-              f: { path: string; text: string | null }[],
-            ): Promise<unknown>;
-          };
-        }
-      ).nfBuilderEngine.writeFiles([
-        { path: "main.nf", text: "// changed\n" },
-        { path: "added.md", text: "new\n" },
-        { path: "docs/usage.md", text: null },
-      ]),
-    );
+    await writeFiles(page, [
+      { path: "main.nf", text: "// changed\n" },
+      { path: "added.md", text: "new\n" },
+      { path: "docs/usage.md", text: null },
+    ]);
     await expect
       .poll(async () => lists(await changesOf(page, id)).deleted, {
         timeout: 15_000,

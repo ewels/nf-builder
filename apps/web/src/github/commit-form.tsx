@@ -3,7 +3,6 @@
 import type { PushStep } from "@nf-builder/sources/github";
 import { type JSX, type RefObject, useEffect, useId, useRef } from "react";
 import { CheckIcon } from "../shell/icons";
-import type { ChangesState } from "./changes-list";
 import {
   branchOptionProblem,
   canFastForward,
@@ -19,6 +18,15 @@ import {
   type PushPhase,
   phaseProblem,
 } from "./push-session";
+
+export type ChangesState =
+  | { readonly kind: "loading" }
+  | { readonly kind: "no-baseline" }
+  | { readonly kind: "failed" }
+  | {
+      readonly kind: "ok";
+      readonly count: number;
+    };
 
 export interface CommitFormProps {
   readonly list: ChangesState;
@@ -58,10 +66,8 @@ function PushTo(props: {
   readonly prep: PushPreparation;
   readonly form: PushForm;
   readonly disabled: boolean;
-  /** The name is taken: mark the field and say why. */
-  readonly nameTaken: boolean;
-  /** The id of the alert that says the name is taken. */
-  readonly takenId: string;
+  /** The name is taken: the id of the alert that says so, which marks the field. */
+  readonly takenId: string | null;
   readonly inputRef: RefObject<HTMLInputElement | null>;
   onEdit(change: Partial<PushDraft>): void;
 }): JSX.Element {
@@ -76,10 +82,7 @@ function PushTo(props: {
   const problemId = `${ids}-problem`;
   const whyId = `${ids}-why`;
   const describedBy =
-    [
-      nameProblem === null ? null : problemId,
-      props.nameTaken ? props.takenId : null,
-    ]
+    [nameProblem === null ? null : problemId, props.takenId]
       .filter((id) => id !== null)
       .join(" ") || undefined;
   return (
@@ -122,7 +125,7 @@ function PushTo(props: {
               value={form.branchName}
               spellCheck={false}
               autoComplete="off"
-              aria-invalid={nameProblem !== null || props.nameTaken}
+              aria-invalid={nameProblem !== null || props.takenId !== null}
               aria-describedby={describedBy}
               onChange={(event) =>
                 props.onEdit({ branchName: event.target.value })
@@ -163,16 +166,29 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
     seenResult.current = last;
     if (last === null) return;
     const active = document.activeElement;
-    const column =
-      formRef.current?.closest(".github-side") ?? formRef.current ?? null;
     if (
       active !== null &&
       active !== document.body &&
-      column?.contains(active) !== true
+      formRef.current?.closest(".github-side")?.contains(active) !== true
     )
       return;
     (compareLink.current ?? commitLink.current)?.focus();
   }, [last]);
+  // Retry takes its alert away: the focus goes on to the push button, else to the title (WCAG 2.4.3)
+  const pushRef = useRef<HTMLButtonElement>(null);
+  const retried = useRef(false);
+  useEffect(() => {
+    if (!retried.current) return;
+    retried.current = false;
+    const push = pushRef.current;
+    (push !== null && !push.disabled
+      ? push
+      : document.getElementById("page-title")
+    )?.focus();
+  });
+  // a failed push is retried by pushing again, which takes a token; signed out, Sign in is the recovery
+  const retryPushes =
+    phase.kind === "failed" && prep?.check != null && count > 0;
   // a name that already exists, or a refused fast-forward, leaves a new branch to name: the cursor goes to the field
   const refocus =
     phase.kind === "ready" &&
@@ -283,9 +299,7 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
       )}
       <p
         role="status"
-        className={
-          quiet || status === "" ? "visually-hidden" : "muted push-status"
-        }
+        className={quiet || status === "" ? "visually-hidden" : "muted"}
       >
         {status}
         {readFailed ? (
@@ -314,13 +328,13 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
           </p>
           <p>{problem.message}</p>
           <p>
-            {problem.retry ? (
+            {problem.retry && (props.signedIn || !retryPushes) ? (
               <button
                 type="button"
                 className="btn btn-secondary"
                 onClick={() => {
-                  if (phase.kind === "failed" && prep?.check && count > 0)
-                    props.onPush();
+                  retried.current = true;
+                  if (retryPushes) props.onPush();
                   else props.onCheck();
                 }}
               >
@@ -365,8 +379,7 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
               prep={prep}
               form={form}
               disabled={pushing}
-              nameTaken={problem?.code === "ref-exists"}
-              takenId={alertId}
+              takenId={problem?.code === "ref-exists" ? alertId : null}
               inputRef={nameInput}
               onEdit={props.onEdit}
             />
@@ -379,6 +392,7 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
         // while pushing it stays focusable, so the focus isn't lost
         <button
           key="push"
+          ref={pushRef}
           type="button"
           className="btn btn-primary btn-lg push-submit"
           disabled={!pushing && !canPush(phase, form, count)}

@@ -17,13 +17,12 @@ import { selectOptions } from "./controls.ts";
 import { baselineCollector, grantPersistence, SCHEMES } from "./design.ts";
 import { exportZip } from "./export.ts";
 import { FAKE_TOKEN, signInToGithub, tokens } from "./github-account.ts";
-import { importFromGithub, reportDialog } from "./github-import.ts";
 import { mockGithub } from "./github-mock.ts";
 import {
   githubControl,
   githubPage,
+  importLinked,
   openGithubPage,
-  PUSH_REPO,
   pushRepo,
 } from "./github-push.ts";
 import { openStoredFixture } from "./history.ts";
@@ -46,6 +45,7 @@ import {
   reopenAfterReload,
   saveState,
   switcher,
+  writeFiles,
 } from "./projects.ts";
 import { openPage, openSettings, rail, railGithub, railItem } from "./rail.ts";
 import { horizontalOverflow, resize } from "./read-only.ts";
@@ -138,23 +138,21 @@ test("F-719 step 1 UX-01 UX-70 QA-11: the rail lists nine items and opens each p
   await expect(workflowMain(page)).toBeFocused();
 
   // Export opens its dialog and is never the current page
-  for (const [item, dialog] of [
-    [railItem(page, "Export"), "Export project"],
-  ] as const) {
-    for (const key of ["click", "Enter"]) {
-      if (key === "click") await item.click();
-      else {
-        await item.focus();
-        await page.keyboard.press(key);
-      }
-      const opened = page.getByRole("dialog", { name: dialog });
-      await expect(opened).toBeVisible();
-      await page.keyboard.press("Escape");
-      await opened.waitFor({ state: "hidden" });
-      await expect(item).toBeFocused();
-      await expect(item).not.toHaveAttribute("aria-current", /.*/);
-      await expect(current(page)).toHaveAccessibleName("Workflow");
+  const item = railItem(page, "Export");
+  const dialog = "Export project";
+  for (const key of ["click", "Enter"]) {
+    if (key === "click") await item.click();
+    else {
+      await item.focus();
+      await page.keyboard.press(key);
     }
+    const opened = page.getByRole("dialog", { name: dialog });
+    await expect(opened).toBeVisible();
+    await page.keyboard.press("Escape");
+    await opened.waitFor({ state: "hidden" });
+    await expect(item).toBeFocused();
+    await expect(item).not.toHaveAttribute("aria-current", /.*/);
+    await expect(current(page)).toHaveAccessibleName("Workflow");
   }
 });
 
@@ -241,18 +239,10 @@ test("F-719 step 2 UX-63 ADR-0131: the GitHub item of a linked project counts th
   await expectBannerControls(page);
   const badge = githubControl(page).locator(".rail-count");
   await expect(badge).toHaveCount(0);
-  await page.evaluate(() =>
-    (
-      window as unknown as {
-        nfBuilderEngine: {
-          writeFiles(f: { path: string; text: string }[]): Promise<unknown>;
-        };
-      }
-    ).nfBuilderEngine.writeFiles([
-      { path: "main.nf", text: "// edited\n" },
-      { path: "added.md", text: "new\n" },
-    ]),
-  );
+  await writeFiles(page, [
+    { path: "main.nf", text: "// edited\n" },
+    { path: "added.md", text: "new\n" },
+  ]);
   await expect(badge).toHaveText("2");
   await expect(railGithub(page)).toHaveAccessibleName(
     "GitHub, 2 changes to push",
@@ -261,15 +251,6 @@ test("F-719 step 2 UX-63 ADR-0131: the GitHub item of a linked project counts th
   await openSettings(page);
   await expect(badge).toHaveText("2");
 });
-
-async function importLinked(page: Page): Promise<void> {
-  const dialog = await importFromGithub(page, PUSH_REPO, "");
-  await dialog.waitFor({ state: "hidden" });
-  const report = reportDialog(page);
-  await expect(report).toBeVisible({ timeout: 30_000 });
-  await report.getByRole("button", { name: "Done" }).click();
-  await canvasReady(page);
-}
 
 const storedNames = async (page: Page): Promise<string[]> => {
   const store = (await readStoredDatabase(page)).stores.projects;
@@ -444,24 +425,18 @@ test("F-719 step 4 UX-03: a problem chosen on Settings shows Workflow at its pla
   await expect.poll(() => editorSelection(page)).toBe("3:1-3:9");
 
   // a config problem: the Configuration page, in Split (ADR 0132)
-  await page.evaluate(
-    async (text) => {
-      await (
-        window as unknown as {
-          nfBuilderEngine: {
-            writeFiles(f: { path: string; text: string }[]): Promise<unknown>;
-          };
-        }
-      ).nfBuilderEngine.writeFiles([{ path: "nextflow.config", text }]);
-    },
-    readFileSync(
-      join(
-        REPO_ROOT,
-        "packages/lang-2610/test/config-ast/errors/p02-incomplete.config",
+  await writeFiles(page, [
+    {
+      path: "nextflow.config",
+      text: readFileSync(
+        join(
+          REPO_ROOT,
+          "packages/lang-2610/test/config-ast/errors/p02-incomplete.config",
+        ),
+        "utf8",
       ),
-      "utf8",
-    ),
-  );
+    },
+  ]);
   await expect(problemsReady(page)).toBeVisible();
   await openSettings(page);
   await statusCount(page, "problems").click();
@@ -695,24 +670,34 @@ test("F-719 step 5 QA-10: below 1200 px a rail tooltip names its item and isn't 
     }
 });
 
-/** Writes files through the engine, as an edit outside the UI would; `null` text deletes. */
-const writeFiles = (
-  page: Page,
-  files: { path: string; text: string | null }[],
-): Promise<unknown> =>
-  page.evaluate(
-    (files) =>
-      (
-        window as unknown as {
-          nfBuilderEngine: {
-            writeFiles(
-              f: { path: string; text: string | null }[],
-            ): Promise<unknown>;
-          };
-        }
-      ).nfBuilderEngine.writeFiles(files),
-    files,
-  );
+test("F-722 UX-21 QA-10: a click or Enter on a rail item closes its tooltip until the pointer leaves or the focus comes back", async ({
+  page,
+}) => {
+  await blank(page, "Tips");
+  // below 1200 px every item's tooltip shows, its label being gone
+  await resize(page, { width: 1024, height: 768 });
+  const tips = page.getByRole("tooltip");
+  await railGithub(page).hover();
+  await expect(tips).toBeVisible();
+  await railGithub(page).click();
+  await expect(pageTitle(page)).toHaveText("GitHub");
+  await expect(tips).toHaveCount(0);
+  // nothing opens it again while the pointer stays
+  await page.waitForTimeout(700);
+  await expect(tips).toHaveCount(0);
+  await page.mouse.move(600, 600);
+  await railGithub(page).hover();
+  await expect(tips).toHaveText("GitHub, not linked");
+  await page.mouse.move(600, 600);
+  await expect(tips).toHaveCount(0);
+
+  const params = railItem(page, "Params");
+  await params.focus();
+  await expect(tips).toHaveText("Params");
+  await page.keyboard.press("Enter");
+  await expect(pageTitle(page)).toHaveText("Parameters");
+  await expect(tips).toHaveCount(0);
+});
 
 /** Clicks the middle of an edge's line, which selects it. */
 async function selectEdge(page: Page, edge: Locator): Promise<void> {

@@ -24,7 +24,6 @@ const prep = (over: Partial<PushPreparation> = {}): PushPreparation => ({
   projectId: "p",
   source,
   changes,
-  baselineShas: {},
   count: 1,
   adopted: false,
   check: {
@@ -34,7 +33,6 @@ const prep = (over: Partial<PushPreparation> = {}): PushPreparation => ({
   },
   checkProblem: null,
   preview: "nf-builder/2026-12-23-1",
-  message: "Update main.nf",
   ...over,
 });
 const moved = prep({

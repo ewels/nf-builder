@@ -612,7 +612,7 @@ export type PluginAddOutcome =
   | { readonly ok: false; readonly message: string };
 
 /**
- * Whether a tab can be closed: a file, meta.yml or Changes tab always; a workflow tab unless it is the project's default workflow,
+ * Whether a tab can be closed: a file or meta.yml tab always; a workflow tab unless it is the project's default workflow,
  * the one the project opens with (the engine's `defaultWorkflowRef`), which closes only as the one open tab: closing it
  * then closes the project (F-714, UX-20).
  */
@@ -688,7 +688,7 @@ function fileLikeTabFor(path: string): WorkflowTab {
   return isModuleSpecPath(path) ? moduleSpecTabFor(path) : fileTabFor(path);
 }
 
-/** Whether a tab has no canvas projection: a code-only, meta.yml or Changes tab. */
+/** Whether a tab has no canvas projection: a code-only or meta.yml tab. */
 export const isFileLike = (tab: { readonly kind: string }): boolean =>
   tab.kind !== "workflow";
 

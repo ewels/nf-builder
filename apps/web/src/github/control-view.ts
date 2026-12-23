@@ -27,14 +27,6 @@ export interface ControlInput {
 
 const plural = (n: number): string => `${n} ${n === 1 ? "change" : "changes"}`;
 
-/** The account's name for assistive technology: who is signed in, or how the app gets its token (F-402). */
-export function accountName(mode: GithubMode, login: string | null): string {
-  if (login !== null) return `GitHub account (signed in as ${login})`;
-  return mode === "studio"
-    ? "GitHub account (using this Studio's token)"
-    : "GitHub account (signed out)";
-}
-
 /** What the account control says it opens, at the end of its accessible name (WCAG 2.5.3, ADR 0120 point 2). */
 export const OPENS_ACCOUNT = "Opens the GitHub account dialog.";
 
@@ -43,11 +35,20 @@ export function accountView(
   mode: GithubMode,
   login: string | null,
 ): { readonly label: string; readonly ariaLabel: string } {
-  const name = accountName(mode, login);
   if (login !== null)
-    return { label: login, ariaLabel: `${name}. ${OPENS_ACCOUNT}` };
-  const label = mode === "studio" ? "Connected via Studio" : "Connect GitHub";
-  return { label, ariaLabel: `${label}: ${name}. ${OPENS_ACCOUNT}` };
+    return {
+      label: login,
+      ariaLabel: `GitHub account (signed in as ${login}). ${OPENS_ACCOUNT}`,
+    };
+  if (mode === "studio")
+    return {
+      label: "Connected via Studio",
+      ariaLabel: `Connected via Studio: GitHub account (using this Studio's token). ${OPENS_ACCOUNT}`,
+    };
+  return {
+    label: "Connect GitHub",
+    ariaLabel: `Connect GitHub: GitHub account (signed out). ${OPENS_ACCOUNT}`,
+  };
 }
 
 /** What the rail's GitHub item says (F-719, UX-63): its state, in words for its name. */

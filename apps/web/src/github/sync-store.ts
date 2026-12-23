@@ -96,6 +96,8 @@ export function createGithubSyncStore(
     },
     changePath: null,
     noteRemote(projectId, sourceSha, head) {
+      // there is one slot: a push ending for another project mustn't replace the open one's (its page checks again)
+      if (deps.projects().getState().status.current?.id !== projectId) return;
       set({ remote: { projectId, sourceSha, head } });
     },
     selectChange(path) {

@@ -1,5 +1,6 @@
 // The GitHub page's checks and pushes (F-722, IO-17, IO-18, UX-63): one session per project, in memory only, so a draft and a
-// running push outlive the page. No session holds a token or an error's own words (QA-33).
+// running push outlive the page. No session holds a token: a thrown error's words are never kept, only what the client
+// has already made safe, GitHub's sanitised reason and why a push couldn't be recorded (QA-33).
 import type { PushStep } from "@nf-builder/sources/github";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
@@ -19,7 +20,11 @@ import {
   preparePush,
   runPush,
 } from "./push-flow";
-import { pushProblem, refusedFastForward } from "./push-messages";
+import {
+  type PushProblem,
+  pushProblem,
+  refusedFastForward,
+} from "./push-messages";
 import {
   canPush,
   choiceOf,
@@ -55,15 +60,15 @@ export interface PushActions {
   closeResult(projectId: string): void;
 }
 
-export type PushStore = StoreApi<
-  { readonly sessions: Readonly<Record<string, PushSession>> } & PushActions
->;
+type PushState = {
+  readonly sessions: Readonly<Record<string, PushSession>>;
+} & PushActions;
+
+export type PushStore = StoreApi<PushState>;
 
 export function createPushStore(deps: PushStoreDeps): PushStore {
   const checks = new Map<string, AbortController>();
-  return createStore<
-    { readonly sessions: Readonly<Record<string, PushSession>> } & PushActions
-  >((set, get) => {
+  return createStore<PushState>((set, get) => {
     const session = (id: string): PushSession =>
       get().sessions[id] ?? NEW_SESSION;
     const update = (id: string, change: Partial<PushSession>): void =>
@@ -114,7 +119,10 @@ export function createPushStore(deps: PushStoreDeps): PushStore {
     }
 
     /** GitHub refused the fast-forward: look again to tell a moved head from a protected branch, then offer a new branch. */
-    async function refused(id: string, prep: PushPreparation): Promise<void> {
+    async function refused(
+      id: string,
+      prep: PushPreparation,
+    ): Promise<PushProblem> {
       let next: PushPreparation = prep;
       let moved: boolean | null = null;
       try {
@@ -128,34 +136,42 @@ export function createPushStore(deps: PushStoreDeps): PushStore {
         );
         next = { ...prep, preview };
       }
+      const problem = refusedFastForward(
+        importedBranch(next) ?? importedBranch(prep),
+        moved,
+      );
       update(id, {
         draft: {
           ...session(id).draft,
           target: "new-branch",
           branchName: null,
         },
-        phase: {
-          kind: "ready",
-          prep: next,
-          problem: refusedFastForward(
-            importedBranch(next) ?? importedBranch(prep),
-            moved,
-          ),
-        },
+        phase: { kind: "ready", prep: next, problem },
+      });
+      return problem;
+    }
+
+    /** The account changed during a push that failed: look at the branch with the new one, keeping why it failed. */
+    async function checkAgain(id: string): Promise<void> {
+      const before = session(id).phase;
+      const problem =
+        before.kind === "failed" || before.kind === "ready"
+          ? before.problem
+          : undefined;
+      await check(id, false);
+      const { phase } = session(id);
+      if (phase.kind !== "ready" || problem === undefined) return;
+      update(id, {
+        phase: { kind: before.kind as "failed", prep: phase.prep, problem },
       });
     }
 
     const tell = (
       id: string,
-      text: (name: string) => string,
+      text: string,
       tone: "success" | "error",
     ): void => {
-      if (deps.shown(id)) return;
-      deps.notify({
-        key: "push",
-        tone,
-        text: text(deps.project(id)?.name ?? "the project"),
-      });
+      if (!deps.shown(id)) deps.notify({ key: `push:${id}`, tone, text });
     };
 
     return {
@@ -167,7 +183,13 @@ export function createPushStore(deps: PushStoreDeps): PushStore {
         const held =
           (phase.kind === "failed" && phase.prep !== null) ||
           (phase.kind === "ready" && phase.problem !== undefined);
-        if (held && epoch === deps.epoch()) return;
+        if (held && epoch === deps.epoch()) {
+          // no check now: the rail hears again what this one found, as a check ending elsewhere wasn't noted
+          const { prep } = phase;
+          if (prep?.check != null)
+            deps.flow().noteRemote?.(id, prep.source.sha, prep.check.head);
+          return;
+        }
         await check(id, true);
       },
 
@@ -186,6 +208,9 @@ export function createPushStore(deps: PushStoreDeps): PushStore {
           createdName: createdName(sync.createdWithRepo, deps.project(id)),
         });
         if (!canPush(phase, form, count)) return;
+        // taken now: the project may be deleted before the push ends
+        const name = deps.project(id)?.name ?? "the project";
+        const epoch = deps.epoch();
         // set before the first await, so a push is never started twice
         const pushing = (
           step: PushStep,
@@ -195,7 +220,7 @@ export function createPushStore(deps: PushStoreDeps): PushStore {
         update(id, {
           phase: pushing("blobs", 0, count),
           last: null,
-          epoch: deps.epoch(),
+          epoch,
         });
         let outcome: PushOutcome;
         try {
@@ -222,8 +247,9 @@ export function createPushStore(deps: PushStoreDeps): PushStore {
           };
         }
         if (outcome.kind === "failed") {
-          const { problem } = outcome;
-          if (problem.code === "not-fast-forward") await refused(id, prep);
+          let { problem } = outcome;
+          if (problem.code === "not-fast-forward")
+            problem = await refused(id, prep);
           else
             update(id, {
               phase:
@@ -231,11 +257,8 @@ export function createPushStore(deps: PushStoreDeps): PushStore {
                   ? { kind: "ready", prep, problem }
                   : { kind: "failed", prep, problem },
             });
-          tell(
-            id,
-            (name) => `Couldn't push ${name}: ${problem.title}.`,
-            "error",
-          );
+          tell(id, `Couldn't push ${name}: ${problem.title}.`, "error");
+          if (deps.epoch() !== epoch) await checkAgain(id);
           return;
         }
         const { result } = outcome;
@@ -248,12 +271,11 @@ export function createPushStore(deps: PushStoreDeps): PushStore {
           phase: { kind: "loading", prep },
         });
         if (unrecorded === null)
-          tell(id, (name) => `Pushed ${name} to ${result.branch}.`, "success");
+          tell(id, `Pushed ${name} to ${result.branch}.`, "success");
         else
           tell(
             id,
-            (name) =>
-              `Pushed ${name}, but nf-builder couldn't record it: ${unrecorded}`,
+            `Pushed ${name}, but nf-builder couldn't record it: ${unrecorded}`,
             "error",
           );
         await check(id, true);

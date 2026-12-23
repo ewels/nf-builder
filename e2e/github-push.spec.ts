@@ -1,14 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
-import { canvasReady } from "./canvas.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { FAKE_TOKEN, signInToGithub, tokens } from "./github-account.ts";
-import { importFromGithub, reportDialog } from "./github-import.ts";
 import { mockGithub, type Reply } from "./github-mock.ts";
 import {
   closeResult,
   directOption,
   githubControl,
   githubPage,
+  importLinked,
   newBranchOption,
   openGithubPage,
   PUSH_REPO,
@@ -21,6 +20,7 @@ import {
   readStoredDatabase,
   saveState,
   switcher,
+  writeFiles,
 } from "./projects.ts";
 import { rail } from "./rail.ts";
 
@@ -73,33 +73,18 @@ async function openLinkedProject(page: Page) {
   await page.goto("./");
   await appStarted(page);
   await signInToGithub(page, FAKE_TOKEN);
-  const dialog = await importFromGithub(page, PUSH_REPO, "");
-  await dialog.waitFor({ state: "hidden" });
-  const report = reportDialog(page);
-  await expect(report).toBeVisible({ timeout: 30_000 });
-  await report.getByRole("button", { name: "Done" }).click();
-  await canvasReady(page);
+  await importLinked(page);
   return ((await stored(page)).projects[0] as StoredProject).id;
 }
 
 /** Edits main.nf, adds two files and deletes one, through the workspace, then waits for the save. */
 async function editProject(page: Page, id: string) {
-  await page.evaluate(() =>
-    (
-      window as unknown as {
-        nfBuilderEngine: {
-          writeFiles(
-            f: { path: string; text: string | null }[],
-          ): Promise<unknown>;
-        };
-      }
-    ).nfBuilderEngine.writeFiles([
-      { path: "main.nf", text: "// pushed\n" },
-      { path: "added.md", text: "new\n" },
-      { path: "bin/run.sh", text: "#!/bin/sh\necho run\n" },
-      { path: "docs/usage.md", text: null },
-    ]),
-  );
+  await writeFiles(page, [
+    { path: "main.nf", text: "// pushed\n" },
+    { path: "added.md", text: "new\n" },
+    { path: "bin/run.sh", text: "#!/bin/sh\necho run\n" },
+    { path: "docs/usage.md", text: null },
+  ]);
   await expect
     .poll(async () => {
       const c = await changesOf(page, id);
@@ -111,17 +96,7 @@ async function editProject(page: Page, id: string) {
 
 /** A second edit after a push: one modified file. */
 async function editAgain(page: Page, id: string) {
-  await page.evaluate(() =>
-    (
-      window as unknown as {
-        nfBuilderEngine: {
-          writeFiles(
-            f: { path: string; text: string | null }[],
-          ): Promise<unknown>;
-        };
-      }
-    ).nfBuilderEngine.writeFiles([{ path: "main.nf", text: "// again\n" }]),
-  );
+  await writeFiles(page, [{ path: "main.nf", text: "// again\n" }]);
   await expect
     .poll(async () => {
       const c = await changesOf(page, id);

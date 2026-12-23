@@ -1,22 +1,20 @@
 // The diff of one changed path on the GitHub page (F-411, UX-63): the baseline text on the left, the current text on the right. An
 // added file has an empty left side, a deleted file an empty right side, a binary file a note. Monaco loads lazily (QA-01).
 import { type JSX, lazy, Suspense, useEffect, useState } from "react";
+import { useWorkspace } from "../canvas/canvas-store";
 import { LoadBoundary } from "../code/load-boundary";
 import { editorLanguageOf } from "../files/file-kinds";
 import type { ChangeKind } from "./change-entries";
 
 const TextDiff = lazy(() => import("../code/text-diff"));
 
-export type DiffChange = ChangeKind;
-
 /** `null` for a side means "binary". */
 export function PushDiff(props: {
   readonly path: string;
-  readonly change: DiffChange;
   readonly original: string | null;
   readonly modified: string | null;
 }): JSX.Element {
-  const { path, change, original, modified } = props;
+  const { path, original, modified } = props;
   if (original === null || modified === null)
     return (
       <p className="muted" role="status">
@@ -24,7 +22,7 @@ export function PushDiff(props: {
       </p>
     );
   return (
-    <div className="push-diff" data-testid="push-diff" data-change={change}>
+    <div className="push-diff">
       <LoadBoundary message="The code diff couldn't load.">
         <Suspense fallback={<p className="muted">Loading the diff…</p>}>
           <TextDiff
@@ -69,7 +67,7 @@ type Loaded =
 /** Loads both sides of the selected path, then renders `PushDiff`. */
 export function PushDiffLoader(props: {
   readonly path: string;
-  readonly change: DiffChange;
+  readonly change: ChangeKind;
   readonly sources: DiffSources;
 }): JSX.Element {
   const { path, change, sources } = props;
@@ -81,8 +79,11 @@ export function PushDiffLoader(props: {
       ? { kind: "loading" }
       : loaded;
   const [attempt, setAttempt] = useState(0);
+  // an edit, undo or redo of the file behind the diff: the path, its kind and the sources all stay the same
+  const lastChange = useWorkspace((s) => s.lastChange);
+  const revision = lastChange?.paths.includes(path) ? lastChange.revision : 0;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is the retry trigger
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is the retry trigger, `revision` re-reads after an edit
   useEffect(() => {
     const abort = new AbortController();
     (async () => {
@@ -108,7 +109,7 @@ export function PushDiffLoader(props: {
         });
     });
     return () => abort.abort();
-  }, [path, change, of, sources, attempt]);
+  }, [path, change, of, sources, attempt, revision]);
 
   if (state.kind === "loading")
     return (
@@ -133,11 +134,6 @@ export function PushDiffLoader(props: {
       </p>
     );
   return (
-    <PushDiff
-      path={path}
-      change={change}
-      original={state.original}
-      modified={state.modified}
-    />
+    <PushDiff path={path} original={state.original} modified={state.modified} />
   );
 }
