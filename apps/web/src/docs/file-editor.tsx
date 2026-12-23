@@ -100,9 +100,11 @@ export function FileEditor({
         onFocus={sync.focus}
         onBlur={sync.blur}
         onEditInCode={(range) => openSource({ path, range })}
-        onBlock={(range) =>
-          docsStore.getState().show({ key: draftKey, path, range })
-        }
+        onBlock={(range, focused) => {
+          const { at, show } = docsStore.getState();
+          if (focused || at?.key === draftKey)
+            show({ key: draftKey, path, range });
+        }}
       />
       {sync.message === null ? null : (
         <p id={error} className="docs-error" role="alert">

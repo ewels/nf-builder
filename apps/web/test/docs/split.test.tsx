@@ -261,6 +261,31 @@ describe("F-726 docs site Split", () => {
     expect(document.activeElement).toBe(box("Description of FASTQC"));
   });
 
+  it("F-726 UX-85: the page bar names the file on show", async () => {
+    const named = () => host.querySelector(".page-path")?.textContent;
+    await show();
+    await settle(() => named() === "README.md");
+    await act(async () => button("Processes")?.click());
+    expect(named()).toBe("fastqc.nf");
+    await act(async () => button("Parameters")?.click());
+    await act(async () => button("Overview")?.click());
+    // Preview names the section's source, whatever field is used; Split the code's file
+    focus("Pipeline title");
+    expect(named()).toBe("README.md");
+    await act(async () => radio("split")?.click());
+    focus("Pipeline title");
+    await settle(() => named() === "nextflow_schema.json");
+    await act(async () => button("Publishing")?.click());
+    expect(named()).toBe(".github/workflows/docs.yml");
+  });
+
+  it("F-726 UX-85: the code beside the preview wraps long lines", async () => {
+    await split();
+    await act(async () => button("Processes")?.click());
+    await showsCode("fastqc.nf");
+    expect(code()?.wordWrap).toBe("on");
+  });
+
   it("F-726 UX-85: an edit shows in the code without moving the focus", async () => {
     await split();
     await act(async () => button("Processes")?.click());
@@ -286,6 +311,16 @@ describe("F-726 docs site Split", () => {
         text: "# Demo\n\nFrom code.\n\nBye.\n",
       },
     ]);
+  });
+
+  it("F-726 UX-85: the highlight of a Markdown block follows what is typed in the code", async () => {
+    await split();
+    focus("README");
+    await settle(() => marked()?.[0] === "1-1");
+    act(() => box("README").blur());
+    act(() => code()?.model.setValue(`New.\n\n${README}`));
+    await settle(() => box("README").textContent?.includes("New.") === true);
+    await settle(() => marked()?.[0] === "3-3");
   });
 
   it("F-726 UX-85: a field and the code writing one file lose nothing", async () => {

@@ -84,7 +84,7 @@ Design reference: [DESIGN.md](../../DESIGN.md) and the [style guide](../design/s
 | UX-82 | Each region names its source as path and line, and a button opens it there in Split (UX-85). Text the site leaves out is marked "Not on the site" and stays editable. |
 | UX-83 | Edits reach the project 300 ms after typing stops, on blur, on leaving the page, and before undo, redo, export and push. A burst of typing in one field is one undo step. Ctrl+Z in a field undoes in that field. A refused text stays in the field with the reason. A change from elsewhere replaces the text of a field with no unsent edit and keeps its focus. |
 | UX-84 | Each editor is a named text box, the toolbar is one tab stop with arrow keys, and Tab leaves an editor. Links don't open while editing; the link popover has Open. |
-| UX-85 | The Docs site page has Preview and Split. In Split the code beside the preview shows the file of the field last used, with the place it writes highlighted, and changes as the edit is applied; the focus stays in the field. Typing in the code changes the preview. When both hold an unsent change to one file, changes in different places are both kept. A source link opens Split at its place. |
+| UX-85 | The Docs site page has Preview and Split. In Split the code beside the preview shows the file of the field last used, with the place it writes highlighted, and changes as the edit is applied; the focus stays in the field. The page bar names the file shown, and long lines wrap. Typing in the code changes the preview. When both hold an unsent change to one file, changes in different places are both kept. A source link opens Split at its place. |
 
 ## Keyboard
 

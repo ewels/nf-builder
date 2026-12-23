@@ -12,7 +12,7 @@ export interface DocsSpan {
 export interface DocsField {
   readonly target: DocsTarget;
   readonly text: string;
-  /** The doc comment or the declaration's first line, or the schema member. */
+  /** Its own lines or key; while it has none, the doc comment, the declaration's first line or the schema member. */
   readonly place: DocsSpan;
   readonly onSite: boolean;
   /** Why it can't be edited; null when it can. */

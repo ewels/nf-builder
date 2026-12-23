@@ -477,7 +477,7 @@
   }
 }
 
-/* clear of the editor's focus ring */
-.docs-page .docs-note + .docs-field {
-  margin-top: var(--space-1);
+/* the note above a file's editor stays clear of the focus ring */
+.docs-page .docs-field > .docs-note + .rt-editor {
+  margin-top: var(--space-2);
 }

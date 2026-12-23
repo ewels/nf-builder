@@ -25,6 +25,7 @@ export default function CodeEditor({
   onCursor,
   mark = null,
   shared = false,
+  wrap = false,
 }: {
   readonly path: string;
   /** No edits and no sending: the buffer only follows the project (F-210, IO-02). */
@@ -36,6 +37,8 @@ export default function CodeEditor({
   readonly mark?: { readonly start: number; readonly end: number } | null;
   /** Another editor on the page writes this file, so a change from it is merged into unsent text (UX-85). */
   readonly shared?: boolean;
+  /** Wrap long lines in any language, where the pane is narrow (UX-85). */
+  readonly wrap?: boolean;
 }): JSX.Element {
   const host = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -102,7 +105,9 @@ export default function CodeEditor({
       const editor = monaco.editor.create(host.current, {
         model,
         wordWrap:
-          language === "markdown" || language === "plaintext" ? "on" : "off",
+          wrap || language === "markdown" || language === "plaintext"
+            ? "on"
+            : "off",
         ...codeEditorLook(),
         automaticLayout: true,
         fixedOverflowWidgets: true,
@@ -213,8 +218,11 @@ export default function CodeEditor({
       };
       showMark.current = markSpot;
       markSpot();
-      // the range is of the new text, which the model may only now have taken
-      const onSpotContent = model.onDidChangeContent(markSpot);
+      // the range is of the new text, which the model may only now have taken; while typing here the highlight moves
+      // with the text by itself, and the offsets are those from before
+      const onSpotContent = model.onDidChangeContent(() => {
+        if (!editor.hasTextFocus()) markSpot();
+      });
       cleanup.push(
         () => onSpotContent.dispose(),
         () => spot.clear(),
@@ -294,7 +302,7 @@ export default function CodeEditor({
       cancelled = true;
       for (const undo of cleanup.reverse()) undo();
     };
-  }, [path, readOnly, shared]);
+  }, [path, readOnly, shared, wrap]);
   return (
     <>
       {problem === null ? null : <p className="muted">{problem}</p>}

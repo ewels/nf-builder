@@ -211,6 +211,12 @@ export const NON_FETCHED_URLS: readonly NonFetchedUrl[] = [
       "Text of Rolldown's `require` shim error, in the shared runtime chunk that elkjs's CommonJS entry makes necessary (F-207); shown as text, never fetched",
   },
   {
+    match: "exact",
+    url: "https://prosemirror.net/docs/guide/#generatable",
+    reason:
+      "Text of a prosemirror-model error message in the docs preview chunk (F-726, ADR 0139); shown as text, never fetched",
+  },
+  {
     match: "prefix",
     url: "https://json-schema.org/draft/2020-12/",
     reason:

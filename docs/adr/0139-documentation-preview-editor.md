@@ -21,14 +21,14 @@ nf-docs 0.4.0 builds the site from the README, `nextflow_schema.json` and doc co
 8. **Ctrl+Z in a field undoes in that field.** The header's Undo undoes the project, one step per burst of typing.
 9. **A doc comment is rewritten under ADR 0072's rules**, so editing one description writes the whole comment in tag style.
 10. **Tab leaves an editor**, inside a list too, so the keyboard is never trapped. Ctrl+] and Ctrl+[ change a list item's level.
-11. **Split shows where an edit lands** (maintainer request). The code beside the preview follows the field in use and highlights the place it writes. The page has one view mode, Preview or Split; there is no Code mode, as the page has no single file. Source links open Split on the page instead of leaving it.
+11. **Split shows where an edit lands** (maintainer request). The code beside the preview follows the field in use and highlights the place it writes. The page has one view mode, Preview or Split; there is no Code mode, as the page has no single file. Source links open Split on the page instead of leaving it. The page bar names the file shown, and long lines wrap in this code pane only.
 12. **A field and the code can hold unsent changes to one file.** Each merges what the other wrote when the changes don't touch. When they do, the unsent text wins, and undo has the other.
 
 Supersedes in part ADR 0132 point 7: the file list and the Pages step are now under Publishing. Extends ADRs 0043, 0048, 0059, 0072 and 0095.
 
 ## Consequences
 
-- Nine new runtime packages, all MIT: `prosemirror-model`, `-state`, `-view`, `-transform`, `-commands`, `-keymap`, `-history`, `-inputrules` and `-schema-list`. They load with the page, so the initial bundle doesn't grow; the lazy chunk is about 85 kB gzipped.
+- Nine new runtime packages, all MIT: `prosemirror-model`, `-state`, `-view`, `-transform`, `-commands`, `-keymap`, `-history`, `-inputrules` and `-schema-list`. They load with the page, so the initial bundle grows by under 1 kB; the lazy chunk is about 85 kB gzipped.
 - The preview follows nf-docs 0.4.0. When its pin moves, a recorded nf-docs result in the engine's tests shows what changed.
 - An `Inputs:` list in a doc comment becomes `@param` tags on the first edit.
 

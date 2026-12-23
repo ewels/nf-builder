@@ -10,6 +10,9 @@ import { LazyBody, PageFrame, useKeepPageFocus } from "./page-frame";
 const DocsSite = lazy(() => import("../project/docs-site"));
 const DocsPreview = lazy(() => import("../docs/docs-preview"));
 const DocsModes = lazy(() => import("../docs/docs-modes"));
+const DocsPath = lazy(() =>
+  import("../docs/docs-modes").then((m) => ({ default: m.DocsPath })),
+);
 
 const PATH = PAGE_PATHS.docs;
 
@@ -33,6 +36,13 @@ export function DocsPage(): JSX.Element {
     <PageFrame
       title="Docs site"
       path={PATH}
+      picker={
+        present ? (
+          <Suspense fallback={null}>
+            <DocsPath />
+          </Suspense>
+        ) : undefined
+      }
       badge={badge}
       layout={present ? "fill" : "column"}
       actions={

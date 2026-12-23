@@ -50,6 +50,7 @@ function Code({
         path={spot.path}
         mark={spot.range}
         shared
+        wrap
       />
     </div>
   );

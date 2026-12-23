@@ -28,7 +28,7 @@ process ${name} {
 ${extra}`;
 
 describe("F-726 docsView", () => {
-  it("F-726 UX-85: a field's place is its doc comment or the declaration's first line, and a schema field's its member", async () => {
+  it("F-726 UX-85: a field's place is its own lines, the declaration's first line, or its schema key", async () => {
     const schema = JSON.stringify(
       {
         title: "T",
@@ -59,15 +59,80 @@ process B {
         place?.range.end,
       );
     const [a, b] = view.processes;
-    expect(slice(a?.description.place)).toMatch(/^\/\*\*[\s\S]*\*\/$/);
-    expect(a?.inputs[0]?.field?.place).toEqual(a?.description.place);
+    // a description is its text's lines, an input or output its tag's
+    expect(slice(a?.description.place)).toBe(" * Own text.");
+    expect(slice(a?.inputs[0]?.field?.place)).toBe(" * @param a Da");
+    expect(slice(a?.outputs[0]?.field?.place)).toBe(" * @return o1 R1");
     expect(b?.description.place.path).toBe("main.nf");
     expect(slice(b?.description.place)).toBe("process B {");
     expect(slice(view.title?.place)).toBe('"title": "T"');
     expect(slice(view.description?.place)).toBe("{");
     const group = view.groups[0];
-    expect(slice(group?.title?.place)).toMatch(/^"g": \{[\s\S]*\}$/);
+    expect(slice(group?.title?.place)).toBe('"title": "G"');
+    // no key yet: the whole member
+    expect(slice(group?.description?.place)).toMatch(/^"g": \{[\s\S]*\}$/);
     expect(slice(group?.params[0]?.helpText.place)).toMatch(/^"a": \{/);
+  });
+
+  it("F-726 UX-85: a field's place is as narrow as its tag or key, else the comment or member", async () => {
+    const nf = `nextflow.enable.types = true
+
+/** First line.
+ *
+ * Second paragraph.
+ * @param a Da,
+ *        continued
+ * @return Unnamed
+ */
+process A {
+    input:
+    a: Integer
+    b: Integer
+
+    output:
+    file('a')
+
+    script:
+    'x'
+}
+`;
+    const schema = JSON.stringify(
+      {
+        properties: {
+          p: { type: "string", description: "D", help_text: "H" },
+        },
+      },
+      null,
+      2,
+    );
+    for (const eol of ["\n", "\r\n"]) {
+      const text = nf.replaceAll("\n", eol);
+      const view = await viewOf({
+        "main.nf": text,
+        "nextflow_schema.json": schema,
+      });
+      const a = view.processes[0];
+      const slice = (
+        place:
+          | { path: string; range: { start: number; end: number } }
+          | undefined,
+      ) =>
+        (place?.path === "main.nf" ? text : schema)
+          .slice(place?.range.start, place?.range.end)
+          .replaceAll("\r\n", "\n");
+      expect(slice(a?.description.place)).toBe(
+        "/** First line.\n *\n * Second paragraph.",
+      );
+      expect(slice(a?.inputs[0]?.field?.place)).toBe(
+        " * @param a Da,\n *        continued",
+      );
+      // no tag yet: the whole comment
+      expect(slice(a?.inputs[1]?.field?.place)).toMatch(/^\/\*\*[\s\S]*\*\/$/);
+      expect(slice(a?.outputs[0]?.field?.place)).toBe(" * @return Unnamed");
+      const p = view.groups[0]?.params[0];
+      expect(slice(p?.description.place)).toBe('"description": "D"');
+      expect(slice(p?.helpText.place)).toBe('"help_text": "H"');
+    }
   });
 
   it("F-726 FI-45: groups follow the file's order, with Other first and hidden params listed", async () => {

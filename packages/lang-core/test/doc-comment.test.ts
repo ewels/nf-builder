@@ -32,6 +32,18 @@ const lists = `/**
  */`;
 
 describe("doc comments", () => {
+  it("F-726 UX-85: says which lines hold the description", () => {
+    expect(
+      parseDocComment("/**\n * One.\n *\n * Two.\n *\n * @param a A\n */")
+        .descriptionLines,
+    ).toEqual({ first: 1, last: 3 });
+    expect(parseDocComment("/** One. */").descriptionLines).toEqual({
+      first: 0,
+      last: 0,
+    });
+    expect(parseDocComment("/** @param a A */").descriptionLines).toBeNull();
+  });
+
   it("F-311 LA-50 ADR-0013: printDocComment writes text, a blank line, @param per input and @return name per named output, @return text for an unnamed one, no tag for an empty text, and null for empty content", () => {
     expect(
       printDocComment({

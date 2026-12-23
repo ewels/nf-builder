@@ -135,7 +135,7 @@ export function LinkPopover({
           ref={input}
           aria-label="URL"
           aria-describedby={message}
-          placeholder="e.g. https://nextflow.io"
+          placeholder="e.g. docs/usage.md"
           spellCheck={false}
           value={url}
           onChange={(event) => setUrl(event.target.value)}

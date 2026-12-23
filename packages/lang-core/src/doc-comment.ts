@@ -19,6 +19,11 @@ export interface ParsedDoc {
   readonly style: "tags" | "lists" | null;
   /** The Markdown text before the first tag or section line. */
   readonly description: string;
+  /** The first and last raw lines that hold it, as in `DocEntry`; null when there is none. */
+  readonly descriptionLines: {
+    readonly first: number;
+    readonly last: number;
+  } | null;
   readonly params: readonly DocEntry[];
   readonly returns: readonly DocEntry[];
   /** Unknown tags, each with its continuation lines joined by a newline, in order. */
@@ -62,6 +67,7 @@ export function parseDocComment(text: string): ParsedDoc {
   let current: Mutable | null = null;
   let lists = false;
   let tagged = false;
+  let described: { first: number; last: number } | null = null;
 
   rawLines.forEach((raw, index) => {
     const at = index;
@@ -139,6 +145,7 @@ export function parseDocComment(text: string): ParsedDoc {
     }
     if (section === "description") {
       doc.push(stripped);
+      described = { first: described?.first ?? at, last: at };
     } else if (section === "other") {
       other.at(-1)?.push(stripped);
     } else if (current !== null) {
@@ -164,6 +171,7 @@ export function parseDocComment(text: string): ParsedDoc {
   return {
     style: lists ? "lists" : tagged ? "tags" : null,
     description: doc.join("\n"),
+    descriptionLines: described,
     params: done(params, "@param"),
     returns: done(returns, "@return"),
     other: other.map((lines) => lines.join("\n")),

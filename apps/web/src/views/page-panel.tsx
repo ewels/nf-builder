@@ -46,11 +46,13 @@ export function FileCode({
   path,
   mark,
   shared,
+  wrap,
 }: {
   readonly path: string;
   /** For a page whose own editors write the file (F-726, UX-85). */
   readonly mark?: { readonly start: number; readonly end: number } | null;
   readonly shared?: boolean;
+  readonly wrap?: boolean;
 }): JSX.Element {
   const session = useWorkspace((s) => s.session);
   const registry = useProblems((s) => s.registry);
@@ -63,6 +65,7 @@ export function FileCode({
       path={path}
       mark={mark}
       shared={shared}
+      wrap={wrap}
       readOnly={reason}
       registry={folder}
       onLocalCopy={

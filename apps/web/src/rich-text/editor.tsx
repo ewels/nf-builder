@@ -38,8 +38,14 @@ export interface RichTextProps {
   readonly onFocus?: () => void;
   readonly onBlur?: () => void;
   readonly onEditInCode?: (range: { start: number; end: number }) => void;
-  /** Where in `text` the block with the cursor is, while the editor has the focus. */
-  readonly onBlock?: (range: { start: number; end: number }) => void;
+  /**
+   * Where in `text` the block with the cursor is: while the editor has the focus, and after a text from elsewhere
+   * replaces it, which moves the block.
+   */
+  readonly onBlock?: (
+    range: { start: number; end: number },
+    focused: boolean,
+  ) => void;
 }
 
 /** The Markdown source of a document; null for plain text, which is taken as typed. */
@@ -142,7 +148,7 @@ export function RichText(props: RichTextProps): JSX.Element {
   const reportBlock = (view: EditorView) => {
     if (!latest.current.onBlock) return;
     const range = blockRange(view, view.state.selection.from);
-    if (range) latest.current.onBlock(range);
+    if (range) latest.current.onBlock(range, view.hasFocus());
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: one view per field; later props are read through `latest`
@@ -227,6 +233,7 @@ export function RichText(props: RichTextProps): JSX.Element {
         ),
       ),
     );
+    reportBlock(view);
     setLink(null);
     editorChanged();
   }, [props.text]);

@@ -738,6 +738,9 @@ ${pair("Kept as written", `<div class="notice notice-info demo-notice">${ICON.in
     "19-github": [
       "GitHub page: the changed files and the commit form at the left, the chosen file’s diff beside them.",
     ],
+    "21-docs-site": [
+      "Docs site page in Split: the preview is edited in place, and the code shows the field in use.",
+    ],
     "20-settings": [
       "Project settings: one card per subject, the destructive one last.",
     ],

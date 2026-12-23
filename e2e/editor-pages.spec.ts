@@ -562,6 +562,13 @@ const OWN_USAGE = "# My own usage notes\r\n\r\nKept.\r\n";
 const addDocs = (page: Page) =>
   page.getByRole("button", { name: /^Add \d+ files?$/ });
 
+/** Once `docs.yml` is in the project the page is the preview, with the files under Publishing (F-726). */
+const openPublishing = (page: Page) =>
+  page
+    .getByRole("navigation", { name: "Documentation" })
+    .getByRole("button", { name: "Publishing", exact: true })
+    .click();
+
 test("F-720 step 4 FI-42 FI-43 AR-23: Docs site adds only the missing files in one undo step", async ({
   page,
 }, testInfo) => {
@@ -583,6 +590,7 @@ test("F-720 step 4 FI-42 FI-43 AR-23: Docs site adds only the missing files in o
   await expect(badge(page)).toHaveText("Set up");
   await expect(title(page)).toBeFocused();
   await expect(railItem(page, "Docs site")).toBeVisible();
+  await openPublishing(page);
   await expect(
     page.getByText(
       "In the repository's Settings → Pages, set Source to GitHub Actions.",
@@ -608,6 +616,7 @@ test("F-720 step 4: a docs file opens from the page in a tab on Workflow", async
   await start(page, readProject(TEMPLATE));
   await openPage(page, /^Docs site/);
   await addDocs(page).click();
+  await openPublishing(page);
   await page.getByRole("button", { name: "docs/usage.md" }).click();
   await expect(current(page)).toHaveAccessibleName("Workflow");
   await expect(page.getByRole("tab", { name: "usage.md" })).toHaveAttribute(
@@ -774,7 +783,7 @@ const STATES: readonly {
       },
     ],
     item: /^Docs site/,
-    ready: ".docs-files li",
+    ready: '.rt-content[aria-label="README"]',
     shot: true,
   },
   {

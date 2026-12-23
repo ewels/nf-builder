@@ -135,6 +135,17 @@ test("pages", async ({ page }) => {
   }
 });
 
+test("docs site", async ({ page }) => {
+  await template(page);
+  await openPage(page, /^Docs site/);
+  await page.getByRole("navigation", { name: "Documentation" }).getByRole("button", { name: "Processes", exact: true }).click();
+  await page.getByRole("radio", { name: "Split" }).click();
+  await page.getByRole("textbox", { name: "Description of FASTQC", exact: true }).click();
+  await page.mouse.move(700, 895);
+  await page.waitForTimeout(1500);
+  await shot(page, "21-docs-site");
+});
+
 test("code", async ({ page }) => {
   await template(page);
   await showFiles(page);

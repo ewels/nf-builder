@@ -68,6 +68,7 @@ export interface FakeEditor {
   /** The marked lines, one array per decorations collection. */
   readonly marks: Range[][];
   disposed: boolean;
+  wordWrap: string | undefined;
 }
 
 export const editors: FakeEditor[] = [];
@@ -81,12 +82,20 @@ export const monaco = {
   editor: {
     createModel: (text: string) => new Model(text),
     setModelMarkers: () => {},
-    create: (_: unknown, options: { model: Model; ariaLabel: string }) => {
+    create: (
+      _: unknown,
+      options: {
+        model: Model;
+        ariaLabel: string;
+        wordWrap?: string;
+      },
+    ) => {
       const made: FakeEditor = {
         label: options.ariaLabel,
         model: options.model,
         marks: [],
         disposed: false,
+        wordWrap: options.wordWrap,
       };
       editors.push(made);
       return {

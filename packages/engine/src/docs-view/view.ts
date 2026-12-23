@@ -116,6 +116,21 @@ export function unnamedText(doc: ParsedDoc, names: readonly string[]): string {
     .trim();
 }
 
+/** The offsets of a comment's raw lines `first` to `last`. */
+function linesSpan(
+  text: string,
+  start: number,
+  { first, last }: { readonly first: number; readonly last: number },
+): DocsSpan["range"] {
+  const lines = text.split("\n");
+  const offset = (index: number) =>
+    lines.slice(0, index).reduce((n, line) => n + line.length + 1, start);
+  return {
+    start: offset(first),
+    end: offset(last) + (lines[last] ?? "").replace(/\r$/, "").length,
+  };
+}
+
 const unquoted = (arg: string): string =>
   arg.replace(/^(['"])(.*?)\1.*$/s, "$2");
 
@@ -448,6 +463,30 @@ function declarations(state: EditState): DocsDeclaration[] {
             end: newline < 0 || newline > range.end ? range.end : newline,
           },
     };
+    const source = comment && f.file.text.slice(comment.start, comment.end);
+    const doc = parseDocComment(source ?? "");
+    const outputNames = read.outputs.map((o) =>
+      o.tag?.kind === "return" ? (o.tag.name ?? "") : "",
+    );
+    /** The field's own lines of the comment, else the whole of it. */
+    const place = (
+      part: Extract<DocsTarget, { kind: "declaration" }>["field"],
+      text: string,
+    ): DocsSpan => {
+      const lines =
+        part.kind === "description"
+          ? doc.descriptionLines
+          : part.kind === "param"
+            ? doc.params.find((e) => e.name === part.name)
+            : part.name !== null
+              ? doc.returns.find((e) => e.name === part.name)
+              : text !== ""
+                ? unnamedReturn(doc, outputNames)
+                : null;
+      return comment && source && lines
+        ? { path, range: linesSpan(source, comment.start, lines) }
+        : span;
+    };
     const field = (
       part: Extract<DocsTarget, { kind: "declaration" }>["field"],
       text: string,
@@ -461,7 +500,7 @@ function declarations(state: EditState): DocsDeclaration[] {
         field: part,
       },
       text,
-      place: span,
+      place: place(part, text),
       onSite: onSite && shown,
       locked,
     });
@@ -510,6 +549,16 @@ const spanOf = (m: {
   range: { start: m.keyRange.start, end: m.valueRange.end },
 });
 
+/** `obj`'s `key`, or `fallback` while it isn't there. */
+function keySpan(
+  obj: JsonObject | null,
+  key: string,
+  fallback: DocsSpan,
+): DocsSpan {
+  const found = obj ? member(obj, key) : undefined;
+  return found ? spanOf(found) : fallback;
+}
+
 /** The root's `key`, or the file's first line when it has none. */
 function rootSpan(doc: SchemaDocument, key: string): DocsSpan {
   const found = doc.root ? member(doc.root, key) : undefined;
@@ -536,7 +585,11 @@ function paramsOf(doc: SchemaDocument, group: string | null): DocsParam[] {
         schemaField(
           { kind: "param", group, name: p.name, field: part },
           text,
-          spanOf(p.member),
+          keySpan(
+            obj,
+            part === "helpText" ? "help_text" : part,
+            spanOf(p.member),
+          ),
           true,
           locked,
         );
@@ -572,12 +625,12 @@ function groupsOf(doc: SchemaDocument): DocsGroup[] {
         title: schemaField(
           { kind: "group", key: g.key, field: "title" },
           title,
-          spanOf(g.member),
+          keySpan(g.object, "title", spanOf(g.member)),
         ),
         description: schemaField(
           { kind: "group", key: g.key, field: "description" },
           textOf(g.object, "description"),
-          spanOf(g.member),
+          keySpan(g.object, "description", spanOf(g.member)),
           false,
         ),
         params: paramsOf(doc, g.key),
