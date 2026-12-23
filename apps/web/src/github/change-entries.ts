@@ -1,4 +1,4 @@
-// The Changes tab's list (F-411, UX-63, ADR 0120 point 2): pure, so the order and the selection rule are tested without React (AR-31).
+// The changed files of the GitHub page (F-411, F-722, UX-63): pure, so the order and the selection rule are tested without React (AR-31).
 
 import type { ChangeList } from "@nf-builder/sources";
 
@@ -9,7 +9,7 @@ export interface ChangeEntry {
   readonly change: ChangeKind;
 }
 
-/** The groups in the order both the push dialog and the Changes tab list them. */
+/** The groups in the order the GitHub page lists them. */
 export const GROUPS: readonly {
   readonly change: ChangeKind;
   readonly label: "Added" | "Modified" | "Deleted";

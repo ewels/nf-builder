@@ -9,7 +9,7 @@ export interface PushProblem {
   readonly retry: boolean;
   /** Offer Sign in to GitHub…. */
   readonly signIn: boolean;
-  /** Tells the dialog how to go on: back to ready with a new branch to choose (F-409). */
+  /** Tells the page how to go on: back to ready with a new branch to choose (F-409). */
   readonly code?: "not-fast-forward" | "ref-exists";
 }
 

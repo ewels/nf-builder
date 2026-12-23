@@ -3,7 +3,7 @@ import { TOKEN_PAGE_URL } from "@nf-builder/sources/github";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { controlView } from "../src/github/control-view";
+import { accountView } from "../src/github/control-view";
 import {
   GithubAccountDialog,
   type GithubAccountDialogProps,
@@ -180,14 +180,7 @@ describe("F-402 GitHub account dialog", () => {
       act(() =>
         root.render(
           <GithubAccountButton
-            view={controlView({
-              projectId: null,
-              source: null,
-              mode: login === null ? "none" : "token",
-              login,
-              changes: null,
-              remote: null,
-            })}
+            view={accountView(login === null ? "none" : "token", login)}
             onOpen={() => undefined}
           />,
         ),

@@ -20,15 +20,15 @@ describe("F-411 diff sources", () => {
   it("F-411 step 1 UX-63: diffSourcesFor reads the baseline through the session cache, so two sources for the same repository and SHA make one blob request", async () => {
     const { diffSourcesFor } = await import("../src/github/diff-sources");
     const signal = new AbortController().signal;
-    const a = diffSourcesFor("o/n", { "main.nf": "s1" });
-    const b = diffSourcesFor("o/n", { "main.nf": "s1", "x.md": "s2" });
+    const a = diffSourcesFor("o/n", () => ({ "main.nf": "s1" }));
+    const b = diffSourcesFor("o/n", () => ({ "main.nf": "s1", "x.md": "s2" }));
     expect(await a.baseline("main.nf", signal)).toBe("base");
     expect(await b.baseline("main.nf", signal)).toBe("base");
     expect(readBlob).toHaveBeenCalledTimes(1);
     expect(await b.baseline("none.md", signal)).toBeNull();
     expect(await a.current("main.nf")).toBe("now");
     await expect(
-      diffSourcesFor("not a repo", {}).baseline("main.nf", signal),
+      diffSourcesFor("not a repo", () => ({})).baseline("main.nf", signal),
     ).rejects.toThrow("isn't valid");
   });
 

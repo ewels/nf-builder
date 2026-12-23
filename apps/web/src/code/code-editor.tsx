@@ -5,6 +5,7 @@ import { canvasStore } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
 import { editorLanguageOf } from "../files/file-kinds";
 import { markDraft } from "./draft-registry";
+import { followModel } from "./follow-model";
 import { codeEditorLook, registerLanguage } from "./languages";
 import { problemsToMarkers } from "./markers";
 import { modelFor } from "./models";
@@ -12,47 +13,6 @@ import { monaco } from "./monaco";
 import { createTextSync, type PaneSyncState, withoutText } from "./text-sync";
 
 const MARKER_OWNER = "nf-builder-refusal";
-
-/**
- * Replaces the model's text with `text` by the smallest edit, keeping the cursor and the editor's own undo stack; the
- * change is one undo step of its own.
- */
-function followProject(model: monaco.editor.ITextModel, text: string): void {
-  const old = model.getValue();
-  let start = 0;
-  while (
-    start < old.length &&
-    start < text.length &&
-    old[start] === text[start]
-  )
-    start++;
-  let end = 0;
-  while (
-    end < old.length - start &&
-    end < text.length - start &&
-    old[old.length - 1 - end] === text[text.length - 1 - end]
-  )
-    end++;
-  const from = model.getPositionAt(start);
-  const to = model.getPositionAt(old.length - end);
-  model.pushStackElement();
-  model.pushEditOperations(
-    [],
-    [
-      {
-        range: new monaco.Range(
-          from.lineNumber,
-          from.column,
-          to.lineNumber,
-          to.column,
-        ),
-        text: text.slice(start, text.length - end),
-      },
-    ],
-    () => null,
-  );
-  model.pushStackElement();
-}
 
 // the newest reveal request shown: an editor mounted later (another tab, a mode switch) doesn't repeat it
 let handledReveal = 0;
@@ -255,7 +215,7 @@ export default function CodeEditor({
         if (value === current || value !== file.synced.text) return;
         sync.reset(current);
         file.synced.text = current;
-        followProject(model, current);
+        followModel(model, current);
       };
       cleanup.push(
         canvasStore.subscribe((state, before) => {

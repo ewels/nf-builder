@@ -8,7 +8,6 @@ import {
   type RailGithubView,
   railGithubView,
 } from "../src/github/control-view";
-import { githubSync } from "../src/github/sync-store";
 import { projectStore } from "../src/project/project-store";
 import { leftViewStore } from "../src/shell/left-view";
 import { pageStore } from "../src/shell/page-store";
@@ -57,14 +56,12 @@ const base = {
   projectId: "p",
   source,
   mode: "token",
-  login: "octo",
   changes: ok(0),
   remote: null,
 } as const;
 
 const view = (over: Partial<RailGithubView> = {}): RailGithubView => ({
   state: "up-to-date",
-  action: "push",
   count: null,
   stateText: "up to date",
   ariaLabel: "GitHub, up to date",
@@ -80,7 +77,6 @@ const render = (over: Partial<RailProps> = {}) =>
         github={view()}
         canExport
         onOpen={() => {}}
-        onGithub={() => {}}
         onExport={() => {}}
         {...over}
       />,
@@ -120,10 +116,9 @@ describe("rail", () => {
         .map((b) => b.getAttribute("aria-label"));
     expect(current()).toEqual(["Config"]);
     render({ page: "github", onOpen });
-    expect(current()).toEqual([]);
+    expect(current()).toEqual(["GitHub, up to date"]);
     for (const label of LABELS)
-      if (label !== "GitHub" && label !== "Export")
-        act(() => item(label).click());
+      if (label !== "Export") act(() => item(label).click());
     expect(onOpen.mock.calls.map((c) => c[0])).toEqual([
       "workflow",
       "params",
@@ -131,6 +126,7 @@ describe("rail", () => {
       "config",
       "metro",
       "docs",
+      "github",
       "settings",
     ]);
   });
@@ -159,41 +155,36 @@ describe("rail", () => {
     const moved = { projectId: "p", sourceSha: SHA, head: "b".repeat(40) };
     const cases = [
       [{ ...base, source: null }, "not linked", "account", null],
-      [
-        { ...base, source: null, mode: "none", login: null },
-        "not linked",
-        "account",
-        null,
-      ],
+      [{ ...base, source: null, mode: "none" }, "not linked", "account", null],
       [{ ...base, projectId: null }, "not linked", "account", null],
-      [{ ...base, mode: "none" }, "signed out", "push", null],
+      [{ ...base, mode: "none" }, "signed out", "signed-out", null],
       [
         { ...base, changes: { kind: "no-baseline", source } },
         "changes not checked yet",
-        "push",
+        "no-baseline",
         null,
       ],
-      [base, "up to date", "push", null],
-      [{ ...base, changes: ok(1) }, "1 change to push", "push", 1],
-      [{ ...base, changes: ok(3) }, "3 changes to push", "push", 3],
-      [{ ...base, remote: moved }, "branch moved", "push", null],
-      [{ ...base, changes: null }, "checking changes", "push", null],
+      [base, "up to date", "up-to-date", null],
+      [{ ...base, changes: ok(1) }, "1 change to push", "changes", 1],
+      [{ ...base, changes: ok(3) }, "3 changes to push", "changes", 3],
+      [{ ...base, remote: moved }, "branch moved", "moved", null],
+      [{ ...base, changes: null }, "checking changes", "unknown", null],
     ] as const;
-    for (const [input, stateText, action, count] of cases) {
+    for (const [input, stateText, state, count] of cases) {
       const got = railGithubView(input as never);
       expect(got, stateText).toMatchObject({
+        state,
         stateText,
-        action,
         count,
         ariaLabel: `GitHub, ${stateText}`,
       });
       render({ github: got });
       const github = item("GitHub");
       expect(github.getAttribute("aria-label")).toBe(`GitHub, ${stateText}`);
-      expect(github.getAttribute("aria-haspopup")).toBe("dialog");
+      // a page, not a dialog (F-722)
+      expect(github.hasAttribute("aria-haspopup")).toBe(false);
       expect(github.hasAttribute("aria-current")).toBe(false);
-      expect(github.getAttribute("data-state")).toBe(got.state);
-      expect(github.getAttribute("data-action")).toBe(action);
+      expect(github.getAttribute("data-state")).toBe(state);
       const badge = github.querySelector(".rail-count");
       const moving = stateText === "branch moved";
       expect(badge?.textContent ?? null, stateText).toBe(
@@ -214,7 +205,7 @@ describe("rail", () => {
     expect(item("Export").hasAttribute("aria-current")).toBe(false);
   });
 
-  it("F-719 step 2 UX-63: the live rail opens the page, the account dialog, Commit and push and Export", () => {
+  it("F-719 step 2 UX-63: the live rail opens the pages, the GitHub one for every state, and Export", () => {
     const showDialog = vi.fn();
     act(() => {
       projectStore().setState({ showDialog });
@@ -224,8 +215,11 @@ describe("rail", () => {
     act(() => item("Settings").click());
     expect(pageStore.getState().page).toBe("settings");
     act(() => item("GitHub").click());
-    expect(githubAccount().getState().dialogOpen).toBe(true);
+    expect(pageStore.getState().page).toBe("github");
+    expect(item("GitHub").getAttribute("aria-current")).toBe("page");
+    expect(githubAccount().getState().dialogOpen).toBe(false);
     act(() => {
+      pageStore.getState().open("workflow");
       projectStore().setState({
         status: {
           ...INITIAL_STATUS,
@@ -238,8 +232,7 @@ describe("rail", () => {
       });
     });
     act(() => item("GitHub").click());
-    expect(githubSync().getState().push.open).toBe(true);
-    act(() => githubSync().getState().closePush());
+    expect(pageStore.getState().page).toBe("github");
     act(() => item("Export").click());
     expect(showDialog).toHaveBeenCalledWith({ kind: "export" });
   });

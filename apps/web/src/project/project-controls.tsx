@@ -16,6 +16,7 @@ import { ImportReportDialog } from "../import/import-report-dialog";
 import { useGithubImport } from "../import/use-github-import";
 import { RegenerateDialog } from "../metro/regenerate-dialog";
 import { useReadOnly } from "../read-only/read-only-store";
+import { pageStore } from "../shell/page-store";
 import { ExportAllDialog } from "./export-all-dialog";
 import { ExportDialog } from "./export-dialog";
 import { focusTarget } from "./focus-target";
@@ -41,6 +42,12 @@ async function previewMetro() {
 
 /** The switcher's button: a dialog gives focus back to it when the element that opened the dialog has left the page. */
 const switcherButton = createRef<HTMLButtonElement>();
+
+/**
+ * Set when the New project dialog's project opens on the GitHub page. Outside the component, because creating from the
+ * welcome page swaps the shell's layout and mounts `ProjectDialogs` afresh.
+ */
+let landed = false;
 
 /** The builder header's project switcher. */
 export function ProjectSwitcherHost(): JSX.Element {
@@ -98,10 +105,14 @@ export function ProjectDialogs(): JSX.Element {
   useEffect(() => {
     if (dialog === null && shown.current) {
       // on the welcome page there is no switcher: a deleted row's bin is gone, so the heading takes the focus
-      focusTarget(
-        opener,
-        switcherButton.current ?? document.getElementById("welcome-title"),
-      )?.focus();
+      // the page's own focus call found its title behind the dialog, so it is given here (F-413)
+      if (landed) document.getElementById("page-title")?.focus();
+      else
+        focusTarget(
+          opener,
+          switcherButton.current ?? document.getElementById("welcome-title"),
+        )?.focus();
+      landed = false;
     }
     shown.current = dialog !== null;
   }, [dialog, opener]);
@@ -137,9 +148,10 @@ export function ProjectDialogs(): JSX.Element {
             if (id === null)
               throw new DOMException("The dialog was closed.", "AbortError");
             if (request.github === undefined) return;
-            // Commit and push starts on the direct option for the new project (ADR 0125)
+            // the GitHub page opens on the new project, starting on the direct option (ADR 0125)
             githubSync().getState().markCreated(id);
-            githubSync().getState().openPush(null);
+            pageStore.getState().open("github");
+            landed = true;
           }}
           onRestore={restoreBackup}
           onClose={closeDialog}

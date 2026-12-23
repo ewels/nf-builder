@@ -8,12 +8,14 @@ import {
   signInToGithub,
   tokens,
 } from "./github-account.ts";
-import { importFromGithub, reportDialog } from "./github-import.ts";
 import { mockGithub } from "./github-mock.ts";
 import {
+  closeResult,
   githubControl,
-  PUSH_REPO,
-  pushDialog,
+  githubPage,
+  githubPageReady,
+  importLinked,
+  openGithubPage,
   pushRepo,
   pushWith,
 } from "./github-push.ts";
@@ -24,54 +26,41 @@ import {
   reopenAfterReload,
   saveState,
   switcher,
+  writeFiles,
 } from "./projects.ts";
 import { openPage, openSettings, railGithub, railItem } from "./rail.ts";
 
-/** Imports the repository (the project opens) and closes the report. */
-async function importProject(page: Page): Promise<void> {
-  const dialog = await importFromGithub(page, PUSH_REPO, "");
-  await dialog.waitFor({ state: "hidden" });
-  const report = reportDialog(page);
-  await expect(report).toBeVisible({ timeout: 30_000 });
-  await report.getByRole("button", { name: "Done" }).click();
-  await canvasReady(page);
-}
-
 /** Edits main.nf and adds a file, through the workspace. */
 const editTwoFiles = (page: Page) =>
-  page.evaluate(() =>
-    (
-      window as unknown as {
-        nfBuilderEngine: {
-          writeFiles(
-            f: { path: string; text: string | null }[],
-          ): Promise<unknown>;
-        };
-      }
-    ).nfBuilderEngine.writeFiles([
-      { path: "main.nf", text: "// edited\n" },
-      { path: "added.md", text: "new\n" },
-    ]),
-  );
+  writeFiles(page, [
+    { path: "main.nf", text: "// edited\n" },
+    { path: "added.md", text: "new\n" },
+  ]);
 
 test.describe("F-410", () => {
   test.beforeEach(({ browserName: _b }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "mocked GitHub, Chromium");
   });
 
-  test("F-410 step 1 F-719 step 2 UX-63: the rail's GitHub item reads not linked, signed out, up to date and 2 changes to push, and opens the matching dialog", async ({
+  test("F-410 step 1 F-719 step 2 UX-63: the rail's GitHub item reads not linked, signed out, up to date and 2 changes to push, and opens the GitHub page in every state", async ({
     page,
   }) => {
     await mockGithub(page, [pushRepo()], {}, { tokens: tokens() });
     await page.goto("./");
     await appStarted(page);
-    // a project that isn't linked: the GitHub item, which says so and opens the account dialog
+    // a project that isn't linked: the GitHub item, which says so and opens the GitHub page, with the account dialog a button away
     await createProjectInUi(page, "Blank");
     await expect(railItem(page, "Export")).toBeEnabled();
     await expect(railGithub(page)).toHaveAccessibleName("GitHub, not linked");
-    await expect(railGithub(page)).toHaveAttribute("data-state", "not-linked");
-    await expect(railGithub(page)).toHaveAttribute("data-action", "account");
+    await expect(railGithub(page)).toHaveAttribute("data-state", "account");
     await railGithub(page).click();
+    await expect(railGithub(page)).toHaveAttribute("aria-current", "page");
+    await expect(githubPage(page)).toContainText(
+      "This project isn't linked to a GitHub repository.",
+    );
+    await githubPage(page)
+      .getByRole("button", { name: "GitHub account…" })
+      .click();
     await expect(accountDialog(page)).toBeVisible();
     await accountDialog(page).getByRole("button", { name: "Cancel" }).click();
     await accountDialog(page).waitFor({ state: "hidden" });
@@ -82,7 +71,7 @@ test.describe("F-410", () => {
     await openPage(page, "Workflow");
 
     // linked and signed out
-    await importProject(page);
+    await importLinked(page);
     await expect(accountButton(page)).toHaveCount(0);
     await expect(githubControl(page)).toHaveAccessibleName(
       "GitHub, signed out",
@@ -113,11 +102,10 @@ test.describe("F-410", () => {
     await page.keyboard.press("Escape");
     await exportDialog.waitFor({ state: "hidden" });
     await githubControl(page).click();
-    await expect(pushDialog(page)).toBeVisible();
+    await expect(githubControl(page)).toHaveAttribute("aria-current", "page");
     await expect(
-      pushDialog(page).getByRole("button", { name: "Sign in to GitHub…" }),
+      githubPage(page).getByRole("button", { name: "Sign in to GitHub…" }),
     ).toHaveCount(1);
-    await pushDialog(page).getByRole("button", { name: "Cancel" }).click();
 
     // signed in: up to date, then two changes
     await signInToGithub(page, FAKE_TOKEN);
@@ -125,21 +113,18 @@ test.describe("F-410", () => {
       "GitHub, up to date",
     );
     await expect(badge).toHaveCount(0);
-    await githubControl(page).click();
-    await expect(pushDialog(page)).toContainText(
+    await githubPageReady(page);
+    await expect(githubPage(page)).toContainText(
       "There are no changes to push.",
     );
-    await pushDialog(page).getByRole("button", { name: "Cancel" }).click();
     await editTwoFiles(page);
     await expect(githubControl(page)).toHaveAccessibleName(
       "GitHub, 2 changes to push",
     );
     await expect(githubControl(page)).toHaveAttribute("data-state", "changes");
     await expect(badge).toHaveText("2");
-    await githubControl(page).click();
-    const dialog = pushDialog(page);
-    await expect(dialog).toContainText("Added (1)");
-    await expect(dialog).toContainText("Modified (1)");
+    await expect(githubPage(page)).toContainText("Added (1)");
+    await expect(githubPage(page)).toContainText("Modified (1)");
   });
 
   test("F-410 step 2 UX-63: the welcome page rows read · 2 changes and · no changes for linked projects and no count for the other project", async ({
@@ -151,8 +136,8 @@ test.describe("F-410", () => {
     await createProjectInUi(page, "Blank");
     await signInToGithub(page, FAKE_TOKEN);
     await expect(railGithub(page)).toHaveAccessibleName("GitHub, not linked");
-    await importProject(page);
-    await importProject(page);
+    await importLinked(page);
+    await importLinked(page);
     await editTwoFiles(page);
     await expect(githubControl(page)).toHaveAccessibleName(
       "GitHub, 2 changes to push",
@@ -182,7 +167,7 @@ test.describe("F-410", () => {
     await page.goto("./");
     await appStarted(page);
     await signInToGithub(page, FAKE_TOKEN, { remember: true });
-    await importProject(page);
+    await importLinked(page);
     await expect(githubControl(page)).toHaveAccessibleName(
       "GitHub, up to date",
     );
@@ -218,13 +203,10 @@ test.describe("F-410", () => {
       .toEqual(["beforeunload"]);
 
     // pushed: no question again
-    await githubControl(page).click();
+    await openGithubPage(page);
     await pushWith(page, "Unpushed edit", { direct: true });
-    await expect(pushDialog(page)).toContainText("Pushed to main.");
-    await pushDialog(page)
-      .getByRole("button", { name: "Close", exact: true })
-      .last()
-      .click();
+    await expect(githubPage(page)).toContainText("Pushed to main.");
+    await closeResult(page);
     await expect(githubControl(page)).toHaveAccessibleName(
       "GitHub, up to date",
     );

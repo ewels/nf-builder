@@ -15,11 +15,13 @@ import {
 } from "./github-create.ts";
 import { mockGithub, repoFromFiles } from "./github-mock.ts";
 import {
-  changesPanel,
+  closeResult,
   directOption,
   githubControl,
+  githubPage,
+  githubPageReady,
   newBranchOption,
-  pushDialog,
+  pushButton,
 } from "./github-push.ts";
 import {
   appStarted,
@@ -46,16 +48,13 @@ async function projectsOf(page: Page): Promise<StoredProject[]> {
   return (db.stores.projects?.records ?? []) as StoredProject[];
 }
 
-/** Presses Commit and push with the dialog's own message, waits for the push and closes the dialog. */
+/** Presses Commit and push with the page's own message, waits for the push and closes the result. */
 async function pushAsOpened(page: Page): Promise<void> {
-  const dialog = pushDialog(page);
-  await dialog.getByRole("button", { name: "Commit and push" }).click();
-  await expect(dialog).toContainText("Pushed to main.");
-  await dialog
-    .getByRole("button", { name: "Close", exact: true })
-    .last()
-    .click();
-  await dialog.waitFor({ state: "hidden" });
+  const view = githubPage(page);
+  await pushButton(page).click();
+  await expect(view).toContainText("Pushed to main.");
+  await closeResult(page);
+  await expect(view).not.toContainText("Pushed to main.");
 }
 
 test.describe("F-413", () => {
@@ -63,7 +62,7 @@ test.describe("F-413", () => {
     test.skip(testInfo.project.name !== "chromium", "mocked GitHub, Chromium");
   });
 
-  test("F-413 step 1 UX-60 IO-22 UX-63: Start blank with Create a GitHub repository ticked creates a private repository, links the project, opens Commit and push on the direct option, and the rail's GitHub item reads up to date after the push", async ({
+  test("F-413 step 1 UX-60 IO-22 UX-63: Start blank with Create a GitHub repository ticked creates a private repository, links the project, opens the GitHub page on the direct option, and the rail's GitHub item reads up to date after the push", async ({
     page,
   }) => {
     const log = await mockGithub(page, [], {}, { tokens: tokens() });
@@ -92,17 +91,16 @@ test.describe("F-413", () => {
     expect(JSON.stringify(posts[0]?.body)).not.toContain("hash_algorithm");
     expect(log.unexpected).toEqual([]);
 
-    // Commit and push opens by itself on the direct option
-    const push = pushDialog(page);
-    await push.waitFor();
+    // the GitHub page opens by itself on the direct option, with the focus at its title
+    const push = githubPage(page);
+    await githubPageReady(page);
+    await expect(page.locator("#page-title")).toBeFocused();
     await expect(directOption(page)).toBeChecked();
     await expect(newBranchOption(page)).not.toBeChecked();
     await expect(push.getByLabel("Commit message")).toHaveValue(
       "Create f413-blank with nf-builder",
     );
-    await expect(
-      push.getByRole("button", { name: "Commit and push" }),
-    ).toBeEnabled();
+    await expect(pushButton(page)).toBeEnabled();
     await pushAsOpened(page);
     await expect(githubControl(page)).toHaveAccessibleName(
       "GitHub, up to date",
@@ -140,8 +138,8 @@ test.describe("F-413", () => {
       publishDocs: false,
     });
     await dialog.waitFor({ state: "hidden" });
-    const push = pushDialog(page);
-    await push.waitFor();
+    const push = githubPage(page);
+    await githubPageReady(page);
     await expect(directOption(page)).toBeChecked();
     await expect(push).toContainText("Modified (1)");
     await expect(push).toContainText("Added (");
