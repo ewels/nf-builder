@@ -1,12 +1,18 @@
 // Captures docs/design/screens/: the current app, 1440 x 900, light and dark. Run against a production build served
 // under /nf-builder/ (see docs/design/README.md). Reuses the e2e helpers.
+import { readFileSync } from "node:fs";
 import { type Page, test } from "@playwright/test";
 import { canvasReady, layoutSettled, node, selectNode } from "../../../e2e/canvas.ts";
 import { dragConnection, handle } from "../../../e2e/connect.ts";
 import { expandPath, showFiles, treeRow } from "../../../e2e/files.ts";
 import { dragToCanvas } from "../../../e2e/palette-add.ts";
 import { openPopupByDoubleClick } from "../../../e2e/popup.ts";
+import { mockGithub } from "../../../e2e/github-mock.ts";
+import { FAKE_TOKEN, signInToGithub, tokens } from "../../../e2e/github-account.ts";
+import { githubPage, importLinked, openGithubPage, pushRepo } from "../../../e2e/github-push.ts";
+import { writeFiles } from "../../../e2e/metro.ts";
 import { appStarted } from "../../../e2e/projects.ts";
+import { openPage } from "../../../e2e/rail.ts";
 import { canvasNodeIds, createFromTemplate, openNewProjectDialog } from "../../../e2e/templates.ts";
 
 const OUT = process.env.SCREENS_DIR ?? "docs/design/screens";
@@ -74,20 +80,51 @@ test("palette, views and problems", async ({ page }) => {
   await shot(page, "10-problems-panel");
 });
 
-test("files and forms", async ({ page }) => {
+test("pages", async ({ page }) => {
   await template(page);
-  await showFiles(page);
-  for (const [path, name] of [
-    ["nextflow.config", "11-config-form"],
-    ["nextflow_schema.json", "12-schema-builder"],
-    ["modules/local/fastqc/main.nf", "13-module-code"],
-    ["assets/metro_map.mmd", "14-metro-map"],
+  for (const [item, name] of [
+    ["Config", "11-config-form"],
+    [/^Params/, "12-schema-builder"],
+    [/^Metro map/, "14-metro-map"],
+    [/^Samplesheet/, "18-samplesheets"],
+    ["Settings", "20-settings"],
   ] as const) {
-    if (path.includes("/")) await expandPath(page, path);
-    await treeRow(page, path).dblclick();
+    await openPage(page, item);
+    await page.mouse.move(700, 895);
     await page.waitForTimeout(1500);
     await shot(page, name);
   }
+});
+
+test("code", async ({ page }) => {
+  await template(page);
+  await showFiles(page);
+  const path = "modules/local/fastqc/main.nf";
+  await expandPath(page, path);
+  await treeRow(page, path).dblclick();
+  await page.waitForTimeout(1500);
+  await shot(page, "13-module-code");
+});
+
+test("GitHub", async ({ page }) => {
+  // the date is in the prefilled branch name
+  await page.clock.setFixedTime(new Date(2026, 11, 16, 12, 0, 0));
+  await mockGithub(page, [pushRepo()], {}, { tokens: tokens() });
+  await page.goto("./");
+  await appStarted(page);
+  await signInToGithub(page, FAKE_TOKEN);
+  await importLinked(page);
+  await page.getByRole("button", { name: "Hide storage notice" }).click();
+  const mainNf = readFileSync("tools/oracle/cases/s1-legacy-calls-typed-module/main.nf", "utf8");
+  await writeFiles(page, [
+    { path: "main.nf", text: mainNf.replace("count: ", "reads: ") },
+    { path: "nextflow.config", text: "process.cpus = 2\n" },
+  ]);
+  await openGithubPage(page);
+  await githubPage(page).getByRole("button", { name: /main\.nf/ }).first().click();
+  await page.mouse.move(700, 895);
+  await page.waitForTimeout(1500);
+  await shot(page, "19-github");
 });
 
 test("read-only below 1024 px", async ({ page }) => {
@@ -154,6 +191,7 @@ test("tutorial", async ({ page }) => {
   await page.getByRole("button", { name: /^Auto-layout/ }).click();
   await layoutSettled(page);
   await page.getByRole("button", { name: /^Fit view/ }).click();
+  await page.mouse.move(700, 895);
   await page.waitForTimeout(6500);
   await shot(page, "17-tutorial-result");
 });
