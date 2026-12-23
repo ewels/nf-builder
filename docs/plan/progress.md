@@ -1473,3 +1473,10 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Review: one finding, fixed: a tooltip on the new button covered the rail's Workflow item and took its clicks, so the button has none. The button also reuses `.btn-ghost`. An F-717 test measured the header while it changed to read-only; it now waits for it.
 - Follow-up: the screens in `docs/design/screens/` and the documentation site still show the old icon. Tooltips of controls at the right edge of the window ("Collapse details", "Theme") are cut off, which is older than this change.
 - Blockers: none new.
+
+## 2026-12-23 · A project's whole row opens it · Claude (maintainer-directed)
+- Did: maintainer request. On the welcome page, a click anywhere on a stored project's row opens it, except on its bin. The Open button is stretched over the row, as on the start cards, so keyboard and screen reader use are unchanged.
+- Decisions: UX-60 amended; no ADR.
+- State: `pnpm check` green; the UX-60 end-to-end tests green locally. The card looks the same at rest, so no `@visual` baseline should change.
+- Follow-up: a project's name can no longer be selected with the mouse on this card.
+- Blockers: none new.
