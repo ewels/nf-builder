@@ -395,9 +395,7 @@ test("F-722 step 3 IO-18: a push goes on after opening another project", async (
   expect(other?.source?.sha).not.toBe(head);
   await openPage(page, /^GitHub/);
   await expect(githubPage(page)).not.toContainText("Pushed to main.");
-  await expect(githubPage(page)).toContainText(
-    "This project isn't linked to a GitHub repository.",
-  );
+  await expect(githubPage(page)).toContainText("Put this project on GitHub");
 });
 
 test("F-722 step 4 IO-17: a taken name and a refused fast-forward go back to the branch name", async ({
@@ -701,30 +699,27 @@ test("F-722 step 5 UX-63: signed out, the page shows the changes and offers Sign
   await expect(message(page)).toHaveValue("Kept");
 });
 
-test("F-722 UX-63: a project that isn't linked says so and offers Export project… and GitHub account…", async ({
+test("F-722 F-725 UX-63: a project that isn't linked offers a repository and the account dialog, which gives the focus back", async ({
   page,
 }) => {
+  await mockGithub(page, [], {}, { tokens: tokens() });
   await page.goto("./");
   await appStarted(page);
+  await signInToGithub(page, FAKE_TOKEN);
   await createProjectInUi(page, "Blank");
   await openPage(page, /^GitHub/);
   await expect(title(page)).toBeFocused();
   await expect(badgeOf(page)).toHaveText("Not linked");
-  await expect(githubPage(page)).toContainText(
-    "This project isn't linked to a GitHub repository.",
-  );
-  for (const [button, dialog] of [
-    ["Export project…", "Export project"],
-    ["GitHub account…", "GitHub account"],
-  ] as const) {
-    const opener = githubPage(page).getByRole("button", { name: button });
-    await opener.click();
-    const opened = page.getByRole("dialog", { name: dialog });
-    await expect(opened).toBeVisible();
-    await page.keyboard.press("Escape");
-    await opened.waitFor({ state: "hidden" });
-    await expect(opener).toBeFocused();
-  }
+  await expect(githubPage(page)).toContainText("Put this project on GitHub");
+  const opener = githubPage(page).getByRole("button", {
+    name: "GitHub account…",
+  });
+  await opener.click();
+  const opened = page.getByRole("dialog", { name: "GitHub account" });
+  await expect(opened).toBeVisible();
+  await page.keyboard.press("Escape");
+  await opened.waitFor({ state: "hidden" });
+  await expect(opener).toBeFocused();
 });
 
 test("F-722 UX-01 at 1440, 1200 and 1024 px, and at 1200 by 480: nothing overflows and Commit and push can be reached", async ({
@@ -807,7 +802,7 @@ for (const scheme of SCHEMES)
 
     await createProjectInUi(page, "Blank");
     await openPage(page, /^GitHub/);
-    await expect(githubPage(page)).toContainText("isn't on GitHub yet");
+    await expect(githubPage(page)).toContainText("Put this project on GitHub");
     await expectNoAxeViolations(page, "the GitHub page of an unlinked project");
   });
 
@@ -848,7 +843,9 @@ for (const scheme of SCHEMES)
 
       await createProjectInUi(page, "Blank");
       await openPage(page, /^GitHub/);
-      await expect(githubPage(page)).toContainText("isn't on GitHub yet");
+      await expect(githubPage(page)).toContainText(
+        "Put this project on GitHub",
+      );
       await expect(saveState(page)).toHaveText("Saved in this browser");
       await page.mouse.move(900, 880);
       await expect(page.getByRole("tooltip")).toHaveCount(0);

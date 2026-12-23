@@ -5,7 +5,7 @@ import type { PushStep } from "@nf-builder/sources/github";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { getEngine } from "../engine/engine-client";
-import { projectStore } from "../project/project-store";
+import { projectStore, storedProject } from "../project/project-store";
 import { currentPage } from "../shell/page-store";
 import { type ToastInput, toast } from "../ui/toast-store";
 import type { ProjectMeta } from "../workspace/types";
@@ -334,11 +334,7 @@ export function pushStore(): PushStore {
         githubSync().getState().noteRemote(id, sha, head),
     }),
     sync: githubSync,
-    project: (id) =>
-      projectStore()
-        .getState()
-        .status.projects.find((p) => p.id === id) ??
-      (openProject()?.id === id ? openProject() : null),
+    project: storedProject,
     isOpen: (id) => openProject()?.id === id,
     epoch: () => githubAccount().getState().epoch,
     shown: (id) => currentPage() === "github" && openProject()?.id === id,

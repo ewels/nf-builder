@@ -27,7 +27,16 @@ A project is linked to a repository if you:
 - [imported it from GitHub](/nf-builder/start/open-a-pipeline/#import-from-github), or
 - ticked **Create a GitHub repository** when you created it.
 
-You can't link a project afterwards. For a project that is not linked, export it and commit the files with Git.
+To create a repository for any other project:
+
+1. Open the project and choose **GitHub** in the bar on the left.
+2. Set the owner and the repository name, and leave **Private** ticked if others shouldn't see it.
+3. Choose **Create repository**. The project is now linked, but nothing is pushed yet.
+4. Commit and push your files, as described below.
+
+GitHub starts a repository with a README. Your first push replaces it with yours, or removes it if the project has none.
+
+You can't link a project to a repository that already exists. Import that repository instead.
 
 ## Commit and push
 

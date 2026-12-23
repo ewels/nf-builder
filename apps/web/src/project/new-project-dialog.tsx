@@ -5,10 +5,7 @@ import { BLANK_TEMPLATE, type TemplateList } from "@nf-builder/engine";
 import { type ImportSummary, importProblem } from "@nf-builder/sources";
 import {
   type CreatedRepository,
-  ownerProblem,
-  ownsAsUser,
   repoNameFor,
-  repoNameProblem,
   repoSlug,
 } from "@nf-builder/sources/github";
 import {
@@ -20,11 +17,12 @@ import {
   useState,
 } from "react";
 import type { GithubMode } from "../github/account-store";
-import type { RepositoryChoice } from "../github/create-repo-flow";
+import { type RepositoryChoice, repoChoice } from "../github/create-repo-flow";
 import {
-  createRepoProblem,
-  type RepoFieldProblem,
+  type CreateRepoProblem,
+  creationProblem,
 } from "../github/create-repo-messages";
+import type { RepoForm } from "../github/repo-fields";
 import { BackupSummaryView } from "../import/backup-summary";
 import {
   githubImportProblem,
@@ -44,7 +42,7 @@ import {
   PROJECT_NAME_MAX,
 } from "../workspace/project-name";
 import type { ImportChoice } from "../workspace/types";
-import { CreateRepoOption, type RepoForm } from "./create-repo-option";
+import { CreateRepoOption } from "./create-repo-option";
 import { ImportReview } from "./import-review";
 import {
   ImportSection,
@@ -139,11 +137,9 @@ export function newProjectRequest(
   const { repo } = form;
   let repository: RepositoryChoice | undefined;
   if (repo?.enabled === true) {
-    const owner = ownerProblem(repo.owner);
-    if (owner !== null) return { error: owner, field: "owner" };
-    const repoName = repoNameProblem(repo.name);
-    if (repoName !== null) return { error: repoName, field: "name" };
-    repository = { owner: repo.owner, name: repo.name, private: repo.private };
+    const choice = repoChoice(repo);
+    if ("error" in choice) return choice;
+    repository = choice;
   }
   return {
     name,
@@ -275,9 +271,9 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
   const [typedName, setTypedName] = useState<string | null>(null);
   const [resolvedOwner, setResolvedOwner] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedRepository | null>(null);
-  const [repoProblem, setRepoProblem] = useState<
-    (RepoFieldProblem & { readonly signIn: boolean }) | null
-  >(null);
+  const [repoProblem, setRepoProblem] = useState<CreateRepoProblem | null>(
+    null,
+  );
   const [repoStep, setRepoStep] = useState<{
     readonly step: "creating" | "reading";
     readonly slug: string;
@@ -538,14 +534,7 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
         try {
           made = await createRepository(repository, signal);
         } catch (failure) {
-          const problem = createRepoProblem(failure, {
-            owner: repository.owner,
-            name: repository.name,
-            org:
-              account.login !== null &&
-              !ownsAsUser(repository.owner, account.login),
-            studio: account.mode === "studio",
-          });
+          const problem = creationProblem(failure, repository, account);
           if (problem.field === null && !problem.signIn)
             throw new Error(problem.message);
           // the message sits on its field (or beside Sign in), so the dialog's alert stays empty
@@ -760,7 +749,6 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
                         problem={repoProblem}
                         busy={modal.busy}
                         onChange={changeRepo}
-                        signIn={repoProblem?.signIn === true}
                         onSignIn={signIn}
                       />
                     )}

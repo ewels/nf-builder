@@ -5,10 +5,12 @@
 import type { BaselineEntry } from "@nf-builder/sources";
 import type {
   FileChange,
+  GithubSource,
   ProjectMeta,
   RecordedPush,
   StoredFile,
 } from "./types";
+import { LINK_REFUSALS } from "./types";
 
 export const DB_NAME = "nf-builder";
 export const DB_VERSION = 3;
@@ -58,6 +60,14 @@ export interface ProjectDb {
   ): Promise<boolean>;
   /** IO-18: in one transaction, checks `source.sha` is `push.from`, sets `source` to `{sha, ref}`, puts `written` and deletes `deleted` in the baseline. Throws when the project or the expected SHA is gone. `updatedAt` is left alone: pushing is not an edit. */
   recordPush(id: string, push: RecordedPush): Promise<ProjectMeta>;
+  /** F-725: source and baseline in one transaction; refuses a missing project and one already linked to GitHub. `updatedAt` stays. */
+  linkProject(
+    id: string,
+    source: GithubSource,
+    baseline: readonly BaselineEntry[],
+  ): Promise<ProjectMeta>;
+  /** F-725: throws `linkProject`'s refusal for the stored project, if it has one. */
+  checkLinkable(id: string): Promise<void>;
   renameProject(
     id: string,
     name: string,
@@ -75,6 +85,13 @@ export interface ProjectDb {
   putSetting(key: string, value: unknown): Promise<void>;
   deleteSetting(key: string): Promise<void>;
   close(): void;
+}
+
+function assertLinkable(
+  meta: ProjectMeta | undefined,
+): asserts meta is ProjectMeta {
+  if (!meta) throw new Error(LINK_REFUSALS.deleted);
+  if (meta.source?.kind === "github") throw new Error(LINK_REFUSALS.linked);
 }
 
 /** `MIGRATIONS[v]` upgrades a database from version `v - 1` to `v`. A shipped step is never edited. */
@@ -360,6 +377,25 @@ export async function openProjectDb(
         tx.commit?.();
       }, WITH_BASELINES);
       return next as ProjectMeta;
+    },
+
+    async linkProject(id, source, baseline) {
+      let next: ProjectMeta | undefined;
+      await write(async (tx) => {
+        const meta = await readMeta(tx, id);
+        assertLinkable(meta);
+        next = { ...meta, source };
+        tx.objectStore("projects").put(next);
+        const baselines = tx.objectStore("baselines");
+        baselines.delete(filesOf(id));
+        for (const e of baseline) baselines.put({ projectId: id, ...e });
+        tx.commit?.();
+      }, WITH_BASELINES);
+      return next as ProjectMeta;
+    },
+
+    async checkLinkable(id) {
+      assertLinkable(await readMeta(db.transaction("projects"), id));
     },
 
     async fileCounts() {

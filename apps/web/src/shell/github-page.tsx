@@ -6,7 +6,7 @@ import { pushStore, usePushSession } from "../github/push-store";
 import { repoPageUrl } from "../github/repo-page-url";
 import { useProjects } from "../project/project-store";
 import { GlyphIcon, RefreshIcon } from "./icons";
-import { LazyBody, PageFrame } from "./page-frame";
+import { LazyBody, PageFrame, useKeepPageFocus } from "./page-frame";
 
 const GithubBody = lazy(() => import("../github/github-body"));
 const NotLinked = lazy(() => import("../github/not-linked"));
@@ -17,10 +17,13 @@ export function GithubPage(): JSX.Element {
   const source = current?.source?.kind === "github" ? current.source : null;
   const pushing = usePushSession(projectId).phase.kind === "pushing";
   const badge = githubBadge(useRailGithub());
+  // linking a project changes the page in place
+  useKeepPageFocus(source === null ? "not-linked" : "linked");
   if (current === null || source === null)
     return (
       <PageFrame title="GitHub" badge={badge}>
-        <LazyBody>
+        {/* a boundary of its own: a shared one would keep this, hidden and focused, while the linked body loads */}
+        <LazyBody key="not-linked">
           <NotLinked />
         </LazyBody>
       </PageFrame>
