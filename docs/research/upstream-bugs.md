@@ -1102,4 +1102,4 @@ graph LR
 
 - **What happens:** `unexpected error: Earley should not generate multiple start symbol items! Please report this bug.` A tab does the same. The map renders without the space, with extra newlines, or with a line that holds only spaces.
 - **Expected:** the map renders.
-- **nf-builder:** a code editor that indents the last line leaves such a file. The app strips trailing spaces from the text it draws, not from the file (F-724).
+- **nf-builder:** a code editor that indents the last line leaves such a file. The Metro map page then says the map couldn't be drawn (issue 139).
