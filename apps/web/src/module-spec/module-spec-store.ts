@@ -16,14 +16,14 @@ import {
   type WorkspaceState,
 } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
+import {
+  createRevisionViews,
+  NOT_PULLED,
+  type PulledView,
+} from "../workspace/revision-views";
 import type { PageEngineApi } from "../workspace/types";
 
-export interface ModuleSpecTabState {
-  readonly status: "loading" | "ready" | "failed";
-  /** The revision `view` was made at. */
-  readonly revision: number | null;
-  readonly view: ModuleSpecView | null;
-  readonly message: string | null;
+export interface ModuleSpecTabState extends PulledView<ModuleSpecView> {
   /** What the last edit did or why it was refused, for a status line. */
   readonly notice: string | null;
 }
@@ -46,15 +46,9 @@ export interface ModuleSpecActions {
 }
 
 const NEW_TAB: ModuleSpecTabState = {
-  status: "loading",
-  revision: null,
-  view: null,
-  message: null,
+  ...NOT_PULLED,
   notice: null,
 };
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 export function createModuleSpecStore(options: {
   engine: () => PageEngineApi;
@@ -63,15 +57,7 @@ export function createModuleSpecStore(options: {
   schedule?: (fn: () => void) => void;
 }): StoreApi<ModuleSpecState & ModuleSpecActions> {
   const { engine, workspace } = options;
-  const schedule = options.schedule ?? ((fn) => void setTimeout(fn, 0));
   return createStore<ModuleSpecState & ModuleSpecActions>()((set, get) => {
-    let inFlight = false;
-    let again = false;
-    let session = -1;
-
-    const openPaths = (state: WorkspaceState): string[] =>
-      state.tabs.filter((t) => t.kind === "moduleSpec").map((t) => t.path);
-
     const update = (path: string, patch: Partial<ModuleSpecTabState>): void =>
       set((s) => ({
         tabs: {
@@ -80,98 +66,35 @@ export function createModuleSpecStore(options: {
         },
       }));
 
-    async function pull(): Promise<void> {
-      if (inFlight) {
-        again = true;
-        return;
-      }
-      inFlight = true;
-      try {
-        do {
-          again = false;
-          const now = workspace.getState();
-          if (now.summary === null) break;
-          const mine = now.session;
-          for (const path of openPaths(workspace.getState())) {
-            const state = workspace.getState();
-            if (state.session !== mine || state.summary === null) break;
-            if (get().tabs[path]?.revision === state.summary.revision) continue;
-            let next: Partial<ModuleSpecTabState>;
-            try {
-              const result = await engine().moduleSpecView(path);
-              if ("ok" in result)
-                next = { status: "failed", message: result.message };
-              else {
-                const after = workspace.getState();
-                // a result for another project or revision is dropped: the change that moved on pulls again
-                if (
-                  after.session !== mine ||
-                  after.summary?.revision !== result.revision
-                ) {
-                  again = true;
-                  continue;
-                }
-                next = {
-                  status: "ready",
-                  revision: result.revision,
-                  view: result.view,
-                  message: null,
-                };
-              }
-            } catch (error) {
-              next = { status: "failed", message: messageOf(error) };
-            }
-            if (workspace.getState().session === mine) update(path, next);
-          }
-        } while (again);
-      } finally {
-        inFlight = false;
-      }
-    }
+    const views = createRevisionViews<ModuleSpecView>({
+      workspace,
+      schedule: options.schedule,
+      paths: (state) =>
+        state.tabs.filter((t) => t.kind === "moduleSpec").map((t) => t.path),
+      revisionOf: (path) => get().tabs[path]?.revision,
+      load: (path) => engine().moduleSpecView(path),
+      update,
+      reset: () => set({ tabs: {} }),
+    });
 
-    /** Sends one command: pending code edits first, so they can't overwrite the change later. */
-    async function send(
+    const send = (
       path: string,
       command: EditCommand,
-    ): Promise<ApplyOutcome | null> {
-      const ws = workspace.getState();
-      if (ws.summary === null) return null;
-      const mine = ws.session;
-      await ws.flushEdits();
-      const outcome = await workspace.getState().apply(command, mine);
-      if (workspace.getState().session !== mine) return outcome;
-      if (outcome.ok) update(path, { notice: commandLabel(command) });
-      else {
-        update(path, { notice: outcome.message, revision: null });
-        schedule(() => void pull());
-      }
-      return outcome;
-    }
-
-    const follow = (state: WorkspaceState): void => {
-      if (state.session !== session) {
-        session = state.session;
-        set({ tabs: {} });
-      }
-      const revision = state.summary?.revision ?? null;
-      if (revision === null) return;
-      const tabs = get().tabs;
-      let needed = false;
-      for (const path of openPaths(state)) {
-        const have = tabs[path];
-        if (have === undefined) update(path, NEW_TAB);
-        if (have?.revision !== revision) needed = true;
-      }
-      if (needed) schedule(() => void pull());
-    };
-    queueMicrotask(() => {
-      workspace.subscribe(follow);
-      follow(workspace.getState());
-    });
+    ): Promise<ApplyOutcome | null> =>
+      views.send(
+        () => command,
+        (outcome) =>
+          update(
+            path,
+            outcome.ok
+              ? { notice: commandLabel(command) }
+              : { notice: outcome.message, revision: null },
+          ),
+      );
 
     return {
       tabs: {},
-      refresh: pull,
+      refresh: views.pull,
       set: (path, field, value) =>
         send(path, { kind: "setModuleSpecField", path, field, value }),
       update: (path) => send(path, { kind: "updateModuleSpec", path }),

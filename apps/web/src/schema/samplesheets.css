@@ -1,0 +1,234 @@
+/* The Samplesheets page (F-721): the list, the line above the table and the forms. */
+.sheet-list {
+  flex: none;
+  width: 300px;
+  overflow: auto;
+  padding: var(--space-4) var(--space-3);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+.sheet-list section + section {
+  margin-top: var(--space-6);
+}
+
+.sheet-list h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.sheet-list ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheet-row,
+.sheet-file {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.sheet-row {
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  width: 100%;
+  padding: var(--space-2);
+  border-radius: var(--radius-1);
+}
+
+.sheet-row:hover,
+.sheet-unlinked:hover {
+  background: var(--surface-2);
+}
+
+.sheet-row[aria-current="true"],
+.sheet-unlinked[data-current="true"] {
+  background: var(--accent-subtle);
+}
+
+.sheet-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--space-2);
+}
+
+.sheet-param {
+  min-width: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.sheet-count,
+.sheet-wrong,
+.sheet-path {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.sheet-wrong {
+  color: var(--warning-text);
+}
+
+.sheet-unlinked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-right: var(--space-2);
+  border-radius: var(--radius-1);
+}
+
+.sheet-unlinked .btn {
+  flex: none;
+}
+
+.sheet-file {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--control-md);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-1);
+  font-size: var(--text-sm);
+}
+
+.sheet-note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--text-subtle);
+}
+
+.sheet-list .sheet-note {
+  padding: 0 var(--space-2);
+}
+
+.sheet-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: var(--space-8) var(--space-4) var(--space-6);
+}
+
+.sheet-form h3:focus-visible {
+  outline: 2px solid var(--focus);
+}
+
+.sheet-form .page-hint {
+  flex: none;
+}
+
+.sheet-form .select-trigger {
+  width: 100%;
+}
+
+.sheet-form .form-row > input,
+.sheet-form .form-row > .select-trigger,
+.sheet-form .form-row > .sheet-radios {
+  grid-column: 2 / -1;
+}
+
+.sheet-option {
+  font-weight: var(--weight-semibold);
+}
+
+.sheet-type {
+  font-size: var(--text-sm);
+  color: var(--code-type);
+}
+
+.sheet-radios {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+.sheet-radio {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--hit-min);
+}
+
+.sheet-dialog-file {
+  overflow-wrap: anywhere;
+}
+
+/* the schema form on this page: the whole width, and a wide table scrolls inside its card */
+.schema-pane .schema-editor:has(.sheet-head) {
+  max-width: none;
+}
+
+.schema-editor:has(.sheet-head) .schema-group {
+  overflow-x: auto;
+}
+
+.sheet-head-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.sheet-head-line .select-trigger {
+  width: auto;
+  min-width: 140px;
+  max-width: 100%;
+}
+
+.sheet-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.sheet-status.is-match {
+  color: var(--success-text);
+}
+
+.sheet-status svg {
+  flex: none;
+}
+
+/* the line above a file with no form: schema.css, which pads the pane, loads with the form */
+.sheet-bare {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: var(--space-6) var(--space-8);
+}
+
+.sheet-error {
+  margin: var(--space-2) 0 0;
+  color: var(--danger-text);
+}
+
+.sheet-banner {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--info-text);
+  background: var(--info-subtle);
+  border: 1px solid var(--info);
+  border-radius: var(--radius-2);
+}
+
+@media (max-width: 1199px) {
+  .sheet-list {
+    width: 220px;
+  }
+}

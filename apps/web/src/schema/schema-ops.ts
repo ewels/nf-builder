@@ -8,6 +8,8 @@ import type {
   SchemaParamRow,
 } from "@nf-builder/engine";
 
+export { formFromOffers } from "@nf-builder/engine";
+
 /** Where a row sits: a group's key, or null for the top-level `properties`. */
 export type RowHome = string | null;
 
@@ -136,23 +138,6 @@ export const renamesOf = (form: SchemaForm): ReadonlyMap<string, string> =>
         : [],
     ),
   );
-
-/** The form a new schema file starts from: one group with the params block's params. */
-export function formFromOffers(entries: readonly SchemaParamRow[]): SchemaForm {
-  if (entries.length === 0) return { groups: [], ungrouped: [] };
-  return {
-    groups: [
-      {
-        origin: null,
-        key: "parameters",
-        title: "Parameters",
-        description: "",
-        params: entries,
-      },
-    ],
-    ungrouped: [],
-  };
-}
 
 /** The key of the one group that holds a samplesheet schema's columns in the form the rows editor shares with the params editor (F-603). */
 export const COLUMNS_KEY = "columns";

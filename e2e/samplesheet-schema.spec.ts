@@ -110,8 +110,11 @@ test("F-603 step 1: adding a field to the Sample record offers the matching samp
   await radio(page, "Graph").click();
   // the samplesheet schema opens in the form, in rows mode, with the new column optional
   await openSheetPage(page);
-  await expect(sheetPane(page).locator(".schema-link")).toHaveText(
-    "Matches record Sample (main.nf) through params.input",
+  await expect(
+    page.getByRole("combobox", { name: "Checks the file given to" }),
+  ).toHaveText("--input");
+  await expect(sheetPane(page).locator(".sheet-status")).toHaveText(
+    "Matches record Sample",
   );
   await expect(sheetPane(page).locator("[data-param]")).toHaveText([
     /id/,

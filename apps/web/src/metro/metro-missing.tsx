@@ -5,6 +5,7 @@ import { getEngine } from "../engine/engine-client";
 import { useEnginePreview } from "../engine/use-engine-preview";
 import { useProjects } from "../project/project-store";
 import { PAGE_PATHS } from "../shell/page-files";
+import { MissingActions } from "../shell/page-frame";
 import { pageStore } from "../shell/page-store";
 import { FormRow } from "../ui/form-row";
 
@@ -76,7 +77,14 @@ export default function MetroMissing(): JSX.Element {
         </FormRow>
       </div>
       {noEntry ? <p>The project has no entry workflow to draw.</p> : null}
-      <div className="page-missing-action">
+      <MissingActions
+        hint={
+          <>
+            Adds <code>{PATH}</code> and an SVG drawing.
+          </>
+        }
+        error={shown}
+      >
         <button
           type="button"
           className="btn btn-primary btn-lg"
@@ -85,15 +93,7 @@ export default function MetroMissing(): JSX.Element {
         >
           {busy ? "Adding…" : "Add metro map"}
         </button>
-        <p className="page-hint">
-          Adds <code>{PATH}</code> and an SVG drawing.
-        </p>
-      </div>
-      {shown === null ? null : (
-        <p className="page-error" role="alert">
-          {shown}
-        </p>
-      )}
+      </MissingActions>
     </div>
   );
 }

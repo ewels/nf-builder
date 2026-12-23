@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pipeline parameters",
+  "description": "The parameters of the pipeline with two samplesheets.",
+  "type": "object",
+  "$defs": {
+    "input_output_options": {
+      "title": "Input/output options",
+      "type": "object",
+      "description": "Where the pipeline finds its reads and its contrasts.",
+      "required": ["reads", "contrasts"],
+      "properties": {
+        "reads": {
+          "type": "string",
+          "format": "file-path",
+          "exists": true,
+          "schema": "assets/schema_fubar.json",
+          "description": "The samplesheet of reads."
+        },
+        "contrasts": {
+          "type": "string",
+          "format": "file-path",
+          "exists": true,
+          "schema": "assets/schema_contrasts.json",
+          "description": "The comparisons to make."
+        }
+      }
+    }
+  },
+  "allOf": [{ "$ref": "#/$defs/input_output_options" }]
+}

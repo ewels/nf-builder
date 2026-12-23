@@ -23,6 +23,8 @@
       "!tools/oracle/cases/f602-*/nextflow_schema.json",
       "!tools/oracle/cases/f603-*/nextflow_schema.json",
       "!tools/oracle/cases/f603-*/assets/schema_input.json",
+      "!tools/oracle/cases/f721-*/nextflow_schema.json",
+      "!tools/oracle/cases/f721-*/assets/schema_*.json",
       "!tools/oracle/cases/f504-*/modules/nf-core",
       "!tools/oracle/cases/f504-*/nextflow_schema.json",
       "!tools/oracle/cases/f604-*/modules/local/legacy_count/meta.yml",

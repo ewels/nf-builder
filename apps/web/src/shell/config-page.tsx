@@ -13,7 +13,7 @@ import { PageModes, PagePanel } from "../views/page-panel";
 import { CONFIG_MODES } from "../views/view-mode";
 import { ColumnSeparator } from "./column-separator";
 import { PAGE_PATHS } from "./page-files";
-import { PageFrame, useKeepPageFocus } from "./page-frame";
+import { MissingActions, PageFrame, useKeepPageFocus } from "./page-frame";
 import { pageStore } from "./page-store";
 import { SideColumn } from "./side-column";
 
@@ -128,7 +128,14 @@ function ConfigMissing(): JSX.Element {
           <code>{ROOT}</code> sets resources, containers, profiles and the
           pipeline's name and version.
         </p>
-        <div className="page-missing-action">
+        <MissingActions
+          hint={
+            <>
+              Adds an empty <code>{ROOT}</code>. You can undo this.
+            </>
+          }
+          error={error}
+        >
           <button
             type="button"
             className="btn btn-primary btn-lg"
@@ -137,15 +144,7 @@ function ConfigMissing(): JSX.Element {
           >
             Create {ROOT}
           </button>
-          <span className="page-hint">
-            Adds an empty <code>{ROOT}</code>. You can undo this.
-          </span>
-        </div>
-        {error === null ? null : (
-          <p className="page-error" role="alert">
-            {error}
-          </p>
-        )}
+        </MissingActions>
       </div>
     </div>
   );

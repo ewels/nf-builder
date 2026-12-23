@@ -60,6 +60,11 @@ import { updateOutputs, updateParams } from "./commands/params-outputs";
 import { renameDeclaration } from "./commands/rename";
 import { replaceDeclaration } from "./commands/replace-declaration";
 import { replaceFileText } from "./commands/replace-file-text";
+import {
+  createSamplesheet,
+  linkSamplesheet,
+  unlinkSamplesheet,
+} from "./commands/samplesheets";
 import { addEmit, addTake, withoutRow } from "./commands/take-emit";
 import { updateDeclaration } from "./commands/update-declaration";
 import { updateInclude } from "./commands/update-include";
@@ -166,6 +171,12 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return updateSchema(state, command);
     case "updateSamplesheetSchema":
       return updateSamplesheetSchema(state, command);
+    case "createSamplesheet":
+      return createSamplesheet(state, command);
+    case "linkSamplesheet":
+      return linkSamplesheet(state, command);
+    case "unlinkSamplesheet":
+      return unlinkSamplesheet(state, command);
     case "updateOutputs":
       return updateOutputs(state, command);
     case "deleteFile":

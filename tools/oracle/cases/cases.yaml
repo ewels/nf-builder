@@ -1131,6 +1131,20 @@ cases:
       args: ["-stub", "-profile", "test"]
       tools: [fastqc, multiqc]
       output: ["is missing field 'id' required by record type 'Sample'"]
+  # F-721: two samplesheet schemas that params name, under other names, and one that none does (also the end-to-end
+  # fixture of e2e/samplesheets.spec.ts).
+  - id: f721-samplesheets
+    about: The Samplesheet to MultiQC pipeline with a reads and a contrasts param, each naming its own samplesheet schema in nextflow_schema.json, and an assets/schema_input.json that no param names.
+    spec: [F-721, FI-13]
+    sources:
+      - https://docs.seqera.io/nextflow/typed-parameters
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/reference/syntax.mdx
+    lint: { expect: ok, clean: true }
+    run:
+      expect: ok
+      args: ["-stub", "-profile", "test"]
+      tools: [fastqc, multiqc]
+      output: ["pipeline_info/versions.yml"]
   # F-323: the Configure forms for a record, a function and an include. The golden in oracle-goldens.test.ts writes f323-forms
   # from f323-forms-start. f323-record-read-broken is hand-written: a renamed record field breaks a read on a value typed
   # as the record, but not on an untyped record(...) value (the findings are in ADR 0085).

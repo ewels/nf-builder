@@ -29,6 +29,8 @@ export interface PageState {
   readonly page: Page;
   /** True from a page opening until that page has taken the focus. */
   readonly focusPending: boolean;
+  /** How many times `openFile` was called, so a page can tell that a file was opened again (ADR 0131). */
+  readonly opens: number;
   readonly files: ChosenFiles;
   /** The view mode of each page file, by path (ADR 0132). */
   readonly modes: Readonly<Record<string, ViewMode>>;
@@ -68,6 +70,7 @@ function fileOf(page: Page, files: ChosenFiles): string | null {
 export const pageStore = createStore<PageState>()((set, get) => ({
   page: "workflow",
   focusPending: false,
+  opens: 0,
   files: NO_FILES,
   modes: {},
   open: (page) => {
@@ -77,6 +80,7 @@ export const pageStore = createStore<PageState>()((set, get) => ({
     const now = get();
     const changed = now.page !== page || fileOf(page, now.files) !== path;
     set({
+      opens: now.opens + 1,
       page,
       files:
         page === "config" || page === "samplesheets"

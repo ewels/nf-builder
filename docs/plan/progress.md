@@ -1418,3 +1418,11 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Follow-up: `readMetroFile` filters all edges per line, which may matter for the large imported maps of F-724. A process named `SUBGRAPH` gets the station id `subgraph`, which reads as a section (older than this feature).
 - Upstream: nf-metro 2.1.0 can't draw a station with seven or more branches ([upstream bug 50](../research/upstream-bugs.md)).
 - Blockers: none new.
+
+## 2026-12-23 · F-721: samplesheets page · Claude (maintainer-directed)
+- Did: a step of issue 132. Samplesheet in the rail opens a page for no, one or several samplesheet schemas under any file name. It lists the files a parameter uses and those none uses, and can add, link and unlink one, each one undo step. A new file starts from a record type's columns or blank, and `nextflow_schema.json` is created when missing. The config, schema, module spec and samplesheet stores share their once-per-revision pull (`apps/web/src/workspace/revision-views.ts`).
+- Decisions: [ADR 0133](../adr/0133-samplesheets-page.md). Three new commands: `CreateSamplesheet`, `LinkSamplesheet` and `UnlinkSamplesheet`.
+- State: `pnpm check` green (634 files, 5730 tests); the full Chromium e2e suite green locally before `main` was merged in (704 passed, 2 skipped), and the F-721 tests again after the last fixes. The corpus edit test and the oracle's new `f721-samplesheets` case green. The eight changed or new `@visual` baselines come from PR #137's CI artifacts, viewed and committed (ADR 0021).
+- Review: one blocking finding, fixed: opening the file already chosen did nothing while the add form was open. Also fixed: refusals weren't shown on the page or took the focus away, and a `schema` value that isn't text couldn't be unlinked. The second review found nothing blocking; from it, a redo no longer closes an open Add samplesheet form.
+- Follow-up: linking a parameter that has no `format: file-path` adds only the `schema` key. Renaming a linked schema in Files doesn't update the key that names it; the page then shows it as missing.
+- Blockers: none new.

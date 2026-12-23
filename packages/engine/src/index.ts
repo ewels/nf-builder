@@ -21,6 +21,7 @@ export type {
   ConfigValueKind,
   Connect,
   CreateProcess,
+  CreateSamplesheet,
   CreateWorkflow,
   Dataflow,
   DeclarationForm,
@@ -56,6 +57,7 @@ export type {
   LegacyInputRow,
   LegacyOutputRow,
   LegacyProcessForm,
+  LinkSamplesheet,
   LintContext,
   LintRule,
   MetroLegend,
@@ -96,6 +98,9 @@ export type {
   SamplesheetColumn,
   SamplesheetForm,
   SamplesheetLinkView,
+  SamplesheetParamView,
+  SamplesheetRow,
+  SamplesheetsView,
   SchemaForm,
   SchemaFormat,
   SchemaGroupRow,
@@ -121,6 +126,7 @@ export type {
   TopicRow,
   TypedProcessForm,
   TypeExpr,
+  UnlinkSamplesheet,
   UpdateDeclaration,
   UpdateInclude,
   UpdateMetroMap,
@@ -387,13 +393,12 @@ export {
   projectReport,
   type StyleCounts,
 } from "./report/report";
+export { formFromOffers } from "./schema/start";
 export {
   type SchemaStatus,
   type SchemaSummary,
-  type SchemaSwitch,
   schemaStatus,
   schemaSummary,
-  schemaSwitch,
 } from "./schema/summary";
 export {
   createEngineService,
@@ -449,6 +454,7 @@ export type {
   ProjectSummary,
   RegistryFolder,
   RegistryInsertPlanResult,
+  SamplesheetsResult,
   SchemaKindResult,
   SchemaViewResult,
   Undone,

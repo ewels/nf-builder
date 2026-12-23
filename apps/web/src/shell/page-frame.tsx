@@ -66,6 +66,31 @@ export function LazyBody({
   );
 }
 
+/** The buttons of a missing page, a line on what they write beside them, and why one was refused. */
+export function MissingActions({
+  hint,
+  error,
+  children,
+}: {
+  readonly hint?: ReactNode;
+  readonly error: string | null;
+  readonly children: ReactNode;
+}): JSX.Element {
+  return (
+    <>
+      <div className="page-missing-action">
+        {children}
+        {hint === undefined ? null : <p className="page-hint">{hint}</p>}
+      </div>
+      {error === null ? null : (
+        <p className="page-error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
 /**
  * A page changes in place when its file appears or goes. If that took the focused control away (or disabled it), the
  * focus goes to the title (ADR 0132, QA-11).

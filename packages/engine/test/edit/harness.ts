@@ -1,6 +1,7 @@
 // The property harness (F-111 plan 4.1): random command sequences against a project, with the invariants of AR-22,
 // AR-23, AR-24 and LA-13 checked after each command and the undo check after the sequence.
 import {
+  type Catalogue,
   type ConfigAst,
   type ConfigContext,
   type ConfigValue,
@@ -11,6 +12,7 @@ import {
   type LegacyProcessForm,
   MIXED_DEFINITIONS,
   type NamedOutput,
+  type PackLints,
   type Projection,
   type RecordForm,
   type ScriptItem,
@@ -26,6 +28,7 @@ import {
 } from "@nf-builder/lang-core";
 import * as fc from "fast-check";
 import { expect } from "vitest";
+import { createDiagnoser } from "../../src/diagnostics/diagnose";
 import { applyCommand, commit, type EditState } from "../../src/edit/apply";
 import { registryFolderOf } from "../../src/edit/commands/insert-registry-module";
 import { outputRows, paramRows } from "../../src/edit/commands/params-outputs";
@@ -52,11 +55,13 @@ import { formAt } from "../../src/form/read-form";
 import { legacyProcessForm } from "../../src/form/read-legacy";
 import { processForm } from "../../src/form/read-process";
 import { METRO_MMD_PATH } from "../../src/metro/paths";
+import { defaultWorkflowRef } from "../../src/navigation";
 import { installedPackVersions } from "../../src/packs";
 import { outermostRegistryFolder } from "../../src/problems/sections";
 import { createProjector } from "../../src/projection/project";
 import { formOf, readSchema } from "../../src/schema/document";
 import { readSamplesheetSchema } from "../../src/schema/samplesheet-document";
+import { samplesheetsView } from "../../src/schema/samplesheets-view";
 import { diffNodes } from "../../src/source/equivalent";
 import { createSourceFile } from "../../src/source/source-file";
 import { docsPublishingFor } from "../../src/templates";
@@ -399,6 +404,50 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
         path: target.path,
         form: { columns: [...target.form.columns, column] },
       };
+    }
+    case "createSamplesheet":
+    case "linkSamplesheet":
+    case "unlinkSamplesheet": {
+      // F-721: the params and files the Samplesheets page offers
+      const entryPath =
+        defaultWorkflowRef(
+          createProjector(state.model, state.catalogue).workflows(),
+        )?.path ?? "main.nf";
+      const file = state.model.file("nextflow_schema.json")?.source;
+      const view = samplesheetsView({
+        model: state.model,
+        entryPath,
+        schema: file?.language === "json" ? readSchema(file.text) : null,
+        info: createDiagnoser({
+          model: state.model,
+          projector: createProjector(state.model, state.catalogue),
+          catalogue: { script: state.catalogue } as Catalogue,
+          // only the samplesheets are read, which need no lints
+          lints: { codes: [], rules: [] } as unknown as PackLints,
+        }).samplesheets(),
+      });
+      if (kind === "unlinkSamplesheet") {
+        const row = pick(view.linked, c.a);
+        return row ? { kind, param: row.param } : null;
+      }
+      const param = pick(
+        view.params.filter((p) => p.linked === null && !p.badEntry),
+        c.a,
+      );
+      if (!param) return null;
+      if (kind === "createSamplesheet")
+        return {
+          kind,
+          param: param.name,
+          path: `assets/schema_${c.name.toLowerCase()}.json`,
+          columns: param.record && c.snippet % 2 === 1 ? "record" : "blank",
+        };
+      // half the time, a link moved from the param that has it
+      const moved = c.snippet % 2 === 1 ? pick(view.linked, c.b) : undefined;
+      if (moved?.path)
+        return { kind, param: param.name, path: moved.path, from: moved.param };
+      const sheet = pick(view.files, c.b);
+      return sheet ? { kind, param: param.name, path: sheet.path } : null;
     }
     case "updateStatement": {
       // a chain gets one more operator step; a factory's first literal argument changes (F-305)
@@ -1683,6 +1732,10 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
   migrateProcess: ["createFile"],
   // F-603: a samplesheet schema written first
   updateSamplesheetSchema: ["createFile"],
+  // F-721: a schema file first; a sheet of its own to link; a link to take off
+  createSamplesheet: ["updateSchema"],
+  linkSamplesheet: ["updateSchema", "createFile"],
+  unlinkSamplesheet: ["updateSchema", "createSamplesheet"],
   // F-604: a process in modules/local/<name>/main.nf and a meta.yml beside it
   updateModuleSpec: ["createProcess", "createFile"],
   setModuleSpecField: ["createFile"],
