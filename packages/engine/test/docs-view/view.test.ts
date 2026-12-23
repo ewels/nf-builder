@@ -28,6 +28,48 @@ process ${name} {
 ${extra}`;
 
 describe("F-726 docsView", () => {
+  it("F-726 UX-85: a field's place is its doc comment or the declaration's first line, and a schema field's its member", async () => {
+    const schema = JSON.stringify(
+      {
+        title: "T",
+        $defs: {
+          g: { title: "G", properties: { a: { type: "string" } } },
+        },
+      },
+      null,
+      2,
+    );
+    const nf = `${typedProcess("A")}
+process B {
+    script:
+    'x'
+}
+`;
+    const view = await viewOf({
+      "main.nf": nf,
+      "nextflow_schema.json": schema,
+    });
+    const slice = (
+      place:
+        | { path: string; range: { start: number; end: number } }
+        | undefined,
+    ) =>
+      (place?.path === "main.nf" ? nf : schema).slice(
+        place?.range.start,
+        place?.range.end,
+      );
+    const [a, b] = view.processes;
+    expect(slice(a?.description.place)).toMatch(/^\/\*\*[\s\S]*\*\/$/);
+    expect(a?.inputs[0]?.field?.place).toEqual(a?.description.place);
+    expect(b?.description.place.path).toBe("main.nf");
+    expect(slice(b?.description.place)).toBe("process B {");
+    expect(slice(view.title?.place)).toBe('"title": "T"');
+    expect(slice(view.description?.place)).toBe("{");
+    const group = view.groups[0];
+    expect(slice(group?.title?.place)).toMatch(/^"g": \{[\s\S]*\}$/);
+    expect(slice(group?.params[0]?.helpText.place)).toMatch(/^"a": \{/);
+  });
+
   it("F-726 FI-45: groups follow the file's order, with Other first and hidden params listed", async () => {
     const view = await viewOf({
       "nextflow_schema.json": JSON.stringify(

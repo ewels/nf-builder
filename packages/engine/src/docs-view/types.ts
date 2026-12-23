@@ -2,9 +2,18 @@
 // comes from, and which of them the site leaves out. Plain data; whole files are read by the mounted editor.
 import type { DocsTarget } from "@nf-builder/lang-core";
 
+/** Where a field's text is written, for the code beside the preview (UX-85). */
+export interface DocsSpan {
+  readonly path: string;
+  /** The offsets `revealCode` takes. */
+  readonly range: { readonly start: number; readonly end: number };
+}
+
 export interface DocsField {
   readonly target: DocsTarget;
   readonly text: string;
+  /** The doc comment or the declaration's first line, or the schema member. */
+  readonly place: DocsSpan;
   readonly onSite: boolean;
   /** Why it can't be edited; null when it can. */
   readonly locked: string | null;
@@ -18,11 +27,8 @@ export interface DocsRow {
   readonly field: DocsField | null;
 }
 
-export interface DocsPlace {
-  readonly path: string;
+export interface DocsPlace extends DocsSpan {
   readonly line: number;
-  /** The offsets `revealCode` takes. */
-  readonly range: { readonly start: number; readonly end: number };
 }
 
 export interface DocsDeclaration {

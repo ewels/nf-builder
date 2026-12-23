@@ -153,3 +153,25 @@ export const texts: fc.Arbitrary<string> = fc
     fc.constantFrom("\n", "\r\n", "\r"),
   )
   .map(([bom, lines, eol]) => (bom ? "\uFEFF" : "") + lines.join(eol));
+
+/** A paragraph as someone writes it: one delimiter style, hard wraps between words. */
+export const writtenParagraphs: fc.Arbitrary<string> = fc
+  .tuple(
+    fc.constantFrom(["**", "*"], ["__", "_"], ["**", "_"], ["__", "*"]),
+    fc.array(
+      fc.tuple(
+        fc.stringMatching(/^[a-z]{2,6}$/),
+        fc.constantFrom("", "", "strong", "em"),
+        fc.constantFrom(" ", " ", "\n"),
+      ),
+      { minLength: 2, maxLength: 8 },
+    ),
+  )
+  .map(([[strong = "", em = ""], words]) =>
+    words
+      .map(([w, mark, gap], i) => {
+        const d = mark === "strong" ? strong : mark === "em" ? em : "";
+        return (i > 0 ? gap : "") + d + w + d;
+      })
+      .join(""),
+  );

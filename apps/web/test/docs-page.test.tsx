@@ -58,6 +58,16 @@ async function show(
   );
   act(() => root.render(null));
   await act(async () => root.render(<ProjectPage page="docs" />));
+  // with the workflow there, the files and the Pages step are under Publishing (F-726)
+  if (paths.includes(WORKFLOW))
+    await vi.waitFor(async () => {
+      await act(async () => undefined);
+      const publishing = [...host.querySelectorAll("button")].find((b) =>
+        b.textContent?.startsWith("Publishing"),
+      );
+      if (!publishing) throw new Error("no list yet");
+      await act(async () => publishing.click());
+    });
   await vi.waitFor(async () => {
     await act(async () => undefined);
     if (host.querySelector(".page-missing h3") === null)

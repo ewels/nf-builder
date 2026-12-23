@@ -292,6 +292,32 @@ describe("F-726 printing over the original", () => {
     );
   });
 
+  it("F-726 FI-46: a paragraph edited before a new one is typed keeps its delimiters and wraps", () => {
+    const { doc: parsed, source } = parseMarkdown(
+      "_MultiQC_ collects\nthe reports.\n\nlast\n",
+    );
+    const [first, last] = childrenOf(parsed) as [Node, Node];
+    const edited = typeAtEnd(first) as Node;
+    expect(printMarkdown(doc(edited, p(text("new")), last), source, "\n")).toBe(
+      "_MultiQC_ collects\nthe reports. zebra\n\nnew\n\nlast\n",
+    );
+    expect(printMarkdown(doc(p(text("new")), edited, last), source, "\n")).toBe(
+      "new\n\n_MultiQC_ collects\nthe reports. zebra\n\nlast\n",
+    );
+  });
+
+  it("F-726 FI-46: splitting a paragraph keeps the bytes of both halves", () => {
+    const { doc: parsed, source } = parseMarkdown(
+      "_One_ is\nhere. __Two__ is\nthere.\n\nlast\n",
+    );
+    const [, last] = childrenOf(parsed) as [Node, Node];
+    const one = p(text("One", "em"), text(" is here."));
+    const two = p(text("Two", "strong"), text(" is there."));
+    expect(printMarkdown(doc(one, two, last), source, "\n")).toBe(
+      "_One_ is\nhere.\n\n__Two__ is\nthere.\n\nlast\n",
+    );
+  });
+
   it("F-726 FI-46: a moved block keeps its bytes", () => {
     const { doc: parsed, source } = parseMarkdown(
       "a  *b*\n\nsecond\n\nthird\n",

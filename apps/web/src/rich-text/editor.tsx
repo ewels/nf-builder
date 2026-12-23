@@ -38,6 +38,8 @@ export interface RichTextProps {
   readonly onFocus?: () => void;
   readonly onBlur?: () => void;
   readonly onEditInCode?: (range: { start: number; end: number }) => void;
+  /** Where in `text` the block with the cursor is, while the editor has the focus. */
+  readonly onBlock?: (range: { start: number; end: number }) => void;
 }
 
 /** The Markdown source of a document; null for plain text, which is taken as typed. */
@@ -122,18 +124,25 @@ export function RichText(props: RichTextProps): JSX.Element {
   };
 
   /** Where the block at `pos` is in the text as it is now. */
-  const editInCode = (view: EditorView, pos: number) => {
+  const blockRange = (view: EditorView, pos: number) => {
     const top = view.state.doc.resolve(pos).index(0);
     let index = 0;
     for (let i = 0; i < top; i++)
       if (!isUnwritten(view.state.doc.child(i))) index++;
     const block = parseMarkdown(held.current).source.blocks[index];
     const bom = held.current.startsWith("\uFEFF") ? 1 : 0;
-    if (block)
-      latest.current.onEditInCode?.({
-        start: bom + block.start,
-        end: bom + block.end,
-      });
+    return block && { start: bom + block.start, end: bom + block.end };
+  };
+
+  const editInCode = (view: EditorView, pos: number) => {
+    const range = blockRange(view, pos);
+    if (range) latest.current.onEditInCode?.(range);
+  };
+
+  const reportBlock = (view: EditorView) => {
+    if (!latest.current.onBlock) return;
+    const range = blockRange(view, view.state.selection.from);
+    if (range) latest.current.onBlock(range);
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: one view per field; later props are read through `latest`
@@ -161,13 +170,16 @@ export function RichText(props: RichTextProps): JSX.Element {
         view.updateState(view.state.apply(tr));
         editorChanged();
         const { doc } = view.state;
-        if (doc === before) return;
-        const text = source.current
-          ? printMarkdown(doc, source.current, latest.current.final)
-          : doc.textContent;
-        if (text === held.current) return;
-        held.current = text;
-        latest.current.onChange(text);
+        if (doc !== before) {
+          const text = source.current
+            ? printMarkdown(doc, source.current, latest.current.final)
+            : doc.textContent;
+          if (text !== held.current) {
+            held.current = text;
+            latest.current.onChange(text);
+          }
+        }
+        if (view.hasFocus()) reportBlock(view);
       },
       handleDOMEvents: {
         focus: () => {
@@ -177,6 +189,7 @@ export function RichText(props: RichTextProps): JSX.Element {
             openLink: actions.openLink,
           });
           latest.current.onFocus?.();
+          reportBlock(view);
           return false;
         },
         blur: () => {

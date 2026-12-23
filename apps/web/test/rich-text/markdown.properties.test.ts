@@ -3,11 +3,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import fc from "fast-check";
 import { history, undo } from "prosemirror-history";
+import type { Node } from "prosemirror-model";
 import { EditorState } from "prosemirror-state";
 import { describe, expect, it } from "vitest";
 import { parseMarkdown } from "../../src/rich-text/parse";
 import { printMarkdown } from "../../src/rich-text/print";
-import { documents, texts } from "./arbitraries";
+import { docSchema } from "../../src/rich-text/schema";
+import { documents, texts, writtenParagraphs } from "./arbitraries";
 import {
   childrenOf,
   expectBytesKept,
@@ -84,6 +86,37 @@ describe("F-726 source-preserving Markdown", () => {
       { seed: 727, numRuns: 400 },
     );
     expect(edits).toBeGreaterThan(100);
+  });
+
+  it("F-726 FI-46: editing block i and inserting a new block after it keeps every other byte and block i's untouched prefix", () => {
+    fc.assert(
+      fc.property(
+        fc.array(writtenParagraphs, { minLength: 1, maxLength: 4 }),
+        fc.nat(),
+        (paragraphs, pick) => {
+          const text = `${paragraphs.join("\n\n")}\n`;
+          const { doc, source } = parseMarkdown(text);
+          const blocks = childrenOf(doc);
+          const i = pick % blocks.length;
+          const original = source.blocks[i];
+          if (!original) throw new Error("no block");
+          const added = docSchema.node("paragraph", null, [
+            docSchema.text("quokka"),
+          ]);
+          const next = docSchema.nodes.doc.create(null, [
+            ...blocks.slice(0, i),
+            typeAtEnd(blocks[i] as Node) as Node,
+            added,
+            ...blocks.slice(i + 1),
+          ]);
+          const out = expectReadsBack(next, source);
+          const head = source.body.slice(0, original.end);
+          const tail = source.body.slice(original.end);
+          expect(out).toBe(`${head} zebra\n\nquokka${tail}`);
+        },
+      ),
+      { seed: 730, numRuns: 400 },
+    );
   });
 
   it("F-726 FI-46: print then parse gives the same document", () => {

@@ -36,6 +36,7 @@ import type {
   DocsGroup,
   DocsParam,
   DocsRow,
+  DocsSpan,
   DocsView,
 } from "./types";
 
@@ -435,6 +436,18 @@ function declarations(state: EditState): DocsDeclaration[] {
       records,
     );
     const meta = kind === "function" ? null : metaOf(state, path);
+    const { range } = f.declaration;
+    const comment = docComment(f.declaration)?.range;
+    const newline = f.file.text.indexOf("\n", range.start);
+    const span: DocsSpan = {
+      path,
+      range: comment
+        ? { start: comment.start, end: comment.end }
+        : {
+            start: range.start,
+            end: newline < 0 || newline > range.end ? range.end : newline,
+          },
+    };
     const field = (
       part: Extract<DocsTarget, { kind: "declaration" }>["field"],
       text: string,
@@ -448,6 +461,7 @@ function declarations(state: EditState): DocsDeclaration[] {
         field: part,
       },
       text,
+      place: span,
       onSite: onSite && shown,
       locked,
     });
@@ -459,7 +473,6 @@ function declarations(state: EditState): DocsDeclaration[] {
           ? field(row.tag, row.text, row.onSite && !replaced)
           : null,
       }));
-    const { range } = f.declaration;
     return {
       kind,
       name,
@@ -483,9 +496,30 @@ function declarations(state: EditState): DocsDeclaration[] {
 const schemaField = (
   target: DocsTarget,
   text: string,
+  place: DocsSpan,
   onSite = true,
   locked: string | null = null,
-): DocsField => ({ target, text, onSite, locked });
+): DocsField => ({ target, text, place, onSite, locked });
+
+/** A member of the schema, key to value. */
+const spanOf = (m: {
+  readonly keyRange: { readonly start: number };
+  readonly valueRange: { readonly end: number };
+}): DocsSpan => ({
+  path: SCHEMA_PATH,
+  range: { start: m.keyRange.start, end: m.valueRange.end },
+});
+
+/** The root's `key`, or the file's first line when it has none. */
+function rootSpan(doc: SchemaDocument, key: string): DocsSpan {
+  const found = doc.root ? member(doc.root, key) : undefined;
+  if (found) return spanOf(found);
+  const newline = doc.text.indexOf("\n");
+  return {
+    path: SCHEMA_PATH,
+    range: { start: 0, end: newline < 0 ? doc.text.length : newline },
+  };
+}
 
 const textOf = (obj: JsonObject | null, key: string): string =>
   obj ? (stringOf(member(obj, key)?.value) ?? "") : "";
@@ -502,6 +536,7 @@ function paramsOf(doc: SchemaDocument, group: string | null): DocsParam[] {
         schemaField(
           { kind: "param", group, name: p.name, field: part },
           text,
+          spanOf(p.member),
           true,
           locked,
         );
@@ -537,10 +572,12 @@ function groupsOf(doc: SchemaDocument): DocsGroup[] {
         title: schemaField(
           { kind: "group", key: g.key, field: "title" },
           title,
+          spanOf(g.member),
         ),
         description: schemaField(
           { kind: "group", key: g.key, field: "description" },
           textOf(g.object, "description"),
+          spanOf(g.member),
           false,
         ),
         params: paramsOf(doc, g.key),
@@ -572,12 +609,19 @@ export function docsView(state: EditState): DocsView {
       title.replace(/ pipeline parameters$/i, "") ||
       manifestName(state) ||
       "Pipeline",
-    title: ok && schemaField({ kind: "schema", field: "title" }, title),
+    title:
+      ok &&
+      schemaField(
+        { kind: "schema", field: "title" },
+        title,
+        rootSpan(ok, "title"),
+      ),
     description:
       ok &&
       schemaField(
         { kind: "schema", field: "description" },
         textOf(ok.root, "description"),
+        rootSpan(ok, "description"),
       ),
     readme: ["README.md", "readme.md"].find((p) => state.model.file(p)) ?? null,
     schema: doc === null ? "missing" : ok ? "ok" : "unreadable",

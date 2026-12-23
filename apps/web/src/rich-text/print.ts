@@ -420,7 +420,7 @@ function patchList(
   const current = childrenOf(node);
   const style = { bullet: bulletOf(raw), delim: delimOf(raw) };
   const pair = align(current, childrenOf(old));
-  const from = partners(pair, old.childCount);
+  const from = partners(pair, current, childrenOf(old));
   const rawOf = (j: number) => (written[j] as Tokens.ListItem).raw;
   const parts = current.map((item, i) => {
     const j = pair[i] as number;
@@ -537,6 +537,45 @@ function printOver(reader: Reader, node: Node, old: Node, raw: string): string {
 
 // ---------- the document
 
+/**
+ * A block cut off another (Enter inside it) is patched against that one's original too, so both halves keep their
+ * bytes. `head` and `tail` say which original each block starts and ends like, for the gaps between them.
+ */
+function cuts(
+  current: readonly Node[],
+  old: readonly Node[],
+  pair: readonly number[],
+  from: readonly number[],
+) {
+  const patch = [...from];
+  const head = [...from];
+  const tail = [...from];
+  const textOf = (n: Node) => normaliseInline(n).textContent;
+  current.forEach((n, i) => {
+    if ((from[i] as number) >= 0 || !n.isTextblock) return;
+    const text = textOf(n);
+    for (const side of [-1, 1]) {
+      const k = i + side;
+      const j = patch[k] ?? -1;
+      const whole = old[j];
+      // an unchanged neighbour is still the whole of its original
+      if (j < 0 || (pair[k] as number) >= 0 || !whole?.isTextblock) continue;
+      const all = textOf(whole);
+      if (side < 0 ? !all.endsWith(text) : !all.startsWith(text)) continue;
+      patch[i] = j;
+      if (side < 0) {
+        tail[i] = j;
+        tail[k] = -1;
+      } else {
+        head[i] = j;
+        head[k] = -1;
+      }
+      return;
+    }
+  });
+  return { patch, head, tail };
+}
+
 const toLf = (s: string) => s.replace(/\r\n?/g, "\n");
 
 /** `final` ends a document that had no blocks: "\n" for a file, "" for a field. */
@@ -558,7 +597,8 @@ export function printMarkdown(
 
   const reader = readerFor(source.defs);
   const pair = align(kept, old);
-  const from = partners(pair, old.length);
+  const from = partners(pair, kept, old);
+  const { patch, head, tail } = cuts(kept, old, pair, from);
   const range = (j: number) => blocks[j] as MarkdownSource["blocks"][number];
   const slice = (j: number) => body.slice(range(j).start, range(j).end);
 
@@ -574,7 +614,7 @@ export function printMarkdown(
       texts.push("***");
       return;
     }
-    const partner = from[i] as number;
+    const partner = patch[i] as number;
     let s =
       partner >= 0
         ? printOver(reader, n, old[partner] as Node, toLf(slice(partner)))
@@ -598,12 +638,12 @@ export function printMarkdown(
 
   /** `safe` puts a blank line wherever a changed block meets its neighbour. */
   const join = (safe: boolean) => {
-    let out = bom + (from[0] === 0 ? body.slice(0, range(0).start) : "");
+    let out = bom + (head[0] === 0 ? body.slice(0, range(0).start) : "");
     kept.forEach((_, i) => {
       const unchanged = pair[i] as number;
       if (i > 0) {
-        const before = from[i - 1] as number;
-        const adjacent = before >= 0 && from[i] === before + 1;
+        const before = tail[i - 1] as number;
+        const adjacent = before >= 0 && head[i] === before + 1;
         const changed = unchanged < 0 || (pair[i - 1] as number) < 0;
         let gap = adjacent
           ? body.slice(range(before).end, range(before + 1).start)
