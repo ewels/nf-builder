@@ -18,6 +18,7 @@ Committing was a dialog and reading the changes a tab, so a file's diff and the 
 7. **A project that isn't linked** says so, and offers Export and the GitHub account.
 8. **Wording follows the maintainer's screens**: "Commit directly to `main`", "Create a new branch", "Commit and push 3 files".
 9. The labels of the old header control go. The rail works out its own state from the same facts.
+10. **Each side of every diff has a name**, "…, before" and "…, after", set after Monaco mounts, as Monaco clears the ones it is given.
 
 The rules for what is pushed, how, and what is refused don't change.
 
@@ -27,6 +28,7 @@ This supersedes ADR 0118 points 6, 7 and 11 and the labels in its point 12; ADR 
 
 - The Commit and push dialog and the Changes tab are gone.
 - Signed out, the rail shows no count (ADR 0131), and the page still lists the changes.
+- Undo on this page goes to the page where the change was made, as it does everywhere.
 - At 1024 px each side of the diff is about 330 px wide, so long lines scroll.
 - Each visit reads the branch from GitHub, as each opening of the dialog did.
 
