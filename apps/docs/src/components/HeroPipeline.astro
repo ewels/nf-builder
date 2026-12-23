@@ -1,0 +1,252 @@
+---
+import {
+  EDGES,
+  inputPort,
+  NODE_HEIGHT,
+  NODES,
+  outputPort,
+  STAGE,
+  wirePath,
+} from "../hero-pipeline";
+
+const node = (id: string) => NODES.find((n) => n.id === id)!;
+const words = NODES.map((n) => n.word).join(", ");
+---
+
+<hero-pipeline
+  class="not-content"
+  role="group"
+  aria-label={`The headline as a pipeline: ${words}`}
+>
+  <span class="sr-only" id="hero-pipeline-hint">Drag a box, or press the arrow keys, to move it.</span>
+  <div class="stage" style={`--node-height: ${NODE_HEIGHT}`}>
+    <svg aria-hidden="true" viewBox={`0 0 ${STAGE.width} ${STAGE.height}`}>
+      {EDGES.map(({ from, to }) => (
+        <path
+          data-from={from}
+          data-to={to}
+          d={wirePath(outputPort(node(from)), inputPort(node(to)))}
+        />
+      ))}
+    </svg>
+    {NODES.map(({ id, word, label, kind, x, y, width }) => (
+      <button
+        type="button"
+        class={`kind-${kind}`}
+        data-id={id}
+        aria-describedby="hero-pipeline-hint"
+        style={`--x: ${x}; --y: ${y}; --width: ${width}`}
+      >
+        <span class="kind">{label}</span>
+        <span class="word">{word}</span>
+        {EDGES.some((edge) => edge.to === id) && <span class="port in" aria-hidden="true" />}
+        {EDGES.some((edge) => edge.from === id) && <span class="port out" aria-hidden="true" />}
+      </button>
+    ))}
+  </div>
+</hero-pipeline>
+
+<style>
+  hero-pipeline {
+    display: block;
+    container-type: inline-size;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-3);
+    background: var(--canvas-bg);
+  }
+
+  .stage {
+    --u: calc(100cqi / 560);
+    position: relative;
+    aspect-ratio: 560 / 400;
+    background-image: radial-gradient(
+      var(--canvas-dot) calc(1.4 * var(--u)),
+      transparent calc(1.6 * var(--u))
+    );
+    background-size: calc(20 * var(--u)) calc(20 * var(--u));
+    user-select: none;
+  }
+
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: none;
+  }
+
+  path {
+    stroke: var(--edge);
+    stroke-width: 2.5;
+  }
+
+  path[data-to="visually"] {
+    stroke: var(--accent);
+    stroke-width: 3.5;
+  }
+
+  button {
+    position: absolute;
+    left: calc(var(--x) * var(--u));
+    top: calc(var(--y) * var(--u));
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    width: calc(var(--width) * var(--u));
+    height: calc(var(--node-height) * var(--u));
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-2);
+    background: var(--surface);
+    box-shadow: var(--shadow-2);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-weight: var(--weight-semibold);
+    cursor: grab;
+    touch-action: none;
+  }
+
+  button[data-id="visually"] {
+    border-color: var(--accent);
+  }
+
+  button[data-dragging] {
+    cursor: grabbing;
+    outline: 2px solid var(--selection);
+  }
+
+  .kind {
+    flex: none;
+    height: calc(26 * var(--u));
+    padding-left: calc(12 * var(--u));
+    text-align: left;
+    border-radius: calc(var(--radius-2) - 1px) calc(var(--radius-2) - 1px) 0 0;
+    background: var(--kind-bg);
+    color: var(--kind-fg);
+    font-size: calc(13 * var(--u));
+    line-height: calc(26 * var(--u));
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+  }
+
+  .word {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(40 * var(--u));
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  .port {
+    position: absolute;
+    top: 50%;
+    width: calc(13 * var(--u));
+    height: calc(13 * var(--u));
+    border: calc(2.5 * var(--u)) solid var(--edge);
+    border-radius: var(--radius-full);
+    background: var(--canvas-bg);
+    translate: -50% -50%;
+  }
+
+  /* centred on the box's 1px border */
+  .port.in {
+    left: -0.5px;
+  }
+
+  .port.out {
+    left: calc(100% + 0.5px);
+  }
+
+  [data-id="pipelines"] .port.out,
+  [data-id="visually"] .port.in {
+    border-color: var(--accent);
+  }
+</style>
+
+<script>
+  import {
+    clampToStage,
+    EDGES,
+    inputPort,
+    NODES,
+    outputPort,
+    type Point,
+    STAGE,
+    wirePath,
+  } from "../hero-pipeline";
+
+  const ARROWS: Record<string, [number, number]> = {
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+  };
+
+  class HeroPipeline extends HTMLElement {
+    connectedCallback() {
+      const stage = this.querySelector<HTMLElement>(".stage")!;
+      const nodes = new Map(NODES.map((node) => [node.id, { ...node }]));
+      let top = 1;
+
+      for (const button of this.querySelectorAll<HTMLButtonElement>("button")) {
+        const node = nodes.get(button.dataset.id!)!;
+
+        const move = (x: number, y: number) => {
+          Object.assign(node, clampToStage(node.width, x, y));
+          button.style.setProperty("--x", String(node.x));
+          button.style.setProperty("--y", String(node.y));
+          button.style.zIndex = String(++top);
+          for (const { from, to } of EDGES) {
+            this.querySelector(`path[data-from="${from}"][data-to="${to}"]`)!.setAttribute(
+              "d",
+              wirePath(outputPort(nodes.get(from)!), inputPort(nodes.get(to)!)),
+            );
+          }
+        };
+
+        let drag: { pointer: number; client: Point; start: Point } | undefined;
+
+        button.addEventListener("pointerdown", (event) => {
+          if (event.button !== 0 || drag) return;
+          button.setPointerCapture(event.pointerId);
+          drag = {
+            pointer: event.pointerId,
+            client: { x: event.clientX, y: event.clientY },
+            start: { x: node.x, y: node.y },
+          };
+          button.dataset.dragging = "";
+          button.style.zIndex = String(++top);
+        });
+        button.addEventListener("pointermove", (event) => {
+          if (drag?.pointer !== event.pointerId) return;
+          const scale = stage.getBoundingClientRect().width / STAGE.width;
+          move(
+            drag.start.x + (event.clientX - drag.client.x) / scale,
+            drag.start.y + (event.clientY - drag.client.y) / scale,
+          );
+        });
+        const drop = (event: PointerEvent) => {
+          if (drag?.pointer !== event.pointerId) return;
+          drag = undefined;
+          delete button.dataset.dragging;
+        };
+        button.addEventListener("pointerup", drop);
+        button.addEventListener("pointercancel", drop);
+        button.addEventListener("lostpointercapture", drop);
+
+        button.addEventListener("keydown", (event) => {
+          const arrow = ARROWS[event.key];
+          if (!arrow) return;
+          event.preventDefault();
+          const step = event.shiftKey ? 32 : 8;
+          move(node.x + arrow[0] * step, node.y + arrow[1] * step);
+        });
+      }
+    }
+  }
+
+  customElements.define("hero-pipeline", HeroPipeline);
+</script>

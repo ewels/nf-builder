@@ -51,6 +51,7 @@ export default defineConfig({
       customCss: ["../web/src/tokens.css", "./src/styles/theme.css"],
       components: {
         Head: "./src/components/Head.astro",
+        Hero: "./src/components/Hero.astro",
         SocialIcons: "./src/components/SocialIcons.astro",
       },
       expressiveCode: {
