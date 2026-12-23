@@ -1716,6 +1716,8 @@ function runFixedExamples(state: EditState, stats: Stats) {
     ),
     ["updateDeclaration", ["createFile", "createRecord"]],
     ["updateDeclaration", ["createFile", "createFunction"]],
+    // F-723: a pipeline that brings its own map loses it on the first draw and gets the builder's on the second
+    ["updateMetroMap", ["addMetroMap", "addMetroMap"]],
   ];
   examples.forEach(([kind, prelude], n) => {
     const index = EDIT_COMMAND_KINDS.indexOf(kind);
