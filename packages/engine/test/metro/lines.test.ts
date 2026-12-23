@@ -102,4 +102,10 @@ describe("F-607 metro lines", () => {
       expect(contrast(colour, "#f5f5f5")).toBeGreaterThanOrEqual(3);
     }
   });
+
+  it("F-723 FI-55: the eight colours are at least 3:1 on the Seqera backgrounds too", () => {
+    for (const colour of LINE_COLOURS)
+      for (const background of ["#1a1625", "#f8f9fa"])
+        expect(contrast(colour, background), colour).toBeGreaterThanOrEqual(3);
+  });
 });

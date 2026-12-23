@@ -130,6 +130,12 @@ export function commandLabel(command: EditCommand): string {
       return "Add metro map";
     case "regenerateMetroMap":
       return "Regenerate metro map";
+    case "updateMetroMap": {
+      const changed = (["title", "style", "legend", "line"] as const).filter(
+        (key) => command[key] !== undefined,
+      );
+      return `Change metro map ${changed.length === 1 ? changed[0] : "settings"}`;
+    }
     case "addIncludeConfig":
       return `Include config ${command.source}`;
     case "importFolder":

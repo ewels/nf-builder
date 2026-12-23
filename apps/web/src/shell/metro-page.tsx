@@ -8,6 +8,7 @@ import { useMetroOutOfDate } from "../metro/out-of-date";
 import { downloadBytes } from "../project/download";
 import { useProjects } from "../project/project-store";
 import { ActionIcon } from "../ui/action-icons";
+import { usePageMode } from "../views/page-modes";
 import { PageModes, PagePanel } from "../views/page-panel";
 import { METRO_MODES } from "../views/view-mode";
 import { PAGE_PATHS } from "./page-files";
@@ -16,6 +17,10 @@ import { LazyBody, PageFrame, useKeepPageFocus } from "./page-frame";
 const MetroMissing = lazy(() => import("../metro/metro-missing"));
 const MetroPane = lazy(async () => ({
   default: (await import("../metro/metro-pane")).MetroPane,
+}));
+
+const MetroSettings = lazy(async () => ({
+  default: (await import("../metro/metro-settings")).MetroSettings,
 }));
 
 const PATH = PAGE_PATHS.metro;
@@ -84,6 +89,17 @@ export function MetroPage(): JSX.Element {
       }
       layout="fill"
     >
+      <MetroBody />
+    </PageFrame>
+  );
+}
+
+/** The map and its code, with the settings under them in Map and Split (F-723, FI-55). */
+function MetroBody(): JSX.Element {
+  const mode = usePageMode(PATH);
+  const session = useWorkspace((s) => s.session);
+  return (
+    <div className="metro-body">
       <PagePanel
         path={PATH}
         modes={METRO_MODES}
@@ -93,6 +109,11 @@ export function MetroPage(): JSX.Element {
           </LazyBody>
         }
       />
-    </PageFrame>
+      {mode === "code" ? null : (
+        <LazyBody message="The map settings couldn't load.">
+          <MetroSettings key={session} />
+        </LazyBody>
+      )}
+    </div>
   );
 }

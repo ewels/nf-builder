@@ -217,6 +217,31 @@ export interface RegenerateMetroMap {
   readonly kind: "regenerateMetroMap";
 }
 
+export type MetroStyle = "nfcore" | "seqera";
+export type MetroLegend =
+  | "bottom"
+  | "bl"
+  | "br"
+  | "tl"
+  | "tr"
+  | "right"
+  | "none";
+
+/** Change the settings of the metro map the builder made (F-723, FI-50); they survive regeneration. */
+export interface UpdateMetroMap {
+  readonly kind: "updateMetroMap";
+  /** Written to `manifest.name`. */
+  readonly title?: string;
+  readonly style?: MetroStyle;
+  readonly legend?: MetroLegend;
+  /** A null or empty name restores the automatic one. */
+  readonly line?: {
+    readonly id: string;
+    readonly name?: string | null;
+    readonly colour?: string;
+  };
+}
+
 /** A process selector as the form addresses it (F-601, FI-06): `withLabel: big_mem`. */
 export interface ConfigSelectorRef {
   readonly kind: "withName" | "withLabel";
@@ -612,6 +637,7 @@ export type EditCommand =
   | AddDocsPublishing
   | AddMetroMap
   | RegenerateMetroMap
+  | UpdateMetroMap
   | ImportFolder
   | AddIncludeConfig;
 
@@ -661,6 +687,7 @@ export const EDIT_COMMAND_KINDS = [
   "addDocsPublishing",
   "addMetroMap",
   "regenerateMetroMap",
+  "updateMetroMap",
   "importFolder",
   "addIncludeConfig",
 ] as const satisfies readonly EditCommand["kind"][];

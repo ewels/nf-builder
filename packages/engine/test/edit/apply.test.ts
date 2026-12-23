@@ -132,6 +132,7 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
   addDocsPublishing: { kind: "addDocsPublishing" },
   addMetroMap: { kind: "addMetroMap" },
   regenerateMetroMap: { kind: "regenerateMetroMap" },
+  updateMetroMap: { kind: "updateMetroMap", style: "seqera" },
   updateSchema: {
     kind: "updateSchema",
     path: "nextflow_schema.json",

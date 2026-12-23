@@ -55,6 +55,7 @@ To reproduce with the pinned dist: `NXF_OFFLINE=true .cache/nextflow/26.10.7/nex
 | 47 | Nextflow docs | Typed parameters doesn't say that an empty samplesheet cell reads as null (so a non-nullable field fails), that a missing column is allowed for a `T?` field, or that extra columns are kept | F-603 | no |
 | 48 | nf-docs | A record input component typed `Path?` and a `Bag<Path>` input are left out of the process inputs | F-606 | no |
 | 49 | nf-lang lexer | A script that starts with a UTF-8 byte order mark fails to parse ("Unexpected character" at 1:1), although Groovy accepts one | F-414 | no |
+| 50 | nf-metro | A map where one station has seven or more branches, each on its own line, can't be rendered ("planned fan member route drifted") | F-723 | no |
 
 ## Details
 
@@ -1045,3 +1046,39 @@ What happens: `nextflow lint .` reports "Unexpected character" at 1:1 and "Modul
 What should happen: the byte order mark is skipped, as Groovy and most editors do; files saved by some Windows editors start with one.
 
 How nf-builder handles it: our lexer agrees ("Unexpected character"). Import keeps the bytes as they are (ADR 0057). Include pipeline's GitHub route refuses such an entry script with that reason instead of the static typing one (F-414, ADR 0128).
+
+### 50. nf-metro can't render a station with seven or more branches
+
+Reproduced with nf-metro 2.1.0 (`tools/oracle/nf-metro-requirements.txt`). `fan7.mmd`:
+
+```text
+%%metro line: main | L0 | #4f7cff
+%%metro line: l2 | L1 | #d95f02
+%%metro line: l3 | L2 | #1b9e77
+%%metro line: l4 | L3 | #e7298a
+%%metro line: l5 | L4 | #7570b3
+%%metro line: l6 | L5 | #a6761d
+%%metro line: l7 | L6 | #00838f
+graph LR
+    a[FETCH]
+    t0[STEP_NUMBER_0]
+    t1[STEP_NUMBER_1]
+    t2[STEP_NUMBER_2]
+    t3[STEP_NUMBER_3]
+    t4[STEP_NUMBER_4]
+    t5[STEP_NUMBER_5]
+    t6[STEP_NUMBER_6]
+    a -->|main| t0
+    a -->|l2| t1
+    a -->|l3| t2
+    a -->|l4| t3
+    a -->|l5| t4
+    a -->|l6| t5
+    a -->|l7| t6
+```
+
+`nf-metro render fan7.mmd -o fan7.svg`
+
+- **What happens:** `RuntimeError: planned fan member route drifted`. Fans of 7, 8, 9, 10 and 12 fail; the same map with six branches renders.
+- **Expected:** the map renders, or an error names the limit.
+- **nf-builder:** a workflow where one step feeds seven or more final steps makes such a map. The `.mmd` is still written, and the Metro map page says it couldn't be drawn.

@@ -14,6 +14,11 @@ export function manifestName(state: Pick<EditState, "model">): string | null {
   if (last === undefined) return null;
   const value = readValue(last.node.value, "string");
   if (value?.kind !== "string") return null;
-  const text = value.value.replace(/[\r\n]+/g, " ").trim();
+  // one line, without the control characters XML 1.0 can't hold (they would leave the SVG ill-formed); anything else
+  // stays as written, so a map without settings keeps its bytes
+  const text = value.value
+    .replace(/[\r\n]+/g, " ")
+    .replace(/(?![\t\x7f-\x9f])\p{Cc}/gu, " ")
+    .trim();
   return text === "" ? null : text;
 }

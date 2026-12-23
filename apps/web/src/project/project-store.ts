@@ -1,7 +1,11 @@
 // The main-thread project store (F-202): it mirrors the workspace status pushed from the worker and runs the storage checks
 // of IO-03. Nothing starts at import. Storage trouble (no API, a refusal, an unreachable worker) shows up as state, never
 // as an exception, so the app also works in a cross-origin frame (ADR 0044).
-import { installedPackVersions, type ProjectSummary } from "@nf-builder/engine";
+import {
+  installedPackVersions,
+  type ProjectSummary,
+  type UpdateMetroMap,
+} from "@nf-builder/engine";
 import { baselineFromTree, type ImportPlan } from "@nf-builder/sources";
 import { type GithubClient, repoSlug } from "@nf-builder/sources/github";
 import { useStore } from "zustand";
@@ -11,6 +15,7 @@ import { getEngine } from "../engine/engine-client";
 import { linkFor } from "../github/create-repo-flow";
 import { download, githubClient, type Review } from "../import/github-import";
 import type { ImportReport } from "../import/import-report-dialog";
+import type { MetroSettingsChange } from "../metro/metro-settings";
 import { requestPaletteView } from "../palette/use-palette-view";
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
 import { toast } from "../ui/toast-store";
@@ -116,6 +121,8 @@ interface ProjectActions {
   }): Promise<void>;
   /** The same for replacing a hand-edited map with the generated one, labelled "Regenerate metro map" (F-607, FI-52). */
   regenerateMetroMap(): Promise<void>;
+  /** Changes settings of the builder's metro map as one undo step, with no toast; throws the refusal's message (F-723, FI-55). */
+  updateMetroMap(change: MetroSettingsChange): Promise<void>;
   /** Flushes pending code edits, zips every stored project into one backup and downloads it; throws the refusal's message (F-406, IO-04). */
   exportAll(): Promise<void>;
 }
@@ -191,9 +198,9 @@ export function createProjectStore(
     const applyMetro = async (
       command:
         | { kind: "addMetroMap"; title?: string; readme?: boolean }
-        | { kind: "regenerateMetroMap" },
-      text: string,
-      key: string,
+        | { kind: "regenerateMetroMap" }
+        | UpdateMetroMap,
+      done?: { readonly text: string; readonly key: string },
     ) => {
       refuseWhenReadOnly();
       const before = canvasStore.getState();
@@ -202,7 +209,7 @@ export function createProjectStore(
       await (deps.flushEdits ?? (() => canvasStore.getState().flushEdits()))();
       const outcome = await canvasStore.getState().apply(command, session);
       if (!outcome.ok) throw new Error(outcome.message);
-      toast({ text, tone: "success", key });
+      if (done) toast({ ...done, tone: "success" });
     };
     const onStatus = (status: WorkspaceStatus) => {
       if (status.seq < newest) return; // overtaken: an older push arriving after a newer one
@@ -477,17 +484,19 @@ export function createProjectStore(
       async addMetroMap(options = {}) {
         await applyMetro(
           { kind: "addMetroMap", ...options },
-          "Added the metro map.",
-          "add-metro",
+          { text: "Added the metro map.", key: "add-metro" },
         );
       },
 
       async regenerateMetroMap() {
         await applyMetro(
           { kind: "regenerateMetroMap" },
-          "Regenerated the metro map.",
-          "regenerate-metro",
+          { text: "Regenerated the metro map.", key: "regenerate-metro" },
         );
+      },
+
+      async updateMetroMap(change) {
+        await applyMetro({ kind: "updateMetroMap", ...change });
       },
 
       async exportAll() {
