@@ -23,7 +23,7 @@ import {
   F601_SELECTORS,
   F601_UNKNOWN,
   F601_UNKNOWN_AFTER,
-  openConfigTab,
+  openConfigPage,
   optionField,
   projectFile,
   selectorCard,
@@ -33,17 +33,21 @@ import { readProject } from "./engine.ts";
 import { historyStatus } from "./history.ts";
 import { editorSelection, engineDiagnostics } from "./problems.ts";
 import { appStarted } from "./projects.ts";
+import { railItem } from "./rail.ts";
 import { NARROW, resize, WIDE } from "./read-only.ts";
 import { createFromTemplate } from "./templates.ts";
 
-test("F-601 UX-31 UX-27: the entry summary links nextflow.config, which opens as a config tab with Form, Split and Code", async ({
+test("F-601 UX-31 UX-27: the entry summary links nextflow.config, which opens on the Configuration page with Form, Split and Code", async ({
   page,
 }) => {
   await page.goto("./");
-  await openConfigTab(page, F601_FORMS_AFTER);
-  await expect(
-    page.getByRole("tab", { name: "nextflow.config" }),
-  ).toHaveAttribute("aria-selected", "true");
+  await openConfigPage(page, F601_FORMS_AFTER);
+  await expect(page.locator("#page-title")).toHaveText("Configuration");
+  await expect(page.locator(".page-path")).toHaveText("nextflow.config");
+  await expect(railItem(page, "Config")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await expect(radio(page, "Form")).toHaveAttribute("aria-checked", "true");
   await expect(page.locator(".code-pane")).toHaveCount(0);
   await expect(configCard(page, "process")).toBeVisible();
@@ -64,7 +68,7 @@ test("F-601 FI-04: selecting an option shows its description, type and docs link
   page,
 }) => {
   await page.goto("./");
-  await openConfigTab(page, F601_FORMS_AFTER);
+  await openConfigPage(page, F601_FORMS_AFTER);
   await expect(
     page.getByText("Select an option to see its description"),
   ).toBeVisible();
@@ -83,11 +87,11 @@ test("F-601 FI-04: selecting an option shows its description, type and docs link
   await expect(configDetails(page)).toContainText("docker.runOptions");
 });
 
-test("F-601 FI-03 FI-05: an unknown option is flagged and kept, and an includeConfig line opens the included file in its own config tab", async ({
+test("F-601 FI-03 FI-05: an unknown option is flagged and kept, and an includeConfig line opens the included file on the same page", async ({
   page,
 }) => {
   await page.goto("./");
-  await openConfigTab(page, F601_UNKNOWN);
+  await openConfigPage(page, F601_UNKNOWN);
   const process = configCard(page, "process");
   const memmory = process.locator('[data-option="memmory"]');
   await expect(memmory).toContainText("Unknown option");
@@ -95,10 +99,12 @@ test("F-601 FI-03 FI-05: an unknown option is flagged and kept, and an includeCo
   await memmory.locator("input").focus();
   await expect(configDetails(page)).toContainText("Unknown option");
   await page.getByRole("button", { name: "Open conf/extra.config" }).click();
-  await expect(page.getByRole("tab", { name: "extra.config" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(page.locator(".page-path")).toHaveText("conf/extra.config");
+  await expect(
+    page
+      .getByRole("navigation", { name: "Config files" })
+      .getByRole("button", { name: "conf/extra.config" }),
+  ).toHaveAttribute("aria-current", "true");
   await expect(page.locator('[data-config-state="ready"]')).toBeVisible();
   const mystery = configCard(page, "mystery");
   await expect(mystery).toContainText("Unknown scope");
@@ -108,7 +114,7 @@ test("F-601 FI-06: selectors show how many processes they match, as Nextflow app
   page,
 }) => {
   await page.goto("./");
-  await openConfigTab(page, F601_SELECTORS);
+  await openConfigPage(page, F601_SELECTORS);
   const expected: [string, string][] = [
     ["withName: GREET", "used by 1 process"],
     ["withName: '.*:GREET'", "used by 1 process"],
@@ -129,17 +135,20 @@ test("F-601 FI-06: selectors show how many processes they match, as Nextflow app
     ).toHaveText(text);
 });
 
-test("F-601 F-703 UX-04: below 1024 px a config tab shows the file note, not the form or the code, and the form is back when the window widens", async ({
+test("F-601 F-703 UX-04: below 1024 px the Configuration page gives way to Workflow, not the form or the code, and the form is back when the window widens", async ({
   page,
 }) => {
   await page.setViewportSize(WIDE);
   await page.goto("./");
-  await openConfigTab(page, F601_FORMS_AFTER);
+  await openConfigPage(page, F601_FORMS_AFTER);
   await expect(configCard(page, "process")).toBeVisible();
   await resize(page, NARROW);
-  await expect(page.locator(".read-only-file-note")).toHaveText(
-    "This file opens in the code view on screens 1024 px or wider.",
+  await expect(page.getByRole("main", { name: "Configuration" })).toHaveCount(
+    0,
   );
+  await expect(
+    page.getByRole("main", { name: "Canvas and editor" }),
+  ).toBeVisible();
   await expect(page.locator(".config-pane")).toHaveCount(0);
   await expect(page.locator(".code-pane")).toHaveCount(0);
   await resize(page, WIDE);
@@ -153,7 +162,7 @@ test("F-601 step 1 FI-02 FI-06 AR-23: set process memory and a withLabel selecto
   page,
 }) => {
   await page.goto("./");
-  await openConfigTab(page, F601_CONFIG);
+  await openConfigPage(page, F601_CONFIG);
   await addScope(page, "process");
   const process = configCard(page, "process");
   await addOption(page, process, "process", "memory");
@@ -197,7 +206,7 @@ test("F-601 step 2 FI-03: an unknown option in an existing config is kept and fl
   page,
 }) => {
   await page.goto("./");
-  await openConfigTab(page, F601_UNKNOWN);
+  await openConfigPage(page, F601_UNKNOWN);
   const process = configCard(page, "process");
   await expect(process.locator('[data-option="memmory"]')).toContainText(
     "Unknown option",
@@ -223,7 +232,7 @@ test("F-601 FI-03: Add scope lists every scope in the catalogue with its descrip
   page,
 }) => {
   await page.goto("./");
-  await openConfigTab(page, F601_CONFIG);
+  await openConfigPage(page, F601_CONFIG);
   await page.getByRole("button", { name: "Add scope…" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Add scope" });
   const catalogue = JSON.parse(
@@ -256,13 +265,13 @@ test("F-601 FI-03: Add scope lists every scope in the catalogue with its descrip
   await dialog.getByRole("button", { name: "Cancel" }).click();
 });
 
-test("F-601 UX-27: on a config tab a form edit updates the Split code and a code edit updates the form; Form mode loads no Monaco", async ({
+test("F-601 UX-27: on the Configuration page a form edit updates the Split code and a code edit updates the form; Form mode loads no Monaco", async ({
   page,
 }) => {
   const requested: string[] = [];
   page.on("request", (r) => requested.push(new URL(r.url()).pathname));
   await page.goto("./");
-  await openConfigTab(page, F601_FORMS_AFTER);
+  await openConfigPage(page, F601_FORMS_AFTER);
   const chunks = monacoChunks().map((f) => `/${f}`);
   expect(requested.filter((p) => chunks.some((c) => p.endsWith(c)))).toEqual(
     [],
@@ -335,7 +344,7 @@ test("F-601 UX-70 QA-11: the form, the Add scope dialog and the option fields wo
   page,
 }) => {
   await page.goto("./");
-  await openConfigTab(page, F601_CONFIG);
+  await openConfigPage(page, F601_CONFIG);
   // G, S and C switch modes outside fields
   await page
     .locator(".config-pane")
@@ -383,7 +392,7 @@ test(
   async ({ page }, testInfo) => {
     await page.setViewportSize(WIDE);
     await page.goto("./");
-    await openConfigTab(page, F601_FORMS_AFTER);
+    await openConfigPage(page, F601_FORMS_AFTER);
     await layoutSettled(page);
     await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
     const problems: string[] = [];
@@ -394,7 +403,7 @@ test(
         problems.push(String(error instanceof Error ? error.message : error));
       }
     };
-    await check("form", page.locator(".column-centre"));
+    await check("form", page.locator(".page-panel"));
     await configCard(page, "process")
       .locator('[data-option="resourceLimits"] input')
       .first()

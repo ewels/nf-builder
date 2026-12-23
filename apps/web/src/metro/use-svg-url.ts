@@ -1,5 +1,5 @@
-// A `blob:` URL for the SVG text, revoked when the text changes and when the view goes (ADR 0059). Shared by the
-// details pane's map and the metro map tab (F-607, F-716).
+// A `blob:` URL for the SVG text, revoked when the text changes and when the view goes (ADR 0059). Used by the
+// Metro map page (F-607, F-716, F-720).
 import { useEffect, useState } from "react";
 
 export function useSvgUrl(svg: string | null): string | null {

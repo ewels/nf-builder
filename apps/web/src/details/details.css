@@ -380,15 +380,3 @@
   font-size: var(--text-sm);
   color: var(--danger-text);
 }
-
-.metro-map-image {
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
-
-.metro-map-source {
-  max-height: 12rem;
-  overflow: auto;
-  font-size: 0.75rem;
-}

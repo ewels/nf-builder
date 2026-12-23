@@ -1,9 +1,8 @@
 // The connected project switcher and whichever dialog is open (F-202, F-203, F-714). The dialog state is in the store, so
 // the welcome header's New project… button and the welcome page open the dialogs too: `ProjectDialogs` is mounted once
 // by the shell, outside the header, in both layouts; `ProjectSwitcherHost` is the builder header's switcher.
-import { installedPackVersions, METRO_MMD_PATH } from "@nf-builder/engine";
+import { installedPackVersions } from "@nf-builder/engine";
 import { createRef, type JSX, useEffect, useRef } from "react";
-import { useWorkspace } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
 import { githubAccount, useGithubAccount } from "../github/account-store";
 import {
@@ -15,10 +14,8 @@ import { githubSync } from "../github/sync-store";
 import { BackupReportDialog } from "../import/backup-summary";
 import { ImportReportDialog } from "../import/import-report-dialog";
 import { useGithubImport } from "../import/use-github-import";
-import { AddMetroDialog } from "../metro/add-metro-dialog";
 import { RegenerateDialog } from "../metro/regenerate-dialog";
 import { useReadOnly } from "../read-only/read-only-store";
-import { AddDocsDialog } from "./add-docs-dialog";
 import { ExportAllDialog } from "./export-all-dialog";
 import { ExportDialog } from "./export-dialog";
 import { focusTarget } from "./focus-target";
@@ -53,9 +50,6 @@ export function ProjectSwitcherHost(): JSX.Element {
   const closeProject = useProjects((s) => s.closeProject);
   const showDialog = useProjects((s) => s.showDialog);
   const newRoute = useProjects((s) => s.newRoute);
-  const hasMetroMap = useWorkspace(
-    (s) => s.summary?.files.some((f) => f.path === METRO_MMD_PATH) ?? false,
-  );
   return (
     <ProjectSwitcher
       projects={status.projects}
@@ -71,9 +65,6 @@ export function ProjectSwitcherHost(): JSX.Element {
       onExport={() => showDialog({ kind: "export" })}
       canExport={status.current !== null && status.opening === null}
       onExportAll={() => showDialog({ kind: "export-all" })}
-      onAddDocs={() => showDialog({ kind: "add-docs" })}
-      onAddMetro={() => showDialog({ kind: "add-metro" })}
-      hasMetroMap={hasMetroMap}
     />
   );
 }
@@ -95,8 +86,6 @@ export function ProjectDialogs(): JSX.Element {
   const remove = useProjects((s) => s.remove);
   const exportProject = useProjects((s) => s.exportProject);
   const exportAll = useProjects((s) => s.exportAll);
-  const addDocsPublishing = useProjects((s) => s.addDocsPublishing);
-  const addMetroMap = useProjects((s) => s.addMetroMap);
   const regenerateMetroMap = useProjects((s) => s.regenerateMetroMap);
   const setNewRoute = useProjects((s) => s.setNewRoute);
   const closeDialog = useProjects((s) => s.closeDialog);
@@ -179,25 +168,6 @@ export function ProjectDialogs(): JSX.Element {
             return listed.files.map((f) => f.path);
           }}
           onExport={exportProject}
-          onClose={closeDialog}
-        />
-      ) : null}
-      {!readOnly && dialog?.kind === "add-docs" && current ? (
-        <AddDocsDialog
-          preview={async () => {
-            const result = await getEngine().docsPublishingPreview();
-            if ("ok" in result) throw new Error(result.message);
-            return result;
-          }}
-          onAdd={addDocsPublishing}
-          onClose={closeDialog}
-        />
-      ) : null}
-      {!readOnly && dialog?.kind === "add-metro" && current ? (
-        <AddMetroDialog
-          projectName={current.name}
-          preview={previewMetro}
-          onAdd={addMetroMap}
           onClose={closeDialog}
         />
       ) : null}

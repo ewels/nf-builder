@@ -47,7 +47,6 @@ import {
   type QuickFix,
   type ReadOnlyReason,
   readOnlyReason,
-  type SchemaKindResult,
   type WorkflowRef,
   type WorkflowTarget,
 } from "@nf-builder/engine";
@@ -66,16 +65,19 @@ import {
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { getEngine, onEngineChange } from "../engine/engine-client";
-import {
-  fileEditorOf,
-  isPipelineSchema,
-  openTargetOf,
-} from "../files/file-kinds";
+import { fileEditorOf, openTargetOf } from "../files/file-kinds";
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
 import { liveOnlyReason, noComponentReason } from "../registry/registry-insert";
 import { registryStore } from "../registry/registry-store";
 import { leftViewStore } from "../shell/left-view";
-import { pageStore, showWorkflow } from "../shell/page-store";
+import { movedPath, pageForPath } from "../shell/page-files";
+import {
+  type FilePage,
+  type PageState,
+  pageStore,
+  revealOnPage,
+  showWorkflow,
+} from "../shell/page-store";
 import { toast } from "../ui/toast-store";
 import {
   modesFor,
@@ -94,16 +96,10 @@ export interface Crumb {
 }
 
 export interface WorkflowTab {
-  /** `<path>#<workflow>`, the empty name for the entry workflow (the projection key prefix, ADR 0036); `file:<path>` for a file tab, `config:<path>` for a config tab (F-601), `schema:<path>` for the schema builder (F-602), `meta:<path>` for a meta.yml tab (F-604), `changes:` for the Changes tab (F-411). */
+  /** `<path>#<workflow>`, the empty name for the entry workflow (the projection key prefix, ADR 0036); `file:<path>` for a file tab, `meta:<path>` for a meta.yml tab (F-604), `changes:` for the Changes tab (F-411). */
   readonly id: string;
   /** A workflow's canvas tab, or a code-only tab of a file (F-309, UX-20). */
-  readonly kind:
-    | "workflow"
-    | "file"
-    | "config"
-    | "schema"
-    | "moduleSpec"
-    | "changes";
+  readonly kind: "workflow" | "file" | "moduleSpec" | "changes";
   readonly path: string;
   /** Null for the entry workflow. */
   readonly workflow: string | null;
@@ -254,16 +250,19 @@ export interface WorkspaceActions {
   openCallee(node: string): Promise<OpenCalleeOutcome>;
   /**
    * Opens a code-only tab for a file, once per path, and shows it (F-309, UX-20). A `.nf` file that has a workflow opens
-   * that workflow's canvas tab instead. F-210, F-605 and F-601 open files through this.
+   * that workflow's canvas tab instead, and a file that has a page opens on its page (ADR 0132). F-210, F-605 and F-601
+   * open files through this.
    */
   openFile(path: string): Promise<void>;
   /** Opens the Changes tab (F-411, UX-63), or focuses it; it lists the open project's changes against GitHub. No project, no tab. */
   openChanges(): Promise<void>;
   /**
-   * Opens a project file by its path (F-605, UX-52): a file with workflows in its default workflow's tab, any other
-   * text file in a file tab, a binary file nowhere but a notice (`binary`, FI-32), and a path that isn't in the project nowhere. Preview links and the Files view use it.
+   * Opens a project file by its path (F-605, UX-52): a file with workflows in its default workflow's tab, a file that
+   * has a page on that page (`page`, ADR 0132), any other text file in a file or meta.yml tab, a binary file nowhere but a notice (`binary`, FI-32), and a path that isn't in the project nowhere. Preview links and the Files view use it.
    */
-  openPath(path: string): Promise<"workflow" | "file" | "binary" | "missing">;
+  openPath(
+    path: string,
+  ): Promise<"workflow" | "file" | "page" | "binary" | "missing">;
   /**
    * Closes a tab (F-210); the previous tab takes over, else the next, else none. The default workflow's tab stays open,
    * since the breadcrumb leads back to it (F-307, ADR 0055).
@@ -284,6 +283,8 @@ export interface WorkspaceActions {
   setMode(tabId: string, mode: ViewMode): void;
   /** `setMode` for the user's own pick (toggle, G, S, C): the mode is also remembered for tabs opened later (UX-27, ADR 0127). */
   chooseMode(tabId: string, mode: ViewMode): void;
+  /** Keeps the user's pick for files opened later (ADR 0127), a tab's or a page's. */
+  rememberMode(mode: ViewMode): void;
   setPortLabels(value: boolean): void;
   /**
    * The single UI path for edit commands: sends `command` at the current revision; the change then reaches `changed`.
@@ -613,7 +614,7 @@ export type PluginAddOutcome =
   | { readonly ok: false; readonly message: string };
 
 /**
- * Whether a tab can be closed: a file or config tab always; a workflow tab unless it is the project's default workflow,
+ * Whether a tab can be closed: a file, meta.yml or Changes tab always; a workflow tab unless it is the project's default workflow,
  * the one the project opens with (the engine's `defaultWorkflowRef`), which closes only as the one open tab: closing it
  * then closes the project (F-714, UX-20).
  */
@@ -653,34 +654,6 @@ export function fileTabFor(path: string): WorkflowTab {
   };
 }
 
-/** A config tab (F-601, UX-27): the form of a `.config` file, shown as Graph mode, with its code beside it in Split. */
-export function configTabFor(path: string): WorkflowTab {
-  return {
-    id: `config:${path}`,
-    kind: "config",
-    path,
-    workflow: null,
-    label: fileLabel(path),
-    title: path,
-    mode: "graph",
-    readOnly: readOnlyReason(path),
-  };
-}
-
-/** The schema builder's tab (F-602, UX-27): the form of `nextflow_schema.json`, shown as Graph mode, with its code beside it in Split. */
-export function schemaTabFor(path: string): WorkflowTab {
-  return {
-    id: `schema:${path}`,
-    kind: "schema",
-    path,
-    workflow: null,
-    label: fileLabel(path),
-    title: path,
-    mode: "graph",
-    readOnly: readOnlyReason(path),
-  };
-}
-
 /** A meta.yml tab (F-604, UX-27): the form of a module's meta.yml, shown as Graph mode (the label says Form), with its code beside it in Split. */
 export function moduleSpecTabFor(path: string): WorkflowTab {
   return {
@@ -711,38 +684,29 @@ export function changesTabFor(): WorkflowTab {
   };
 }
 
-/** The tab of a file that is not a workflow: the schema builder, a config, a meta.yml or a code-only file. */
+/** What opening, moving or showing something does to the pages (F-719, ADR 0131 and 0132). */
+export interface CanvasPages
+  extends Pick<PageState, "reset" | "openFile" | "follow"> {
+  /** Shows the Workflow page. */
+  show(): void;
+  /** Whether the current page shows the file, which then makes room for its code. */
+  reveal(path: string): boolean;
+}
+
+const NO_PAGES: CanvasPages = {
+  show() {},
+  reset() {},
+  openFile() {},
+  reveal: () => false,
+  follow() {},
+};
+
+/** The tab of a file that is not a workflow: a meta.yml or a code-only file. */
 function fileLikeTabFor(path: string): WorkflowTab {
-  return isPipelineSchema(path)
-    ? schemaTabFor(path)
-    : languageOf(path) === "config"
-      ? configTabFor(path)
-      : isModuleSpecPath(path)
-        ? moduleSpecTabFor(path)
-        : fileTabFor(path);
+  return isModuleSpecPath(path) ? moduleSpecTabFor(path) : fileTabFor(path);
 }
 
-/**
- * The tab of a file that is not a workflow, asking the engine first whether a `.json` file is a samplesheet schema, which
- * opens in the schema builder's rows mode (F-603). A refusal or an error falls back to the code-only tab.
- */
-async function fileTabOf(
-  path: string,
-  schemaKind: (path: string) => Promise<SchemaKindResult | EngineRefusal>,
-): Promise<WorkflowTab> {
-  if (!path.endsWith(".json") || isPipelineSchema(path))
-    return fileLikeTabFor(path);
-  try {
-    const answer = await schemaKind(path);
-    return "kind" in answer && answer.kind === "rows"
-      ? schemaTabFor(path)
-      : fileLikeTabFor(path);
-  } catch {
-    return fileLikeTabFor(path);
-  }
-}
-
-/** Whether a tab has no canvas projection: a code-only file tab or a config tab. */
+/** Whether a tab has no canvas projection: a code-only, meta.yml or Changes tab. */
 export const isFileLike = (tab: { readonly kind: string }): boolean =>
   tab.kind !== "workflow";
 
@@ -841,19 +805,6 @@ const IDLE: DetailsContent = { status: "idle" };
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
-
-/** Where a file went when the change moved it or a folder above it (F-303). */
-function movedPath(
-  path: string,
-  moves: readonly { readonly from: string; readonly to: string }[],
-): string {
-  for (const m of moves) {
-    if (path === m.from) return m.to;
-    if (path.startsWith(`${m.from}/`))
-      return `${m.to}${path.slice(m.from.length)}`;
-  }
-  return path;
-}
 
 /** `modules/local/<lower name>`, the folder of a module of that name, or `subworkflows/local/<lower name>` for a workflow (LA-12). */
 const folderOf = (name: string, workflow = false): string =>
@@ -966,8 +917,7 @@ export function createCanvasStore(
   registry: () => Pick<RegistryClient, "index" | "bundle"> = () =>
     registryStore.getState().client(),
   pipeline: () => Pick<WorkspaceApi, "importPipelinePlan"> = getEngine,
-  // what opening or closing something does to the page shown (F-719, ADR 0131)
-  pages: { show(): void; reset(): void } = { show() {}, reset() {} },
+  pages: CanvasPages = NO_PAGES,
 ): CanvasStore {
   return createStore<WorkspaceState & WorkspaceActions>()((set, get, store) => {
     // a result for a superseded tab or project is dropped
@@ -1721,6 +1671,30 @@ export function createCanvasStore(
       mode: openingMode(tab.kind, tab.path, tab.mode, get().preferredMode),
     });
 
+    /**
+     * The editor page of a file that has one, asking the engine whether a `.json` file is a samplesheet schema (F-603).
+     * A refusal or an error leaves it to a tab.
+     */
+    async function pageOf(path: string): Promise<FilePage | null> {
+      const named = pageForPath(path);
+      if (named !== null) return named;
+      if (!path.endsWith(".json")) return null;
+      try {
+        const answer = await engine().schemaKind(path);
+        return "kind" in answer && answer.kind === "rows"
+          ? "samplesheets"
+          : null;
+      } catch {
+        return null;
+      }
+    }
+
+    /** Opens a file on its page: the tabs stay as they are, but one that still holds the file goes (ADR 0132). */
+    async function openOnPage(page: FilePage, path: string): Promise<void> {
+      pages.openFile(page, path);
+      await get().closeTab(fileTabFor(path).id);
+    }
+
     async function openTab(opened: WorkflowTab): Promise<void> {
       pages.show();
       const isNew = !get().tabs.some((t) => t.id === opened.id);
@@ -1951,15 +1925,6 @@ export function createCanvasStore(
         const taken = new Set([...renamed.values()].map((w) => tabFor(w).id));
         // a file tab follows its file when the change moved it (F-303)
         const moves = change.moves ?? [];
-        // a samplesheet schema that moved is asked about again: it stays a schema tab only if it still is one (F-603)
-        const sheets = new Set<string>();
-        for (const t of get().tabs) {
-          if (t.kind !== "schema" || isPipelineSchema(t.path)) continue;
-          const to = movedPath(t.path, moves);
-          if (to === t.path || isPipelineSchema(to)) continue;
-          const tab = await fileTabOf(to, (p) => engine().schemaKind(p));
-          if (tab.kind === "schema") sheets.add(to);
-        }
         const following = (t: WorkflowTab): WorkflowTab => {
           if (moves.length === 0 || t.kind === "changes") return t;
           if (!isFileLike(t)) {
@@ -1978,13 +1943,9 @@ export function createCanvasStore(
           const to = movedPath(t.path, moves);
           if (to === t.path) return t;
           return {
-            ...(isPipelineSchema(to) || sheets.has(to)
-              ? schemaTabFor(to)
-              : t.kind === "config"
-                ? configTabFor(to)
-                : t.kind === "moduleSpec" || isModuleSpecPath(to)
-                  ? moduleSpecTabFor(to)
-                  : fileTabFor(to)),
+            ...(t.kind === "moduleSpec"
+              ? moduleSpecTabFor(to)
+              : fileLikeTabFor(to)),
             mode: t.mode,
           };
         };
@@ -1997,8 +1958,11 @@ export function createCanvasStore(
         const deleted = new Set(
           change.files.filter((f) => f.text === null).map((f) => f.path),
         );
+        pages.follow(moves, deleted);
         const before = get().tabs.map(following);
         const tabs = before
+          // a file renamed to a page's file has its editor there, not in a tab
+          .filter((t) => t.kind !== "file" || pageForPath(t.path) === null)
           .filter((t) => renamed.has(t.id) || !taken.has(t.id))
           // a script's workflow tabs go with it too (F-313)
           .filter((t) => t.kind === "changes" || !deleted.has(t.path))
@@ -2116,16 +2080,17 @@ export function createCanvasStore(
       },
 
       async openFile(path) {
-        const { summary } = get();
+        const { summary, session } = get();
         if (summary === null) return;
         const workflow = defaultWorkflowRef(
           summary.workflows.filter((w) => w.path === path),
         );
-        await openTab(
-          workflow !== null
-            ? tabFor(workflow)
-            : await fileTabOf(path, (p) => engine().schemaKind(p)),
-        );
+        if (workflow !== null) return openTab(tabFor(workflow));
+        const page = await pageOf(path);
+        // the project may have been replaced while the engine was asked
+        if (get().session !== session) return;
+        if (page !== null) return openOnPage(page, path);
+        await openTab(fileLikeTabFor(path));
       },
 
       async openPath(path) {
@@ -2164,7 +2129,13 @@ export function createCanvasStore(
         }
         // the project may have been replaced while the file was read
         if (text === null || get().session !== session) return "missing";
-        await openTab(await fileTabOf(path, (p) => engine().schemaKind(p)));
+        const page = await pageOf(path);
+        if (get().session !== session) return "missing";
+        if (page !== null) {
+          await openOnPage(page, path);
+          return "page";
+        }
+        await openTab(fileLikeTabFor(path));
         return "file";
       },
 
@@ -2204,7 +2175,7 @@ export function createCanvasStore(
       },
 
       revealCode(path, range) {
-        pages.show();
+        if (!pages.reveal(path)) pages.show();
         set({
           reveal: { path, start: range.start, end: range.end, seq: ++requests },
         });
@@ -2236,6 +2207,10 @@ export function createCanvasStore(
         const tab = get().tabs.find((t) => t.id === tabId);
         const modes = tab === undefined ? [] : modesFor(tab.kind, tab.path);
         if (!modes.some((m) => m.mode === mode)) return;
+        get().rememberMode(mode);
+      },
+
+      rememberMode(mode) {
         set({
           preferredMode: mode === "split" || mode === "code" ? mode : null,
         });
@@ -3044,6 +3019,18 @@ export const canvasStore = createCanvasStore(
       // the palette search belongs to the project it was typed in
       leftViewStore.getState().setQuery("");
     },
+    openFile: (page, path) => {
+      pageStore.getState().openFile(page, path);
+      // below 1024 px there are no pages: say why nothing opened (UX-04)
+      if (isReadOnly())
+        toast({
+          text: `${fileName(path)} opens on screens 1024 px or wider.`,
+          tone: "info",
+          key: "page-read-only",
+        });
+    },
+    reveal: revealOnPage,
+    follow: (moves, deleted) => pageStore.getState().follow(moves, deleted),
   },
 );
 onEngineChange((change) => void canvasStore.getState().changed(change));

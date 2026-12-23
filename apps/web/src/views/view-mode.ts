@@ -9,36 +9,35 @@ export interface ModeOption {
   readonly key: "g" | "s" | "c";
 }
 
-export const VIEW_MODES: readonly ModeOption[] = [
-  { mode: "graph", label: "Graph", key: "g" },
+/** The visual pane's mode under its own name, then Split and Code. */
+const modes = (
+  label: string,
+  mode: ViewMode = "graph",
+): readonly ModeOption[] => [
+  { mode, label, key: "g" },
   { mode: "split", label: "Split", key: "s" },
   { mode: "code", label: "Code", key: "c" },
 ];
 
-export const MARKDOWN_MODES: readonly ModeOption[] = [
-  { mode: "preview", label: "Preview", key: "g" },
-  { mode: "split", label: "Split", key: "s" },
-  { mode: "code", label: "Code", key: "c" },
-];
+export const VIEW_MODES = modes("Graph");
 
-/** A config tab shows its form where a workflow tab shows the graph (F-601, UX-27). */
-export const CONFIG_MODES: readonly ModeOption[] = [
-  { mode: "graph", label: "Form", key: "g" },
-  { mode: "split", label: "Split", key: "s" },
-  { mode: "code", label: "Code", key: "c" },
-];
+export const MARKDOWN_MODES = modes("Preview", "preview");
 
-/** The modes a tab offers (UX-27): Graph, Split, Code for a workflow; Form, Split, Code for a config, the schema or a module's meta.yml (F-602, F-604); Preview, Split, Code for Markdown and the metro map (F-716); none for other files, which show code only. */
+/** The metro map's page: its first mode is the map itself (F-720, ADR 0132). */
+export const METRO_MODES = modes("Map");
+
+/** A form where a workflow tab shows the graph: config, schema and meta.yml (F-601, UX-27). */
+export const CONFIG_MODES = modes("Form");
+
+/** The modes a tab offers (UX-27): Graph, Split, Code for a workflow; Form, Split, Code for a module's meta.yml (F-604); Preview, Split, Code for Markdown; none for other files, which show code only. */
 export function modesFor(
-  kind: "workflow" | "file" | "config" | "schema" | "moduleSpec" | "changes",
+  kind: "workflow" | "file" | "moduleSpec" | "changes",
   path: string,
 ): readonly ModeOption[] {
   if (kind === "workflow") return VIEW_MODES;
   // the Changes tab has no file behind it, so no view to switch (F-411)
   if (kind === "changes") return [];
-  if (kind === "config" || kind === "schema" || kind === "moduleSpec")
-    return CONFIG_MODES;
-  // Markdown and the metro map (F-716) both show a preview
+  if (kind === "moduleSpec") return CONFIG_MODES;
   return fileEditorOf(path) === "code" ? [] : MARKDOWN_MODES;
 }
 

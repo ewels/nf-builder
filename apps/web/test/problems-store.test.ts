@@ -16,6 +16,7 @@ import { createStore } from "zustand/vanilla";
 import { createCanvasStore } from "../src/canvas/canvas-store";
 import type { PopupRequest } from "../src/popup/popup-store";
 import { createProblemsStore, groupKey } from "../src/problems/problems-store";
+import { pageStore } from "../src/shell/page-store";
 
 const range = {
   start: 0,
@@ -524,7 +525,7 @@ describe("problems store", () => {
     expect(requests).toEqual([]);
   });
 
-  it("F-602 F-312 LA-54: describe opens the schema tab in Form, selects the param and asks for its description field", async () => {
+  it("F-602 F-312 LA-54: describe opens the Parameters page in Form, selects the param and asks for its description field", async () => {
     const field = { section: "description", row: null, part: null } as const;
     const d: Diagnostic = {
       ...suggestion,
@@ -552,12 +553,15 @@ describe("problems store", () => {
         },
       },
     });
-    await workspace.getState().openFile("nextflow_schema.json");
-    workspace.getState().setMode("schema:nextflow_schema.json", "code");
+    pageStore.getState().setMode("nextflow_schema.json", "code");
+    // an open file tab keeps its mode: a page's Describe is not about it
+    await workspace.getState().openFile("README.md");
+    workspace.getState().setMode("file:README.md", "preview");
     await problems.getState().describe(d);
     const s = workspace.getState();
-    expect(s.activeTab).toBe("schema:nextflow_schema.json");
-    expect(s.tabs.find((t) => t.id === s.activeTab)?.mode).toBe("graph");
+    expect(s.activeTab).toBe("file:README.md");
+    expect(s.tabs.find((t) => t.id === s.activeTab)?.mode).toBe("preview");
+    expect(pageStore.getState().modes["nextflow_schema.json"]).toBe("graph");
     expect(selected).toEqual([
       ["nextflow_schema.json", "times", "description"],
     ]);

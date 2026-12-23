@@ -14,7 +14,7 @@ import {
   selectNode,
 } from "./canvas.ts";
 import { editor, radio } from "./code-view.ts";
-import { F601_FORMS_AFTER, openConfigTab } from "./config.ts";
+import { F601_FORMS_AFTER, openConfigPage } from "./config.ts";
 import { readProject } from "./engine.ts";
 import { showFiles, treeRow } from "./files.ts";
 import { openStoredFixture } from "./history.ts";
@@ -231,7 +231,7 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
     name: "the config form",
     open: async (page) => {
       await page.goto("./");
-      await openConfigTab(page, F601_FORMS_AFTER);
+      await openConfigPage(page, F601_FORMS_AFTER);
       await waitForForm(page, "data-config-state");
     },
   },
@@ -298,7 +298,7 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       await createProjectInUi(page, "a11y-metro-page");
       await openPage(page, /^Metro map/);
       await expect(
-        page.getByRole("button", { name: "Add metro map…" }),
+        page.getByRole("button", { name: "Add metro map" }),
       ).toBeVisible();
     },
   },

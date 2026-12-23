@@ -42,7 +42,6 @@ const switcher = (over: Partial<Parameters<typeof ProjectSwitcher>[0]> = {}) =>
       onExport={noop}
       canExport
       onExportAll={noop}
-      onAddDocs={noop}
       {...over}
     />,
   );

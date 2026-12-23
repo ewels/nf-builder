@@ -8,7 +8,7 @@ nf-builder can add a GitHub Actions workflow that turns your descriptions into a
 ## Turn it on
 
 - **In a new project:** leave **Publish docs to GitHub Pages** ticked.
-- **In an existing project:** choose **Docs site** in the bar on the left, then **Add docs publishing…**.
+- **In an existing project:** choose **Docs site** in the bar on the left. The page lists the files and says which are new. Choose the button under the list to add them.
 
 This adds `docs/usage.md`, `docs/output.md` and `.github/workflows/docs.yml`, and a section in the README. Files that already exist are not changed.
 

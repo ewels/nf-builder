@@ -18,9 +18,7 @@ import {
   useWorkspace,
 } from "../canvas/canvas-store";
 import { activeViewport } from "../canvas/viewport";
-import { ConfigDetails } from "../config/config-details";
 import { filesStore } from "../files/files-store";
-import { MetroMapView } from "../metro/metro-map-view";
 import { openPopup } from "../popup/popup-store";
 import {
   type DiagnosticsStatus,
@@ -39,7 +37,6 @@ import { EmptyState } from "../ui/state";
 import { FileDetails } from "./file-details";
 import { NodeDetailsView } from "./node-details";
 import type { RegistryDetailsView } from "./registry-details";
-import { SchemaDetails } from "./schema-details";
 import { SelectionSummary } from "./selection-summary";
 import { WorkflowSummaryView } from "./workflow-summary";
 
@@ -152,7 +149,6 @@ export function DetailsBody({
           onAddPort={onAddPort}
           onEditWorkflow={onEditWorkflow}
           moduleStatus={moduleStatus}
-          mapSlot={<MetroMapView />}
           pasteNodes={pasteNodes}
           onPaste={onPaste}
         />
@@ -207,10 +203,6 @@ export function DetailsPane(): JSX.Element {
   const clipboard = useWorkspace((s) => s.clipboard);
   const readOnly = useReadOnly();
   const details = useWorkspace((s) => s.details);
-  const configPath = useWorkspace((s) => {
-    const tab = s.tabs.find((t) => t.id === s.activeTab);
-    return tab?.kind === "config" ? tab.path : null;
-  });
   const rootConfig = useWorkspace((s) =>
     s.summary?.files.some((f) => f.path === "nextflow.config")
       ? "nextflow.config"
@@ -280,8 +272,6 @@ export function DetailsPane(): JSX.Element {
                   }),
         };
   if (file?.kind === "changes") return <ChangesDetailsView repo={linkedRepo} />;
-  if (configPath !== null) return <ConfigDetails path={configPath} />;
-  if (file?.kind === "schema") return <SchemaDetails path={file.path} />;
   if (file?.kind === "file" || file?.kind === "moduleSpec")
     return <FileDetails path={file.path} />;
   return (

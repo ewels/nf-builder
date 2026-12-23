@@ -1,4 +1,4 @@
-// What the schema tab's header and details pane say about a schema file (F-715, FI-10, FI-12, FI-13).
+// What a schema page says about its file, and which files the schema links (F-715, FI-10, FI-12, FI-13).
 import type {
   SchemaForm,
   SchemaParamRow,
@@ -83,7 +83,7 @@ export interface SchemaSwitch {
   readonly rows: string | null;
 }
 
-/** Where the Parameters / Samplesheet rows control leads from the schema file at `path` (null: no such file). */
+/** The parameter schema and the samplesheet schema that go with the schema file at `path` (null: no such file). */
 export function schemaSwitch(view: SchemaView, path: string): SchemaSwitch {
   if (view.mode === "params") {
     const first = (view.form ? allParams(view.form) : []).find(

@@ -1,47 +1,16 @@
-import { outermostRegistryFolder, readOnlyReason } from "@nf-builder/engine";
-import { type JSX, lazy, type ReactNode, Suspense } from "react";
+import { type JSX, lazy, Suspense } from "react";
 import { CanvasHost } from "../canvas/canvas-host";
 import { useWorkspace, type WorkflowTab } from "../canvas/canvas-store";
-import { CodePane } from "../code/code-pane";
 import { LoadBoundary } from "../code/load-boundary";
-import { ConfigPane } from "../config/config-pane";
 import { fileEditorOf } from "../files/file-kinds";
-import { filesStore } from "../files/files-store";
 import { MarkdownPane } from "../markdown/markdown-pane";
-import { MetroPane } from "../metro/metro-pane";
 import { ModuleSpecPane } from "../module-spec/module-spec-pane";
-import { useProblems } from "../problems/problems-store";
 import { useReadOnly } from "../read-only/read-only-store";
-import { SchemaPane } from "../schema/schema-pane";
 import { workflowTabId } from "../shell/tab-strip";
+import { FileCode, PanelLayout } from "./page-panel";
 import { PanelBar } from "./panel-bar";
 import { shownMode, type ViewMode } from "./view-mode";
 import "./views.css";
-
-/**
- * The layout of a mode (UX-27): the visual pane (the canvas, or a Markdown preview) first, then the code. The visual pane
- * keeps its position in the tree in Graph or Preview and in Split, so switching between them keeps its viewport; Code
- * unmounts it.
- */
-export function PanelLayout({
-  mode,
-  visual,
-  code,
-}: {
-  readonly mode: ViewMode;
-  readonly visual: ReactNode;
-  readonly code: ReactNode;
-}): JSX.Element {
-  return (
-    <>
-      {mode === "code" ? null : visual}
-      {mode === "split" ? (
-        <div className="view-divider" aria-hidden="true" />
-      ) : null}
-      {mode === "graph" || mode === "preview" ? null : code}
-    </>
-  );
-}
 
 const ChangesPane = lazy(() => import("../github/changes-pane"));
 
@@ -74,32 +43,13 @@ export function TabPanel(): JSX.Element {
   const session = useWorkspace((s) => s.session);
   const tab = useWorkspace((s) => s.tabs.find((t) => t.id === s.activeTab));
   const readOnly = useReadOnly();
-  const registry = useProblems((s) => s.registry);
   if (summary === null || tab === undefined) return <CanvasHost />;
   const fileMode = tab.kind === "file" ? shownFileMode(tab, readOnly) : null;
   const mode =
     tab.kind === "file" ? (fileMode ?? "code") : shownMode(tab.mode, readOnly);
-  // a registry file is read-only until its folder is copied (F-506, FI-22); the outermost folder is the one to copy
-  const reason = readOnlyReason(tab.path, registry);
-  const folder =
-    reason === "registry" ? outermostRegistryFolder(tab.path, registry) : null;
   const code =
     tab.kind === "changes" ? null : (
-      <CodePane
-        key={`code:${session}:${tab.path}`}
-        path={tab.path}
-        readOnly={reason}
-        registry={folder}
-        onLocalCopy={
-          folder === null || readOnly
-            ? undefined
-            : () =>
-                void filesStore.getState().makeLocalCopy(folder.path, {
-                  folder: "",
-                  session,
-                })
-        }
-      />
+      <FileCode key={`code:${session}:${tab.path}`} path={tab.path} />
     );
   return (
     <div
@@ -123,33 +73,15 @@ export function TabPanel(): JSX.Element {
             </LoadBoundary>
           )
         ) : (tab.kind === "file" && fileMode === null) ||
-          ((tab.kind === "config" ||
-            tab.kind === "schema" ||
-            tab.kind === "moduleSpec") &&
-            readOnly) ? (
+          (tab.kind === "moduleSpec" && readOnly) ? (
           <ReadOnlyFileNote />
         ) : (
           <PanelLayout
             mode={mode}
             visual={
-              tab.kind === "config" ? (
-                <ConfigPane
-                  key={`form:${session}:${tab.path}`}
-                  path={tab.path}
-                />
-              ) : tab.kind === "schema" ? (
-                <SchemaPane
-                  key={`form:${session}:${tab.path}`}
-                  path={tab.path}
-                />
-              ) : tab.kind === "moduleSpec" ? (
+              tab.kind === "moduleSpec" ? (
                 <ModuleSpecPane
                   key={`spec:${session}:${tab.path}`}
-                  path={tab.path}
-                />
-              ) : tab.kind === "file" && fileEditorOf(tab.path) === "metro" ? (
-                <MetroPane
-                  key={`metro:${session}:${tab.path}`}
                   path={tab.path}
                 />
               ) : tab.kind === "file" ? (

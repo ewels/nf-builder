@@ -18,10 +18,8 @@ import {
   CHANGES_TAB_ID,
   changesTabFor,
   closesTab,
-  configTabFor,
   createCanvasStore,
   fileTabFor,
-  schemaTabFor,
   tabFor,
 } from "../src/canvas/canvas-store";
 import { toastStore } from "../src/ui/toast-store";
@@ -60,6 +58,15 @@ const summaryOf = (workflows: WorkflowRef[], revision = 1): ProjectSummary => ({
 });
 
 /** A fake engine; `project` answers from `answers` or waits on `gates`. */
+/** The pages as the canvas store sees them. */
+const pageSpies = () => ({
+  show: vi.fn(),
+  reset: vi.fn(),
+  openFile: vi.fn(),
+  reveal: vi.fn(() => false),
+  follow: vi.fn(),
+});
+
 function fake(
   workflows: WorkflowRef[],
   options: {
@@ -199,14 +206,13 @@ describe("F-205 canvas store", () => {
     expect(defaultWorkflowRef([])).toBeNull();
   });
 
-  it("F-307 F-210 UX-50: closesTab lets file and config tabs close, and a workflow tab unless it is the default workflow's", () => {
+  it("F-307 F-210 UX-50: closesTab lets file tabs close, and a workflow tab unless it is the default workflow's", () => {
     const workflows = [ref("main.nf", null), ref("a.nf", "A")];
     const tab = (path: string, name: string | null) => tabFor({ path, name });
     expect(closesTab(tab("main.nf", null), workflows, 2)).toBe(false);
     expect(closesTab(tab("a.nf", "A"), workflows, 2)).toBe(true);
     expect(closesTab(tab("main.nf", null), [], 2)).toBe(false);
     expect(closesTab(fileTabFor("a.txt"), workflows, 2)).toBe(true);
-    expect(closesTab(configTabFor("nextflow.config"), [], 2)).toBe(true);
   });
 
   it("F-714 step 2 UX-20: closesTab lets the default workflow's tab close only when it is the only tab", () => {
@@ -383,7 +389,7 @@ describe("F-205 canvas store", () => {
 });
 
 describe("F-719 pages", () => {
-  const spies = () => ({ show: vi.fn(), reset: vi.fn() });
+  const spies = pageSpies;
   const withPages = (
     engine: EngineApi,
     pages: ReturnType<typeof spies>,
@@ -559,7 +565,7 @@ describe("UX-27 ADR-0127 new tabs open in the last chosen mode", () => {
   const modeOf = (store: ReturnType<typeof createCanvasStore>, id: string) =>
     store.getState().tabs.find((t) => t.id === id)?.mode;
 
-  it("UX-27 ADR-0127: after chooseMode split, new workflow, config and Markdown tabs open in Split; open tabs keep theirs; a code-only file stays code", async () => {
+  it("UX-27 ADR-0127: after chooseMode split, new workflow, meta.yml and Markdown tabs open in Split; open tabs keep theirs; a code-only file stays code", async () => {
     const store = createCanvasStore(() => fake(wf).engine);
     await store.getState().open(request);
     await store.getState().openWorkflow("lib.nf", "LIB");
@@ -576,10 +582,10 @@ describe("UX-27 ADR-0127 new tabs open in the last chosen mode", () => {
     await store.getState().openWorkflow("lib.nf", "LIB");
     expect(modeOf(store, "lib.nf#LIB")).toBe("split");
     // the other kinds, by position
-    await store.getState().openFile("nextflow.config");
+    await store.getState().openFile("modules/local/a/meta.yml");
     await store.getState().openFile("README.md");
     await store.getState().openFile("notes.txt");
-    expect(modeOf(store, "config:nextflow.config")).toBe("split");
+    expect(modeOf(store, "meta:modules/local/a/meta.yml")).toBe("split");
     expect(modeOf(store, "file:README.md")).toBe("split");
     expect(modeOf(store, "file:notes.txt")).toBe("code");
   });
@@ -1730,34 +1736,35 @@ describe("F-209 history", () => {
     ]);
   });
 
-  it("F-603 FI-13: a moved samplesheet schema tab stays a schema tab only if the engine still calls it one", async () => {
+  it("F-720 F-303: a change's moves and deletions reach the pages, and a file tab renamed to a page file is dropped", async () => {
     const wf = [ref("main.nf", null)];
-    const { engine } = fake(wf, {
-      files: { "assets/schema_input.json": "{}" },
-      sheets: ["assets/schema_input.json", "data/schema_input.json"],
-    });
-    const store = createCanvasStore(() => engine);
-    await store.getState().open(request);
-    await store.getState().openFile("assets/schema_input.json");
-    const move = (to: string, revision: number) =>
-      store.getState().changed({
-        revision,
-        workflows: wf,
-        files: [{ path: to, text: "{}" }],
-        moves: [
-          {
-            from: store.getState().tabs.at(-1)?.path ?? "",
-            to,
-          },
-        ],
-        history: EMPTY_HISTORY,
-      } as never);
-    await move("data/schema_input.json", 2);
-    expect(store.getState().tabs.at(-1)?.id).toBe(
-      "schema:data/schema_input.json",
+    const { engine } = fake(wf, { files: { "notes.json": "{}" } });
+    const pages = pageSpies();
+    const store = createCanvasStore(
+      () => engine,
+      undefined,
+      undefined,
+      undefined,
+      pages,
     );
-    await move("data/other.json", 3);
-    expect(store.getState().tabs.at(-1)?.id).toBe("file:data/other.json");
+    await store.getState().open(request);
+    await store.getState().openFile("notes.json");
+    await store.getState().changed({
+      revision: 2,
+      workflows: wf,
+      files: [
+        { path: "notes.json", text: null },
+        { path: "nextflow_schema.json", text: "{}" },
+      ],
+      moves: [{ from: "notes.json", to: "nextflow_schema.json" }],
+      history: EMPTY_HISTORY,
+    } as never);
+    expect(pages.follow).toHaveBeenLastCalledWith(
+      [{ from: "notes.json", to: "nextflow_schema.json" }],
+      new Set(["notes.json"]),
+    );
+    expect(store.getState().tabs.map((t) => t.id)).toEqual(["main.nf#"]);
+    expect(store.getState().activeTab).toBe("main.nf#");
   });
 
   it("F-313 UX-20: a moved script's workflow tab follows it", async () => {
@@ -1838,47 +1845,60 @@ describe("F-209 history", () => {
     expect(store.getState().viewports.size).toBe(0);
   });
 
-  it("F-601 UX-20: openFile opens a .config file once as a config tab in Form mode, and other files as file tabs", async () => {
+  it("F-601 UX-20 ADR-0132: openFile opens a .config file on its page, not in a tab, and other files as file tabs", async () => {
     const wf = [ref("main.nf", null)];
     const { engine, calls } = fake(wf);
-    const store = createCanvasStore(() => engine);
+    const pages = pageSpies();
+    const store = createCanvasStore(
+      () => engine,
+      undefined,
+      undefined,
+      undefined,
+      pages,
+    );
     await store.getState().open(request);
     const before = calls.length;
     await store.getState().openFile("conf/base.config");
-    await store.getState().openFile("conf/base.config");
+    expect(pages.openFile).toHaveBeenLastCalledWith(
+      "config",
+      "conf/base.config",
+    );
+    // a config file is never projected
+    expect(calls).toHaveLength(before);
+    expect(store.getState().tabs.map((t) => t.id)).toEqual(["main.nf#"]);
     await store.getState().openFile("notes.txt");
-    const tabs = store.getState().tabs;
-    expect(tabs.map((t) => [t.id, t.kind, t.mode])).toEqual([
+    expect(store.getState().tabs.map((t) => [t.id, t.kind, t.mode])).toEqual([
       ["main.nf#", "workflow", "graph"],
-      ["config:conf/base.config", "config", "graph"],
       ["file:notes.txt", "file", "code"],
     ]);
-    expect(tabs[1]).toMatchObject({
-      label: "base.config",
-      title: "conf/base.config",
-      workflow: null,
-      readOnly: null,
-    });
-    // a config tab is never projected
-    expect(calls).toHaveLength(before);
-    await store.getState().selectTab("config:conf/base.config");
-    expect(store.getState().content.status).toBe("empty");
-    expect(calls).toHaveLength(before);
   });
 
-  it("F-603 FI-13: a .json file the engine calls a samplesheet schema opens as a schema tab; a null answer, or no answer, opens a file tab", async () => {
+  it("F-603 FI-13 ADR-0132: a .json file the engine calls a samplesheet schema opens on its page; a null answer, or no answer, opens a file tab", async () => {
     const wf = [ref("main.nf", null)];
     const { engine } = fake(wf, {
       files: { "assets/schema_input.json": "{}", "data/other.json": "{}" },
       sheets: ["assets/schema_input.json"],
     });
-    const store = createCanvasStore(() => engine);
+    const pages = pageSpies();
+    const store = createCanvasStore(
+      () => engine,
+      undefined,
+      undefined,
+      undefined,
+      pages,
+    );
     await store.getState().open(request);
     await store.getState().openFile("assets/schema_input.json");
-    await store.getState().openPath("data/other.json");
+    expect(pages.openFile).toHaveBeenLastCalledWith(
+      "samplesheets",
+      "assets/schema_input.json",
+    );
+    expect(await store.getState().openPath("assets/schema_input.json")).toBe(
+      "page",
+    );
+    expect(await store.getState().openPath("data/other.json")).toBe("file");
     expect(store.getState().tabs.map((t) => [t.id, t.kind, t.mode])).toEqual([
       ["main.nf#", "workflow", "graph"],
-      ["schema:assets/schema_input.json", "schema", "graph"],
       ["file:data/other.json", "file", "code"],
     ]);
     // an engine that throws leaves a file tab
@@ -1896,87 +1916,144 @@ describe("F-209 history", () => {
     expect(broken.getState().tabs.at(-1)?.kind).toBe("file");
   });
 
-  it("F-602 UX-20: openFile and openPath open the root nextflow_schema.json once as a schema tab in Form mode; another JSON file is a file tab", async () => {
+  it("F-602 UX-20 ADR-0132: openFile and openPath open the root nextflow_schema.json on the Parameters page, never as a tab; another JSON file is a file tab", async () => {
     const wf = [ref("main.nf", null)];
     const { engine, calls } = fake(wf, {
       files: { "nextflow_schema.json": "{}", "data/other.json": "{}" },
     });
-    const store = createCanvasStore(() => engine);
+    const pages = pageSpies();
+    const store = createCanvasStore(
+      () => engine,
+      undefined,
+      undefined,
+      undefined,
+      pages,
+    );
     await store.getState().open(request);
     const before = calls.length;
+    const tabs = store.getState().tabs;
+    const content = store.getState().content;
+    pages.show.mockClear();
     await store.getState().openFile("nextflow_schema.json");
     expect(await store.getState().openPath("nextflow_schema.json")).toBe(
-      "file",
+      "page",
     );
+    expect(pages.openFile.mock.calls).toEqual([
+      ["params", "nextflow_schema.json"],
+      ["params", "nextflow_schema.json"],
+    ]);
+    // the Workflow page is as it was, and nothing is projected
+    expect(pages.show).not.toHaveBeenCalled();
+    expect(store.getState().tabs).toBe(tabs);
+    expect(store.getState().activeTab).toBe("main.nf#");
+    expect(store.getState().content).toBe(content);
+    expect(calls).toHaveLength(before);
     await store.getState().openPath("data/other.json");
-    const tabs = store.getState().tabs;
-    expect(tabs.map((t) => [t.id, t.kind, t.mode])).toEqual([
+    expect(store.getState().tabs.map((t) => [t.id, t.kind, t.mode])).toEqual([
       ["main.nf#", "workflow", "graph"],
-      ["schema:nextflow_schema.json", "schema", "graph"],
       ["file:data/other.json", "file", "code"],
     ]);
-    expect(tabs[1]).toMatchObject({
-      label: "nextflow_schema.json",
-      workflow: null,
-      readOnly: null,
-    });
-    // a schema tab is never projected
-    expect(calls).toHaveLength(before);
-    expect(closesTab(schemaTabFor("nextflow_schema.json"), [], 2)).toBe(true);
-    await store.getState().closeTab("schema:nextflow_schema.json");
-    expect(store.getState().tabs.map((t) => t.id)).not.toContain(
-      "schema:nextflow_schema.json",
-    );
   });
 
-  it("F-601: changed() never projects a config tab, a deleted file takes its config tab with it, and modes are kept per config tab", async () => {
+  it("F-716 F-720 UX-20 ADR-0132: openFile and openPath open assets/metro_map.mmd on the Metro map page, never as a tab; another .mmd is a file tab", async () => {
     const wf = [ref("main.nf", null)];
-    const { engine, calls } = fake(wf);
+    const { engine } = fake(wf, {
+      files: { "assets/metro_map.mmd": "graph LR", "docs/flow.mmd": "x" },
+    });
+    const pages = pageSpies();
+    const store = createCanvasStore(
+      () => engine,
+      undefined,
+      undefined,
+      undefined,
+      pages,
+    );
+    await store.getState().open(request);
+    await store.getState().openFile("assets/metro_map.mmd");
+    expect(await store.getState().openPath("assets/metro_map.mmd")).toBe(
+      "page",
+    );
+    expect(pages.openFile.mock.calls).toEqual([
+      ["metro", "assets/metro_map.mmd"],
+      ["metro", "assets/metro_map.mmd"],
+    ]);
+    await store.getState().openPath("docs/flow.mmd");
+    expect(store.getState().tabs.map((t) => [t.id, t.kind, t.mode])).toEqual([
+      ["main.nf#", "workflow", "graph"],
+      ["file:docs/flow.mmd", "file", "code"],
+    ]);
+  });
+
+  it("F-720 ADR-0132: opening a page file closes a tab that still holds it", async () => {
+    const wf = [ref("main.nf", null)];
+    const sheets: string[] = [];
+    const { engine } = fake(wf, {
+      files: { "data/sheet.json": "{}" },
+      sheets,
+    });
     const store = createCanvasStore(() => engine);
     await store.getState().open(request);
-    await store.getState().openFile("nextflow.config");
-    await store.getState().openFile("conf/a.config");
-    const id = "config:nextflow.config";
-    store.getState().setMode(id, "split");
-    store.getState().setMode("config:conf/a.config", "code");
-    const modes = () =>
-      Object.fromEntries(store.getState().tabs.map((t) => [t.id, t.mode]));
-    expect(modes()).toMatchObject({
-      [id]: "split",
-      "config:conf/a.config": "code",
-    });
-    await store.getState().selectTab(id);
-    const before = calls.length;
-    const change = (files: { path: string; text: string | null }[]) =>
-      ({
-        revision: 2,
-        workflows: wf,
-        files,
-        history: EMPTY_HISTORY,
-      }) as never;
-    await store
-      .getState()
-      .changed(change([{ path: "nextflow.config", text: "x" }]));
-    expect(calls).toHaveLength(before);
-    expect(store.getState().activeTab).toBe(id);
-    await store
-      .getState()
-      .changed(change([{ path: "conf/a.config", text: null }]));
-    expect(store.getState().tabs.map((t) => t.id)).toEqual(["main.nf#", id]);
-    await store
-      .getState()
-      .changed(change([{ path: "nextflow.config", text: null }]));
-    expect(store.getState().activeTab).toBe("main.nf#");
-    expect(store.getState().content.status).toBe("ready");
-  });
-
-  it("F-601 F-210: closeTab closes a config tab like a file tab", async () => {
-    const store = createCanvasStore(() => fake([ref("main.nf", null)]).engine);
-    await store.getState().open(request);
-    await store.getState().openFile("nextflow.config");
-    await store.getState().closeTab("config:nextflow.config");
+    await store.getState().openFile("data/sheet.json");
+    expect(store.getState().activeTab).toBe("file:data/sheet.json");
+    // the file became a samplesheet schema while its tab was open
+    sheets.push("data/sheet.json");
+    await store.getState().openFile("data/sheet.json");
     expect(store.getState().tabs.map((t) => t.id)).toEqual(["main.nf#"]);
     expect(store.getState().activeTab).toBe("main.nf#");
+  });
+
+  it("F-720 UX-03 ADR-0132: revealCode stays on a page that shows the file, else shows Workflow", async () => {
+    const pages = pageSpies();
+    const store = createCanvasStore(
+      () => fake([]).engine,
+      undefined,
+      undefined,
+      undefined,
+      pages,
+    );
+    pages.reveal.mockReturnValueOnce(true);
+    store.getState().revealCode("nextflow_schema.json", { start: 1, end: 2 });
+    expect(pages.show).not.toHaveBeenCalled();
+    expect(store.getState().reveal).toMatchObject({
+      path: "nextflow_schema.json",
+      start: 1,
+      end: 2,
+    });
+    store.getState().revealCode("main.nf", { start: 0, end: 1 });
+    expect(pages.show).toHaveBeenCalledTimes(1);
+  });
+
+  it("F-601 ADR-0132: changed() hands moves and deletions of config files to the pages, and a file tab renamed to a .config path goes", async () => {
+    const wf = [ref("main.nf", null)];
+    const { engine } = fake(wf);
+    const pages = pageSpies();
+    const store = createCanvasStore(
+      () => engine,
+      undefined,
+      undefined,
+      undefined,
+      pages,
+    );
+    await store.getState().open(request);
+    await store.getState().openFile("conf/a.txt");
+    const moves = [{ from: "conf/a.txt", to: "conf/a.config" }];
+    await store.getState().changed({
+      revision: 2,
+      workflows: wf,
+      files: [
+        { path: "conf/a.txt", text: null },
+        { path: "conf/a.config", text: "x" },
+      ],
+      moves,
+      history: EMPTY_HISTORY,
+    } as never);
+    expect(pages.follow).toHaveBeenLastCalledWith(
+      moves,
+      new Set(["conf/a.txt"]),
+    );
+    expect(store.getState().tabs.map((t) => t.id)).toEqual(["main.nf#"]);
+    expect(store.getState().activeTab).toBe("main.nf#");
+    expect(store.getState().content.status).toBe("ready");
   });
 
   it("F-210 IO-02: a .nf-builder/ file tab is read-only, any other is not", async () => {

@@ -5,6 +5,7 @@
   overflow: auto;
   padding: var(--space-3);
   background: var(--surface);
+  container: config-pane / inline-size;
 }
 
 .config-editor {
@@ -290,4 +291,40 @@
   margin: 0;
   font-size: 12px;
   color: var(--text-muted);
+}
+
+/* a narrow form (Split beside the list and the details): each field goes under its label, so nothing is cut off */
+@container config-pane (max-width: 360px) {
+  .config-pane .form-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .config-pane .form-row > label,
+  .config-pane .form-row > .label {
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+
+  .config-pane .form-row > .help,
+  .config-pane .form-row > .error {
+    grid-column: 1 / 2;
+  }
+
+  .config-card-head,
+  .config-card-actions {
+    flex-wrap: wrap;
+  }
+
+  /* nested cards take little of the width */
+  .config-card-head {
+    padding-inline: var(--space-2);
+  }
+
+  .config-card-body {
+    padding-inline: var(--space-1);
+  }
+
+  .config-map {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

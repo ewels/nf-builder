@@ -1,5 +1,5 @@
-// The schema store (F-602, AR-30): the page's read-only copy of the schema tab's view, pulled from the engine once per
-// revision, and the tab's session-only state (the selected row, the rows open for editing). The engine is injected so
+// The schema store (F-602, AR-30): the page's read-only copy of each watched schema file's view, pulled from the engine
+// once per revision, and the file's session-only state (the selected row, the rows open for editing). The engine is injected so
 // tests use a fake. Every change goes out as one `UpdateSchema` (`UpdateSamplesheetSchema` for a samplesheet schema's
 // columns, F-603); the engine decides what the file looks like (AR-31).
 import {
@@ -50,8 +50,10 @@ export interface SchemaState {
 }
 
 export interface SchemaActions {
-  /** Pulls the views of the open schema tabs that are not at the current revision. */
+  /** Pulls the views of the watched files that are not at the current revision. */
   refresh(): Promise<void>;
+  /** Pulls `path`'s view, at once and at each new revision, until the returned release is called (ADR 0132). */
+  watch(path: string): () => void;
   /** Sends `form` as one `UpdateSchema` and one undo step, after the pending code edits; null when no project is open. */
   apply(
     path: string,
@@ -100,8 +102,10 @@ export function createSchemaStore(options: {
     let again = false;
     let session = -1;
 
-    const openPaths = (state: WorkspaceState): string[] =>
-      state.tabs.filter((t) => t.kind === "schema").map((t) => t.path);
+    /** How many mounted pages watch each path. */
+    const watched = new Map<string, number>();
+    /** The paths whose views are kept up to date. */
+    const openPaths = (): string[] => [...watched.keys()];
 
     const update = (path: string, patch: Partial<SchemaTabState>): void =>
       set((s) => ({
@@ -123,7 +127,7 @@ export function createSchemaStore(options: {
           const now = workspace.getState();
           if (now.summary === null) break;
           const mine = now.session;
-          for (const path of openPaths(workspace.getState())) {
+          for (const path of openPaths()) {
             const state = workspace.getState();
             if (state.session !== mine || state.summary === null) break;
             if (get().tabs[path]?.revision === state.summary.revision) continue;
@@ -207,7 +211,7 @@ export function createSchemaStore(options: {
       if (revision === null) return;
       const tabs = get().tabs;
       let needed = false;
-      for (const path of openPaths(state)) {
+      for (const path of openPaths()) {
         const have = tabs[path];
         if (have === undefined) update(path, NEW_TAB);
         if (have?.revision !== revision) needed = true;
@@ -224,6 +228,20 @@ export function createSchemaStore(options: {
       tabs: {},
 
       refresh: pull,
+
+      watch(path) {
+        watched.set(path, (watched.get(path) ?? 0) + 1);
+        if (get().tabs[path] === undefined) update(path, NEW_TAB);
+        void pull();
+        let released = false;
+        return () => {
+          if (released) return;
+          released = true;
+          const left = (watched.get(path) ?? 1) - 1;
+          if (left > 0) watched.set(path, left);
+          else watched.delete(path);
+        };
+      },
 
       apply: (path, form, label) => send(path, form, label),
 

@@ -5,7 +5,7 @@ description: Use the config form to set manifest, process, profile and container
 
 import Screenshot from "../../../components/Screenshot.astro";
 
-Open the **Files** tab and choose **Configuration** to edit `nextflow.config` as a form. **Split** and **Code** show the file itself.
+Choose **Config** in the bar on the left to edit `nextflow.config` as a form. **Split** and **Code** show the file itself.
 
 <Screenshot
   name="config-form"
@@ -44,4 +44,4 @@ Each selector shows how many processes it matches. If it matches none, check the
 
 ## Work with several config files
 
-An `includeConfig` line is a link. Choose it to open that file in its own tab. nf-builder keeps options that it doesn't know, and marks them with a warning.
+If the project has more than one config file, they are listed at the left of the page. An `includeConfig` line is a link that opens its file on the same page. nf-builder keeps options that it doesn't know, and marks them with a warning.

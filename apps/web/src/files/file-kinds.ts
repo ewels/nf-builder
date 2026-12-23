@@ -1,9 +1,5 @@
 // What kind of editor a project file gets (F-605, FI-30, FI-32, UX-52). Pure and eager: no Monaco, no Shiki.
-import {
-  languageOf,
-  METRO_MMD_PATH,
-  type WorkflowRef,
-} from "@nf-builder/engine";
+import { languageOf, type WorkflowRef } from "@nf-builder/engine";
 
 export type EditorLanguage =
   | "nextflow"
@@ -78,14 +74,10 @@ export function editorLanguageOf(path: string): EditorLanguage {
   return "plaintext";
 }
 
-type FileEditor = "markdown" | "metro" | "code";
+type FileEditor = "markdown" | "code";
 
-/**
- * Markdown exactly when the engine's AR-01 rule says so, so `README.MD` opens as code; the metro map for exactly the
- * `.mmd` nf-builder draws (F-716); every other file as code.
- */
+/** Markdown exactly when the engine's AR-01 rule says so, so `README.MD` opens as code; every other file as code. */
 export function fileEditorOf(path: string): FileEditor {
-  if (path === METRO_MMD_PATH) return "metro";
   return languageOf(path) === "markdown" ? "markdown" : "code";
 }
 
@@ -102,7 +94,3 @@ export function openTargetOf(
   const ref = inFile.find((w) => w.name === null) ?? inFile[0];
   return ref === undefined ? { kind: "file" } : { kind: "workflow", ref };
 }
-
-/** The one file the schema builder opens for: the pipeline's `nextflow_schema.json` at the project root (F-602, FI-10). */
-export const isPipelineSchema = (path: string): boolean =>
-  path === "nextflow_schema.json";

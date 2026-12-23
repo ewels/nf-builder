@@ -112,11 +112,6 @@ function show(
     root.render(
       <SchemaEditorView
         view={view}
-        path={
-          view.mode === "rows"
-            ? "assets/schema_input.json"
-            : "nextflow_schema.json"
-        }
         selected={null}
         expanded={[]}
         edit={{ apply, addOffer }}
@@ -616,32 +611,38 @@ describe("F-715 schema builder rows and groups", () => {
     expect(document.activeElement).toBe(q("[data-add-group]"));
   });
 
-  it("F-715 step 1 FI-13: the Parameters / Samplesheet rows control opens the other file and disables a missing target", () => {
-    const onOpenSheet = vi.fn();
-    show(viewOf({ samplesheets: { input: "assets/schema_input.json" } }), {
-      onOpenSheet,
-    });
-    const radios = [
-      ...host.querySelectorAll('[role="radio"]'),
-    ] as HTMLButtonElement[];
-    expect(
-      radios.map((r) => [r.textContent, r.getAttribute("aria-checked")]),
-    ).toEqual([
-      ["Parameters", "true"],
-      ["Samplesheet rows", "false"],
-    ]);
-    const group = q('[role="radiogroup"][aria-label="Schema"]');
-    expect(
-      document.getElementById(group.getAttribute("aria-describedby") ?? "")
-        ?.textContent,
-    ).toBe("Opens the other schema file");
-    click(radios[1] as HTMLElement);
-    expect(onOpenSheet).toHaveBeenCalledWith("assets/schema_input.json");
-    show(viewOf(), { onOpenSheet });
-    const none = [
-      ...host.querySelectorAll('[role="radio"]'),
-    ] as HTMLButtonElement[];
-    expect(none.map((r) => r.disabled)).toEqual([false, true]);
+  it("F-720 FI-10: the parameters toolbar counts the params and groups beside Add group, and has no switch between the schema files", () => {
+    show(viewOf({ samplesheets: { input: "assets/schema_input.json" } }));
+    const toolbar = q(".schema-toolbar");
+    expect(toolbar.querySelector(".schema-count")?.textContent).toBe(
+      "4 parameters in 2 groups. Drag rows to reorder them.",
+    );
+    expect(toolbar.querySelector("[data-add-group]")).not.toBeNull();
+    expect(host.querySelector('[role="radiogroup"]')).toBeNull();
+    show(
+      viewOf({
+        form: {
+          groups: [
+            {
+              origin: "io",
+              key: "io",
+              title: "IO",
+              description: "",
+              params: [row("input")],
+            },
+          ],
+          ungrouped: [],
+        },
+      }),
+    );
+    expect(q(".schema-count").textContent).toBe(
+      "1 parameter in 1 group. Drag rows to reorder them.",
+    );
+  });
+
+  it("F-720 FI-13: rows mode has no toolbar", () => {
+    show(viewOf({ mode: "rows", form: null, rows: { columns: [] } }));
+    expect(host.querySelector(".schema-toolbar")).toBeNull();
   });
 
   it("F-715 step 2 FI-10: the expanded row is form rows Name, Type, Format, Default, Description, Help text, Allowed values, Pattern with its hint, Schema with Edit samplesheet, and Flags with Required and Hidden in one row", () => {

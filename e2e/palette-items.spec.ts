@@ -18,6 +18,7 @@ import {
   projectFiles,
 } from "./palette-add.ts";
 import { appStarted, createProjectInUi, readFile } from "./projects.ts";
+import { openPage } from "./rail.ts";
 import { canvasNodeIds } from "./templates.ts";
 
 const CASES = join(REPO_ROOT, "tools/oracle/cases");
@@ -284,10 +285,10 @@ test("F-314 UX-12: Plugins & config items add an empty scope to nextflow.config 
     `${before}\ndocker {\n}\n`,
   );
   await undoCount(page).toBe(1);
-  // the config tab is open now; a scope needs no workflow, so adding works from it
-  await expect(
-    page.getByRole("tab", { name: "nextflow.config" }),
-  ).toBeVisible();
+  // the Configuration page shows the file now (ADR 0132); back on Workflow the next item is added
+  await expect(page.locator(".page-path")).toHaveText("nextflow.config");
+  await openPage(page, "Workflow");
+  await openCategory(page, "Plugins & config");
   await add(page, "manifest");
   await expect(addStatus(page)).toHaveText(
     "nextflow.config already has a manifest scope.",

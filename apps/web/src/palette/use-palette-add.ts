@@ -204,6 +204,6 @@ export async function paletteAdd(
   }
   if (outcome.path !== null) filesStore.getState().reveal(outcome.path);
   say(outcome.summary);
-  // the config tab opens after the toast: the scope is the thing the user asked for (ADR 0061)
+  // the config file opens after the toast, on the Config page: the scope is the thing the user asked for (ADR 0061, 0132)
   if (outcome.open !== null) await state.openFile(outcome.open);
 }

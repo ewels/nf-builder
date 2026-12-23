@@ -25,7 +25,7 @@ To connect nodes from the keyboard, open the menu of a node and choose **Connect
 
 | Keys | Action |
 |---|---|
-| <kbd>G</kbd> | First view of the tab: Graph, Form or Preview |
+| <kbd>G</kbd> | First view of the tab or page: Graph, Form, Preview or Map |
 | <kbd>S</kbd> | Split view |
 | <kbd>C</kbd> | Code view |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo |

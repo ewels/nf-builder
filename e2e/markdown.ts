@@ -61,7 +61,7 @@ interface PathHook {
 export const openPathInUi = (
   page: Page,
   path: string,
-): Promise<"workflow" | "file" | "binary" | "missing"> =>
+): Promise<"workflow" | "file" | "page" | "binary" | "missing"> =>
   page.evaluate(
     (p) =>
       (

@@ -69,7 +69,7 @@ async function addTimes(page: Page): Promise<void> {
 }
 
 /** Opens nextflow_schema.json from the Files view and waits for the form. */
-async function openSchemaTab(page: Page): Promise<void> {
+async function openSchemaPage(page: Page): Promise<void> {
   await showFiles(page);
   await treeRow(page, SCHEMA).click();
   await expect(page.locator('[data-schema-state="ready"]')).toBeVisible();
@@ -112,7 +112,7 @@ test("F-602 step 1: adding a param in the params block offers its schema entry; 
   await addTimes(page);
   await expect.poll(() => codes(page)).toContain("schema-missing-param");
   const afterPopup = await historyStatus(page);
-  await openSchemaTab(page);
+  await openSchemaPage(page);
   const offers = schemaPane(page).getByRole("region", {
     name: "Not in the schema",
   });
@@ -142,7 +142,7 @@ test("F-602 step 2: changing a type in the schema puts a diagnostic with a quick
   const watch = await watchForCspViolations(page);
   await start(page, "schema-step-2");
   await addTimes(page);
-  await openSchemaTab(page);
+  await openSchemaPage(page);
   await schemaPane(page)
     .getByRole("button", { name: "Add times to the schema" })
     .click();
@@ -182,7 +182,7 @@ test("F-602 FI-10: drag reorders and regroups, and every property is editable", 
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   const watch = await watchForCspViolations(page);
   await start(page, "schema-fi-10");
-  await openSchemaTab(page);
+  await openSchemaPage(page);
   const order = async () =>
     Object.keys(
       (await schemaJson(page)).$defs.greeting_options?.properties ?? {},
@@ -293,7 +293,7 @@ test("F-602 FI-12: an invalid schema shows Ajv errors in the problems panel and 
   await expect(problemsReady(page)).toBeVisible();
   await statusCount(page, "problems").click();
   await expect(problemRow(page, "schema-invalid")).toHaveCount(1);
-  await openSchemaTab(page);
+  await openSchemaPage(page);
   await expect(entry(page, "greeting").locator(".schema-badge")).toHaveText(
     "Invalid",
   );

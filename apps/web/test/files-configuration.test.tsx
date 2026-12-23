@@ -1,38 +1,20 @@
-// @vitest-environment jsdom
-import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
 import { FilesPanelView } from "../src/files/files-panel";
 
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
-
-describe("F-318 files configuration button", () => {
-  it("F-318 UX-16 FI-01: the Configuration button opens the config tab", async () => {
-    const open = vi.fn();
-    const host = document.createElement("div");
-    document.body.append(host);
-    const root = createRoot(host);
-    await act(async () =>
-      root.render(
-        <FilesPanelView
-          status="ready"
-          message={null}
-          rows={[]}
-          selected={null}
-          onSelect={() => undefined}
-          onActivate={() => undefined}
-          onOpenConfig={open}
-        />,
-      ),
+describe("F-318 files view and configuration", () => {
+  it("F-318 F-720 UX-16 ADR-0132: the Files view has no Configuration button; the configuration is on the rail", () => {
+    const markup = renderToStaticMarkup(
+      <FilesPanelView
+        status="ready"
+        message={null}
+        rows={[]}
+        selected={null}
+        onSelect={() => undefined}
+        onActivate={() => undefined}
+      />,
     );
-    const button = [...host.querySelectorAll("button")].find(
-      (b) => b.textContent === "Configuration",
-    ) as HTMLButtonElement;
-    await act(async () => button.click());
-    expect(open).toHaveBeenCalledTimes(1);
-    act(() => root.unmount());
-    host.remove();
+    expect(markup).not.toContain("Configuration");
+    expect(markup).toContain('aria-label="New file"');
   });
 });

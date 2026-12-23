@@ -15,7 +15,7 @@ export const F601_SELECTORS = join(CASES, "f601-selectors");
 export const F601_FORMS_AFTER = join(CASES, "f601-forms-after");
 
 /** Opens a fixture directory as the project, waits for its canvas, then opens `path` from the entry summary's link. */
-export async function openConfigTab(
+export async function openConfigPage(
   page: Page,
   dir: string,
   path = "nextflow.config",

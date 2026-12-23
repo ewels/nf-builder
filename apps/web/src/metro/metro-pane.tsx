@@ -1,15 +1,13 @@
-// The metro map tab's drawing (F-716, FI-55, UX-27): the stored SVG as an image, or why there is none. Presentational
-// apart from reading the metro store (AR-31); the SVG text becomes a `blob:` URL (ADR 0059).
-import { METRO_SVG_PATH, readMetroHeader } from "@nf-builder/engine";
+// The metro map's drawing (F-716, F-720, FI-55, UX-27): the stored SVG as an image, or why there is none, with its zoom
+// card and where the map comes from. Presentational apart from reading the metro store (AR-31); the SVG text becomes a
+// `blob:` URL (ADR 0059).
 import { type JSX, useState } from "react";
-import { downloadBytes } from "../project/download";
-import { useProjects } from "../project/project-store";
-import { useReadOnly } from "../read-only/read-only-store";
 import { ActionIcon } from "../ui/action-icons";
 import { IconButton } from "../ui/icon-button";
 import { Notice } from "../ui/notice";
 import { EmptyState, ErrorState } from "../ui/state";
 import { MetroDrawing } from "./metro-drawing";
+import { METRO_COPY, metroFileState } from "./metro-state";
 import { type MetroStatus, useMetro } from "./metro-store";
 import { useMetroOutOfDate } from "./out-of-date";
 import { useSvgUrl } from "./use-svg-url";
@@ -25,11 +23,10 @@ export interface MetroPaneViewProps {
   readonly marked: boolean;
   /** The SVG at the metro path isn't the builder's own. */
   readonly foreign: boolean;
-  /** Edited by hand and the entry workflow changed since: the banner and Regenerate… show. */
+  /** Edited by hand and the entry workflow changed since: the banner shows. */
   readonly outOfDate: boolean;
-  readonly readOnly: boolean;
-  readonly onRegenerate: () => void;
-  readonly onDownload: () => void;
+  /** Where the map comes from; null until the file is read. */
+  readonly note: string | null;
 }
 
 export function MetroPaneView(p: MetroPaneViewProps): JSX.Element {
@@ -45,21 +42,7 @@ export function MetroPaneView(p: MetroPaneViewProps): JSX.Element {
       {p.outOfDate || p.foreign ? (
         <div className="metro-banner">
           {p.outOfDate ? (
-            <Notice
-              tone="warning"
-              icon={false}
-              action={
-                p.readOnly ? undefined : (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={p.onRegenerate}
-                  >
-                    Regenerate…
-                  </button>
-                )
-              }
-            >
+            <Notice tone="warning" icon={false}>
               The entry workflow changed since this map was drawn.
             </Notice>
           ) : null}
@@ -71,7 +54,10 @@ export function MetroPaneView(p: MetroPaneViewProps): JSX.Element {
           ) : null}
         </div>
       ) : null}
-      <div className="metro-stage">
+      <div
+        className="metro-stage"
+        data-banner={p.outOfDate || p.foreign ? "true" : undefined}
+      >
         {busy ? (
           <MetroDrawing firstRun={p.status === "loading"} />
         ) : p.status === "error" ? (
@@ -101,71 +87,67 @@ export function MetroPaneView(p: MetroPaneViewProps): JSX.Element {
           </EmptyState>
         )}
       </div>
-      {shown ? (
-        <div className="metro-toolbar" role="toolbar" aria-label="Map view">
-          <IconButton
-            size="sm"
-            variant="outline"
-            label="Zoom out"
-            icon={<ActionIcon name="minus" />}
-            disabled={zoomStep(zoom, -1) === zoom}
-            onClick={() => setZoom((z) => zoomStep(z, -1))}
-          />
-          <IconButton
-            size="sm"
-            variant="outline"
-            label="Zoom in"
-            icon={<ActionIcon name="plus" />}
-            disabled={zoomStep(zoom, 1) === zoom}
-            onClick={() => setZoom((z) => zoomStep(z, 1))}
-          />
-          <IconButton
-            size="sm"
-            variant="outline"
-            label="Download SVG"
-            icon={<ActionIcon name="download" />}
-            onClick={p.onDownload}
-          />
+      <div className="metro-footer">
+        {shown ? (
+          <div className="metro-toolbar" role="toolbar" aria-label="Map view">
+            <IconButton
+              size="sm"
+              label="Zoom out"
+              icon={<ActionIcon name="minus" />}
+              disabled={zoomStep(zoom, -1) === zoom}
+              onClick={() => setZoom((z) => zoomStep(z, -1))}
+            />
+            <span className="metro-zoom-level">{zoom * 100}%</span>
+            <IconButton
+              size="sm"
+              label="Zoom in"
+              icon={<ActionIcon name="plus" />}
+              disabled={zoomStep(zoom, 1) === zoom}
+              onClick={() => setZoom((z) => zoomStep(z, 1))}
+            />
+            <IconButton
+              size="sm"
+              label="Fit map"
+              icon={<ActionIcon name="fit" />}
+              onClick={() => setZoom(1)}
+            />
+          </div>
+        ) : null}
+        <div className="metro-note">
+          {p.note === null ? null : <p>{p.note}</p>}
+          <a
+            href="https://github.com/seqeralabs/nf-metro"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            About nf-metro
+          </a>
         </div>
-      ) : null}
+      </div>
     </section>
   );
 }
 
-export function MetroPane({ path }: { readonly path: string }): JSX.Element {
+export function MetroPane(): JSX.Element {
   const files = useMetro((s) => s.files);
   const stations = useMetro((s) => s.stations);
   const status = useMetro((s) => s.status);
   const message = useMetro((s) => s.message);
   const foreign = useMetro((s) => s.foreignSvg);
-  const svg = files?.svg ?? null;
-  const svgUrl = useSvgUrl(svg);
+  const svgUrl = useSvgUrl(files?.svg ?? null);
   const outOfDate = useMetroOutOfDate();
-  const readOnly = useReadOnly();
-  const showDialog = useProjects((s) => s.showDialog);
+  const mmd = files?.mmd ?? null;
+  const state = mmd === null ? null : metroFileState(mmd);
   return (
-    <div data-metro-path={path} className="metro-pane-host">
-      <MetroPaneView
-        svgUrl={svgUrl}
-        status={status}
-        message={message}
-        stations={stations}
-        marked={files?.mmd == null || readMetroHeader(files.mmd) !== null}
-        foreign={foreign}
-        outOfDate={outOfDate}
-        readOnly={readOnly}
-        onRegenerate={() => showDialog({ kind: "regenerate-metro" })}
-        onDownload={() => {
-          if (svg === null) return;
-          downloadBytes(
-            new TextEncoder().encode(svg),
-            METRO_SVG_PATH.slice(METRO_SVG_PATH.lastIndexOf("/") + 1),
-            undefined,
-            undefined,
-            "image/svg+xml",
-          );
-        }}
-      />
-    </div>
+    <MetroPaneView
+      svgUrl={svgUrl}
+      status={status}
+      message={message}
+      stations={stations}
+      marked={state !== "unmarked"}
+      foreign={foreign}
+      outOfDate={outOfDate}
+      note={state === null ? null : METRO_COPY[state]}
+    />
   );
 }

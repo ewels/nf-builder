@@ -153,13 +153,40 @@ function setup(options: { refuse?: boolean; view?: SchemaView } = {}) {
 const PATH = "nextflow_schema.json";
 const SHEET = "assets/schema_input.json";
 
+describe("F-720 schema store watched paths", () => {
+  const views = (calls: string[]) => calls.filter((c) => c.startsWith("view"));
+
+  it("F-720 step 1 ADR-0132: watch pulls a path with no tab at each new revision, until every watch is released", async () => {
+    const { workspace, schema, calls, settle, bump } = setup();
+    await workspace.getState().show(summaryAt(1));
+    await settle();
+    const first = schema.getState().watch(PATH);
+    const second = schema.getState().watch(PATH);
+    expect(schema.getState().tabs[PATH]?.status).toBe("loading");
+    await settle();
+    expect(schema.getState().tabs[PATH]?.status).toBe("ready");
+    expect(views(calls)).toHaveLength(1);
+    expect(workspace.getState().tabs.map((t) => t.path)).not.toContain(PATH);
+    first();
+    first();
+    await bump();
+    await settle();
+    expect(views(calls)).toHaveLength(2);
+    second();
+    await bump();
+    await settle();
+    expect(views(calls)).toHaveLength(2);
+    expect(schema.getState().tabs[PATH]?.revision).toBe(2);
+  });
+});
+
 describe("F-602 schema store", () => {
-  it("F-602 FI-10: opening the schema tab pulls its view once per revision", async () => {
+  it("F-602 FI-10: watching the schema file pulls its view once per revision", async () => {
     const { workspace, schema, calls, settle, bump } = setup();
     await workspace.getState().show(summaryAt(1));
     await settle();
     expect(calls.filter((c) => c.startsWith("view"))).toEqual([]);
-    await workspace.getState().openFile(PATH);
+    schema.getState().watch(PATH);
     expect(schema.getState().tabs[PATH]?.status).toBe("loading");
     await settle();
     expect(schema.getState().tabs[PATH]).toMatchObject({
@@ -177,7 +204,7 @@ describe("F-602 schema store", () => {
   it("F-602 FI-10: apply sends the pending code edits first, then one updateSchema, and keeps the label as the notice", async () => {
     const { workspace, schema, calls, applied, settle } = setup();
     await workspace.getState().show(summaryAt(1));
-    await workspace.getState().openFile(PATH);
+    schema.getState().watch(PATH);
     await settle();
     const outcome = await schema
       .getState()
@@ -205,7 +232,7 @@ describe("F-602 schema store", () => {
     };
     const { workspace, schema, calls, applied, settle } = setup({ view });
     await workspace.getState().show(summaryAt(1));
-    await workspace.getState().openFile(SHEET);
+    schema.getState().watch(SHEET);
     await settle();
     const outcome = await schema
       .getState()
@@ -230,7 +257,7 @@ describe("F-602 schema store", () => {
   it("F-602 FI-12: a refused change shows the refusal and pulls the view again", async () => {
     const { workspace, schema, calls, settle } = setup({ refuse: true });
     await workspace.getState().show(summaryAt(1));
-    await workspace.getState().openFile(PATH);
+    schema.getState().watch(PATH);
     await settle();
     await schema.getState().apply(PATH, form, "x");
     await settle();
@@ -243,7 +270,7 @@ describe("F-602 schema store", () => {
   it("F-602 FI-10: a renamed param keeps its selection and open editor", async () => {
     const { workspace, schema, settle } = setup();
     await workspace.getState().show(summaryAt(1));
-    await workspace.getState().openFile(PATH);
+    schema.getState().watch(PATH);
     await settle();
     schema.getState().select(PATH, "greeting");
     const renamed: SchemaForm = {
@@ -265,7 +292,7 @@ describe("F-602 schema store", () => {
   it("F-602 FI-10 UX-41: select opens the row and asks for a field's focus; toggle and clearFocus are per tab", async () => {
     const { workspace, schema, settle } = setup();
     await workspace.getState().show(summaryAt(1));
-    await workspace.getState().openFile(PATH);
+    schema.getState().watch(PATH);
     await settle();
     schema.getState().select(PATH, "greeting", "description");
     expect(schema.getState().tabs[PATH]).toMatchObject({
@@ -284,7 +311,7 @@ describe("F-602 schema store", () => {
   it("F-602 step 1: addOffer sends the offer's entry in the chosen group; create builds a file from the offers", async () => {
     const { workspace, schema, applied, settle } = setup();
     await workspace.getState().show(summaryAt(1));
-    await workspace.getState().openFile(PATH);
+    schema.getState().watch(PATH);
     await settle();
     await schema.getState().addOffer(PATH, "times", "io");
     const sent = applied[0] as { form: SchemaForm };

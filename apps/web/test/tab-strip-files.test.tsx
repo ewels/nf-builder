@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { configTabFor, fileTabFor } from "../src/canvas/canvas-store";
+import { fileTabFor } from "../src/canvas/canvas-store";
 import { CodePane } from "../src/code/code-pane";
 import { TabStripView } from "../src/shell/tab-strip";
 
@@ -71,14 +71,5 @@ describe("F-210 file tabs", () => {
     expect(renderToStaticMarkup(<CodePane path="main.nf" />)).not.toContain(
       "Read-only",
     );
-  });
-});
-
-describe("F-601 config tabs", () => {
-  it("F-601 UX-20: a config tab closes like a file tab", () => {
-    const markup = html(configTabFor("conf/base.config"));
-    expect(markup).toContain("workflow-tab-close");
-    expect(markup).toContain('aria-keyshortcuts="Delete"');
-    expect(markup).toContain('title="conf/base.config"');
   });
 });

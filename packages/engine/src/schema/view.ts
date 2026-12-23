@@ -1,4 +1,4 @@
-// What the schema tab shows (F-602, FI-10 to FI-12): the form, the params the schema lacks, and the file's diagnostics.
+// What a schema page's form shows (F-602, FI-10 to FI-12): the form, the params the schema lacks, and the file's diagnostics.
 import type {
   Diagnostic,
   SamplesheetLinkView,
@@ -73,7 +73,7 @@ export function schemaView(input: {
   };
 }
 
-/** What the schema tab shows for a samplesheet schema (F-603, FI-13): its columns, the record it matches and the findings. */
+/** What the form shows for a samplesheet schema (F-603, FI-13): its columns, the record it matches and the findings. */
 export function samplesheetView(input: {
   readonly text: string;
   readonly link: SamplesheetLinkView | null;

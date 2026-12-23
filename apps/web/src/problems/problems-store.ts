@@ -31,6 +31,7 @@ import {
 import { isReadOnly } from "../read-only/read-only-store";
 import { pluginStore } from "../registry/plugin-store";
 import { type SchemaActions, schemaStore } from "../schema/schema-store";
+import { pageStore } from "../shell/page-store";
 import type { PageEngineApi } from "../workspace/types";
 
 export type DiagnosticsStatus =
@@ -318,18 +319,21 @@ export function createProblemsStore(options: {
             });
             return;
           }
-          const active = ws().tabs.find((t) => t.id === ws().activeTab);
-          if (active !== undefined && active.mode !== "graph")
-            ws().setMode(active.id, "graph");
+          // the Parameters page, in Form at the field
+          pageStore.getState().setMode(target.path, "graph");
           schema.select(target.path, target.param, "description");
           return;
         }
-        if ((await ws().openPath(target.path)) === "missing") {
+        const opened = await ws().openPath(target.path);
+        if (opened === "missing") {
           set({ notice: `${target.path} doesn't exist in this project yet.` });
           return;
         }
-        const tab = ws().tabs.find((t) => t.id === ws().activeTab);
-        if (tab?.mode === "graph") ws().setMode(tab.id, "split");
+        // a page turns to Split in revealCode; the active tab is about another file then
+        if (opened !== "page") {
+          const tab = ws().tabs.find((t) => t.id === ws().activeTab);
+          if (tab?.mode === "graph") ws().setMode(tab.id, "split");
+        }
         ws().revealCode(target.path, target.range);
       },
 

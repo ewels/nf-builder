@@ -58,9 +58,9 @@ test.beforeEach(({ browserName: _b }, testInfo) => {
 });
 
 const PAGES = [
-  { item: /^Params/, title: "Params" },
-  { item: /^Samplesheet/, title: "Samplesheet" },
-  { item: /^Config/, title: "Config" },
+  { item: /^Params/, title: "Parameters" },
+  { item: /^Samplesheet/, title: "Samplesheets" },
+  { item: /^Config/, title: "Configuration" },
   { item: /^Metro map/, title: "Metro map" },
   { item: /^Docs site/, title: "Docs site" },
   { item: /^Settings/, title: "Project settings" },
@@ -166,20 +166,16 @@ test("F-719 step 1 UX-01: adding a metro map clears its + and undo brings it bac
   const marked = railItem(page, "Metro map, not created yet");
   await expect(marked.locator(".rail-missing")).toBeVisible();
   await marked.click();
-  await page.getByRole("button", { name: "Add metro map…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add metro map" });
-  await dialog.getByRole("button", { name: "Add metro map" }).click();
-  await dialog.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Add metro map" }).click();
   const item = railItem(page, "Metro map");
   await expect(item).toHaveAttribute("aria-current", "page");
   await expect(item.locator(".rail-missing")).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Open metro map" }),
-  ).toBeFocused();
+  // the page changed in place: the title has the focus
+  await expect(pageTitle(page)).toBeFocused();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(marked.locator(".rail-missing")).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Add metro map…" }),
+    page.getByRole("button", { name: "Add metro map" }),
   ).toBeVisible();
 });
 
@@ -448,7 +444,7 @@ test("F-719 step 4 UX-03: a problem chosen on Settings shows Workflow at its pla
   );
   await expect.poll(() => editorSelection(page)).toBe("3:1-3:9");
 
-  // a config problem: the configuration's tab
+  // a config problem: the Configuration page, in Split (ADR 0132)
   await page.evaluate(
     async (text) => {
       await (
@@ -475,10 +471,12 @@ test("F-719 step 4 UX-03: a problem chosen on Settings shows Workflow at its pla
     .first()
     .locator(".problem-go")
     .click();
-  await expect(current(page)).toHaveAccessibleName("Workflow");
-  await expect(
-    page.getByRole("tab", { name: "nextflow.config" }),
-  ).toHaveAttribute("aria-selected", "true");
+  await expect(current(page)).toHaveAccessibleName("Config");
+  await expect(page.locator(".page-path")).toHaveText("nextflow.config");
+  await expect(page.locator(".page-panel")).toHaveAttribute(
+    "data-view-mode",
+    "split",
+  );
 });
 
 test("F-719 step 4 UX-03 UX-70: Describe on Settings opens the popup on Workflow, and Escape leaves focus in the centre", async ({
@@ -511,21 +509,6 @@ test("F-719 step 4 UX-03 UX-70: Describe on Settings opens the popup on Workflow
       }),
     )
     .toBe(true);
-});
-
-test("F-719 step 4 ADR-0131: opening the Files view from another page returns to Workflow with its tree focused", async ({
-  page,
-}) => {
-  await blank(page, "Files");
-  await openPage(page, "Samplesheet");
-  await page.getByRole("button", { name: "Open files" }).click();
-  await expect(current(page)).toHaveAccessibleName("Workflow");
-  await expect(page.getByRole("treeitem").first()).toBeVisible();
-  await expect
-    .poll(() =>
-      page.evaluate(() => document.activeElement?.getAttribute("role")),
-    )
-    .toBe("treeitem");
 });
 
 test("F-719 step 4 UX-70: canvas keys do nothing on Settings; undo works", async ({
@@ -804,51 +787,36 @@ test("F-719 step 3 UX-01: opening, creating or importing a project from Settings
   await expect(page.locator(".welcome")).toBeVisible();
 });
 
-test("F-719 step 1 ADR-0131: each interim page's button leads to today's tab or dialog", async ({
+test("F-719 step 1 ADR-0131: every rail page holds its editor, or offers to create its file", async ({
   page,
 }) => {
-  await blank(page, "Interim");
-  const tab = (name: string | RegExp) => page.getByRole("tab", { name });
-  const follow = async (item: RegExp, button: string, opened: RegExp) => {
+  await blank(page, "Pages");
+  // F-720: every editor is a page (ADR 0132)
+  const editorPage = async (item: RegExp, path: string) => {
     await openPage(page, item);
-    await page.getByRole("button", { name: button, exact: true }).click();
-    await expect(current(page)).toHaveAccessibleName("Workflow");
-    await expect(tab(opened)).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator(".page-path")).toHaveText(path);
+    await expect(page.locator(".page-panel")).toBeVisible();
   };
-  await follow(/^Params/, "Open parameters", /nextflow_schema\.json/);
-  await follow(/^Config/, "Open configuration", /nextflow\.config/);
+  await editorPage(/^Params/, "nextflow_schema.json");
+  await editorPage(/^Config/, "nextflow.config");
 
-  // the two dialogs leave the page open, with focus back on the button
-  for (const [item, add, title, open, opened] of [
-    [
-      /^Metro map/,
-      "Add metro map…",
-      "Add metro map",
-      "Open metro map",
-      /metro/i,
-    ],
-    [
-      /^Docs site/,
-      "Add docs publishing…",
-      "Add docs publishing",
-      "Open docs workflow",
-      /docs\.yml/,
-    ],
-  ] as const) {
-    await openPage(page, item);
-    const button = page.getByRole("button", { name: add });
-    const dialog = page.getByRole("dialog", { name: title });
-    await button.click();
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    await dialog.waitFor({ state: "hidden" });
-    await expect(button).toBeFocused();
-    await button.click();
-    // the docs dialog names the number of files it adds
-    await dialog.getByRole("button", { name: /^Add / }).click();
-    await dialog.waitFor({ state: "hidden" });
-    await expect(page.getByRole("button", { name: open })).toBeFocused();
-    await follow(item, open, opened);
-  }
+  // adding leaves the page open, now with the file, and the focus at its title
+  await openPage(page, /^Metro map/);
+  await page.getByRole("button", { name: "Add metro map" }).click();
+  await expect(pageTitle(page)).toBeFocused();
+  await editorPage(/^Metro map/, "assets/metro_map.mmd");
+
+  await openPage(page, /^Docs site/);
+  await page.getByRole("button", { name: /^Add \d+ files?$/ }).click();
+  await expect(pageTitle(page)).toBeFocused();
+  await page
+    .getByRole("button", { name: ".github/workflows/docs.yml" })
+    .click();
+  await expect(current(page)).toHaveAccessibleName("Workflow");
+  await expect(page.getByRole("tab", { name: /docs\.yml/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
 
   // the states a blank project doesn't start in
   await writeFiles(page, [
@@ -865,16 +833,14 @@ test("F-719 step 1 ADR-0131: each interim page's button leads to today's tab or 
       ),
     },
   ]);
-  await follow(/^Samplesheet/, "Open samplesheet", /schema_input\.json/);
+  await editorPage(/^Samplesheet/, "assets/schema_input.json");
   await openPage(page, /^Config/);
-  await page.getByRole("button", { name: "Open files" }).click();
-  await expect(current(page)).toHaveAccessibleName("Workflow");
-  await expect
-    .poll(() =>
-      page.evaluate(() => document.activeElement?.getAttribute("role")),
-    )
-    .toBe("treeitem");
-  await follow(/^Params/, "Create schema", /nextflow_schema\.json/);
+  await expect(
+    page.getByRole("button", { name: "Create nextflow.config" }),
+  ).toBeVisible();
+  await openPage(page, /^Params/);
+  await page.getByRole("button", { name: "Create schema" }).click();
+  await editorPage(/^Params/, "nextflow_schema.json");
 });
 
 test("F-719 step 2 UX-63: a changed file chosen from Settings shows the Changes tab, and a moved branch shows ! on the GitHub item", async ({
