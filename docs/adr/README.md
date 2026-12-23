@@ -136,3 +136,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0130](0130-search-in-the-files-view.md) | Search the Files view by text or glob, in a flat list | Accepted (agent) |
 | [0131](0131-editor-rail-and-pages.md) | Open every project editor as a full page from a permanent rail | Accepted (agent) |
 | [0132](0132-editor-pages.md) | Route each page file to its page, with its own view mode and a page for a missing file | Accepted (agent) |
+| [0134](0134-github-page.md) | Make GitHub a page, and keep its draft and push outside it | Accepted (agent) |
