@@ -16,6 +16,7 @@ ADR 0096 knows one samplesheet schema: the first a parameter names, or `assets/s
 5. **Any parameter whose type can name a file can be chosen**: a path, a string, a channel, or a collection of anything but numbers and flags. Columns come from a record's fields by ADR 0096's rules; a type it doesn't compare becomes a plain string. No `meta` key is written.
 6. **`samplesheets()`** is a new engine query, which gives the page both groups, the parameters and the record each file matches.
 7. **Unlinked schemas are checked too**: `schemaKind` and `schemaView` accept them, so they open on the page, and their problems show in the panel.
+8. **When `nextflow_schema.json` can't be read** the links aren't known, so every file lists as not linked and stays editable. Creating, linking and unlinking are refused until it is fixed.
 
 This amends ADR 0096 (one conventional path, routing, and what it deferred), ADR 0109 point 1 (the switch between parameters and rows), ADR 0132 point 8, and the command and query lists of ADR 0043.
 
