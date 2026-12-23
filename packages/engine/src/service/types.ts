@@ -273,6 +273,8 @@ export interface MetroPreview {
   readonly title: string | null;
   /** The file has the marker and its text no longer matches it. */
   readonly handEdited: boolean;
+  /** Whose the SVG at docs/images/metro_map.svg is: there is none, nf-builder's drawing, or the user's own (F-724). */
+  readonly svg: "none" | "own" | "foreign";
 }
 
 /** The rendered SVG of the metro map, written beside the project's files (F-607, FI-54). */

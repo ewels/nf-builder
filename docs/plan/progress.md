@@ -1433,3 +1433,12 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - State: `pnpm check` green (626 files, 5610 tests); the full Chromium e2e suite green locally (707 passed, 2 skipped). Tests of the dialog and the tab moved to the page. The six new `@visual` baselines come from PR #136's CI artifacts, viewed and committed (ADR 0021).
 - Review: one blocking finding, fixed: after an undo on the page the diff kept the old text while a push would send the new. Also fixed: a push that ended for one project cleared "branch moved" on another, Retry lost the focus, and the names of the two sides of every diff, which Monaco clears. A second review found one more, also fixed: after Retry with a blank commit message, typing a new one could press the push button. A third found nothing blocking; fixed from it: the focus could jump to Branch name while typing elsewhere, a failed branch check removed that field, and holding Enter on Retry pushed again and again.
 - Blockers: none new.
+
+## 2026-12-23 · F-724: imported metro maps · Claude (maintainer-directed)
+- Did: a step of issue 132. A metro map that nf-builder didn't make is drawn in memory while its page is open, and never written. A picker chooses between several maps. "Replace with a generated map…" shows the diff first, and replaces the user's picture only when a box is ticked. A map that can't be drawn shows nf-metro's reason and Open Code.
+- Decisions: [ADR 0136](../adr/0136-imported-metro-maps.md) (amends ADRs 0097, 0110 and 0132). The maintainer may change the metro map feature later, so bugs found in it are recorded in issues instead of fixed.
+- State: `pnpm check` green (637 files, 5759 tests). The full Chromium e2e suite was green locally before the branch moved onto `main` and before the last simplifications; CI ran it on the final code. The four new `@visual` baselines come from PR #141's CI artifacts, viewed and committed (ADR 0021).
+- Review: one blocking finding, merged unfixed at the maintainer's request: undo after replacing a picture that isn't UTF-8 fails, clears the history and loses the user's files (issue 138). The smaller findings are in issues 139 and 140.
+- Follow-up: issues 138 to 140.
+- Upstream: nf-metro 2.1.0 can't read a map that ends in a space or a tab ([upstream bug 51](../research/upstream-bugs.md)).
+- Blockers: none new.

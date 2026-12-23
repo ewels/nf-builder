@@ -22,6 +22,16 @@ const metro = vi.hoisted(() => ({
     message: null,
     settingsOpen: true,
     setSettingsOpen: () => {},
+    maps: ["assets/metro_map.mmd"] as readonly string[] | null,
+    drawing: null as {
+      path: string;
+      text: string;
+      svg: string | null;
+      status: string;
+      message: string | null;
+      logoLeftOut: boolean;
+    } | null,
+    show: () => () => {},
   },
 }));
 vi.mock("../src/metro/metro-store", () => ({
@@ -71,7 +81,13 @@ afterEach(() => {
   projectStore().setState({ showDialog });
   problemsStore.setState({ diagnostics: [] });
   pageStore.getState().reset();
-  metro.state = { ...metro.state, files: null, status: "idle" };
+  metro.state = {
+    ...metro.state,
+    files: null,
+    status: "idle",
+    maps: [PATH],
+    drawing: null,
+  };
 });
 
 async function show(
@@ -115,7 +131,8 @@ describe("metro map page", () => {
     expect(badge()?.textContent).toBe("Edited by hand");
     expect(badge()?.className).toContain("badge-neutral");
     await show({ mmd: "graph LR\n", svg: null });
-    expect(badge()?.textContent).toBe("Not made by nf-builder");
+    expect(badge()?.textContent).toBe("Imported");
+    expect(badge()?.className).toContain("badge-neutral");
     problemsStore.setState({
       diagnostics: [{ action: { kind: "regenerateMetroMap" } }] as never,
     });
@@ -183,7 +200,6 @@ describe("metro map page", () => {
         await marked("graph LR\n", "other"),
         "Edited by hand, so it no longer follows the canvas.",
       ],
-      ["graph LR\n", "Not made by nf-builder, so it isn't redrawn."],
     ] as const) {
       await show({ mmd, svg: "<svg/>" });
       const found = await pane();
@@ -195,5 +211,69 @@ describe("metro map page", () => {
       );
       expect(about.getAttribute("target")).toBe("_blank");
     }
+  });
+});
+
+describe("F-724 imported metro map page", () => {
+  const NOTE = "nf-builder draws this map but doesn't change it.";
+  const note = () => host.querySelector('[role="note"]')?.textContent;
+  const drawing = (path: string, logoLeftOut = false) => ({
+    path,
+    text: "%%metro title: x\ngraph LR\n",
+    svg: "<svg>drawn</svg>",
+    status: "idle",
+    message: null,
+    logoLeftOut,
+  });
+
+  it("F-724 FI-55: the note says it isn't changed, with Replace, and Download saves the drawing", async () => {
+    const dialog = vi.fn();
+    projectStore().setState({ showDialog: dialog });
+    metro.state = { ...metro.state, drawing: drawing(PATH, true) };
+    await show({ mmd: "graph LR\n", svg: "<svg>theirs</svg>" });
+    expect(note()).toBe(
+      `${NOTE} Edit it in Code, or replace it with one that follows the workflow. Its logo isn't drawn here.`,
+    );
+    act(() => button("Replace with a generated map…")?.click());
+    expect(dialog).toHaveBeenCalledWith({ kind: "regenerate-metro" });
+    expect(button("Regenerate…")).toBeUndefined();
+    act(() => button("Download SVG")?.click());
+    expect(downloads.mock.calls[0]?.[1]).toBe("metro_map.svg");
+    expect(new TextDecoder().decode(downloads.mock.calls[0]?.[0])).toBe(
+      "<svg>drawn</svg>",
+    );
+    act(() => button("Code")?.click());
+    expect(note()).toBeUndefined();
+  });
+
+  it("F-724 UX-16: another map has no Replace, its own file name, and a picker that lists the main map as not created", async () => {
+    const other = "docs/flow.mmd";
+    metro.state = {
+      ...metro.state,
+      maps: [other],
+      drawing: drawing(other),
+    };
+    await show({ mmd: null, svg: null }, [other]);
+    expect(badge()?.textContent).toBe("Imported");
+    expect(note()).toBe(`${NOTE} Edit it in Code.`);
+    expect(button("Replace with a generated map…")).toBeUndefined();
+    act(() => button("Download SVG")?.click());
+    expect(downloads.mock.calls[0]?.[1]).toBe("flow.svg");
+    const found = () =>
+      host.querySelector<HTMLButtonElement>(
+        '[role="combobox"][aria-label="Metro map file"]',
+      );
+    await vi.waitFor(() => expect(found()).not.toBeNull());
+    const picker = found() as HTMLButtonElement;
+    expect(picker.textContent).toContain(other);
+    act(() => picker.click());
+    const options = [...document.querySelectorAll('[role="option"]')];
+    expect(options.map((o) => o.textContent)).toEqual([
+      "assets/metro_map.mmdNot created yet",
+      other,
+    ]);
+    act(() => (options[0] as HTMLElement).click());
+    expect(badge()?.textContent).toBe("Not created yet");
+    expect(found()).not.toBeNull();
   });
 });

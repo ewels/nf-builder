@@ -4,6 +4,7 @@ import type { JSX, ReactNode } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
 import type { RailGithubView } from "../github/control-view";
 import { useRailGithub } from "../github/github-control";
+import { useMetro } from "../metro/metro-store";
 import { useProjects } from "../project/project-store";
 import { ActionIcon } from "../ui/action-icons";
 import { Tooltip } from "../ui/tooltip";
@@ -151,13 +152,14 @@ export function Rail({
 export function RailHost(): JSX.Element {
   const page = usePage();
   const files = useWorkspace((s) => s.summary?.files);
+  const maps = useMetro((s) => s.maps);
   const status = useProjects((s) => s.status);
   const showDialog = useProjects((s) => s.showDialog);
   const github = useRailGithub();
   return (
     <Rail
       page={page}
-      missing={missingPages(files ?? [])}
+      missing={missingPages(files ?? [], maps)}
       github={github}
       canExport={status.current !== null && status.opening === null}
       onOpen={(next) => pageStore.getState().open(next)}
