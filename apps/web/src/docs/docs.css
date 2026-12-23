@@ -1,0 +1,473 @@
+/*
+ * F-726: the Docs site page as a documentation site: a list of pages, then one page in a readable column. The text is
+ * the editor, so fields have no boxes; they tint under the pointer and ring when used.
+ */
+.docs-preview {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+}
+
+.docs-nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 300px;
+  overflow: auto;
+  padding: var(--space-4) var(--space-3);
+  border-right: 1px solid var(--border);
+}
+
+@media (max-width: 1199.98px) {
+  .docs-nav {
+    width: 220px;
+  }
+}
+
+.docs-nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.docs-nav .docs-nav-sub {
+  margin-top: var(--space-1);
+  padding-left: var(--space-4);
+}
+
+.docs-nav h3 {
+  margin: 0 0 var(--space-2);
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.docs-nav-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-md);
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-1);
+  cursor: pointer;
+}
+
+.docs-nav-item.mono {
+  font-family: var(--font-mono);
+}
+
+.docs-nav-item:hover {
+  background: var(--surface-2);
+}
+
+.docs-nav-item[aria-current="true"] {
+  color: var(--accent-text);
+  background: var(--accent-subtle);
+}
+
+.docs-nav-note {
+  font-size: var(--text-sm);
+  color: var(--warning-text);
+}
+
+.docs-nav .docs-nav-last {
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+/* Split (UX-85): the code takes half, so the list narrows and the column gives up its margins */
+@media (max-width: 1199.98px) {
+  .docs-preview[data-view-mode="split"] .docs-nav {
+    width: 168px;
+    padding-inline: var(--space-2);
+  }
+}
+
+.docs-preview[data-view-mode="split"] .docs-page {
+  padding-inline: var(--space-5);
+}
+
+.docs-code {
+  display: flex;
+  flex-direction: column;
+}
+
+.docs-code > * {
+  flex: 1;
+  min-height: 0;
+}
+
+.docs-main {
+  container-type: inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.docs-toolbar {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.docs-toolbar .rt-toolbar {
+  width: 100%;
+  max-width: 760px;
+}
+
+.docs-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.docs-scroll > .page-missing {
+  padding: var(--space-8) var(--space-4) var(--space-12);
+}
+
+.docs-page {
+  box-sizing: content-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-8) var(--space-12);
+  font-size: var(--text-lg);
+  line-height: 1.6;
+}
+
+/* not the editors' own headings and paragraphs */
+.docs-page :is(h3, h4, h5, p):not(:where(.rt-content *, .docs-static *)) {
+  margin: 0;
+}
+
+/* the text sits on the column's edge; the tint and the ring reach a little past it */
+.docs-page :is(.rt-content, .docs-static).markdown-preview {
+  margin: 0 calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-lg);
+  line-height: 1.6;
+}
+
+.docs-h1,
+.docs-title .rt-content.markdown-preview {
+  font-size: var(--text-2xl);
+  line-height: var(--leading-2xl);
+  font-weight: var(--weight-semibold);
+}
+
+.docs-h2,
+.docs-group-title :is(.rt-content, .docs-static).markdown-preview {
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+  font-weight: var(--weight-semibold);
+}
+
+.docs-page .rt-content h1 {
+  margin-top: var(--space-4);
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+}
+
+.docs-page .rt-content h2 {
+  margin-top: var(--space-6);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+}
+
+.docs-page .rt-content > h1:first-child {
+  margin-top: 0;
+}
+
+/* an empty field shows where to click without asking for attention */
+.docs-page .rt-content:has(> .rt-empty):not(:focus),
+.docs-static[data-placeholder] {
+  outline: 1px dashed var(--border);
+  outline-offset: -1px;
+}
+
+.docs-static {
+  border-radius: var(--radius-1);
+  cursor: text;
+}
+
+.docs-static:hover {
+  background: var(--surface-2);
+}
+
+.docs-static > div > :first-child {
+  margin-top: 0;
+}
+
+.docs-static > div > :last-child {
+  margin-bottom: 0;
+}
+
+.docs-static[data-placeholder]::before {
+  content: attr(data-placeholder);
+  color: var(--text-subtle);
+}
+
+.docs-field[data-invalid] .rt-content {
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+.docs-field[data-invalid] .rt-content:focus {
+  box-shadow: var(--focus-ring);
+}
+
+.docs-page .docs-error {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--danger-text);
+}
+
+.docs-page .docs-source,
+.docs-page .docs-note {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--text-subtle);
+}
+
+.docs-source .btn-link {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+}
+
+.docs-note .btn-link {
+  font-size: var(--text-sm);
+}
+
+.docs-marker {
+  flex: none;
+  align-self: flex-start;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--text-xs);
+  line-height: var(--leading-sm);
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  cursor: help;
+}
+
+.docs-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--border);
+}
+
+.docs-group-about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.docs-param {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+}
+
+.docs-param h5 {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.docs-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--text-muted);
+}
+
+.docs-facts li {
+  padding: var(--space-0) var(--space-2);
+  background: var(--surface-2);
+  border-radius: var(--radius-1);
+  overflow-wrap: anywhere;
+}
+
+.docs-facts code,
+.docs-facts .mono {
+  font-family: var(--font-mono);
+}
+
+.docs-help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--border);
+}
+
+.docs-label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+}
+
+.docs-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-4) var(--space-6) var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+}
+
+.docs-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-2);
+  border-left: 3px solid var(--accent);
+}
+
+.docs-card-head h4 {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.docs-kind {
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
+}
+
+.docs-table-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.docs-table-head h5 {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.docs-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.docs-table th,
+.docs-table td {
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.docs-table thead th {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-muted);
+  background: var(--surface-2);
+}
+
+.docs-table thead th:first-child {
+  width: 24%;
+}
+
+.docs-table thead th:nth-child(2) {
+  width: 16%;
+}
+
+.docs-table tbody th {
+  font-weight: var(--weight-regular);
+}
+
+/* on the description's first line, which sits in the editor's padding */
+.docs-table tbody th,
+.docs-table tbody td.mono {
+  padding-top: calc(var(--space-2) + var(--space-1));
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  line-height: 24px;
+}
+
+/* too narrow for three columns: each row is its name and type, then the description */
+@container (max-width: 600px) {
+  .docs-table,
+  .docs-table tbody,
+  .docs-table tbody tr {
+    display: block;
+  }
+
+  .docs-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .docs-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .docs-table tbody th,
+  .docs-table tbody td,
+  .docs-table tbody td.mono {
+    padding: var(--space-2) var(--space-2) 0 0;
+    border-bottom: 0;
+  }
+
+  .docs-table tbody td:last-child {
+    flex: 0 0 100%;
+    padding: var(--space-1) 0 var(--space-2);
+  }
+}
+
+/* the note above a file's editor stays clear of the focus ring */
+.docs-page .docs-field > .docs-note + .rt-editor {
+  margin-top: var(--space-2);
+}

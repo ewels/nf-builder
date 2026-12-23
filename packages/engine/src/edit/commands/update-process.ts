@@ -307,7 +307,7 @@ export function updateProcess(
 
   let leading = process.leadingComments;
   const doc = docComment(process);
-  const docNext = nextDoc(doc, original, wanted);
+  const docNext = nextDoc(doc, original, wanted, path);
   if ((doc?.text ?? null) !== docNext) {
     const rest = (leading ?? []).filter((c) => c !== doc);
     if (doc) removed.push(holder([doc]));

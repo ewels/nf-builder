@@ -1,6 +1,7 @@
 // Doc comments in the format nf-docs reads (ADR 0013, ADR 0072; LA-50 to LA-52). Pure and version-independent: the
 // engine reads and writes the Configure form's descriptions through it. The reading rules follow nf-docs 0.4.0
 // `_parse_groovydoc_comment` (MIT), apart from keeping the text of the description as written and keeping unknown tags.
+import type { DocsTarget } from "./edit.ts";
 
 /** One `@param`, `@return` or list bullet: the name, its text (continuation lines joined by a space) and where it is. */
 export interface DocEntry {
@@ -19,10 +20,19 @@ export interface ParsedDoc {
   readonly style: "tags" | "lists" | null;
   /** The Markdown text before the first tag or section line. */
   readonly description: string;
+  /** The first and last raw lines that hold it, as in `DocEntry`; null when there is none. */
+  readonly descriptionLines: {
+    readonly first: number;
+    readonly last: number;
+  } | null;
   readonly params: readonly DocEntry[];
   readonly returns: readonly DocEntry[];
   /** Unknown tags, each with its continuation lines joined by a newline, in order. */
   readonly other: readonly string[];
+  /** Lines with text that the reading leaves out: in a list section, anything but a `- name: text` bullet. */
+  readonly unread: readonly string[];
+  /** Entries after the first of their kind and name, with another text: only the first one is read. */
+  readonly duplicates: readonly DocEntry[];
 }
 
 /** What `printDocComment` writes. Each `kept` entry is a tag (it may span lines, joined by a newline). */
@@ -57,11 +67,13 @@ export function parseDocComment(text: string): ParsedDoc {
   const params: Mutable[] = [];
   const returns: Mutable[] = [];
   const other: string[][] = [];
+  const unread: string[] = [];
   let section: "description" | "param" | "return" | "in" | "out" | "other" =
     "description";
   let current: Mutable | null = null;
   let lists = false;
   let tagged = false;
+  let described: { first: number; last: number } | null = null;
 
   rawLines.forEach((raw, index) => {
     const at = index;
@@ -115,16 +127,12 @@ export function parseDocComment(text: string): ParsedDoc {
       other.push([stripped]);
       return;
     }
-    if (INPUTS.test(line)) {
-      section = "in";
+    const header = INPUTS.exec(line) ?? OUTPUTS.exec(line);
+    if (header) {
+      section = INPUTS.test(line) ? "in" : "out";
       lists = true;
       current = null;
-      return;
-    }
-    if (OUTPUTS.test(line)) {
-      section = "out";
-      lists = true;
-      current = null;
+      if (line.slice(header[0].length).trim() !== "") unread.push(line);
       return;
     }
     m = BULLET.exec(line);
@@ -139,6 +147,7 @@ export function parseDocComment(text: string): ParsedDoc {
     }
     if (section === "description") {
       doc.push(stripped);
+      described = { first: described?.first ?? at, last: at };
     } else if (section === "other") {
       other.at(-1)?.push(stripped);
     } else if (current !== null) {
@@ -146,6 +155,8 @@ export function parseDocComment(text: string): ParsedDoc {
       c.text = c.text === "" ? line : `${c.text} ${line}`;
       c.last = at;
       c.lines = [...c.lines, ...(c.bullet ? [] : [stripped])];
+    } else {
+      unread.push(line);
     }
   });
 
@@ -161,12 +172,22 @@ export function parseDocComment(text: string): ParsedDoc {
     }));
   while (doc[0] === "") doc.shift();
   while (doc.at(-1) === "") doc.pop();
+  const read = [done(params, "@param"), done(returns, "@return")] as const;
+  const duplicates = read.flatMap((entries) =>
+    entries.filter((e, i) => {
+      const first = entries.findIndex((o) => o.name === e.name);
+      return first < i && e.text !== "" && e.text !== entries[first]?.text;
+    }),
+  );
   return {
     style: lists ? "lists" : tagged ? "tags" : null,
     description: doc.join("\n"),
-    params: done(params, "@param"),
-    returns: done(returns, "@return"),
+    descriptionLines: described,
+    params: read[0],
+    returns: read[1],
     other: other.map((lines) => lines.join("\n")),
+    unread,
+    duplicates,
   };
 }
 
@@ -246,7 +267,8 @@ const isEmpty = (doc: ParsedDoc): boolean =>
   doc.description === "" &&
   doc.params.length === 0 &&
   doc.returns.length === 0 &&
-  doc.other.length === 0;
+  doc.other.length === 0 &&
+  doc.unread.length === 0;
 
 /**
  * Removes one entry and its continuation lines, keeping the comment's `/**` and `*` + `/` when the entry shares a line
@@ -329,6 +351,23 @@ export function returnFor(
   return unnamed ? returnText(unnamed) : "";
 }
 
+/**
+ * The text of the unnamed `@return`, spacing kept: nf-docs' reading of `@return The file` as a tag called `The` is put
+ * back together from the line.
+ */
+export function unnamedText(
+  doc: ParsedDoc,
+  outputNames: readonly string[],
+): string {
+  const entry = unnamedReturn(doc, outputNames);
+  if (!entry) return "";
+  if (entry.name === null) return entry.text;
+  const [first = "", ...rest] = entry.lines;
+  return [first.replace(/^@returns?\s+/, ""), ...rest.map((l) => l.trim())]
+    .join(" ")
+    .trim();
+}
+
 /** nf-docs' rule for a tuple input: the components' descriptions as "`a`: x; `b`: y"; null when none has one. */
 export function describeNames(
   doc: ParsedDoc,
@@ -342,6 +381,23 @@ export function describeNames(
     if (entry && entry.text !== "") parts.push(`\`${name}\`: ${entry.text}`);
   }
   return parts.length > 0 ? parts.join("; ") : null;
+}
+
+/** The text as a doc comment gives it back. */
+export function normaliseDocText(
+  text: string,
+  field: "description" | "tag",
+): string {
+  const lines = text.split(/\r\n|[\n\r\u2028\u2029]/);
+  if (field === "tag")
+    return lines
+      .join("\n")
+      .replace(/\s*\n\s*/g, " ")
+      .trim();
+  const trimmed = lines.map((l) => l.trimEnd());
+  while (trimmed[0] === "") trimmed.shift();
+  while (trimmed.at(-1) === "") trimmed.pop();
+  return trimmed.join("\n");
 }
 
 /** What is wrong with a description, or null: it can't contain the comment's end, and Markdown can't start a line nf-docs would read as a tag or section. */
@@ -359,4 +415,222 @@ export function docTextProblem(text: string, markdown: boolean): string | null {
       return "A line of the description can't start with Outputs:, because nf-docs reads it as a list of outputs.";
   }
   return null;
+}
+
+/** Whether writing the whole comment again would lose text, so that only parts of it may be rewritten. */
+export const hasUnplacedText = (doc: ParsedDoc): boolean =>
+  doc.unread.length > 0 || doc.duplicates.length > 0;
+
+type DocField = Extract<DocsTarget, { kind: "declaration" }>["field"];
+
+/** The entry a tag field is written by. */
+function entryFor(
+  doc: ParsedDoc,
+  field: Exclude<DocField, { kind: "description" }>,
+  outputNames: readonly string[],
+): DocEntry | null {
+  if (field.name === null) return unnamedReturn(doc, outputNames);
+  const entries = field.kind === "param" ? doc.params : doc.returns;
+  return entries.find((e) => e.name === field.name) ?? null;
+}
+
+/** A comment's text as the field reads it. */
+function fieldText(
+  doc: ParsedDoc,
+  field: DocField,
+  outputNames: readonly string[],
+): string {
+  if (field.kind === "description") return doc.description;
+  if (field.kind === "param")
+    return entryFor(doc, field, outputNames)?.text ?? "";
+  return field.name === null
+    ? unnamedText(doc, outputNames)
+    : returnFor(doc, field.name, outputNames);
+}
+
+const CLOSE = /[ \t]*\*\/(?=\r?$)/;
+
+/** The raw lines of a comment, and what a line added to it starts and ends with. */
+function rawLines(text: string) {
+  const lines = text.split("\n");
+  const margin =
+    lines.slice(1).flatMap((l) => /^[ \t]*(?=\*)/.exec(l)?.[0] ?? [])[0] ?? " ";
+  const cr = text.includes("\r\n") ? "\r" : "";
+  return {
+    lines,
+    cr,
+    line: (content: string) =>
+      `${margin}*${content === "" ? "" : ` ${content}`}${cr}`,
+    closing: `${margin}*/`,
+  };
+}
+
+/** The description's lines replaced, or the description added under the opening. */
+function writeDescription(text: string, doc: ParsedDoc, value: string): string {
+  const { lines, cr, line } = rawLines(text);
+  const values = value === "" ? [] : value.split("\n");
+  const at = doc.descriptionLines;
+  if (at === null) {
+    if (values.length === 0) return text;
+    const rest = (lines[0] ?? "").slice(3).trim();
+    const added = values.map(line);
+    if (rest !== "")
+      lines.splice(0, 1, `/**${cr}`, ...added, line(""), line(rest));
+    else {
+      const next = lines[1] ?? "";
+      const blank = /^\s*\*?\/?\s*$/.test(next);
+      lines.splice(1, 0, ...added, ...(blank ? [] : [line("")]));
+    }
+    return lines.join("\n");
+  }
+  const first = lines[at.first] ?? "";
+  const last = lines[at.last] ?? "";
+  const head =
+    (at.first === 0
+      ? /^\/\*\*[ \t]*/.exec(first)?.[0]
+      : /^[ \t]*\*?[ \t]?/.exec(first)?.[0]) ?? "";
+  const close = CLOSE.exec(last)?.[0];
+  const spaced = /[ \t]$/.test(head) ? head : `${head} `;
+  const added = values.map((v, i) =>
+    i === 0 ? `${spaced}${v}${cr}` : line(v),
+  );
+  const open = at.first === 0 && added.length === 0 ? [`/**${cr}`] : [];
+  if (close !== undefined) {
+    const end = added.pop();
+    added.push(
+      end === undefined
+        ? `${close}`
+        : `${end.replace(/\r$/, "")}${close}${last.endsWith("\r") ? "\r" : ""}`,
+    );
+  }
+  lines.splice(at.first, at.last - at.first + 1, ...open, ...added);
+  return lines.join("\n");
+}
+
+/** One entry's lines replaced by one line that keeps how it starts: the tag or bullet and its name. */
+function writeEntry(
+  text: string,
+  field: Exclude<DocField, { kind: "description" }>,
+  entry: DocEntry,
+  value: string,
+): string | undefined {
+  const { lines } = rawLines(text);
+  const name = field.name?.replace(/\W/g, "");
+  const tag = field.kind === "param" ? "@param" : "@returns?";
+  const lead = String.raw`^(?:\/\*\*)?[ \t]*\*?[ \t]*`;
+  const patterns =
+    name === undefined
+      ? [`${lead}@returns?`]
+      : [
+          `${lead}${tag}[ \\t]+${name}(?=\\s|$)`,
+          `${lead}-[ \\t]*-?[ \\t]*${name}[ \\t]*:`,
+        ];
+  const first = lines[entry.first] ?? "";
+  const head = patterns
+    .map((p) => new RegExp(p).exec(first)?.[0])
+    .find((h) => h !== undefined);
+  if (head === undefined) return undefined;
+  const last = lines[entry.last] ?? "";
+  const tail = `${CLOSE.exec(last)?.[0] ?? ""}${last.endsWith("\r") ? "\r" : ""}`;
+  lines.splice(
+    entry.first,
+    entry.last - entry.first + 1,
+    `${head} ${value}${tail}`,
+  );
+  return lines.join("\n");
+}
+
+/** The comment with a tag line added after line `after`, or before its closing. */
+function addLine(text: string, tag: string, after: number | null): string {
+  const { lines, cr, line, closing } = rawLines(text);
+  const end = lines.length - 1;
+  const alone = /^[ \t]*\*\//.test(lines[end] ?? "");
+  const at = after ?? (alone ? end - 1 : end);
+  const raw = lines[at] ?? "";
+  if (CLOSE.test(raw))
+    lines.splice(
+      at,
+      1,
+      `${raw.replace(CLOSE, "").replace(/\r$/, "")}${cr}`,
+      line(tag),
+      closing,
+    );
+  else lines.splice(at + 1, 0, line(tag));
+  return lines.join("\n");
+}
+
+/** Whether `after` differs from `before` in the one field only, which reads `value`. */
+function onlyFieldChanged(
+  before: ParsedDoc,
+  after: ParsedDoc,
+  field: DocField,
+  value: string,
+  outputNames: readonly string[],
+): boolean {
+  if (fieldText(after, field, outputNames) !== value) return false;
+  const rest = (doc: ParsedDoc): string => {
+    const own =
+      field.kind === "description" ? null : entryFor(doc, field, outputNames);
+    const entries = (list: readonly DocEntry[]) =>
+      list.flatMap((e) =>
+        // a cleared field has no entry left, so whatever stands in for it is a change
+        e === own && (doc === before || value !== "") ? [] : [[e.name, e.text]],
+      );
+    return JSON.stringify([
+      field.kind === "description" ? "" : doc.description,
+      entries(doc.params),
+      entries(doc.returns),
+      doc.other,
+      doc.unread,
+      outputNames.map((n) =>
+        field.kind === "return" && n === (field.name ?? "")
+          ? ""
+          : n === ""
+            ? unnamedText(doc, outputNames)
+            : returnFor(doc, n, outputNames),
+      ),
+    ]);
+  };
+  return rest(before) === rest(after);
+}
+
+/**
+ * The comment with one field's text changed where it is written, every other byte kept: for a comment with text that
+ * can't be written again (`hasUnplacedText`). `value` is as `normaliseDocText` gives it, and `outputNames` are those of
+ * `unnamedReturn`. Null when nothing is left to say; undefined when this can't be done without changing something else.
+ */
+export function editDocText(
+  text: string,
+  field: DocField,
+  value: string,
+  outputNames: readonly string[],
+): string | null | undefined {
+  const doc = parseDocComment(text);
+  const candidates: (string | null | undefined)[] = [];
+  if (field.kind === "description")
+    candidates.push(writeDescription(text, doc, value));
+  else {
+    const entry = entryFor(doc, field, outputNames);
+    const kind = field.kind;
+    if (entry)
+      candidates.push(
+        value === ""
+          ? removeDocEntry(text, kind, entry.name)
+          : writeEntry(text, field, entry, value),
+      );
+    else if (value === "") candidates.push(text);
+    else {
+      const tag = `@${kind}${field.name === null ? "" : ` ${field.name}`} ${value}`;
+      const same = (kind === "param" ? doc.params : doc.returns).at(-1);
+      if (same) candidates.push(addLine(text, tag, same.last));
+      candidates.push(addLine(text, tag, null));
+    }
+  }
+  for (const candidate of candidates) {
+    if (candidate === undefined) continue;
+    const after = parseDocComment(candidate ?? "");
+    if (!onlyFieldChanged(doc, after, field, value, outputNames)) continue;
+    return candidate !== null && isEmpty(after) ? null : candidate;
+  }
+  return undefined;
 }

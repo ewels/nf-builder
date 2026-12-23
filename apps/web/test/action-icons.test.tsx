@@ -34,6 +34,17 @@ describe("F-713 action icons", () => {
         "lock",
         "sync",
         "github",
+        "paragraph",
+        "heading1",
+        "heading2",
+        "heading3",
+        "bold",
+        "italic",
+        "link",
+        "bulletList",
+        "orderedList",
+        "quote",
+        "codeBlock",
       ].sort(),
     );
     for (const name of ACTION_ICON_NAMES) {

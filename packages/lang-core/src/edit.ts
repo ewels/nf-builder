@@ -616,6 +616,39 @@ export interface UpdateModuleSpec {
   readonly path: string;
 }
 
+/** What a description edited in the Docs site page belongs to (F-726, FI-45). */
+export type DocsTarget =
+  | { readonly kind: "schema"; readonly field: "title" | "description" }
+  | {
+      readonly kind: "group";
+      readonly key: string;
+      readonly field: "title" | "description";
+    }
+  | {
+      readonly kind: "param";
+      readonly group: string | null;
+      readonly name: string;
+      readonly field: "description" | "helpText";
+    }
+  | {
+      readonly kind: "declaration";
+      readonly path: string;
+      readonly declaration: "process" | "workflow" | "function";
+      /** Null: the entry workflow. */
+      readonly name: string | null;
+      readonly field:
+        | { readonly kind: "description" }
+        | { readonly kind: "param"; readonly name: string }
+        | { readonly kind: "return"; readonly name: string | null };
+    };
+
+/** Sets one description in the schema or in a doc comment (F-726, AR-21, ADR 0140). */
+export interface EditDocs {
+  readonly kind: "editDocs";
+  readonly target: DocsTarget;
+  readonly text: string;
+}
+
 export type EditCommand =
   | CreateProcess
   | AddCall
@@ -667,7 +700,8 @@ export type EditCommand =
   | RegenerateMetroMap
   | UpdateMetroMap
   | ImportFolder
-  | AddIncludeConfig;
+  | AddIncludeConfig
+  | EditDocs;
 
 export const EDIT_COMMAND_KINDS = [
   "createProcess",
@@ -721,6 +755,7 @@ export const EDIT_COMMAND_KINDS = [
   "updateMetroMap",
   "importFolder",
   "addIncludeConfig",
+  "editDocs",
 ] as const satisfies readonly EditCommand["kind"][];
 
 /** Replace `text.slice(start, end)`: UTF-16 offsets into the file as it was before the patch. */

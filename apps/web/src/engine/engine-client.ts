@@ -62,6 +62,7 @@ export function connectEngine(
     outline: (path) => race(remote.outline(path)),
     report: () => race(remote.report()),
     configView: (path) => race(remote.configView(path)),
+    docsView: () => race(remote.docsView()),
     schemaView: (path) => race(remote.schemaView(path)),
     samplesheets: () => race(remote.samplesheets()),
     schemaKind: (path) => race(remote.schemaKind(path)),

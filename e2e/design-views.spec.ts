@@ -16,9 +16,9 @@ import {
 import {
   appendToLine,
   clickCode,
+  codeReady,
   codeStatus,
   editor,
-  expectCodeUnscrolled,
   F208_BEFORE,
   GREETED_LINE,
   lineNumberOf,
@@ -614,20 +614,6 @@ test("F-717 QA-10: axe finds no violations on the problems panel, the Split view
     for (const page of opened) await page.context().close();
   }
 });
-
-/** Waits until the code shots are still: Monaco's tokens drawn, fonts loaded, and its scrollbars faded. */
-async function codeReady(page: Page): Promise<void> {
-  await expect(page.getByText("Loading editor…")).toHaveCount(0);
-  await expect(
-    page.locator(".monaco-editor .view-line span span").first(),
-  ).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-  await page.mouse.move(0, 0);
-  await expect(page.locator(".monaco-editor .scrollbar.visible")).toHaveCount(
-    0,
-  );
-  await expectCodeUnscrolled(page);
-}
 
 test(
   "F-717 step 4 @visual: problems panel, code and split views and read-only, light and dark",

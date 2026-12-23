@@ -154,6 +154,10 @@ export function keptDocTags(
   outputNames: ReadonlySet<string>,
 ): string[] {
   const unnamed = unnamedReturn(doc, [...outputNames]);
+  // the unnamed `@return` is a row's when there is an unnamed output, or a named one with no tag of its own
+  const taken = [...outputNames].some(
+    (n) => n === "" || !doc.returns.some((e) => e.name === n),
+  );
   const params = doc.params.filter(
     (e) => e.name !== null && !owned.has(e.name),
   );
@@ -163,10 +167,8 @@ export function keptDocTags(
     ...params.filter((e) => !components.has(e.name as string)),
     ...doc.returns.filter((e) =>
       e === unnamed
-        ? false
-        : e.name === null
-          ? outputNames.size === 0
-          : !outputNames.has(e.name),
+        ? !taken && e.name === null
+        : e.name === null || !outputNames.has(e.name),
     ),
   ]
     .map((e) => e.lines.join("\n"))

@@ -211,6 +211,17 @@ const commands: Record<EditCommand["kind"], EditCommand> = {
     folder: "pipelines/x",
     files: [{ path: "main.nf", text: "workflow {\n}\n" }],
   },
+  editDocs: {
+    kind: "editDocs",
+    target: {
+      kind: "declaration",
+      path: "b.nf",
+      declaration: "process",
+      name: "B",
+      field: { kind: "description" },
+    },
+    text: "Says B.",
+  },
   setModuleSpecField: {
     kind: "setModuleSpecField",
     path: "modules/local/hello/meta.yml",

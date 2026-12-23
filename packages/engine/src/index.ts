@@ -32,7 +32,9 @@ export type {
   DirectiveChoice,
   DirectiveRow,
   Disconnect,
+  DocsTarget,
   EditCommand,
+  EditDocs,
   EmitNode,
   EmitRow,
   FactoryArgRow,
@@ -140,7 +142,12 @@ export type {
   WorkflowTarget,
 } from "@nf-builder/lang-core";
 // paths that clash in an export (F-404): the page reads them through the engine package, which owns the lang-core dependency
-export { exportClashes, formName } from "@nf-builder/lang-core";
+// a description as a doc comment gives it back (F-726): the docs editors send and compare it
+export {
+  exportClashes,
+  formName,
+  normaliseDocText,
+} from "@nf-builder/lang-core";
 export type {
   CanvasAppearance,
   CanvasEdgeView,
@@ -192,6 +199,16 @@ export type { DraftCallProblem, DraftLints } from "./diagnostics/draft";
 export { loadLints } from "./diagnostics/lints";
 export { applyTextEdits } from "./diagnostics/text-edits";
 export { lineDiff } from "./diff/line-diff";
+export type {
+  DocsDeclaration,
+  DocsField,
+  DocsGroup,
+  DocsParam,
+  DocsPlace,
+  DocsRow,
+  DocsSpan,
+  DocsView,
+} from "./docs-view/types";
 export {
   applyCommand,
   commit,
@@ -421,6 +438,7 @@ export type {
   DeclarationFormResult,
   DiagnosticsResult,
   DocsPublishingPreview,
+  DocsViewResult,
   DraftDiagnosticsRequest,
   DraftDiagnosticsResult,
   EngineApi,

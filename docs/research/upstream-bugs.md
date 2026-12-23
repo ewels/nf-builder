@@ -1103,3 +1103,104 @@ graph LR
 - **What happens:** `unexpected error: Earley should not generate multiple start symbol items! Please report this bug.` A tab does the same. The map renders without the space, with extra newlines, or with a line that holds only spaces.
 - **Expected:** the map renders.
 - **nf-builder:** a code editor that indents the last line leaves such a file. The Metro map page then says the map couldn't be drawn (issue 139).
+
+### 52. nf-docs drops the fences of a code block in a description
+
+- **Component:** nf-docs 0.4.0
+- **Checked:** 2026-12-23, with the pinned language server; `main.nf` passes `nextflow lint` on 26.10.7
+
+```nextflow
+nextflow.enable.types = true
+
+/**
+ * Run it like this:
+ *
+ * ```bash
+ * nextflow run .
+ * ```
+ */
+process ONE {
+    output:
+    stdout()
+
+    script:
+    'echo x'
+}
+
+workflow {
+    ONE()
+}
+```
+
+`nf-docs generate . --format json --no-cache -o out.json --language-server <pinned jar>`
+
+- **What happens:** `processes[0].docstring` is `"Run it like this:\nnextflow run ."`: the fence lines are gone with the blank lines (bug 30), so the site shows the command as part of the sentence.
+- **Expected:** the code block stays, as descriptions are Markdown.
+- **nf-builder:** the Docs site page says that the site shows this code as ordinary text (F-726).
+
+### 53. nf-docs never shows a function's `@param` and `@return` texts
+
+- **Component:** nf-docs 0.4.0
+- **Checked:** 2026-12-23, with the pinned language server; `main.nf` passes `nextflow lint` on 26.10.7
+
+```nextflow
+nextflow.enable.types = true
+
+/**
+ * Doubles a number.
+ *
+ * @param n The number to double
+ * @return Twice the number
+ */
+def twice(n: Integer) -> Integer {
+    return n * 2
+}
+
+workflow {
+    println(twice(2))
+}
+```
+
+`nf-docs generate . --format json --no-cache -o out.json --language-server <pinned jar>`
+
+- **What happens:** in `functions[0]` the description of `n` and `return_description` are empty, and `return_type` is empty too.
+- **Expected:** `The number to double`, `Twice the number` and `Integer`.
+- **nf-builder:** the Docs site page marks both texts as not on the site (F-726).
+
+### 54. nf-docs leaves out every input after a record input, and outputs with an optional or generic type
+
+- **Component:** nf-docs 0.4.0
+- **Checked:** 2026-12-23, with the pinned language server; `main.nf` passes `nextflow lint` on 26.10.7
+
+```nextflow
+nextflow.enable.types = true
+
+/**
+ * One.
+ *
+ * @param id The sample name
+ * @param count How many times
+ * @return copy The copy
+ */
+process ONE {
+    input:
+    record(id: String)
+    count: Integer
+
+    output:
+    copy: Path? = file('a.txt', optional: true)
+
+    script:
+    'touch a.txt'
+}
+
+workflow {
+    ONE(record(id: 'a'), 1)
+}
+```
+
+`nf-docs generate . --format json --no-cache -o out.json --language-server <pinned jar>`
+
+- **What happens:** `processes[0].inputs` has only `id`; `count` is missing. `outputs` is empty: `Path?` is left out, as is `List<Path>`. Bug 48 covers inputs with such types.
+- **Expected:** `count: Integer` is listed with its description, and so is `copy: Path?`.
+- **nf-builder:** the Docs site page marks these rows as not on the site (F-726).

@@ -71,8 +71,11 @@ export function CodePane({
   readOnly = null,
   registry = null,
   onLocalCopy,
+  mark,
 }: {
   readonly path: string;
+  /** For a page whose own editors write the file (UX-85). */
+  readonly mark?: { readonly start: number; readonly end: number } | null;
   /** Why the file can't be edited (F-210, IO-02, FI-22), or null. */
   readonly readOnly?: ReadOnlyReason | null;
   /** The registry folder the file lies in, for the reason (F-506). */
@@ -92,6 +95,7 @@ export function CodePane({
               readOnly={readOnly !== null}
               onSync={setState}
               onCursor={setCursor}
+              mark={mark}
             />
           </Suspense>
         </CanvasErrorBoundary>

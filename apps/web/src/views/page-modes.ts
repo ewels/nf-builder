@@ -17,6 +17,16 @@ export function usePageMode(path: string): ViewMode {
   return mode;
 }
 
+/** The mode shown where a page offers only some: the one remembered, else Split for Code, else the first. */
+export function offeredMode(
+  mode: ViewMode,
+  modes: readonly ModeOption[],
+): ViewMode {
+  if (modes.some((m) => m.mode === mode)) return mode;
+  if (mode === "code" && modes.some((m) => m.mode === "split")) return "split";
+  return modes[0]?.mode ?? mode;
+}
+
 /** The user's own pick: the file takes it, and so do files opened later (UX-27, ADR 0127). */
 export function choosePageMode(path: string, mode: ViewMode): void {
   pageStore.getState().setMode(path, mode);

@@ -332,6 +332,20 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
     },
     "Include config pipelines/p/conf/base.config",
   ],
+  editDocs: [
+    {
+      kind: "editDocs",
+      target: {
+        kind: "declaration",
+        path: "main.nf",
+        declaration: "process",
+        name: "FASTQC",
+        field: { kind: "description" },
+      },
+      text: "x",
+    },
+    "Describe FASTQC",
+  ],
   importFolder: [
     {
       kind: "importFolder",

@@ -13,6 +13,15 @@ const README = "README.md";
 const ORDER = ["docs/usage.md", "docs/output.md", PAGE_PATHS.docs, README];
 const rank = (path: string): number => ORDER.indexOf(path);
 
+function PagesStep(): JSX.Element {
+  return (
+    <div className="card page-card">
+      <h3 className="page-card-head">Turn on GitHub Pages once</h3>
+      <p>In the repository's Settings → Pages, set Source to GitHub Actions.</p>
+    </div>
+  );
+}
+
 function DocsSetUpView({
   onOpen,
 }: {
@@ -37,12 +46,7 @@ function DocsSetUpView({
           ))}
         </ul>
       </div>
-      <div className="card page-card">
-        <h3 className="page-card-head">Turn on GitHub Pages once</h3>
-        <p>
-          In the repository's Settings → Pages, set Source to GitHub Actions.
-        </p>
-      </div>
+      <PagesStep />
     </div>
   );
 }
@@ -52,7 +56,9 @@ function DocsAddView({
   busy,
   error,
   onAdd,
+  pagesStep,
 }: {
+  readonly pagesStep: boolean;
   readonly plan: DocsPublishingPreview;
   readonly busy: boolean;
   readonly error: string | null;
@@ -129,6 +135,7 @@ function DocsAddView({
           {error}
         </p>
       )}
+      {pagesStep ? <PagesStep /> : null}
     </div>
   );
 }
@@ -137,7 +144,10 @@ export default function DocsSite({
   plan,
   setUp,
   error: previewError,
+  pagesStep = false,
 }: {
+  /** Show the GitHub Pages step beside what is left to add (F-726). */
+  readonly pagesStep?: boolean;
   readonly plan: DocsPublishingPreview | null;
   /** Nothing is left to add. */
   readonly setUp: boolean;
@@ -176,6 +186,7 @@ export default function DocsSite({
       busy={busy}
       error={error}
       onAdd={() => void run()}
+      pagesStep={pagesStep}
     />
   );
 }

@@ -1,0 +1,209 @@
+{
+  "pipeline": {
+    "name": "lint.GnPV"
+  },
+  "inputs": [],
+  "config_params": [],
+  "workflows": [
+    {
+      "name": "",
+      "docstring": "",
+      "file": "main.nf",
+      "line": 2,
+      "end_line": 3,
+      "inputs": [],
+      "outputs": [],
+      "calls": [],
+      "is_entry": true
+    }
+  ],
+  "processes": [
+    {
+      "name": "LEGACY",
+      "docstring": "Every kind of legacy input and output line.",
+      "file": "legacy.nf",
+      "line": 15,
+      "end_line": 38,
+      "inputs": [
+        {
+          "name": "val(meta), path(bam)",
+          "type": "tuple",
+          "description": "`meta`: The meta; `bam`: The bam",
+          "qualifier": ""
+        },
+        {
+          "name": "*.txt",
+          "type": "path",
+          "description": "",
+          "qualifier": ""
+        },
+        {
+          "name": "stdin",
+          "type": "stdin",
+          "description": "",
+          "qualifier": ""
+        }
+      ],
+      "outputs": [
+        {
+          "name": "a.txt",
+          "type": "path",
+          "description": "The first output",
+          "emit": "o1"
+        },
+        {
+          "name": "val(meta), path('*.bam')",
+          "type": "tuple",
+          "description": "The second output",
+          "emit": "o2"
+        },
+        {
+          "name": "b",
+          "type": "val",
+          "description": "The third output",
+          "emit": "o3"
+        },
+        {
+          "name": "stdout",
+          "type": "stdout",
+          "description": "",
+          "emit": ""
+        },
+        {
+          "name": "z.txt",
+          "type": "path",
+          "description": "",
+          "emit": ""
+        }
+      ],
+      "directives": {}
+    },
+    {
+      "name": "PLAIN",
+      "docstring": "Plain and wrapped types.",
+      "file": "typed.nf",
+      "line": 20,
+      "end_line": 36,
+      "inputs": [
+        {
+          "name": "a",
+          "type": "val",
+          "description": "The a",
+          "qualifier": "Integer"
+        },
+        {
+          "name": "c",
+          "type": "path",
+          "description": "The c",
+          "qualifier": "Path"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "o1",
+          "type": "path",
+          "description": "The first output",
+          "emit": "o1"
+        },
+        {
+          "name": "o4",
+          "type": "record",
+          "description": "The fourth output",
+          "emit": "o4"
+        }
+      ],
+      "directives": {}
+    },
+    {
+      "name": "TUPLED",
+      "docstring": "A tuple input.",
+      "file": "typed.nf",
+      "line": 45,
+      "end_line": 55,
+      "inputs": [
+        {
+          "name": "z",
+          "type": "val",
+          "description": "The z",
+          "qualifier": "String"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Path",
+          "type": "",
+          "description": "",
+          "emit": "Path"
+        }
+      ],
+      "directives": {}
+    },
+    {
+      "name": "RECORDFIRST",
+      "docstring": "A record input first.",
+      "file": "typed.nf",
+      "line": 65,
+      "end_line": 79,
+      "inputs": [
+        {
+          "name": "id",
+          "type": "val",
+          "description": "The id",
+          "qualifier": "String"
+        },
+        {
+          "name": "f1",
+          "type": "path",
+          "description": "The f1",
+          "qualifier": "Path"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "o",
+          "type": "path",
+          "description": "",
+          "emit": "o"
+        }
+      ],
+      "directives": {}
+    },
+    {
+      "name": "NAMEDRECORD",
+      "docstring": "A named record type.",
+      "file": "typed.nf",
+      "line": 88,
+      "end_line": 99,
+      "inputs": [
+        {
+          "name": "first",
+          "type": "val",
+          "description": "The first",
+          "qualifier": "Integer"
+        },
+        {
+          "name": "id",
+          "type": "val",
+          "description": "",
+          "qualifier": "String"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "o",
+          "type": "path",
+          "description": "",
+          "emit": "o"
+        }
+      ],
+      "directives": {}
+    }
+  ],
+  "functions": [],
+  "generated_by": {
+    "nf_docs_version": "0.4.0",
+    "generated_at": "2026-12-23T13:29:39.704550+00:00",
+    "nextflow_url": "https://nextflow.io",
+    "nf_docs_url": "https://github.com/ewels/nf-docs"
+  }
+}

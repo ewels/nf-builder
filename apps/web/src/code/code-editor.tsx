@@ -8,6 +8,7 @@ import { markDraft } from "./draft-registry";
 import { followModel } from "./follow-model";
 import { codeEditorLook, registerLanguage } from "./languages";
 import { problemsToMarkers } from "./markers";
+import { mergeText } from "./merge-text";
 import { modelFor } from "./models";
 import { monaco } from "./monaco";
 import { createTextSync, type PaneSyncState, withoutText } from "./text-sync";
@@ -22,6 +23,7 @@ export default function CodeEditor({
   readOnly = false,
   onSync,
   onCursor,
+  mark,
 }: {
   readonly path: string;
   /** No edits and no sending: the buffer only follows the project (F-210, IO-02). */
@@ -29,6 +31,11 @@ export default function CodeEditor({
   readonly onSync: (state: PaneSyncState) => void;
   /** The cursor's line and column, for the status line (F-717). */
   readonly onCursor?: (at: { line: number; column: number }) => void;
+  /**
+   * Given, null included, where the page's own editors write this file too (UX-85): the offsets to highlight and keep in
+   * view, without taking the focus. Their changes are merged into unsent text, and long lines wrap.
+   */
+  readonly mark?: { readonly start: number; readonly end: number } | null;
 }): JSX.Element {
   const host = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -36,6 +43,12 @@ export default function CodeEditor({
   report.current = onSync;
   const cursor = useRef(onCursor);
   cursor.current = onCursor;
+  const beside = mark !== undefined;
+  const marked = useRef(mark);
+  marked.current = mark;
+  const showMark = useRef<() => void>(undefined);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the editor reads the range through `marked`
+  useEffect(() => showMark.current?.(), [mark?.start, mark?.end]);
   useEffect(() => {
     let cancelled = false;
     const language = editorLanguageOf(path);
@@ -55,8 +68,11 @@ export default function CodeEditor({
       }
       const file = modelFor(path, text);
       const { model } = file;
+      // the text on its way, which comes back as a change of the project
+      let sending: string | null = null;
       const sync = createTextSync(file.synced.text, {
         send: async (sent) => {
+          sending = sent;
           const outcome = await canvasStore
             .getState()
             .apply({ kind: "replaceFileText", path, text: sent }, session);
@@ -87,7 +103,9 @@ export default function CodeEditor({
       const editor = monaco.editor.create(host.current, {
         model,
         wordWrap:
-          language === "markdown" || language === "plaintext" ? "on" : "off",
+          beside || language === "markdown" || language === "plaintext"
+            ? "on"
+            : "off",
         ...codeEditorLook(),
         automaticLayout: true,
         fixedOverflowWidgets: true,
@@ -135,24 +153,24 @@ export default function CodeEditor({
       // F-717 (UX-27): the selected nodes' lines, marked whole; the first is brought into view when it is off screen, and
       // the focus never moves
       const marks = editor.createDecorationsCollection();
-      const markNodes = (reveal: boolean) => {
-        const { content, selection } = canvasStore.getState();
-        const ranges =
-          content.status === "ready"
-            ? nodeSourceRanges(content.projection, path, selection)
-            : [];
+      const spot = editor.createDecorationsCollection();
+      /** Marks the ranges' lines whole and returns the first; the lines are `first-last` pairs in `key`, for the end-to-end tests. */
+      const markLines = (
+        collection: typeof marks,
+        key: "nodeLines" | "markLines",
+        ranges: readonly { readonly start: number; readonly end: number }[],
+      ) => {
         const lines = ranges.map((r) =>
           monaco.Range.fromPositions(
             model.getPositionAt(r.start),
             model.getPositionAt(r.end),
           ),
         );
-        // the marked lines as `first-last` pairs, for the end-to-end tests
         if (host.current !== null)
-          host.current.dataset.nodeLines = lines
+          host.current.dataset[key] = lines
             .map((r) => `${r.startLineNumber}-${r.endLineNumber}`)
             .join(";");
-        marks.set(
+        collection.set(
           lines.map((range) => ({
             range,
             options: {
@@ -162,11 +180,39 @@ export default function CodeEditor({
             },
           })),
         );
-        const first = lines[0];
+        return lines[0];
+      };
+      const markNodes = (reveal: boolean) => {
+        const { content, selection } = canvasStore.getState();
+        const first = markLines(
+          marks,
+          "nodeLines",
+          content.status === "ready"
+            ? nodeSourceRanges(content.projection, path, selection)
+            : [],
+        );
         if (reveal && first !== undefined)
           editor.revealRangeInCenterIfOutsideViewport(first);
       };
       markNodes(false);
+      const markSpot = () => {
+        const at = marked.current;
+        const first = markLines(spot, "markLines", at ? [at] : []);
+        // typing here must not be scrolled away from
+        if (first !== undefined && !editor.hasTextFocus())
+          editor.revealRangeInCenterIfOutsideViewport(first);
+      };
+      showMark.current = markSpot;
+      markSpot();
+      // the range is of the new text, which the model may only now have taken; while typing here the highlight moves
+      // with the text by itself, and the offsets are those from before
+      const onSpotContent = model.onDidChangeContent(() => {
+        if (!editor.hasTextFocus()) markSpot();
+      });
+      cleanup.push(
+        () => onSpotContent.dispose(),
+        () => spot.clear(),
+      );
       const onSelection = editor.onDidChangeCursorSelection(publishSelection);
       showReveal();
       cleanup.push(
@@ -212,7 +258,16 @@ export default function CodeEditor({
         const current = await getEngine().readFile(path);
         if (cancelled || mine !== reading || current === null) return;
         const value = model.getValue();
-        if (value === current || value !== file.synced.text) return;
+        if (value === current) return;
+        if (value !== file.synced.text) {
+          if (!beside || current === sending) return;
+          const merged = mergeText(file.synced.text, value, current);
+          if (merged === null) return;
+          file.synced.text = current;
+          // the model's change sends the merged text
+          followModel(model, merged);
+          return;
+        }
         sync.reset(current);
         file.synced.text = current;
         followModel(model, current);
@@ -233,7 +288,7 @@ export default function CodeEditor({
       cancelled = true;
       for (const undo of cleanup.reverse()) undo();
     };
-  }, [path, readOnly]);
+  }, [path, readOnly, beside]);
   return (
     <>
       {problem === null ? null : <p className="muted">{problem}</p>}

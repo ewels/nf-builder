@@ -817,6 +817,11 @@ test("F-719 step 1 ADR-0131: every rail page holds its editor, or offers to crea
   await openPage(page, /^Docs site/);
   await page.getByRole("button", { name: /^Add \d+ files?$/ }).click();
   await expect(pageTitle(page)).toBeFocused();
+  // the page is the preview now, with the files under Publishing (F-726)
+  await page
+    .getByRole("navigation", { name: "Documentation" })
+    .getByRole("button", { name: "Publishing", exact: true })
+    .click();
   await page
     .getByRole("button", { name: ".github/workflows/docs.yml" })
     .click();

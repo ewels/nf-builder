@@ -29,6 +29,7 @@ import {
 import * as fc from "fast-check";
 import { expect } from "vitest";
 import { createDiagnoser } from "../../src/diagnostics/diagnose";
+import { docsView } from "../../src/docs-view/view";
 import { applyCommand, commit, type EditState } from "../../src/edit/apply";
 import { registryFolderOf } from "../../src/edit/commands/insert-registry-module";
 import { outputRows, paramRows } from "../../src/edit/commands/params-outputs";
@@ -65,6 +66,7 @@ import { samplesheetsView } from "../../src/schema/samplesheets-view";
 import { diffNodes } from "../../src/source/equivalent";
 import { createSourceFile } from "../../src/source/source-file";
 import { docsPublishingFor } from "../../src/templates";
+import { allFields } from "../docs-view/helpers";
 import { bundleOf, componentOf, FIXTURE_VERSIONS } from "./registry-bundles";
 import { structure } from "./structure";
 
@@ -176,6 +178,16 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
     return null;
   };
   switch (kind) {
+    case "editDocs": {
+      // F-726: a random unlocked field of the preview, given a line, two lines or nothing
+      const fields = allFields(docsView(state)).filter(
+        (f) => f.locked === null,
+      );
+      const field = pick(fields, c.a);
+      if (!field) return null;
+      const text = [`${c.name} text`, `${c.name}\n\nmore`, ""][c.snippet % 3];
+      return { kind, target: field.target, text: text as string };
+    }
     case "createProcess":
     case "createWorkflow":
     case "createAgent": {
@@ -1494,6 +1506,19 @@ function checkAccepted(
         patches.length === 0 ? [] : [command.path],
       );
       break;
+    case "editDocs": {
+      // F-726: one edit of the schema or of the script the target names
+      const path =
+        command.target.kind === "declaration"
+          ? command.target.path
+          : "nextflow_schema.json";
+      expect(patches.map((p) => p.path)).toEqual(
+        patches.length === 0 ? [] : [path],
+      );
+      for (const p of patches)
+        expect(p.kind === "edit" && p.edits.length).toBeTruthy();
+      break;
+    }
     case "addIncludeConfig": {
       // F-414: one insertion in the config file, of an includeConfig statement
       expect(patches.map((p) => p.path)).toEqual([command.path]);

@@ -4,12 +4,17 @@ import {
   type Comment,
   type DeclarationForm,
   type DocContent,
+  editDocText,
+  hasUnplacedText,
+  normaliseDocText,
   parseDocComment,
   printDocComment,
   removeDocEntry,
   renameDocEntry,
   unnamedReturn,
 } from "@nf-builder/lang-core";
+import { UNPLACED_LOCK } from "../docs-view/view";
+import { EditRefusal } from "../edit/refusal";
 import { legacyInputName } from "./read-legacy";
 
 interface DocRow {
@@ -223,11 +228,60 @@ function followRenames(
   return result;
 }
 
+/**
+ * A comment with text that can't be written again, with each changed description put where it is written. Undefined when
+ * that can't be done.
+ */
+function editInPlace(
+  text: string,
+  original: DocRows,
+  form: DocRows,
+): string | null | undefined {
+  if (JSON.stringify(form.docKept) !== JSON.stringify(original.docKept))
+    return undefined;
+  let result = followRenames(text, original, form);
+  const names = form.returns.map((r) => r.name);
+  const set = (
+    field: Parameters<typeof editDocText>[1],
+    value: string,
+  ): void => {
+    if (typeof result !== "string") result = undefined;
+    else
+      result = editDocText(
+        result,
+        field,
+        normaliseDocText(
+          value,
+          field.kind === "description" ? "description" : "tag",
+        ),
+        names,
+      );
+  };
+  if (form.description !== original.description)
+    set({ kind: "description" }, form.description);
+  for (const kind of ["param", "return"] as const) {
+    const rows = kind === "param" ? form.params : form.returns;
+    const before = kind === "param" ? original.params : original.returns;
+    for (const row of rows) {
+      const was = before.find((r) => r.origin === row.origin)?.description;
+      if (row.description === (was ?? "")) continue;
+      set(
+        kind === "param"
+          ? { kind, name: row.name }
+          : { kind, name: row.name || null },
+        row.description,
+      );
+    }
+  }
+  return result;
+}
+
 /** The text of the doc comment after the edit, null for none (ADR 0072). */
 export function nextDoc(
   doc: Comment | null,
   original: DeclarationForm,
   form: DeclarationForm,
+  path: string,
 ): string | null {
   const before = docRows(original);
   const after = docRows(form);
@@ -235,6 +289,12 @@ export function nextDoc(
   if (!edited && doc !== null) {
     const followed = followRenames(doc.text, before, after);
     if (followed !== undefined) return followed;
+  }
+  if (doc !== null && hasUnplacedText(parseDocComment(doc.text))) {
+    const placed = edited ? editInPlace(doc.text, before, after) : undefined;
+    if (placed === undefined)
+      throw new EditRefusal("invalid", UNPLACED_LOCK, path);
+    return placed;
   }
   return !edited && doc === null ? null : printDocComment(docOf(form));
 }

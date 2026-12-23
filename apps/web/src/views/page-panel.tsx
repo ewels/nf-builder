@@ -6,7 +6,12 @@ import { CodePane } from "../code/code-pane";
 import { filesStore } from "../files/files-store";
 import { useProblems } from "../problems/problems-store";
 import { useReadOnly } from "../read-only/read-only-store";
-import { choosePageMode, usePageMode, usePageModeKeys } from "./page-modes";
+import {
+  choosePageMode,
+  offeredMode,
+  usePageMode,
+  usePageModeKeys,
+} from "./page-modes";
 import type { ModeOption, ViewMode } from "./view-mode";
 import { ViewModeToggle } from "./view-mode-toggle";
 import "./views.css";
@@ -37,7 +42,14 @@ export function PanelLayout({
 }
 
 /** A file's code. A registry file is read-only until its folder is copied (F-506, FI-22); the outermost is the one to copy. */
-export function FileCode({ path }: { readonly path: string }): JSX.Element {
+export function FileCode({
+  path,
+  mark,
+}: {
+  readonly path: string;
+  /** For a page whose own editors write the file (F-726, UX-85). */
+  readonly mark?: { readonly start: number; readonly end: number } | null;
+}): JSX.Element {
   const session = useWorkspace((s) => s.session);
   const registry = useProblems((s) => s.registry);
   const readOnly = useReadOnly();
@@ -47,6 +59,7 @@ export function FileCode({ path }: { readonly path: string }): JSX.Element {
   return (
     <CodePane
       path={path}
+      mark={mark}
       readOnly={reason}
       registry={folder}
       onLocalCopy={
@@ -70,7 +83,7 @@ export function PageModes({
   readonly path: string;
   readonly modes: readonly ModeOption[];
 }): JSX.Element {
-  const mode = usePageMode(path);
+  const mode = offeredMode(usePageMode(path), modes);
   return (
     <ViewModeToggle
       modes={modes}

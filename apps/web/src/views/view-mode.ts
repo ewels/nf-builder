@@ -29,6 +29,12 @@ export const METRO_MODES = modes("Map");
 /** A form where a workflow tab shows the graph: config, schema and meta.yml (F-601, UX-27). */
 export const CONFIG_MODES = modes("Form");
 
+/** The Docs site page's preview: no Code alone, as the preview is what is edited there (F-726, UX-85). */
+export const DOCS_MODES: readonly ModeOption[] = modes(
+  "Preview",
+  "preview",
+).slice(0, 2);
+
 /** The modes a tab offers (UX-27): Graph, Split, Code for a workflow; Form, Split, Code for a module's meta.yml (F-604); Preview, Split, Code for Markdown; none for other files, which show code only. */
 export function modesFor(
   kind: "workflow" | "file" | "moduleSpec",

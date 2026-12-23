@@ -17,7 +17,7 @@ import type { SamplesheetDocument } from "./samplesheet-document";
 
 /** An entry that names a samplesheet schema (F-721): `schema` follows `format`. */
 type LinkedRow = SchemaParamRow & { readonly schema?: string };
-const LINKED_ORDER = [
+export const LINKED_ORDER = [
   "type",
   "format",
   "schema",
@@ -42,14 +42,14 @@ const COLUMN_ORDER = [
   "help_text",
   "hidden",
 ] as const;
-const GROUP_ORDER = [
+export const GROUP_ORDER = [
   "title",
   "type",
   "description",
   "required",
   "properties",
 ] as const;
-const ROOT_ORDER = [
+export const ROOT_ORDER = [
   "$schema",
   "$id",
   "title",

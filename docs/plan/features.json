@@ -2447,6 +2447,49 @@
       ],
       "passes": true,
       "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
+    },
+    {
+      "id": "F-726",
+      "milestone": "M7",
+      "description": "Turn the Docs site page into a preview of the site that you edit in place.",
+      "spec": [
+        "UX-01",
+        "UX-80",
+        "UX-81",
+        "UX-82",
+        "UX-83",
+        "UX-84",
+        "UX-85",
+        "FI-42",
+        "FI-43",
+        "FI-45",
+        "FI-46",
+        "LA-50",
+        "LA-51",
+        "LA-52",
+        "AR-21",
+        "AR-23",
+        "AR-30",
+        "QA-01",
+        "QA-10",
+        "QA-14",
+        "QA-31",
+        "IO-41",
+        "ADR-0140"
+      ],
+      "depends_on": [
+        "F-720"
+      ],
+      "steps": [
+        "With docs.yml in the project, the page shows Overview, Parameters, Workflows, Processes and Functions as the site does, and Usage, Output and Publishing apart from them",
+        "Editing a rendered description changes only that text in the README, nextflow_schema.json or the doc comment, and each region opens its source",
+        "Markdown the editor can't represent stays byte for byte, and what the site leaves out is editable and marked",
+        "A burst of typing in one field is one undo step, a refused text stays in the field with the reason, and an outside change shows without losing the focus",
+        "The editors work with the keyboard and pass axe, imported content runs no script and makes no request, and the editors stay out of the initial bundle",
+        "In Split, the code shows the file of the field in use, the edit appears in it, and typing in the code changes the preview"
+      ],
+      "passes": true,
+      "notes": "Scope change 2026-12-23 (maintainer request: the Docs site page becomes a preview and rich-text editor; ADR 0140)."
     }
   ]
 }

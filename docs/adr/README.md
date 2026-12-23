@@ -143,3 +143,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0137](0137-repository-for-an-open-project.md) | Create a GitHub repository for an open project from the GitHub page | Accepted (agent) |
 | [0138](0138-narrow-canvas-controls.md) | Drop the minimap where the canvas is too narrow for it | Accepted (agent) |
 | [0139](0139-tooltip-placement.md) | Keep tooltips inside the window and close them when the pointer leaves | Accepted (agent) |
+| [0140](0140-documentation-preview-editor.md) | Edit the documentation in a preview of the site | Accepted (agent) |

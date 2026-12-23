@@ -32,6 +32,18 @@ const lists = `/**
  */`;
 
 describe("doc comments", () => {
+  it("F-726 UX-85: says which lines hold the description", () => {
+    expect(
+      parseDocComment("/**\n * One.\n *\n * Two.\n *\n * @param a A\n */")
+        .descriptionLines,
+    ).toEqual({ first: 1, last: 3 });
+    expect(parseDocComment("/** One. */").descriptionLines).toEqual({
+      first: 0,
+      last: 0,
+    });
+    expect(parseDocComment("/** @param a A */").descriptionLines).toBeNull();
+  });
+
   it("F-311 LA-50 ADR-0013: printDocComment writes text, a blank line, @param per input and @return name per named output, @return text for an unnamed one, no tag for an empty text, and null for empty content", () => {
     expect(
       printDocComment({
@@ -225,5 +237,29 @@ describe("doc comments", () => {
     expect(
       removeDocEntry("/**\n * T.\n * @return The file\n */", "return", "The"),
     ).toBe("/**\n * T.\n */");
+  });
+});
+
+describe("doc comments with text that has no place", () => {
+  it("F-726 LA-51: reports the lines it can't read and later entries with other text, and reads the rest as before", () => {
+    const doc = parseDocComment(
+      "/**\n * Align reads.\n *\n * Input: FASTQ files, paired\n *   * b: B\n * stray\n * Outputs:\n * - out: O\n *\n * @return out A\n * @returns out B\n * @param a A\n * @param a A\n */",
+    );
+    expect(doc.unread).toEqual([
+      "Input: FASTQ files, paired",
+      "* b: B",
+      "stray",
+    ]);
+    expect(doc.duplicates.map((e) => e.text)).toEqual(["A", "B"]);
+    expect(doc.description).toBe("Align reads.");
+    expect(doc.returns.map((e) => e.text)).toEqual(["O", "A", "B"]);
+    expect(parseDocComment(lists).unread).toEqual([]);
+    expect(parseDocComment(tags).duplicates).toEqual([]);
+  });
+
+  it("F-726 LA-52: removing the only tag keeps a comment with unread text", () => {
+    expect(
+      removeDocEntry("/**\n * Input: reads\n * @param a A\n */", "param", "a"),
+    ).toBe("/**\n * Input: reads\n */");
   });
 });
