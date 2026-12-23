@@ -1483,3 +1483,14 @@ cases:
         namespace: local,
         expected: expected-meta.yml,
       }
+
+  # F-726: the project recorded in packages/engine/test/docs-view/nf-docs-0.4.0.json.
+  - id: f726-docs-project
+    dir: ../../../packages/engine/test/docs-view/project
+    about: Legacy and typed processes with every kind of input and output line, which nf-docs 0.4.0 shows or leaves out of its tables; the typed process with several outputs warns.
+    spec: [F-726, LA-50]
+    sources:
+      - https://github.com/ewels/nf-docs/blob/v0.4.0/src/nf_docs/nf_parser.py
+      - https://github.com/nextflow-io/nextflow/blob/v26.10.7/docs/process-typed.mdx
+    lint: { expect: ok }
+    run: { expect: ok }

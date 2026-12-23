@@ -28,6 +28,7 @@ import type { PasteAlias } from "../clipboard/paste";
 import type { ConfigSchema, ConfigView } from "../config/types";
 import type { NodeDetails, OutlineItem } from "../details/types";
 import type { DraftLints } from "../diagnostics/draft";
+import type { DocsView } from "../docs-view/types";
 import type { ConnectionTarget } from "../edit/connection-targets";
 import type { FreshNameRequest } from "../edit/fresh-name";
 import type { PortDropPlan, PortDropRequest } from "../edit/port-drop";
@@ -401,6 +402,12 @@ export interface ConfigViewResult {
   readonly pluginsKey: string;
 }
 
+/** The Docs site page's preview at a revision (F-726). */
+export interface DocsViewResult {
+  readonly revision: number;
+  readonly view: DocsView;
+}
+
 /** The schema builder's view of the root nextflow_schema.json at a revision (F-602). */
 export interface SchemaViewResult {
   readonly revision: number;
@@ -538,6 +545,8 @@ export interface EngineApi {
   hover(request: HoverRequest): Promise<HoverResult | null>;
   /** The config editor's view of a config file: cards, rows, selector counts and the diagnostics in them (F-601). `not-found` for a path that isn't a config file. */
   configView(path: string): Promise<ConfigViewResult | EngineRefusal>;
+  /** The Docs site page's preview: the descriptions nf-docs reads, and which of them the site shows (F-726, ADR 0139; amends ADR 0043's API list). */
+  docsView(): Promise<DocsViewResult | EngineRefusal>;
   /** The schema builder's view of `nextflow_schema.json`: form, offers and diagnostics (F-602). `not-found` for any other path. */
   schemaView(path: string): Promise<SchemaViewResult | EngineRefusal>;
   /** The samplesheet schemas, linked and not, with the params and files a link can use (F-721, FI-13; amends ADR 0043's API list). */

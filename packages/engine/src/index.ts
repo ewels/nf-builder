@@ -32,7 +32,9 @@ export type {
   DirectiveChoice,
   DirectiveRow,
   Disconnect,
+  DocsTarget,
   EditCommand,
+  EditDocs,
   EmitNode,
   EmitRow,
   FactoryArgRow,
@@ -192,6 +194,16 @@ export type { DraftCallProblem, DraftLints } from "./diagnostics/draft";
 export { loadLints } from "./diagnostics/lints";
 export { applyTextEdits } from "./diagnostics/text-edits";
 export { lineDiff } from "./diff/line-diff";
+export type {
+  DocsDeclaration,
+  DocsField,
+  DocsGroup,
+  DocsParam,
+  DocsPlace,
+  DocsRow,
+  DocsView,
+} from "./docs-view/types";
+export { docsView } from "./docs-view/view";
 export {
   applyCommand,
   commit,
@@ -421,6 +433,7 @@ export type {
   DeclarationFormResult,
   DiagnosticsResult,
   DocsPublishingPreview,
+  DocsViewResult,
   DraftDiagnosticsRequest,
   DraftDiagnosticsResult,
   EngineApi,

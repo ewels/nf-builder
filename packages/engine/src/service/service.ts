@@ -42,6 +42,7 @@ import { draftLints } from "../diagnostics/draft";
 import { loadLints } from "../diagnostics/lints";
 import { SCHEMA_PATH } from "../diagnostics/schema";
 import { applyTextEdits } from "../diagnostics/text-edits";
+import { docsView } from "../docs-view/view";
 import {
   applyCommand,
   commit,
@@ -160,6 +161,7 @@ import type {
   DeclarationFormResult,
   DiagnosticsResult,
   DocsPublishingPreview,
+  DocsViewResult,
   DraftDiagnosticsResult,
   EngineApi,
   EngineRefusal,
@@ -696,12 +698,24 @@ export function createEngineService(
     );
   };
 
-  /** The undo step's label; only the project knows that a deleted path was a folder (F-313). */
-  const labelOf = (command: EditCommand, patches: readonly TextPatch[]) =>
-    command.kind === "deleteFile" &&
-    patches.some((p) => p.path !== command.path)
-      ? `Delete ${command.path}/`
-      : commandLabel(command);
+  /** The undo step's label; only the project knows that a deleted path was a folder (F-313), or a group's title (F-726). */
+  const labelOf = (
+    open: Open,
+    command: EditCommand,
+    patches: readonly TextPatch[],
+  ) => {
+    if (
+      command.kind === "deleteFile" &&
+      patches.some((p) => p.path !== command.path)
+    )
+      return `Delete ${command.path}/`;
+    if (command.kind === "editDocs" && command.target.kind === "group") {
+      const { key } = command.target;
+      const group = docsView(open.state).groups.find((g) => g.key === key);
+      if (group) return `Describe ${group.heading}`;
+    }
+    return commandLabel(command);
+  };
 
   /** The accept and record path that `apply` and `applyFix` share; the caller has checked the revision. */
   const run = (
@@ -729,7 +743,7 @@ export function createEngineService(
         moves: hints.moves ?? [],
         deleted: hints.deleted ?? [],
       },
-      options?.label ?? labelOf(command, result.patches),
+      options?.label ?? labelOf(open, command, result.patches),
       options?.group ?? null,
     );
     return accept(open, committed, before, hints);
@@ -1569,6 +1583,14 @@ export function createEngineService(
           }),
         };
       }),
+
+    docsView: () =>
+      guarded(
+        (open): DocsViewResult => ({
+          revision,
+          view: docsView(open.state),
+        }),
+      ),
 
     schemaView: (path) =>
       guarded((open): SchemaViewResult | EngineRefusal => {

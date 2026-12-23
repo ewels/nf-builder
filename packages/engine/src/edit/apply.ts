@@ -43,6 +43,7 @@ import { createFunction, createRecord } from "./commands/declarations";
 import { deleteFile } from "./commands/delete-file";
 import { deleteNode } from "./commands/delete-node";
 import { deleteNodes } from "./commands/delete-nodes";
+import { editDocs } from "./commands/edit-docs";
 import { importFolder } from "./commands/import-folder";
 import { insertOperator } from "./commands/insert-operator";
 import { insertRegistryModule } from "./commands/insert-registry-module";
@@ -211,6 +212,8 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return importFolder(state, command);
     case "addIncludeConfig":
       return addIncludeConfig(state, command);
+    case "editDocs":
+      return editDocs(state, command);
     default:
       throw new EditRefusal(
         "invalid",

@@ -344,6 +344,23 @@ export function describeNames(
   return parts.length > 0 ? parts.join("; ") : null;
 }
 
+/** The text as a doc comment gives it back. */
+export function normaliseDocText(
+  text: string,
+  field: "description" | "tag",
+): string {
+  const lines = text.split(/\r\n|[\n\r\u2028\u2029]/);
+  if (field === "tag")
+    return lines
+      .join("\n")
+      .replace(/\s*\n\s*/g, " ")
+      .trim();
+  const trimmed = lines.map((l) => l.trimEnd());
+  while (trimmed[0] === "") trimmed.shift();
+  while (trimmed.at(-1) === "") trimmed.pop();
+  return trimmed.join("\n");
+}
+
 /** What is wrong with a description, or null: it can't contain the comment's end, and Markdown can't start a line nf-docs would read as a tag or section. */
 export function docTextProblem(text: string, markdown: boolean): string | null {
   if (text.includes("*/"))

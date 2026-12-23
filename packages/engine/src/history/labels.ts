@@ -146,5 +146,13 @@ export function commandLabel(command: EditCommand): string {
       return `Include config ${command.source}`;
     case "importFolder":
       return `Import ${command.folder}`;
+    case "editDocs": {
+      const { target } = command;
+      if (target.kind === "schema") return "Describe the pipeline";
+      // the service names a group by its title, which only the project knows
+      if (target.kind === "group") return `Describe ${target.key}`;
+      if (target.kind === "param") return `Describe --${target.name}`;
+      return `Describe ${target.name ?? "the entry workflow"}`;
+    }
   }
 }
