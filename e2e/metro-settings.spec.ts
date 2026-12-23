@@ -428,7 +428,7 @@ test(
   { tag: VISUAL_TAG },
   async ({ browser }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
-    test.setTimeout(180_000);
+    test.setTimeout(4 * RENDER_MS);
     const { baseline, assertNone } = baselineCollector();
     for (const scheme of SCHEMES) {
       const page = await freshPage(browser, testInfo, scheme, {
@@ -436,10 +436,15 @@ test(
         height: 900,
       });
       await grantPersistence(page);
-      await openMetroFixture(page);
-      await openPage(page, "Metro map");
+      await openSettingsProject(page);
+      await choose(page, "Style", "Seqera");
+      await choose(page, "Legend", "Right");
+      await setLine(page, /^To FASTQC/, {
+        name: "Quality control",
+        colour: "Pink",
+      });
+      await rendered(page);
       await drawn(page);
-      await expect(strip(page)).toBeVisible();
       await page.evaluate(() =>
         (document.activeElement as HTMLElement | null)?.blur(),
       );
