@@ -31,6 +31,12 @@ The first drawing downloads about 17 MB to your browser. After that it is cached
 
 **Map settings**, below the map, change its title, its style, where the legend goes, and the name and colour of each line. They stay when nf-builder redraws the map: a line keeps its name and colour as long as the step at its end is still there and still ends a line. If you connect that step into another branch, the line is gone; undo brings it back.
 
+## Use a map you already have
+
+If the pipeline you import has its own nf-metro map, **Metro map** draws it when you open the page. nf-builder doesn't change the map or save the drawing. Edit the map in **Code**, or choose **Download SVG** to keep a picture. Logos aren't drawn.
+
+**Replace with a generated map** swaps `assets/metro_map.mmd` for one that follows the workflow. You see the difference first. Your picture in `docs/images/metro_map.svg` stays unless you tick the box, and one undo brings everything back.
+
 ## Keep it up to date
 
 nf-builder redraws the map when the workflow changes. If you edit `metro_map.mmd` by hand, it stops, so that your changes are safe. The page and the problems panel then tell you when the map is out of date. **Regenerate** shows you the difference before it replaces your version, and keeps the style, legend, line names and colours that it can read. The title is the pipeline's name in `nextflow.config`.

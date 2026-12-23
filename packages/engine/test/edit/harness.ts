@@ -54,7 +54,7 @@ import {
 import { formAt } from "../../src/form/read-form";
 import { legacyProcessForm } from "../../src/form/read-legacy";
 import { processForm } from "../../src/form/read-process";
-import { METRO_MMD_PATH } from "../../src/metro/paths";
+import { METRO_MMD_PATH, METRO_SVG_PATH } from "../../src/metro/paths";
 import { defaultWorkflowRef } from "../../src/navigation";
 import { installedPackVersions } from "../../src/packs";
 import { outermostRegistryFolder } from "../../src/problems/sections";
@@ -95,6 +95,9 @@ export class Stats {
     map.set(key, (map.get(key) ?? 0) + 1);
   }
 }
+
+/** Counted beside the kinds: a regeneration that also removed a drawing the builder didn't make (F-724). */
+export const REPLACED_SVG = "regenerateMetroMap over a user's drawing";
 
 const SNIPPETS = [
   "process Z {\n    input:\n    val x\n\n    script:\n    'z'\n}\n",
@@ -330,7 +333,16 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
     case "regenerateMetroMap":
       // F-607: refused when the map is missing or current; a draw after another command's edit to the entry workflow
       // makes the regeneration real
-      return { kind };
+      if (c.b % 2 === 0) return { kind };
+      // F-724: a user's drawing is written where there is none, so the next draw regenerates over it with replaceSvg
+      return state.model.file(METRO_SVG_PATH) ||
+        state.model.isBinary(METRO_SVG_PATH)
+        ? { kind, replaceSvg: true }
+        : {
+            kind: "createFile",
+            path: METRO_SVG_PATH,
+            text: '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
+          };
     case "updateMetroMap":
       // F-723: refused without a current map of the builder's own, or when nothing differs
       return {
@@ -1661,6 +1673,13 @@ export function runSequence(
     }
     checkAccepted(state, command, result.patches, result.files);
     stats.count(stats.accepted, command.kind);
+    if (
+      command.kind === "regenerateMetroMap" &&
+      result.patches.some(
+        (p) => p.kind === "delete" && p.path === METRO_SVG_PATH,
+      )
+    )
+      stats.count(stats.accepted, REPLACED_SVG);
     commit(state, result);
     history.push(result.inverse);
   }
@@ -1760,19 +1779,32 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
 function runFixedExamples(state: EditState, stats: Stats) {
   const base = snapshot(state);
   // F-323: a record and a function edited after they were created (the choice's `b` picks them over a process, mod 12)
-  const examples: [(typeof EDIT_COMMAND_KINDS)[number], readonly string[]][] = [
-    ...EDIT_COMMAND_KINDS.map(
-      (kind): [(typeof EDIT_COMMAND_KINDS)[number], readonly string[]] => [
-        kind,
-        PRELUDE[kind] ?? [],
-      ],
-    ),
+  type Kind = (typeof EDIT_COMMAND_KINDS)[number];
+  // the third entry is what the search waits for in `accepted`, when the kind alone says too little
+  const examples: [Kind, readonly string[], string?][] = [
+    ...EDIT_COMMAND_KINDS.map((kind): [Kind, readonly string[]] => [
+      kind,
+      PRELUDE[kind] ?? [],
+    ]),
     ["updateDeclaration", ["createFile", "createRecord"]],
     ["updateDeclaration", ["createFile", "createFunction"]],
     // F-723: a pipeline that brings its own map loses it on the first draw and gets the builder's on the second
     ["updateMetroMap", ["addMetroMap", "addMetroMap"]],
+    // F-724: the prelude's last draw writes the user's drawing, which the regeneration then removes; a pipeline that
+    // brings its own map needs a draw to delete it before one that adds the builder's
+    [
+      "regenerateMetroMap",
+      [
+        ...(state.model.file(METRO_MMD_PATH) ? ["addMetroMap"] : []),
+        "addMetroMap",
+        "createProcess",
+        "addCall",
+        "regenerateMetroMap",
+      ],
+      REPLACED_SVG,
+    ],
   ];
-  examples.forEach(([kind, prelude], n) => {
+  examples.forEach(([kind, prelude, wanted = kind], n) => {
     const index = EDIT_COMMAND_KINDS.indexOf(kind);
     const before = prelude.map((k) =>
       EDIT_COMMAND_KINDS.indexOf(k as (typeof EDIT_COMMAND_KINDS)[number]),
@@ -1795,7 +1827,7 @@ function runFixedExamples(state: EditState, stats: Stats) {
       } finally {
         reset(state, base);
       }
-      if ((scratch.accepted.get(kind) ?? 0) === 0) continue;
+      if ((scratch.accepted.get(wanted) ?? 0) === 0) continue;
       try {
         runSequence(state, sequence, stats);
       } finally {

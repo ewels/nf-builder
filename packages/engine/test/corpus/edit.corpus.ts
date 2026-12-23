@@ -10,7 +10,12 @@ import { createEditState, type EditState } from "../../src/edit/apply";
 import { reprintDeclaration } from "../../src/edit/splice";
 import { installedPackVersions } from "../../src/packs";
 import { createSourceFile } from "../../src/source/source-file";
-import { assertSequences, choiceArb, Stats } from "../edit/harness";
+import {
+  assertSequences,
+  choiceArb,
+  REPLACED_SVG,
+  Stats,
+} from "../edit/harness";
 import { structure } from "../edit/structure";
 import { readTree } from "../model/read-tree";
 
@@ -62,6 +67,10 @@ describe("F-111 step 1 corpus properties", () => {
           s.accepted.get(kind) ?? 0,
           `${id}: ${kind} accepted`,
         ).toBeGreaterThan(0);
+      expect(
+        s.accepted.get(REPLACED_SVG) ?? 0,
+        `${id}: ${REPLACED_SVG}`,
+      ).toBeGreaterThan(0);
     });
 });
 

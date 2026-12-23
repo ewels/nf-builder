@@ -238,6 +238,8 @@ export interface AddMetroMap {
 /** Replaces assets/metro_map.mmd with the map generated from the entry workflow, discarding a hand edit (F-607, FI-52). */
 export interface RegenerateMetroMap {
   readonly kind: "regenerateMetroMap";
+  /** Also removes a docs/images/metro_map.svg that nf-builder didn't draw, so that it can draw there (F-724, FI-52). */
+  readonly replaceSvg?: boolean;
 }
 
 export type MetroStyle = "nfcore" | "seqera";

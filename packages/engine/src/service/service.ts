@@ -106,7 +106,12 @@ import { inRange } from "../layout/sidecar";
 import { isHandEdited, readMetroHeader } from "../metro/format";
 import { metroMap, metroMapText } from "../metro/generate";
 import { METRO_MMD_PATH, METRO_SVG_PATH } from "../metro/paths";
-import { svgSourceHash, withSourceMarker } from "../metro/svg";
+import {
+  overDrawnSvg,
+  svgKind,
+  svgSourceHash,
+  withSourceMarker,
+} from "../metro/svg";
 import { manifestName } from "../metro/title";
 import type { ConfigIncludeModel } from "../model/file-model";
 import type { ModelEvent, ProjectModel } from "../model/project";
@@ -748,7 +753,10 @@ export function createEngineService(
       return refusal("no-history", `There is nothing to ${direction}.`);
     let files: readonly FileText[];
     try {
-      files = patchSequence(open.state.model, lists);
+      files = patchSequence(
+        open.state.model,
+        overDrawnSvg(lists, open.state.model.file(METRO_SVG_PATH)?.source.text),
+      );
     } catch (error) {
       if (!(error instanceof PatchError)) throw error;
       open.history.clear();
@@ -1220,6 +1228,7 @@ export function createEngineService(
           stations: generated?.stations ?? 0,
           title: manifestName(open.state),
           handEdited: current !== undefined && isHandEdited(current),
+          svg: svgKind(open.state.model),
         };
       }),
 
@@ -1231,9 +1240,15 @@ export function createEngineService(
             "stale",
             `${METRO_MMD_PATH} changed after the map was drawn. Nothing was saved.`,
           );
+        // an imported map is drawn in the page only, never beside the files (F-724)
+        if (readMetroHeader(write.mmd) === null)
+          return refusal(
+            "invalid",
+            `${METRO_MMD_PATH} wasn't made by nf-builder, so its drawing isn't saved. Nothing was saved.`,
+          );
         const existing = model.file(METRO_SVG_PATH)?.source.text;
         // an SVG without our marker is the user's own: it isn't overwritten
-        if (existing !== undefined && svgSourceHash(existing) === null)
+        if (svgKind(model) === "foreign")
           return refusal(
             "invalid",
             `${METRO_SVG_PATH} wasn't drawn by NF Builder, so it was left alone. Nothing was saved.`,

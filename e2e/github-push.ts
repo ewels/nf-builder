@@ -21,9 +21,12 @@ export const PUSH_REPO = "o/n";
 /**
  * `o/n` with a fake git remote: the s1 oracle case (a typed module and a legacy entry workflow, committed files, so no new Nextflow
  * is written), an executable shell script (generated, not Nextflow), a text file with a BOM and CRLF, a page of notes, a file
- * that isn't UTF-8 (kept as bytes), and files the import leaves out (`work/` and `data/`). The default branch is `main`.
+ * that isn't UTF-8 (kept as bytes), and files the import leaves out (`work/` and `data/`), with any `extra` files. The default
+ * branch is `main`.
  */
-export function pushRepo(): MockRepo & { readonly remote: FakeRemote } {
+export function pushRepo(
+  extra: Record<string, FakeFile> = {},
+): MockRepo & { readonly remote: FakeRemote } {
   const s1 = "tools/oracle/cases/s1-legacy-calls-typed-module";
   const files: Record<string, FakeFile> = {
     "main.nf": { bytes: read(s1, "main.nf") },
@@ -41,6 +44,7 @@ export function pushRepo(): MockRepo & { readonly remote: FakeRemote } {
     "notes.txt": { bytes: Buffer.from([0x63, 0xe9, 0x0a]) },
     "work/stale.txt": { bytes: Buffer.from("stale\n") },
     "data/s1.txt": { bytes: read(s1, "data/s1.txt") },
+    ...extra,
   };
   const remote = createFakeRemote({ repo: PUSH_REPO, files });
   const made = repoFromFiles(

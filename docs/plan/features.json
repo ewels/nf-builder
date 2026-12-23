@@ -2418,7 +2418,7 @@
         "Replacing needs confirmation, and leaves the user's SVG alone unless ticked",
         "A broken map shows the reason and a way to Code"
       ],
-      "passes": false,
+      "passes": true,
       "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
     },
     {

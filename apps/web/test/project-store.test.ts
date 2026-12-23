@@ -712,6 +712,14 @@ describe("F-404 project store export", () => {
       "flush",
       "apply:regenerateMetroMap:2",
     ]);
+    await f.store
+      .getState()
+      .regenerateMetroMap({ replaceSvg: true, replacing: true });
+    expect(apply.mock.calls.at(-1)).toEqual([
+      { kind: "regenerateMetroMap", replaceSvg: true },
+      2,
+      { label: "Replace metro map" },
+    ]);
     apply.mockResolvedValueOnce({ ok: false, message: "Already there." });
     await expect(f.store.getState().addMetroMap()).rejects.toThrow(
       "Already there.",

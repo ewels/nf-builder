@@ -23,6 +23,7 @@ export type FilePage = "params" | "samplesheets" | "config" | "metro";
 interface ChosenFiles {
   readonly config: string | null;
   readonly samplesheets: string | null;
+  readonly metro: string | null;
 }
 
 export interface PageState {
@@ -49,7 +50,11 @@ export interface PageState {
   clearFocus(): void;
 }
 
-const NO_FILES: ChosenFiles = { config: null, samplesheets: null };
+const NO_FILES: ChosenFiles = {
+  config: null,
+  samplesheets: null,
+  metro: null,
+};
 
 /** The file a page works on; null for a page without one, or a Samplesheet page with none picked. */
 function fileOf(page: Page, files: ChosenFiles): string | null {
@@ -57,7 +62,7 @@ function fileOf(page: Page, files: ChosenFiles): string | null {
     case "params":
       return PAGE_PATHS.params;
     case "metro":
-      return PAGE_PATHS.metro;
+      return files.metro ?? PAGE_PATHS.metro;
     case "config":
       return files.config ?? PAGE_PATHS.config;
     case "samplesheets":
@@ -82,10 +87,7 @@ export const pageStore = createStore<PageState>()((set, get) => ({
     set({
       opens: now.opens + 1,
       page,
-      files:
-        page === "config" || page === "samplesheets"
-          ? { ...now.files, [page]: path }
-          : now.files,
+      files: page === "params" ? now.files : { ...now.files, [page]: path },
       focusPending: !isReadOnly() && (changed || now.focusPending),
     });
   },
@@ -106,6 +108,7 @@ export const pageStore = createStore<PageState>()((set, get) => ({
           config === null || pageForPath(config) !== "config" ? null : config,
         samplesheets:
           files.samplesheets === null ? null : to(files.samplesheets),
+        metro: files.metro === null ? null : to(files.metro),
       },
       modes: Object.fromEntries(
         Object.entries(modes).flatMap(([path, mode]) => {

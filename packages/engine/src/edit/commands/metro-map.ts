@@ -18,6 +18,7 @@ import {
   type MetroFileLine,
   readMetroFile,
 } from "../../metro/read";
+import { svgKind } from "../../metro/svg";
 import { manifestName } from "../../metro/title";
 import type { EditState } from "../apply";
 import { stringLiteral } from "../nodes";
@@ -147,13 +148,18 @@ export function addMetroMap(state: EditState, c: AddMetroMap): TextPatch[] {
 
 export function regenerateMetroMap(
   state: EditState,
-  _c: RegenerateMetroMap,
+  c: RegenerateMetroMap,
 ): TextPatch[] {
   const current = currentMap(state, "regenerate");
   const text = metroMapText(state);
   if (text === null) throw noEntry();
   if (text === current) throw invalid("The metro map is already up to date.");
-  return [replaceAll(METRO_MMD_PATH, current, text)];
+  return [
+    replaceAll(METRO_MMD_PATH, current, text),
+    ...(c.replaceSvg && svgKind(state.model) === "foreign"
+      ? [{ kind: "delete" as const, path: METRO_SVG_PATH }]
+      : []),
+  ];
 }
 
 /** The map's lines with one of them renamed or recoloured. */
