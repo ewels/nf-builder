@@ -725,7 +725,8 @@ const STATES: readonly {
     name: "config",
     files: allPageFiles,
     item: /^Config/,
-    ready: '[data-config-state="ready"]',
+    // the form loads after the page is ready
+    ready: ".config-card.is-card",
     shot: true,
   },
   {
