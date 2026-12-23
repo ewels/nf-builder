@@ -1426,3 +1426,9 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Review: one blocking finding, fixed: opening the file already chosen did nothing while the add form was open. Also fixed: refusals weren't shown on the page or took the focus away, and a `schema` value that isn't text couldn't be unlinked. The second review found nothing blocking; from it, a redo no longer closes an open Add samplesheet form.
 - Follow-up: linking a parameter that has no `format: file-path` adds only the `schema` key. Renaming a linked schema in Files doesn't update the key that names it; the page then shows it as missing.
 - Blockers: none new.
+
+## 2026-12-23 · Docs home page hero and share cards · Claude (maintainer-directed)
+- Did: maintainer request. The docs home page has a small canvas beside its hero text, with the headline as four connected boxes that can be dragged with a pointer or moved with the arrow keys (`apps/docs/src/components/HeroPipeline.astro`, geometry in `src/hero-pipeline.ts`). The share cards have a new design with the name large (`src/og-card.ts`): the home card, which the app page uses too, draws the same pipeline; every other page's card has its title in one box. Docs pages have `og:image:alt`.
+- Decisions: the hero is a custom element without React Flow, as dragging is all it does. The cards are drawn with `sharp`, so `astro-og-canvas` (listed in ADR 0129) is removed. The name on a card is Inter Bold, above DESIGN.md's heaviest weight for the interface, as the maintainer approved.
+- State: `pnpm check` and the docs build green. Dragging by mouse, touch and keyboard checked in Chromium on the built site; no end-to-end test covers the docs site.
+- Blockers: none new.
