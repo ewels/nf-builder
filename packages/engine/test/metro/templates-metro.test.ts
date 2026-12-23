@@ -4,8 +4,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { createEditState } from "../../src/edit/apply";
 import { metroMapText } from "../../src/metro/generate";
+import { METRO_MMD_PATH } from "../../src/metro/paths";
 import { loadTemplateSet, templateFiles } from "../../src/templates";
-import { version } from "../edit/helpers";
+import { accepted, version } from "../edit/helpers";
 import { readTree } from "../model/read-tree";
 
 describe("F-607 template maps", () => {
@@ -49,6 +50,52 @@ describe("F-607 oracle case maps", () => {
       expect(text, id).not.toBeNull();
       await expect(text).toMatchFileSnapshot(`./cases/${id}.mmd`);
     }
+  });
+});
+
+describe("F-723 oracle case maps", () => {
+  it("F-723 step 6: maps with settings equal their goldens", async () => {
+    const state = await createEditState(
+      version,
+      readTree(join(CASES, "f205-canvas")),
+    );
+    state.model.setFile(METRO_MMD_PATH, metroMapText(state) as string);
+    const cases = {
+      "f723-seqera": { style: "seqera", legend: "right" },
+      "f723-lines": {
+        line: { id: "l2", name: 'QC "A" & <B>', colour: "#e7298a" },
+      },
+      "f723-no-legend": { legend: "none" },
+    } as const;
+    for (const [id, change] of Object.entries(cases)) {
+      const result = accepted(state, { kind: "updateMetroMap", ...change });
+      const text = result.files.find((f) => f.path === METRO_MMD_PATH)?.text;
+      await expect(text).toMatchFileSnapshot(`./cases/${id}.mmd`);
+    }
+  });
+
+  it("F-723 step 6: a map with a waiting line equals its golden", async () => {
+    const state = await createEditState(
+      version,
+      readTree(join(CASES, "f205-canvas")),
+    );
+    state.model.setFile(METRO_MMD_PATH, metroMapText(state) as string);
+    const changed = accepted(state, {
+      kind: "updateMetroMap",
+      line: { id: "l2", name: "Upper case", colour: "#e7298a" },
+    });
+    state.model.setFile(
+      METRO_MMD_PATH,
+      changed.files.find((f) => f.path === METRO_MMD_PATH)?.text as string,
+    );
+    const code = state.model.file("main.nf")?.source.text as string;
+    state.model.setFile(
+      "main.nf",
+      code.replace("UPPER(record(input: shouted))", "UPPER()"),
+    );
+    const text = metroMapText(state);
+    expect(text).toContain("%% line settings: upper | Upper case | #e7298a\n");
+    await expect(text).toMatchFileSnapshot("./cases/f723-waiting.mmd");
   });
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEngineService, type EngineRefusal, metroHash } from "../../src";
+import { readMetroHeader } from "../../src/metro/format";
 import { svgSourceHash } from "../../src/metro/svg";
 import { installedPackVersions } from "../../src/packs";
 
@@ -174,4 +175,111 @@ describe("F-607 engine service metro map", () => {
     expect(result.files.map((f) => f.path)).toEqual(["README.md"]);
     expect(await service.readFile(MMD)).toBe(before);
   });
+
+  it("F-723 step 2 FI-52: adding a call keeps the settings in the same undo step", async () => {
+    const service = await opened();
+    must(
+      await service.apply(
+        {
+          kind: "updateMetroMap",
+          style: "seqera",
+          line: { id: "main", name: "Reads", colour: "#e7298a" },
+        },
+        await rev(service),
+      ),
+    );
+    const before = await service.readFile(MMD);
+    const applied = must(
+      await service.apply(
+        { kind: "addCall", target, callee: "C" },
+        await rev(service),
+      ),
+    ) as { files: readonly { path: string }[] };
+    expect(applied.files.map((f) => f.path).sort()).toEqual([MMD, "main.nf"]);
+    const after = await service.readFile(MMD);
+    expect(after).toContain("c[C]");
+    expect(after).toContain("%%metro style: seqera\n");
+    expect(after).toContain("| Reads | #e7298a\n");
+    must(await service.undo(await rev(service)));
+    expect(await service.readFile(MMD)).toBe(before);
+  });
+
+  it("F-723 FI-52: renaming a line by hand isn't out of date until the workflow changes", async () => {
+    const service = await opened();
+    must(
+      await service.apply(
+        { kind: "updateMetroMap", line: { id: "main", name: "Reads" } },
+        await rev(service),
+      ),
+    );
+    const mine = ((await service.readFile(MMD)) as string).replace(
+      "Reads",
+      "Mine",
+    );
+    must(
+      await service.apply(
+        { kind: "replaceFileText", path: MMD, text: mine },
+        await rev(service),
+      ),
+    );
+    const codes = async () =>
+      must(await service.diagnostics()).diagnostics.filter(
+        (d) => d.code === "metro-out-of-date",
+      );
+    expect(await codes()).toEqual([]);
+    must(
+      await service.apply(
+        { kind: "addCall", target, callee: "C" },
+        await rev(service),
+      ),
+    );
+    expect(await codes()).toHaveLength(1);
+  });
+
+  it.each([
+    ["a double space", "my  pipe"],
+    ["a tab and a no-break space", "my\tpipe\u00a0two"],
+  ])(
+    "F-723 FI-50 FI-52: %s in manifest.name is drawn as written, and a hand-added line isn't out of date",
+    async (_what, name) => {
+      const service = createEngineService();
+      const config = `manifest {\n    name = '${name}'\n}\n`;
+      await service.open({
+        version,
+        files: [
+          { path: "main.nf", text: MAIN },
+          { path: "nextflow.config", text: config },
+        ],
+      });
+      // the Add dialog sends the title it started from: the name isn't rewritten
+      must(
+        await service.apply(
+          { kind: "addMetroMap", title: name },
+          await rev(service),
+        ),
+      );
+      expect(await service.readFile("nextflow.config")).toContain(
+        `name = '${name}'`,
+      );
+      // as origin/main writes it: the body with the title untouched, and no workflow hash
+      const mmd = (await service.readFile(MMD)) as string;
+      const header = readMetroHeader(mmd);
+      expect(mmd).toContain(`\n%%metro title: ${name}\n`);
+      expect(header).toMatchObject({
+        hash: header?.bodyHash,
+        workflowHash: null,
+      });
+      must(
+        await service.apply(
+          { kind: "replaceFileText", path: MMD, text: `${mmd}%% mine\n` },
+          await rev(service),
+        ),
+      );
+      expect(
+        must(await service.diagnostics()).diagnostics.filter(
+          (d) => d.code === "metro-out-of-date",
+        ),
+      ).toEqual([]);
+    },
+  );
 });

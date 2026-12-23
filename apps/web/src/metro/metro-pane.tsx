@@ -30,7 +30,10 @@ export interface MetroPaneViewProps {
 }
 
 export function MetroPaneView(p: MetroPaneViewProps): JSX.Element {
-  const busy = p.status === "loading" || p.status === "rendering";
+  // an earlier drawing stays while it is redrawn, also by a cold renderer (F-723); only a first one has the spinner alone
+  const drawing = p.status === "loading" || p.status === "rendering";
+  const redraws = drawing && p.svgUrl !== null;
+  const busy = drawing && !redraws;
   const [zoom, setZoom] = useState(1);
   const shown = !busy && p.status !== "error" && p.svgUrl !== null;
   return (
@@ -57,6 +60,7 @@ export function MetroPaneView(p: MetroPaneViewProps): JSX.Element {
       <div
         className="metro-stage"
         data-banner={p.outOfDate || p.foreign ? "true" : undefined}
+        aria-busy={redraws ? true : undefined}
       >
         {busy ? (
           <MetroDrawing firstRun={p.status === "loading"} />
@@ -87,6 +91,11 @@ export function MetroPaneView(p: MetroPaneViewProps): JSX.Element {
           </EmptyState>
         )}
       </div>
+      {shown ? (
+        <div className="metro-redraw" role="status">
+          {redraws ? "Drawing the metro map…" : null}
+        </div>
+      ) : null}
       <div className="metro-footer">
         {shown ? (
           <div className="metro-toolbar" role="toolbar" aria-label="Map view">

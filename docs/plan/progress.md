@@ -1410,6 +1410,15 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Follow-up: F-721 should share the pull-once-per-revision code of the config, schema and module spec stores before it adds another copy. The docs screenshots and `docs/design/screens/` still show the old UI; retake them, and update their capture spec, once the last page of issue 132 is in.
 - Blockers: none new.
 
+## 2026-12-23 · F-723: metro map settings that survive regeneration · Claude (maintainer-directed)
+- Did: a step of issue 132. Below the metro map a strip that can be hidden sets the title, the style (nf-core or Seqera), the legend, and each line's name and colour, one undo step each. They are stored in the `.mmd` and carried over when the workflow changes. The last picture stays while a new one is drawn.
+- Decisions: [ADR 0135](../adr/0135-metro-map-settings.md) (amends ADRs 0097 and 0110). A line's settings follow its last station, not its id. While nothing leads to that station they wait in a `%% line settings:` comment. A map with settings has `workflow:<hash>` in its marker; other maps are unchanged byte for byte. The title is `manifest.name`, so Regenerate drops one typed into the map.
+- State: `pnpm check` green (628 files, 5636 tests); the full Chromium e2e suite green locally (690 passed, 2 skipped), and the F-607, F-716, F-720 and F-723 tests again after the review fixes; the full oracle green with nf-metro, with four new `metro-f723-*` maps. The corpus edit test green. The ten changed or new `@visual` baselines come from PR #135's CI artifacts, viewed and committed (ADR 0021).
+- Review: two blocking findings, both fixed: disconnecting and reconnecting a step lost its line's name, and the docs said Regenerate keeps a title typed by hand. A second review found that cleaning the title changed maps without settings; fixed.
+- Follow-up: `readMetroFile` filters all edges per line, which may matter for the large imported maps of F-724. A process named `SUBGRAPH` gets the station id `subgraph`, which reads as a section (older than this feature).
+- Upstream: nf-metro 2.1.0 can't draw a station with seven or more branches ([upstream bug 50](../research/upstream-bugs.md)).
+- Blockers: none new.
+
 ## 2026-12-23 · F-722: GitHub page · Claude (maintainer-directed)
 - Did: a step of issue 132. GitHub in the rail opens a page with the changed files, the chosen file's diff beside them, and the commit form under them. The Commit and push dialog and the Changes tab are gone. The draft, the branch check and a running push live in a store per project (`apps/web/src/github/push-store.ts`), so they survive leaving the page or the project.
 - Decisions: [ADR 0134](../adr/0134-github-page.md) (lists what it supersedes in ADRs 0118, 0120 to 0122 and 0125). The rules for what is pushed and refused don't change. `features.json` scope change: F-409, F-410, F-411 and F-413 name the page in place of the dialog and the tab (label `scope-change`).

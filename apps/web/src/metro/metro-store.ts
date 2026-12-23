@@ -32,9 +32,12 @@ interface MetroState {
   readonly status: MetroStatus;
   /** Progress text while loading, the reason when `error`. */
   readonly message: string | null;
+  /** The Map settings strip is shown; for this session only (F-723). */
+  readonly settingsOpen: boolean;
 }
 
 interface MetroActions {
+  setSettingsOpen(open: boolean): void;
   /** Looks at the `.mmd` and the SVG as of `revision` and starts drawing when the SVG is stale. */
   check(): Promise<void>;
 }
@@ -183,6 +186,8 @@ export function createMetroStore(
       status: "idle",
       message: null,
       check,
+      settingsOpen: true,
+      setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
     };
   });
 }
