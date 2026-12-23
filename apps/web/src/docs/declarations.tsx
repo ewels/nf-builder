@@ -5,7 +5,7 @@ import { canvasStore } from "../canvas/canvas-store";
 import { declarationId, declarationName } from "./docs-nav";
 import type { DocsNav } from "./docs-store";
 import { LazyField } from "./lazy-field";
-import { OffSite, SourceLink, UNSHOWN } from "./source-link";
+import { OffSite, SourceLink } from "./source-link";
 
 function Rows({
   title,
@@ -28,7 +28,7 @@ function Rows({
     <>
       <div className="docs-table-head">
         <h5 id={heading}>{title}</h5>
-        {none ? <OffSite reason={UNSHOWN} /> : null}
+        {none ? <OffSite /> : null}
       </div>
       <table className="docs-table" aria-labelledby={heading}>
         <thead>
@@ -54,9 +54,7 @@ function Rows({
                       label={`Description of ${of} ${noun}${row.name ? ` ${row.name}` : ""}`}
                       placeholder={`Describe ${row.name || noun}…`}
                     />
-                    {none || row.field.onSite ? null : (
-                      <OffSite reason={UNSHOWN} />
-                    )}
+                    {none || row.field.onSite ? null : <OffSite />}
                   </>
                 ) : (
                   "–"
@@ -91,7 +89,7 @@ function Declaration({
             </>
           )}
         </h4>
-        {onSite ? null : <OffSite reason={UNSHOWN} />}
+        {onSite ? null : <OffSite />}
       </div>
       <SourceLink {...d.place} />
       {locked ? <p className="docs-note">{locked}</p> : null}

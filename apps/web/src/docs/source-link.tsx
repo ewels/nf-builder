@@ -26,11 +26,9 @@ export function SourceLink({
   );
 }
 
-export const UNSHOWN = "nf-docs doesn't show this text.";
-
-export function OffSite({ reason }: { readonly reason: string }): JSX.Element {
+export function OffSite(): JSX.Element {
   return (
-    <Tooltip text={reason}>
+    <Tooltip text="nf-docs doesn't show this text.">
       <button type="button" className="docs-marker">
         Not on the site
       </button>

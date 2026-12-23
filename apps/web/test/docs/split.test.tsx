@@ -9,7 +9,7 @@ import { docsStore } from "../../src/docs/docs-store";
 import { pageStore } from "../../src/shell/page-store";
 import { ProjectPage } from "../../src/shell/project-page";
 import { editors } from "./fake-monaco";
-import { box, focus, type } from "./support";
+import { box, focus, settle, type } from "./support";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -183,12 +183,6 @@ async function show() {
   );
   await act(async () => root.render(<ProjectPage page="docs" />));
   await settle(() => !!host.querySelector('[aria-label="README"]'));
-}
-async function settle(done: () => boolean) {
-  await vi.waitFor(async () => {
-    await act(async () => undefined);
-    if (!done()) throw new Error("not yet");
-  });
 }
 const button = (name: string) =>
   [...host.querySelectorAll("button")].find((b) => b.textContent === name);

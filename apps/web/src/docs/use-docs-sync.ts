@@ -79,10 +79,12 @@ export function useDocsSync(options: {
         return;
       }
       const why = next.status === "idle" ? null : gone ? GONE : next.message;
+      // what was removed or renamed can't be written again, so nothing of it is left unsaved
+      const lost = why === null || gone;
       docsStore
         .getState()
-        .keep(draftKey, why === null ? null : { text: shown, message: why });
-      markDraft(draftKey, why !== null);
+        .keep(draftKey, lost ? null : { text: shown, message: why });
+      markDraft(draftKey, !lost);
       setMessage(why);
     };
 

@@ -66,6 +66,7 @@ import { samplesheetsView } from "../../src/schema/samplesheets-view";
 import { diffNodes } from "../../src/source/equivalent";
 import { createSourceFile } from "../../src/source/source-file";
 import { docsPublishingFor } from "../../src/templates";
+import { allFields } from "../docs-view/helpers";
 import { bundleOf, componentOf, FIXTURE_VERSIONS } from "./registry-bundles";
 import { structure } from "./structure";
 
@@ -179,22 +180,9 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
   switch (kind) {
     case "editDocs": {
       // F-726: a random unlocked field of the preview, given a line, two lines or nothing
-      const view = docsView(state);
-      const fields = [
-        view.title,
-        view.description,
-        ...view.groups.flatMap((g) => [
-          g.title,
-          g.description,
-          ...g.params.flatMap((p) => [p.description, p.helpText]),
-        ]),
-        ...[...view.workflows, ...view.processes, ...view.functions].flatMap(
-          (d) => [
-            d.description,
-            ...[...d.inputs, ...d.outputs].map((r) => r.field),
-          ],
-        ),
-      ].flatMap((f) => (f && f.locked === null ? [f] : []));
+      const fields = allFields(docsView(state)).filter(
+        (f) => f.locked === null,
+      );
       const field = pick(fields, c.a);
       if (!field) return null;
       const text = [`${c.name} text`, `${c.name}\n\nmore`, ""][c.snippet % 3];

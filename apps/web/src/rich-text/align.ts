@@ -1,5 +1,6 @@
 // F-726: which current block is which original one, so unchanged ones keep their bytes.
 import type { Node } from "prosemirror-model";
+import { changedSpan } from "../code/merge-text";
 
 /** Above this the table costs too much; the middle blocks then pair by place alone. */
 const MAX_CELLS = 250_000;
@@ -52,12 +53,8 @@ export function align(
 function shared(a: Node, b: Node): number {
   const x = a.textContent;
   const y = b.textContent;
-  const most = Math.min(x.length, y.length);
-  let s = 0;
-  while (s < most && x[s] === y[s]) s++;
-  let e = 0;
-  while (e < most - s && x[x.length - 1 - e] === y[y.length - 1 - e]) e++;
-  return s + e;
+  const { start, end } = changedSpan(x, y);
+  return start + x.length - end;
 }
 
 /**

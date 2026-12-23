@@ -3,6 +3,7 @@
 import { TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { act } from "react";
+import { vi } from "vitest";
 import { activeEditor } from "../../src/rich-text/active-editor";
 
 // ProseMirror measures the cursor to scroll to it
@@ -32,5 +33,13 @@ export function type(view: EditorView, text: string): void {
   act(() => {
     const end = TextSelection.atEnd(view.state.doc).head;
     view.dispatch(view.state.tr.insertText(text, end));
+  });
+}
+
+/** Waits until `done`, letting React and the fake engine catch up. */
+export async function settle(done: () => boolean) {
+  await vi.waitFor(async () => {
+    await act(async () => undefined);
+    if (!done()) throw new Error("not yet");
   });
 }

@@ -72,16 +72,10 @@ export function CodePane({
   registry = null,
   onLocalCopy,
   mark,
-  shared,
-  wrap,
 }: {
   readonly path: string;
-  /** The offsets to highlight and keep in view (UX-85). */
+  /** For a page whose own editors write the file (UX-85). */
   readonly mark?: { readonly start: number; readonly end: number } | null;
-  /** Another editor on the page writes this file too. */
-  readonly shared?: boolean;
-  /** Wrap long lines. */
-  readonly wrap?: boolean;
   /** Why the file can't be edited (F-210, IO-02, FI-22), or null. */
   readonly readOnly?: ReadOnlyReason | null;
   /** The registry folder the file lies in, for the reason (F-506). */
@@ -102,8 +96,6 @@ export function CodePane({
               onSync={setState}
               onCursor={setCursor}
               mark={mark}
-              shared={shared}
-              wrap={wrap}
             />
           </Suspense>
         </CanvasErrorBoundary>

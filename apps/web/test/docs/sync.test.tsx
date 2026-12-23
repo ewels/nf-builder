@@ -5,6 +5,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canvasStore } from "../../src/canvas/canvas-store";
+import { clearDrafts, draftCount } from "../../src/code/draft-registry";
 import { docsStore, useDocs } from "../../src/docs/docs-store";
 import { FieldEditor } from "../../src/docs/field-editor";
 import { FileEditor } from "../../src/docs/file-editor";
@@ -14,11 +15,18 @@ import { blur, box, focus, type } from "./support";
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-const engine = vi.hoisted(() => ({ files: new Map<string, string>() }));
+const engine = vi.hoisted(() => ({
+  files: new Map<string, string>(),
+  /** While set, reads wait for it. */
+  held: null as Promise<void> | null,
+}));
 vi.mock("../../src/engine/engine-client", async (original) => ({
   ...(await original<typeof import("../../src/engine/engine-client")>()),
   getEngine: () => ({
-    readFile: async (path: string) => engine.files.get(path) ?? null,
+    readFile: async (path: string) => {
+      await engine.held;
+      return engine.files.get(path) ?? null;
+    },
   }),
 }));
 
@@ -55,6 +63,8 @@ beforeEach(() => {
   refusal = null;
   revision = 1;
   engine.files.clear();
+  engine.held = null;
+  clearDrafts();
   canvasStore.setState({
     apply: vi.fn(async (command, _session, options) => {
       sent.push({ command, group: options?.group });
@@ -231,5 +241,86 @@ describe("F-726 saving", () => {
     await wait(0);
     expect(box("README").textContent).toBe("Two.");
     expect(sent).toHaveLength(0);
+  });
+});
+
+describe("F-726 what is unsent", () => {
+  const readme = <FileEditor path="README.md" label="README" />;
+  const changed = (revision: number) =>
+    act(async () =>
+      canvasStore.setState({
+        lastChange: { paths: ["README.md"], revision } as never,
+      }),
+    );
+
+  it("F-726 UX-83: leaving before 300 ms sends it", async () => {
+    await show(editor("Reads."));
+    type(focus(NAME), " more");
+    await show(null);
+    await wait(0);
+    expect(texts()).toEqual(["Reads. more"]);
+  });
+
+  it("F-726 UX-83: another project gets none of it", async () => {
+    engine.files.set("README.md", "One.\n");
+    await show(
+      <>
+        {editor("Reads.")}
+        {readme}
+      </>,
+    );
+    await wait(0);
+    type(focus(NAME), " more");
+    type(focus("README"), " mine");
+    await act(async () =>
+      canvasStore.setState({ session: canvasStore.getState().session + 1 }),
+    );
+    await wait(400);
+    await show(null);
+    await wait(400);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("F-726 UX-83: a file read that ends after the project changed is dropped", async () => {
+    engine.files.set("README.md", "Old project.\n");
+    let release = () => {};
+    engine.held = new Promise((resolve) => {
+      release = resolve;
+    });
+    await show(readme);
+    await act(async () =>
+      canvasStore.setState({ session: canvasStore.getState().session + 1 }),
+    );
+    await act(async () => release());
+    await wait(0);
+    expect(host.textContent).not.toContain("Old project.");
+  });
+
+  it("F-726 UX-83: a refused text whose declaration is gone leaves nothing marked unsaved", async () => {
+    await show(editor("Reads."));
+    refusal = { code: "invalid", message: "A doc comment can't hold */." };
+    type(focus(NAME), " */");
+    await wait(400);
+    expect(draftCount()).toBe(1);
+    // renamed or removed: its field goes, and what it held can no longer be written
+    refusal = { code: "not-found", message: "No such process." };
+    await show(null);
+    await wait(0);
+    expect(draftCount()).toBe(0);
+    expect(docsStore.getState().drafts.size).toBe(0);
+  });
+
+  it("F-726 UX-85: a change to the file beside unsent text is merged into it", async () => {
+    engine.files.set("README.md", "One.\n\nTwo.\n");
+    await show(readme);
+    await wait(0);
+    type(focus("README"), " mine");
+    engine.files.set("README.md", "Uno.\n\nTwo.\n");
+    await changed(7);
+    revision = 7;
+    await wait(0);
+    expect(box("README").textContent).toBe("Uno.Two. mine");
+    await wait(400);
+    expect(texts()).toEqual(["Uno.\n\nTwo. mine\n"]);
   });
 });

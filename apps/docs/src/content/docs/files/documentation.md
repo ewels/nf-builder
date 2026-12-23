@@ -22,7 +22,7 @@ Click a text and type. There is no edit mode. The toolbar and the usual shortcut
 - titles, descriptions and help texts in `nextflow_schema.json`;
 - the doc comment above a process, workflow or function.
 
-Only what you edit is rewritten. In Markdown, HTML, alerts, task lists and images are kept as they are, and you change them in code. A doc comment is written again as a whole, in `@param` and `@return` form.
+Only what you edit is rewritten. In Markdown, HTML, alerts, task lists and images are kept as they are, and you change them in code. A doc comment is written again as a whole, in `@param` and `@return` form. A comment with text that has no place in that form, such as a line under `Inputs:` that is not a `- name: text` bullet or a second tag for the same name, is changed only on the lines you edit. Where that is not possible, the field is read-only or the change is refused, and you edit the comment in code.
 
 Names, types and defaults are read-only here. Text in a registry module is read-only too. **Undo** at the top of the window takes back a burst of typing in one step.
 

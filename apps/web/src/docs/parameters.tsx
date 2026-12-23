@@ -4,7 +4,7 @@ import { type JSX, useId } from "react";
 import { PAGE_PATHS } from "../shell/page-files";
 import { LazyField } from "./lazy-field";
 import { openSource } from "./open-source";
-import { OffSite, SourceLink, UNSHOWN } from "./source-link";
+import { OffSite, SourceLink } from "./source-link";
 
 function Param({ param }: { readonly param: DocsParam }): JSX.Element {
   const heading = useId();
@@ -81,7 +81,7 @@ function Group({ group }: { readonly group: DocsGroup }): JSX.Element {
             label={`Description of ${group.heading}`}
             placeholder="Describe this group…"
           />
-          {group.description.onSite ? null : <OffSite reason={UNSHOWN} />}
+          {group.description.onSite ? null : <OffSite />}
         </div>
       ) : null}
       {group.params.map((p) => (

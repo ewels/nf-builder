@@ -209,7 +209,6 @@ export type {
   DocsSpan,
   DocsView,
 } from "./docs-view/types";
-export { docsView } from "./docs-view/view";
 export {
   applyCommand,
   commit,

@@ -1,7 +1,11 @@
 // F-726, UX-80: what the site has, what stays in the repository, and Publishing.
 import type { DocsDeclaration, DocsView } from "@nf-builder/engine";
 import { type JSX, useId } from "react";
-import { type DocsNav, docsStore } from "./docs-store";
+import { useReadOnly } from "../read-only/read-only-store";
+import { PAGE_PATHS } from "../shell/page-files";
+import { offeredMode, usePageMode } from "../views/page-modes";
+import { DOCS_MODES, type ViewMode } from "../views/view-mode";
+import { type DocsNav, docsStore, useDocs } from "./docs-store";
 
 export const SECTIONS = [
   ["workflows", "Workflows"],
@@ -15,14 +19,11 @@ export const declarationId = (d: DocsDeclaration): string =>
 export const declarationName = (d: DocsDeclaration): string =>
   d.name ?? "Entry workflow";
 
-export const hasParameters = (view: DocsView): boolean =>
+const hasParameters = (view: DocsView): boolean =>
   view.schema === "unreadable" || view.groups.some((g) => g.params.length > 0);
 
 /** The page shown: a section the site has no longer gives way to Overview. */
-export function shownPage(
-  nav: DocsNav,
-  view: DocsView | null,
-): DocsNav["page"] {
+function shownPage(nav: DocsNav, view: DocsView | null): DocsNav["page"] {
   if (view === null) return nav.page;
   if (nav.page === "parameters" && !hasParameters(view)) return "overview";
   if (
@@ -35,18 +36,31 @@ export function shownPage(
   return nav.page;
 }
 
+/** What the page shows, for the page and its bar. */
+export function useDocsPage() {
+  const nav = useDocs((s) => s.nav);
+  const result = useDocs((s) => s.result);
+  const chosen = offeredMode(usePageMode(PAGE_PATHS.docs), DOCS_MODES);
+  const readOnly = useReadOnly();
+  const view = result === "refused" ? null : result;
+  const page = shownPage(nav, view);
+  const mode: ViewMode = page === "publishing" || readOnly ? "preview" : chosen;
+  return { nav, view, page, mode, readOnly };
+}
+
 export function DocsNavigation({
   view,
   nav,
+  page,
   missing,
 }: {
   readonly view: DocsView | null;
   readonly nav: DocsNav;
+  readonly page: DocsNav["page"];
   /** Publishing files that aren't there. */
   readonly missing: number;
 }): JSX.Element {
   const repository = useId();
-  const page = shownPage(nav, view);
   const go = (next: DocsNav) => docsStore.getState().go(next);
   const item = (
     name: "overview" | "parameters" | "usage" | "output" | "publishing",

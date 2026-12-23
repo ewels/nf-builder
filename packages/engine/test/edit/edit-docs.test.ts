@@ -6,10 +6,10 @@ import {
 } from "@nf-builder/lang-core";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import type { DocsDeclaration, DocsField } from "../../src/docs-view/types";
 import { docsView } from "../../src/docs-view/view";
 import { applyCommand, commit, type EditState } from "../../src/edit/apply";
 import { commandLabel } from "../../src/history/labels";
+import { allFields, declarationsOf, fieldsOf } from "../docs-view/helpers";
 import { accepted, refused, stateFor, texts } from "./helpers";
 
 const editDocs = (target: DocsTarget, text: string): EditCommand => ({
@@ -24,31 +24,10 @@ const edit = (state: EditState, target: DocsTarget, text: string) => {
   return result;
 };
 
-const declarationsOf = (state: EditState): DocsDeclaration[] => {
-  const view = docsView(state);
-  return [...view.workflows, ...view.processes, ...view.functions];
-};
-
-const fieldsOf = (d: DocsDeclaration): DocsField[] => [
-  d.description,
-  ...[...d.inputs, ...d.outputs].flatMap((r) => (r.field ? [r.field] : [])),
-];
-
-const textOf = (state: EditState, target: DocsTarget): string | undefined => {
-  const view = docsView(state);
-  const schema = [
-    view.title,
-    view.description,
-    ...view.groups.flatMap((g) => [
-      g.title,
-      g.description,
-      ...g.params.flatMap((p) => [p.description, p.helpText]),
-    ]),
-  ];
-  return [...schema, ...declarationsOf(state).flatMap(fieldsOf)].find(
-    (f) => f && JSON.stringify(f.target) === JSON.stringify(target),
+const textOf = (state: EditState, target: DocsTarget): string | undefined =>
+  allFields(docsView(state)).find(
+    (f) => JSON.stringify(f.target) === JSON.stringify(target),
   )?.text;
-};
 
 /** The text without its doc comments, and without the line each one leaves. */
 const outside = (text: string): string =>
@@ -286,6 +265,16 @@ describe("F-726 editDocs: doc comments", () => {
     expect(outside(texts(state)["main.nf"] ?? "")).toBe(outside(ALL));
   });
 
+  it("F-726 LA-51: a function keeps its unknown tags and empty tags", async () => {
+    const source =
+      "/**\n * Doubles.\n *\n * @param b\n * @throws Never\n * @see x\n */\ndef dbl(a, b) {\n    a\n}\n";
+    const state = await stateFor({ "main.nf": source });
+    edit(state, declarationTarget("function", "dbl", param("a")), "The a");
+    expect(texts(state)["main.nf"]).toBe(
+      source.replace(" * @param b\n", " * @param a The a\n * @param b\n"),
+    );
+  });
+
   it("F-726 LA-52: a legacy process works the same", async () => {
     const state = await stateFor({ "main.nf": LEGACY });
     const targets = [
@@ -390,6 +379,15 @@ ${LEGACY}`,
     );
   });
 
+  it("F-726 UX-83: a script that doesn't parse just now is not reported as gone", async () => {
+    const state = await stateFor({ "main.nf": "process FASTQC {\n" });
+    const r = refused(
+      state,
+      editDocs(declarationTarget("process", "FASTQC", description), "x"),
+    );
+    expect(r.code).toBe("does-not-parse");
+  });
+
   it("F-726 FI-45: CRLF files keep CRLF", async () => {
     const crlf = (text: string) => text.replace(/\n/g, "\r\n");
     const state = await stateFor({
@@ -416,11 +414,22 @@ ${LEGACY}`,
   });
 
   it("F-726 LA-50: an accepted text reads back as normalised, and nothing outside the comment changes", async () => {
-    const files = { "main.nf": ALL, "legacy.nf": LEGACY };
+    // every declaration has an unknown tag, which has to stay
+    const files = {
+      "main.nf": ALL.replace(" * Flow.", " * Flow.\n * @see sub")
+        .replace(" * Records and tuples.", " * Records and tuples.\n * @see p")
+        .replace("def dbl", "/**\n * @see dbl\n */\ndef dbl"),
+      "legacy.nf": `/**\n * @see legacy\n */\n${LEGACY}`,
+    };
+    const unknown = ["@see sub", "@see p", "@see dbl", "@see legacy"];
     const base = await stateFor(files);
-    const targets = declarationsOf(base)
+    const targets = declarationsOf(docsView(base))
       .flatMap(fieldsOf)
       .map((f) => f.target);
+    const others = (state: EditState, target: DocsTarget) =>
+      allFields(docsView(state))
+        .filter((f) => JSON.stringify(f.target) !== JSON.stringify(target))
+        .map((f) => [JSON.stringify(f.target), f.text]);
     const piece = fc.constantFrom(
       ..."abT *@/\\-:`#{}$'\"_.",
       "\n",
@@ -451,6 +460,19 @@ ${LEGACY}`,
         }
         commit(state, result);
         expect(textOf(state, target)).toBe(wanted);
+        const written = Object.values(texts(state)).join("");
+        for (const tag of unknown) expect(written).toContain(tag);
+        const before = others(base, target);
+        const after = others(state, target);
+        // an unnamed @return also documents a named output that has no tag (ADR 0072)
+        const mirrored = (i: number) =>
+          target.field.kind === "return" &&
+          target.field.name === null &&
+          before[i]?.[1] === "" &&
+          after[i]?.[1] === wanted;
+        expect(after).toEqual(
+          before.map((b, i) => (mirrored(i) ? after[i] : b)),
+        );
         for (const [path, before] of Object.entries(files))
           expect(outside(texts(state)[path] ?? "")).toBe(outside(before));
       }),

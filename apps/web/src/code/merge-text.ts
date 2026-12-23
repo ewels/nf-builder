@@ -1,7 +1,7 @@
 // F-726, UX-85: two editors of one file, each with an edit the other hasn't seen. Pure, with no editor imports.
 
 /** The one span of `base` that `changed` replaces, and with what. */
-function edit(base: string, changed: string) {
+export function changedSpan(base: string, changed: string) {
   let start = 0;
   while (
     start < base.length &&
@@ -31,8 +31,8 @@ export function mergeText(
 ): string | null {
   if (mine === base) return theirs;
   if (theirs === base || theirs === mine) return mine;
-  const a = edit(base, mine);
-  const b = edit(base, theirs);
+  const a = changedSpan(base, mine);
+  const b = changedSpan(base, theirs);
   if (a.start === b.start) return null;
   const [first, second] = a.start < b.start ? [a, b] : [b, a];
   if (first.end > second.start) return null;

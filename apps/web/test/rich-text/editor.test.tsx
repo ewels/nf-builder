@@ -8,17 +8,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { activeEditor } from "../../src/rich-text/active-editor";
 import { RichText, type RichTextProps } from "../../src/rich-text/editor";
 import { RichTextToolbar } from "../../src/rich-text/toolbar";
+import "../docs/support";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
-
-// ProseMirror measures the cursor to scroll to it
-Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect = () => new DOMRect();
-
-globalThis.ClipboardEvent ??=
-  class extends Event {} as unknown as typeof ClipboardEvent;
 
 const mounted: Root[] = [];
 afterEach(() => {
@@ -602,5 +596,36 @@ describe("F-726 rich text editor", () => {
     press(view(), "k", { ctrlKey: true });
     act(() => named("Remove").click());
     expect(changes.at(-1)).toBe("[site](docs/usage.md) word");
+  });
+});
+
+describe("F-726 what Markdown doesn't write, through a change from elsewhere", () => {
+  const type = (view: EditorView, text: string) =>
+    act(() => view.dispatch(view.state.tr.insertText(text)));
+
+  it.each(["mine\n", "Intro.\n\nmine\n"])(
+    "F-726 UX-85: a typed space stays (%j)",
+    (before) => {
+      const { view, render, changes } = mount({ text: before, final: "\n" });
+      cursor(view());
+      type(view(), " ");
+      render({ text: `Uno.\n\n${before}` });
+      type(view(), "more");
+      expect(changes.at(-1)).toBe(
+        `Uno.\n\n${before.replace("mine", "mine more")}`,
+      );
+    },
+  );
+
+  it("F-726 UX-85: an empty new paragraph stays", () => {
+    const { view, render, changes } = mount({
+      text: "mine\n\nlast\n",
+      final: "\n",
+    });
+    cursor(view(), "mine");
+    press(view(), "Enter");
+    render({ text: "mine\n\nlast, and more\n" });
+    type(view(), "new");
+    expect(changes.at(-1)).toBe("mine\n\nnew\n\nlast, and more\n");
   });
 });

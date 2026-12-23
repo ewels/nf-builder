@@ -1473,3 +1473,13 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Review: one finding, fixed: a tooltip on the new button covered the rail's Workflow item and took its clicks, so the button has none. The button also reuses `.btn-ghost`. An F-717 test measured the header while it changed to read-only; it now waits for it.
 - Follow-up: the screens in `docs/design/screens/` and the documentation site still show the old icon. Tooltips of controls at the right edge of the window ("Collapse details", "Theme") are cut off, which is older than this change.
 - Blockers: none new.
+
+## 2026-12-23 · F-726 Documentation preview and editor · Claude (maintainer-directed)
+- Did: maintainer request. With docs publishing set up, the Docs site page is a preview of the site that is edited in place (UX-80 to UX-85). Edits go to `README.md`, `nextflow_schema.json` or the doc comment. Split, asked for by the maintainer during the work, shows the file of the field in use and highlights the lines it writes. New engine view `docsView` and command `EditDocs`.
+- Decisions: ADR 0139 (ProseMirror used directly, nine packages; source-preserving Markdown; amends ADRs 0072 and 0132). Step 5 of F-726 was reworded before it first merged: the initial JavaScript grew by 0.9 kB gzipped, so it now says that the editors stay out of the initial bundle, not that the bundle doesn't grow.
+- State: `pnpm check` green; the F-726, F-720, F-719, F-606, F-605 and F-311 end-to-end tests green locally. The ten new or changed `@visual` baselines come from PR #148's CI artifacts, viewed and committed (ADR 0021).
+- Review: three blocking findings, fixed. Rewriting a doc comment dropped lines under `Input:` or `Output:` that weren't bullets, and the second of two tags with one name; the Configure form did too, before this feature. Escaping a paragraph broke its bare links. The guards against losing text had no tests that failed without them.
+- Limits: a bare link is lost, not its text, when no Markdown form can keep it. Bold on part of a word next to punctuation can be saved as literal asterisks. An edited list item or table is printed again as a whole. Editing was tested in Chromium only, and not with an input method.
+- Upstream: bugs 52 to 54 (nf-docs) in `docs/research/upstream-bugs.md`.
+- Follow-up: the header's Undo tooltip opens above the window.
+- Blockers: none new.

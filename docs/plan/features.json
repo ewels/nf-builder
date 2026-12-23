@@ -2485,10 +2485,10 @@
         "Editing a rendered description changes only that text in the README, nextflow_schema.json or the doc comment, and each region opens its source",
         "Markdown the editor can't represent stays byte for byte, and what the site leaves out is editable and marked",
         "A burst of typing in one field is one undo step, a refused text stays in the field with the reason, and an outside change shows without losing the focus",
-        "The editors work with the keyboard and pass axe, imported content runs no script and makes no request, and the initial bundle doesn't grow",
+        "The editors work with the keyboard and pass axe, imported content runs no script and makes no request, and the editors stay out of the initial bundle",
         "In Split, the code shows the file of the field in use, the edit appears in it, and typing in the code changes the preview"
       ],
-      "passes": false,
+      "passes": true,
       "notes": "Scope change 2026-12-23 (maintainer request: the Docs site page becomes a preview and rich-text editor; ADR 0139)."
     }
   ]

@@ -14,17 +14,12 @@ const isEmptyParagraph = (n: Node) =>
 /** A block that Markdown would not write: an empty paragraph, or a quote of nothing else. */
 export function isUnwritten(block: Node): boolean {
   if (block.type !== nodes.blockquote) return isEmptyParagraph(block);
-  for (let i = 0; i < block.childCount; i++)
-    if (!isUnwritten(block.child(i))) return false;
-  return true;
+  return block.children.every(isUnwritten);
 }
 
 /** A textblock with spaces off the edges of marks, hard breaks and the block itself. */
 export function normaliseInline(parent: Node): Node {
-  let children: Node[] = [];
-  parent.forEach((n) => {
-    children.push(n);
-  });
+  let { children } = parent;
   if (parent.type !== nodes.code_block) {
     // whitespace at a mark's edge leaves the mark
     const parts: Node[] = [];

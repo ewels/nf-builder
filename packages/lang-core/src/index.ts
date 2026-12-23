@@ -116,6 +116,8 @@ export {
   type DocEntry,
   describeNames,
   docTextProblem,
+  editDocText,
+  hasUnplacedText,
   normaliseDocText,
   type ParsedDoc,
   parseDocComment,
@@ -124,6 +126,7 @@ export {
   renameDocEntry,
   returnFor,
   unnamedReturn,
+  unnamedText,
 } from "./doc-comment.ts";
 export {
   type DocsPublishingPlan,

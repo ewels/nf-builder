@@ -4,15 +4,11 @@ import type { DocsPublishingPreview, DocsView } from "@nf-builder/engine";
 import { type JSX, useEffect } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
 import DocsSite from "../project/docs-site";
-import { useReadOnly } from "../read-only/read-only-store";
 import { RichTextToolbar } from "../rich-text/toolbar";
-import { PAGE_PATHS } from "../shell/page-files";
 import { ErrorState, LoadingState } from "../ui/state";
-import { offeredMode, usePageMode } from "../views/page-modes";
 import { FileCode, PanelLayout } from "../views/page-panel";
-import { DOCS_MODES } from "../views/view-mode";
 import { Declarations } from "./declarations";
-import { DocsNavigation, SECTIONS, shownPage } from "./docs-nav";
+import { DocsNavigation, SECTIONS, useDocsPage } from "./docs-nav";
 import { type DocsNav, docsStore, useDocs } from "./docs-store";
 import { FileEditor } from "./file-editor";
 import { Overview } from "./overview";
@@ -49,8 +45,6 @@ function Code({
         key={`${session}:${spot.path}:${present}`}
         path={spot.path}
         mark={spot.range}
-        shared
-        wrap
       />
     </div>
   );
@@ -120,19 +114,13 @@ export default function DocsPreview({
   readonly error: string | null;
 }): JSX.Element {
   useEffect(() => docsStore.getState().watch(), []);
-  const result = useDocs((s) => s.result);
   const message = useDocs((s) => s.message);
-  const nav = useDocs((s) => s.nav);
-  const readOnly = useReadOnly();
-  const view = result === "refused" ? null : result;
-  const page = shownPage(nav, view);
+  const { nav, view, page, mode, readOnly } = useDocsPage();
   // the workflow is there, so what is listed here is what still isn't
   const missing = plan
     ? plan.creates.length +
       (plan.readme && !plan.creates.includes("README.md") ? 1 : 0)
     : 0;
-  const chosen = offeredMode(usePageMode(PAGE_PATHS.docs), DOCS_MODES);
-  const mode = page === "publishing" || readOnly ? "preview" : chosen;
   const main = (
     <div className="docs-main">
       {page === "publishing" || readOnly ? null : (
@@ -146,7 +134,7 @@ export default function DocsPreview({
           <DocsSite plan={plan} setUp={setUp} error={error} pagesStep />
         ) : (
           <div className="docs-page">
-            {result === "refused" ? (
+            {message !== null ? (
               <ErrorState>
                 Couldn't read the documentation: {message}
               </ErrorState>
@@ -162,7 +150,7 @@ export default function DocsPreview({
   );
   return (
     <div className="docs-preview" data-view-mode={mode}>
-      <DocsNavigation view={view} nav={nav} missing={missing} />
+      <DocsNavigation view={view} nav={nav} page={page} missing={missing} />
       <div
         className="page-panel"
         id="page-panel"

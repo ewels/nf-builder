@@ -23,9 +23,7 @@ export default function CodeEditor({
   readOnly = false,
   onSync,
   onCursor,
-  mark = null,
-  shared = false,
-  wrap = false,
+  mark,
 }: {
   readonly path: string;
   /** No edits and no sending: the buffer only follows the project (F-210, IO-02). */
@@ -33,12 +31,11 @@ export default function CodeEditor({
   readonly onSync: (state: PaneSyncState) => void;
   /** The cursor's line and column, for the status line (F-717). */
   readonly onCursor?: (at: { line: number; column: number }) => void;
-  /** The offsets to highlight and keep in view, without taking the focus (UX-85). */
+  /**
+   * Given, null included, where the page's own editors write this file too (UX-85): the offsets to highlight and keep in
+   * view, without taking the focus. Their changes are merged into unsent text, and long lines wrap.
+   */
   readonly mark?: { readonly start: number; readonly end: number } | null;
-  /** Another editor on the page writes this file, so a change from it is merged into unsent text (UX-85). */
-  readonly shared?: boolean;
-  /** Wrap long lines in any language, where the pane is narrow (UX-85). */
-  readonly wrap?: boolean;
 }): JSX.Element {
   const host = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -46,6 +43,7 @@ export default function CodeEditor({
   report.current = onSync;
   const cursor = useRef(onCursor);
   cursor.current = onCursor;
+  const beside = mark !== undefined;
   const marked = useRef(mark);
   marked.current = mark;
   const showMark = useRef<() => void>(undefined);
@@ -105,7 +103,7 @@ export default function CodeEditor({
       const editor = monaco.editor.create(host.current, {
         model,
         wordWrap:
-          wrap || language === "markdown" || language === "plaintext"
+          beside || language === "markdown" || language === "plaintext"
             ? "on"
             : "off",
         ...codeEditorLook(),
@@ -155,24 +153,24 @@ export default function CodeEditor({
       // F-717 (UX-27): the selected nodes' lines, marked whole; the first is brought into view when it is off screen, and
       // the focus never moves
       const marks = editor.createDecorationsCollection();
-      const markNodes = (reveal: boolean) => {
-        const { content, selection } = canvasStore.getState();
-        const ranges =
-          content.status === "ready"
-            ? nodeSourceRanges(content.projection, path, selection)
-            : [];
+      const spot = editor.createDecorationsCollection();
+      /** Marks the ranges' lines whole and returns the first; the lines are `first-last` pairs in `key`, for the end-to-end tests. */
+      const markLines = (
+        collection: typeof marks,
+        key: "nodeLines" | "markLines",
+        ranges: readonly { readonly start: number; readonly end: number }[],
+      ) => {
         const lines = ranges.map((r) =>
           monaco.Range.fromPositions(
             model.getPositionAt(r.start),
             model.getPositionAt(r.end),
           ),
         );
-        // the marked lines as `first-last` pairs, for the end-to-end tests
         if (host.current !== null)
-          host.current.dataset.nodeLines = lines
+          host.current.dataset[key] = lines
             .map((r) => `${r.startLineNumber}-${r.endLineNumber}`)
             .join(";");
-        marks.set(
+        collection.set(
           lines.map((range) => ({
             range,
             options: {
@@ -182,39 +180,27 @@ export default function CodeEditor({
             },
           })),
         );
-        const first = lines[0];
+        return lines[0];
+      };
+      const markNodes = (reveal: boolean) => {
+        const { content, selection } = canvasStore.getState();
+        const first = markLines(
+          marks,
+          "nodeLines",
+          content.status === "ready"
+            ? nodeSourceRanges(content.projection, path, selection)
+            : [],
+        );
         if (reveal && first !== undefined)
           editor.revealRangeInCenterIfOutsideViewport(first);
       };
       markNodes(false);
-      const spot = editor.createDecorationsCollection();
       const markSpot = () => {
         const at = marked.current;
-        const lines = at
-          ? [
-              monaco.Range.fromPositions(
-                model.getPositionAt(at.start),
-                model.getPositionAt(at.end),
-              ),
-            ]
-          : [];
-        if (host.current !== null)
-          host.current.dataset.markLines = lines
-            .map((r) => `${r.startLineNumber}-${r.endLineNumber}`)
-            .join(";");
-        spot.set(
-          lines.map((range) => ({
-            range,
-            options: {
-              isWholeLine: true,
-              className: "code-node-lines",
-              linesDecorationsClassName: "code-node-gutter",
-            },
-          })),
-        );
+        const first = markLines(spot, "markLines", at ? [at] : []);
         // typing here must not be scrolled away from
-        if (lines[0] !== undefined && !editor.hasTextFocus())
-          editor.revealRangeInCenterIfOutsideViewport(lines[0]);
+        if (first !== undefined && !editor.hasTextFocus())
+          editor.revealRangeInCenterIfOutsideViewport(first);
       };
       showMark.current = markSpot;
       markSpot();
@@ -274,7 +260,7 @@ export default function CodeEditor({
         const value = model.getValue();
         if (value === current) return;
         if (value !== file.synced.text) {
-          if (!shared || current === sending) return;
+          if (!beside || current === sending) return;
           const merged = mergeText(file.synced.text, value, current);
           if (merged === null) return;
           file.synced.text = current;
@@ -302,7 +288,7 @@ export default function CodeEditor({
       cancelled = true;
       for (const undo of cleanup.reverse()) undo();
     };
-  }, [path, readOnly, shared, wrap]);
+  }, [path, readOnly, beside]);
   return (
     <>
       {problem === null ? null : <p className="muted">{problem}</p>}

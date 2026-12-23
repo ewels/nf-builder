@@ -2,7 +2,9 @@
 import {
   type Declaration,
   type DocsTarget,
+  editDocText,
   type FunctionDef,
+  hasUnplacedText,
   type LegacyProcess,
   type ParsedDoc,
   parseDocComment,
@@ -12,6 +14,7 @@ import {
   type TypedName,
   type TypedProcess,
   unnamedReturn,
+  unnamedText,
   type WorkflowDef,
 } from "@nf-builder/lang-core";
 import { SCHEMA_PATH } from "../diagnostics/schema";
@@ -40,14 +43,13 @@ import type {
   DocsView,
 } from "./types";
 
-export type DocsKind = DocsDeclaration["kind"];
+export type DeclarationTarget = Extract<DocsTarget, { kind: "declaration" }>;
+type DocsKind = DocsDeclaration["kind"];
 
 /** The tag a row is described by. */
-type TagRef =
-  | { readonly kind: "param"; readonly name: string }
-  | { readonly kind: "return"; readonly name: string | null };
+type TagRef = Exclude<DeclarationTarget["field"], { kind: "description" }>;
 
-export interface ReadRow {
+interface ReadRow {
   readonly name: string;
   readonly type: string;
   /** Null: no tag can name this row. */
@@ -56,14 +58,14 @@ export interface ReadRow {
   readonly onSite: boolean;
 }
 
-export interface ReadDeclaration {
-  readonly description: string;
+interface ReadRows {
   readonly inputs: readonly ReadRow[];
   readonly outputs: readonly ReadRow[];
 }
 
-export const REGISTRY_LOCK =
-  "This is a registry module, so its text is read-only.";
+const REGISTRY_LOCK = "This is a registry module, so its text is read-only.";
+export const UNPLACED_LOCK =
+  "This comment has text nf-builder can't place, so edit it in code. Nothing was changed.";
 export const twiceLock = (name: string | null): string =>
   `Two declarations here are called ${name ?? "the entry workflow"}, so this can only be edited in code.`;
 
@@ -102,20 +104,6 @@ export const documented = (file: ScriptSourceFile): Declaration[] =>
       i.kind === "Process" || i.kind === "Workflow" || i.kind === "Function",
   );
 
-/**
- * The text of the unnamed `@return`, spacing kept: nf-docs' reading of `@return The file` as a tag called `The` is put
- * back together from the line.
- */
-export function unnamedText(doc: ParsedDoc, names: readonly string[]): string {
-  const entry = unnamedReturn(doc, names);
-  if (!entry) return "";
-  if (entry.name === null) return entry.text;
-  const [first = "", ...rest] = entry.lines;
-  return [first.replace(/^@returns?\s+/, ""), ...rest.map((l) => l.trim())]
-    .join(" ")
-    .trim();
-}
-
 /** The offsets of a comment's raw lines `first` to `last`. */
 function linesSpan(
   text: string,
@@ -129,6 +117,15 @@ function linesSpan(
     start: offset(first),
     end: offset(last) + (lines[last] ?? "").replace(/\r$/, "").length,
   };
+}
+
+/** The first line of `range`. */
+function firstLine(
+  text: string,
+  { start, end }: DocsSpan["range"],
+): DocsSpan["range"] {
+  const newline = text.indexOf("\n", start);
+  return { start, end: newline < 0 || newline > end ? end : newline };
 }
 
 const unquoted = (arg: string): string =>
@@ -187,7 +184,7 @@ function readTyped(
   catalogue: ScriptCatalogue,
   records: ReadonlySet<string>,
   doc: ParsedDoc,
-): ReadDeclaration {
+): ReadRows {
   const form = processForm(file, process, catalogue);
   // nf-docs stops reading the inputs after the first record
   let afterRecord = false;
@@ -234,7 +231,7 @@ function readTyped(
       unnamed,
     ),
   );
-  return { description: doc.description, inputs, outputs };
+  return { inputs, outputs };
 }
 
 function readLegacy(
@@ -242,7 +239,7 @@ function readLegacy(
   process: LegacyProcess,
   catalogue: ScriptCatalogue,
   doc: ParsedDoc,
-): ReadDeclaration {
+): ReadRows {
   const form = legacyProcessForm(file, process, catalogue);
   const inputs = form.inputs.flatMap((row): ReadRow[] => {
     if (row.kind !== "qualified") return [codeRow(row.text)];
@@ -289,17 +286,16 @@ function readLegacy(
             unnamed,
           ),
   );
-  return { description: doc.description, inputs, outputs };
+  return { inputs, outputs };
 }
 
 function readWorkflow(
   file: ScriptSourceFile,
   def: WorkflowDef,
   doc: ParsedDoc,
-): ReadDeclaration {
+): ReadRows {
   const form = workflowForm(file, def);
   return {
-    description: doc.description,
     inputs: form.takes.map((t) =>
       paramRow(t.name, t.type, t.description, false),
     ),
@@ -322,11 +318,10 @@ function readFunction(
   file: ScriptSourceFile,
   def: FunctionDef,
   doc: ParsedDoc,
-): ReadDeclaration {
+): ReadRows {
   const slice = (range: { start: number; end: number } | undefined): string =>
     range ? file.text.slice(range.start, range.end) : "";
   return {
-    description: doc.description,
     inputs: def.params.map((p) =>
       paramRow(
         p.name.name,
@@ -353,14 +348,17 @@ export function readDeclaration(
   d: Declaration,
   catalogue: ScriptCatalogue,
   records: ReadonlySet<string>,
-): ReadDeclaration {
+): ReadRows & { readonly doc: ParsedDoc } {
   const doc = parseDocComment(docComment(d)?.text ?? "");
-  if (d.kind === "Process")
-    return (d as TypedProcess).typed
-      ? readTyped(file, d as TypedProcess, catalogue, records, doc)
-      : readLegacy(file, d as LegacyProcess, catalogue, doc);
-  if (d.kind === "Workflow") return readWorkflow(file, d as WorkflowDef, doc);
-  return readFunction(file, d as FunctionDef, doc);
+  const rows =
+    d.kind === "Workflow"
+      ? readWorkflow(file, d as WorkflowDef, doc)
+      : d.kind === "Function"
+        ? readFunction(file, d as FunctionDef, doc)
+        : (d as TypedProcess).typed
+          ? readTyped(file, d as TypedProcess, catalogue, records, doc)
+          : readLegacy(file, d as LegacyProcess, catalogue, doc);
+  return { doc, ...rows };
 }
 
 /** The names of the project's record types, `Record` included. */
@@ -452,25 +450,20 @@ function declarations(state: EditState): DocsDeclaration[] {
     );
     const meta = kind === "function" ? null : metaOf(state, path);
     const { range } = f.declaration;
-    const comment = docComment(f.declaration)?.range;
-    const newline = f.file.text.indexOf("\n", range.start);
+    const comment = docComment(f.declaration);
     const span: DocsSpan = {
       path,
       range: comment
-        ? { start: comment.start, end: comment.end }
-        : {
-            start: range.start,
-            end: newline < 0 || newline > range.end ? range.end : newline,
-          },
+        ? { start: comment.range.start, end: comment.range.end }
+        : firstLine(f.file.text, range),
     };
-    const source = comment && f.file.text.slice(comment.start, comment.end);
-    const doc = parseDocComment(source ?? "");
+    const { doc } = read;
     const outputNames = read.outputs.map((o) =>
       o.tag?.kind === "return" ? (o.tag.name ?? "") : "",
     );
     /** The field's own lines of the comment, else the whole of it. */
     const place = (
-      part: Extract<DocsTarget, { kind: "declaration" }>["field"],
+      part: DeclarationTarget["field"],
       text: string,
     ): DocsSpan => {
       const lines =
@@ -483,12 +476,12 @@ function declarations(state: EditState): DocsDeclaration[] {
               : text !== ""
                 ? unnamedReturn(doc, outputNames)
                 : null;
-      return comment && source && lines
-        ? { path, range: linesSpan(source, comment.start, lines) }
+      return comment && lines
+        ? { path, range: linesSpan(comment.text, comment.range.start, lines) }
         : span;
     };
     const field = (
-      part: Extract<DocsTarget, { kind: "declaration" }>["field"],
+      part: DeclarationTarget["field"],
       text: string,
       onSite: boolean,
     ): DocsField => ({
@@ -502,7 +495,14 @@ function declarations(state: EditState): DocsDeclaration[] {
       text,
       place: place(part, text),
       onSite: onSite && shown,
-      locked,
+      locked:
+        locked ??
+        // tried with a word, so that the page says so before anything is typed
+        (comment &&
+        hasUnplacedText(doc) &&
+        editDocText(comment.text, part, "x", outputNames) === undefined
+          ? UNPLACED_LOCK
+          : null),
     });
     const rows = (list: readonly ReadRow[], replaced: boolean): DocsRow[] =>
       list.map((row) => ({
@@ -525,7 +525,7 @@ function declarations(state: EditState): DocsDeclaration[] {
         (o) => o.path !== path && o.kind === kind && o.name === name,
       ),
       meta: meta && { path: meta.path, description: meta.description },
-      description: field({ kind: "description" }, read.description, true),
+      description: field({ kind: "description" }, doc.description, true),
       inputs: rows(read.inputs, meta?.inputs ?? false),
       outputs: rows(read.outputs, meta?.outputs ?? false),
     };
@@ -560,15 +560,11 @@ function keySpan(
 }
 
 /** The root's `key`, or the file's first line when it has none. */
-function rootSpan(doc: SchemaDocument, key: string): DocsSpan {
-  const found = doc.root ? member(doc.root, key) : undefined;
-  if (found) return spanOf(found);
-  const newline = doc.text.indexOf("\n");
-  return {
+const rootSpan = (doc: SchemaDocument, key: string): DocsSpan =>
+  keySpan(doc.root, key, {
     path: SCHEMA_PATH,
-    range: { start: 0, end: newline < 0 ? doc.text.length : newline },
-  };
-}
+    range: firstLine(doc.text, { start: 0, end: doc.text.length }),
+  });
 
 const textOf = (obj: JsonObject | null, key: string): string =>
   obj ? (stringOf(member(obj, key)?.value) ?? "") : "";

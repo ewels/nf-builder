@@ -1,18 +1,11 @@
 // Helpers shared by the Markdown model's tests (F-726).
+import { Lexer, marked, type Tokens } from "marked";
 import type { Node } from "prosemirror-model";
 import { expect } from "vitest";
 import { normaliseDoc } from "../../src/rich-text/normalise";
 import { type MarkdownSource, parseMarkdown } from "../../src/rich-text/parse";
 import { printMarkdown } from "../../src/rich-text/print";
 import { docSchema } from "../../src/rich-text/schema";
-
-export function childrenOf(node: Node): Node[] {
-  const out: Node[] = [];
-  node.forEach((child) => {
-    out.push(child);
-  });
-  return out;
-}
 
 /** `node` with `suffix` typed at the end of its last textblock, or `null` if it has none. */
 export function typeAtEnd(node: Node, suffix = " zebra"): Node | null {
@@ -23,7 +16,7 @@ export function typeAtEnd(node: Node, suffix = " zebra"): Node | null {
       ),
     );
   }
-  const children = childrenOf(node);
+  const children = node.children;
   const last = children.at(-1);
   if (!last) return null;
   const edited = typeAtEnd(last, suffix);
@@ -65,5 +58,15 @@ export function expectOnlyBlockChanges(text: string, i: number, block: Node) {
   const out = expectBytesKept(text, i, block);
   const { doc, source } = parseMarkdown(text);
   expect(expectReadsBack(withBlock(doc, i, block), source)).toBe(out);
+  return out;
+}
+
+/** The bare URLs and email addresses that `markdown` links by itself. */
+export function autolinks(markdown: string): string[] {
+  const out: string[] = [];
+  marked.walkTokens(new Lexer({ gfm: true }).lex(markdown), (token) => {
+    const { type, raw } = token as Tokens.Generic;
+    if (type === "link" && !/^[[<]/.test(raw)) out.push(raw);
+  });
   return out;
 }

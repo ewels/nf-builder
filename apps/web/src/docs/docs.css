@@ -166,6 +166,14 @@
   margin: 0;
 }
 
+/* the text sits on the column's edge; the tint and the ring reach a little past it */
+.docs-page :is(.rt-content, .docs-static).markdown-preview {
+  margin: 0 calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-lg);
+  line-height: 1.6;
+}
+
 .docs-h1,
 .docs-title .rt-content.markdown-preview {
   font-size: var(--text-2xl);
@@ -178,24 +186,6 @@
   font-size: var(--text-xl);
   line-height: var(--leading-xl);
   font-weight: var(--weight-semibold);
-}
-
-/* the text sits on the column's edge; the tint and the ring reach a little past it */
-.docs-page :is(.rt-content, .docs-static).markdown-preview {
-  margin: 0 calc(-1 * var(--space-2));
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--text-lg);
-  line-height: 1.6;
-}
-
-.docs-page .docs-title .rt-content.markdown-preview {
-  font-size: var(--text-2xl);
-  line-height: var(--leading-2xl);
-}
-
-.docs-page .docs-group-title :is(.rt-content, .docs-static).markdown-preview {
-  font-size: var(--text-xl);
-  line-height: var(--leading-xl);
 }
 
 .docs-page .rt-content h1 {

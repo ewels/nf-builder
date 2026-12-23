@@ -1,13 +1,16 @@
 // EditDocs (F-726, FI-45, AR-21, ADR 0139): one description, written to the schema or to a doc comment. Only the
 // member's value, or the comment, changes; a declaration is never reprinted.
 import {
+  type Comment,
   type Declaration,
   type DeclarationForm,
   type DocContent,
   type DocsTarget,
   docTextProblem,
   type EditDocs,
+  editDocText,
   type FunctionDef,
+  hasUnplacedText,
   type LegacyProcess,
   normaliseDocText,
   parseDocComment,
@@ -17,11 +20,13 @@ import {
   type TextPatch,
   type TypedProcess,
   unnamedReturn,
+  unnamedText,
   type WorkflowDef,
   type WorkflowForm,
 } from "@nf-builder/lang-core";
 import { SCHEMA_PATH } from "../../diagnostics/schema";
 import {
+  type DeclarationTarget,
   documented,
   kindOf,
   nameOf,
@@ -29,7 +34,7 @@ import {
   readDeclaration,
   recordNames,
   twiceLock,
-  unnamedText,
+  UNPLACED_LOCK,
 } from "../../docs-view/view";
 import { nextDoc } from "../../form/doc";
 import { legacyInputName, legacyProcessForm } from "../../form/read-legacy";
@@ -49,7 +54,6 @@ import { EditRefusal } from "../refusal";
 import { withEndings } from "../splice";
 
 type SchemaTarget = Exclude<DocsTarget, { kind: "declaration" }>;
-type DeclarationTarget = Extract<DocsTarget, { kind: "declaration" }>;
 
 const gone = (what: string, path: string): EditRefusal =>
   new EditRefusal("not-found", `There is no ${what} in ${path}.`, path);
@@ -274,7 +278,8 @@ function functionDoc(
   const unnamed = unnamedReturn(doc, [""]);
   for (const e of doc.returns)
     if (e === unnamed)
-      returns.push({ name: null, text: unnamedText(doc, [""]) });
+      // first, so that it is still the one the field reads when another line reads as a second
+      returns.unshift({ name: null, text: unnamedText(doc, [""]) });
     else if (e.text !== "") returns.push({ name: e.name, text: e.text });
     else kept.push(e.lines.join("\n"));
   let description = doc.description;
@@ -306,6 +311,14 @@ function functionDoc(
   return printDocComment(content);
 }
 
+/** An edit of a comment's text as an edit of its file. */
+const within = ({ range }: Comment, edit: TextEdit | null): TextEdit | null =>
+  edit && {
+    start: range.start + edit.start,
+    end: range.start + edit.end,
+    text: edit.text,
+  };
+
 /** The edit that puts `next` where the doc comment of `d` is, or above `d` when it has none. */
 function commentEdit(
   file: ScriptSourceFile,
@@ -331,16 +344,8 @@ function commentEdit(
       : { start: comment.range.start, end: comment.range.end, text: "" };
   }
   const printed = next.split("\n").join(`\n${indent}`);
-  if (comment) {
-    const edit = diffText(comment.text, withEndings(file, printed));
-    return (
-      edit && {
-        start: comment.range.start + edit.start,
-        end: comment.range.start + edit.end,
-        text: edit.text,
-      }
-    );
-  }
+  if (comment)
+    return within(comment, diffText(comment.text, withEndings(file, printed)));
   return ownLine
     ? {
         start: lineStart,
@@ -356,7 +361,15 @@ function declarationPatches(
   given: string,
 ): TextPatch[] {
   const { path, field, name } = target;
-  const file = parsedScript(state.model.file(path)?.source);
+  const source = state.model.file(path)?.source;
+  const file = parsedScript(source);
+  // not `not-found`: the declaration may well still be there, and the text typed for it has to be kept
+  if (source && !file)
+    throw new EditRefusal(
+      "does-not-parse",
+      "Fix the code in the Code view. Nothing was changed.",
+      path,
+    );
   const all = file ? documented(file) : [];
   const d = all.find(
     (i) => kindOf(i) === target.declaration && nameOf(i) === name,
@@ -371,7 +384,7 @@ function declarationPatches(
   if (problem) throw new EditRefusal("invalid", problem, path);
 
   const read = readDeclaration(file, d, state.catalogue, recordNames(state));
-  let now: string | undefined = read.description;
+  let now: string | undefined = read.doc.description;
   if (field.kind !== "description")
     now = [...read.inputs, ...read.outputs].find(
       (row) => row.tag?.kind === field.kind && row.tag.name === field.name,
@@ -389,12 +402,32 @@ function declarationPatches(
   }
 
   const comment = docComment(d);
+  if (comment && hasUnplacedText(read.doc)) {
+    const names = read.outputs.map((o) =>
+      o.tag?.kind === "return" ? (o.tag.name ?? "") : "",
+    );
+    const placed = editDocText(comment.text, field, text, names);
+    if (placed === undefined)
+      throw new EditRefusal("invalid", UNPLACED_LOCK, path);
+    const edit =
+      placed === null
+        ? commentEdit(file, d, null)
+        : within(
+            comment,
+            diffText(
+              comment.text,
+              // a one-line comment has no line ending of its own to keep
+              comment.text.includes("\n") ? placed : withEndings(file, placed),
+            ),
+          );
+    return edit ? [{ kind: "edit", path, edits: [edit] }] : [];
+  }
   let next: string | null;
   if (d.kind === "Function")
     next = functionDoc(comment?.text ?? "", d as FunctionDef, field, text);
   else {
     const original = exactForm(formOf(state, file, d), comment?.text ?? "");
-    next = nextDoc(comment, original, changedForm(original, field, text));
+    next = nextDoc(comment, original, changedForm(original, field, text), path);
   }
   const edit = commentEdit(file, d, next);
   return edit ? [{ kind: "edit", path, edits: [edit] }] : [];

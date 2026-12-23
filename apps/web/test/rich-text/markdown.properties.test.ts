@@ -11,7 +11,7 @@ import { printMarkdown } from "../../src/rich-text/print";
 import { docSchema } from "../../src/rich-text/schema";
 import { documents, texts, writtenParagraphs } from "./arbitraries";
 import {
-  childrenOf,
+  autolinks,
   expectBytesKept,
   expectOnlyBlockChanges,
   expectReadsBack,
@@ -70,7 +70,7 @@ describe("F-726 source-preserving Markdown", () => {
         fc.nat(),
         ({ text, generated }, pick) => {
           const { doc, source } = parseMarkdown(text);
-          const blocks = childrenOf(doc);
+          const blocks = doc.children;
           const i = pick % blocks.length;
           const block = blocks[i];
           const edited = block && typeAtEnd(block);
@@ -96,7 +96,7 @@ describe("F-726 source-preserving Markdown", () => {
         (paragraphs, pick) => {
           const text = `${paragraphs.join("\n\n")}\n`;
           const { doc, source } = parseMarkdown(text);
-          const blocks = childrenOf(doc);
+          const blocks = doc.children;
           const i = pick % blocks.length;
           const original = source.blocks[i];
           if (!original) throw new Error("no block");
@@ -126,6 +126,25 @@ describe("F-726 source-preserving Markdown", () => {
       }),
       { seed: 728, numRuns: 300 },
     );
+  });
+
+  it("F-726 FI-46: an edit that needs escaping leaves the same bare URLs linked", () => {
+    let links = 0;
+    fc.assert(
+      fc.property(documents, fc.nat(), (generated, pick) => {
+        const text = printMarkdown(generated, parseMarkdown("").source, "\n");
+        const { doc, source } = parseMarkdown(text);
+        const i = pick % doc.childCount;
+        const block = doc.children[i];
+        const edited = block && typeAtEnd(block, " <zebra>");
+        if (!edited) return;
+        const out = expectOnlyBlockChanges(text, i, edited);
+        expect(autolinks(out), out).toEqual(autolinks(text));
+        links += autolinks(text).length;
+      }),
+      { seed: 731, numRuns: Number(process.env.MD_RUNS ?? 600) },
+    );
+    expect(links).toBeGreaterThan(100);
   });
 
   it("F-726 FI-46: undoing back to the start gives the original bytes", () => {

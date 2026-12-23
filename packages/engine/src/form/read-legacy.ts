@@ -263,7 +263,15 @@ export function legacyProcessForm(
     kind: "legacyProcess",
     name: process.name.name,
     description: doc.description,
-    docKept: keptDocTags(doc, owned, components, new Set(names)),
+    // a line kept as code has no row, so its tag is kept
+    docKept: keptDocTags(
+      doc,
+      owned,
+      components,
+      new Set(
+        outputs.flatMap((row) => (row.kind === "qualified" ? [row.emit] : [])),
+      ),
+    ),
     inputs,
     outputs,
     directives: directiveRows(file, process.directives, known),

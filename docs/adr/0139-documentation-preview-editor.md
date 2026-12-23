@@ -17,9 +17,9 @@ nf-docs 0.4.0 builds the site from the README, `nextflow_schema.json` and doc co
 4. **`docsView()` gives the descriptions and where each one is written.** Whole files (README, usage, output) are read by the editor that shows them, as the Code view does (amends AR-30).
 5. **One new command, `EditDocs`**, writes one description in the schema or a doc comment. Whole files use `ReplaceFileText`.
 6. **ProseMirror is used directly**, in a lazy chunk, with `marked` as the only Markdown parser.
-7. **The Markdown source is kept.** Only the blocks that changed are printed; every other block keeps its bytes. What the editor can't represent (HTML, alerts, task lists, images and so on) stays as raw text and is edited in code. A printed block is used only if it reads back as the same content.
+7. **The Markdown source is kept.** Only the blocks that changed are printed; every other block keeps its bytes. What the editor can't represent (HTML, alerts, task lists, images and so on) stays as raw text and is edited in code. A printed block is used only if it reads back as the same content, with the same bare URLs and email addresses as links. If no printed form can keep such a link, the text is kept and the link is lost.
 8. **Ctrl+Z in a field undoes in that field.** The header's Undo undoes the project, one step per burst of typing.
-9. **A doc comment is rewritten under ADR 0072's rules**, so editing one description writes the whole comment in tag style.
+9. **A doc comment is rewritten under ADR 0072's rules**, so editing one description writes the whole comment in tag style. The exception is a comment with text those rules can't place, such as a plain line under `Inputs:` or a second tag for one name: only the edited entry's lines change, in this page and in the Configure form (amends ADR 0072). If that can't be done safely, the field is read-only or the edit is refused, with the reason. No edit drops text the user didn't touch.
 10. **Tab leaves an editor**, inside a list too, so the keyboard is never trapped. Ctrl+] and Ctrl+[ change a list item's level.
 11. **Split shows where an edit lands** (maintainer request). The code beside the preview follows the field in use and highlights the place it writes. The page has one view mode, Preview or Split; there is no Code mode, as the page has no single file. Source links open Split on the page instead of leaving it. The page bar names the file shown, and long lines wrap in this code pane only.
 12. **A field and the code can hold unsent changes to one file.** Each merges what the other wrote when the changes don't touch. When they do, the unsent text wins, and undo has the other.
@@ -30,7 +30,7 @@ Supersedes in part ADR 0132 point 7: the file list and the Pages step are now un
 
 - Nine new runtime packages, all MIT: `prosemirror-model`, `-state`, `-view`, `-transform`, `-commands`, `-keymap`, `-history`, `-inputrules` and `-schema-list`. They load with the page, so the initial bundle grows by under 1 kB; the lazy chunk is about 85 kB gzipped.
 - The preview follows nf-docs 0.4.0. When its pin moves, a recorded nf-docs result in the engine's tests shows what changed.
-- An `Inputs:` list in a doc comment becomes `@param` tags on the first edit.
+- An `Inputs:` list in a doc comment becomes `@param` tags on the first edit, unless the comment has text that can't be placed.
 
 ## Alternatives
 

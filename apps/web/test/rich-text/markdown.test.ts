@@ -6,7 +6,7 @@ import { parseMarkdown } from "../../src/rich-text/parse";
 import { printMarkdown } from "../../src/rich-text/print";
 import { docSchema } from "../../src/rich-text/schema";
 import {
-  childrenOf,
+  autolinks,
   expectOnlyBlockChanges,
   expectReadsBack,
   typeAtEnd,
@@ -24,10 +24,10 @@ const bullets = (...items: Node[]) =>
   nodes.bullet_list.create({ tight: true }, items);
 const doc = (...content: Node[]) => nodes.doc.create(null, content);
 const fresh = (d: Node) => expectReadsBack(d, parseMarkdown("").source);
-const names = (d: Node) => childrenOf(d).map((n) => n.type.name);
+const names = (d: Node) => d.children.map((n) => n.type.name);
 
 function blockAt(source: string, i: number): Node {
-  const block = childrenOf(parseMarkdown(source).doc)[i];
+  const block = parseMarkdown(source).doc.children[i];
   if (!block) throw new Error(`no block ${i}`);
   return block;
 }
@@ -45,14 +45,14 @@ describe("F-726 parsing", () => {
       "---\ntitle: x\n---\n\n<div>\nhi\n</div>\n\n> [!NOTE]\n> y\n\n- [x] done\n\n[a]: https://a.b\n";
     const { doc: parsed } = parseMarkdown(source);
     expect(names(parsed)).toEqual(Array(5).fill("raw_block"));
-    expect(childrenOf(parsed)[2]?.attrs.raw).toBe("> [!NOTE]\n> y");
+    expect(parsed.children[2]?.attrs.raw).toBe("> [!NOTE]\n> y");
   });
 
   it("F-726 FI-46: images, reference links, autolinks, entities and paired inline HTML stay raw, bare URLs stay text", () => {
     const source =
       "![i](a.png) [r][a] <https://a.b> &amp; <b>x <b>y</b></b> https://c.d\nnext\n\n[a]: https://a.b\n";
     const paragraph = blockAt(source, 0);
-    const raw = childrenOf(paragraph)
+    const raw = paragraph.children
       .filter((n) => n.type === nodes.raw_inline)
       .map((n) => n.attrs.raw);
     expect(raw).toEqual([
@@ -63,7 +63,7 @@ describe("F-726 parsing", () => {
       "<b>x <b>y</b></b>",
     ]);
     expect(paragraph.textContent).toContain("https://c.d next");
-    expect(childrenOf(paragraph).some((n) => n.marks.length > 0)).toBe(false);
+    expect(paragraph.children.some((n) => n.marks.length > 0)).toBe(false);
   });
 
   it("F-726 FI-46: a fence whose last line is blank keeps one line break", () => {
@@ -296,7 +296,7 @@ describe("F-726 printing over the original", () => {
     const { doc: parsed, source } = parseMarkdown(
       "_MultiQC_ collects\nthe reports.\n\nlast\n",
     );
-    const [first, last] = childrenOf(parsed) as [Node, Node];
+    const [first, last] = parsed.children as readonly [Node, Node];
     const edited = typeAtEnd(first) as Node;
     expect(printMarkdown(doc(edited, p(text("new")), last), source, "\n")).toBe(
       "_MultiQC_ collects\nthe reports. zebra\n\nnew\n\nlast\n",
@@ -310,7 +310,7 @@ describe("F-726 printing over the original", () => {
     const { doc: parsed, source } = parseMarkdown(
       "_One_ is\nhere. __Two__ is\nthere.\n\nlast\n",
     );
-    const [, last] = childrenOf(parsed) as [Node, Node];
+    const [, last] = parsed.children as readonly [Node, Node];
     const one = p(text("One", "em"), text(" is here."));
     const two = p(text("Two", "strong"), text(" is there."));
     expect(printMarkdown(doc(one, two, last), source, "\n")).toBe(
@@ -322,7 +322,7 @@ describe("F-726 printing over the original", () => {
     const { doc: parsed, source } = parseMarkdown(
       "a  *b*\n\nsecond\n\nthird\n",
     );
-    const [a, b, c] = childrenOf(parsed) as [Node, Node, Node];
+    const [a, b, c] = parsed.children as readonly [Node, Node, Node];
     expect(printMarkdown(doc(b, a, c), source, "\n")).toBe(
       "second\n\na  *b*\n\nthird\n",
     );
@@ -337,6 +337,77 @@ describe("F-726 printing over the original", () => {
     expect(normaliseDoc(messy).eq(clean)).toBe(true);
     expect(printMarkdown(messy, parseMarkdown("").source, "\n")).toBe(
       "**a** b\n",
+    );
+  });
+});
+
+describe("F-726 bare links survive escaping", () => {
+  it.each([
+    [
+      "a URL",
+      "See https://nf-co.re/rnaseq for the format.",
+      "See https://nf-co.re/rnaseq for the format. of \\<sample\\>.csv",
+    ],
+    [
+      "a www address",
+      "See www.nf-co.re for it",
+      "See www.nf-co.re for it of \\<sample\\>.csv",
+    ],
+    [
+      "an email address",
+      "Ask help@nf-co.re",
+      "Ask help@nf-co.re of \\<sample\\>.csv",
+    ],
+    [
+      "one in a list item",
+      "- see https://a.b/c\n- ask help@nf-co.re",
+      "- see https://a.b/c\n- ask help@nf-co.re of \\<sample\\>.csv",
+    ],
+    [
+      "one in a table cell",
+      "| a |\n| --- |\n| https://a.b/c |",
+      "| a |\n| --- |\n| https://a.b/c of \\<sample\\>.csv |",
+    ],
+    [
+      "a URL with _ and *",
+      "At https://a.b/x_y*z*w now",
+      "At https://a.b/x_y*z*w now of \\<sample\\>.csv",
+    ],
+    [
+      "a URL next to bold text",
+      "**Docs** https://a.b **here**",
+      "**Docs** https://a.b **here** of \\<sample\\>.csv",
+    ],
+    [
+      "a URL with # in a heading that ends with #",
+      "# At https://a.b/#x \\#",
+      "# At https://a.b/#x # of \\<sample\\>.csv",
+    ],
+  ])("F-726 FI-46: keeps %s", (_, before, after) => {
+    const { doc: parsed } = parseMarkdown(`${before}\n`);
+    const edited = typeAtEnd(parsed.child(0), " of <sample>.csv") as Node;
+    const out = expectOnlyBlockChanges(`${before}\n`, 0, edited);
+    expect(out).toBe(`${after}\n`);
+    expect(autolinks(out)).toEqual(autolinks(before));
+  });
+
+  it("F-726 FI-46: typed text that would swallow an escape is still kept as typed", () => {
+    for (const typed of ["<https://a.b>", "[https://a.b](x)", "https://a.b<c>"])
+      fresh(doc(p(text(typed))));
+  });
+});
+
+describe("F-726 link targets with spaces", () => {
+  it("F-726 FI-46: a paragraph with `<my file.md>` is printed as written, not escaped", () => {
+    const source = "see [a](<my file.md>) and *b*\n";
+    const { doc: parsed } = parseMarkdown(source);
+    const edited = typeAtEnd(parsed.child(0), " of <x>") as Node;
+    expect(expectOnlyBlockChanges(source, 0, edited)).toBe(
+      "see [a](<my file.md>) and *b* of \\<x\\>\n",
+    );
+    const link = docSchema.mark("link", { href: "my file.md" });
+    expect(fresh(doc(p(docSchema.text("a_b c", [link]))))).toBe(
+      "[a_b c](<my file.md>)\n",
     );
   });
 });

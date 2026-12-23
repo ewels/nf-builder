@@ -1,6 +1,7 @@
 // F-726, UX-81, UX-83, UX-84: rendered Markdown that is its own editor. The text in and out is Markdown, and only
 // what was changed is written again (FI-46). Loaded with the docs preview only (ADR 0139).
-import { EditorState, Selection } from "prosemirror-state";
+import type { Node } from "prosemirror-model";
+import { EditorState, Selection, type Transaction } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { type JSX, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -57,6 +58,54 @@ function load(format: RichTextFormat, text: string) {
     text ? docSchema.text(text) : null,
   );
   return { doc: nodes.doc.create(null, paragraph), source: null };
+}
+
+/**
+ * What the field holds at the cursor that its Markdown doesn't say, typed spaces or a new empty paragraph, put into the
+ * document that replaces it.
+ */
+function keepUnwritten(before: EditorState, tr: Transaction): Transaction {
+  const { $head, empty } = before.selection;
+  const block = $head.parent;
+  if (!empty || !block.isTextblock || block.type.spec.code) return tr;
+  if ($head.parentOffset !== block.content.size) return tr;
+  /** Where the textblock like `like`, with the text `text`, is now: the one nearest the cursor. */
+  const find = (like: Node, text: string) => {
+    let found: { pos: number; node: Node } | null = null;
+    const far = (pos: number) => Math.abs(pos - tr.selection.head);
+    tr.doc.descendants((node, pos) => {
+      if (node.type !== like.type || node.textContent !== text) return;
+      if (found === null || far(pos) < far(found.pos)) found = { pos, node };
+    });
+    return found as { pos: number; node: Node } | null;
+  };
+  const cursorAt = (pos: number) =>
+    tr.setSelection(Selection.near(tr.doc.resolve(pos)));
+  if (block.content.size === 0) {
+    if ($head.depth !== 1 || block.type !== docSchema.nodes.paragraph)
+      return tr;
+    const i = $head.index(0);
+    const previous = before.doc.maybeChild(i - 1);
+    const next = before.doc.maybeChild(i + 1);
+    const above = previous && find(previous, previous.textContent);
+    const below = next && find(next, next.textContent);
+    const at =
+      i === 0
+        ? 0
+        : above
+          ? above.pos + above.node.nodeSize
+          : (below?.pos ?? null);
+    if (at === null) return tr;
+    tr.insert(at, block);
+    return cursorAt(at + 1);
+  }
+  const spaces = /[ \t]+$/.exec(block.textContent)?.[0];
+  if (spaces === undefined) return tr;
+  const found = find(block, block.textContent.slice(0, -spaces.length));
+  if (!found) return tr;
+  const end = found.pos + found.node.nodeSize - 1;
+  tr.insertText(spaces, end);
+  return cursorAt(end + spaces.length);
 }
 
 /** How many blocks of `text` start in the part the site leaves out. */
@@ -226,13 +275,10 @@ export function RichText(props: RichTextProps): JSX.Element {
       const moved = pos >= end.a ? pos + end.b - end.a : Math.min(pos, end.b);
       return Math.max(start, Math.min(moved, state.doc.content.size));
     };
-    view.updateState(
-      state.apply(
-        state.tr.setSelection(
-          Selection.near(state.doc.resolve(move(selection.head))),
-        ),
-      ),
+    const moved = state.tr.setSelection(
+      Selection.near(state.doc.resolve(move(selection.head))),
     );
+    view.updateState(state.apply(keepUnwritten(view.state, moved)));
     reportBlock(view);
     setLink(null);
     editorChanged();

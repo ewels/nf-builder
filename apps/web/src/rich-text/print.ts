@@ -1,7 +1,8 @@
 // F-726: a document back to Markdown, printing only what changed over the original bytes.
 // Every printed candidate is read back, so a style that would change the meaning is never used.
-import type { Tokens } from "marked";
+import { Lexer, type Token, type Tokens } from "marked";
 import type { Mark, Node } from "prosemirror-model";
+import { changedSpan } from "../code/merge-text";
 import { align, partners } from "./align";
 import {
   isUnwritten,
@@ -36,6 +37,75 @@ function readBlock(reader: Reader, markdown: string): Node | null {
   return source.blocks.length === 1 + reader.count ? doc.firstChild : null;
 }
 
+// ---------- bare links
+
+/** The URLs and email addresses in `tokens` that are links without being marked up as one. */
+function bareLinks(tokens: readonly Token[]): string[] {
+  return tokens.flatMap((token): string[] => {
+    const t = token as Tokens.Generic;
+    if (t.type === "link")
+      return t.raw.startsWith("[") || t.raw.startsWith("<") ? [] : [t.raw];
+    if (t.type === "list") return bareLinks((t as Tokens.List).items);
+    if (t.type === "table") {
+      const { header, rows } = t as Tokens.Table;
+      return [header, ...rows].flatMap((row) =>
+        row.flatMap((cell) => bareLinks(cell.tokens)),
+      );
+    }
+    return bareLinks(t.tokens ?? []);
+  });
+}
+
+/** Where typed text `s` holds what Markdown links by itself, as `[start, end]` pairs. */
+function linkSpans(s: string): [number, number][] {
+  const spans: [number, number][] = [];
+  for (const word of s.matchAll(/\S+/g)) {
+    // what is typed as markup is printed escaped, so it doesn't hide the link inside it
+    const tokens = Lexer.lexInline(word[0].replace(/\]\(|[`<>]/g, " "), {
+      gfm: true,
+    });
+    let at = 0;
+    for (const link of bareLinks(tokens)) {
+      const start = word[0].indexOf(link, at);
+      if (start < 0) continue;
+      at = start + link.length;
+      spans.push([word.index + start, word.index + at]);
+    }
+  }
+  return spans;
+}
+
+/** `s` with `change` applied to everything but its bare links, and `inLink` to those. */
+function outsideLinks(
+  s: string,
+  change: (part: string) => string,
+  inLink: (link: string) => string = (link) => link,
+): string {
+  let out = "";
+  let at = 0;
+  for (const [start, end] of linkSpans(s)) {
+    out += change(s.slice(at, start)) + inLink(s.slice(start, end));
+    at = end;
+  }
+  return out + change(s.slice(at));
+}
+
+/** The bare links that a textblock or cell shows: none in code or in a link's own text. */
+function expectedLinks(node: Node): string[] {
+  const out: string[] = [];
+  node.forEach((n) => {
+    const text = n.text;
+    if (!text || marks.code.isInSet(n.marks) || marks.link.isInSet(n.marks))
+      return;
+    for (const [start, end] of linkSpans(text))
+      out.push(text.slice(start, end));
+  });
+  return out;
+}
+
+const sameLinks = (markdown: string, links: readonly string[]) =>
+  JSON.stringify(bareLinks(lexMarkdown(markdown))) === JSON.stringify(links);
+
 // ---------- inline
 
 type Style = "a" | "b" | "c" | "d";
@@ -48,7 +118,7 @@ const DELIMITERS: Record<Style, Record<string, string>> = {
 };
 const MARK_ORDER = ["link", "strong", "em", "del", "code"];
 
-const escapeText = (s: string) =>
+const escapeAll = (s: string) =>
   s
     .replace(/[\\`*_[\]<>~&|]/g, "\\$&")
     .replace(/!(?=\\?\[)/g, "\\!")
@@ -56,9 +126,21 @@ const escapeText = (s: string) =>
     .replace(/\bwww\.(?=\w)/gi, "www\\.")
     .replace(/@(?=\w)/g, "\\@");
 
+/** Escapes what Markdown would read as markup; with `links`, what it links by itself is left as typed. */
+const escapeText = (s: string, links: boolean, cell: boolean) =>
+  links
+    ? outsideLinks(
+        s,
+        escapeAll,
+        // a `|` ends a table cell even in a link
+        cell ? (link) => link.replace(/\|/g, "\\|") : undefined,
+      )
+    : escapeAll(s);
+
 const escapeUrl = (url: string) =>
   /[\s()<>]/.test(url) || url === ""
-    ? `<${url.replace(/[<>]/g, (c) => encodeURIComponent(c)).replace(/\s/g, "%20")}>`
+    ? // between `<` and `>` a space is written as it is, so that it reads back the same
+      `<${url.replace(/[<>]/g, (c) => encodeURIComponent(c)).replace(/[\r\n]/g, "%20")}>`
     : url;
 
 function codeSpan(s: string, cell: boolean): string {
@@ -74,13 +156,20 @@ function codeSpan(s: string, cell: boolean): string {
 interface InlineOptions {
   readonly style?: Style;
   readonly escaped?: boolean;
+  /** Bare links are not escaped. */
+  readonly links?: boolean;
   /** In a table cell every `|` must be escaped. */
   readonly cell?: boolean;
 }
 
 function printInline(
   parent: Node,
-  { style = "a", escaped = false, cell = false }: InlineOptions = {},
+  {
+    style = "a",
+    escaped = false,
+    links = true,
+    cell = false,
+  }: InlineOptions = {},
 ): string {
   let out = "";
   const stack: Mark[] = [];
@@ -92,10 +181,7 @@ function printInline(
     const quoted = title ? ` "${title.replace(/["\\]/g, "\\$&")}"` : "";
     return `](${escapeUrl(href)}${quoted})`;
   };
-  const children: Node[] = [];
-  parent.forEach((n) => {
-    children.push(n);
-  });
+  const { children } = parent;
   /** How many nodes from `i` carry the mark: the longest run opens first. */
   const run = (i: number, m: Mark) => {
     let k = i;
@@ -124,7 +210,7 @@ function printInline(
       out += children[i - 1]?.type === nodes.hard_break ? "\\\n" : "  \n";
     else if (n.type === nodes.raw_inline) out += n.attrs.raw as string;
     else if (marks.code.isInSet(n.marks)) out += codeSpan(text, cell);
-    else if (escaped) out += escapeText(text);
+    else if (escaped) out += escapeText(text, links, cell);
     else out += cell ? text.replace(/\|/g, "\\|") : text;
   });
   while (stack.length) out += close(stack.pop() as Mark);
@@ -138,23 +224,37 @@ const sameInline = (a: Node, b: Node) =>
 function bestInline(
   parent: Node,
   ok: (candidate: string) => boolean,
-  cell = false,
+  options: Pick<InlineOptions, "links" | "cell">,
 ): string {
   for (const escaped of [false, true])
     for (const style of STYLES) {
-      const s = printInline(parent, { escaped, style, cell });
+      const s = printInline(parent, { ...options, escaped, style });
       if (ok(s)) return s;
     }
-  return printInline(parent, { escaped: true, cell });
+  return printInline(parent, { ...options, escaped: true });
 }
 
 function printCell(reader: Reader, cell: Node): string {
-  const ok = (candidate: string) => {
-    const table = readBlock(reader, `| ${candidate} |\n| --- |`);
+  const node = normaliseInline(cell);
+  const wanted = expectedLinks(node);
+  const ok = (candidate: string, links: boolean) => {
+    const markdown = `| ${candidate} |\n| --- |`;
+    const table = readBlock(reader, markdown);
     const read = table?.type === nodes.table && table.firstChild?.firstChild;
-    return !!read && sameInline(read, cell);
+    return (
+      !!read &&
+      sameInline(read, cell) &&
+      (!links || sameLinks(markdown, wanted))
+    );
   };
-  return bestInline(normaliseInline(cell), ok, true);
+  // first keeping the bare links; a text that can't be kept so loses them rather than changes
+  const linked = bestInline(node, (s) => ok(s, true), {
+    links: true,
+    cell: true,
+  });
+  return ok(linked, true)
+    ? linked
+    : bestInline(node, (s) => ok(s, false), { links: false, cell: true });
 }
 
 // ---------- blocks
@@ -177,23 +277,31 @@ const escapeStarts = (s: string) =>
 /** A paragraph or heading. */
 function printTextblock(reader: Reader, block: Node, prefix = ""): string {
   const node = normaliseInline(block);
-  const ok = (s: string) => {
-    const read = readBlock(reader, prefix + s);
-    return (
-      !!read && read.hasMarkup(node.type, node.attrs) && sameInline(read, node)
-    );
-  };
-  const fixes = [
-    (s: string) => s,
-    escapeStarts,
-    (s: string) => s.replace(/#/g, "\\#"),
-  ];
-  for (const fix of fixes) {
-    const s = bestInline(node, (candidate) => ok(fix(candidate)));
-    if (ok(fix(s))) return prefix + fix(s);
+  const wanted = expectedLinks(node);
+  const hashes = (s: string) => s.replace(/#/g, "\\#");
+  // first keeping the bare links; a text that can't be kept so loses them rather than changes
+  for (const links of [true, false]) {
+    const ok = (s: string) => {
+      const read = readBlock(reader, prefix + s);
+      return (
+        !!read &&
+        read.hasMarkup(node.type, node.attrs) &&
+        sameInline(read, node) &&
+        (!links || sameLinks(prefix + s, wanted))
+      );
+    };
+    const fixes = [
+      (s: string) => s,
+      escapeStarts,
+      links ? (s: string) => outsideLinks(s, hashes) : hashes,
+    ];
+    for (const fix of fixes) {
+      const s = bestInline(node, (candidate) => ok(fix(candidate)), { links });
+      if (ok(fix(s))) return prefix + fix(s);
+    }
   }
   // Nothing reads back. Escape, but not the `[` of a link, which would turn it into text.
-  const escaped = printInline(node, { escaped: true });
+  const escaped = printInline(node, { escaped: true, links: false });
   const linked = marks.link.isInSet(node.firstChild?.marks ?? []);
   return prefix + (linked ? escaped : escapeStarts(escaped));
 }
@@ -234,7 +342,7 @@ function printItem(
       : (style.bullet ?? "-");
   let body = "";
   // what writes nothing is left out, except the text of an item, which may be empty
-  const blocks = childrenOf(item).filter(
+  const blocks = item.children.filter(
     (child, i) => i === 0 || !isUnwritten(child),
   );
   if (blocks[1]?.type === nodes.paragraph && blocks[0]?.childCount === 0)
@@ -305,7 +413,7 @@ function printBlock(
       const children: string[] = [];
       let previous: Node | null = null;
       let other = false;
-      childrenOf(node).forEach((child) => {
+      node.forEach((child) => {
         if (isUnwritten(child)) return;
         other = sameList(previous, child) ? !other : false;
         previous = child;
@@ -324,18 +432,15 @@ function printBlock(
     }
     case nodes.bullet_list:
     case nodes.ordered_list: {
-      const items: string[] = [];
-      node.forEach((item, _, i) => {
-        const number = numberAt(node, i);
-        items.push(printItem(reader, node, item, number, style));
-      });
+      const items = node.children.map((item, i) =>
+        printItem(reader, node, item, numberAt(node, i), style),
+      );
       return items.join(node.attrs.tight ? "\n" : "\n\n");
     }
     case nodes.table: {
-      const rows: string[][] = [];
-      node.forEach((row) => {
-        rows.push(childrenOf(row).map((cell) => printCell(reader, cell)));
-      });
+      const rows = node.children.map((row) =>
+        row.children.map((cell) => printCell(reader, cell)),
+      );
       // Markdown cuts a row at the header's width, so every row is padded to the widest
       const width = Math.max(...rows.map((cells) => cells.length));
       const line = (cells: readonly string[]) =>
@@ -362,13 +467,6 @@ function printBlock(
 const bulletOf = (raw: string) => /^ *([-+*])/.exec(raw)?.[1];
 const delimOf = (raw: string) => /^ *\d+([.)])/.exec(raw)?.[1];
 const numberOf = (raw: string) => /^ *(\d+)/.exec(raw)?.[1];
-const childrenOf = (node: Node) => {
-  const out: Node[] = [];
-  node.forEach((child) => {
-    out.push(child);
-  });
-  return out;
-};
 
 /** A paragraph or heading with hard wraps and delimiters kept: patch the raw where the plain prints differ. */
 function patchTextblock(
@@ -387,20 +485,14 @@ function patchTextblock(
     for (const escaped of [false, true]) {
       const now =
         prefix(node) + printInline(normaliseInline(node), { style, escaped });
-      let s = 0;
-      while (s < was.length && s < now.length && was[s] === now[s]) s++;
-      let e = 0;
-      while (
-        e < was.length - s &&
-        e < now.length - s &&
-        was[was.length - 1 - e] === now[now.length - 1 - e]
-      )
-        e++;
-      const out =
-        raw.slice(0, s) +
-        now.slice(s, now.length - e) +
-        raw.slice(raw.length - e);
-      if (reads(out)) return out;
+      const { start, end, text } = changedSpan(was, now);
+      const out = raw.slice(0, start) + text + raw.slice(end);
+      // the links of the edited text, or those the original had where it escaped one
+      const kept = [
+        expectedLinks(normaliseInline(node)),
+        bareLinks(lexMarkdown(raw)),
+      ].some((links) => sameLinks(out, links));
+      if (reads(out) && kept) return out;
     }
   }
   return null;
@@ -417,10 +509,10 @@ function patchList(
   if (token?.type !== "list") return null;
   const written = (token as Tokens.List).items;
   if (written.map((item) => item.raw).join("") !== token.raw) return null;
-  const current = childrenOf(node);
+  const current = node.children;
   const style = { bullet: bulletOf(raw), delim: delimOf(raw) };
-  const pair = align(current, childrenOf(old));
-  const from = partners(pair, current, childrenOf(old));
+  const pair = align(current, old.children);
+  const from = partners(pair, current, old.children);
   const rawOf = (j: number) => (written[j] as Tokens.ListItem).raw;
   const parts = current.map((item, i) => {
     const j = pair[i] as number;
@@ -584,7 +676,7 @@ export function printMarkdown(
   source: MarkdownSource,
   final: "\n" | "",
 ): string {
-  const current = childrenOf(doc);
+  const current = doc.children;
   const { blocks, body, bom, eol } = source;
   const old = blocks.map((b) => b.node);
   if (

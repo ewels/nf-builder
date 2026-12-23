@@ -239,3 +239,27 @@ describe("doc comments", () => {
     ).toBe("/**\n * T.\n */");
   });
 });
+
+describe("doc comments with text that has no place", () => {
+  it("F-726 LA-51: reports the lines it can't read and later entries with other text, and reads the rest as before", () => {
+    const doc = parseDocComment(
+      "/**\n * Align reads.\n *\n * Input: FASTQ files, paired\n *   * b: B\n * stray\n * Outputs:\n * - out: O\n *\n * @return out A\n * @returns out B\n * @param a A\n * @param a A\n */",
+    );
+    expect(doc.unread).toEqual([
+      "Input: FASTQ files, paired",
+      "* b: B",
+      "stray",
+    ]);
+    expect(doc.duplicates.map((e) => e.text)).toEqual(["A", "B"]);
+    expect(doc.description).toBe("Align reads.");
+    expect(doc.returns.map((e) => e.text)).toEqual(["O", "A", "B"]);
+    expect(parseDocComment(lists).unread).toEqual([]);
+    expect(parseDocComment(tags).duplicates).toEqual([]);
+  });
+
+  it("F-726 LA-52: removing the only tag keeps a comment with unread text", () => {
+    expect(
+      removeDocEntry("/**\n * Input: reads\n * @param a A\n */", "param", "a"),
+    ).toBe("/**\n * Input: reads\n */");
+  });
+});

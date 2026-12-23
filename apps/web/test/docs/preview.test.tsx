@@ -14,7 +14,7 @@ import { canvasStore } from "../../src/canvas/canvas-store";
 import { docsStore } from "../../src/docs/docs-store";
 import { projectStore } from "../../src/project/project-store";
 import { ProjectPage } from "../../src/shell/project-page";
-import { box } from "./support";
+import { box, settle } from "./support";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -145,12 +145,6 @@ async function show(paths: string[] = [WORKFLOW, "README.md"]) {
       ? docsStore.getState().result !== null && nav() !== null
       : host.querySelector(".page-missing h3") !== null,
   );
-}
-async function settle(done: () => boolean) {
-  await vi.waitFor(async () => {
-    await act(async () => undefined);
-    if (!done()) throw new Error("not yet");
-  });
 }
 const nav = () => host.querySelector('nav[aria-label="Documentation"]');
 const navButtons = () =>

@@ -5,6 +5,13 @@ import { docSchema } from "../../src/rich-text/schema";
 
 const { nodes, marks } = docSchema;
 
+export const URLS = [
+  "https://nf-co.re/x",
+  "https://a.b/x_y*z*w?q=1&r=2#s",
+  "www.nf-co.re/a_b",
+  "help@nf-co.re",
+];
+
 const word = fc.oneof(
   { weight: 6, arbitrary: fc.stringMatching(/^[a-z]{1,6}$/) },
   {
@@ -15,6 +22,7 @@ const word = fc.oneof(
       ...["a@b.co", "www.a.b", "[x]", "***", "](", "a](b"],
     ),
   },
+  { weight: 2, arbitrary: fc.constantFrom(...URLS) },
 );
 
 const wordMarks: fc.Arbitrary<Mark[]> = fc

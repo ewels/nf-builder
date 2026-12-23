@@ -246,22 +246,16 @@ function editorKeys(format: RichTextFormat, hardBreaks: boolean) {
 const mapFragment = (
   fragment: Fragment,
   change: (node: Node) => Node,
-): Fragment => {
-  const out: Node[] = [];
-  fragment.forEach((node) => {
-    out.push(
+): Fragment =>
+  Fragment.from(
+    fragment.content.map((node) =>
       change(node.isLeaf ? node : node.copy(mapFragment(node.content, change))),
-    );
-  });
-  return Fragment.from(out);
-};
+    ),
+  );
 
 /** A pasted table with every row as wide as the widest, and an alignment per column. */
 function squareTable(table: Node): Node {
-  const rows: Node[] = [];
-  table.forEach((row) => {
-    rows.push(row);
-  });
+  const rows = table.children;
   const width = Math.max(...rows.map((row) => row.childCount));
   const align = table.attrs.align as (string | null)[];
   return nodes.table.create(

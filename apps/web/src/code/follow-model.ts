@@ -1,4 +1,5 @@
 // A Monaco model following a text that changed behind it, for the code editor and the diff (AR-30).
+import { changedSpan } from "./merge-text";
 import { monaco } from "./monaco";
 
 /**
@@ -10,22 +11,9 @@ export function followModel(
   text: string,
 ): void {
   const old = model.getValue();
-  let start = 0;
-  while (
-    start < old.length &&
-    start < text.length &&
-    old[start] === text[start]
-  )
-    start++;
-  let end = 0;
-  while (
-    end < old.length - start &&
-    end < text.length - start &&
-    old[old.length - 1 - end] === text[text.length - 1 - end]
-  )
-    end++;
+  const { start, end, text: put } = changedSpan(old, text);
   const from = model.getPositionAt(start);
-  const to = model.getPositionAt(old.length - end);
+  const to = model.getPositionAt(end);
   model.pushStackElement();
   model.pushEditOperations(
     [],
@@ -37,7 +25,7 @@ export function followModel(
           to.lineNumber,
           to.column,
         ),
-        text: text.slice(start, text.length - end),
+        text: put,
       },
     ],
     () => null,
