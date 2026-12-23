@@ -2,7 +2,7 @@
 // project dialog and the GitHub page. Presentational; native labelled controls only (QA-10).
 import type { JSX } from "react";
 import { FormRow } from "../ui/form-row";
-import type { RepoFieldProblem } from "./create-repo-messages";
+import type { CreateRepoProblem } from "./create-repo-messages";
 
 export interface RepoForm {
   readonly enabled: boolean;
@@ -14,14 +14,12 @@ export interface RepoForm {
 export interface RepoFieldsProps {
   readonly form: RepoForm;
   /** A refusal or a validation message, shown on its field, or as an alert when it names none. */
-  readonly problem: RepoFieldProblem | null;
-  /** The problem is a refused token: offer Sign in to GitHub… beside it. */
-  readonly signIn: boolean;
+  readonly problem: CreateRepoProblem | null;
   readonly locked: boolean;
   readonly busy: boolean;
   /** `page`: the longer Owner help, and Private in a "Visibility" row. */
   readonly variant: "dialog" | "page";
-  onChange(next: RepoForm): void;
+  onChange(change: Partial<RepoForm>): void;
   onSignIn(opener: HTMLElement): void;
 }
 
@@ -37,8 +35,7 @@ export function RepoFields(props: RepoFieldsProps): JSX.Element {
         disabled={!page && locked}
         aria-disabled={(page && locked) || undefined}
         onChange={(event) => {
-          if (!locked)
-            props.onChange({ ...form, private: event.target.checked });
+          if (!locked) props.onChange({ private: event.target.checked });
         }}
       />
       Private
@@ -51,7 +48,7 @@ export function RepoFields(props: RepoFieldsProps): JSX.Element {
           <p className="dialog-error" role="alert">
             {problem.message}
           </p>
-          {props.signIn ? (
+          {problem.signIn ? (
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -86,9 +83,7 @@ export function RepoFields(props: RepoFieldsProps): JSX.Element {
             readOnly={locked}
             spellCheck={false}
             autoComplete="off"
-            onChange={(event) =>
-              props.onChange({ ...form, owner: event.target.value })
-            }
+            onChange={(event) => props.onChange({ owner: event.target.value })}
           />
         )}
       </FormRow>
@@ -110,9 +105,7 @@ export function RepoFields(props: RepoFieldsProps): JSX.Element {
             readOnly={locked}
             spellCheck={false}
             autoComplete="off"
-            onChange={(event) =>
-              props.onChange({ ...form, name: event.target.value })
-            }
+            onChange={(event) => props.onChange({ name: event.target.value })}
           />
         )}
       </FormRow>

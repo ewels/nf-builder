@@ -108,84 +108,80 @@ export default function NotLinked(): JSX.Element {
   }
 
   return (
-    <div className="page-missing">
+    <form
+      ref={formRef}
+      className="page-missing github-create"
+      aria-label="Create a GitHub repository"
+      noValidate
+      onKeyDown={ignoreRepeat}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (projectId === null || busy || signedOut || !ready) return;
+        void linkStore().getState().submit(projectId, form);
+      }}
+    >
       {heading}
-      <form
-        ref={formRef}
-        className="github-create"
-        aria-label="Create a GitHub repository"
-        noValidate
-        onKeyDown={ignoreRepeat}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (projectId === null || busy || signedOut || !ready) return;
-          void linkStore().getState().submit(projectId, form);
-        }}
+      <div className="card page-card">
+        <RepoFields
+          variant="page"
+          form={form}
+          problem={problem}
+          locked={busy || created !== null}
+          busy={busy}
+          onChange={(change) => {
+            if (projectId !== null)
+              linkStore().getState().edit(projectId, change);
+          }}
+          onSignIn={openDialog}
+        />
+      </div>
+      {/* always there, so its text is announced */}
+      <p
+        role="status"
+        className={status === "" ? "visually-hidden" : undefined}
       >
-        <div className="card page-card">
-          <RepoFields
-            variant="page"
-            form={form}
-            problem={problem}
-            signIn={problem?.signIn === true}
-            locked={busy || created !== null}
-            busy={busy}
-            onChange={(next) => {
-              if (projectId !== null)
-                linkStore().getState().edit(projectId, next, form);
-            }}
-            onSignIn={openDialog}
-          />
-        </div>
-        {/* always there, so its text is announced */}
-        <p
-          role="status"
-          className={status === "" ? "visually-hidden" : undefined}
-        >
-          {status}
-        </p>
-        {ready ? null : <p id={reasonId}>{NO_STORAGE}</p>}
-        <div className="page-missing-action">
-          {signedOut && !busy ? (
-            signInButton
-          ) : (
-            <button
-              key="submit"
-              type="submit"
-              className="btn btn-primary btn-lg"
-              // off but focusable, so the focus isn't lost
-              aria-disabled={busy || !ready || undefined}
-              aria-describedby={ready ? undefined : reasonId}
-            >
-              {primary}
-            </button>
-          )}
-          {created !== null && !busy ? (
-            <button
-              type="button"
-              className="btn btn-secondary btn-lg"
-              onClick={() => {
-                if (projectId !== null)
-                  linkStore().getState().forget(projectId);
-                // the user's own click: on to what they can change now
-                formRef.current
-                  ?.querySelectorAll<HTMLInputElement>('input[type="text"]')[1]
-                  ?.focus();
-              }}
-            >
-              Use another repository
-            </button>
-          ) : null}
+        {status}
+      </p>
+      {ready ? null : <p id={reasonId}>{NO_STORAGE}</p>}
+      <div className="page-missing-action">
+        {signedOut && !busy ? (
+          signInButton
+        ) : (
+          <button
+            key="submit"
+            type="submit"
+            className="btn btn-primary btn-lg"
+            // off but focusable, so the focus isn't lost
+            aria-disabled={busy || !ready || undefined}
+            aria-describedby={ready ? undefined : reasonId}
+          >
+            {primary}
+          </button>
+        )}
+        {created !== null && !busy ? (
           <button
             type="button"
             className="btn btn-secondary btn-lg"
-            onClick={(event) => openDialog(event.currentTarget)}
+            onClick={() => {
+              if (projectId !== null) linkStore().getState().forget(projectId);
+              // the user's own click: on to what they can change now
+              formRef.current
+                ?.querySelectorAll<HTMLInputElement>('input[type="text"]')[1]
+                ?.focus();
+            }}
           >
-            GitHub account…
+            Use another repository
           </button>
-        </div>
-        <p className="page-hint">Nothing is pushed until you commit.</p>
-      </form>
-    </div>
+        ) : null}
+        <button
+          type="button"
+          className="btn btn-secondary btn-lg"
+          onClick={(event) => openDialog(event.currentTarget)}
+        >
+          GitHub account…
+        </button>
+      </div>
+      <p className="page-hint">Nothing is pushed until you commit.</p>
+    </form>
   );
 }

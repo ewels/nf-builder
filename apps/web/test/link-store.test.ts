@@ -137,7 +137,7 @@ describe("F-725 link store", () => {
     const first = t.submit();
     expect(t.session().phase).toEqual({ kind: "creating", slug: "octo/pipe" });
     await t.submit();
-    t.store.getState().edit("p", { ...form, name: "other" }, form);
+    t.store.getState().edit("p", { name: "other" });
     t.store.getState().forget("p");
     expect(t.session().typed.name).toBeNull();
     await tick();
@@ -175,7 +175,7 @@ describe("F-725 link store", () => {
 
   it("F-725 UX-63: Use another repository forgets the created one and keeps what was typed", async () => {
     const t = setup();
-    t.store.getState().edit("p", form, { ...form, name: "P" });
+    t.store.getState().edit("p", { name: "pipe" });
     t.state.readFail = new GithubError("network", "offline");
     await t.submit();
     t.store.getState().forget("p");
@@ -195,7 +195,7 @@ describe("F-725 link store", () => {
       field: "name",
       signIn: false,
     });
-    t.store.getState().edit("p", { ...form, name: "free" }, form);
+    t.store.getState().edit("p", { name: "free" });
     expect(t.session().problem).toBeNull();
     t.state.createFail = new GithubError("repo-create-refused", "x");
     await t.submit();

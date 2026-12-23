@@ -202,13 +202,6 @@
   }
 }
 
-/* the form that creates a repository (F-725), spaced as the page around it */
-.github-create {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
 /* over the page's muted paragraphs: the form's alert reads as an error */
 .github-create .dialog-error {
   color: var(--danger-text);

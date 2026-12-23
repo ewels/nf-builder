@@ -7,7 +7,11 @@ import type {
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { getEngine } from "../engine/engine-client";
-import { projectStore, useProjects } from "../project/project-store";
+import {
+  projectStore,
+  storedProject,
+  useProjects,
+} from "../project/project-store";
 import { currentPage } from "../shell/page-store";
 import { type ToastInput, toast } from "../ui/toast-store";
 import type { ProjectMeta, WorkspaceApi } from "../workspace/types";
@@ -17,7 +21,10 @@ import {
   linkFor,
   repoChoice,
 } from "./create-repo-flow";
-import { creationProblem, type RepoFieldProblem } from "./create-repo-messages";
+import {
+  type CreateRepoProblem,
+  creationProblem,
+} from "./create-repo-messages";
 import type { RepoForm } from "./repo-fields";
 import { githubSync } from "./sync-store";
 
@@ -38,7 +45,7 @@ export interface LinkSession {
   };
   /** The repository GitHub has created and the project isn't linked to yet. */
   readonly created: CreatedRepository | null;
-  readonly problem: (RepoFieldProblem & { readonly signIn: boolean }) | null;
+  readonly problem: CreateRepoProblem | null;
   /** The account's epoch when `problem` was set. */
   readonly epoch: number | null;
 }
@@ -68,8 +75,8 @@ export interface LinkStoreDeps {
 }
 
 export interface LinkActions {
-  /** Records what differs from the form as `shown`, and clears the problem. */
-  edit(projectId: string, next: RepoForm, shown: RepoForm): void;
+  /** Records what the user changed, and clears the problem. */
+  edit(projectId: string, change: Partial<RepoForm>): void;
   /** Creates the repository (unless one is kept), reads it and links the project. */
   submit(projectId: string, form: RepoForm): Promise<void>;
   /** "Use another repository": the created one stays on GitHub. */
@@ -99,10 +106,7 @@ export function createLinkStore(deps: LinkStoreDeps): LinkStore {
         const { [id]: _gone, ...sessions } = s.sessions;
         return { sessions };
       });
-    const fail = (
-      id: string,
-      problem: NonNullable<LinkSession["problem"]>,
-    ): void =>
+    const fail = (id: string, problem: CreateRepoProblem): void =>
       update(id, {
         phase: { kind: "idle" },
         problem,
@@ -112,17 +116,10 @@ export function createLinkStore(deps: LinkStoreDeps): LinkStore {
     return {
       sessions: {},
 
-      edit(id, next, shown) {
+      edit(id, change) {
         const { phase, typed } = session(id);
         if (phase.kind !== "idle") return;
-        update(id, {
-          typed: {
-            owner: next.owner === shown.owner ? typed.owner : next.owner,
-            name: next.name === shown.name ? typed.name : next.name,
-            private: next.private,
-          },
-          problem: null,
-        });
+        update(id, { typed: { ...typed, ...change }, problem: null });
       },
 
       forget(id) {
@@ -140,27 +137,11 @@ export function createLinkStore(deps: LinkStoreDeps): LinkStore {
         )
           return;
         let { created } = before;
-        const choice = created === null ? repoChoice(form) : null;
-        if (choice !== null && "error" in choice) {
-          fail(id, {
-            message: choice.error,
-            field: choice.field,
-            signIn: false,
-          });
-          return;
-        }
-        const slug =
-          created?.fullName ?? `${choice?.owner ?? ""}/${choice?.name ?? ""}`;
-        // set before the first await, so a repository is never asked for twice
-        update(id, {
-          phase: { kind: created === null ? "creating" : "reading", slug },
-          problem: null,
-        });
         const { mode, login } = deps.account();
         const client = deps.client();
         // the latest name: the project may be renamed or deleted before the end
         const nameNow = () => deps.project(id)?.name ?? project.name;
-        const ended = (problem: NonNullable<LinkSession["problem"]>): void => {
+        const ended = (problem: CreateRepoProblem): void => {
           if (deps.project(id) === null) {
             remove(id);
             if (created !== null)
@@ -183,18 +164,28 @@ export function createLinkStore(deps: LinkStoreDeps): LinkStore {
             });
         };
 
-        if (choice !== null) {
-          let unsaved: string | null = null;
+        if (created === null) {
+          const choice = repoChoice(form);
+          if ("error" in choice) {
+            fail(id, {
+              message: choice.error,
+              field: choice.field,
+              signIn: false,
+            });
+            return;
+          }
+          // set before the first await, so a repository is never asked for twice
+          update(id, {
+            phase: { kind: "creating", slug: `${choice.owner}/${choice.name}` },
+            problem: null,
+          });
           try {
             const save = await deps.workspace().flush();
             if (save.status === "failed")
-              unsaved = save.error ?? "unknown error";
+              throw new Error(save.error ?? "unknown error");
           } catch (error) {
-            unsaved = reasonOf(error);
-          }
-          if (unsaved !== null) {
             ended({
-              message: `The project couldn't be saved: ${sentence(unsaved)} Nothing was created.`,
+              message: `The project couldn't be saved: ${sentence(reasonOf(error))} Nothing was created.`,
               field: null,
               signIn: false,
             });
@@ -209,24 +200,26 @@ export function createLinkStore(deps: LinkStoreDeps): LinkStore {
             ended(creationProblem(error, choice, { mode, login }));
             return;
           }
-          update(id, { created });
         }
-        if (created === null) return;
-        const made = created;
-        update(id, { phase: { kind: "reading", slug: made.fullName } });
+        const slug = created.fullName;
+        update(id, {
+          created,
+          phase: { kind: "reading", slug },
+          problem: null,
+        });
         try {
-          const link = await linkFor(client, made, {
+          const link = await linkFor(client, created, {
             retry: "Choose Link this project to try again.",
             ...(deps.sleep === undefined ? {} : { sleep: deps.sleep }),
           });
-          update(id, { phase: { kind: "linking", slug: made.fullName } });
+          update(id, { phase: { kind: "linking", slug } });
           try {
             // before the link, so the page never shows the other first push
             deps.markCreated(id);
             await deps.workspace().linkProject(id, link);
           } catch (error) {
             throw new Error(
-              `Created ${made.fullName} on GitHub, but couldn't link this project to it: ${sentence(reasonOf(error))}`,
+              `Created ${slug} on GitHub, but couldn't link this project to it: ${sentence(reasonOf(error))}`,
             );
           }
         } catch (error) {
@@ -238,19 +231,12 @@ export function createLinkStore(deps: LinkStoreDeps): LinkStore {
         deps.notify({
           key: `link:${id}`,
           tone: "success",
-          text: `Created ${made.fullName} and linked ${name} to it.`,
+          text: `Created ${slug} and linked ${name} to it.`,
         });
       },
     };
   });
 }
-
-const findProject = (id: string): ProjectMeta | null => {
-  const { current, projects } = projectStore().getState().status;
-  return (
-    projects.find((p) => p.id === id) ?? (current?.id === id ? current : null)
-  );
-};
 
 let store: LinkStore | undefined;
 
@@ -259,7 +245,7 @@ export function linkStore(): LinkStore {
     workspace: getEngine,
     client: () => githubAccount().getState().client(),
     account: () => githubAccount().getState(),
-    project: findProject,
+    project: storedProject,
     shown: (id) =>
       currentPage() === "github" &&
       projectStore().getState().status.current?.id === id,

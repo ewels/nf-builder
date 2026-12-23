@@ -19,8 +19,8 @@ import {
 import type { GithubMode } from "../github/account-store";
 import { type RepositoryChoice, repoChoice } from "../github/create-repo-flow";
 import {
+  type CreateRepoProblem,
   creationProblem,
-  type RepoFieldProblem,
 } from "../github/create-repo-messages";
 import type { RepoForm } from "../github/repo-fields";
 import { BackupSummaryView } from "../import/backup-summary";
@@ -271,9 +271,9 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
   const [typedName, setTypedName] = useState<string | null>(null);
   const [resolvedOwner, setResolvedOwner] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedRepository | null>(null);
-  const [repoProblem, setRepoProblem] = useState<
-    (RepoFieldProblem & { readonly signIn: boolean }) | null
-  >(null);
+  const [repoProblem, setRepoProblem] = useState<CreateRepoProblem | null>(
+    null,
+  );
   const [repoStep, setRepoStep] = useState<{
     readonly step: "creating" | "reading";
     readonly slug: string;
@@ -749,7 +749,6 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
                         problem={repoProblem}
                         busy={modal.busy}
                         onChange={changeRepo}
-                        signIn={repoProblem?.signIn === true}
                         onSignIn={signIn}
                       />
                     )}

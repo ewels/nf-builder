@@ -21,9 +21,6 @@ export interface CreateRepoContext {
 
 const NOTHING = "Nothing was created.";
 
-/** The part of a problem a field shows (F-413). */
-export type RepoFieldProblem = Pick<CreateRepoProblem, "message" | "field">;
-
 export function createRepoProblem(
   error: unknown,
   ctx: CreateRepoContext,

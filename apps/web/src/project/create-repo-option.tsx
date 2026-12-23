@@ -3,7 +3,7 @@
 import type { CreatedRepository } from "@nf-builder/sources/github";
 import { type JSX, useId } from "react";
 import type { GithubMode } from "../github/account-store";
-import type { RepoFieldProblem } from "../github/create-repo-messages";
+import type { CreateRepoProblem } from "../github/create-repo-messages";
 import { RepoFields, type RepoForm } from "../github/repo-fields";
 
 export interface CreateRepoOptionProps {
@@ -12,9 +12,7 @@ export interface CreateRepoOptionProps {
   /** The repository GitHub has already created: the fields are read-only and say so. */
   readonly created: CreatedRepository | null;
   /** A refusal or a validation message, shown on its field. */
-  readonly problem: RepoFieldProblem | null;
-  /** The problem is a refused token: offer Sign in to GitHub… beside it. */
-  readonly signIn: boolean;
+  readonly problem: CreateRepoProblem | null;
   readonly busy: boolean;
   onChange(next: RepoForm): void;
   onSignIn(opener: HTMLElement): void;
@@ -72,10 +70,9 @@ export function CreateRepoOption(props: CreateRepoOptionProps): JSX.Element {
             variant="dialog"
             form={form}
             problem={problem}
-            signIn={props.signIn}
             locked={locked}
             busy={props.busy}
-            onChange={props.onChange}
+            onChange={(change) => props.onChange({ ...form, ...change })}
             onSignIn={props.onSignIn}
           />
         </div>
