@@ -727,7 +727,10 @@ describe("F-603 samplesheet schema rows mode", () => {
     columnsOfForm(lastForm(apply)).columns as SamplesheetColumn[];
 
   it("FI-13: renders one Columns card with the rows, under the line the Samplesheets page gives it", () => {
-    show(rowsView());
+    show(rowsView(), { head: <p data-head>Head</p> });
+    expect(
+      host.querySelector("[data-head]")?.nextElementSibling?.className,
+    ).toContain("schema-group");
     expect(
       [...host.querySelectorAll(".schema-group")].map((g) =>
         g.getAttribute("aria-label"),

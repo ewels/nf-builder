@@ -15,11 +15,29 @@ import { freshSheetPath } from "./samplesheets-store";
 
 type Columns = "record" | "blank";
 
+/** Whether a file can be linked to the param now. */
+export const isFree = (p: SamplesheetParamView): boolean =>
+  p.linked === null && !p.badEntry;
+
+/** Why a param can't be picked, as Select option fields; `own` is the one already linked to this file. */
+export const notPickable = (
+  p: SamplesheetParamView,
+  own?: string,
+): { disabled?: true; description?: string } =>
+  p.badEntry
+    ? {
+        disabled: true,
+        description: `Its entry in ${PAGE_PATHS.params} isn't an object`,
+      }
+    : p.linked === null || p.name === own
+      ? {}
+      : { disabled: true, description: `Uses ${p.linked}` };
+
 /** The param a new link starts on: the first free one with a record, else the first free one. */
 export const firstFreeParam = (
   params: readonly SamplesheetParamView[],
 ): string => {
-  const free = params.filter((p) => p.linked === null);
+  const free = params.filter(isFree);
   return (free.find((p) => p.record !== null) ?? free[0])?.name ?? "";
 };
 
@@ -38,7 +56,7 @@ export function NoParam({
         the canvas and give it the type <code>Path</code>.
       </p>
     );
-  if (view.params.every((p) => p.linked !== null))
+  if (!view.params.some(isFree))
     return (
       <p>
         Every parameter that takes a file already has a samplesheet. Unlink one
@@ -74,9 +92,7 @@ export function ParamSelect({
       options={view.params.map((p) => ({
         value: p.name,
         label: p.name,
-        ...(p.linked === null
-          ? {}
-          : { disabled: true, description: `Uses ${p.linked}` }),
+        ...notPickable(p),
       }))}
       renderLabel={(option) => (
         <>
@@ -136,12 +152,44 @@ function ColumnsRow({
   );
 }
 
-const refusalOf = (outcome: ApplyOutcome | null): [string | null, string] =>
-  outcome === null
-    ? ["Open a project to add a samplesheet.", ""]
-    : outcome.ok
-      ? [null, ""]
-      : [outcome.message, outcome.path ?? ""];
+type OnCreate = (
+  param: string,
+  path: string,
+  columns: Columns,
+) => Promise<ApplyOutcome | null>;
+
+/** Creating a file, and the columns it starts with. */
+function useCreate(
+  onCreate: OnCreate,
+  param: SamplesheetParamView | undefined,
+) {
+  const [picked, setColumns] = useState<Columns | null>(null);
+  const [busy, setBusy] = useState(false);
+  /** Why the last try was refused, and the path that is about. */
+  const [refused, setRefused] = useState<[string, string] | null>(null);
+  const columns: Columns =
+    param?.record && picked !== "blank" ? "record" : "blank";
+  /** Resolves to the refusal, or null when the file was made or a try is still running. */
+  const create = async (
+    name: string,
+    path: string,
+  ): Promise<[string, string] | null> => {
+    if (busy) return null;
+    setBusy(true);
+    setRefused(null);
+    const outcome = await onCreate(name, path, columns);
+    const why: [string, string] | null =
+      outcome === null
+        ? ["Open a project to add a samplesheet.", ""]
+        : outcome.ok
+          ? null
+          : [outcome.message, outcome.path ?? ""];
+    setRefused(why);
+    setBusy(false);
+    return why;
+  };
+  return { columns, setColumns, busy, refused, setRefused, create };
+}
 
 /** The column that the None page and Add samplesheet share. */
 export default function SamplesheetForm({
@@ -156,46 +204,33 @@ export default function SamplesheetForm({
   readonly view: SamplesheetsView;
   /** Add samplesheet, over a project that has some; else the page with none. */
   readonly adding: boolean;
-  readonly onCreate: (
-    param: string,
-    path: string,
-    columns: Columns,
-  ) => Promise<ApplyOutcome | null>;
+  readonly onCreate: OnCreate;
   readonly onUseFile: () => void;
   readonly onCancel: () => void;
   readonly onWorkflow: () => void;
   readonly onOpenParams: () => void;
 }): JSX.Element {
   const heading = useRef<HTMLHeadingElement>(null);
+  const fileField = useRef<HTMLInputElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
-  const [columns, setColumns] = useState<Columns | null>(null);
-  const [busy, setBusy] = useState(false);
-  /** The message and the path it is about. */
-  const [refused, setRefused] = useState<[string, string] | null>(null);
   useEffect(() => {
     if (adding) heading.current?.focus();
   }, [adding]);
 
   const name =
-    picked !== null &&
-    view.params.some((p) => p.name === picked && p.linked === null)
+    picked !== null && view.params.some((p) => p.name === picked && isFree(p))
       ? picked
       : firstFreeParam(view.params);
   const param = view.params.find((p) => p.name === name);
   const path = typed ?? freshSheetPath(name, view.files);
-  const chosen: Columns =
-    param?.record && columns !== "blank" ? "record" : "blank";
+  const { columns, setColumns, busy, refused, setRefused, create } = useCreate(
+    onCreate,
+    param,
+  );
   const noParam = view.schema !== "unreadable" && view.params.length === 0;
   const atPath = refused !== null && refused[1] === path ? refused[0] : null;
-
-  const create = async (): Promise<void> => {
-    setBusy(true);
-    setRefused(null);
-    const [message, about] = refusalOf(await onCreate(name, path, chosen));
-    if (message !== null) setRefused([message, about]);
-    setBusy(false);
-  };
 
   const cancel = adding ? (
     <button type="button" className="btn btn-ghost btn-lg" onClick={onCancel}>
@@ -264,6 +299,7 @@ export default function SamplesheetForm({
             >
               {(c) => (
                 <input
+                  ref={fileField}
                   id={c.id}
                   type="text"
                   className="mono"
@@ -280,7 +316,7 @@ export default function SamplesheetForm({
                 />
               )}
             </FormRow>
-            <ColumnsRow param={param} value={chosen} onChange={setColumns} />
+            <ColumnsRow param={param} value={columns} onChange={setColumns} />
           </div>
           <NoParam view={view} />
           {view.schema === "unreadable" ? (
@@ -297,15 +333,22 @@ export default function SamplesheetForm({
             <button
               type="button"
               className="btn btn-primary btn-lg"
-              disabled={busy || name === "" || view.schema === "unreadable"}
-              onClick={() => void create()}
+              ref={addButton}
+              disabled={name === "" || view.schema === "unreadable"}
+              aria-disabled={busy || undefined}
+              onClick={() =>
+                void create(name, path).then((why) => {
+                  if (why === null) return;
+                  if (why[1] === path) fileField.current?.focus();
+                  else addButton.current?.focus();
+                })
+              }
             >
               {busy ? "Adding…" : "Add samplesheet"}
             </button>
             <button
               type="button"
               className="btn btn-secondary btn-lg"
-              data-use-file
               onClick={onUseFile}
             >
               Use a file in the project…
@@ -336,32 +379,23 @@ export function MissingSheet({
   view,
   row,
   path,
+  refusal,
   onCreate,
   onUnlink,
 }: {
   readonly view: SamplesheetsView;
   readonly row: SamplesheetRow;
   readonly path: string;
-  readonly onCreate: (
-    param: string,
-    path: string,
-    columns: Columns,
-  ) => Promise<ApplyOutcome | null>;
+  /** Why Unlink was refused. */
+  readonly refusal?: string | null;
+  readonly onCreate: OnCreate;
   readonly onUnlink: (param: string) => void;
 }): JSX.Element {
   const param = view.params.find((p) => p.name === row.param);
-  const [columns, setColumns] = useState<Columns | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const chosen: Columns =
-    param?.record && columns !== "blank" ? "record" : "blank";
-  const create = async (): Promise<void> => {
-    setBusy(true);
-    setError(null);
-    const [message] = refusalOf(await onCreate(row.param, path, chosen));
-    setError(message);
-    setBusy(false);
-  };
+  const { columns, setColumns, busy, refused, setRefused, create } = useCreate(
+    onCreate,
+    param,
+  );
   return (
     <div className="page-missing sheet-form">
       <h3>Samplesheet schema not found</h3>
@@ -370,7 +404,7 @@ export function MissingSheet({
         this project.
       </p>
       <div className="card page-card">
-        <ColumnsRow param={param} value={chosen} onChange={setColumns} />
+        <ColumnsRow param={param} value={columns} onChange={setColumns} />
       </div>
       <MissingActions
         hint={
@@ -378,21 +412,25 @@ export function MissingSheet({
             Adds <code>{path}</code>. You can undo this.
           </>
         }
-        error={error}
+        error={refused?.[0] ?? refusal ?? null}
       >
         <button
           type="button"
           className="btn btn-primary btn-lg"
-          disabled={busy}
-          onClick={() => void create()}
+          aria-disabled={busy || undefined}
+          onClick={() => void create(row.param, path)}
         >
           Create file
         </button>
         <button
           type="button"
           className="btn btn-secondary btn-lg"
-          disabled={busy}
-          onClick={() => onUnlink(row.param)}
+          aria-disabled={busy || undefined}
+          onClick={() => {
+            if (busy) return;
+            setRefused(null);
+            onUnlink(row.param);
+          }}
         >
           Unlink
         </button>
@@ -404,9 +442,11 @@ export function MissingSheet({
 /** A param names something that isn't a path in the project. */
 export function OutsideSheet({
   row,
+  refusal,
   onUnlink,
 }: {
   readonly row: SamplesheetRow;
+  readonly refusal?: string | null;
   readonly onUnlink: (param: string) => void;
 }): JSX.Element {
   return (
@@ -416,7 +456,7 @@ export function OutsideSheet({
         <code>--{row.param}</code> names <code>{row.value}</code>, which isn't a
         path in this project, so it can't be opened here.
       </p>
-      <div className="page-missing-action">
+      <MissingActions error={refusal ?? null}>
         <button
           type="button"
           className="btn btn-secondary btn-lg"
@@ -424,7 +464,7 @@ export function OutsideSheet({
         >
           Unlink
         </button>
-      </div>
+      </MissingActions>
     </div>
   );
 }

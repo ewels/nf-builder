@@ -23,7 +23,8 @@ import { isReadOnly } from "../read-only/read-only-store";
 import { pluginStore } from "../registry/plugin-store";
 import {
   createRevisionViews,
-  createWatchList,
+  NOT_PULLED,
+  type PulledView,
 } from "../workspace/revision-views";
 import type { PageEngineApi } from "../workspace/types";
 
@@ -35,12 +36,7 @@ export interface PendingRow {
   readonly valueKind: ConfigValueKind;
 }
 
-export interface ConfigTabState {
-  readonly status: "loading" | "ready" | "failed";
-  /** The revision `view` was made at. */
-  readonly revision: number | null;
-  readonly view: ConfigView | null;
-  readonly message: string | null;
+export interface ConfigTabState extends PulledView<ConfigView> {
   /** The key of the selected row, card or selector, for the details pane. */
   readonly selected: string | null;
   /** The keys of cards whose collapsed state differs from their default: scope cards start open, and selector cards start collapsed in a process card of more than 20. */
@@ -88,10 +84,7 @@ export interface ConfigActions {
 }
 
 const NEW_TAB: ConfigTabState = {
-  status: "loading",
-  revision: null,
-  view: null,
-  message: null,
+  ...NOT_PULLED,
   selected: null,
   toggled: [],
   pending: [],
@@ -117,8 +110,6 @@ export function createConfigStore(options: {
   const { engine, workspace } = options;
   const readOnly = options.readOnly ?? isReadOnly;
   return createStore<ConfigState & ConfigActions>()((set, get) => {
-    const watched = createWatchList();
-
     const update = (path: string, patch: Partial<ConfigTabState>): void =>
       set((s) => ({
         tabs: {
@@ -130,13 +121,12 @@ export function createConfigStore(options: {
     const views = createRevisionViews<ConfigView | null>({
       workspace,
       schedule: options.schedule,
-      paths: () => watched.paths(),
       revisionOf: (path) => get().tabs[path]?.revision,
       load: (path) => engine().configView(path),
       update,
       reset: () => set({ schema: null, tabs: {} }),
       async prepare(summary, mine) {
-        if (get().schema !== null || watched.paths().length === 0) return;
+        if (get().schema !== null) return;
         try {
           const schema = await engine().configSchema(summary.version);
           if (workspace.getState().session === mine) set({ schema });
@@ -183,12 +173,7 @@ export function createConfigStore(options: {
 
       refresh: views.pull,
 
-      watch(path) {
-        const release = watched.add(path);
-        if (get().tabs[path] === undefined) update(path, NEW_TAB);
-        void views.pull();
-        return release;
-      },
+      watch: views.watch,
 
       set: async (path, context, option, value) => {
         const outcome = await send(path, {

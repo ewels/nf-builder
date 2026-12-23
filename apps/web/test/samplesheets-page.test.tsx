@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
 // The Samplesheets page (F-721, F-720, ADR 0132): its bar in each state and its list.
-import type {
-  SamplesheetRow,
-  SamplesheetsView,
-  SchemaView,
-} from "@nf-builder/engine";
+import type { SamplesheetsView, SchemaView } from "@nf-builder/engine";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +14,7 @@ import { samplesheetsStore } from "../src/schema/samplesheets-store";
 import { schemaStore } from "../src/schema/schema-store";
 import { pageStore } from "../src/shell/page-store";
 import { SamplesheetsPage } from "../src/shell/samplesheets-page";
+import { rowOf as row, viewOf } from "./samplesheet-fixtures";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -63,31 +60,11 @@ vi.mock("../src/schema/schema-pane", () => ({
 
 const DEFAULT = "assets/schema_input.json";
 const FUBAR = "assets/schema_fubar.json";
-const row = (
-  param: string,
-  path: string | null,
-  over: Partial<SamplesheetRow> = {},
-): SamplesheetRow => ({
-  param,
-  value: path ?? "https://example.org/s.json",
-  path,
-  status: "ok",
-  columns: 4,
-  record: null,
-  warnings: 0,
-  suggestions: 0,
-  ...over,
-});
 function listing(over: Partial<SamplesheetsView> = {}): void {
-  const view: SamplesheetsView = {
-    script: "main.nf",
-    schema: "ok",
-    linked: [],
-    unlinked: [],
+  const view = viewOf({
     params: [{ name: "reads", type: "Path", record: null, linked: null }],
-    files: [],
     ...over,
-  };
+  });
   // the files a listed schema names are in the project
   const files = [
     ...view.linked.flatMap((r) => (r.status === "ok" ? [r.path] : [])),
@@ -101,6 +78,10 @@ let host: HTMLElement;
 const initial = canvasStore.getState();
 const emptyStore = samplesheetsStore.getState();
 beforeEach(() => {
+  // jsdom has no modal dialogs
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true;
+  };
   listing();
   project.fails = false;
   host = document.createElement("div");
@@ -361,4 +342,129 @@ describe("F-721 samplesheets page when it can't tell", () => {
     expect(text(".page-path")).toBe(DEFAULT);
     expect(document.activeElement?.id).toBe("page-title");
   });
+});
+
+describe("F-721 samplesheets page: the same file opened again", () => {
+  const same = () =>
+    act(() => pageStore.getState().openFile("samplesheets", FUBAR));
+
+  it("F-721 FI-13 ADR-0131: it closes Add samplesheet", async () => {
+    listing({ linked: [row("reads", FUBAR)] });
+    await show();
+    await click("Add samplesheet");
+    same();
+    await settle();
+    expect(host.textContent).not.toContain("Add a samplesheet");
+    expect(text(".page-path")).toBe(FUBAR);
+  });
+
+  it("F-721 FI-13 ADR-0131: it closes a link outside the project", async () => {
+    listing({
+      linked: [row("genome", null, { status: "outside" }), row("reads", FUBAR)],
+    });
+    await show();
+    act(() =>
+      (host.querySelector('[data-sheet-param="reads"]') as HTMLElement).click(),
+    );
+    act(() =>
+      (
+        host.querySelector('[data-sheet-param="genome"]') as HTMLElement
+      ).click(),
+    );
+    await settle();
+    expect(text("h3:not(nav h3)")).toBe("This schema is outside the project");
+    same();
+    await settle();
+    expect(text(".page-path")).toBe(FUBAR);
+  });
+
+  it("F-721 FI-13 ADR-0131: after a visit to Workflow too", async () => {
+    listing({ linked: [row("reads", FUBAR)] });
+    await show();
+    await click("Add samplesheet");
+    act(() => root.render(<span />));
+    act(() => pageStore.getState().open("workflow"));
+    same();
+    await act(async () => root.render(<SamplesheetsPage />));
+    await settle();
+    expect(text(".page-path")).toBe(FUBAR);
+  });
+});
+
+describe("F-721 samplesheets page: a schema a module keeps, and refusals", () => {
+  const KEPT = "pipelines/greet/assets/s.json";
+  const refused = vi.fn(async () => ({
+    ok: false as const,
+    message: "Refused. Nothing was changed.",
+  }));
+  const alert = () => text('[role="alert"]');
+
+  it("F-721 FI-13: a samplesheet schema that is listed only while linked doesn't read as a wrong one", async () => {
+    listing({
+      linked: [row("reads", FUBAR)],
+      files: [{ path: KEPT, accepted: true }],
+    });
+    pageStore.getState().openFile("samplesheets", KEPT);
+    await show();
+    expect(host.textContent).not.toContain("isn't a samplesheet schema");
+    expect(text(".sheet-head .sheet-note")).toBe(
+      "This file belongs to a registry module or an included pipeline, so it's listed only while a parameter uses it.",
+    );
+    expect(
+      host.querySelector<HTMLButtonElement>(".sheet-head .select-trigger")
+        ?.disabled,
+    ).toBe(false);
+    expect(badge()).toBeNull();
+  });
+
+  it("F-721 QA-11: a refused Unlink says why on the page, once, until another file is picked", async () => {
+    listing({
+      linked: [row("reads", FUBAR), row("genome", "assets/g.json")],
+    });
+    samplesheetsStore.setState({ unlink: refused as never });
+    await show();
+    await click(`Unlink ${FUBAR} from --reads`);
+    expect(alert()).toBe("Refused. Nothing was changed.");
+    expect(text('[role="status"]')).toBe("");
+    act(() =>
+      (
+        host.querySelector('[data-sheet-param="genome"]') as HTMLElement
+      ).click(),
+    );
+    await settle();
+    expect(alert()).toBeUndefined();
+    act(() =>
+      (host.querySelector('[data-sheet-param="reads"]') as HTMLElement).click(),
+    );
+    await settle();
+    expect(alert()).toBeUndefined();
+  });
+
+  it("F-721 QA-11: the next action, Link… too, drops the refusal", async () => {
+    listing({
+      linked: [row("reads", FUBAR)],
+      unlinked: [{ path: DEFAULT, columns: 1 }],
+    });
+    samplesheetsStore.setState({ unlink: refused as never });
+    await show();
+    await click(`Unlink ${FUBAR} from --reads`);
+    await click(`Link… ${DEFAULT}`);
+    expect(host.querySelector(".sheet-head [role=alert]")).toBeNull();
+  });
+
+  it.each([
+    ["outside", row("reads", null, { status: "outside" })],
+    ["missing", row("reads", "assets/gone.json", { status: "missing" })],
+  ])(
+    "F-721 QA-11: a refused Unlink on the %s page says why there",
+    async (_, r) => {
+      listing({ linked: [r] });
+      samplesheetsStore.setState({ unlink: refused as never });
+      await show();
+      await click("Unlink");
+      expect(text(".page-missing [role=alert]")).toBe(
+        "Refused. Nothing was changed.",
+      );
+    },
+  );
 });

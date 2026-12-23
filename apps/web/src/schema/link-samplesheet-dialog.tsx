@@ -6,7 +6,12 @@ import { PAGE_PATHS } from "../shell/page-files";
 import { DialogFooter, DialogHead } from "../ui/dialog-frame";
 import { FormRow } from "../ui/form-row";
 import { Select } from "../ui/select";
-import { firstFreeParam, NoParam, ParamSelect } from "./samplesheet-form";
+import {
+  firstFreeParam,
+  isFree,
+  NoParam,
+  ParamSelect,
+} from "./samplesheet-form";
 
 export default function LinkSamplesheetDialog({
   view,
@@ -35,8 +40,7 @@ export default function LinkSamplesheetDialog({
       path ?? (files.find((f) => unlinked.has(f.path)) ?? files[0])?.path ?? "",
   );
   const [param, setParam] = useState(() => firstFreeParam(view.params));
-  const usable =
-    view.schema !== "unreadable" && view.params.some((p) => p.linked === null);
+  const usable = view.schema !== "unreadable" && view.params.some(isFree);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

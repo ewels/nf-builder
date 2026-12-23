@@ -97,7 +97,6 @@ export default function SamplesheetsList({
                 <button
                   type="button"
                   className="sheet-file mono"
-                  data-sheet-path={path}
                   aria-current={path === currentFile ? "true" : undefined}
                   onClick={() => onFile(path)}
                 >

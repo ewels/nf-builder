@@ -6,6 +6,7 @@ import { problemsStore } from "../problems/problems-store";
 import { CheckIcon, GlyphIcon } from "../shell/icons";
 import { PAGE_PATHS } from "../shell/page-files";
 import { Select } from "../ui/select";
+import { notPickable } from "./samplesheet-form";
 
 function RecordStatus({
   row,
@@ -61,6 +62,7 @@ export default function SamplesheetHead({
   view,
   row,
   path,
+  refusal,
   onLink,
   onUnlink,
   onOpenParams,
@@ -69,14 +71,21 @@ export default function SamplesheetHead({
   /** The row of the param that names the file; null when none does. */
   readonly row: SamplesheetRow | null;
   readonly path: string;
+  /** Why the last link or unlink was refused. */
+  readonly refusal?: string | null;
   readonly onLink: (param: string, from?: string) => void;
   /** Resolves once the command is done, so the focus can move to the Select. */
-  readonly onUnlink: (param: string) => Promise<unknown>;
+  readonly onUnlink: (param: string) => Promise<{ ok: boolean } | null | void>;
   readonly onOpenParams: () => void;
 }): JSX.Element {
   const labelId = useId();
   const select = useRef<HTMLButtonElement>(null);
   const unreadable = view.schema === "unreadable";
+  // a samplesheet schema that is listed only while a parameter names it (ADR 0133)
+  const kept =
+    row === null &&
+    !view.unlinked.some((u) => u.path === path) &&
+    view.files.some((f) => f.path === path && f.accepted);
   return (
     <div className="sheet-head">
       <div className="sheet-head-line">
@@ -91,9 +100,7 @@ export default function SamplesheetHead({
           options={view.params.map((p) => ({
             value: p.name,
             label: `--${p.name}`,
-            ...(p.linked === null || p.name === row?.param
-              ? {}
-              : { disabled: true, description: `Uses ${p.linked}` }),
+            ...notPickable(p, row?.param),
           }))}
           onChange={(param) => onLink(param, row?.param)}
         />
@@ -104,7 +111,10 @@ export default function SamplesheetHead({
               className="btn btn-ghost"
               aria-label={`Unlink ${path} from --${row.param}`}
               onClick={() =>
-                void onUnlink(row.param).then(() => select.current?.focus())
+                void onUnlink(row.param).then((outcome) => {
+                  // a refused one leaves the focus on the button
+                  if (outcome?.ok !== false) select.current?.focus();
+                })
               }
             >
               Unlink
@@ -121,9 +131,19 @@ export default function SamplesheetHead({
             Open parameters
           </button>
         </p>
+      ) : kept ? (
+        <p className="sheet-note">
+          This file belongs to a registry module or an included pipeline, so
+          it's listed only while a parameter uses it.
+        </p>
       ) : row === null ? (
         <p className="sheet-note">
           No parameter uses this file, so a run won't check anything against it.
+        </p>
+      ) : null}
+      {refusal ? (
+        <p className="sheet-error" role="alert">
+          {refusal}
         </p>
       ) : null}
     </div>

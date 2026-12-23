@@ -5,24 +5,23 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LinkSamplesheetDialog from "../src/schema/link-samplesheet-dialog";
+import { viewOf } from "./samplesheet-fixtures";
 import { click, listOf, openSelect } from "./ui-helpers";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-const view = (over: Partial<SamplesheetsView> = {}): SamplesheetsView => ({
-  script: "main.nf",
-  schema: "ok",
-  linked: [],
-  unlinked: [{ path: "assets/b.json", columns: 1 }],
-  params: [{ name: "reads", type: "Path", record: null, linked: null }],
-  files: [
-    { path: "a.json", accepted: false },
-    { path: "assets/b.json", accepted: true },
-  ],
-  ...over,
-});
+const view = (over: Partial<SamplesheetsView> = {}): SamplesheetsView =>
+  viewOf({
+    unlinked: [{ path: "assets/b.json", columns: 1 }],
+    params: [{ name: "reads", type: "Path", record: null, linked: null }],
+    files: [
+      { path: "a.json", accepted: false },
+      { path: "assets/b.json", accepted: true },
+    ],
+    ...over,
+  });
 
 let root: Root;
 let host: HTMLElement;

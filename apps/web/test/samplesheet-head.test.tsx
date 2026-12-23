@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { problemsStore } from "../src/problems/problems-store";
 import SamplesheetHead from "../src/schema/samplesheet-head";
+import { rowOf, viewOf } from "./samplesheet-fixtures";
 import { click, listOf, openSelect, pickOption } from "./ui-helpers";
 
 (
@@ -13,30 +14,20 @@ import { click, listOf, openSelect, pickOption } from "./ui-helpers";
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 const PATH = "assets/schema_fubar.json";
-const row = (over: Partial<SamplesheetRow> = {}): SamplesheetRow => ({
-  param: "reads",
-  value: PATH,
-  path: PATH,
-  status: "ok",
-  columns: 4,
-  record: { name: "Sample", path: "main.nf" },
-  warnings: 0,
-  suggestions: 0,
-  ...over,
-});
-const view = (over: Partial<SamplesheetsView> = {}): SamplesheetsView => ({
-  script: "main.nf",
-  schema: "ok",
-  linked: [],
-  unlinked: [],
-  params: [
-    { name: "reads", type: "Path", record: null, linked: PATH },
-    { name: "other", type: "Path", record: null, linked: "assets/o.json" },
-    { name: "genome", type: "Path", record: null, linked: null },
-  ],
-  files: [],
-  ...over,
-});
+const row = (over: Partial<SamplesheetRow> = {}): SamplesheetRow =>
+  rowOf("reads", PATH, {
+    record: { name: "Sample", path: "main.nf" },
+    ...over,
+  });
+const view = (over: Partial<SamplesheetsView> = {}): SamplesheetsView =>
+  viewOf({
+    params: [
+      { name: "reads", type: "Path", record: null, linked: PATH },
+      { name: "other", type: "Path", record: null, linked: "assets/o.json" },
+      { name: "genome", type: "Path", record: null, linked: null },
+    ],
+    ...over,
+  });
 
 let root: Root;
 let host: HTMLElement;
@@ -136,5 +127,25 @@ describe("F-721 samplesheet head", () => {
     expect(trigger().disabled).toBe(true);
     click(host.querySelector(".btn-link") as HTMLElement);
     expect(spies.onOpenParams).toHaveBeenCalled();
+  });
+
+  it("F-721 FI-13: a param whose entry isn't an object can't be picked, and says why", () => {
+    show(null, {
+      params: [
+        {
+          name: "bad",
+          type: "Path",
+          record: null,
+          linked: null,
+          badEntry: true,
+        },
+      ],
+    });
+    openSelect(trigger());
+    const option = listOf(trigger()).querySelector('[role="option"]');
+    expect(option?.getAttribute("aria-disabled")).toBe("true");
+    expect(option?.textContent).toContain(
+      "Its entry in nextflow_schema.json isn't an object",
+    );
   });
 });

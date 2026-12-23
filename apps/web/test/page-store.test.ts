@@ -82,6 +82,15 @@ describe("page store files and modes", () => {
     expect(shownPath()).toBeNull();
   });
 
+  it("F-721 ADR-0131: every openFile is counted, the same file too; chooseFile isn't", () => {
+    const before = state().opens;
+    state().openFile("samplesheets", "a.json");
+    state().openFile("samplesheets", "a.json");
+    expect(state().opens).toBe(before + 2);
+    state().chooseFile("samplesheets", "b.json");
+    expect(state().opens).toBe(before + 2);
+  });
+
   it("F-720 ADR-0132: chooseFile changes the page's file and leaves the focus", () => {
     state().open("config");
     state().clearFocus();

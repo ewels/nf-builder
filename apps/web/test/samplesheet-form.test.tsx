@@ -9,6 +9,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SamplesheetForm, { MissingSheet } from "../src/schema/samplesheet-form";
+import { rowOf, viewOf } from "./samplesheet-fixtures";
 import { click, pickOption, press } from "./ui-helpers";
 
 (
@@ -29,15 +30,8 @@ const READS = param("reads", {
   type: "Channel<Sample>",
   record: { name: "Sample", path: "main.nf", columns: 4 },
 });
-const view = (over: Partial<SamplesheetsView> = {}): SamplesheetsView => ({
-  script: "main.nf",
-  schema: "ok",
-  linked: [],
-  unlinked: [],
-  params: [param("genome"), READS],
-  files: [],
-  ...over,
-});
+const view = (over: Partial<SamplesheetsView> = {}): SamplesheetsView =>
+  viewOf({ params: [param("genome"), READS], ...over });
 const refusal = (path: string): ApplyOutcome => ({
   ok: false,
   revision: 1,
@@ -196,16 +190,7 @@ describe("F-721 samplesheet form", () => {
       root.render(
         <MissingSheet
           view={view({ params: [{ ...READS, linked: path }] })}
-          row={{
-            param: "reads",
-            value: path,
-            path,
-            status: "missing",
-            columns: null,
-            record: null,
-            warnings: 0,
-            suggestions: 0,
-          }}
+          row={rowOf("reads", path, { status: "missing", columns: null })}
           path={path}
           onCreate={spies.onCreate}
           onUnlink={spies.onUnlink}
@@ -217,5 +202,35 @@ describe("F-721 samplesheet form", () => {
     expect(spies.onCreate).toHaveBeenCalledWith("reads", path, "record");
     click(button("Unlink"));
     expect(spies.onUnlink).toHaveBeenCalledWith("reads");
+  });
+
+  it("F-721 QA-11: after a refusal the focus is on the File field for a path error, else on the button", async () => {
+    let done: (outcome: ApplyOutcome) => void = () => {};
+    spies.onCreate.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          done = resolve;
+        }),
+    );
+    show();
+    const add = button("Add samplesheet");
+    add.focus();
+    act(() => click(add));
+    // busy, but still where the focus can stay, and a second press does nothing
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    expect(add.disabled).toBe(false);
+    act(() => click(add));
+    expect(spies.onCreate).toHaveBeenCalledTimes(1);
+    await act(async () => done(refusal("assets/schema_reads.json")));
+    expect(document.activeElement).toBe(file());
+    spies.onCreate.mockResolvedValueOnce(refusal("nextflow_schema.json"));
+    add.focus();
+    await act(async () => click(add));
+    expect(document.activeElement).toBe(add);
+  });
+
+  it("F-721 FI-13: a param whose entry isn't an object is never the one a new sheet starts on", () => {
+    show({ params: [{ ...READS, badEntry: true }, param("genome")] });
+    expect(trigger().textContent).toContain("genome");
   });
 });

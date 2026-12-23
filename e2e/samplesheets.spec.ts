@@ -18,7 +18,12 @@ import {
 } from "./design.ts";
 import { readProject } from "./engine.ts";
 import { engineFiles, historyStatus } from "./history.ts";
-import { engineDiagnostics, problemsReady } from "./problems.ts";
+import {
+  engineDiagnostics,
+  problemsPanel,
+  problemsReady,
+  statusCount,
+} from "./problems.ts";
 import { openPage, railItem } from "./rail.ts";
 import { horizontalOverflow } from "./read-only.ts";
 
@@ -340,6 +345,111 @@ test("F-721 FI-13: with a nextflow_schema.json that can't be read, the files are
   await expect(paramSelect(page)).toBeDisabled();
   await addColumn(page, FUBAR);
   await expect(columns(page, FUBAR)).toHaveCount(5);
+});
+
+test("F-721 FI-13 ADR-0131: choosing a problem in the file already chosen closes Add samplesheet", async ({
+  page,
+}, testInfo) => {
+  onlyChromium(testInfo);
+  await startOnSheet(
+    page,
+    project().map((f) =>
+      f.path === FUBAR
+        ? {
+            ...f,
+            text: f.text.replace(
+              "https://json-schema.org/draft/2020-12/schema",
+              "http://json-schema.org/draft-07/schema",
+            ),
+          }
+        : f,
+    ),
+  );
+  await addButton(page).click();
+  await expect(heading(page)).toHaveText("Add a samplesheet");
+  await expect(problemsReady(page)).toBeVisible();
+  await statusCount(page, "problems").click();
+  await problemsPanel(page).locator(".problem-go").first().click();
+  await expect(pagePath(page)).toHaveText(FUBAR);
+  await expect(columns(page, FUBAR).first()).toBeVisible();
+});
+
+test("F-721 QA-11: a refused Add samplesheet by keyboard says why and puts the focus on File", async ({
+  page,
+}, testInfo) => {
+  onlyChromium(testInfo);
+  await startOnSheet(page);
+  await button(page, `Unlink ${FUBAR} from --reads`).click();
+  await addButton(page).click();
+  await fileField(page).fill(FUBAR);
+  await formAdd(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".sheet-form [role=alert]")).toContainText(FUBAR);
+  await expect(fileField(page)).toBeFocused();
+});
+
+test("F-721 QA-11 AR-23: redo of a create or a link shows that file and keeps the focus on the page", async ({
+  page,
+}, testInfo) => {
+  onlyChromium(testInfo);
+  const made = "assets/schema_contrasts_2.json";
+  await startOnSheet(page);
+  await row(page, "contrasts").click();
+  await button(page, `Unlink ${CONTRASTS} from --contrasts`).click();
+  await expect(paramSelect(page)).toHaveText("Choose a parameter");
+  await row(page, "reads").click();
+  await addButton(page).click();
+  await formAdd(page).click();
+  await expect(pagePath(page)).toHaveText(made);
+  await button(page, "Undo").click();
+  await expect(row(page, "contrasts")).toHaveCount(0);
+  await expect(pagePath(page)).not.toHaveText(made);
+  await button(page, "Redo").click();
+  await expect(pagePath(page)).toHaveText(made);
+  await expect(row(page, "contrasts")).toHaveAttribute("aria-current", "true");
+  await expect(title(page)).toBeFocused();
+
+  await button(page, "Undo").click();
+  await button(page, `Link… ${UNLINKED}`).click();
+  await linkIn(page).click();
+  await expect(row(page, "contrasts")).toContainText(UNLINKED);
+  await button(page, "Undo").click();
+  await row(page, "reads").click();
+  await expect(pagePath(page)).toHaveText(FUBAR);
+  await button(page, "Redo").click();
+  await expect(pagePath(page)).toHaveText(UNLINKED);
+  await expect(row(page, "contrasts")).toHaveAttribute("aria-current", "true");
+  expect(
+    await page.evaluate(() => document.activeElement === document.body),
+  ).toBe(false);
+});
+
+/** `reads` names a file that doesn't end in .json, so moving its link is refused. */
+const notJson = (): Files =>
+  project().map((f) =>
+    f.path === PARAMS
+      ? {
+          ...f,
+          text: f.text
+            .replace(FUBAR, "assets/schema_fubar.txt")
+            .replace(`"schema": "${CONTRASTS}",`, ""),
+        }
+      : f.path === FUBAR
+        ? { ...f, path: "assets/schema_fubar.txt" }
+        : f,
+  );
+
+test("F-721 QA-11: a refused link is said under the line above the table", async ({
+  page,
+}, testInfo) => {
+  onlyChromium(testInfo);
+  await start(page, notJson());
+  await chooseOption(paramSelect(page), { value: "contrasts" });
+  await expect(page.locator(".sheet-head [role=alert]")).toContainText(
+    "ends in .json",
+  );
+  await expect(paramSelect(page)).toHaveText("--reads");
+  await expect(paramSelect(page)).toBeFocused();
 });
 
 test("F-721 step 6 FI-12: a created schema shows Valid 2020-12 and no problems", async ({

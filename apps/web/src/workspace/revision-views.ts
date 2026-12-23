@@ -21,8 +21,16 @@ export interface PulledView<V> {
 export const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+/** What a store holds before the first pull. */
+export const NOT_PULLED = {
+  status: "loading",
+  revision: null,
+  view: null,
+  message: null,
+} as const;
+
 /** The paths the mounted pages watch, each with a release. */
-export function createWatchList(): {
+function createWatchList(): {
   paths(): string[];
   add(path: string): () => void;
 } {
@@ -48,8 +56,8 @@ export function createRevisionViews<V>(options: {
   readonly workspace: StoreApi<WorkspaceState & WorkspaceActions>;
   /** Defers a pull by one macrotask, so the canvas store's own requests reach the worker first. */
   readonly schedule?: (fn: () => void) => void;
-  /** The paths whose views are kept up to date. */
-  readonly paths: (state: WorkspaceState) => readonly string[];
+  /** The paths whose views are kept up to date; those passed to `watch` when left out. */
+  readonly paths?: (state: WorkspaceState) => readonly string[];
   /** The revision of the view held for `path`; undefined when there is none yet. */
   readonly revisionOf: (path: string) => number | null | undefined;
   readonly load: (
@@ -59,13 +67,15 @@ export function createRevisionViews<V>(options: {
   readonly update: (path: string, patch: Partial<PulledView<V>>) => void;
   /** Another project opened: drop everything. */
   readonly reset: () => void;
-  /** Runs before each round of pulls. */
+  /** Runs before each round of pulls that has a path. */
   readonly prepare?: (
     summary: ProjectSummary,
     session: number,
   ) => Promise<void>;
 }) {
-  const { workspace, paths, revisionOf, load, update } = options;
+  const { workspace, revisionOf, load, update } = options;
+  const watched = createWatchList();
+  const paths = options.paths ?? watched.paths;
   const schedule = options.schedule ?? ((fn) => void setTimeout(fn, 0));
   let inFlight = false;
   let again = false;
@@ -83,7 +93,7 @@ export function createRevisionViews<V>(options: {
         const now = workspace.getState();
         if (now.summary === null) break;
         const mine = now.session;
-        await options.prepare?.(now.summary, mine);
+        if (paths(now).length > 0) await options.prepare?.(now.summary, mine);
         for (const path of paths(workspace.getState())) {
           const state = workspace.getState();
           if (state.session !== mine || state.summary === null) break;
@@ -144,6 +154,14 @@ export function createRevisionViews<V>(options: {
 
   return {
     pull,
+
+    /** Pulls `path`'s view, at once and at each new revision, until the returned release is called (ADR 0132). */
+    watch(path: string): () => void {
+      const release = watched.add(path);
+      if (revisionOf(path) === undefined) update(path, {});
+      void pull();
+      return release;
+    },
 
     /** Pulls after the current task. */
     later: (): void => schedule(() => void pull()),

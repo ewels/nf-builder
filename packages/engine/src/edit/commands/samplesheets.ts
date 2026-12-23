@@ -23,6 +23,7 @@ import {
   entryParams,
   normaliseSchemaRef,
   recordForType,
+  typeTextOf,
 } from "../../schema/samplesheet-links";
 import { columnForField } from "../../schema/samplesheet-sync";
 import { formFromOffers } from "../../schema/start";
@@ -136,7 +137,7 @@ function linkPatch(
   path: string,
   from?: string,
 ): TextPatch {
-  const { block, declared } = info;
+  const { block } = info;
   const rows = block?.params.map((p) => rowForParam(block.file, p)) ?? [];
   if (doc === null) {
     const form = formFromOffers(
@@ -145,17 +146,12 @@ function linkPatch(
     return { kind: "create", path: SCHEMA_PATH, text: newSchemaText(form) };
   }
   const steps: ((d: SchemaDocument) => TextEdit[])[] = [];
-  if (from !== undefined)
-    steps.push((d) => removeSchemaKey(d, from) as TextEdit[]);
-  if (info.inSchema)
-    steps.push((d) => setSchemaKey(d, param, path) as TextEdit[]);
-  else {
-    const row = rowForParam(
-      (block as NonNullable<typeof block>).file,
-      declared as NonNullable<typeof declared>,
-    );
+  if (from !== undefined) steps.push((d) => removeSchemaKey(d, from) ?? []);
+  const row = rows.find((r) => r.name === param);
+  if (info.inSchema || row === undefined)
+    steps.push((d) => setSchemaKey(d, param, path) ?? []);
+  else
     steps.push((d) => schemaEdits(d, withRow(formOf(d), linkedRow(row, path))));
-  }
   return { kind: "edit", path: SCHEMA_PATH, edits: schemaSteps(doc, steps) };
 }
 
@@ -175,17 +171,11 @@ export function createSamplesheet(
   let text = newSamplesheetText([]);
   if (command.columns === "record") {
     const { block, declared, entryPath } = info;
-    const record =
-      block && declared?.type
-        ? recordForType(
-            state.model,
-            entryPath,
-            block.file.text.slice(
-              declared.type.range.start,
-              declared.type.range.end,
-            ),
-          )
-        : null;
+    const record = recordForType(
+      state.model,
+      entryPath,
+      typeTextOf(block, declared),
+    );
     const source = record && state.model.file(record.path)?.source;
     if (record === null || source?.language !== "nextflow")
       throw refusal(
@@ -219,6 +209,7 @@ export function linkSamplesheet(
   const { param, path, from } = command;
   checkSheetName(path);
   checkInProject(path);
+  // `applyCommand` has already refused a binary file, so no text file means no file
   if (state.model.file(path) === undefined)
     throw refusal(`\`${path}\` doesn't exist.`, path, "not-found");
   if (isManagedPath(path))

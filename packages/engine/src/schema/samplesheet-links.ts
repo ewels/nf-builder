@@ -108,6 +108,15 @@ export function entryParams(
   return block ? { file, params: block.params } : null;
 }
 
+/** The param's type as written; "" without one. */
+export const typeTextOf = (
+  block: ReturnType<typeof entryParams>,
+  param: Param | undefined,
+): string =>
+  block && param?.type
+    ? block.file.text.slice(param.type.range.start, param.type.range.end)
+    : "";
+
 /** The record `typeText` reads rows into: the `R` of `Channel<R>`, resolved through includes. */
 export function recordForType(
   model: ProjectModel,
@@ -132,7 +141,6 @@ interface LinkInput {
   model: ProjectModel;
   entryPath: string;
   schema: SchemaDocument | null;
-  schemaPath: string;
 }
 
 export function samplesheetRefs(input: LinkInput): SamplesheetRef[] {
@@ -149,16 +157,12 @@ export function samplesheetRefs(input: LinkInput): SamplesheetRef[] {
     if (ref === undefined || value === undefined) continue;
     seen.add(loc.name);
     const param = block?.params.find((p) => p.name.name === loc.name);
-    const typeText =
-      block && param?.type
-        ? block.file.text.slice(param.type.range.start, param.type.range.end)
-        : "";
     out.push({
       param: loc.name,
       value,
       schemaPath: normaliseSchemaRef(value),
       valueRange: rangeIn(schema.text, ref.valueRange),
-      record: recordForType(model, entryPath, typeText),
+      record: recordForType(model, entryPath, typeTextOf(block, param)),
     });
   }
   return out;
@@ -169,9 +173,6 @@ export const linksOf = (refs: readonly SamplesheetRef[]): SamplesheetLink[] =>
   refs.flatMap(({ param, schemaPath, valueRange, record }) =>
     schemaPath === null ? [] : [{ param, schemaPath, valueRange, record }],
   );
-
-export const samplesheetLinks = (input: LinkInput): SamplesheetLink[] =>
-  linksOf(samplesheetRefs(input));
 
 function recordOf(
   model: ProjectModel,

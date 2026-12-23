@@ -205,6 +205,19 @@
   flex: none;
 }
 
+/* the line above a file with no form: schema.css, which pads the pane, loads with the form */
+.sheet-bare {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: var(--space-6) var(--space-8);
+}
+
+.sheet-error {
+  margin: var(--space-2) 0 0;
+  color: var(--danger-text);
+}
+
 .sheet-banner {
   margin: var(--space-3) 0 0;
   padding: var(--space-2) var(--space-3);

@@ -148,7 +148,6 @@ export function createDiagnoser(options: DiagnoserOptions): Diagnoser {
       model,
       entryPath: defaultWorkflowRef(projector.workflows())?.path ?? "main.nf",
       schema: rootSchema(),
-      schemaPath: SCHEMA_PATH,
     });
     const links = linksOf(refs);
     const unlinked = unlinkedSamplesheets(

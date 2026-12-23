@@ -21,8 +21,9 @@ import {
 import { getEngine } from "../engine/engine-client";
 import {
   createRevisionViews,
-  createWatchList,
   messageOf,
+  NOT_PULLED,
+  type PulledView,
 } from "../workspace/revision-views";
 import type { PageEngineApi } from "../workspace/types";
 import {
@@ -34,12 +35,7 @@ import {
   renamesOf,
 } from "./schema-ops";
 
-export interface SchemaTabState {
-  readonly status: "loading" | "ready" | "failed";
-  /** The revision `view` was made at. */
-  readonly revision: number | null;
-  readonly view: SchemaView | null;
-  readonly message: string | null;
+export interface SchemaTabState extends PulledView<SchemaView> {
   /** The name of the selected param. */
   readonly selected: string | null;
   /** The names of the params whose editor is open. */
@@ -81,10 +77,7 @@ export interface SchemaActions {
 }
 
 const NEW_TAB: SchemaTabState = {
-  status: "loading",
-  revision: null,
-  view: null,
-  message: null,
+  ...NOT_PULLED,
   selected: null,
   expanded: [],
   focus: null,
@@ -99,8 +92,6 @@ export function createSchemaStore(options: {
 }): StoreApi<SchemaState & SchemaActions> {
   const { engine, workspace } = options;
   return createStore<SchemaState & SchemaActions>()((set, get) => {
-    const watched = createWatchList();
-
     const update = (path: string, patch: Partial<SchemaTabState>): void =>
       set((s) => ({
         tabs: {
@@ -112,7 +103,6 @@ export function createSchemaStore(options: {
     const views = createRevisionViews<SchemaView>({
       workspace,
       schedule: options.schedule,
-      paths: () => watched.paths(),
       revisionOf: (path) => get().tabs[path]?.revision,
       load: (path) => engine().schemaView(path),
       update,
@@ -156,12 +146,7 @@ export function createSchemaStore(options: {
 
       refresh: views.pull,
 
-      watch(path) {
-        const release = watched.add(path);
-        if (get().tabs[path] === undefined) update(path, NEW_TAB);
-        void views.pull();
-        return release;
-      },
+      watch: views.watch,
 
       apply: (path, form, label) => send(path, form, label),
 

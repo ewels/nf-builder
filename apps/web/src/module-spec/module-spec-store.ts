@@ -16,15 +16,14 @@ import {
   type WorkspaceState,
 } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
-import { createRevisionViews } from "../workspace/revision-views";
+import {
+  createRevisionViews,
+  NOT_PULLED,
+  type PulledView,
+} from "../workspace/revision-views";
 import type { PageEngineApi } from "../workspace/types";
 
-export interface ModuleSpecTabState {
-  readonly status: "loading" | "ready" | "failed";
-  /** The revision `view` was made at. */
-  readonly revision: number | null;
-  readonly view: ModuleSpecView | null;
-  readonly message: string | null;
+export interface ModuleSpecTabState extends PulledView<ModuleSpecView> {
   /** What the last edit did or why it was refused, for a status line. */
   readonly notice: string | null;
 }
@@ -47,10 +46,7 @@ export interface ModuleSpecActions {
 }
 
 const NEW_TAB: ModuleSpecTabState = {
-  status: "loading",
-  revision: null,
-  view: null,
-  message: null,
+  ...NOT_PULLED,
   notice: null,
 };
 

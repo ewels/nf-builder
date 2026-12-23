@@ -18,7 +18,11 @@ import {
 import { getEngine } from "../engine/engine-client";
 import { PAGE_PATHS } from "../shell/page-files";
 import { type PageState, pageStore } from "../shell/page-store";
-import { createRevisionViews } from "../workspace/revision-views";
+import {
+  createRevisionViews,
+  NOT_PULLED,
+  type PulledView,
+} from "../workspace/revision-views";
 import type { PageEngineApi } from "../workspace/types";
 
 export type SheetSelection =
@@ -88,14 +92,9 @@ export function freshSheetPath(
   return path;
 }
 
-export interface SamplesheetsState {
-  readonly status: "loading" | "ready" | "failed";
-  /** The revision `view` was made at. */
-  readonly revision: number | null;
-  readonly view: SamplesheetsView | null;
-  readonly message: string | null;
+export interface SamplesheetsState extends PulledView<SamplesheetsView> {
   readonly overlay: SheetOverlay | null;
-  /** What the last action did or why it was refused, for a status line. */
+  /** What the last action did, for a status line; why one was refused is shown where it was asked. */
   readonly notice: string | null;
   /** Keeps the listing up to date until the returned release is called. */
   watch(): () => void;
@@ -117,10 +116,7 @@ export interface SamplesheetsState {
 }
 
 const EMPTY = {
-  status: "loading",
-  revision: null,
-  view: null,
-  message: null,
+  ...NOT_PULLED,
   overlay: null,
   notice: null,
 } as const;
@@ -136,7 +132,8 @@ export function createSamplesheetsStore(options: {
 }): StoreApi<SamplesheetsState> {
   const { engine, workspace, pages } = options;
   return createStore<SamplesheetsState>()((set, get) => {
-    let watchers = 0;
+    /** What each create and link showed, by its undo step's label, so that redo shows it again. */
+    const made = new Map<string, { param: string; path: string }>();
     const chosen = (): string | null => pages.getState().files.samplesheets;
     const choose = (path: string): void =>
       pages.getState().chooseFile("samplesheets", path);
@@ -144,11 +141,13 @@ export function createSamplesheetsStore(options: {
     const views = createRevisionViews<SamplesheetsView>({
       workspace,
       schedule: options.schedule,
-      paths: () => (watchers > 0 ? [LISTING] : []),
       revisionOf: () => get().revision,
       load: () => engine().samplesheets(),
       update: (_, patch) => set(patch),
-      reset: () => set(EMPTY),
+      reset: () => {
+        made.clear();
+        set(EMPTY);
+      },
     });
 
     const send = (
@@ -159,7 +158,7 @@ export function createSamplesheetsStore(options: {
         () => command,
         (outcome) => {
           if (!outcome.ok) {
-            set({ notice: outcome.message, revision: null });
+            set({ notice: null, revision: null });
             return;
           }
           set({ notice: commandLabel(command) });
@@ -172,20 +171,33 @@ export function createSamplesheetsStore(options: {
       choose(path);
       set({ overlay: { kind: "row", param, path } });
     };
+    /** The same after a command, noted for its redo. */
+    const showMade = (
+      command: EditCommand,
+      param: string,
+      path: string,
+    ): void => {
+      made.set(commandLabel(command), { param, path });
+      showRow(param, path);
+    };
+
+    // a file opened from elsewhere wins, the one already chosen too (ADR 0131)
+    pages.subscribe((state, before) => {
+      if (state.opens !== before.opens && get().overlay !== null)
+        set({ overlay: null });
+    });
+    // redo puts the file back on the page's choice; it doesn't open the page
+    workspace.subscribe(({ historyNotice }, before) => {
+      if (historyNotice === before.historyNotice) return;
+      const label = historyNotice?.match(/^Redone: (.*)$/)?.[1];
+      const again = label === undefined ? undefined : made.get(label);
+      if (again) showRow(again.param, again.path);
+    });
 
     return {
       ...EMPTY,
 
-      watch() {
-        watchers++;
-        void views.pull();
-        let released = false;
-        return () => {
-          if (released) return;
-          released = true;
-          watchers--;
-        };
-      },
+      watch: () => views.watch(LISTING),
 
       startAdding: () => set({ overlay: { kind: "adding", path: chosen() } }),
       cancelAdding: () => set({ overlay: null }),
@@ -200,23 +212,29 @@ export function createSamplesheetsStore(options: {
         set({ overlay: null });
       },
 
-      create: (param, path, columns) =>
-        send({ kind: "createSamplesheet", param, path, columns }, () => {
+      create(param, path, columns) {
+        const command = {
+          kind: "createSamplesheet",
+          param,
+          path,
+          columns,
+        } as const;
+        return send(command, () => {
           // the new file opens in its form (ADR 0132)
           pages.getState().setMode(path, "graph");
-          showRow(param, path);
-        }),
+          showMade(command, param, path);
+        });
+      },
 
-      link: (param, path, from) =>
-        send(
-          {
-            kind: "linkSamplesheet",
-            param,
-            path,
-            ...(from === undefined ? {} : { from }),
-          },
-          () => showRow(param, path),
-        ),
+      link(param, path, from) {
+        const command = {
+          kind: "linkSamplesheet",
+          param,
+          path,
+          ...(from === undefined ? {} : { from }),
+        } as const;
+        return send(command, () => showMade(command, param, path));
+      },
 
       unlink: (param) =>
         send({ kind: "unlinkSamplesheet", param }, () =>

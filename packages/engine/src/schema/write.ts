@@ -15,16 +15,6 @@ import { printJson, textWithin, withEndings } from "./json-edit";
 import type { JsonMember, JsonNode, JsonObject } from "./json-tree";
 import type { SamplesheetDocument } from "./samplesheet-document";
 
-const ENTRY_ORDER = [
-  "type",
-  "format",
-  "pattern",
-  "enum",
-  "default",
-  "description",
-  "help_text",
-  "hidden",
-] as const;
 /** An entry that names a samplesheet schema (F-721): `schema` follows `format`. */
 type LinkedRow = SchemaParamRow & { readonly schema?: string };
 const LINKED_ORDER = [
@@ -38,6 +28,7 @@ const LINKED_ORDER = [
   "help_text",
   "hidden",
 ] as const;
+const ENTRY_ORDER = LINKED_ORDER.filter((k) => k !== "schema");
 /** A samplesheet column's keys: `exists` follows `format`, `errorMessage` follows `description` (F-603). */
 const COLUMN_ORDER = [
   "type",
@@ -105,7 +96,7 @@ function fieldOf(row: SchemaParamRow, key: EntryKey): unknown {
 /** The JSON object of a row, keys in nf-schema's order. */
 export function entryObject(
   row: SchemaParamRow,
-  order: readonly EntryKey[] = "schema" in row ? LINKED_ORDER : ENTRY_ORDER,
+  order: readonly EntryKey[] = LINKED_ORDER,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const key of order) {

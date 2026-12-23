@@ -1,5 +1,5 @@
 // The Samplesheets page (F-721, ADR 0132): the list of samplesheet schemas and the one picked, or how to add one.
-import { schemaStatus } from "@nf-builder/engine";
+import { type ApplyOutcome, schemaStatus } from "@nf-builder/engine";
 import {
   type JSX,
   lazy,
@@ -48,8 +48,7 @@ type Listing = Pick<SamplesheetsState, "view" | "overlay"> & {
 };
 
 /** The listing with what is picked in it, as of the current revision; kept while the next one is on its way. */
-function useListing(): Listing | null {
-  const state = useSamplesheets((s) => s);
+function useListing(state: SamplesheetsState): Listing | null {
   const revision = useWorkspace((s) => s.summary?.revision);
   const chosen = useStore(pageStore, (s) => s.files.samplesheets);
   const held = useRef<Listing | null>(null);
@@ -65,10 +64,9 @@ const focusTitle = () => document.getElementById("page-title")?.focus();
 
 export function SamplesheetsPage(): JSX.Element {
   useEffect(() => actions().watch(), []);
-  const status = useSamplesheets((s) => s.status);
-  const message = useSamplesheets((s) => s.message);
-  const notice = useSamplesheets((s) => s.notice);
-  const listing = useListing();
+  const state = useSamplesheets((s) => s);
+  const { status, message, notice } = state;
+  const listing = useListing(state);
   const view = status === "failed" ? null : (listing?.view ?? null);
   const adding =
     listing !== null &&
@@ -113,6 +111,11 @@ export function SamplesheetsPage(): JSX.Element {
     addButton.current?.focus();
   }, [adding]);
   useKeepPageFocus(`${adding}:${selection.kind}:${path}:${hasFile}`);
+  /** Why a link or unlink on the page was refused, until the next action or another file. */
+  const [refused, setRefused] = useState<string | null>(null);
+  const shownRow = `${adding}:${path}:${row?.param}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another file or row drops it
+  useEffect(() => setRefused(null), [shownRow]);
 
   if (view === null)
     return (
@@ -125,14 +128,28 @@ export function SamplesheetsPage(): JSX.Element {
       </PageFrame>
     );
 
-  const unlink = (param: string) => actions().unlink(param);
+  const { unlink } = actions();
+  const ask = async (command: () => Promise<ApplyOutcome | null>) => {
+    setRefused(null);
+    const outcome = await command();
+    if (outcome?.ok === false) setRefused(outcome.message);
+    return outcome;
+  };
+  const openLink = (path: string | null) => {
+    setRefused(null);
+    setLinking(path);
+  };
+  const unlinkRow = (param: string) =>
+    void ask(() => unlink(param)).then((outcome) => {
+      if (outcome?.ok !== false) focusTitle();
+    });
   const form = (isAdding: boolean): JSX.Element => (
     <LazyBody>
       <SamplesheetForm
         view={view}
         adding={isAdding}
-        onCreate={(param, at, columns) => actions().create(param, at, columns)}
-        onUseFile={() => setLinking(null)}
+        onCreate={actions().create}
+        onUseFile={() => openLink(null)}
         onCancel={() => {
           cancelled.current = true;
           actions().cancelAdding();
@@ -143,6 +160,14 @@ export function SamplesheetsPage(): JSX.Element {
     </LazyBody>
   );
 
+  // the engine has a form for a listed schema and for the default file only
+  const viewable =
+    path !== null &&
+    view.files.some((f) => f.path === path) &&
+    (row !== null ||
+      path === PAGE_PATHS.samplesheets ||
+      view.unlinked.some((u) => u.path === path));
+
   let body: ReactNode;
   if (adding) body = <div className="sheet-scroll">{form(true)}</div>;
   else if (row !== null && (missing || path === null))
@@ -150,19 +175,18 @@ export function SamplesheetsPage(): JSX.Element {
       <div className="sheet-scroll">
         <LazyBody key={row.param}>
           {path === null ? (
-            <OutsideSheet
-              row={row}
-              onUnlink={(p) => void unlink(p).then(focusTitle)}
-            />
+            <OutsideSheet row={row} refusal={refused} onUnlink={unlinkRow} />
           ) : (
             <MissingSheet
               view={view}
               row={row}
               path={path}
-              onCreate={(param, at, columns) =>
-                actions().create(param, at, columns)
-              }
-              onUnlink={(p) => void unlink(p).then(focusTitle)}
+              refusal={refused}
+              onCreate={(...args) => {
+                setRefused(null);
+                return actions().create(...args);
+              }}
+              onUnlink={unlinkRow}
             />
           )}
         </LazyBody>
@@ -175,18 +199,17 @@ export function SamplesheetsPage(): JSX.Element {
           view={view}
           row={row}
           path={path}
-          onLink={(param, from) => void actions().link(param, path, from)}
-          onUnlink={unlink}
+          refusal={refused}
+          onLink={(param, from) =>
+            void ask(() => actions().link(param, path, from))
+          }
+          onUnlink={(param) => ask(() => unlink(param))}
           onOpenParams={openParams}
         />
       </LazyBody>
     );
-    // the engine has a form for a listed schema and for the default file only
-    const viewable =
-      view.files.some((f) => f.path === path) &&
-      (row !== null ||
-        path === PAGE_PATHS.samplesheets ||
-        view.unlinked.some((u) => u.path === path));
+    // only a file the reader doesn't take reads as wrong
+    const accepted = view.files.some((f) => f.path === path && f.accepted);
     body = (
       <PagePanel
         path={path}
@@ -196,13 +219,15 @@ export function SamplesheetsPage(): JSX.Element {
             <SchemaPane path={path} head={head} />
           ) : (
             <section
-              className="schema-pane"
+              className="schema-pane sheet-bare"
               aria-label={`Schema form of ${path}`}
             >
               {head}
-              <p className="sheet-banner" role="note">
-                This file isn't a samplesheet schema. Fix it in Code.
-              </p>
+              {accepted ? null : (
+                <p className="sheet-banner" role="note">
+                  This file isn't a samplesheet schema. Fix it in Code.
+                </p>
+              )}
             </section>
           )
         }
@@ -222,7 +247,7 @@ export function SamplesheetsPage(): JSX.Element {
         ? ({ tone: "warning", text: "File missing" } as const)
         : path === null
           ? ({ tone: "warning", text: "Outside the project" } as const)
-          : sheet == null
+          : sheet == null || !viewable
             ? undefined
             : schemaStatus(sheet);
   const listed = view.linked.length > 0 || view.unlinked.length > 0;
@@ -287,7 +312,7 @@ export function SamplesheetsPage(): JSX.Element {
                 onFocused={focused}
                 onRow={(r) => actions().chooseRow(r)}
                 onFile={(p) => actions().chooseUnlinked(p)}
-                onLink={setLinking}
+                onLink={openLink}
               />
             </LazyBody>
           ) : null}

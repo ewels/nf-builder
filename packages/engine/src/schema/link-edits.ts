@@ -1,6 +1,7 @@
 // The `schema` key of a param's entry in nextflow_schema.json (F-721, FI-13): only that member is written, so linking
 // never reformats the entry.
 import type { TextEdit } from "@nf-builder/lang-core";
+import { diffText } from "../edit/patches";
 import { member, readSchema, type SchemaDocument } from "./document";
 import {
   insertMember,
@@ -76,22 +77,6 @@ export function schemaSteps(
       { start: 0, end: text.length },
       step(readSchema(text)),
     );
-  const before = doc.text;
-  if (text === before) return [];
-  let start = 0;
-  while (before[start] === text[start]) start++;
-  let tail = 0;
-  const limit = Math.min(before.length, text.length) - start;
-  while (
-    tail < limit &&
-    before[before.length - 1 - tail] === text[text.length - 1 - tail]
-  )
-    tail++;
-  return [
-    {
-      start,
-      end: before.length - tail,
-      text: text.slice(start, text.length - tail),
-    },
-  ];
+  const edit = diffText(doc.text, text);
+  return edit ? [edit] : [];
 }

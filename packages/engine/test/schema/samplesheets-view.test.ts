@@ -269,4 +269,21 @@ workflow {
         ?.map((o) => o.name),
     ).toEqual(["extra"]);
   });
+
+  it("F-721 FI-13: a `schema` that isn't a string gets a row named by its text, like a name outside the project", async () => {
+    const { view } = await open({
+      "main.nf": MAIN,
+      "nextflow_schema.json": schemaOf({
+        reads: { type: "string", schema: 5 },
+        ref: true,
+      }),
+    });
+    expect(
+      view.linked.map((r) => [r.param, r.value, r.path, r.status]),
+    ).toEqual([["reads", "5", null, "outside"]]);
+    expect(view.params.find((p) => p.name === "ref")?.badEntry).toBe(true);
+    expect(
+      view.params.find((p) => p.name === "reads")?.badEntry,
+    ).toBeUndefined();
+  });
 });

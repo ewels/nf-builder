@@ -120,6 +120,8 @@ export interface SamplesheetParamView {
   } | null;
   /** The `schema` value now; null when there is none. */
   readonly linked: string | null;
+  /** Its entry in nextflow_schema.json isn't an object, so no file can be linked. */
+  readonly badEntry?: true;
 }
 
 /** A param whose schema entry names a samplesheet schema (F-721). */

@@ -423,7 +423,7 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
         return row ? { kind, param: row.param } : null;
       }
       const param = pick(
-        view.params.filter((p) => p.linked === null),
+        view.params.filter((p) => p.linked === null && !p.badEntry),
         c.a,
       );
       if (!param) return null;
@@ -434,6 +434,10 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
           path: `assets/schema_${c.name.toLowerCase()}.json`,
           columns: param.record && c.snippet % 2 === 1 ? "record" : "blank",
         };
+      // half the time, a link moved from the param that has it
+      const moved = c.snippet % 2 === 1 ? pick(view.linked, c.b) : undefined;
+      if (moved?.path)
+        return { kind, param: param.name, path: moved.path, from: moved.param };
       const sheet = pick(view.files, c.b);
       return sheet ? { kind, param: param.name, path: sheet.path } : null;
     }

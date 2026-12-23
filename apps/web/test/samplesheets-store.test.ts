@@ -3,8 +3,6 @@ import {
   EMPTY_HISTORY,
   type EngineApi,
   type ProjectSummary,
-  type SamplesheetRow,
-  type SamplesheetsView,
 } from "@nf-builder/engine";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createCanvasStore } from "../src/canvas/canvas-store";
@@ -14,35 +12,12 @@ import {
   selectSheet,
 } from "../src/schema/samplesheets-store";
 import { pageStore } from "../src/shell/page-store";
+import { rowOf as row, viewOf } from "./samplesheet-fixtures";
 
 const FUBAR = "assets/schema_fubar.json";
 const DEFAULT = "assets/schema_input.json";
 const OTHER = "assets/schema_other.json";
 
-const row = (
-  param: string,
-  path: string | null,
-  over: Partial<SamplesheetRow> = {},
-): SamplesheetRow => ({
-  param,
-  value: path ?? "https://example.org/s.json",
-  path,
-  status: "ok",
-  columns: 2,
-  record: null,
-  warnings: 0,
-  suggestions: 0,
-  ...over,
-});
-const viewOf = (over: Partial<SamplesheetsView> = {}): SamplesheetsView => ({
-  script: "main.nf",
-  schema: "ok",
-  linked: [],
-  unlinked: [],
-  params: [],
-  files: [],
-  ...over,
-});
 const file = (path: string, accepted = true) => ({ path, accepted });
 
 describe("F-721 samplesheet selection", () => {
@@ -145,12 +120,14 @@ const summaryAt = (revision: number): ProjectSummary => ({
 
 function setup(options: { refuse?: boolean; fails?: boolean } = {}) {
   const calls: unknown[] = [];
+  let pulled = 0;
   let revision = 1;
   const engine = {
     open: async () => summaryAt(revision),
     project: async () => ({ revision, projection: null, positions: {} }),
     history: async () => EMPTY_HISTORY,
     samplesheets: async () => {
+      pulled++;
       if (options.fails) throw new Error("The engine stopped.");
       return { revision, view: viewOf({ linked: [row("reads", FUBAR)] }) };
     },
@@ -198,15 +175,18 @@ function setup(options: { refuse?: boolean; fails?: boolean } = {}) {
     store.getState().watch();
     await settle();
   };
-  return { calls, store, workspace, settle, open };
+  return { calls, store, workspace, settle, open, pulls: () => pulled };
 }
 
 describe("F-721 samplesheets store", () => {
   beforeEach(() => pageStore.getState().reset());
 
   it("F-721 FI-13: pulls the listing once per revision while watched", async () => {
-    const { store, open } = setup();
+    const { store, open, pulls, settle, workspace } = setup();
     await open();
+    workspace.setState({ isDirty: false } as never);
+    await settle();
+    expect(pulls()).toBe(1);
     expect(store.getState()).toMatchObject({ status: "ready", revision: 1 });
     expect(store.getState().view?.linked).toHaveLength(1);
   });
@@ -281,9 +261,8 @@ describe("F-721 samplesheets store", () => {
     expect(outcome?.ok).toBe(false);
     expect(store.getState().overlay).toEqual({ kind: "adding", path: null });
     expect(pageStore.getState().files.samplesheets).toBeNull();
-    expect(store.getState().notice).toBe(
-      "x.json already exists. Nothing was changed.",
-    );
+    // said where it was asked, never by the status line too
+    expect(store.getState().notice).toBeNull();
   });
 
   it("F-721 FI-13: a row or a file picked in the list is the page's file; another project drops everything", async () => {
@@ -301,5 +280,24 @@ describe("F-721 samplesheets store", () => {
     workspace.setState({ summary: null, session: 2 });
     await settle();
     expect(store.getState()).toMatchObject({ view: null, overlay: null });
+  });
+
+  it("F-721 AR-23: redo of a create or a link shows that file again, without opening the page", async () => {
+    const { store, workspace, open } = setup();
+    await open();
+    store.getState().startAdding();
+    await store.getState().create("reads", "assets/schema_x.json", "blank");
+    for (const [label, param, path] of [
+      ["Add samplesheet assets/schema_x.json", "reads", "assets/schema_x.json"],
+      [`Link ${FUBAR} to --contrasts`, "contrasts", FUBAR],
+    ] as const) {
+      if (param === "contrasts") await store.getState().link(param, path);
+      pageStore.getState().chooseFile("samplesheets", DEFAULT);
+      workspace.setState({ historyNotice: `Undone: ${label}` });
+      workspace.setState({ historyNotice: `Redone: ${label}` });
+      expect(pageStore.getState().files.samplesheets).toBe(path);
+      expect(store.getState().overlay).toEqual({ kind: "row", param, path });
+      expect(pageStore.getState().page).toBe("workflow");
+    }
   });
 });

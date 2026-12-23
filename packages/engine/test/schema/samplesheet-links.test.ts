@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readSchema } from "../../src/schema/document";
 import {
+  linksOf,
   normaliseSchemaRef,
-  samplesheetLinks,
   samplesheetPaths,
+  samplesheetRefs,
 } from "../../src/schema/samplesheet-links";
 import { diagnoseFiles } from "../diagnostics/open";
 
@@ -50,12 +51,13 @@ async function links(
   ]);
   return {
     text,
-    list: samplesheetLinks({
-      model,
-      entryPath: "main.nf",
-      schema: readSchema(text),
-      schemaPath: "nextflow_schema.json",
-    }),
+    list: linksOf(
+      samplesheetRefs({
+        model,
+        entryPath: "main.nf",
+        schema: readSchema(text),
+      }),
+    ),
   };
 }
 

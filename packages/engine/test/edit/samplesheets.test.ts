@@ -355,6 +355,20 @@ describe("F-721 samplesheet commands", () => {
     expect(texts(state)["x.json"]).toBe(BLANK);
   });
 
+  it("F-721 FI-13: a `schema` that isn't a string can be unlinked", async () => {
+    const state = await stateFor({
+      "main.nf": MAIN,
+      [SCHEMA_PATH]: schemaWith({
+        reads: `{
+          "type": "string",
+          "schema": 5
+        }`,
+      }),
+    });
+    commit(state, accepted(state, unlink("reads")));
+    expect(texts(state)[SCHEMA_PATH]).not.toContain('"schema"');
+  });
+
   const stops = " Nothing was changed.";
   const json = schemaWith({
     reads: PLAIN,

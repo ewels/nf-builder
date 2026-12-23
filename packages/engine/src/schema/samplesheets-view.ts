@@ -15,6 +15,7 @@ import {
   entryParams,
   recordForType,
   samplesheetDocumentOf,
+  typeTextOf,
 } from "./samplesheet-links";
 import { canNameFile } from "./types";
 
@@ -33,7 +34,7 @@ export function samplesheetsView(input: {
         ? "missing"
         : "unreadable";
 
-  const linked = info.refs.map((ref): SamplesheetRow => {
+  const named = info.refs.map((ref): SamplesheetRow => {
     const path = ref.schemaPath;
     const doc = path === null ? undefined : info.docs.get(path);
     const exists =
@@ -60,14 +61,33 @@ export function samplesheetsView(input: {
     };
   });
 
+  const refs = new Map(named.map((row) => [row.param, row]));
+  const inSchema =
+    schema?.status === "ok" ? new Set(schema.params.map((p) => p.name)) : [];
+  // a `schema` that isn't a string names nothing: its row is there so that it can be unlinked
+  const linked = [...inSchema].flatMap((param): SamplesheetRow[] => {
+    const row = refs.get(param);
+    if (row) return [row];
+    const value = schema ? schemaKeyOf(schema, param) : null;
+    return value === null
+      ? []
+      : [
+          {
+            param,
+            value,
+            path: null,
+            status: "outside",
+            columns: null,
+            record: null,
+            warnings: 0,
+            suggestions: 0,
+          },
+        ];
+  });
+
   const block = entryParams(model, entryPath);
   const written = new Map(
-    (block?.params ?? []).map((p) => [
-      p.name.name,
-      p.type && block
-        ? block.file.text.slice(p.type.range.start, p.type.range.end)
-        : "",
-    ]),
+    (block?.params ?? []).map((p) => [p.name.name, typeTextOf(block, p)]),
   );
   for (const p of schema?.params ?? [])
     if (!written.has(p.name)) written.set(p.name, "");
@@ -77,6 +97,10 @@ export function samplesheetsView(input: {
       // a param that names a file now is listed whatever its type, so its row can show it
       if (value === null && !canNameFile(type)) return [];
       const record = recordForType(model, entryPath, type);
+      const entries = schema?.params.filter((p) => p.name === name) ?? [];
+      const badEntry =
+        entries.length > 0 &&
+        entries.every((e) => e.member.value.kind !== "object");
       return [
         {
           name,
@@ -87,6 +111,7 @@ export function samplesheetsView(input: {
             columns: record.def.fields.filter((f) => f.type !== null).length,
           },
           linked: value,
+          ...(badEntry ? { badEntry } : {}),
         },
       ];
     },
