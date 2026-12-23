@@ -1,0 +1,58 @@
+---
+import Default from "@astrojs/starlight/components/Hero.astro";
+import HeroPipeline from "./HeroPipeline.astro";
+
+// Starlight calls the home page ""; the 404 page has a hero too and keeps the default one.
+const isHome = Astro.locals.starlightRoute.id === "";
+---
+
+{
+  isHome ? (
+    <div class="home-hero">
+      <Default />
+      <div class="canvas">
+        <HeroPipeline />
+      </div>
+    </div>
+  ) : (
+    <Default />
+  )
+}
+
+<style>
+  .home-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-8);
+    padding-bottom: var(--space-8);
+  }
+
+  /* Starlight splits its hero 7fr 4fr for an image; the text gets the whole of our column. */
+  .home-hero > :global(.hero) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 0;
+  }
+
+  .canvas {
+    width: 100%;
+    max-width: 35rem;
+    margin-inline: auto;
+  }
+
+  @media (min-width: 60rem) {
+    .home-hero {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-12);
+      padding-bottom: 0;
+    }
+
+    .home-hero > :global(.hero) {
+      padding-bottom: clamp(2.5rem, calc(1rem + 10vmin), 10rem);
+    }
+
+    .canvas {
+      max-width: none;
+    }
+  }
+</style>
