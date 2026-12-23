@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   editorLanguageOf,
   fileEditorOf,
-  isPipelineSchema,
   LANGUAGE_NAMES,
   openTargetOf,
 } from "../src/files/file-kinds";
@@ -85,12 +84,6 @@ describe("F-605 file kinds", () => {
     });
     expect(openTargetOf("lib/samples.nf", workflows)).toEqual({ kind: "file" });
     expect(openTargetOf("README.md", workflows)).toEqual({ kind: "file" });
-  });
-
-  it("F-602 FI-10: only the root nextflow_schema.json is the pipeline schema", () => {
-    expect(isPipelineSchema("nextflow_schema.json")).toBe(true);
-    expect(isPipelineSchema("sub/nextflow_schema.json")).toBe(false);
-    expect(isPipelineSchema("package.json")).toBe(false);
   });
 });
 

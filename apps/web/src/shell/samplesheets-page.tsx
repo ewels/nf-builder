@@ -7,7 +7,9 @@ import { useSamplesheetTarget } from "../schema/use-samplesheet-path";
 import { LoadingState } from "../ui/state";
 import { PageModes, PagePanel } from "../views/page-panel";
 import { CONFIG_MODES } from "../views/view-mode";
+import { PAGE_PATHS } from "./page-files";
 import { PageFrame, useKeepPageFocus } from "./page-frame";
+import { pageStore } from "./page-store";
 
 const TITLE = "Samplesheets";
 
@@ -21,7 +23,7 @@ export function SamplesheetsPage(): JSX.Element {
     () => (path === null ? undefined : schemaStore.getState().watch(path)),
     [path],
   );
-  useKeepPageFocus(target.status);
+  useKeepPageFocus(`${target.status}:${path}`);
   switch (target.status) {
     case "loading":
       return (
@@ -38,6 +40,27 @@ export function SamplesheetsPage(): JSX.Element {
               That's fine if it doesn't read one. If it does, a schema checks
               the samplesheet's columns before the run starts.
             </p>
+          </div>
+        </PageFrame>
+      );
+    case "unreadable":
+      return (
+        <PageFrame title={TITLE}>
+          <div className="page-missing">
+            <h3>The parameter schema can't be read</h3>
+            <p>
+              Samplesheets are found through <code>{PAGE_PATHS.params}</code>.
+              Fix it on the Params page.
+            </p>
+            <div className="page-missing-action">
+              <button
+                type="button"
+                className="btn btn-primary btn-lg"
+                onClick={() => pageStore.getState().open("params")}
+              >
+                Open Params
+              </button>
+            </div>
           </div>
         </PageFrame>
       );

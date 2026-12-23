@@ -1,12 +1,13 @@
 // The Parameters page with no nextflow_schema.json (F-720, ADR 0132): what the schema is for, what it starts with, and
 // Create schema. Which params are required is the engine's rule, carried by its offers.
-import type { DeclarationForm } from "@nf-builder/engine";
-import { type JSX, useEffect, useState } from "react";
+import type { SchemaView } from "@nf-builder/engine";
+import { type JSX, useState } from "react";
 import { getEngine } from "../engine/engine-client";
+import { useEnginePreview } from "../engine/use-engine-preview";
 import { CheckIcon } from "../shell/icons";
 import { PAGE_PATHS } from "../shell/page-files";
 import { pageStore } from "../shell/page-store";
-import { LoadingState } from "../ui/state";
+import { ErrorState, LoadingState } from "../ui/state";
 import { schemaStore, useSchema } from "./schema-store";
 
 const PATH = PAGE_PATHS.params;
@@ -89,51 +90,34 @@ export function ParamsMissingView({
   );
 }
 
-/** The Nextflow types of `entry`'s params by name; empty when the engine can't give the form. */
-function useParamTypes(entry: string | undefined): ReadonlyMap<string, string> {
-  const revision = useSchema((s) => s.tabs[PATH]?.revision);
-  const [types, setTypes] = useState<ReadonlyMap<string, string>>(new Map());
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new revision asks again
-  useEffect(() => {
-    if (entry === undefined) return;
-    let live = true;
-    const form = async (): Promise<DeclarationForm | null> => {
-      try {
-        const answer = await getEngine().formAt({
-          kind: "params",
-          path: entry,
-        });
-        return "form" in answer ? answer.form : null;
-      } catch {
-        return null;
-      }
-    };
-    void form().then((answer) => {
-      if (live)
-        setTypes(
-          new Map(
-            answer?.kind === "params"
-              ? answer.params.map((p) => [p.name, p.type])
-              : [],
-          ),
-        );
-    });
-    return () => {
-      live = false;
-    };
-  }, [entry, revision]);
-  return types;
+export default function ParamsMissing(): JSX.Element {
+  const tab = useSchema((s) => s.tabs[PATH]);
+  if (tab?.status === "failed") return <ErrorState>{tab.message}</ErrorState>;
+  const view = tab?.view;
+  // until the view says so, the file only just went and its offers aren't known
+  if (view?.status !== "missing") return <LoadingState>Loading…</LoadingState>;
+  const entry = view.usedBy[0] ?? "main.nf";
+  return <Missing key={entry} entry={entry} offers={view.offers} />;
 }
 
-export default function ParamsMissing(): JSX.Element {
-  const view = useSchema((s) => s.tabs[PATH]?.view);
-  // until the view says so, the file only just went and its offers aren't known
-  const missing = view?.status === "missing" ? view : null;
-  const entry = missing?.usedBy[0];
-  const types = useParamTypes(entry);
+function Missing({
+  entry,
+  offers,
+}: {
+  readonly entry: string;
+  readonly offers: SchemaView["offers"];
+}): JSX.Element {
+  // the Nextflow types; without a form to ask, the JSON types stand in
+  const { plan } = useEnginePreview(async () =>
+    getEngine().formAt({ kind: "params", path: entry }),
+  );
+  const types = new Map(
+    plan?.form.kind === "params"
+      ? plan.form.params.map((p) => [p.name, p.type])
+      : [],
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (missing === null) return <LoadingState>Loading…</LoadingState>;
   const create = async (): Promise<void> => {
     setBusy(true);
     setError(null);
@@ -146,8 +130,8 @@ export default function ParamsMissing(): JSX.Element {
   };
   return (
     <ParamsMissingView
-      entry={entry ?? "main.nf"}
-      rows={missing.offers.map((o) => ({
+      entry={entry}
+      rows={offers.map((o) => ({
         name: o.name,
         type: types.get(o.name) || o.entry.type,
         required: o.entry.required,

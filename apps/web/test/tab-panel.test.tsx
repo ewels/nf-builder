@@ -2,9 +2,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { fileTabFor } from "../src/canvas/canvas-store";
 import { ReadOnlyCodeNote, readOnlyText } from "../src/code/code-pane";
+import { PanelLayout } from "../src/views/page-panel";
 import { PanelBar } from "../src/views/panel-bar";
 import {
-  PanelLayout,
   READ_ONLY_FILE_NOTE,
   ReadOnlyFileNote,
   shownFileMode,

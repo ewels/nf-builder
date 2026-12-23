@@ -8,7 +8,6 @@ import {
   type WorkflowTab,
 } from "../src/canvas/canvas-store";
 import { readOnlyStore } from "../src/read-only/read-only-store";
-import { schemaStore } from "../src/schema/schema-store";
 import { PanelBar } from "../src/views/panel-bar";
 
 (

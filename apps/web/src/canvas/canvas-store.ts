@@ -73,6 +73,7 @@ import { leftViewStore } from "../shell/left-view";
 import { movedPath, pageForPath } from "../shell/page-files";
 import {
   type FilePage,
+  type PageState,
   pageStore,
   revealOnPage,
   showWorkflow,
@@ -95,7 +96,7 @@ export interface Crumb {
 }
 
 export interface WorkflowTab {
-  /** `<path>#<workflow>`, the empty name for the entry workflow (the projection key prefix, ADR 0036); `file:<path>` for a file tab, `config:<path>` for a config tab (F-601), `meta:<path>` for a meta.yml tab (F-604), `changes:` for the Changes tab (F-411). */
+  /** `<path>#<workflow>`, the empty name for the entry workflow (the projection key prefix, ADR 0036); `file:<path>` for a file tab, `meta:<path>` for a meta.yml tab (F-604), `changes:` for the Changes tab (F-411). */
   readonly id: string;
   /** A workflow's canvas tab, or a code-only tab of a file (F-309, UX-20). */
   readonly kind: "workflow" | "file" | "moduleSpec" | "changes";
@@ -249,14 +250,15 @@ export interface WorkspaceActions {
   openCallee(node: string): Promise<OpenCalleeOutcome>;
   /**
    * Opens a code-only tab for a file, once per path, and shows it (F-309, UX-20). A `.nf` file that has a workflow opens
-   * that workflow's canvas tab instead. F-210, F-605 and F-601 open files through this.
+   * that workflow's canvas tab instead, and a file that has a page opens on its page (ADR 0132). F-210, F-605 and F-601
+   * open files through this.
    */
   openFile(path: string): Promise<void>;
   /** Opens the Changes tab (F-411, UX-63), or focuses it; it lists the open project's changes against GitHub. No project, no tab. */
   openChanges(): Promise<void>;
   /**
-   * Opens a project file by its path (F-605, UX-52): a file with workflows in its default workflow's tab, any other
-   * text file in a file tab, a binary file nowhere but a notice (`binary`, FI-32), and a path that isn't in the project nowhere. Preview links and the Files view use it.
+   * Opens a project file by its path (F-605, UX-52): a file with workflows in its default workflow's tab, a file that
+   * has a page on that page (`page`, ADR 0132), any other text file in a file or meta.yml tab, a binary file nowhere but a notice (`binary`, FI-32), and a path that isn't in the project nowhere. Preview links and the Files view use it.
    */
   openPath(
     path: string,
@@ -612,7 +614,7 @@ export type PluginAddOutcome =
   | { readonly ok: false; readonly message: string };
 
 /**
- * Whether a tab can be closed: a file or config tab always; a workflow tab unless it is the project's default workflow,
+ * Whether a tab can be closed: a file, meta.yml or Changes tab always; a workflow tab unless it is the project's default workflow,
  * the one the project opens with (the engine's `defaultWorkflowRef`), which closes only as the one open tab: closing it
  * then closes the project (F-714, UX-20).
  */
@@ -652,7 +654,7 @@ export function fileTabFor(path: string): WorkflowTab {
   };
 }
 
-/** The schema builder's tab (F-602, UX-27): the form of `nextflow_schema.json`, shown as Graph mode, with its code beside it in Split. */
+/** A meta.yml tab (F-604, UX-27): the form of a module's meta.yml, shown as Graph mode (the label says Form), with its code beside it in Split. */
 export function moduleSpecTabFor(path: string): WorkflowTab {
   return {
     id: `meta:${path}`,
@@ -683,17 +685,12 @@ export function changesTabFor(): WorkflowTab {
 }
 
 /** What opening, moving or showing something does to the pages (F-719, ADR 0131 and 0132). */
-export interface CanvasPages {
+export interface CanvasPages
+  extends Pick<PageState, "reset" | "openFile" | "follow"> {
   /** Shows the Workflow page. */
   show(): void;
-  reset(): void;
-  openFile(page: FilePage, path: string): void;
   /** Whether the current page shows the file, which then makes room for its code. */
   reveal(path: string): boolean;
-  follow(
-    moves: readonly { readonly from: string; readonly to: string }[],
-    deleted: ReadonlySet<string>,
-  ): void;
 }
 
 const NO_PAGES: CanvasPages = {
@@ -3027,7 +3024,7 @@ export const canvasStore = createCanvasStore(
       // below 1024 px there are no pages: say why nothing opened (UX-04)
       if (isReadOnly())
         toast({
-          text: `${path.slice(path.lastIndexOf("/") + 1)} opens on screens 1024 px or wider.`,
+          text: `${fileName(path)} opens on screens 1024 px or wider.`,
           tone: "info",
           key: "page-read-only",
         });

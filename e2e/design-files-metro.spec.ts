@@ -423,7 +423,8 @@ test("F-716 step 4 FI-54: while the metro map is drawn the view shows the spinne
   );
   await expect(pane).toContainText("First run loads nf-metro (about");
   await expect(pane.locator(".spinner")).toBeVisible();
-  await expect(page.locator("pre.metro-map-source")).toHaveCount(0);
+  // nor the .mmd text anywhere on the page
+  await expect(page.locator("body")).not.toContainText("%%metro");
 });
 
 test("F-716 step 4 FI-55: the map on the Metro map page is not cut off", async ({

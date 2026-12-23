@@ -5,6 +5,7 @@
   overflow: auto;
   padding: var(--space-3);
   background: var(--surface);
+  container: config-pane / inline-size;
 }
 
 .config-editor {
@@ -293,10 +294,6 @@
 }
 
 /* a narrow form (Split beside the list and the details): each field goes under its label, so nothing is cut off */
-.config-pane {
-  container: config-pane / inline-size;
-}
-
 @container config-pane (max-width: 360px) {
   .config-pane .form-row {
     grid-template-columns: minmax(0, 1fr) auto;

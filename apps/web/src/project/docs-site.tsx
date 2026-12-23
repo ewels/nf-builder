@@ -13,11 +13,7 @@ const README = "README.md";
 const ORDER = ["docs/usage.md", "docs/output.md", PAGE_PATHS.docs, README];
 const rank = (path: string): number => ORDER.indexOf(path);
 
-/** Whether there is nothing left to add. */
-export const isSetUp = (plan: DocsPublishingPreview): boolean =>
-  plan.creates.length === 0 && !plan.readme;
-
-export function DocsSetUpView({
+function DocsSetUpView({
   onOpen,
 }: {
   readonly onOpen: (path: string) => void;
@@ -51,7 +47,7 @@ export function DocsSetUpView({
   );
 }
 
-export function DocsAddView({
+function DocsAddView({
   plan,
   busy,
   error,
@@ -139,9 +135,12 @@ export function DocsAddView({
 
 export default function DocsSite({
   plan,
+  setUp,
   error: previewError,
 }: {
   readonly plan: DocsPublishingPreview | null;
+  /** Nothing is left to add. */
+  readonly setUp: boolean;
   readonly error: string | null;
 }): JSX.Element {
   const add = useProjects((s) => s.addDocsPublishing);
@@ -155,7 +154,7 @@ export default function DocsSite({
         {previewError}
       </p>
     );
-  if (isSetUp(plan))
+  if (setUp)
     return (
       <DocsSetUpView
         onOpen={(path) => void canvasStore.getState().openPath(path)}

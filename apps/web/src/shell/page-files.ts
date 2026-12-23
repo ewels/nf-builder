@@ -2,15 +2,12 @@
 import { languageOf, METRO_MMD_PATH } from "@nf-builder/engine";
 import type { Page } from "./page-store";
 
-export const DOCS_WORKFLOW_PATH = ".github/workflows/docs.yml";
-export const SAMPLESHEET_SCHEMA_PATH = "assets/schema_input.json";
-
 export const PAGE_PATHS = {
   params: "nextflow_schema.json",
-  samplesheets: SAMPLESHEET_SCHEMA_PATH,
+  samplesheets: "assets/schema_input.json",
   config: "nextflow.config",
   metro: METRO_MMD_PATH,
-  docs: DOCS_WORKFLOW_PATH,
+  docs: ".github/workflows/docs.yml",
 } as const;
 
 /** Samplesheet and Config are never marked: a pipeline without either is complete. */

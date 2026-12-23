@@ -1,12 +1,10 @@
 // The Docs site page (F-720, ADR 0132): docs publishing with nf-docs, set up or to be added.
-import { type JSX, lazy, Suspense } from "react";
+import { type JSX, lazy } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
-import { LoadBoundary } from "../code/load-boundary";
 import { getEngine } from "../engine/engine-client";
 import { useEnginePreview } from "../engine/use-engine-preview";
-import { LoadingState } from "../ui/state";
 import { PAGE_PATHS } from "./page-files";
-import { PageFrame, useKeepPageFocus } from "./page-frame";
+import { LazyBody, PageFrame, useKeepPageFocus } from "./page-frame";
 
 const DocsSite = lazy(() => import("../project/docs-site"));
 
@@ -30,11 +28,9 @@ export function DocsPage(): JSX.Element {
         : ({ tone: "warning", text: "Files missing" } as const);
   return (
     <PageFrame title="Docs site" path={PATH} badge={badge}>
-      <LoadBoundary message="This page couldn't load.">
-        <Suspense fallback={<LoadingState>Loading…</LoadingState>}>
-          <DocsSite plan={plan} error={error} />
-        </Suspense>
-      </LoadBoundary>
+      <LazyBody>
+        <DocsSite plan={plan} setUp={setUp} error={error} />
+      </LazyBody>
     </PageFrame>
   );
 }

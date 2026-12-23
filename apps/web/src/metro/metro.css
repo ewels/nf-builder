@@ -4,16 +4,8 @@
 }
 
 /* the Metro map page's drawing (F-716, F-720): it fills the pane, a banner at the top, the map centred in a scrolling stage */
-.metro-pane-host {
-  display: flex;
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 0;
-}
-
 .metro-pane {
   position: relative;
-  flex: 1;
   min-width: 0;
   min-height: 0;
   background: var(--surface);

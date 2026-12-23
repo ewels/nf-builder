@@ -1,6 +1,8 @@
 // The frame every rail page shares (F-719, F-720, ADR 0131 and 0132): the page bar, the body and the problems panel.
-import { type JSX, type ReactNode, useEffect, useRef } from "react";
+import { type JSX, type ReactNode, Suspense, useEffect, useRef } from "react";
+import { LoadBoundary } from "../code/load-boundary";
 import { ProblemsPanel } from "../problems/problems-panel";
+import { LoadingState } from "../ui/state";
 import "./page.css";
 
 export function PageFrame({
@@ -44,6 +46,23 @@ export function PageFrame({
       </div>
       <ProblemsPanel />
     </main>
+  );
+}
+
+/** A page's lazy part: a loading line until its chunk is here, `message` when it can't load. */
+export function LazyBody({
+  message = "This page couldn't load.",
+  children,
+}: {
+  readonly message?: string;
+  readonly children: JSX.Element;
+}): JSX.Element {
+  return (
+    <LoadBoundary message={message}>
+      <Suspense fallback={<LoadingState>Loading…</LoadingState>}>
+        {children}
+      </Suspense>
+    </LoadBoundary>
   );
 }
 

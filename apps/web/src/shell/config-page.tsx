@@ -38,7 +38,7 @@ export function ConfigPage(): JSX.Element {
       )
       .sort(),
   ];
-  useKeepPageFocus(present ? "file" : "missing");
+  useKeepPageFocus(present ? path : "missing");
   return (
     <PageFrame
       title="Configuration"

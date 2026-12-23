@@ -1,20 +1,16 @@
 // The rail page that isn't Workflow (F-719, F-720, ADR 0131), each in its frame with a lazy body.
 import { installedPackVersions } from "@nf-builder/engine";
-import { type JSX, lazy, Suspense, useEffect } from "react";
+import { type JSX, lazy, useEffect } from "react";
 import { useStore } from "zustand";
-import { LoadBoundary } from "../code/load-boundary";
-import { LoadingState } from "../ui/state";
 import { ConfigPage } from "./config-page";
 import { DocsPage } from "./docs-page";
 import { MetroPage } from "./metro-page";
-import { PageFrame } from "./page-frame";
+import { LazyBody, PageFrame } from "./page-frame";
 import { type Page, pageStore } from "./page-store";
 import { ParamsPage } from "./params-page";
 import { SamplesheetsPage } from "./samplesheets-page";
 
 const SettingsPage = lazy(() => import("./settings-page"));
-
-export { PageFrame };
 
 const languageVersions = installedPackVersions();
 
@@ -29,11 +25,9 @@ function ProjectWidePage({
   return (
     <PageFrame title={page === "github" ? "GitHub" : "Project settings"}>
       {page === "github" ? null : (
-        <LoadBoundary message="This page couldn't load.">
-          <Suspense fallback={<LoadingState>Loading…</LoadingState>}>
-            <SettingsPage languageVersions={languageVersions} />
-          </Suspense>
-        </LoadBoundary>
+        <LazyBody>
+          <SettingsPage languageVersions={languageVersions} />
+        </LazyBody>
       )}
     </PageFrame>
   );

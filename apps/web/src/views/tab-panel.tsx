@@ -12,8 +12,6 @@ import { PanelBar } from "./panel-bar";
 import { shownMode, type ViewMode } from "./view-mode";
 import "./views.css";
 
-export { PanelLayout };
-
 const ChangesPane = lazy(() => import("../github/changes-pane"));
 
 export const READ_ONLY_CHANGES_NOTE =

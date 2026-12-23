@@ -14,10 +14,10 @@ import { monacoChunks } from "./code-view.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { baselineCollector, freshPage, SCHEMES } from "./design.ts";
 import { readProject } from "./engine.ts";
-import { expandPath, showFiles, treeRow } from "./files.ts";
+import { createInFiles, expandPath, showFiles, treeRow } from "./files.ts";
 import { engineFiles, historyStatus } from "./history.ts";
 import { openPathInUi } from "./markdown.ts";
-import { goldenFile, MMD, markedSvg, SVG } from "./metro.ts";
+import { goldenFile, MMD, markedSvg, openMetroFixture, SVG } from "./metro.ts";
 import {
   editorSelection,
   engineDiagnostics,
@@ -305,6 +305,67 @@ test("F-720 step 1 UX-16 UX-20 ADR-0131: each page file opens on its page from t
     await search.fill(path);
     await treeRow(page, path).click();
     await onPage(path, heading, name);
+  }
+});
+
+test("F-720 step 1 UX-03 FI-52: a metro map problem in the problems panel opens the Metro map page and no tab", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await openMetroFixture(page, { outOfDate: true });
+  const tabs = await tabNames(page);
+  await expect(problemsReady(page)).toBeVisible();
+  await statusCount(page, "problems").click();
+  await problemRow(page, "metro-out-of-date").locator(".problem-go").click();
+  await expect(title(page)).toHaveText("Metro map");
+  await expect(current(page)).toHaveAccessibleName("Metro map");
+  await expect(radio(page, "Split")).toBeChecked();
+  await openPage(page, "Workflow");
+  await expect(page.locator(".tab-strip")).toBeVisible();
+  expect(await tabNames(page)).toEqual(tabs);
+});
+
+test("F-720 QA-11: undoing the creation of the config file shown leaves the focus on the page title", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await start(page, readProject(TEMPLATE));
+  await showFiles(page);
+  await createInFiles(page, "file", "conf/x.config");
+  await expect(page.locator(".page-path")).toHaveText("conf/x.config");
+  const form = page.locator('[data-config-state="ready"]');
+  await form.getByRole("button", { name: "Add scope…" }).first().focus();
+  await page.keyboard.press("Control+z");
+  await expect(page.locator(".page-path")).toHaveText("nextflow.config");
+  await expect(title(page)).toBeFocused();
+});
+
+test("F-720 step 2 ADR-0132: file names on a missing page are in the app's mono font", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  await start(page, [
+    { path: "main.nf", text: "params.reads = 'r.csv'\n\nworkflow {\n}\n" },
+  ]);
+  const family = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el) => getComputedStyle(el).fontFamily);
+  for (const item of [
+    "Params, not created yet",
+    "Config",
+    "Metro map, not created yet",
+  ]) {
+    await openPage(page, item);
+    await expect(page.locator(".page-missing code").first()).toBeVisible();
+    const mono = await page.evaluate(() =>
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--font-mono")
+        .trim(),
+    );
+    const plain = (v: string) => v.replaceAll('"', "").replaceAll("'", "");
+    expect(plain(await family(".page-missing code")), item).toBe(plain(mono));
   }
 });
 

@@ -1,6 +1,7 @@
-// The Regenerate metro map dialog (F-607, FI-52): a diff of the hand-edited map against the one the builder would
-// generate now, Regenerate and Cancel. Nothing changes until Regenerate, which is one undo step. The diff is a unified
-// HTML diff (F-712). Presentational: the preview and the change come from outside (AR-31).
+// The Regenerate metro map dialog (F-607, FI-52): what regenerating does to the map as it is now (edited by hand, drawn
+// by nf-builder or not made by it), a diff against the map the builder would generate, Regenerate and Cancel. Nothing
+// changes until Regenerate, which is one undo step. The diff is a unified HTML diff (F-712). Presentational: the preview
+// and the change come from outside (AR-31).
 import type { MetroPreview } from "@nf-builder/engine";
 import { type JSX, useEffect, useId, useRef, useState } from "react";
 import { UnifiedDiff } from "../code/unified-diff";

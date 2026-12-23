@@ -19,6 +19,7 @@ const project = vi.hoisted(() => ({
   revision: 1,
   links: {} as Record<string, string>,
   sheets: [] as string[],
+  status: "ok",
 }));
 vi.mock("../src/engine/engine-client", async (original) => ({
   ...(await original<typeof import("../src/engine/engine-client")>()),
@@ -26,7 +27,7 @@ vi.mock("../src/engine/engine-client", async (original) => ({
     schemaView: async () => ({
       revision: project.revision,
       view: {
-        status: "ok",
+        status: project.status,
         mode: "params",
         samplesheets: project.links,
         form: {
@@ -59,6 +60,7 @@ const initial = canvasStore.getState();
 beforeEach(() => {
   project.links = {};
   project.sheets = [];
+  project.status = "ok";
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -132,6 +134,29 @@ describe("samplesheet page target", () => {
     // its content changed into something else
     project.sheets = [FUBAR];
     await at([SCHEMA, FUBAR, DEFAULT]);
+    expect(target).toEqual({ status: "ready", path: FUBAR });
+  });
+
+  it("F-720 FI-13: a parameter schema that can't be read is not the same as no samplesheet", async () => {
+    project.status = "invalid-json";
+    await mount([SCHEMA]);
+    expect(target).toEqual({ status: "unreadable" });
+    expect(pageStore.getState().files.samplesheets).toBeNull();
+  });
+
+  it("F-720 FI-13: with a parameter schema that can't be read, assets/schema_input.json still opens", async () => {
+    project.status = "invalid-json";
+    project.sheets = [DEFAULT];
+    await mount([SCHEMA, DEFAULT]);
+    expect(target).toEqual({ status: "ready", path: DEFAULT });
+  });
+
+  it("F-720 FI-13: the sheet already shown stays when the parameter schema can't be read", async () => {
+    project.links = { reads: FUBAR };
+    project.sheets = [FUBAR];
+    await mount([SCHEMA, FUBAR]);
+    project.status = "invalid-json";
+    await at([SCHEMA, FUBAR]);
     expect(target).toEqual({ status: "ready", path: FUBAR });
   });
 });

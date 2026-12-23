@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canvasStore } from "../src/canvas/canvas-store";
 import { problemsStore } from "../src/problems/problems-store";
 import { readOnlyStore } from "../src/read-only/read-only-store";
+import { PageFrame } from "../src/shell/page-frame";
 import { pageStore } from "../src/shell/page-store";
-import { PageFrame } from "../src/shell/project-page";
 import { PagePanel } from "../src/views/page-panel";
 import { CONFIG_MODES } from "../src/views/view-mode";
 

@@ -102,9 +102,15 @@
 }
 
 .page-missing .page-hint {
+  flex: 1;
+  min-width: 220px;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   color: var(--text-subtle);
+}
+
+.page-missing code {
+  font-family: var(--font-mono);
 }
 
 .page-missing .page-error {
@@ -241,28 +247,6 @@
   color: var(--accent);
 }
 
-.page-missing-action .page-hint {
-  flex: 1;
-  min-width: 220px;
-}
-
-/* the schema's form on a page: one centred column */
-.page-panel .schema-pane {
-  padding: var(--space-6) var(--space-8);
-}
-
-.page-panel .schema-editor {
-  max-width: 1040px;
-  width: 100%;
-  margin: 0 auto;
-}
-
-/* an empty status line takes no room, and stays a live region */
-.page-panel .schema-notice:empty {
-  position: absolute;
-  min-height: 0;
-}
-
 .page-column {
   display: flex;
   flex-direction: column;
@@ -389,10 +373,6 @@
   min-width: 0;
   overflow: auto;
   padding: var(--space-8) var(--space-4) var(--space-6);
-}
-
-.config-missing code {
-  font-family: var(--font-mono);
 }
 
 .config-side {

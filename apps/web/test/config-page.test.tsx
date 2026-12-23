@@ -30,7 +30,11 @@ vi.mock("../src/engine/engine-client", async (original) => ({
 // the form and the editor load lazily and are tested on their own
 vi.mock("../src/config/config-pane", () => ({
   ConfigPane: ({ path }: { path: string }) => (
-    <section data-config-form={path} />
+    <section data-config-form={path}>
+      <button type="button" key={path} data-add-scope>
+        Add scope…
+      </button>
+    </section>
   ),
 }));
 
@@ -121,6 +125,17 @@ describe("F-720 Configuration page", () => {
     expect(form()).toBe("conf/a.config");
     expect(project.views).toContain("conf/a.config");
     expect(document.activeElement).toBe(second);
+  });
+
+  it("F-720 QA-11 ADR-0132: when the file shown goes and another takes its place, the focus goes to the title", async () => {
+    pageStore.getState().openFile("config", "conf/a.config");
+    await show(["nextflow.config", "conf/a.config"]);
+    const add = host.querySelector("[data-add-scope]") as HTMLButtonElement;
+    add.focus();
+    // undo removes the file
+    await show(["nextflow.config"]);
+    expect(form()).toBe("nextflow.config");
+    expect(document.activeElement?.id).toBe("page-title");
   });
 
   it("F-720 FI-22 ADR-0132: a registry module's config is listed only while it is shown", async () => {

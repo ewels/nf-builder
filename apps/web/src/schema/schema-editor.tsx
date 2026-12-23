@@ -12,14 +12,7 @@ import { ColumnsTable } from "./schema-columns-table";
 import type { SchemaCtx } from "./schema-ctx";
 import { SchemaGroupCard, UngroupedCard } from "./schema-group-card";
 import { SchemaOffers } from "./schema-offers";
-import {
-  addGroup,
-  addRow,
-  allRows,
-  columnsAsForm,
-  newRow,
-  type RowHome,
-} from "./schema-ops";
+import { addGroup, columnsAsForm, type RowHome } from "./schema-ops";
 import { useSchema } from "./schema-store";
 import { useInlineAdd } from "./use-inline-add";
 import "./schema.css";

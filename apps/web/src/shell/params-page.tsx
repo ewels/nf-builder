@@ -1,15 +1,13 @@
 // The Parameters page (F-720, ADR 0132): the schema builder for nextflow_schema.json, or how to create it.
 import { schemaStatus } from "@nf-builder/engine";
-import { type JSX, lazy, Suspense, useEffect } from "react";
+import { type JSX, lazy, useEffect } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
-import { LoadBoundary } from "../code/load-boundary";
 import { SchemaPane } from "../schema/schema-pane";
 import { schemaStore, useSchema } from "../schema/schema-store";
-import { LoadingState } from "../ui/state";
 import { PageModes, PagePanel } from "../views/page-panel";
 import { CONFIG_MODES } from "../views/view-mode";
 import { PAGE_PATHS } from "./page-files";
-import { PageFrame, useKeepPageFocus } from "./page-frame";
+import { LazyBody, PageFrame, useKeepPageFocus } from "./page-frame";
 
 const ParamsMissing = lazy(() => import("../schema/params-missing"));
 
@@ -30,11 +28,9 @@ export function ParamsPage(): JSX.Element {
         path={PATH}
         badge={{ tone: "neutral", text: "Not created yet" }}
       >
-        <LoadBoundary message="This page couldn't load.">
-          <Suspense fallback={<LoadingState>Loading…</LoadingState>}>
-            <ParamsMissing />
-          </Suspense>
-        </LoadBoundary>
+        <LazyBody>
+          <ParamsMissing />
+        </LazyBody>
       </PageFrame>
     );
   return (

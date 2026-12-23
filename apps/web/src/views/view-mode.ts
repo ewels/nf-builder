@@ -9,31 +9,25 @@ export interface ModeOption {
   readonly key: "g" | "s" | "c";
 }
 
-export const VIEW_MODES: readonly ModeOption[] = [
-  { mode: "graph", label: "Graph", key: "g" },
+/** The visual pane's mode under its own name, then Split and Code. */
+const modes = (
+  label: string,
+  mode: ViewMode = "graph",
+): readonly ModeOption[] => [
+  { mode, label, key: "g" },
   { mode: "split", label: "Split", key: "s" },
   { mode: "code", label: "Code", key: "c" },
 ];
 
-export const MARKDOWN_MODES: readonly ModeOption[] = [
-  { mode: "preview", label: "Preview", key: "g" },
-  { mode: "split", label: "Split", key: "s" },
-  { mode: "code", label: "Code", key: "c" },
-];
+export const VIEW_MODES = modes("Graph");
+
+export const MARKDOWN_MODES = modes("Preview", "preview");
 
 /** The metro map's page: its first mode is the map itself (F-720, ADR 0132). */
-export const METRO_MODES: readonly ModeOption[] = [
-  { mode: "graph", label: "Map", key: "g" },
-  { mode: "split", label: "Split", key: "s" },
-  { mode: "code", label: "Code", key: "c" },
-];
+export const METRO_MODES = modes("Map");
 
 /** A form where a workflow tab shows the graph: config, schema and meta.yml (F-601, UX-27). */
-export const CONFIG_MODES: readonly ModeOption[] = [
-  { mode: "graph", label: "Form", key: "g" },
-  { mode: "split", label: "Split", key: "s" },
-  { mode: "code", label: "Code", key: "c" },
-];
+export const CONFIG_MODES = modes("Form");
 
 /** The modes a tab offers (UX-27): Graph, Split, Code for a workflow; Form, Split, Code for a module's meta.yml (F-604); Preview, Split, Code for Markdown; none for other files, which show code only. */
 export function modesFor(

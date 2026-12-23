@@ -13,6 +13,7 @@ describe("pageForPath", () => {
     ["tests/nextflow_schema.json", null],
     ["assets/schema_input.json", null],
     ["assets/other.mmd", null],
+    ["package.json", null],
     ["main.nf", null],
     [".github/workflows/docs.yml", null],
     ["docs/usage.md", null],

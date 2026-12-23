@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 import { useWorkspace } from "../canvas/canvas-store";
 import { getEngine } from "../engine/engine-client";
-import { PAGE_PATHS, SAMPLESHEET_SCHEMA_PATH } from "../shell/page-files";
+import { PAGE_PATHS } from "../shell/page-files";
 import { pageStore } from "../shell/page-store";
 import { schemaStore, useSchema } from "./schema-store";
 
 export type SamplesheetTarget =
-  | { readonly status: "loading" | "none" }
+  | { readonly status: "loading" | "none" | "unreadable" }
   | {
       readonly status: "missing";
       readonly path: string;
@@ -29,7 +29,8 @@ async function isSheet(path: string): Promise<boolean> {
 /**
  * The page's file, first match: the one opened or shown before, while it is still a samplesheet schema; the one a
  * parameter links (missing when it isn't in the project); `assets/schema_input.json`. The one shown is recorded as the
- * page's file, so that a problem in it stays on the page.
+ * page's file, so that a problem in it stays on the page. With none of these, a parameter schema that can't be read is
+ * `unreadable`, not `none`.
  */
 export function useSamplesheetTarget(): SamplesheetTarget {
   const revision = useWorkspace((s) => s.summary?.revision);
@@ -63,9 +64,14 @@ export function useSamplesheetTarget(): SamplesheetTarget {
                   ([, path]) => path === linked,
                 )?.[0] ?? null,
             };
-      return has(SAMPLESHEET_SCHEMA_PATH) &&
-        (await isSheet(SAMPLESHEET_SCHEMA_PATH))
-        ? { status: "ready", path: SAMPLESHEET_SCHEMA_PATH }
+      if (
+        has(PAGE_PATHS.samplesheets) &&
+        (await isSheet(PAGE_PATHS.samplesheets))
+      )
+        return { status: "ready", path: PAGE_PATHS.samplesheets };
+      // a schema that can't be read hides its links, so there may be samplesheets
+      return view != null && view.status !== "ok" && view.status !== "missing"
+        ? { status: "unreadable" }
         : { status: "none" };
     };
     void resolve().then((next) => {

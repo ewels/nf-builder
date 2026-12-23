@@ -1,7 +1,6 @@
 // The metro map's drawing (F-716, F-720, FI-55, UX-27): the stored SVG as an image, or why there is none, with its zoom
 // card and where the map comes from. Presentational apart from reading the metro store (AR-31); the SVG text becomes a
 // `blob:` URL (ADR 0059).
-import { readMetroHeader } from "@nf-builder/engine";
 import { type JSX, useState } from "react";
 import { ActionIcon } from "../ui/action-icons";
 import { IconButton } from "../ui/icon-button";
@@ -129,7 +128,7 @@ export function MetroPaneView(p: MetroPaneViewProps): JSX.Element {
   );
 }
 
-export function MetroPane({ path }: { readonly path: string }): JSX.Element {
+export function MetroPane(): JSX.Element {
   const files = useMetro((s) => s.files);
   const stations = useMetro((s) => s.stations);
   const status = useMetro((s) => s.status);
@@ -138,18 +137,17 @@ export function MetroPane({ path }: { readonly path: string }): JSX.Element {
   const svgUrl = useSvgUrl(files?.svg ?? null);
   const outOfDate = useMetroOutOfDate();
   const mmd = files?.mmd ?? null;
+  const state = mmd === null ? null : metroFileState(mmd);
   return (
-    <div data-metro-path={path} className="metro-pane-host">
-      <MetroPaneView
-        svgUrl={svgUrl}
-        status={status}
-        message={message}
-        stations={stations}
-        marked={mmd === null || readMetroHeader(mmd) !== null}
-        foreign={foreign}
-        outOfDate={outOfDate}
-        note={mmd === null ? null : METRO_COPY[metroFileState(mmd)]}
-      />
-    </div>
+    <MetroPaneView
+      svgUrl={svgUrl}
+      status={status}
+      message={message}
+      stations={stations}
+      marked={state !== "unmarked"}
+      foreign={foreign}
+      outOfDate={outOfDate}
+      note={state === null ? null : METRO_COPY[state]}
+    />
   );
 }
