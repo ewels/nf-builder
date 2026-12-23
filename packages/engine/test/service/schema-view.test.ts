@@ -201,3 +201,37 @@ describe("F-603 engine service samplesheet schema view", () => {
     expect(sheet.view.meta).toEqual({ sample: [] });
   });
 });
+
+describe("F-721 engine service samplesheets", () => {
+  it("F-721 FI-13: samplesheets() returns the view at the revision; schemaKind is rows for an unlinked samplesheet schema", async () => {
+    const service = createEngineService();
+    expect(await service.samplesheets()).toMatchObject({
+      ok: false,
+      code: "no-project",
+    });
+    const sheet = JSON.stringify({ type: "array", items: { type: "object" } });
+    const summary = await service.open({
+      version,
+      files: [
+        { path: "main.nf", text: MAIN },
+        { path: "assets/schema_other.json", text: sheet },
+      ],
+    });
+    const result = await service.samplesheets();
+    if ("ok" in result) throw new Error(result.message);
+    expect(result.revision).toBe(summary.revision);
+    expect(result.view).toMatchObject({
+      script: "main.nf",
+      schema: "missing",
+      linked: [],
+      unlinked: [{ path: "assets/schema_other.json", columns: 0 }],
+    });
+    expect(structuredClone(result)).toEqual(result);
+    expect(await service.schemaKind("assets/schema_other.json")).toMatchObject({
+      kind: "rows",
+    });
+    expect(
+      view(await service.schemaView("assets/schema_other.json")).view,
+    ).toMatchObject({ mode: "rows", status: "ok", link: null });
+  });
+});

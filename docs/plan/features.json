@@ -2338,7 +2338,7 @@
         "Linking an unlinked file moves it to the linked group and changes only the schema key",
         "The new schemas pass the existing validation, and pnpm oracle stays green"
       ],
-      "passes": false,
+      "passes": true,
       "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
     },
     {

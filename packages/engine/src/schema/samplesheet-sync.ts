@@ -23,6 +23,8 @@ export interface SamplesheetSyncResult {
   readonly byPath: Map<string, Diagnostic[]>;
   /** Per samplesheet schema: the record's fields that have no column, as the rows the builder can add. */
   readonly offers: Map<string, SchemaOffer[]>;
+  /** Per linked param: how many findings its sheet and record have, a shared one counted for each. */
+  readonly differences: Map<string, { warnings: number; suggestions: number }>;
 }
 
 const nullable = (type: string) => type.trim().endsWith("?");
@@ -87,8 +89,16 @@ export function samplesheetSync(input: {
   const { model, links, docs, schemaPath, registry } = input;
   const byPath = new Map<string, Diagnostic[]>();
   const offers = new Map<string, SchemaOffer[]>();
+  const differences: SamplesheetSyncResult["differences"] = new Map();
   const seen = new Set<string>();
+  let param = "";
   const push = (d: Diagnostic) => {
+    if (d.code !== "samplesheet-schema-missing") {
+      const count = differences.get(param) ?? { warnings: 0, suggestions: 0 };
+      if (d.severity === "suggestion") count.suggestions++;
+      else count.warnings++;
+      differences.set(param, count);
+    }
     const key = `${d.path}|${d.code}|${d.range.start}|${d.range.end}`;
     if (seen.has(key)) return;
     seen.add(key);
@@ -97,6 +107,7 @@ export function samplesheetSync(input: {
     byPath.set(d.path, list);
   };
   for (const link of links) {
+    param = link.param;
     const sheetPath = link.schemaPath;
     const doc = docs.get(sheetPath);
     if (doc === undefined) {
@@ -144,7 +155,9 @@ export function samplesheetSync(input: {
       if (loc === undefined) {
         const column = columnForField(name, typeText);
         const list = offers.get(sheetPath) ?? [];
-        list.push({ name, entry: column, range: field.name.range });
+        // two params may share the file and the record
+        if (!list.some((o) => o.name === name))
+          list.push({ name, entry: column, range: field.name.range });
         offers.set(sheetPath, list);
         push({
           path: record.path,
@@ -239,5 +252,5 @@ export function samplesheetSync(input: {
       });
     }
   }
-  return { byPath, offers };
+  return { byPath, offers, differences };
 }

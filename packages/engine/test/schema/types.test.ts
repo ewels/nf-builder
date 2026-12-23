@@ -1,6 +1,7 @@
 import type { SchemaParamRow } from "@nf-builder/lang-core";
 import { describe, expect, it } from "vitest";
 import {
+  canNameFile,
   columnTypeOf,
   columnTypesAgree,
   nextflowLiteralOf,
@@ -160,5 +161,36 @@ describe("FI-11 type mapping", () => {
     expect(nextflowLiteralOf("it's")).toBe("'it\\'s'");
     expect(nextflowLiteralOf("a\nb\\")).toBe("'a\\nb\\\\'");
     expect(nextflowLiteralOf("x")).toBe("'x'");
+  });
+});
+
+describe("F-721 types", () => {
+  it("F-721 FI-13: canNameFile", () => {
+    for (const t of [
+      "",
+      "String",
+      "String?",
+      "Path",
+      "Value<Path>",
+      "Channel<Sample>",
+      "Channel<Path>?",
+      "List<Sample>",
+      "Set<Record>",
+      "Bag<Sample>",
+    ])
+      expect(canNameFile(t), t).toBe(true);
+    for (const t of [
+      "Boolean",
+      "Integer",
+      "Float",
+      "Duration",
+      "MemoryUnit",
+      "List",
+      "List<String>",
+      "Set<Path?>",
+      "Map<String, Path>",
+      "Sample",
+    ])
+      expect(canNameFile(t), t).toBe(false);
   });
 });

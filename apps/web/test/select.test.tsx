@@ -299,4 +299,28 @@ describe("F-707 Select (QA-10)", () => {
     expect(list().textContent).toContain("One");
     expect(list().textContent).toContain("Two");
   });
+
+  it("F-721 FI-13: renderLabel draws an option in the trigger and in the list", () => {
+    mount(
+      <Select
+        aria-label="R"
+        value="a"
+        options={[
+          { value: "a", label: "reads" },
+          { value: "b", label: "genome" },
+        ]}
+        renderLabel={(option) => (
+          <span data-drawn>{`${option.label} Path`}</span>
+        )}
+        onChange={() => {}}
+      />,
+    );
+    expect(trigger().querySelector("[data-drawn]")?.textContent).toBe(
+      "reads Path",
+    );
+    openSelect(trigger());
+    expect(
+      [...list().querySelectorAll("[data-drawn]")].map((e) => e.textContent),
+    ).toEqual(["reads Path", "genome Path"]);
+  });
 });

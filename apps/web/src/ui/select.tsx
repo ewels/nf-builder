@@ -8,6 +8,7 @@
 import {
   type JSX,
   type KeyboardEvent,
+  type ReactNode,
   type Ref,
   useCallback,
   useId,
@@ -48,6 +49,8 @@ export type SelectProps<V extends string = string> = SelectName & {
   readonly mono?: boolean;
   readonly className?: string;
   readonly ref?: Ref<HTMLButtonElement>;
+  /** How an option reads, in the trigger and in the list; its `label` stays what typing matches. */
+  readonly renderLabel?: (option: SelectOption<V>) => ReactNode;
 };
 
 const TYPING_MS = 500;
@@ -63,6 +66,7 @@ export function Select<V extends string>(props: SelectProps<V>): JSX.Element {
     mono,
     className,
     ref,
+    renderLabel,
   } = props;
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -202,7 +206,9 @@ export function Select<V extends string>(props: SelectProps<V>): JSX.Element {
               : "select-label"
           }
         >
-          {selected !== undefined ? selected.label : (placeholder ?? "")}
+          {selected !== undefined
+            ? (renderLabel?.(selected) ?? selected.label)
+            : (placeholder ?? "")}
         </span>
         <span className="select-chevron">
           <ChevronIcon direction="down" />
@@ -224,6 +230,7 @@ export function Select<V extends string>(props: SelectProps<V>): JSX.Element {
         <OptionRows
           options={options}
           listId={listId}
+          renderLabel={renderLabel}
           activeIndex={open ? active : -1}
           isSelected={(_, i) => i === selectedIndex}
           onChoose={(i) => {

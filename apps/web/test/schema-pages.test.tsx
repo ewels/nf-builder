@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The Parameters and Samplesheets pages (F-720, ADR 0132).
+// The Parameters page (F-720, ADR 0132); the Samplesheets page has samplesheets-page.test.tsx.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +9,6 @@ import "../src/schema/params-missing";
 import { schemaStore } from "../src/schema/schema-store";
 import { pageStore } from "../src/shell/page-store";
 import { ParamsPage } from "../src/shell/params-page";
-import { SamplesheetsPage } from "../src/shell/samplesheets-page";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -17,7 +16,6 @@ import { SamplesheetsPage } from "../src/shell/samplesheets-page";
 
 const project = vi.hoisted(() => ({
   revision: 1,
-  links: {} as Record<string, string>,
   status: "ok",
   fails: false,
 }));
@@ -35,7 +33,7 @@ vi.mock("../src/engine/engine-client", async (original) => ({
           form: { groups: [], ungrouped: [] },
           rows: { columns: [] },
           link: null,
-          samplesheets: project.links,
+          samplesheets: {},
           offers: [],
           diagnostics: [],
           ranges: {},
@@ -44,10 +42,6 @@ vi.mock("../src/engine/engine-client", async (original) => ({
         },
       };
     },
-    schemaKind: async (path: string) => ({
-      revision: project.revision,
-      kind: path.startsWith("assets/") ? "rows" : null,
-    }),
     formAt: async () => ({ ok: false, message: "" }),
   }),
 }));
@@ -66,7 +60,6 @@ let root: Root;
 let host: HTMLElement;
 const initial = canvasStore.getState();
 beforeEach(() => {
-  project.links = {};
   project.status = "ok";
   project.fails = false;
   host = document.createElement("div");
@@ -137,70 +130,6 @@ describe("parameters page", () => {
     await at(["nextflow_schema.json"]);
     expect(radios()).toEqual(["Form", "Split", "Code"]);
     // the focus was on nothing: it goes to the title
-    expect(document.activeElement?.id).toBe("page-title");
-  });
-});
-
-describe("samplesheets page", () => {
-  it("F-720 FI-13: with none it says that's fine, with no form and no button", async () => {
-    await at(["main.nf"]);
-    await act(async () => root.render(<SamplesheetsPage />));
-    await settle();
-    expect(text("#page-title")).toBe("Samplesheets");
-    expect(text(".page-bar .badge")).toBe("None");
-    expect(text("h3")).toBe("No samplesheets in this pipeline");
-    expect(text(".page-missing p")).toBe(
-      "That's fine if it doesn't read one. If it does, a schema checks the samplesheet's columns before the run starts.",
-    );
-    expect(host.querySelector(".page-body button")).toBeNull();
-    expect(host.querySelector("form, input")).toBeNull();
-  });
-
-  it("F-720 FI-13: with one it shows its path, badge, view modes and rows", async () => {
-    await at(["assets/schema_input.json"]);
-    await act(async () => root.render(<SamplesheetsPage />));
-    await settle();
-    expect(text(".page-path")).toBe("assets/schema_input.json");
-    expect(text(".page-bar .badge")).toBe("Valid 2020-12");
-    expect(radios()).toEqual(["Form", "Split", "Code"]);
-    expect(
-      host.querySelector('[data-schema-form="assets/schema_input.json"]'),
-    ).not.toBeNull();
-  });
-
-  it("F-720 FI-13: a linked file that isn't there names the param and the path", async () => {
-    project.links = { reads: "assets/schema_reads.json" };
-    await at(["nextflow_schema.json"]);
-    await act(async () => root.render(<SamplesheetsPage />));
-    await settle();
-    expect(text("h3")).toBe("Samplesheet schema not found");
-    expect(text(".page-missing p")).toBe(
-      "--reads names assets/schema_reads.json, which isn't in this project.",
-    );
-    expect(radios()).toEqual([]);
-  });
-
-  it("F-720 FI-13: with a parameter schema that can't be read it says so, not that there are none, and leads to Params", async () => {
-    project.status = "invalid-json";
-    await at(["nextflow_schema.json"]);
-    await act(async () => root.render(<SamplesheetsPage />));
-    await settle();
-    expect(text("h3")).toBe("The parameter schema can't be read");
-    expect(host.textContent).not.toContain("No samplesheets");
-    const open = host.querySelector(".page-body button") as HTMLButtonElement;
-    expect(open.textContent).toBe("Open Params");
-    act(() => open.click());
-    expect(pageStore.getState().page).toBe("params");
-  });
-
-  it("F-720 QA-11 ADR-0132: when the sheet shown goes and another takes its place, the focus goes to the title", async () => {
-    pageStore.getState().openFile("samplesheets", "assets/schema_a.json");
-    await at(["assets/schema_a.json", "assets/schema_input.json"]);
-    await act(async () => root.render(<SamplesheetsPage />));
-    await settle();
-    (host.querySelector("[data-add-column]") as HTMLButtonElement).focus();
-    await at(["assets/schema_input.json"]);
-    expect(text(".page-path")).toBe("assets/schema_input.json");
     expect(document.activeElement?.id).toBe("page-title");
   });
 });

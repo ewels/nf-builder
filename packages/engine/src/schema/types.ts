@@ -59,6 +59,18 @@ function parts(nfType: string): { base: string; args: string[] } {
 export const isChannelType = (nfType: string): boolean =>
   parts(nfType).base === "Channel";
 
+/** Whether a param typed `nfType` can name a file, so a samplesheet schema can be linked to it (F-721); "" is untyped. */
+export function canNameFile(nfType: string): boolean {
+  const { base, args } = parts(nfType);
+  if (base === "" || base === "String" || base === "Path") return true;
+  if (base === "Channel") return args.length > 0;
+  return (
+    (base === "List" || base === "Set" || base === "Bag") &&
+    args.length > 0 &&
+    args.every((a) => !SCALARS.has(a.replace(/\?$/, "")))
+  );
+}
+
 /** The `R` of `Channel<R>` when it is a single name; null for any other type. */
 export function channelArgument(nfType: string): string | null {
   const { base, args } = parts(nfType);

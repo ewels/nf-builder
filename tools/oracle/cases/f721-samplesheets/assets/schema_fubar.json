@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Samplesheet schema",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "fastq_1", "strandedness"],
+    "properties": {
+      "id": {
+        "type": "string",
+        "meta": ["id"]
+      },
+      "fastq_1": {
+        "type": "string",
+        "format": "file-path",
+        "exists": true
+      },
+      "fastq_2": {
+        "type": "string",
+        "format": "file-path",
+        "exists": true
+      },
+      "strandedness": {
+        "type": "string",
+        "enum": ["auto", "forward", "reverse"],
+        "meta": ["strandedness"]
+      }
+    }
+  }
+}

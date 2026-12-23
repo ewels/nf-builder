@@ -291,6 +291,19 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
     },
   },
   {
+    id: "samplesheets",
+    name: "the Samplesheets page",
+    open: async (page) => {
+      await page.goto("./");
+      await openProject(page, readProject(join(CASES, "f721-samplesheets")));
+      await canvasReady(page);
+      await layoutSettled(page);
+      await openPage(page, "Samplesheet");
+      await expect(page.locator(".schema-columns")).toBeVisible();
+      await expect(page.locator(".sheet-head")).toBeVisible();
+    },
+  },
+  {
     id: "metro-page",
     name: "the Metro map page",
     open: async (page) => {

@@ -77,25 +77,3 @@ export function schemaStatus(view: SchemaView): SchemaStatus {
   if (view.draft === "other") return { tone: "warning", text: "Other draft" };
   return { tone: "success", text: "Valid 2020-12" };
 }
-
-export interface SchemaSwitch {
-  readonly params: string | null;
-  readonly rows: string | null;
-}
-
-/** The parameter schema and the samplesheet schema that go with the schema file at `path` (null: no such file). */
-export function schemaSwitch(view: SchemaView, path: string): SchemaSwitch {
-  if (view.mode === "params") {
-    const first = (view.form ? allParams(view.form) : []).find(
-      (p) => view.samplesheets[p.name] !== undefined,
-    );
-    return {
-      params: path,
-      rows:
-        (first
-          ? view.samplesheets[first.name]
-          : Object.values(view.samplesheets)[0]) ?? null,
-    };
-  }
-  return { params: view.link ? SCHEMA_PATH : null, rows: path };
-}

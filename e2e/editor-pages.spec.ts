@@ -648,9 +648,19 @@ test("F-720 FI-13: with no samplesheet the page says that's fine; with one it op
   await openProject(page, [{ path: "main.nf", text: "workflow {\n}\n" }]);
   await openPage(page, "Samplesheet");
   await expect(badge(page)).toHaveText("None");
+  // no param takes a file, so the form asks for one first (F-721)
+  await expect(page.locator(".page-missing h3")).toHaveText(
+    "Add a parameter first",
+  );
+  const reads = "params {\n    reads: Path\n}\n\nworkflow {\n}\n";
+  await start(page, [{ path: "main.nf", text: reads }]);
+  await openPage(page, "Samplesheet");
   await expect(page.locator(".page-missing h3")).toHaveText(
     "No samplesheets in this pipeline",
   );
+  await expect(
+    page.getByRole("button", { name: "Add samplesheet" }),
+  ).toBeEnabled();
   await start(page, readProject(TEMPLATE));
   await openPage(page, "Samplesheet");
   await expect(page.locator(".page-path")).toHaveText(SHEET);

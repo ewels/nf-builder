@@ -37,7 +37,13 @@ If a parameter is in one place but not in the other, or the types differ, the [p
 
 ## Describe a samplesheet
 
-A samplesheet has its own schema, usually `assets/schema_input.json`. Choose **Samplesheet** in the bar on the left to edit its columns.
+A samplesheet has its own schema, which checks its columns before the run starts. Any file name works, and a pipeline can have none, one or several.
+
+Choose **Samplesheet** in the bar on the left to edit the columns. The page lists the schemas that a parameter uses, then those that no parameter uses.
+
+- **Add samplesheet** makes a schema for a parameter. If the parameter is a channel of records, the columns can come from the record.
+- **Link…** connects a schema that is already in the project to a parameter.
+- **Unlink** takes the connection away and keeps the file.
 
 In a typed pipeline, a record gives the same columns to the code:
 

@@ -726,8 +726,11 @@ describe("F-603 samplesheet schema rows mode", () => {
   const lastColumns = (apply: ReturnType<typeof vi.fn>): SamplesheetColumn[] =>
     columnsOfForm(lastForm(apply)).columns as SamplesheetColumn[];
 
-  it("FI-13: renders one Columns card with the rows, and the matching record on the header line", () => {
-    show(rowsView());
+  it("FI-13: renders one Columns card with the rows, under the line the Samplesheets page gives it", () => {
+    show(rowsView(), { head: <p data-head>Head</p> });
+    expect(
+      host.querySelector("[data-head]")?.nextElementSibling?.className,
+    ).toContain("schema-group");
     expect(
       [...host.querySelectorAll(".schema-group")].map((g) =>
         g.getAttribute("aria-label"),
@@ -738,15 +741,8 @@ describe("F-603 samplesheet schema rows mode", () => {
         r.getAttribute("data-param"),
       ),
     ).toEqual(["id", "fastq_1"]);
-    expect(q(".schema-link").textContent).toBe(
-      "Matches record Sample (main.nf) through params.input",
-    );
     expect(host.querySelector('[aria-label="New group title"]')).toBeNull();
     expect(host.querySelector("[data-add-group]")).toBeNull();
-    show(rowsView({ link: null }));
-    expect(q(".schema-link").textContent).toBe(
-      "No record type matches this samplesheet schema.",
-    );
   });
 
   it("F-715 step 3 FI-13: rows mode is a table with Column, Type, Format, Meta, Required; Format shows the enum when set; Required reads Yes or No; Add column sits under it; a column's chevron opens its editor in the next row", () => {

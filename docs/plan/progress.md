@@ -1419,9 +1419,17 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Upstream: nf-metro 2.1.0 can't draw a station with seven or more branches ([upstream bug 50](../research/upstream-bugs.md)).
 - Blockers: none new.
 
+## 2026-12-23 · F-721: samplesheets page · Claude (maintainer-directed)
+- Did: a step of issue 132. Samplesheet in the rail opens a page for no, one or several samplesheet schemas under any file name. It lists the files a parameter uses and those none uses, and can add, link and unlink one, each one undo step. A new file starts from a record type's columns or blank, and `nextflow_schema.json` is created when missing. The config, schema, module spec and samplesheet stores share their once-per-revision pull (`apps/web/src/workspace/revision-views.ts`).
+- Decisions: [ADR 0133](../adr/0133-samplesheets-page.md). Three new commands: `CreateSamplesheet`, `LinkSamplesheet` and `UnlinkSamplesheet`.
+- State: `pnpm check` green (634 files, 5730 tests); the full Chromium e2e suite green locally before `main` was merged in (704 passed, 2 skipped), and the F-721 tests again after the last fixes. The corpus edit test and the oracle's new `f721-samplesheets` case green. The eight changed or new `@visual` baselines come from PR #137's CI artifacts, viewed and committed (ADR 0021).
+- Review: one blocking finding, fixed: opening the file already chosen did nothing while the add form was open. Also fixed: refusals weren't shown on the page or took the focus away, and a `schema` value that isn't text couldn't be unlinked. The second review found nothing blocking; from it, a redo no longer closes an open Add samplesheet form.
+- Follow-up: linking a parameter that has no `format: file-path` adds only the `schema` key. Renaming a linked schema in Files doesn't update the key that names it; the page then shows it as missing.
+- Blockers: none new.
+
 ## 2026-12-23 · F-722: GitHub page · Claude (maintainer-directed)
 - Did: a step of issue 132. GitHub in the rail opens a page with the changed files, the chosen file's diff beside them, and the commit form under them. The Commit and push dialog and the Changes tab are gone. The draft, the branch check and a running push live in a store per project (`apps/web/src/github/push-store.ts`), so they survive leaving the page or the project.
 - Decisions: [ADR 0134](../adr/0134-github-page.md) (lists what it supersedes in ADRs 0118, 0120 to 0122 and 0125). The rules for what is pushed and refused don't change. `features.json` scope change: F-409, F-410, F-411 and F-413 name the page in place of the dialog and the tab (label `scope-change`).
-- State: `pnpm check` green (626 files, 5610 tests); the full Chromium e2e suite green locally (707 passed, 2 skipped). Tests of the dialog and the tab moved to the page. `@visual` baselines come from the PR's CI artifacts (ADR 0021).
-- Review: one blocking finding, fixed: after an undo on the page the diff kept the old text while a push would send the new. Also fixed: a push that ended for one project cleared "branch moved" on another, Retry lost the focus, and the names of the two sides of every diff, which Monaco clears.
+- State: `pnpm check` green (626 files, 5610 tests); the full Chromium e2e suite green locally (707 passed, 2 skipped). Tests of the dialog and the tab moved to the page. The six new `@visual` baselines come from PR #136's CI artifacts, viewed and committed (ADR 0021).
+- Review: one blocking finding, fixed: after an undo on the page the diff kept the old text while a push would send the new. Also fixed: a push that ended for one project cleared "branch moved" on another, Retry lost the focus, and the names of the two sides of every diff, which Monaco clears. A second review found one more, also fixed: after Retry with a blank commit message, typing a new one could press the push button.
 - Blockers: none new.

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Samplesheet schema",
+  "description": "One row of the samplesheet: the columns of the Sample record in main.nf.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "fastq_1"],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^\\S+$",
+        "description": "The sample name."
+      },
+      "fastq_1": {
+        "type": "string",
+        "format": "file-path",
+        "exists": true,
+        "description": "The first (or only) FASTQ file of the sample."
+      },
+      "fastq_2": {
+        "type": "string",
+        "format": "file-path",
+        "exists": true,
+        "description": "The second FASTQ file; leave the cell empty for single-end reads."
+      }
+    }
+  }
+}
