@@ -716,23 +716,24 @@ test("F-709 UX-26 QA-10: after Fit view the floating overlays cover no node; not
   ).toEqual([]);
 });
 
-test(
-  "F-709 step 1 @visual: forms and overlays in light and dark",
-  { tag: VISUAL_TAG },
-  async ({ browser }, testInfo) => {
-    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
-    // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
-    const failures: string[] = [];
-    const baseline = async (
-      ...args: Parameters<typeof expectBaseline>
-    ): Promise<void> => {
-      try {
-        await expectBaseline(...args);
-      } catch (error) {
-        failures.push(String(error));
-      }
-    };
-    for (const scheme of SCHEMES) {
+// One test for each scheme: each opens six pages, and both together came too close to the time limit on a slow runner.
+for (const scheme of SCHEMES) {
+  test(
+    `F-709 step 1 @visual: forms and overlays in ${scheme}`,
+    { tag: VISUAL_TAG },
+    async ({ browser }, testInfo) => {
+      test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+      // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
+      const failures: string[] = [];
+      const baseline = async (
+        ...args: Parameters<typeof expectBaseline>
+      ): Promise<void> => {
+        try {
+          await expectBaseline(...args);
+        } catch (error) {
+          failures.push(String(error));
+        }
+      };
       const fresh = () => freshPage(browser, testInfo, scheme);
 
       let page = await fresh();
@@ -793,7 +794,7 @@ test(
       await baseline(page, testInfo, `design-states-${scheme}.png`, {
         target: page.locator(".state-empty").first(),
       });
-    }
-    expect(failures, failures.join("\n")).toEqual([]);
-  },
-);
+      expect(failures, failures.join("\n")).toEqual([]);
+    },
+  );
+}
