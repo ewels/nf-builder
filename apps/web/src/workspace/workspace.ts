@@ -43,7 +43,6 @@ import {
   type ImportFile,
   type ImportProject,
   INITIAL_STATUS,
-  LINK_REFUSALS,
   type NewProject,
   type NewProjectLink,
   type OpenedProject,
@@ -294,39 +293,6 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
   };
 
   const flushAll = async () => (db ? autosaver.flush() : status.save);
-
-  /** Forgets everything held for a project that is going or gone: pending saves, hashes and, when open, the engine. */
-  const release = async (id: string): Promise<void> => {
-    autosaver.discard(id);
-    shas.drop(id);
-    if (currentId === id) {
-      await engine.close();
-      currentId = null;
-      shas.open.reset();
-      push({ current: null });
-    }
-  };
-
-  /** Runs `attempt`; when it is refused because another tab linked or deleted the project, this tab is shown that. */
-  const orShowStored = async <T>(
-    id: string,
-    attempt: () => Promise<T>,
-  ): Promise<T> => {
-    try {
-      return await attempt();
-    } catch (error) {
-      const refusals: readonly string[] = Object.values(LINK_REFUSALS);
-      if (!refusals.includes(message(error))) throw error;
-      const projects = await needDb().listProjects();
-      const stored = projects.find((p) => p.id === id);
-      if (stored === undefined) await release(id);
-      push({
-        projects,
-        ...(currentId === id && stored ? { current: stored } : {}),
-      });
-      throw error;
-    }
-  };
 
   return {
     backupStats: () =>
@@ -723,7 +689,14 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     deleteProject: (id) =>
       serial(async () => {
         const store = needDb();
-        await release(id);
+        autosaver.discard(id);
+        shas.drop(id);
+        if (currentId === id) {
+          await engine.close();
+          currentId = null;
+          shas.open.reset();
+          push({ current: null });
+        }
         await store.deleteProject(id);
         push({
           projects: await store.listProjects(),
@@ -842,9 +815,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
         // an empty one would read as no baseline, and nothing could be pushed
         if (baseline.length === 0)
           throw new Error("The repository link's baseline is not valid.");
-        const next = await orShowStored(id, () =>
-          store.linkProject(id, source, baseline),
-        );
+        const next = await store.linkProject(id, source, baseline);
         push({
           projects: await store.listProjects(),
           ...(currentId === id ? { current: next } : {}),
@@ -852,8 +823,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
         return next;
       }),
 
-    checkLinkable: (id) =>
-      serial(() => orShowStored(id, () => needDb().checkLinkable(id))),
+    checkLinkable: (id) => serial(() => needDb().checkLinkable(id)),
 
     projectFileCounts: () =>
       serial(async () => Object.fromEntries(await needDb().fileCounts())),

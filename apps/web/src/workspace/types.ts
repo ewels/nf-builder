@@ -387,7 +387,7 @@ export interface WorkspaceApi extends PageEngineApi {
   recordPush(projectId: string, push: RecordedPush): Promise<ProjectMeta>;
   /** F-725: links a stored project that has no GitHub source to a repository just created for it: source and the whole starting tree as baseline, in one transaction. Not an edit. */
   linkProject(projectId: string, link: NewProjectLink): Promise<ProjectMeta>;
-  /** F-725: rejects as `linkProject` would for the stored project, read afresh, so no repository is created for it. Either refusal pushes the fresh `projects` and `current`. */
+  /** F-725: rejects as `linkProject` would for the stored project, read afresh, so no repository is created for it. */
   checkLinkable(projectId: string): Promise<void>;
   /** The number of files in each stored project, counted from the keys; `.nf-builder/` is left out and an empty project has no entry (F-714, UX-60). */
   projectFileCounts(): Promise<Readonly<Record<string, number>>>;

@@ -282,42 +282,61 @@ describe("F-725 link store", () => {
     );
   });
 
-  it("F-725 IO-22: a project linked or deleted in another tab gets no POST, and the reason is a toast", async () => {
-    for (const reason of [
-      "This project was linked to GitHub in another tab.",
-      "This project was deleted in another tab.",
-    ]) {
-      const t = setup();
-      t.state.checkFail = new Error(reason);
-      await t.submit();
-      expect(t.state.posts).toEqual([]);
-      expect(t.store.getState().sessions).toEqual({});
-      expect(t.toasts).toEqual([
-        {
-          key: "link:p",
-          tone: "error",
-          text: `${reason} Nothing was created.`,
-        },
-      ]);
+  const LINKED = "This project was linked to GitHub in another tab.";
+  const DELETED = "This project was deleted in another tab.";
+
+  it("F-725 IO-22: a project linked or deleted in another tab gets no POST, and says so once, on the page or in a toast", async () => {
+    for (const [reason, message] of [
+      [
+        LINKED,
+        "P was linked to GitHub in another tab. Nothing was created. Reload this page to see it.",
+      ],
+      [DELETED, "P was deleted in another tab. Nothing was created."],
+    ] as const) {
+      for (const shown of [true, false]) {
+        const t = setup();
+        t.state.shown = shown;
+        t.state.checkFail = new Error(reason);
+        await t.submit();
+        expect(t.state.posts).toEqual([]);
+        expect(t.session().phase.kind).toBe("idle");
+        expect(t.session().problem).toEqual({
+          message,
+          field: null,
+          signIn: false,
+        });
+        expect(t.toasts).toEqual(
+          shown ? [] : [{ key: "link:p", tone: "error", text: message }],
+        );
+      }
     }
   });
 
-  it("F-725 IO-22: a link refused after creating names the repository in a toast, even on the page", async () => {
-    const t = setup();
-    t.state.linkFail = new Error(
-      "This project was linked to GitHub in another tab.",
-    );
-    await t.submit();
-    expect(t.store.getState().sessions).toEqual({});
-    expect(t.toasts.at(-1)?.text).toBe(
-      "Created octo/pipe on GitHub, but couldn't link this project to it: This project was linked to GitHub in another tab.",
-    );
-    const gone = setup();
-    gone.state.linkFail = new Error("This project was deleted in another tab.");
-    await gone.submit();
-    expect(gone.toasts.at(-1)?.text).toBe(
-      "Created octo/pipe on GitHub, but the project was deleted before it could be linked.",
-    );
+  it("F-725 IO-22: a link refused after creating drops the repository, keeps what was typed and names it", async () => {
+    for (const [reason, message] of [
+      [
+        LINKED,
+        "Created octo/pipe on GitHub, but couldn't link P to it: it was linked to GitHub in another tab. Reload this page to see it.",
+      ],
+      [
+        DELETED,
+        "Created octo/pipe on GitHub, but P was deleted before it could be linked.",
+      ],
+    ] as const) {
+      for (const shown of [true, false]) {
+        const t = setup();
+        t.state.shown = shown;
+        t.store.getState().edit("p", { name: "pipe" });
+        t.state.linkFail = new Error(reason);
+        await t.submit();
+        expect(t.session().created).toBeNull();
+        expect(t.session().typed.name).toBe("pipe");
+        expect(t.session().problem?.message).toBe(message);
+        expect(t.toasts).toEqual(
+          shown ? [] : [{ key: "link:p", tone: "error", text: message }],
+        );
+      }
+    }
   });
 
   it("F-725 IO-22 QA-33: a token refused while reading offers Sign in and keeps the repository", async () => {

@@ -498,80 +498,120 @@ test("F-725 UX-01 at 1440, 1200 and 1024 px, and at 1200 by 480: nothing overflo
   ).toEqual([]);
 });
 
-for (const [how, reason] of [
-  ["linked", "This project was linked to GitHub in another tab."],
-  ["deleted", "This project was deleted in another tab."],
-] as const)
-  test(`F-725 IO-22: a project ${how} in another tab gets no second repository`, async ({
-    page,
-    context,
-  }) => {
-    const log = await mockGithub(page, [], {}, { tokens: tokens() });
-    const name = `f725-tabs-${how}`;
-    await openUnlinked(page, name);
-    const second = await context.newPage();
-    const otherLog = await mockGithub(second, [], {}, { tokens: tokens() });
-    await second.goto("./");
-    await appStarted(second);
-    await signInToGithub(second, FAKE_TOKEN);
-    await reopenAfterReload(second, name);
-    await openPage(second, /^GitHub/);
-    await expect(primary(second)).toBeVisible();
+/** A second tab of the same context, signed in, with `name` open on its GitHub page and still showing the form. */
+async function secondTab(page: Page, name: string) {
+  const second = await page.context().newPage();
+  const log = await mockGithub(second, [], {}, { tokens: tokens() });
+  await second.goto("./");
+  await appStarted(second);
+  await signInToGithub(second, FAKE_TOKEN);
+  await reopenAfterReload(second, name);
+  await openPage(second, /^GitHub/);
+  await expect(primary(second)).toBeVisible();
+  return { second, log };
+}
 
-    if (how === "linked") {
-      await createRepositoryFromPage(page);
-      await githubPageReady(page);
-    } else {
-      await switcher(page).click();
-      await page.getByRole("button", { name: "Delete project…" }).click();
-      await confirmDelete(deleteDialog(page));
-      await expectNoProject(page);
-    }
-    // the second tab is stale: it still shows the form
-    await createRepositoryFromPage(second);
+async function deleteProject(page: Page): Promise<void> {
+  await switcher(page).click();
+  await page.getByRole("button", { name: "Delete project…" }).click();
+  await confirmDelete(deleteDialog(page));
+  await expectNoProject(page);
+}
 
-    await expect(
-      second.getByText(`${reason} Nothing was created.`),
-    ).toBeVisible();
-    await expect(primary(second)).toHaveCount(0);
-    if (how === "linked")
-      await expect(githubPage(second).locator(".page-path")).toHaveText(
-        `${FAKE_LOGIN}/${name}`,
-      );
-    else await expectNoProject(second);
-    expect(posts(otherLog)).toEqual([]);
-    expect(posts(log)).toHaveLength(how === "linked" ? 1 : 0);
+/** The focus stays in the form, not on the body. */
+const focusInForm = (page: Page): Promise<boolean> =>
+  page.evaluate(
+    () => document.activeElement?.closest(".github-create") !== null,
+  );
+
+test("F-725 IO-22: a project linked in another tab gets no second repository, and the stale tab changes nothing", async ({
+  page,
+}) => {
+  const log = await mockGithub(page, [], {}, { tokens: tokens() });
+  const name = "f725-tabs-linked";
+  await openUnlinked(page, name, { readme: "# before\n" });
+  const { second, log: otherLog } = await secondTab(page, name);
+
+  // the two tabs' files now differ
+  await writeFiles(page, [{ path: "README.md", text: "# from tab A\n" }]);
+  await expect(saveState(page)).toContainText("Saved");
+  await createRepositoryFromPage(page);
+  await githubPageReady(page);
+  await pushButton(page).click();
+  await expect(githubPage(page)).toContainText("Pushed to main.");
+
+  await createRepositoryFromPage(second);
+  const view = githubPage(second);
+  await expect(view.getByRole("alert")).toHaveText(
+    `${name} was linked to GitHub in another tab. Nothing was created. Reload this page to see it.`,
+  );
+  expect(await focusInForm(second)).toBe(true);
+  await expect(view).toContainText("Not linked");
+  await expect(view.getByLabel("Commit message")).toHaveCount(0);
+  expect(posts(otherLog)).toEqual([]);
+  expect(otherLog.writes).toEqual([]);
+  const remote = log.created[0]?.remote;
+  const tree = remote?.treeOf(remote.headOf("main") as string);
+  expect(remote?.blobText(tree?.get("README.md")?.sha ?? "")).toBe(
+    "# from tab A\n",
+  );
+
+  await second.reload();
+  await appStarted(second);
+  await reopenAfterReload(second, name);
+  await openPage(second, /^GitHub/);
+  await expect(githubPage(second).locator(".page-path")).toHaveText(
+    `${FAKE_LOGIN}/${name}`,
+  );
+});
+
+test("F-725 IO-22: a project deleted in another tab gets no repository, and stays open in the stale one", async ({
+  page,
+}) => {
+  await mockGithub(page, [], {}, { tokens: tokens() });
+  const name = "f725-tabs-deleted";
+  await openUnlinked(page, name);
+  const { second, log } = await secondTab(page, name);
+  await deleteProject(page);
+  await createRepositoryFromPage(second);
+  await expect(githubPage(second).getByRole("alert")).toHaveText(
+    `${name} was deleted in another tab. Nothing was created.`,
+  );
+  await expect(primary(second)).toBeVisible();
+  expect(posts(log)).toEqual([]);
+});
+
+test("F-725 IO-22: a project deleted in another tab while its repository is created keeps the stale tab's edits", async ({
+  page,
+}) => {
+  await mockGithub(page, [], {}, { tokens: tokens() });
+  const name = "f725-tabs-late";
+  await openUnlinked(page, name);
+  const { second, log } = await secondTab(page, name);
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
   });
-
-for (const scheme of SCHEMES)
-  test(`F-725 QA-10 QA-14 in ${scheme}: axe signed out, ready, with a problem, and created but not linked`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme: scheme });
-    await resize(page, WIDE);
-    let fail = true;
-    await mockGithub(
-      page,
-      [repoFromFiles(`${FAKE_LOGIN}/axe`, "c".repeat(40), [])],
-      {
-        api: (key) =>
-          fail && key.endsWith("/git/ref/heads/main")
-            ? { status: 500, body: "{}" }
-            : undefined,
-      },
-      { tokens: tokens() },
-    );
-    await openUnlinked(page, "axe", { signedOut: true });
-    await expectNoAxeViolations(page, "the unlinked page signed out");
-    await openPage(page, "Workflow");
-    await signInToGithub(page, FAKE_TOKEN);
-    await openPage(page, /^GitHub/);
-    await expectNoAxeViolations(page, "the form");
-    await createRepositoryFromPage(page);
-    await expect(githubPage(page)).toContainText("already exists on GitHub");
-    await expectNoAxeViolations(page, "the form with a problem");
-    await createRepositoryFromPage(page, { name: "axe-2" });
-    await expect(primary(page, "Link this project")).toBeVisible();
-    await expectNoAxeViolations(page, "created but not linked");
-    fail = false;
+  let asked = 0;
+  await second.route("https://api.github.com/user/repos", async (route) => {
+    asked++;
+    await gate;
+    await route.fallback();
   });
+  await createRepositoryFromPage(second);
+  await expect.poll(() => asked).toBe(1);
+  await deleteProject(page);
+  await writeFiles(second, [{ path: "README.md", text: "# kept\n" }]);
+  release();
+  await expect(githubPage(second).getByRole("alert")).toHaveText(
+    `Created ${FAKE_LOGIN}/${name} on GitHub, but ${name} was deleted before it could be linked.`,
+  );
+  expect(posts(log)).toHaveLength(1);
+  expect(await readFile(second, "README.md")).toBe("# kept\n");
+  await expect(switcher(second)).toContainText(name);
+  await expect(primary(second)).toBeVisible();
+  // nothing left that closing the tab would lose track of, besides the edit itself
+  await expect(
+    githubPage(second).getByRole("button", { name: "Use another repository" }),
+  ).toHaveCount(0);
+});

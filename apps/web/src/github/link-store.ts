@@ -147,21 +147,16 @@ export function createLinkStore(deps: LinkStoreDeps): LinkStore {
         const client = deps.client();
         // the latest name: the project may be renamed or deleted before the end
         const nameNow = () => deps.project(id)?.name ?? project.name;
-        /** `reason` is what the worker said: another tab may have linked or deleted the project. */
-        const ended = (problem: CreateRepoProblem, reason = ""): void => {
-          const deleted =
-            reason === LINK_REFUSALS.deleted || deps.project(id) === null;
-          // the form is gone, or about to be: a toast, whatever the page shows
-          if (deleted || reason === LINK_REFUSALS.linked) {
+        /** `refused`: another tab linked or deleted the project, and `problem` says so. */
+        const ended = (problem: CreateRepoProblem, refused = false): void => {
+          if (deps.project(id) === null) {
             remove(id);
-            const text =
-              created !== null && deleted
-                ? `Created ${created.fullName} on GitHub, but the project was deleted before it could be linked.`
-                : created !== null || reason !== ""
-                  ? problem.message
-                  : null;
-            if (text !== null)
-              deps.notify({ key: `link:${id}`, tone: "error", text });
+            if (created !== null)
+              deps.notify({
+                key: `link:${id}`,
+                tone: "error",
+                text: `Created ${created.fullName} on GitHub, but the project was deleted before it could be linked.`,
+              });
             return;
           }
           fail(id, problem);
@@ -169,8 +164,9 @@ export function createLinkStore(deps: LinkStoreDeps): LinkStore {
             deps.notify({
               key: `link:${id}`,
               tone: "error",
-              text:
-                created === null
+              text: refused
+                ? problem.message
+                : created === null
                   ? `Couldn't create a repository for ${nameNow()}. Open its GitHub page to see why.`
                   : `Created ${created.fullName} on GitHub, but ${nameNow()} isn't linked to it yet. Open its GitHub page to try again.`,
             });
@@ -207,13 +203,19 @@ export function createLinkStore(deps: LinkStoreDeps): LinkStore {
             await deps.workspace().checkLinkable(id);
           } catch (error) {
             const reason = reasonOf(error);
+            const linked = reason === LINK_REFUSALS.linked;
+            const deleted = reason === LINK_REFUSALS.deleted;
             ended(
               {
-                message: `${sentence(reason)} Nothing was created.`,
+                message: linked
+                  ? `${nameNow()} was linked to GitHub in another tab. Nothing was created. Reload this page to see it.`
+                  : deleted
+                    ? `${nameNow()} was deleted in another tab. Nothing was created.`
+                    : `${sentence(reason)} Nothing was created.`,
                 field: null,
                 signIn: false,
               },
-              reason,
+              linked || deleted,
             );
             return;
           }
@@ -233,7 +235,8 @@ export function createLinkStore(deps: LinkStoreDeps): LinkStore {
           phase: { kind: "reading", slug },
           problem: null,
         });
-        let linkReason = "";
+        // another tab linked or deleted the project: this repository can't be linked from here
+        let refused = false;
         try {
           const link = await linkFor(client, created, {
             retry: "Choose Link this project to try again.",
@@ -245,25 +248,33 @@ export function createLinkStore(deps: LinkStoreDeps): LinkStore {
             deps.markCreated(id);
             await deps.workspace().linkProject(id, link);
           } catch (error) {
-            linkReason = reasonOf(error);
+            const reason = reasonOf(error);
+            const linked = reason === LINK_REFUSALS.linked;
+            const deleted = reason === LINK_REFUSALS.deleted;
+            refused = linked || deleted;
             throw new Error(
-              `Created ${slug} on GitHub, but couldn't link this project to it: ${sentence(linkReason)}`,
+              deleted
+                ? `Created ${slug} on GitHub, but ${nameNow()} was deleted before it could be linked.`
+                : linked
+                  ? `Created ${slug} on GitHub, but couldn't link ${nameNow()} to it: it was linked to GitHub in another tab. Reload this page to see it.`
+                  : `Created ${slug} on GitHub, but couldn't link this project to it: ${sentence(reason)}`,
             );
           }
         } catch (error) {
           const cause = error instanceof Error ? error.cause : undefined;
           // trying again can't help with a refused token
-          const refused =
+          const badToken =
             cause instanceof GithubError && cause.kind === "unauthorized";
+          if (refused) update(id, { created: null });
           ended(
             {
-              message: refused
+              message: badToken
                 ? `Created ${slug} on GitHub, but ${TOKEN_REFUSED}`
                 : reasonOf(error),
               field: null,
-              signIn: refused && mode !== "studio",
+              signIn: badToken && mode !== "studio",
             },
-            linkReason,
+            refused,
           );
           return;
         }
