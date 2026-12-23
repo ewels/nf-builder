@@ -1,0 +1,203 @@
+/* The GitHub page (F-722, UX-63): the changes and the commit block at the left, the chosen file's diff filling the rest. */
+.github-page {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* the column scrolls as a whole only when the list's minimum and the commit block don't fit */
+.github-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 340px;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+.github-list {
+  flex: 1 1 auto;
+  min-height: 8rem;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+.github-group h3 {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.github-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.github-path {
+  width: 100%;
+  height: auto;
+  min-height: 28px;
+  justify-content: flex-start;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.github-path[aria-current="true"] {
+  font-weight: var(--weight-semibold);
+  color: var(--accent-text);
+  background: var(--accent-subtle);
+}
+
+/* where the push goes (F-409) */
+.push-target {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.push-target legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.push-target > label:not(.dialog-field) {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.github-commit {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface-2);
+  border-top: 1px solid var(--border);
+}
+
+.github-commit:first-child {
+  /* with no list, the block's surface fills the column */
+  flex: 1 0 auto;
+  border-top: 0;
+}
+
+.github-commit p,
+.github-commit .dialog-field {
+  margin: 0;
+}
+
+.github-commit input[type="text"] {
+  width: 100%;
+}
+
+.push-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.push-submit {
+  width: 100%;
+}
+
+.push-submit[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.push-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.github-diff {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+}
+
+.github-diff-path {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 40px;
+  margin: 0;
+  padding: 0 var(--space-4);
+  overflow: hidden;
+  white-space: nowrap;
+  font-weight: var(--weight-semibold);
+  border-bottom: 1px solid var(--border);
+}
+
+/* the last column is Monaco's overview ruler, so each name sits over its side */
+.github-diff-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr 30px;
+  flex: none;
+  align-items: center;
+  height: 28px;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.github-diff-sides span {
+  padding: 0 var(--space-4);
+}
+
+.github-diff-sides span + span {
+  border-left: 1px solid var(--border);
+}
+
+.github-diff-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.github-diff-body > p {
+  padding: var(--space-3) var(--space-4);
+}
+
+.github-diff .push-diff {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* code.css, which places the editor, loads only with the Code view */
+.github-diff .code-editor-host {
+  position: absolute;
+  inset: 0;
+}
+
+@media (max-width: 1199px) {
+  .github-side {
+    width: 280px;
+  }
+}

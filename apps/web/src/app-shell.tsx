@@ -5,7 +5,6 @@ import { useClipboardKeys } from "./canvas/use-clipboard-keys";
 import { useFileDropGuard } from "./files/drop";
 import { GithubAccountDialogHost } from "./github/github-account-dialog";
 import { GithubControlHost } from "./github/github-control";
-import { PushDialogHost } from "./github/push-dialog-host";
 import { HistoryControls } from "./history/history-controls";
 import { useHistoryKeys } from "./history/use-history-keys";
 import { usePopup } from "./popup/popup-store";
@@ -95,7 +94,7 @@ export function AppShell(): JSX.Element {
   const content = useWorkspace((s) => s.content);
   const onFile = useWorkspace((s) => {
     const kind = s.tabs.find((t) => t.id === s.activeTab)?.kind;
-    return kind === "file" || kind === "moduleSpec" || kind === "changes";
+    return kind === "file" || kind === "moduleSpec";
   });
   const onWorkflow = page === "workflow";
   const counts = onFile || !onWorkflow ? null : canvasCounts(content);
@@ -190,7 +189,6 @@ export function AppShell(): JSX.Element {
       <PopupHost />
       <ProjectDialogs />
       <GithubAccountDialogHost />
-      <PushDialogHost />
       <ToastRegion />
       <StatusBar
         diagnostics={diagnostics}

@@ -170,3 +170,68 @@ describe("F-319 tooltip", () => {
     expect(tip(host)?.textContent).toBe("Delete project");
   });
 });
+
+describe("F-722 a tooltip after a click", () => {
+  const button = (host: HTMLElement) =>
+    host.querySelector("button") as HTMLButtonElement;
+  const pointer = (host: HTMLElement, type: "mouseover" | "mouseout") =>
+    act(() => {
+      host
+        .querySelector(".tooltip-anchor")
+        ?.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+    });
+
+  it("F-722 UX-21: a click or Enter closes it, and it stays closed until the pointer has left or focus comes back", () => {
+    vi.useFakeTimers();
+    const host = mount(
+      <Tooltip text="GitHub, up to date" describe={false} closeOnClick>
+        <button type="button">GitHub</button>
+      </Tooltip>,
+    );
+    // a click: the pointer is on it and the button takes the focus
+    pointer(host, "mouseover");
+    act(() => button(host).focus());
+    expect(tip(host)).not.toBeNull();
+    act(() => button(host).click());
+    expect(tip(host)).toBeNull();
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(tip(host)).toBeNull();
+    // the pointer leaves and comes back
+    pointer(host, "mouseout");
+    act(() => void vi.advanceTimersByTime(200));
+    pointer(host, "mouseover");
+    act(() => void vi.advanceTimersByTime(500));
+    expect(tip(host)).not.toBeNull();
+    // Enter on a focused button is a click
+    pointer(host, "mouseout");
+    act(() => button(host).click());
+    expect(tip(host)).toBeNull();
+    act(() => button(host).blur());
+    act(() => button(host).focus());
+    expect(tip(host)).not.toBeNull();
+  });
+
+  it("F-722 UX-21: a click before the hover delay ends cancels it", () => {
+    vi.useFakeTimers();
+    const host = mount(
+      <Tooltip text="Settings" describe={false} closeOnClick>
+        <button type="button">Settings</button>
+      </Tooltip>,
+    );
+    pointer(host, "mouseover");
+    act(() => button(host).click());
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(tip(host)).toBeNull();
+  });
+
+  it("F-722 UX-21: without closeOnClick a click leaves it open, as for a tooltip that reports the click's result", () => {
+    const host = mount(
+      <Tooltip text="Snapshot" describe={false}>
+        <button type="button">Refresh</button>
+      </Tooltip>,
+    );
+    act(() => button(host).focus());
+    act(() => button(host).click());
+    expect(tip(host)).not.toBeNull();
+  });
+});

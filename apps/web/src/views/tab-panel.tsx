@@ -1,7 +1,6 @@
-import { type JSX, lazy, Suspense } from "react";
+import type { JSX } from "react";
 import { CanvasHost } from "../canvas/canvas-host";
 import { useWorkspace, type WorkflowTab } from "../canvas/canvas-store";
-import { LoadBoundary } from "../code/load-boundary";
 import { fileEditorOf } from "../files/file-kinds";
 import { MarkdownPane } from "../markdown/markdown-pane";
 import { ModuleSpecPane } from "../module-spec/module-spec-pane";
@@ -11,11 +10,6 @@ import { FileCode, PanelLayout } from "./page-panel";
 import { PanelBar } from "./panel-bar";
 import { shownMode, type ViewMode } from "./view-mode";
 import "./views.css";
-
-const ChangesPane = lazy(() => import("../github/changes-pane"));
-
-export const READ_ONLY_CHANGES_NOTE =
-  "The changes show on screens 1024 px or wider.";
 
 export const READ_ONLY_FILE_NOTE =
   "This file opens in the code view on screens 1024 px or wider.";
@@ -47,10 +41,7 @@ export function TabPanel(): JSX.Element {
   const fileMode = tab.kind === "file" ? shownFileMode(tab, readOnly) : null;
   const mode =
     tab.kind === "file" ? (fileMode ?? "code") : shownMode(tab.mode, readOnly);
-  const code =
-    tab.kind === "changes" ? null : (
-      <FileCode key={`code:${session}:${tab.path}`} path={tab.path} />
-    );
+  const code = <FileCode key={`code:${session}:${tab.path}`} path={tab.path} />;
   return (
     <div
       className="tab-panel"
@@ -62,18 +53,8 @@ export function TabPanel(): JSX.Element {
     >
       <PanelBar tab={tab} mode={mode} />
       <div className="panel-body">
-        {tab.kind === "changes" ? (
-          readOnly ? (
-            <p className="read-only-file-note">{READ_ONLY_CHANGES_NOTE}</p>
-          ) : (
-            <LoadBoundary message="The changes couldn't load.">
-              <Suspense fallback={null}>
-                <ChangesPane key={`changes:${session}`} />
-              </Suspense>
-            </LoadBoundary>
-          )
-        ) : (tab.kind === "file" && fileMode === null) ||
-          (tab.kind === "moduleSpec" && readOnly) ? (
+        {(tab.kind === "file" && fileMode === null) ||
+        (tab.kind === "moduleSpec" && readOnly) ? (
           <ReadOnlyFileNote />
         ) : (
           <PanelLayout

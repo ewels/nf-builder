@@ -1,4 +1,4 @@
-// The commit message the push dialog starts with (F-409, UX-63). The user edits the subject (required, trimmed) and the extended description (optional) in two fields.
+// The commit message the GitHub page starts with (F-409, UX-63). The user edits the subject (required, trimmed) and the extended description (optional) in two fields.
 import { type ChangeList, changeCount } from "@nf-builder/sources";
 
 const CAP = 20;

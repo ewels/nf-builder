@@ -2119,7 +2119,7 @@
     {
       "id": "F-409",
       "milestone": "M9",
-      "description": "Commit and push dialog: one commit on the linked branch when it fast-forwards, otherwise a new branch with a pull request link.",
+      "description": "Commit and push: one commit on the linked branch when it fast-forwards, otherwise a new branch with a pull request link.",
       "spec": [
         "IO-17",
         "IO-18",
@@ -2132,7 +2132,7 @@
       ],
       "steps": [
         "With the branch unchanged, Commit and push sends one commit whose tree holds the edits and keeps skipped files and modes, fast-forwards the branch, and the change list is empty after",
-        "With the branch moved on GitHub, the dialog says it can't update the branch and offers a new branch with a prefilled `nf-builder/<date>-<n>` name the user can change; the push creates that branch and links to the compare page. With the branch unchanged the user can still choose a new branch; nothing falls back to another target on its own",
+        "With the branch moved on GitHub, the GitHub page says it can't update the branch and offers a new branch with a prefilled `nf-builder/<date>-<n>` name the user can change; the push creates that branch and links to the compare page. With the branch unchanged the user can still choose a new branch; nothing falls back to another target on its own",
         "A failed push (401, 403, network) leaves the project, baseline and source unchanged and shows the reason; the token appears in no request URL, console message or error text"
       ],
       "passes": true,
@@ -2151,7 +2151,7 @@
         "F-408"
       ],
       "steps": [
-        "The rail's GitHub item says not linked, signed out, up to date and 'N changes' for the matching projects, and opens the push dialog",
+        "The rail's GitHub item says not linked, signed out, up to date and 'N changes' for the matching projects, and opens the GitHub page (ADR 0134)",
         "The welcome page lists each linked project's change count",
         "With unpushed changes a reload asks first; after a push, or with no changes, it does not"
       ],
@@ -2161,7 +2161,7 @@
     {
       "id": "F-411",
       "milestone": "M9",
-      "description": "Side-by-side diffs of changed files in a Changes tab opened from the push dialog.",
+      "description": "Side-by-side diffs of changed files on the GitHub page.",
       "spec": [
         "UX-63",
         "ADR-0114"
@@ -2170,9 +2170,9 @@
         "F-409"
       ],
       "steps": [
-        "Choosing a modified file in the push dialog closes it and opens the Changes tab on that file with a Monaco diff of the baseline text against the current text, the baseline fetched once per file",
+        "Choosing a modified file on the GitHub page shows a Monaco diff of the baseline text against the current text, the baseline fetched once per file",
         "An added file shows an empty left side and a deleted file an empty right side",
-        "The Changes tab lists the changed files as Added, Modified and Deleted and its Commit and push… button opens the dialog; after a push it says No changes to push, and opening another project closes it"
+        "The page lists the changed files as Added, Modified and Deleted beside the commit form; after a push it says No changes to push, and opening another project shows that project's changes (ADR 0134)"
       ],
       "passes": true,
       "notes": "Passes 2026-12-16 (e2e/github-diff.spec.ts); baseline SHAs come from the workspace, blobs are fetched once per repository and SHA. 2026-12-16: diffs moved from the dialog to a Changes tab and step 1 reworded, step 3 added (maintainer; ADR 0120 point 2)."
@@ -2217,7 +2217,7 @@
         "F-410"
       ],
       "steps": [
-        "Signed in, Start blank with Create a GitHub repository ticked creates a private repository named after the project under the signed-in account, links the project to it and opens Commit and push with Commit directly to its default branch selected; after the push the rail's GitHub item says up to date",
+        "Signed in, Start blank with Create a GitHub repository ticked creates a private repository named after the project under the signed-in account, links the project to it and opens the GitHub page with Commit directly to its default branch selected; after the push the rail's GitHub item says up to date",
         "From a template does the same; the template's README.md shows as modified and replaces GitHub's starting README on the first push",
         "A name that already exists and a token that may not create repositories each keep the New project dialog open with a message on the repository fields saying what to do, and create nothing",
         "Signed out, the option is unavailable and offers Sign in to GitHub…",
@@ -2362,7 +2362,7 @@
         "Every failure state of the old dialog is reachable and offers the same recovery",
         "Signed out, the page shows the changes and offers Sign in to GitHub…"
       ],
-      "passes": false,
+      "passes": true,
       "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
     },
     {

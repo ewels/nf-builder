@@ -1,5 +1,5 @@
-// What the page knows about the open project's GitHub state (F-409, F-410): whether the Commit and push dialog is open, and the last
-// head check, the open project's changes and the welcome page's counts (F-410). Vanilla zustand plus a hook, like
+// What the page knows about the open project's GitHub state (F-409, F-410): the last head check, the open project's changes,
+// the file chosen on the GitHub page and the welcome page's counts (F-410). Vanilla zustand plus a hook, like
 // `account-store.ts`. Nothing polls GitHub: the changes are read when the open project, its source or its save state changes.
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
@@ -18,29 +18,18 @@ export interface GithubSyncState {
   readonly currentId: string | null;
   /** Counted changes per GitHub-linked project for the welcome page; null until loaded or when the project has no baseline yet. */
   readonly counts: Readonly<Record<string, number | null>> | null;
-  /** The last head check for a project (the dialog opened, or Refresh); memory only. */
+  /** The last head check for a project (the GitHub page checked it); memory only. */
   readonly remote: {
     readonly projectId: string;
     readonly sourceSha: string;
     readonly head: string | null;
   } | null;
-  readonly push: {
-    readonly open: boolean;
-    readonly opener: HTMLElement | null;
-    /** Whether closing the dialog gives focus back to its opener; false when it closed to show a change. */
-    readonly returnFocus: boolean;
-    /** The dialog closed to show a change, so the host keeps the draft. */
-    readonly handOff: boolean;
-  };
-  /** Ids of projects created with a new repository in this session: until their first push the push dialog starts on the direct option (F-413, ADR 0125 point 4). Memory only. */
+  /** Ids of projects created with a new repository in this session: until their first push the GitHub page starts on the direct option (F-413, ADR 0125 point 4). Memory only. */
   readonly createdWithRepo: ReadonlySet<string>;
   /** True when the last read of the open project's changes failed and nothing is shown for it (F-411). */
   readonly refreshFailed: boolean;
-  /** The Changes tab's selected path, memory only; `focusPending` is a one-shot: the selected row should take focus (F-411). */
-  readonly changes: {
-    readonly path: string | null;
-    readonly focusPending: boolean;
-  };
+  /** The file chosen on the GitHub page, memory only (F-411). */
+  readonly changePath: string | null;
 }
 
 export interface GithubSyncActions {
@@ -51,18 +40,8 @@ export interface GithubSyncActions {
   noteRemote(projectId: string, sourceSha: string, head: string | null): void;
   /** Records that this project was created with a new repository (F-413). */
   markCreated(projectId: string): void;
-  openPush(opener?: HTMLElement | null): void;
-  closePush(options?: {
-    readonly returnFocus?: boolean;
-    readonly handOff?: boolean;
-  }): void;
-  /** Selects a path in the Changes tab; `focus` sets the one-shot `focusPending`. */
-  selectChange(
-    path: string | null,
-    options?: { readonly focus?: boolean },
-  ): void;
-  /** Clears `focusPending` once the row has taken focus. */
-  consumeFocus(): void;
+  /** Chooses the file whose diff the GitHub page shows. */
+  selectChange(path: string): void;
 }
 
 export type GithubSyncStore = StoreApi<GithubSyncState & GithubSyncActions>;
@@ -103,7 +82,7 @@ export function createGithubSyncStore(
         if (deps.projects().getState().status.current?.id === id)
           set({ current, currentId: id, refreshFailed: false });
       } catch {
-        // the control keeps what it showed; the Changes tab offers Retry when it has nothing
+        // the rail keeps what it showed; the GitHub page offers Retry when it has nothing
         if (deps.projects().getState().status.current?.id === id)
           set({ refreshFailed: true });
       }
@@ -115,41 +94,14 @@ export function createGithubSyncStore(
         // the rows read without a count
       }
     },
-    push: { open: false, opener: null, returnFocus: true, handOff: false },
-    changes: { path: null, focusPending: false },
+    changePath: null,
     noteRemote(projectId, sourceSha, head) {
+      // there is one slot: a push ending for another project mustn't replace the open one's (its page checks again)
+      if (deps.projects().getState().status.current?.id !== projectId) return;
       set({ remote: { projectId, sourceSha, head } });
     },
-    openPush(opener) {
-      set({
-        push: {
-          open: true,
-          opener: opener ?? null,
-          returnFocus: true,
-          handOff: false,
-        },
-      });
-    },
-    closePush(options) {
-      set((s) => ({
-        push: {
-          open: false,
-          opener: s.push.opener,
-          returnFocus: options?.returnFocus ?? true,
-          handOff: options?.handOff ?? false,
-        },
-      }));
-    },
-    selectChange(path, options) {
-      set((s) => ({
-        changes: {
-          path,
-          focusPending: options?.focus === true ? true : s.changes.focusPending,
-        },
-      }));
-    },
-    consumeFocus() {
-      set((s) => ({ changes: { ...s.changes, focusPending: false } }));
+    selectChange(path) {
+      set({ changePath: path });
     },
   }));
 }
@@ -180,12 +132,9 @@ export function watchProjects(
     if (project === lastProject && save === lastSave) return;
     const projectChanged = project !== lastProject;
     const id = c?.id ?? "";
-    // the Changes tab's selection belongs to one project
+    // the chosen file belongs to one project
     if (id !== lastId)
-      sync.setState({
-        changes: { path: null, focusPending: false },
-        refreshFailed: false,
-      });
+      sync.setState({ changePath: null, refreshFailed: false });
     lastId = id;
     lastProject = project;
     lastSave = save;

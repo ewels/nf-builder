@@ -82,15 +82,7 @@ export function TabStripView({
                 tabIndex={activeTab === t.id ? 0 : -1}
                 onClick={() => onSelect(t.id)}
               >
-                <GlyphIcon
-                  name={
-                    t.kind === "workflow"
-                      ? "workflow"
-                      : t.kind === "changes"
-                        ? "sync"
-                        : "file"
-                  }
-                />
+                <GlyphIcon name={t.kind === "workflow" ? "workflow" : "file"} />
                 <span className="workflow-tab-label">{t.label}</span>
                 {closable(t) ? (
                   // pointer-only: keyboard users close with Delete, so this stays out of the tab order and the a11y tree

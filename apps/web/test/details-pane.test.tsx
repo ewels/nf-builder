@@ -9,11 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { DetailsContent } from "../src/canvas/canvas-store";
 import { DetailsHeaderView } from "../src/details/details-header";
-import {
-  ChangesDetailsView,
-  DetailsBody,
-  diagnosticsAt,
-} from "../src/details/details-pane";
+import { DetailsBody, diagnosticsAt } from "../src/details/details-pane";
 import { DiagnosticList } from "../src/details/diagnostic-list";
 import { NodeDetailsView } from "../src/details/node-details";
 import { readable } from "../src/details/port-list";
@@ -1029,15 +1025,5 @@ describe("F-506 registry details in the panes", () => {
       <WorkflowSummaryView summary={summary} />,
     );
     expect(plain).not.toContain("Unknown version");
-  });
-});
-
-describe("F-411 details for the Changes tab", () => {
-  it("F-411 UX-63: the Changes tab's details name the repository and give no node hint", () => {
-    const html = renderToStaticMarkup(<ChangesDetailsView repo="o/n" />);
-    expect(html).toContain("Changes to push to GitHub");
-    expect(html).toContain("o/n");
-    expect(html).not.toContain("Nothing selected");
-    expect(html).not.toContain("Tab");
   });
 });

@@ -20,6 +20,18 @@ describe("IO-01 unsaved work", () => {
     ).toBe(false);
   });
 
+  it("F-722 IO-01: a running push asks before leaving, with or without an open project", () => {
+    for (const hasProject of [true, false])
+      expect(
+        hasUnsavedWork({
+          hasProject,
+          save: save("saved"),
+          drafts: 0,
+          pushing: true,
+        }),
+      ).toBe(true);
+  });
+
   it("IO-01: a save pending or in flight, or a failed save, is unsaved work", () => {
     for (const status of ["saving", "failed"] as const)
       expect(

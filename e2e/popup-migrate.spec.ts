@@ -67,6 +67,26 @@ test("F-322 step 2 UX-45 LA-14: Migrate to typed on LEGACY_COUNT shows the diff,
   await expect(diff).toContainText("tuple val(meta), path(reads)");
   await expect(diff).toContainText("tuple(meta: Map, reads: Path)");
   await expect(form).toContainText("main.nf (2 reads)");
+  // each side's input keeps its name when the diff turns inline and back at 900 px (QA-10)
+  const label = "Legacy and typed code of LEGACY_COUNT";
+  for (const width of [700, 920, 700, 920]) {
+    await diff.evaluate((el, w) => {
+      (el as HTMLElement).style.width = `${w}px`;
+    }, width);
+    await expect(diff.locator(".monaco-diff-editor.side-by-side")).toHaveCount(
+      width > 900 ? 1 : 0,
+    );
+    for (const [side, name] of [
+      ["original", `${label}, before`],
+      ["modified", `${label}, after`],
+    ])
+      await expect(
+        diff.locator(`.${side}-in-monaco-diff-editor .native-edit-context`),
+      ).toHaveAttribute("aria-label", new RegExp(`^${name}`));
+  }
+  await diff.evaluate((el) => {
+    (el as HTMLElement).style.width = "";
+  });
   await confirm.click();
   await expect(form).toHaveCount(0);
   await expect(dialog(page)).toHaveCount(0);

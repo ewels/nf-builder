@@ -4,6 +4,7 @@ import { type JSX, lazy, useEffect } from "react";
 import { useStore } from "zustand";
 import { ConfigPage } from "./config-page";
 import { DocsPage } from "./docs-page";
+import { GithubPage } from "./github-page";
 import { MetroPage } from "./metro-page";
 import { LazyBody, PageFrame } from "./page-frame";
 import { type Page, pageStore } from "./page-store";
@@ -15,23 +16,6 @@ const SettingsPage = lazy(() => import("./settings-page"));
 const languageVersions = installedPackVersions();
 
 type ProjectPageName = Exclude<Page, "workflow">;
-
-/** Settings, and the GitHub page that nothing opens until F-722. */
-function ProjectWidePage({
-  page,
-}: {
-  readonly page: "github" | "settings";
-}): JSX.Element {
-  return (
-    <PageFrame title={page === "github" ? "GitHub" : "Project settings"}>
-      {page === "github" ? null : (
-        <LazyBody>
-          <SettingsPage languageVersions={languageVersions} />
-        </LazyBody>
-      )}
-    </PageFrame>
-  );
-}
 
 export function ProjectPage({
   page,
@@ -58,7 +42,15 @@ export function ProjectPage({
       return <MetroPage />;
     case "docs":
       return <DocsPage />;
-    default:
-      return <ProjectWidePage page={page} />;
+    case "github":
+      return <GithubPage />;
+    case "settings":
+      return (
+        <PageFrame title="Project settings">
+          <LazyBody>
+            <SettingsPage languageVersions={languageVersions} />
+          </LazyBody>
+        </PageFrame>
+      );
   }
 }

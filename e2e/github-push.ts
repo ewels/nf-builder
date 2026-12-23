@@ -1,15 +1,17 @@
-// A repository with a fake remote behind it, and the push dialog's locators, for the F-408 and F-409 end-to-end tests.
+// A repository with a fake remote behind it, and the GitHub page's locators, for the F-408, F-409 and F-722 end-to-end tests.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import {
   createFakeRemote,
   type FakeFile,
   type FakeRemote,
 } from "../packages/sources/test/fixtures/github/fake-remote.ts";
 import { REPO_ROOT } from "../scripts/check-common.ts";
+import { canvasReady } from "./canvas.ts";
+import { importFromGithub, reportDialog } from "./github-import.ts";
 import { type MockRepo, repoFromFiles } from "./github-mock.ts";
-import { rail } from "./rail.ts";
+import { openPage, railGithub } from "./rail.ts";
 
 const read = (...parts: string[]): Buffer =>
   readFileSync(join(REPO_ROOT, ...parts));
@@ -61,56 +63,74 @@ export function pushRepo(): MockRepo & { readonly remote: FakeRemote } {
   };
 }
 
-/** The rail's GitHub item of a GitHub-linked project (F-410, F-719): it opens Commit and push; its name is "GitHub, <state>". */
-export const githubControl = (page: Page): Locator =>
-  rail(page).locator('[data-action="push"]');
-
-/** The Changes tab (F-411) and the panel it fills. */
-export const changesTab = (page: Page): Locator =>
-  page.getByRole("tab", { name: "Changes" });
-export const changesPanel = (page: Page): Locator =>
-  page.locator("#canvas-panel");
-
-export const pushDialog = (page: Page): Locator =>
-  page.getByRole("dialog", { name: "Commit and push" });
-
-/** Opens the Commit and push dialog from the rail and waits for the changes to load. */
-export async function openPushDialog(page: Page): Promise<Locator> {
-  await githubControl(page).click();
-  const dialog = pushDialog(page);
-  await dialog.waitFor();
-  await dialog
-    .getByRole("button", { name: "Commit and push" })
-    .or(dialog.getByRole("button", { name: "Sign in to GitHub…" }))
-    .waitFor();
-  return dialog;
+/** Imports the repository through the dialog and closes the report: its project is open on Workflow. */
+export async function importLinked(page: Page): Promise<void> {
+  const dialog = await importFromGithub(page, PUSH_REPO, "");
+  await dialog.waitFor({ state: "hidden" });
+  const report = reportDialog(page);
+  await expect(report).toBeVisible({ timeout: 30_000 });
+  await report.getByRole("button", { name: "Done" }).click();
+  await canvasReady(page);
 }
 
-/** The "Commit directly to the <branch> branch" radio. */
-export const directOption = (page: Page, branch = "main"): Locator =>
-  pushDialog(page).getByRole("radio", {
-    name: `Commit directly to the ${branch} branch`,
+/** The rail's GitHub item (F-410, F-719): it opens the GitHub page; its name is "GitHub, <state>". */
+export const githubControl = (page: Page): Locator => railGithub(page);
+
+export const githubPage = (page: Page): Locator =>
+  page.getByRole("main", { name: "GitHub" });
+
+export const pushButton = (page: Page): Locator =>
+  githubPage(page).getByRole("button", {
+    name: /^Commit and push \d+ files?$/,
   });
 
-/** The "Create a new branch for this commit and start a pull request" radio. */
+/** Waits until a linked project's GitHub page has read the changes and checked the branch. */
+export async function githubPageReady(page: Page): Promise<void> {
+  const main = githubPage(page);
+  await expect(main.locator(".github-commit")).toBeVisible();
+  await expect(main.getByText("Checking the changes…")).toHaveCount(0);
+}
+
+/** Opens a linked project's GitHub page from the rail and waits for the check to end. From the page itself, leaves it first. */
+export async function openGithubPage(page: Page): Promise<Locator> {
+  const main = githubPage(page);
+  if ((await main.count()) > 0) await openPage(page, "Workflow");
+  await githubControl(page).click();
+  await githubPageReady(page);
+  return main;
+}
+
+/** The "Commit directly to <branch>" radio. */
+export const directOption = (page: Page, branch = "main"): Locator =>
+  githubPage(page).getByRole("radio", {
+    name: `Commit directly to ${branch}`,
+    exact: true,
+  });
+
+/** The "Create a new branch" radio. */
 export const newBranchOption = (page: Page): Locator =>
-  pushDialog(page).getByRole("radio", {
-    name: "Create a new branch for this commit and start a pull request",
+  githubPage(page).getByRole("radio", {
+    name: "Create a new branch",
+    exact: true,
   });
 
 /**
- * Sets the commit message (and the extended description when given) and presses Commit and push. The dialog starts on the new-branch
- * option for a project nf-builder hasn't pushed; `direct` picks "Commit directly to the main branch" first.
+ * Sets the commit message (and the extended description when given) and presses Commit and push. The page starts on the new-branch
+ * option for a project nf-builder hasn't pushed; `direct` picks "Commit directly to main" first.
  */
 export async function pushWith(
   page: Page,
   message: string,
   o: { direct?: boolean; description?: string } = {},
 ): Promise<void> {
-  const dialog = pushDialog(page);
+  const main = githubPage(page);
   if (o.direct) await directOption(page).check();
-  await dialog.getByLabel("Commit message").fill(message);
+  await main.getByLabel("Commit message").fill(message);
   if (o.description !== undefined)
-    await dialog.getByLabel("Extended description").fill(o.description);
-  await dialog.getByRole("button", { name: "Commit and push" }).click();
+    await main.getByLabel("Extended description").fill(o.description);
+  await pushButton(page).click();
 }
+
+/** Closes the result of a push. */
+export const closeResult = (page: Page): Promise<void> =>
+  githubPage(page).getByRole("button", { name: "Close", exact: true }).click();

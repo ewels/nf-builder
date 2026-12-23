@@ -10,7 +10,7 @@ export const rail = (root: Root): Locator =>
 export const railItem = (root: Root, name: string | RegExp): Locator =>
   rail(root).getByRole("button", { name, exact: typeof name === "string" });
 
-/** The GitHub item, whatever its state (`data-state`, `data-action`). */
+/** The GitHub item, whatever its state (`data-state`). */
 export const railGithub = (root: Root): Locator =>
   rail(root).locator(".rail-github button");
 
