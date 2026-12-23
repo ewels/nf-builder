@@ -1457,3 +1457,9 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Review: one blocking finding, fixed: a second tab with an old project list could create repositories that could never be linked. The worker now reads the stored project again before GitHub is asked. The first fix also showed that tab the new link, which let it push its old files over the other tab's work; a refusal now changes nothing in the tab and asks for a reload. Also fixed: a failure after signing out gave no reason, "Use another repository" could lose the focus, and long repository names ran off the page.
 - Follow-up: renaming a project in a second tab can let it push old files (issue 144, found by reading). If the connection drops after GitHub created the repository, the app says nothing was created (New project does too). A live check of tokens limited to selected repositories (issue 121). The screens in `docs/design/screens/` and the documentation site are retaken in a PR of their own.
 - Blockers: none new.
+
+## 2026-12-23 · Screens retaken after the editor rail · Claude (maintainer-directed)
+- Did: closes the work of issue 132 (F-719 to F-725). Retook every screen in `docs/design/screens/` and the documentation site, and reprinted the style guide. New screens: Samplesheets, GitHub and Project settings. The capture spec opens the pages from the rail.
+- State: `pnpm check` green. No app code changed. The screens come from a production build of `main` at F-724, in the sandbox's Chromium; F-725 changes only the GitHub page of a project that isn't linked, which none of them shows.
+- Follow-up: issues 138 to 140 (metro map) and 144 (renaming in a second tab).
+- Blockers: none new.
