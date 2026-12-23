@@ -81,9 +81,10 @@ Design reference: [DESIGN.md](../../DESIGN.md) and the [style guide](../design/s
 |---|---|
 | UX-80 | When the project has `.github/workflows/docs.yml`, the Docs site page is a preview of the published site in the app's own style. A list at its left has Overview, Parameters, Workflows, Processes and Functions, each only when the site has that section, with the declarations under their section. A second group, "In the repository, not on the site", has Usage and Output. Publishing is last and has the files, the missing ones to add, and the GitHub Pages step (ADR 0139). |
 | UX-81 | The rendered text is the editor: README, parameter, workflow, process and function descriptions are edited where they are shown, with no edit mode. Empty descriptions show a placeholder. A toolbar and shortcuts format headings, bold, italic, code, links, lists, quotes and code blocks. Typing Markdown (`# `, `- `, `1. `, `> `, three backticks, `**x**`, `*x*`, `` `x` ``) formats it. Names, types, defaults and patterns are read-only. |
-| UX-82 | Each region names its source as path and line, and a button opens it there. Text the site leaves out is marked "Not on the site" and stays editable. |
+| UX-82 | Each region names its source as path and line, and a button opens it there in Split (UX-85). Text the site leaves out is marked "Not on the site" and stays editable. |
 | UX-83 | Edits reach the project 300 ms after typing stops, on blur, on leaving the page, and before undo, redo, export and push. A burst of typing in one field is one undo step. Ctrl+Z in a field undoes in that field. A refused text stays in the field with the reason. A change from elsewhere replaces the text of a field with no unsent edit and keeps its focus. |
 | UX-84 | Each editor is a named text box, the toolbar is one tab stop with arrow keys, and Tab leaves an editor. Links don't open while editing; the link popover has Open. |
+| UX-85 | The Docs site page has Preview and Split. In Split the code beside the preview shows the file of the field last used, with the place it writes highlighted, and changes as the edit is applied; the focus stays in the field. Typing in the code changes the preview. When both hold an unsent change to one file, changes in different places are both kept. A source link opens Split at its place. |
 
 ## Keyboard
 
