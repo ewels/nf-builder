@@ -221,6 +221,11 @@ html.is-resizing body * {
   white-space: nowrap;
 }
 
+/* the width of "Saved in this browser" and its tick, so Undo and Redo keep their place while a save runs */
+.save-state.is-steady {
+  min-width: 140px;
+}
+
 .header-divider {
   flex: none;
   width: 1px;

@@ -31,11 +31,14 @@ function SaveState({
   saved,
   failed,
   hidden = false,
+  steady = false,
 }: {
   readonly label: string;
   readonly saved: boolean;
   readonly failed: string | null;
   readonly hidden?: boolean;
+  /** Keeps one width as the label changes. */
+  readonly steady?: boolean;
 }): JSX.Element {
   return (
     <p
@@ -43,6 +46,7 @@ function SaveState({
         "save-state",
         failed === null ? "" : "is-failed",
         hidden ? "visually-hidden" : "",
+        steady ? "is-steady" : "",
       ]
         .filter(Boolean)
         .join(" ")}
@@ -180,7 +184,12 @@ export function AppHeader({
       </div>
       <Divider />
       {projectControls}
-      <SaveState label={saveLabel} saved={saved} failed={saveFailed} />
+      <SaveState
+        label={saveLabel}
+        saved={saved}
+        failed={saveFailed}
+        steady={canExport}
+      />
       {history}
       <div className="header-actions">
         <DocsLink icon />

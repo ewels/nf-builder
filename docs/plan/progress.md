@@ -1480,3 +1480,11 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - State: `pnpm check` green; the UX-60 end-to-end tests green locally. The card looks the same at rest, so no `@visual` baseline should change.
 - Follow-up: a project's name can no longer be selected with the mouse on this card.
 - Blockers: none new.
+
+## 2026-12-23 · Header tooltips and a steady save label · Claude (maintainer-directed)
+- Did: maintainer request. A tooltip opens below its button when it doesn't fit above, and moves sideways to stay in the window: Undo's and Redo's were above the window, and Theme's ran past its right edge. A tooltip closes when the pointer leaves, also after a click. The save label keeps the width of "Saved in this browser", so Undo and Redo no longer move 91 px while a save runs.
+- Decisions: [ADR 0139](../adr/0139-tooltip-placement.md) (amends ADR 0071's Tooltips point). UX-01 amended.
+- Review: two findings, both fixed: a pointer passing over a button closed the tooltip its keyboard focus had opened, and the first problem row's tooltip could open upwards, where the list cuts it off.
+- Tests: seven end-to-end specs focused a button by script after mouse clicks, which isn't keyboard focus. They now press a key first or hover, with the same assertions.
+- Follow-up: `e2e/layout.spec.ts` (F-207 step 2) and `e2e/palette-add.spec.ts` (F-301 UX-15, panned viewport) fail now and then in the sandbox, on `main` too.
+- Blockers: none new.

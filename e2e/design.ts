@@ -16,6 +16,16 @@ import { tokenColour } from "./tokens.ts";
 export const SCHEMES = ["light", "dark"] as const;
 export type Scheme = (typeof SCHEMES)[number];
 
+/** Whether nothing covers the element or cuts it off: its middle and both ends are the topmost thing there. */
+export const uncovered = (locator: Locator): Promise<boolean> =>
+  locator.evaluate((el) => {
+    (el as HTMLElement).style.pointerEvents = "auto";
+    const r = el.getBoundingClientRect();
+    return [r.left + 2, r.left + r.width / 2, r.right - 2].every((x) =>
+      el.contains(document.elementFromPoint(x, r.top + r.height / 2)),
+    );
+  });
+
 /** A computed style property of the element (or its pseudo-element). */
 export const style = (
   locator: Locator,

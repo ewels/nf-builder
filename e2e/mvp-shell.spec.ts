@@ -201,6 +201,8 @@ test("F-319 step 3 UX-21 QA-10: the canvas controls show a tooltip on keyboard f
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await blankProject(page, "tooltips");
   const controls = page.locator(".react-flow__controls");
+  // a key first: script focus after a mouse click isn't :focus-visible
+  await page.keyboard.press("Shift");
   for (const name of [
     "Zoom in",
     "Zoom out",
