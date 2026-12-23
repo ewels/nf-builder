@@ -1,6 +1,10 @@
 import type { ChangeList } from "@nf-builder/sources";
 import { describe, expect, it } from "vitest";
-import { changeEntries, GROUPS, pickChange } from "../src/github/changes-tab";
+import {
+  changeEntries,
+  GROUPS,
+  pickChange,
+} from "../src/github/change-entries";
 
 const list: ChangeList = {
   added: ["b.md", "a.md"],
@@ -9,7 +13,7 @@ const list: ChangeList = {
   managed: [{ path: ".nf-builder/layout.json", change: "modified" }],
 };
 
-describe("F-411 changes tab list", () => {
+describe("F-411 change entries", () => {
   it("F-411 UX-63: changeEntries lists added, modified, deleted in order and never the layout sidecar", () => {
     expect(GROUPS.map((g) => g.label)).toEqual([
       "Added",

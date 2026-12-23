@@ -24,6 +24,8 @@ interface TooltipProps {
   readonly describe?: boolean;
   /** Hover delay in ms before it shows; 0 shows it synchronously on pointer enter. */
   readonly delay?: number;
+  /** A click closes it, for a child that leads elsewhere: the tooltip would cover what it opened. */
+  readonly closeOnClick?: boolean;
   readonly children: ReactElement<{
     "aria-label"?: string;
     "aria-describedby"?: string;
@@ -36,6 +38,7 @@ export function Tooltip({
   side = "top",
   describe = true,
   delay = HOVER_DELAY_MS,
+  closeOnClick = false,
   children,
 }: TooltipProps): JSX.Element {
   const id = useId();
@@ -80,11 +83,18 @@ export function Tooltip({
     }, LEAVE_GRACE_MS);
   };
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the child is a button, whose Enter and Space are clicks
     // biome-ignore lint/a11y/noStaticElementInteractions: the wrapper only listens for pointer, focus and Escape of its one child
     <span
       className="tooltip-anchor"
       onMouseEnter={enter}
       onMouseLeave={leave}
+      // used: it closes, and only the pointer coming back or the focus returning opens it again
+      onClick={() => {
+        if (!closeOnClick) return;
+        clear();
+        setShown(false);
+      }}
       onFocus={() => {
         focused.current = true;
         clear();

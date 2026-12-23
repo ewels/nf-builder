@@ -339,7 +339,7 @@ export async function openProjectDb(
       let next: ProjectMeta | undefined;
       await write(async (tx) => {
         const meta = await readMeta(tx, id);
-        if (!meta) throw new Error("This project was deleted in another tab.");
+        if (!meta) throw new Error("This project was deleted.");
         if (meta.source?.kind !== "github" || meta.source.sha !== push.from)
           throw new Error(
             "This project's GitHub source changed in another tab.",

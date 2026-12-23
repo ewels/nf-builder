@@ -1,4 +1,4 @@
-// The baseline text of a file for the push dialog's diffs (F-411, UX-63): one blob read per (repository, blob SHA), kept for the
+// The baseline text of a file for the GitHub page's diffs (F-411, UX-63): one blob read per (repository, blob SHA), kept for the
 // session. A failed read is evicted, so Retry asks again.
 
 import type { GithubClient, RepoRef } from "@nf-builder/sources/github";

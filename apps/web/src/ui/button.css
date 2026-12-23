@@ -159,7 +159,7 @@ input[type="file"]:disabled::file-selector-button {
   cursor: not-allowed;
 }
 
-/* An anchor styled as a primary or secondary button (the push dialog's links): no underline, and a:hover would otherwise turn the text accent on accent. A ghost anchor keeps the link underline. */
+/* An anchor styled as a primary or secondary button (View commit, Start a pull request): no underline, and a:hover would otherwise turn the text accent on accent. A ghost anchor keeps the link underline. */
 a.btn-primary,
 a.btn-secondary {
   text-decoration: none;

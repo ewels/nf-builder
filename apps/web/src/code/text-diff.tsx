@@ -4,8 +4,12 @@
 import type { JSX } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { EditorLanguage } from "../files/file-kinds";
+import { followModel } from "./follow-model";
 import { codeEditorLook, registerLanguage } from "./languages";
 import { monaco } from "./monaco";
+
+/** The text without a byte order mark, which the model made from it holds apart: an edit would add it as a character. */
+const bare = (text: string): string => text.replace(/^\uFEFF/, "");
 
 interface Mounted {
   readonly original: monaco.editor.ITextModel;
@@ -20,6 +24,8 @@ export default function TextDiff(props: {
   readonly modified: string;
   /** The editor's accessible name. */
   readonly label: string;
+  /** Stays side by side however narrow it is; otherwise Monaco turns inline at 900 px (F-722). */
+  readonly sideBySide?: boolean;
 }): JSX.Element {
   const host = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -41,12 +47,12 @@ export default function TextDiff(props: {
           fragment: name,
         });
       const original = monaco.editor.createModel(
-        latest.current.original,
+        bare(latest.current.original),
         language,
         uri("original"),
       );
       const modified = monaco.editor.createModel(
-        latest.current.modified,
+        bare(latest.current.modified),
         language,
         uri("modified"),
       );
@@ -61,12 +67,29 @@ export default function TextDiff(props: {
         readOnly: true,
         originalEditable: false,
         renderSideBySide: true,
+        ...(latest.current.sideBySide === true
+          ? { useInlineViewWhenSpaceIsLimited: false }
+          : {}),
         enableSplitViewResizing: false,
         minimap: { enabled: false },
         scrollBeyondLastLine: false,
         ariaLabel: label,
       });
       editor.setModel({ original, modified });
+      // the diff editor clears each side's own label whenever it lays its options out again, as when it turns inline
+      // or back (QA-10)
+      for (const [side, name] of [
+        [editor.getOriginalEditor(), `${label}, before`],
+        [editor.getModifiedEditor(), `${label}, after`],
+      ] as const) {
+        const keep = () => {
+          if (side.getRawOptions().ariaLabel !== name)
+            side.updateOptions({ ariaLabel: name });
+        };
+        const listener = side.onDidChangeConfiguration(keep);
+        cleanup.push(() => listener.dispose());
+        keep();
+      }
       cleanup.push(() => editor.dispose());
       setMounted({ original, modified });
       cleanup.push(() => setMounted(null));
@@ -79,10 +102,13 @@ export default function TextDiff(props: {
     };
   }, [name, language, label]);
 
-  // the modified side follows its prop (the types the user enters in Migrate to typed)
+  // the modified side follows its prop (the types the user enters in Migrate to typed, an undo on the GitHub page) by
+  // an edit, so the scroll position stays
   useEffect(() => {
-    if (mounted !== null && mounted.modified.getValue() !== props.modified)
-      mounted.modified.setValue(props.modified);
+    if (mounted === null) return;
+    const text = bare(props.modified);
+    if (mounted.modified.getValue() !== text)
+      followModel(mounted.modified, text);
   }, [mounted, props.modified]);
 
   return (

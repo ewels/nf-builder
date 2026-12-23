@@ -1,5 +1,5 @@
-// The steps behind the Commit and push dialog (F-409, IO-17, IO-18): prepare (changes, baseline for a legacy project, head check),
-// then push and record. No React; the dialog host drives it.
+// The steps behind a commit and push (F-409, IO-17, IO-18): prepare (changes, baseline for a legacy project, head check),
+// then push and record. No React; the push store drives it.
 import { baselineFromTree, type ChangeList } from "@nf-builder/sources";
 import {
   branchNameProblem,
@@ -14,12 +14,7 @@ import {
   parseRepoInput,
   pushChanges,
 } from "@nf-builder/sources/github";
-import type {
-  GithubSource,
-  ProjectMeta,
-  WorkspaceApi,
-} from "../workspace/types";
-import { defaultCommitMessage } from "./commit-message";
+import type { GithubSource, WorkspaceApi } from "../workspace/types";
 import { type PushProblem, pushProblem } from "./push-messages";
 
 export interface PushFlowDeps {
@@ -36,8 +31,6 @@ export interface PushPreparation {
   readonly projectId: string;
   readonly source: GithubSource;
   readonly changes: ChangeList;
-  /** The baseline blob SHA of each modified and deleted path (F-411). */
-  readonly baselineShas: Readonly<Record<string, string>>;
   readonly count: number;
   /** A baseline was just built from source.sha for a legacy project: files deleted before nf-builder tracked changes are missing. */
   readonly adopted: boolean;
@@ -46,7 +39,6 @@ export interface PushPreparation {
   readonly checkProblem: PushProblem | null;
   /** The first free "nf-builder/<date>-<n>" name now: what the New branch field starts with. */
   readonly preview: string;
-  readonly message: string;
 }
 
 const repoOf = (source: GithubSource) => {
@@ -170,7 +162,7 @@ export async function preparePush(
   }
   if (result.kind !== "ok")
     throw new Error("This project isn't linked to a GitHub repository.");
-  const { source, changes, baselineShas } = result;
+  const { source, changes } = result;
   let check: PushCheck | null = null;
   let problem: PushProblem | null = null;
   try {
@@ -184,13 +176,11 @@ export async function preparePush(
     projectId,
     source,
     changes,
-    baselineShas,
     count: result.count,
     adopted,
     check,
     checkProblem: problem,
     preview,
-    message: defaultCommitMessage(changes),
   };
 }
 
@@ -198,7 +188,6 @@ export type PushOutcome =
   | {
       readonly kind: "pushed";
       readonly result: PushResult;
-      readonly meta: ProjectMeta;
     }
   /** GitHub took the push but nf-builder couldn't record it (ADR 0118 point 8). */
   | {
@@ -214,7 +203,6 @@ export async function runPush(
   message: string,
   choice: PushChoice,
   o: {
-    signal?: AbortSignal;
     onProgress?(step: PushStep, done: number, total: number): void;
   },
 ): Promise<PushOutcome> {
@@ -242,7 +230,7 @@ export async function runPush(
   if (plan.source.sha !== source.sha)
     return fail(
       "The project changed",
-      "This project was updated since the dialog opened. Close it and open it again. Nothing was pushed.",
+      "This project was updated since the branch was checked. Choose Check the branch again. Nothing was pushed.",
     );
   let result: PushResult;
   try {
@@ -267,7 +255,7 @@ export async function runPush(
         deleted: plan.deletedFiles,
         message: message.trim(),
       },
-      { signal: o.signal, onProgress: o.onProgress },
+      { onProgress: o.onProgress },
     );
   } catch (error) {
     return {
@@ -285,7 +273,7 @@ export async function runPush(
     };
   }
   try {
-    const meta = await workspace.recordPush(prep.projectId, {
+    await workspace.recordPush(prep.projectId, {
       from: source.sha,
       sha: result.commit,
       ref: result.branch,
@@ -296,7 +284,7 @@ export async function runPush(
       })),
       deleted: plan.deleted,
     });
-    return { kind: "pushed", result, meta };
+    return { kind: "pushed", result };
   } catch (error) {
     return {
       kind: "pushed-unrecorded",

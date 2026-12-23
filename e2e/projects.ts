@@ -29,6 +29,19 @@ export const readFile = (page: Page, path: string): Promise<string | null> =>
     path,
   );
 
+/** Writes files through the engine, as an edit outside the UI would; `null` text deletes. */
+export const writeFiles = (
+  page: Page,
+  files: Parameters<WorkspaceHook["writeFiles"]>[0],
+): Promise<unknown> =>
+  page.evaluate(
+    (f) =>
+      (
+        window as unknown as { nfBuilderEngine: WorkspaceHook }
+      ).nfBuilderEngine.writeFiles(f),
+    files,
+  );
+
 /** The header button that opens the project panel. */
 export const switcher = (root: Page | FrameLocator): Locator =>
   root.getByRole("banner").locator(".project-switcher-button");
