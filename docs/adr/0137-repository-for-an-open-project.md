@@ -10,7 +10,7 @@ A repository could be created only with a new project (ADR 0125). For a project 
 ## Decision
 
 1. **The GitHub page of a project that isn't linked has the form**: Owner, Repository name and Private, with New project's fields, defaults and messages. A zip import has it too. A project linked to GitHub never has it, even when its repository is gone.
-2. **Order:** save the project, create the repository, read its starting commit, then store the source and the baseline in one transaction. If the save fails, or another tab has linked or deleted the project, GitHub isn't asked.
+2. **Order:** save the project, create the repository, read its starting commit, then store the source and the baseline in one transaction. If the save fails, or another tab has linked or deleted the project, GitHub isn't asked. The refusal changes nothing in this tab, which may hold old files: it asks for a reload.
 3. **Never a second repository.** If the project can't be linked after GitHub created the repository, the app keeps it for the session, and "Link this project" goes on from there. "Use another repository" forgets it; it stays on GitHub.
 4. **The whole starting tree is the baseline**, not only the files the project shares. A project without a README could otherwise have no baseline, and couldn't push. So GitHub's README shows as modified, or as deleted when the project has none, and the first push replaces or removes it. New projects keep ADR 0125's rule.
 5. **Nothing is pushed until the user commits.** The first push defaults to the default branch, as for a new project.
