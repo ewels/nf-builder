@@ -1,7 +1,14 @@
 // The commit block of the GitHub page (F-722, F-409, IO-17, UX-63): the result, the status, the alert, the message, where the
 // push goes and the account. Presentational: `GithubBody` reads the stores (AR-31).
 import type { PushStep } from "@nf-builder/sources/github";
-import { type JSX, type RefObject, useEffect, useId, useRef } from "react";
+import {
+  type JSX,
+  type KeyboardEvent,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
 import { CheckIcon } from "../shell/icons";
 import {
   branchOptionProblem,
@@ -31,6 +38,8 @@ export type ChangesState =
 export interface CommitFormProps {
   readonly list: ChangesState;
   readonly phase: PushPhase;
+  /** The last check that answered, for the branch options while a later one can't. */
+  readonly lastGood?: PushPreparation | null;
   readonly last: PushDone | null;
   readonly form: PushForm;
   readonly signedIn: boolean;
@@ -143,6 +152,17 @@ function PushTo(props: {
   );
 }
 
+/** The user is typing somewhere, the diff's editors included: nothing takes the focus from there (WCAG 3.2). */
+const inField = (el: Element | null): boolean =>
+  el?.matches(
+    "input, textarea, select, [contenteditable=true], [role=textbox]",
+  ) === true;
+
+/** A held key repeats its keydown, and each would click the button again. */
+const ignoreRepeat = (event: KeyboardEvent): void => {
+  if (event.repeat) event.preventDefault();
+};
+
 export function CommitForm(props: CommitFormProps): JSX.Element {
   const { list, phase, last, form } = props;
   const ids = useId();
@@ -154,6 +174,8 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
   const hasFields = count > 0 || pushing;
   const files = count > 0 ? count : (prep?.count ?? 0);
   const problem = phaseProblem(phase);
+  // the options stay while a later check can't answer, so the field being typed in isn't removed
+  const options = prep?.check != null ? prep : (props.lastGood ?? null);
 
   const nameInput = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -166,10 +188,12 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
     seenResult.current = last;
     if (last === null) return;
     const active = document.activeElement;
+    // the body or a focusable ancestor of the form (Safari, on a click) is nowhere
     if (
       active !== null &&
-      active !== document.body &&
-      formRef.current?.closest(".github-side")?.contains(active) !== true
+      !active.contains(formRef.current) &&
+      (inField(active) ||
+        formRef.current?.closest(".github-side")?.contains(active) !== true)
     )
       return;
     (compareLink.current ?? commitLink.current)?.focus();
@@ -181,6 +205,7 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
   useEffect(() => {
     if (retried.current === null || retried.current === phase) return;
     retried.current = null;
+    if (inField(document.activeElement)) return;
     const push = pushRef.current;
     (push !== null && !push.disabled
       ? push
@@ -209,7 +234,14 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
   useEffect(() => {
     if (seenRefocus.current === refocus) return;
     seenRefocus.current = refocus;
-    if (refocus !== null) nameInput.current?.focus();
+    const active = document.activeElement;
+    if (
+      refocus !== null &&
+      (active === null ||
+        active.contains(formRef.current) ||
+        active === pushRef.current)
+    )
+      nameInput.current?.focus();
   }, [refocus]);
 
   let status: string;
@@ -317,6 +349,7 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
             <button
               type="button"
               className="btn btn-ghost btn-sm"
+              onKeyDown={ignoreRepeat}
               onClick={props.onRetryChanges}
             >
               Retry
@@ -343,6 +376,7 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
                 className="btn btn-secondary"
                 aria-disabled={retryWhy === null ? undefined : true}
                 aria-describedby={retryWhy === null ? undefined : retryWhyId}
+                onKeyDown={ignoreRepeat}
                 onClick={() => {
                   if (retryWhy !== null) return;
                   retried.current = phase;
@@ -389,9 +423,9 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
               }
             />
           </label>
-          {prep !== null && prep.check !== null ? (
+          {options !== null ? (
             <PushTo
-              prep={prep}
+              prep={options}
               form={form}
               disabled={pushing}
               takenId={problem?.code === "ref-exists" ? alertId : null}
@@ -412,6 +446,7 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
           className="btn btn-primary btn-lg push-submit"
           disabled={!pushing && !canPush(phase, form, count)}
           aria-disabled={pushing || undefined}
+          onKeyDown={ignoreRepeat}
           onClick={() => {
             if (!pushing) props.onPush();
           }}

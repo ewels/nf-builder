@@ -394,6 +394,44 @@ describe("F-722 push store", () => {
     expect(s.epoch).toBe(2);
   });
 
+  it("F-722 step 4 IO-17: a taken name isn't put back when the branch name changed while it was checked again", async () => {
+    for (const edited of [true, false]) {
+      const t = setup();
+      await t.enter();
+      t.store
+        .getState()
+        .edit("p", { target: "new-branch", branchName: "taken" });
+      const held = gate();
+      t.state.hold = held.wait;
+      t.state.exists = true;
+      const running = t.push();
+      await tick();
+      t.state.epoch = 2;
+      const checking = gate();
+      t.state.holdCheck = checking.wait;
+      held.open();
+      await tick();
+      if (edited) t.store.getState().edit("p", { branchName: "free" });
+      checking.open();
+      await running;
+      const { phase } = t.session();
+      expect(phase.kind === "ready" && phase.problem?.code).toBe(
+        edited ? undefined : "ref-exists",
+      );
+    }
+  });
+
+  it("F-722 UX-63: a check that fails keeps the last one that answered", async () => {
+    const t = setup();
+    await t.enter();
+    const good = t.session().phase.prep;
+    t.state.holdCheck = Promise.reject(new Error("offline"));
+    t.state.holdCheck.catch(() => {});
+    await t.store.getState().prepare("p");
+    expect(t.session().phase.kind).toBe("failed");
+    expect(t.session().lastGood).toEqual(good);
+  });
+
   it("F-722 UX-63: entering a page that still shows why a push failed tells the rail what was checked", async () => {
     const t = setup();
     await t.enter();
