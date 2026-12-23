@@ -690,6 +690,11 @@ test("F-709 UX-26 QA-10: after Fit view the floating overlays cover no node; not
     await overlapping(page, ".react-flow__node", ".react-flow__controls"),
   ).toEqual([]);
   await expect(page.locator(".canvas-notices p").first()).toBeVisible();
+  // F-713 ADR-0103: at this width the minimap shows, and the attribution sits under it (at 1024 px it is hidden, F-719)
+  await expect(page.locator(".react-flow__minimap")).toBeVisible();
+  expect(
+    await overlapping(page, ".react-flow__attribution", ".react-flow__minimap"),
+  ).toEqual([]);
   // narrow: 1024 px wide
   await page.setViewportSize({ width: 1024, height: 720 });
   await layoutSettled(page);
@@ -703,29 +708,32 @@ test("F-709 UX-26 QA-10: after Fit view the floating overlays cover no node; not
       ".react-flow__controls",
     ),
   ).toEqual([]);
-  // F-713 ADR-0103: the attribution sits under the minimap, not on it
+  // F-713 ADR-0103: the attribution sits under the minimap, not on it. At this width there is no minimap (F-719), so
+  // this holds for want of one; the comparison before narrowing is the one that tests it
+  await expect(page.locator(".react-flow__minimap")).toBeHidden();
   expect(
     await overlapping(page, ".react-flow__attribution", ".react-flow__minimap"),
   ).toEqual([]);
 });
 
-test(
-  "F-709 step 1 @visual: forms and overlays in light and dark",
-  { tag: VISUAL_TAG },
-  async ({ browser }, testInfo) => {
-    test.skip(testInfo.project.name !== "chromium", "one browser is enough");
-    // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
-    const failures: string[] = [];
-    const baseline = async (
-      ...args: Parameters<typeof expectBaseline>
-    ): Promise<void> => {
-      try {
-        await expectBaseline(...args);
-      } catch (error) {
-        failures.push(String(error));
-      }
-    };
-    for (const scheme of SCHEMES) {
+// One test for each scheme: each opens six pages, and both together came too close to the time limit on a slow runner.
+for (const scheme of SCHEMES) {
+  test(
+    `F-709 step 1 @visual: forms and overlays in ${scheme}`,
+    { tag: VISUAL_TAG },
+    async ({ browser }, testInfo) => {
+      test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+      // Collect every mismatch so one CI run yields every -actual.png (ADR 0021).
+      const failures: string[] = [];
+      const baseline = async (
+        ...args: Parameters<typeof expectBaseline>
+      ): Promise<void> => {
+        try {
+          await expectBaseline(...args);
+        } catch (error) {
+          failures.push(String(error));
+        }
+      };
       const fresh = () => freshPage(browser, testInfo, scheme);
 
       let page = await fresh();
@@ -786,7 +794,7 @@ test(
       await baseline(page, testInfo, `design-states-${scheme}.png`, {
         target: page.locator(".state-empty").first(),
       });
-    }
-    expect(failures, failures.join("\n")).toEqual([]);
-  },
-);
+      expect(failures, failures.join("\n")).toEqual([]);
+    },
+  );
+}

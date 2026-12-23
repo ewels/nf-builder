@@ -372,8 +372,17 @@ test("F-717 step 2 UX-27: the Split canvas shows the hint, and selecting a node 
     a.y < b.y + b.height &&
     b.y < a.y + a.height;
   expect(overlaps(hintBox, controls)).toBe(false);
+  // no minimap on this canvas (F-719), so the next comparison holds for want of a box; the 1600 px one below tests it
+  await expect(page.locator(".react-flow__minimap")).toBeHidden();
   expect(overlaps(hintBox, minimap)).toBe(false);
   expect(overlaps(hintBox, attribution)).toBe(false);
+  // at 1440 px the Split canvas has no minimap (F-719); at 1600 px it has, and the hint stays clear of it
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await expect(page.locator(".react-flow__minimap")).toBeVisible();
+  expect(
+    overlaps(await hint.boundingBox(), await box(".react-flow__minimap")),
+  ).toBe(false);
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   const host = page.locator(".code-editor-host");
   const rangeOf = (id: string) =>

@@ -141,3 +141,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0135](0135-metro-map-settings.md) | Keep metro map settings in the map file and carry them over by last station | Accepted (agent) |
 | [0136](0136-imported-metro-maps.md) | Draw imported metro maps in memory and never write them | Accepted (agent) |
 | [0137](0137-repository-for-an-open-project.md) | Create a GitHub repository for an open project from the GitHub page | Accepted (agent) |
+| [0138](0138-narrow-canvas-controls.md) | Drop the minimap where the canvas is too narrow for it | Accepted (agent) |

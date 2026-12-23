@@ -687,6 +687,7 @@ ${pair("Kept as written", `<div class="notice notice-info demo-notice">${ICON.in
       "New project: route cards of equal height; the chosen card in the accent tint.",
     ],
     "03-builder": [
+      "The rail opens each part of the project as a full page; the current one is tinted.",
       "Palette, canvas and details in three columns; nothing spills into a neighbour.",
       "Colour only in node header strips, the selection, the accent actions and status.",
       "The whole graph fits on open, clear of the floating toolbars.",
@@ -720,14 +721,25 @@ ${pair("Kept as written", `<div class="notice notice-info demo-notice">${ICON.in
     "10-problems-panel": [
       "Problems: grouped by file, severity icon and word, location and rule.",
     ],
-    "11-config-form": ["Config form: scope cards with form rows."],
+    "11-config-form": ["Config page: scope cards with form rows."],
     "12-schema-builder": [
-      "Schema builder: groups as cards, parameters as fixed-column rows.",
+      "Params page: groups as cards, parameters as fixed-column rows.",
     ],
     "13-module-code": ["Code: Monaco themed from the tokens, no ligatures."],
-    "14-metro-map": ["Metro map: preview, legend and the status of the map."],
+    "14-metro-map": [
+      "Metro map page: the drawing, its status in the page bar and the settings in a strip at the foot.",
+    ],
     "15-read-only": [
       "Read-only below 1024 px: editing controls removed, not disabled, and a note says why.",
+    ],
+    "18-samplesheets": [
+      "Samplesheets page: the schemas at the left, the columns of the chosen one beside them.",
+    ],
+    "19-github": [
+      "GitHub page: the changed files and the commit form at the left, the chosen file’s diff beside them.",
+    ],
+    "20-settings": [
+      "Project settings: one card per subject, the destructive one last.",
     ],
   };
   const KEY: Record<string, "light" | "dark"> = {

@@ -39,6 +39,7 @@ import {
   switcher,
   type WorkspaceHook,
 } from "./projects.ts";
+import { createFromTemplate } from "./templates.ts";
 
 const mode = (page: Page) => page.locator("#canvas-panel");
 
@@ -487,6 +488,91 @@ test("F-208 UX-27: the editor paints no current-line highlight while it is not f
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
   await expect.poll(painted).toBe(0);
 });
+
+/**
+ * The canvas toolbar's buttons that something else covers at their centre, that the minimap or the attribution overlaps,
+ * or that lie partly outside the canvas.
+ */
+const toolbarCover = (page: Page) =>
+  page.evaluate(() => {
+    const canvas = document.querySelector(".workflow-canvas .react-flow");
+    if (canvas === null) throw new Error("no canvas");
+    const inside = canvas.getBoundingClientRect();
+    const others = [
+      ...canvas.querySelectorAll(
+        ".react-flow__minimap, .react-flow__attribution",
+      ),
+    ]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0);
+    const buttons = [
+      ...canvas.querySelectorAll(".react-flow__controls button"),
+    ].map((button) => ({ button, r: button.getBoundingClientRect() }));
+    const names = (which: (b: (typeof buttons)[number]) => boolean) =>
+      buttons.filter(which).map((b) => b.button.getAttribute("aria-label"));
+    return {
+      count: buttons.length,
+      covered: names(
+        ({ button, r }) =>
+          !button.contains(
+            document.elementFromPoint(
+              r.left + r.width / 2,
+              r.top + r.height / 2,
+            ),
+          ),
+      ),
+      overlapped: names(({ r }) =>
+        others.some(
+          (o) =>
+            r.left < o.right &&
+            o.left < r.right &&
+            r.top < o.bottom &&
+            o.top < r.bottom,
+        ),
+      ),
+      outside: names(
+        ({ r }) =>
+          r.left < inside.left ||
+          r.right > inside.right ||
+          r.top < inside.top ||
+          r.bottom > inside.bottom,
+      ),
+    };
+  });
+
+for (const { width, height } of [
+  { width: 1440, height: 900 },
+  { width: 1200, height: 800 },
+  { width: 1024, height: 768 },
+]) {
+  test(`F-719 UX-26: at ${width}x${height} the canvas toolbar is whole and nothing covers it`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("./");
+    await createFromTemplate(page, "Hello world", "Narrow canvas");
+    await canvasReady(page);
+    const minimap = page.locator(".react-flow__minimap");
+    const attribution = page.locator(".react-flow__attribution");
+    const clear = { count: 5, covered: [], overlapped: [], outside: [] };
+    for (const view of ["Graph", "Split", "Graph"] as const) {
+      await radio(page, view).click();
+      if (view === "Split") await expect(editor(page)).toBeVisible();
+      await layoutSettled(page);
+      // the canvas has room for the minimap in Graph view from 1200 px, and never in Split view at these widths
+      await expect(minimap).toBeVisible({
+        visible: view === "Graph" && width >= 1200,
+      });
+      await expect(attribution).toBeVisible();
+      await expect.poll(() => toolbarCover(page)).toEqual(clear);
+      // at 1024 px the Split canvas hides the zoom percentage from sight only
+      if (view === "Split" && width === 1024)
+        await expect(page.locator(".react-flow__controls")).toMatchAriaSnapshot(
+          "- text: /Zoom level \\d+%/",
+        );
+    }
+  });
+}
 
 /** Waits for the editor, Shiki's token colours and a settled layout, then hides what blinks or follows focus. */
 async function visualReady(page: Page): Promise<Locator[]> {

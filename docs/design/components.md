@@ -19,7 +19,7 @@ States use these names throughout: rest, hover, active (pressed), focus (keyboar
 
 ### Canvas toolbar
 
-- Floating card (`--shadow-2`) bottom left: Zoom out, zoom level, Zoom in, separator, Fit view (F), Auto-layout (L), Port labels (toggle). Minimap bottom right.
+- Floating card (`--shadow-2`) bottom left: Zoom out, zoom level, Zoom in, separator, Fit view (F), Auto-layout (L), Port labels (toggle). Minimap bottom right, on canvases wider than 420 px (ADR 0138).
 - Replaces React Flow's controls (ADR 0071) and restyles its minimap and background with the tokens.
 
 ### Tooltip

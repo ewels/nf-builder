@@ -403,6 +403,46 @@
   overflow: hidden;
 }
 
+/* A canvas too narrow to hold the minimap beside the toolbar goes without it (F-719, UX-26, ADR 0138): the toolbar ends
+   230 px from the left and the minimap starts 167 px from the right. The container is React Flow's root, not
+   .workflow-canvas, so that the menus and the fixed edge tooltip beside it stay outside the containment. */
+.workflow-canvas .react-flow {
+  container: flow-pane / inline-size;
+}
+@container flow-pane (max-width: 420px) {
+  .react-flow__minimap {
+    display: none;
+  }
+}
+
+/* Under about 290 px the attribution (bottom right) would cover the toolbar's last button, so it goes to the top right
+   (UX-26, ADR 0138), and in Graph view below the bar that floats there with the view switch, even when its breadcrumb wraps. */
+@container flow-pane (max-width: 300px) {
+  .workflow-canvas .react-flow .react-flow__attribution {
+    top: 0;
+    bottom: auto;
+  }
+  .panel-bar[data-floating="true"] ~ .panel-body .react-flow__attribution {
+    top: calc(var(--space-2) + var(--control-md) * 2);
+  }
+}
+
+/* The toolbar ends 230 px from the canvas's left edge (15 px of margin and 215 px of buttons), so a narrower canvas
+   would cut off its last button. There the zoom percentage (44 px) is hidden visually, as .visually-hidden does, and
+   screen readers still read it. */
+@container flow-pane (max-width: 235px) {
+  .canvas-zoom-level {
+    position: absolute;
+    width: 1px;
+    min-width: 0;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* An operator chain (F-308, UX-28): the disclosure button, and the rows of an expanded chain's steps. */
 .canvas-chain-toggle {
   display: inline-flex;
@@ -491,7 +531,8 @@
   color: var(--text-muted);
 }
 
-/* the attribution sits at the bottom right, under the minimap, clear of the controls on the left (F-709, UX-26, ADR 0103) */
+/* the attribution sits at the bottom right, under the minimap, clear of the controls on the left (F-709, UX-26, ADR 0103);
+   a canvas of 300 px or less has it at the top right instead (ADR 0138, above) */
 .workflow-canvas .react-flow__attribution {
   font-size: 10px;
 }
