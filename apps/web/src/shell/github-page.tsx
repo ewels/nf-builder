@@ -15,7 +15,6 @@ const NotLinked = lazy(() => import("../github/not-linked"));
 export function GithubPage(): JSX.Element {
   const current = useProjects((s) => s.status.current);
   const mode = useGithubAccount((s) => s.mode);
-  const login = useGithubAccount((s) => s.login);
   const changes = useGithubSync((s) => s.current);
   const currentId = useGithubSync((s) => s.currentId);
   const remote = useGithubSync((s) => s.remote);
@@ -27,7 +26,6 @@ export function GithubPage(): JSX.Element {
       projectId,
       source,
       mode,
-      login,
       changes: currentId === projectId ? changes : null,
       remote,
     }),

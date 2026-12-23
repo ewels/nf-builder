@@ -1,5 +1,5 @@
-// The steps behind the Commit and push dialog (F-409, IO-17, IO-18): prepare (changes, baseline for a legacy project, head check),
-// then push and record. No React; the dialog host drives it.
+// The steps behind a commit and push (F-409, IO-17, IO-18): prepare (changes, baseline for a legacy project, head check),
+// then push and record. No React; the push store drives it.
 import { baselineFromTree, type ChangeList } from "@nf-builder/sources";
 import {
   branchNameProblem,

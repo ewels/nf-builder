@@ -302,13 +302,11 @@ describe("F-404 Export", () => {
           projectId: null,
           source: null,
           mode: "none",
-          login: null,
           changes: null,
           remote: null,
         })}
         canExport={canExport}
         onOpen={() => undefined}
-        onGithub={() => undefined}
         onExport={() => undefined}
       />,
     );

@@ -208,8 +208,10 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
   }
 
   const why = !hasFields && prep !== null ? branchOptionProblem(prep) : null;
+  // keyed apart from the push button, so signing in replaces it and the account dialog's focus doesn't return to it
   const signInButton = (cls: string) => (
     <button
+      key="sign-in"
       type="button"
       className={cls}
       onClick={(event) => props.onSignIn(event.currentTarget)}
@@ -376,6 +378,7 @@ export function CommitForm(props: CommitFormProps): JSX.Element {
       ) : hasFields ? (
         // while pushing it stays focusable, so the focus isn't lost
         <button
+          key="push"
           type="button"
           className="btn btn-primary btn-lg push-submit"
           disabled={!pushing && !canPush(phase, form, count)}

@@ -20,11 +20,10 @@ import { FAKE_TOKEN, signInToGithub, tokens } from "./github-account.ts";
 import { importFromGithub, reportDialog } from "./github-import.ts";
 import { mockGithub } from "./github-mock.ts";
 import {
-  changesTab,
   githubControl,
-  openPushDialog,
+  githubPage,
+  openGithubPage,
   PUSH_REPO,
-  pushDialog,
   pushRepo,
 } from "./github-push.ts";
 import { openStoredFixture } from "./history.ts";
@@ -63,6 +62,7 @@ const PAGES = [
   { item: /^Config/, title: "Configuration" },
   { item: /^Metro map/, title: "Metro map" },
   { item: /^Docs site/, title: "Docs site" },
+  { item: /^GitHub/, title: "GitHub" },
   { item: /^Settings/, title: "Project settings" },
 ] as const;
 
@@ -137,9 +137,8 @@ test("F-719 step 1 UX-01 UX-70 QA-11: the rail lists nine items and opens each p
   await page.keyboard.press("Enter");
   await expect(workflowMain(page)).toBeFocused();
 
-  // GitHub and Export open their dialogs and are never the current page
+  // Export opens its dialog and is never the current page
   for (const [item, dialog] of [
-    [railGithub(page), "GitHub account"],
     [railItem(page, "Export"), "Export project"],
   ] as const) {
     for (const key of ["click", "Enter"]) {
@@ -843,7 +842,7 @@ test("F-719 step 1 ADR-0131: every rail page holds its editor, or offers to crea
   await editorPage(/^Params/, "nextflow_schema.json");
 });
 
-test("F-719 step 2 UX-63: a changed file chosen from Settings shows the Changes tab, and a moved branch shows ! on the GitHub item", async ({
+test("F-719 step 2 UX-63: a changed file on the GitHub page, opened from Settings, shows its diff, and a moved branch shows ! on the GitHub item", async ({
   page,
 }) => {
   const repo = pushRepo();
@@ -858,15 +857,14 @@ test("F-719 step 2 UX-63: a changed file chosen from Settings shows the Changes 
   );
   await openSettings(page);
   await railGithub(page).click();
-  await pushDialog(page)
+  await expect(current(page)).toHaveAccessibleName("GitHub, 1 change to push");
+  await githubPage(page)
     .getByRole("button", { name: /main\.nf/ })
     .click();
-  await expect(changesTab(page)).toHaveAttribute("aria-selected", "true");
-  await expect(current(page)).toHaveAccessibleName("Workflow");
+  await expect(githubPage(page).locator(".monaco-diff-editor")).toBeVisible();
 
   repo.remote.moveBranch("main");
-  const dialog = await openPushDialog(page);
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await openGithubPage(page);
   await expect(railGithub(page)).toHaveAccessibleName("GitHub, branch moved");
   await expect(railGithub(page).locator(".rail-count")).toHaveText("!");
 });

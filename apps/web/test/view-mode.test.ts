@@ -118,10 +118,6 @@ describe("F-716 metro modes", () => {
     expect(modesFor("file", "assets/metro_map.mmd")).toEqual([]);
     expect(modesFor("file", "docs/flow.mmd")).toEqual([]);
   });
-
-  it('F-411 UX-27: modesFor("changes") is empty, so the panel bar has no toggle', () => {
-    expect(modesFor("changes", "")).toEqual([]);
-  });
 });
 
 describe("UX-27 ADR-0127 openingMode", () => {
@@ -133,8 +129,7 @@ describe("UX-27 ADR-0127 openingMode", () => {
     expect(openingMode("file", "README.md", "preview", "split")).toBe("split");
     expect(openingMode("workflow", "main.nf", "graph", null)).toBe("graph");
     expect(openingMode("file", "README.md", "preview", null)).toBe("preview");
-    // a code-only file and the Changes tab offer no modes
+    // a code-only file offers no modes
     expect(openingMode("file", "data.txt", "code", "split")).toBe("code");
-    expect(openingMode("changes", "", "graph", "code")).toBe("graph");
   });
 });

@@ -59,7 +59,7 @@ afterEach(() => {
     currentId: null,
     remote: null,
     refreshFailed: false,
-    changes: { path: null, focusPending: false },
+    changePath: null,
     createdWithRepo: new Set<string>(),
   });
   pushStore().setState({ sessions: {} });

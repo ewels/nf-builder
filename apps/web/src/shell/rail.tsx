@@ -1,10 +1,9 @@
 // The project's rail (F-719, UX-01, UX-63, ADR 0131): the nine places of a project, always all of them. Export opens the
-// Export dialog and GitHub the account dialog or Commit and push; the rest are pages.
-import type { JSX, ReactNode, Ref } from "react";
+// Export dialog; the rest are pages.
+import type { JSX, ReactNode } from "react";
 import { useWorkspace } from "../canvas/canvas-store";
 import { useGithubAccount } from "../github/account-store";
 import { type RailGithubView, railGithubView } from "../github/control-view";
-import { githubControlButton } from "../github/github-control";
 import { useGithubSync } from "../github/sync-store";
 import { useProjects } from "../project/project-store";
 import { ActionIcon } from "../ui/action-icons";
@@ -20,7 +19,6 @@ export interface RailProps {
   readonly github: RailGithubView;
   readonly canExport: boolean;
   onOpen(page: Page): void;
-  onGithub(opener: HTMLElement): void;
   onExport(): void;
 }
 
@@ -43,7 +41,6 @@ function Item({
   icon,
   marker,
   current = false,
-  ref,
   onClick,
   ...rest
 }: {
@@ -53,18 +50,14 @@ function Item({
   readonly icon: ReactNode;
   readonly marker?: ReactNode;
   readonly current?: boolean;
-  readonly ref?: Ref<HTMLButtonElement>;
   readonly disabled?: boolean;
-  readonly "aria-haspopup"?: "dialog";
   readonly "data-state"?: string;
-  readonly "data-action"?: string;
   onClick(button: HTMLElement): void;
 }): JSX.Element {
   return (
     <Tooltip text={name} side="right" describe={false}>
       <button
         {...rest}
-        ref={ref}
         type="button"
         className="rail-item"
         aria-label={name}
@@ -85,7 +78,6 @@ export function Rail({
   github,
   canExport,
   onOpen,
-  onGithub,
   onExport,
 }: RailProps): JSX.Element {
   const badge =
@@ -126,15 +118,14 @@ export function Rail({
       <ul className="rail-foot">
         <li className="rail-github">
           <Item
-            ref={githubControlButton}
             label="GitHub"
             name={github.ariaLabel}
             icon={<ActionIcon name="github" />}
-            aria-haspopup="dialog"
             data-state={github.state}
-            data-action={github.action}
-            onClick={onGithub}
-            marker={badge}
+            current={page === "github"}
+            onClick={() => onOpen("github")}
+            // apart in the text, so the name holds the visible "GitHub 2" (WCAG 2.5.3)
+            marker={badge === null ? null : <> {badge}</>}
           />
         </li>
         <li>
@@ -164,9 +155,6 @@ export function RailHost(): JSX.Element {
   const status = useProjects((s) => s.status);
   const showDialog = useProjects((s) => s.showDialog);
   const mode = useGithubAccount((s) => s.mode);
-  const login = useGithubAccount((s) => s.login);
-  const openDialog = useGithubAccount((s) => s.openDialog);
-  const openPush = useGithubSync((s) => s.openPush);
   const changes = useGithubSync((s) => s.current);
   const currentId = useGithubSync((s) => s.currentId);
   const remote = useGithubSync((s) => s.remote);
@@ -177,7 +165,6 @@ export function RailHost(): JSX.Element {
     projectId,
     source,
     mode,
-    login,
     changes: currentId === projectId ? changes : null,
     remote,
   });
@@ -188,9 +175,6 @@ export function RailHost(): JSX.Element {
       github={github}
       canExport={status.current !== null && status.opening === null}
       onOpen={(next) => pageStore.getState().open(next)}
-      onGithub={(opener) =>
-        github.action === "account" ? openDialog(opener) : openPush(opener)
-      }
       onExport={() => showDialog({ kind: "export" })}
     />
   );

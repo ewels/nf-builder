@@ -1,5 +1,5 @@
 // Where the diffs of changed files read their two sides (F-411, UX-63): the baseline from GitHub through a session cache, the current
-// text from the engine. Shared by the Changes tab and, until the hand-off, the push dialog.
+// text from the engine.
 import { parseRepoInput } from "@nf-builder/sources/github";
 import { getEngine } from "../engine/engine-client";
 import { githubAccount } from "./account-store";

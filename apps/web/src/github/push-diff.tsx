@@ -1,9 +1,9 @@
-// The diff of one changed path in the push dialog (F-411, UX-63): the baseline text on the left, the current text on the right. An
+// The diff of one changed path on the GitHub page (F-411, UX-63): the baseline text on the left, the current text on the right. An
 // added file has an empty left side, a deleted file an empty right side, a binary file a note. Monaco loads lazily (QA-01).
 import { type JSX, lazy, Suspense, useEffect, useState } from "react";
 import { LoadBoundary } from "../code/load-boundary";
 import { editorLanguageOf } from "../files/file-kinds";
-import type { ChangeKind } from "./changes-tab";
+import type { ChangeKind } from "./change-entries";
 
 const TextDiff = lazy(() => import("../code/text-diff"));
 

@@ -312,4 +312,18 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       await canvasReady(page);
     },
   },
+  {
+    id: "github-not-linked",
+    name: "the GitHub page of an unlinked project",
+    open: async (page) => {
+      await page.goto("./");
+      await createProjectInUi(page, "a11y-github");
+      await openPage(page, /^GitHub/);
+      await expect(
+        page.getByRole("heading", {
+          name: "This project isn't on GitHub yet",
+        }),
+      ).toBeVisible();
+    },
+  },
 ];

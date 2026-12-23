@@ -6,6 +6,7 @@ import { githubAccount } from "../src/github/account-store";
 import { GithubControlHost } from "../src/github/github-control";
 import { githubSync } from "../src/github/sync-store";
 import { projectStore } from "../src/project/project-store";
+import { pageStore } from "../src/shell/page-store";
 import { RailHost } from "../src/shell/rail";
 import { INITIAL_STATUS, type ProjectMeta } from "../src/workspace/types";
 
@@ -29,8 +30,8 @@ afterEach(() => {
     current: null,
     currentId: null,
     remote: null,
-    push: { open: false, opener: null, returnFocus: true, handOff: false },
   });
+  pageStore.getState().reset();
 });
 
 const meta = (linked: boolean): ProjectMeta =>
@@ -70,7 +71,7 @@ const showRail = () => {
 };
 
 describe("F-410 step 1 UX-63: the header control", () => {
-  it("F-410 UX-63: a linked project's GitHub item on the rail says how many changes there are and opens Commit and push", () => {
+  it("F-410 UX-63: a linked project's GitHub item on the rail says how many changes there are and opens the GitHub page", () => {
     const button = showRail();
     expect(button.getAttribute("aria-label")).toBe("GitHub, 2 changes to push");
     expect(button.querySelector(".rail-count")?.textContent).toBe("2");
@@ -78,29 +79,23 @@ describe("F-410 step 1 UX-63: the header control", () => {
       "github",
     );
     act(() => button.click());
-    expect(githubSync().getState().push.open).toBe(true);
+    expect(pageStore.getState().page).toBe("github");
     expect(githubAccount().getState().dialogOpen).toBe(false);
-    act(() => githubSync().getState().closePush());
   });
 
-  it("F-719 UX-63: the welcome header's control shows nothing for a linked project", () => {
-    expect(show(true)).toBeNull();
-  });
-
-  it("F-410 UX-63: a project that isn't linked keeps the account button, which opens the account dialog and says so", () => {
-    const button = show(false);
-    expect(button.textContent).toBe("Not linked");
-    expect(button.classList.contains("btn-ghost")).toBe(true);
-    expect(button.querySelector("svg")?.getAttribute("data-icon")).toBe(
-      "github",
-    );
-    expect(button.getAttribute("aria-label")).toContain("isn't linked");
+  it("F-722 UX-63: the GitHub item of a project that isn't linked opens the page, not the account dialog", () => {
+    show(false, <RailHost />);
+    const button = host.querySelector(
+      ".rail-github button",
+    ) as HTMLButtonElement;
+    expect(button.getAttribute("aria-label")).toBe("GitHub, not linked");
+    expect(button.getAttribute("data-state")).toBe("account");
     act(() => button.click());
-    expect(githubSync().getState().push.open).toBe(false);
-    expect(githubAccount().getState().dialogOpen).toBe(true);
+    expect(pageStore.getState().page).toBe("github");
+    expect(githubAccount().getState().dialogOpen).toBe(false);
   });
 
-  it("F-410 UX-63: the account button shows the GitHub mark for Connect GitHub, the login and Connected via Studio, and Not linked for a project that isn't linked", () => {
+  it("F-410 UX-63: the account button shows the GitHub mark for Connect GitHub, the login and Connected via Studio, and opens the account dialog", () => {
     const icon = () =>
       host.querySelector("button svg")?.getAttribute("data-icon");
     const render = (
@@ -122,12 +117,13 @@ describe("F-410 step 1 UX-63: the header control", () => {
     expect(host.querySelector("button path")?.getAttribute("fill")).toBe(
       "currentColor",
     );
-    show(false);
-    expect(host.querySelector("button")?.textContent).toBe("Not linked");
-    expect(icon()).toBe("github");
+    const button = host.querySelector("button") as HTMLButtonElement;
+    expect(button.classList.contains("btn-ghost")).toBe(true);
+    act(() => button.click());
+    expect(githubAccount().getState().dialogOpen).toBe(true);
   });
 
-  it("F-410 UX-63 ADR 0124: the GitHub item is enabled in every state, shows a count only for changes and opens Commit and push", () => {
+  it("F-410 UX-63 ADR 0124: the GitHub item is enabled in every state, shows a count only for changes", () => {
     const states: [string, () => void][] = [
       [
         "GitHub, signed out",
@@ -180,7 +176,6 @@ describe("F-410 step 1 UX-63: the header control", () => {
         ".rail-github button",
       ) as HTMLButtonElement;
       expect(now.getAttribute("aria-label"), name).toBe(name);
-      expect(now.getAttribute("data-action"), name).toBe("push");
       expect(now.disabled, name).toBe(false);
       expect(
         now.querySelector(".rail-count:not(.is-attention)") !== null,

@@ -31,12 +31,10 @@ export const CONFIG_MODES = modes("Form");
 
 /** The modes a tab offers (UX-27): Graph, Split, Code for a workflow; Form, Split, Code for a module's meta.yml (F-604); Preview, Split, Code for Markdown; none for other files, which show code only. */
 export function modesFor(
-  kind: "workflow" | "file" | "moduleSpec" | "changes",
+  kind: "workflow" | "file" | "moduleSpec",
   path: string,
 ): readonly ModeOption[] {
   if (kind === "workflow") return VIEW_MODES;
-  // the Changes tab has no file behind it, so no view to switch (F-411)
-  if (kind === "changes") return [];
   if (kind === "moduleSpec") return CONFIG_MODES;
   return fileEditorOf(path) === "code" ? [] : MARKDOWN_MODES;
 }

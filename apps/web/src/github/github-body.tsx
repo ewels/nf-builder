@@ -5,8 +5,8 @@ import { useProjects } from "../project/project-store";
 import { useKeepPageFocus } from "../shell/page-frame";
 import { EmptyState } from "../ui/state";
 import { githubAccount, useGithubAccount } from "./account-store";
+import { pickChange } from "./change-entries";
 import { ChangesList, type ChangesState } from "./changes-list";
-import { pickChange } from "./changes-tab";
 import { CommitForm } from "./commit-form";
 import { diffSourcesFor } from "./diff-sources";
 import { PushDiffLoader } from "./push-diff";
@@ -20,7 +20,7 @@ export default function GithubBody(): JSX.Element {
   const current = useGithubSync((s) => s.current);
   const currentId = useGithubSync((s) => s.currentId);
   const refreshFailed = useGithubSync((s) => s.refreshFailed);
-  const selected = useGithubSync((s) => s.changes.path);
+  const selected = useGithubSync((s) => s.changePath);
   const created = useGithubSync((s) => s.createdWithRepo);
   const mode = useGithubAccount((s) => s.mode);
   const login = useGithubAccount((s) => s.login);

@@ -6,6 +6,7 @@ import TextDiff from "../src/code/text-diff";
 import { PushDiff } from "../src/github/push-diff";
 
 const created = vi.hoisted(() => [] as Record<string, unknown>[]);
+const sides = vi.hoisted(() => [] as string[]);
 vi.mock("../src/code/languages", () => ({
   codeEditorLook: () => ({}),
   registerLanguage: async () => {},
@@ -21,7 +22,15 @@ vi.mock("../src/code/monaco", () => ({
       }),
       createDiffEditor: (_host: unknown, options: Record<string, unknown>) => {
         created.push(options);
-        return { setModel() {}, dispose() {} };
+        const side = {
+          updateOptions: (o: { ariaLabel: string }) => sides.push(o.ariaLabel),
+        };
+        return {
+          setModel() {},
+          dispose() {},
+          getOriginalEditor: () => side,
+          getModifiedEditor: () => side,
+        };
       },
     },
   },
@@ -57,6 +66,15 @@ describe("F-722 side by side diff", () => {
     expect(await rendered(<TextDiff {...diff} />)).not.toHaveProperty(
       "useInlineViewWhenSpaceIsLimited",
     );
+  });
+
+  it("F-722 QA-10: each side's input has a name of its own", async () => {
+    sides.length = 0;
+    await rendered(<TextDiff {...diff} />);
+    expect(sides).toEqual([
+      "Changes to main.nf, before",
+      "Changes to main.nf, after",
+    ]);
   });
 
   it("F-722 step 2 UX-63: the diff of a change is side by side", async () => {

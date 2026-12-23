@@ -92,53 +92,20 @@ describe("F-410 step 1 UX-63: the sync store", () => {
     t.stop();
   });
 
-  it("F-411 UX-63: selectChange sets the Changes tab's path and sets the one-shot focusPending only when asked; opening another project clears it", async () => {
+  it("F-722 UX-63: selectChange keeps the chosen path of the GitHub page; opening another project clears it", async () => {
     const t = setup();
     t.set(status("p"));
     await settle();
-    expect(t.sync.getState().changes).toEqual({
-      path: null,
-      focusPending: false,
-    });
-    t.sync.getState().selectChange("main.nf");
-    expect(t.sync.getState().changes).toEqual({
-      path: "main.nf",
-      focusPending: false,
-    });
-    t.sync.getState().selectChange("a.md", { focus: true });
-    expect(t.sync.getState().changes).toEqual({
-      path: "a.md",
-      focusPending: true,
-    });
-    t.sync.getState().consumeFocus();
-    expect(t.sync.getState().changes.focusPending).toBe(false);
-    t.sync.getState().selectChange("a.md", { focus: true });
+    expect(t.sync.getState().changePath).toBeNull();
+    t.sync.getState().selectChange("a.md");
+    expect(t.sync.getState().changePath).toBe("a.md");
     // a save or a new source in the same project keeps the selection
     t.set(status("p", "saved", "b".repeat(40)));
     await settle();
-    expect(t.sync.getState().changes.path).toBe("a.md");
+    expect(t.sync.getState().changePath).toBe("a.md");
     t.set(status("q"));
     await settle();
-    expect(t.sync.getState().changes).toEqual({
-      path: null,
-      focusPending: false,
-    });
-    t.stop();
-  });
-
-  it("F-411 UX-63 WCAG-2.4.3: a hand-off in the next project sets focusPending again after the project change cleared it", async () => {
-    const t = setup();
-    t.set(status("p"));
-    await settle();
-    t.sync.getState().selectChange("a.md", { focus: true });
-    t.sync.getState().consumeFocus();
-    t.set(status("q"));
-    await settle();
-    t.sync.getState().selectChange("b.md", { focus: true });
-    expect(t.sync.getState().changes).toEqual({
-      path: "b.md",
-      focusPending: true,
-    });
+    expect(t.sync.getState().changePath).toBeNull();
     t.stop();
   });
 
@@ -151,35 +118,6 @@ describe("F-410 step 1 UX-63: the sync store", () => {
     await t.sync.getState().refresh();
     expect(t.sync.getState().refreshFailed).toBe(false);
     expect(t.sync.getState().current).toMatchObject({ count: 2 });
-    t.stop();
-  });
-
-  it("F-411 UX-63: closePush({ returnFocus: false, handOff: true }) records both; openPush resets them", () => {
-    const t = setup();
-    const s = t.sync.getState();
-    s.openPush();
-    expect(t.sync.getState().push).toMatchObject({
-      open: true,
-      returnFocus: true,
-      handOff: false,
-    });
-    s.closePush({ returnFocus: false, handOff: true });
-    expect(t.sync.getState().push).toMatchObject({
-      open: false,
-      returnFocus: false,
-      handOff: true,
-    });
-    s.openPush();
-    expect(t.sync.getState().push).toMatchObject({
-      open: true,
-      returnFocus: true,
-      handOff: false,
-    });
-    s.closePush();
-    expect(t.sync.getState().push).toMatchObject({
-      returnFocus: true,
-      handOff: false,
-    });
     t.stop();
   });
 

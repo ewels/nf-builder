@@ -72,6 +72,13 @@ export default function TextDiff(props: {
         ariaLabel: label,
       });
       editor.setModel({ original, modified });
+      // the diff editor clears each side's own label when it first lays its options out (QA-10)
+      editor
+        .getOriginalEditor()
+        .updateOptions({ ariaLabel: `${label}, before` });
+      editor
+        .getModifiedEditor()
+        .updateOptions({ ariaLabel: `${label}, after` });
       cleanup.push(() => editor.dispose());
       setMounted({ original, modified });
       cleanup.push(() => setMounted(null));

@@ -96,10 +96,10 @@ export interface Crumb {
 }
 
 export interface WorkflowTab {
-  /** `<path>#<workflow>`, the empty name for the entry workflow (the projection key prefix, ADR 0036); `file:<path>` for a file tab, `meta:<path>` for a meta.yml tab (F-604), `changes:` for the Changes tab (F-411). */
+  /** `<path>#<workflow>`, the empty name for the entry workflow (the projection key prefix, ADR 0036); `file:<path>` for a file tab, `meta:<path>` for a meta.yml tab (F-604). */
   readonly id: string;
   /** A workflow's canvas tab, or a code-only tab of a file (F-309, UX-20). */
-  readonly kind: "workflow" | "file" | "moduleSpec" | "changes";
+  readonly kind: "workflow" | "file" | "moduleSpec";
   readonly path: string;
   /** Null for the entry workflow. */
   readonly workflow: string | null;
@@ -254,8 +254,6 @@ export interface WorkspaceActions {
    * open files through this.
    */
   openFile(path: string): Promise<void>;
-  /** Opens the Changes tab (F-411, UX-63), or focuses it; it lists the open project's changes against GitHub. No project, no tab. */
-  openChanges(): Promise<void>;
   /**
    * Opens a project file by its path (F-605, UX-52): a file with workflows in its default workflow's tab, a file that
    * has a page on that page (`page`, ADR 0132), any other text file in a file or meta.yml tab, a binary file nowhere but a notice (`binary`, FI-32), and a path that isn't in the project nowhere. Preview links and the Files view use it.
@@ -665,22 +663,6 @@ export function moduleSpecTabFor(path: string): WorkflowTab {
     title: path,
     mode: "graph",
     readOnly: readOnlyReason(path),
-  };
-}
-
-export const CHANGES_TAB_ID = "changes:";
-
-/** The Changes tab (F-411, UX-63, ADR 0120 point 2): one per project, with no file behind it. */
-export function changesTabFor(): WorkflowTab {
-  return {
-    id: CHANGES_TAB_ID,
-    kind: "changes",
-    path: "",
-    workflow: null,
-    label: "Changes",
-    title: "Changes to push to GitHub",
-    mode: "graph",
-    readOnly: null,
   };
 }
 
@@ -1926,7 +1908,7 @@ export function createCanvasStore(
         // a file tab follows its file when the change moved it (F-303)
         const moves = change.moves ?? [];
         const following = (t: WorkflowTab): WorkflowTab => {
-          if (moves.length === 0 || t.kind === "changes") return t;
+          if (moves.length === 0) return t;
           if (!isFileLike(t)) {
             // a workflow tab follows its script, and so do the crumbs that name it (F-313)
             const trail = (t.trail ?? []).map((c) => ({
@@ -1965,7 +1947,7 @@ export function createCanvasStore(
           .filter((t) => t.kind !== "file" || pageForPath(t.path) === null)
           .filter((t) => renamed.has(t.id) || !taken.has(t.id))
           // a script's workflow tabs go with it too (F-313)
-          .filter((t) => t.kind === "changes" || !deleted.has(t.path))
+          .filter((t) => !deleted.has(t.path))
           .map((t) => {
             const to = renamed.get(t.id);
             if (isFileLike(t)) return t;
@@ -2137,11 +2119,6 @@ export function createCanvasStore(
         }
         await openTab(fileLikeTabFor(path));
         return "file";
-      },
-
-      async openChanges() {
-        if (get().summary === null) return;
-        await openTab(changesTabFor());
       },
 
       async closeTab(id) {

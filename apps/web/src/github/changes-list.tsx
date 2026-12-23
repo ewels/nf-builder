@@ -2,7 +2,7 @@
 // Presentational (AR-31).
 import type { ChangeList } from "@nf-builder/sources";
 import type { JSX } from "react";
-import { type ChangeEntry, GROUPS } from "./changes-tab";
+import { type ChangeEntry, GROUPS } from "./change-entries";
 
 export type ChangesState =
   | { readonly kind: "loading" }

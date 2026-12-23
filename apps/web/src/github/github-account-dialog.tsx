@@ -202,7 +202,8 @@ export function GithubAccountDialogHost(): JSX.Element | null {
   // a dialog's own unmount can't restore focus (WCAG 2.4.3): put it back on the element that opened it
   const [shown, setShown] = useState(false);
   useEffect(() => {
-    if (!open && shown) focusTarget(opener, null)?.focus();
+    if (!open && shown)
+      focusTarget(opener, document.getElementById("page-title"))?.focus();
     setShown(open);
   }, [open, opener, shown]);
   if (!open) return null;
