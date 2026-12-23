@@ -1474,6 +1474,12 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Follow-up: the screens in `docs/design/screens/` and the documentation site still show the old icon. Tooltips of controls at the right edge of the window ("Collapse details", "Theme") are cut off, which is older than this change.
 - Blockers: none new.
 
+## 2026-12-23 · A project's whole row opens it · Claude (maintainer-directed)
+- Did: maintainer request. On the welcome page, a click anywhere on a stored project's row opens it, except on its bin. The Open button is stretched over the row, as on the start cards, so keyboard and screen reader use are unchanged.
+- Decisions: UX-60 amended; no ADR.
+- State: `pnpm check` green; the UX-60 end-to-end tests green locally. The card looks the same at rest, so no `@visual` baseline should change.
+- Follow-up: a project's name can no longer be selected with the mouse on this card.
+
 ## 2026-12-23 · F-726 Documentation preview and editor · Claude (maintainer-directed)
 - Did: maintainer request. With docs publishing set up, the Docs site page is a preview of the site that is edited in place (UX-80 to UX-85). Edits go to `README.md`, `nextflow_schema.json` or the doc comment. Split, asked for by the maintainer during the work, shows the file of the field in use and highlights the lines it writes. New engine view `docsView` and command `EditDocs`.
 - Decisions: ADR 0139 (ProseMirror used directly, nine packages; source-preserving Markdown; amends ADRs 0072 and 0132). Step 5 of F-726 was reworded before it first merged: the initial JavaScript grew by 0.9 kB gzipped, so it now says that the editors stay out of the initial bundle, not that the bundle doesn't grow.

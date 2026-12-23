@@ -195,7 +195,7 @@ export function WelcomeScreen({
                   />
                 )}
                 <button
-                  className="btn btn-secondary btn-sm"
+                  className="btn btn-secondary btn-sm welcome-project-open"
                   type="button"
                   aria-label={`Open ${project.name}`}
                   onClick={() => onOpen(project.id)}
