@@ -331,6 +331,14 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
       // F-607: refused when the map is missing or current; a draw after another command's edit to the entry workflow
       // makes the regeneration real
       return { kind };
+    case "updateMetroMap":
+      // F-723: refused without a current map of the builder's own, or when nothing differs
+      return {
+        kind,
+        ...(c.a % 2 === 0
+          ? { style: "seqera" as const }
+          : { legend: "none" as const }),
+      };
     case "addDocsPublishing":
       // F-606: refused once set up, so only the first draw per tree is accepted
       return { kind };
@@ -1734,6 +1742,8 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
   addMetroMap: ["addMetroMap"],
   // F-607: a map to regenerate, and a new process called by the entry workflow so the generated map differs from it
   regenerateMetroMap: ["addMetroMap", "createProcess", "addCall"],
+  // F-723: a map whose settings can be changed
+  updateMetroMap: ["addMetroMap"],
   // F-305: a workflow with a factory gives it a chain or a factory to edit
   updateStatement: ["addFactory"],
   // F-414: a second config file to include
@@ -1759,6 +1769,8 @@ function runFixedExamples(state: EditState, stats: Stats) {
     ),
     ["updateDeclaration", ["createFile", "createRecord"]],
     ["updateDeclaration", ["createFile", "createFunction"]],
+    // F-723: a pipeline that brings its own map loses it on the first draw and gets the builder's on the second
+    ["updateMetroMap", ["addMetroMap", "addMetroMap"]],
   ];
   examples.forEach(([kind, prelude], n) => {
     const index = EDIT_COMMAND_KINDS.indexOf(kind);

@@ -6,7 +6,7 @@ import {
   readMetroHeader,
 } from "../../src/metro/format";
 import { stateFor } from "../edit/helpers";
-import { BRANCHING, graphOf } from "./project";
+import { BRANCHING, graphOf, settingsOf } from "./project";
 
 describe("F-607 metro format", () => {
   it("F-607 FI-52: line 1 is the marker with sha256 of the rest; readMetroHeader and isHandEdited detect an edit", async () => {
@@ -48,5 +48,36 @@ describe("F-607 metro format", () => {
       "    b -->|main| d",
       "",
     ]);
+  });
+
+  it("F-723 FI-52: the marker names the workflow hash only with settings", async () => {
+    const graph = graphOf(await stateFor({ "main.nf": BRANCHING }));
+    const plain = formatMetroMap(graph);
+    expect(readMetroHeader(plain)?.workflowHash).toBeNull();
+    const styled = formatMetroMap(graph, {
+      ...settingsOf(graph, {}),
+      style: "seqera",
+      legend: "none",
+    });
+    expect(styled.split("\n")[0]).toBe(
+      `${METRO_HEADER_PREFIX}${readMetroHeader(styled)?.bodyHash} workflow:${readMetroHeader(plain)?.hash}`,
+    );
+    expect(isHandEdited(styled)).toBe(false);
+    expect(styled.split("\n").slice(1, 3)).toEqual([
+      "%%metro style: seqera",
+      "%%metro legend: none",
+    ]);
+  });
+
+  it("F-723 FI-52: an older build reads a map with a workflow hash as edited by hand, without failing", async () => {
+    const graph = graphOf(await stateFor({ "main.nf": BRANCHING }));
+    const styled = formatMetroMap(graph, {
+      ...settingsOf(graph, {}),
+      style: "seqera",
+    });
+    // readMetroHeader as it was before F-723: everything after the prefix is the hash
+    const end = styled.indexOf("\n");
+    const hash = styled.slice(METRO_HEADER_PREFIX.length, end).trim();
+    expect(hash).not.toBe(readMetroHeader(styled)?.bodyHash);
   });
 });

@@ -14,8 +14,10 @@ export function metroDiagnostics(
   projector: Projector,
 ): Diagnostic[] {
   if (!isHandEdited(text)) return [];
-  const marker = readMetroHeader(text)?.hash;
-  const now = metroMapText(source, projector);
+  const header = readMetroHeader(text);
+  const marker = header?.workflowHash ?? header?.hash;
+  // settings don't make a map out of date: compare the maps without them
+  const now = metroMapText(source, projector, { settings: null });
   if (now === null || readMetroHeader(now)?.hash === marker) return [];
   const end = text.indexOf("\n") < 0 ? text.length : text.indexOf("\n");
   return [

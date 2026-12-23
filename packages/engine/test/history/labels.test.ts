@@ -210,6 +210,10 @@ const samples: Record<EditCommand["kind"], [EditCommand, string]> = {
   addDocsPublishing: [{ kind: "addDocsPublishing" }, "Add docs publishing"],
   addMetroMap: [{ kind: "addMetroMap" }, "Add metro map"],
   regenerateMetroMap: [{ kind: "regenerateMetroMap" }, "Regenerate metro map"],
+  updateMetroMap: [
+    { kind: "updateMetroMap", style: "seqera" },
+    "Change metro map style",
+  ],
   updateSchema: [
     {
       kind: "updateSchema",
@@ -465,6 +469,21 @@ describe("F-316 replaceDeclaration labels", () => {
     ).toBe("Edit workflow ALIGN");
     expect(commandLabel(replace("// workflow\nprocess ALIGN {\n}"))).toBe(
       "Edit process ALIGN",
+    );
+  });
+});
+
+describe("F-723 metro map labels", () => {
+  it("F-723: one setting names it, more than one says settings", () => {
+    const label = (change: object) =>
+      commandLabel({ kind: "updateMetroMap", ...change });
+    expect(label({ title: "x" })).toBe("Change metro map title");
+    expect(label({ legend: "none" })).toBe("Change metro map legend");
+    expect(label({ line: { id: "main", name: "x" } })).toBe(
+      "Change metro map line",
+    );
+    expect(label({ title: "x", style: "nfcore" })).toBe(
+      "Change metro map settings",
     );
   });
 });

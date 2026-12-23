@@ -20,6 +20,8 @@ const metro = vi.hoisted(() => ({
     stations: 1,
     status: "idle",
     message: null,
+    settingsOpen: true,
+    setSettingsOpen: () => {},
   },
 }));
 vi.mock("../src/metro/metro-store", () => ({
@@ -154,6 +156,21 @@ describe("metro map page", () => {
     );
     act(() => button("Code")?.click());
     expect(host.querySelector(".metro-pane")).toBeNull();
+  });
+
+  it("F-723 FI-55: Map and Split have the Map settings under them, Code has none, and an unmarked map none", async () => {
+    const strip = () =>
+      host.querySelector('section[aria-label="Map settings"]');
+    await show({ mmd: await marked("graph LR\n"), svg: "<svg/>" });
+    await vi.waitFor(() => expect(strip()).not.toBeNull());
+    act(() => button("Split")?.click());
+    expect(strip()).not.toBeNull();
+    act(() => button("Code")?.click());
+    expect(strip()).toBeNull();
+    act(() => button("Map")?.click());
+    await show({ mmd: "graph LR\n", svg: null });
+    await pane();
+    expect(strip()).toBeNull();
   });
 
   it("F-716 step 4 FI-55: the map says where it comes from, by state, and links to nf-metro", async () => {

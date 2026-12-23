@@ -7,6 +7,8 @@ export interface MetroLine {
   readonly id: string;
   readonly name: string;
   readonly colour: string;
+  /** The id of the terminal station the line runs to. */
+  readonly last: string;
 }
 
 /** Each at least 3:1 against nf-metro's two backgrounds, #2b2b2b and #f5f5f5. */
@@ -20,6 +22,10 @@ export const LINE_COLOURS: readonly string[] = [
   "#00838f",
   "#d1495b",
 ];
+
+/** The name the builder gives a line: `Main`, else after its last station. */
+export const automaticName = (id: string, lastLabel: string): string =>
+  id === "main" ? "Main" : `To ${lastLabel}`;
 
 export function assignLines(graph: MetroGraph): {
   readonly lines: readonly MetroLine[];
@@ -81,8 +87,9 @@ export function assignLines(graph: MetroGraph): {
     const label = graph.stations[terminal]?.label ?? id;
     lines.push({
       id,
-      name: i === 0 ? "Main" : `To ${label}`,
+      name: automaticName(id, label),
       colour: LINE_COLOURS[i % LINE_COLOURS.length] as string,
+      last: graph.stations[terminal]?.id as string,
     });
     const path = pathTo(terminal);
     for (let k = 1; k < path.length; k++) {
