@@ -1442,3 +1442,11 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Follow-up: issues 138 to 140.
 - Upstream: nf-metro 2.1.0 can't read a map that ends in a space or a tab ([upstream bug 51](../research/upstream-bugs.md)).
 - Blockers: none new.
+
+## 2026-12-23 · Docs home page hero and share cards · Claude (maintainer-directed)
+- Did: maintainer request. The docs home page has a small canvas beside its hero text, with the headline as four connected boxes that can be dragged with a pointer or moved with the arrow keys (`apps/docs/src/components/HeroPipeline.astro`, geometry in `src/hero-pipeline.ts`). The share cards have a new design with the name large (`src/og-card.ts`): the home card, which the app page uses too, draws the same pipeline; every other page's card has its title in one box. Docs pages have `og:image:alt`.
+- Decisions: the hero is a custom element without React Flow, as dragging is all it does. The cards are drawn with `sharp`, so `astro-og-canvas` is removed (open question Q22, amends ADR 0129's dependency list). The name on a card is Inter Bold, above DESIGN.md's heaviest weight for the interface, as the maintainer approved.
+- State: `pnpm check` and the docs build green. Dragging by mouse, touch and keyboard checked in Chromium on the built site; no end-to-end test covers the docs site.
+- Review: one blocking finding, fixed: the test for the name on the home card passed without the name. Also fixed: Alt, Ctrl or Cmd with an arrow key moved a box instead of reaching the browser, and the box labels were under 11 px on phones.
+- Follow-up: the docs site has no browser tests, so nothing automatic covers the dragging.
+- Blockers: none new.
