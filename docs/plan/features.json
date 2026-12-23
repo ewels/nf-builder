@@ -2391,7 +2391,7 @@
         "Regenerating a hand-edited map keeps its style, legend and line settings",
         "New fixtures render in pnpm oracle --nf-metro"
       ],
-      "passes": false,
+      "passes": true,
       "notes": "Scope change 2026-12-22 (maintainer request, issue 132: editor rail; ADR 0131)."
     },
     {
