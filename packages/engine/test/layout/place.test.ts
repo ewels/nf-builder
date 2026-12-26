@@ -5,6 +5,7 @@ import {
   type CanvasNodeView,
   type CanvasView,
   canvasView,
+  portY,
 } from "../../src/canvas";
 import {
   ELK_LAYOUT_OPTIONS,
@@ -84,7 +85,7 @@ const overlap = (
   b.y < a.y + an.height;
 
 describe("F-207 placement", () => {
-  it("F-207 F-713 ADR-0008 ADR-0106: elkGraph has one node per view node with its size, inputs west and outputs east in port order, and one edge per view edge, and elkPositions are whole pixels", async () => {
+  it("F-207 F-713 ADR-0008 ADR-0106 ADR-0141: elkGraph has one node per view node with its size, inputs west and outputs east in port order, and one edge per view edge, and elkPositions are whole pixels", async () => {
     const state = await fixtureState();
     const projection = snapshot(state).projections.get("main.nf#");
     if (!projection) throw new Error("no projection");
@@ -97,7 +98,7 @@ describe("F-207 placement", () => {
       const c = graph.children.find((x) => x.id === n.id);
       expect(c).toMatchObject({ width: n.width, height: n.height });
       expect(c?.layoutOptions?.["org.eclipse.elk.portConstraints"]).toBe(
-        "FIXED_ORDER",
+        "FIXED_POS",
       );
       const west = c?.ports.filter(
         (p) => p.layoutOptions["org.eclipse.elk.port.side"] === "WEST",
@@ -107,9 +108,12 @@ describe("F-207 placement", () => {
       );
       expect(west).toHaveLength(n.inputs.length);
       expect(east).toHaveLength(n.outputs.length);
-      expect(
-        west?.map((p) => p.layoutOptions["org.eclipse.elk.port.index"]),
-      ).toEqual(n.inputs.map((_, i) => String(i)));
+      expect(west?.map((p) => p.y)).toEqual(
+        n.inputs.map((_, i) => portY(n, i)),
+      );
+      expect(east?.map((p) => p.y)).toEqual(
+        n.outputs.map((_, i) => portY(n, i)),
+      );
       expect(east?.every((p) => p.x === n.width)).toBe(true);
       expect(west?.every((p) => p.x === 0)).toBe(true);
       // port rows sit below the header, one row apart

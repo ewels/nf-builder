@@ -224,8 +224,9 @@ test("F-308 ADR-0056: read-only has no palette to drop from, and expanding a cha
   await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2);
   for (let i = 0; i < 3; i++) await page.mouse.wheel(0, 120);
   await layoutSettled(page);
-  // Delete on a clicked edge changes nothing read-only (F-302), with a chain on screen
-  const at = await edgeMidpoint(edgeInto(page, CHAIN, "in"));
+  // Delete on a clicked edge changes nothing read-only (F-302), with a chain on screen. The edge out of the chain: the
+  // one into it is short, and at this zoom it lies under the other edge from the same port
+  const at = await edgeMidpoint(feeding(page));
   await page.mouse.click(at.x, at.y);
   await page.keyboard.press("Delete");
   await page.waitForTimeout(300);

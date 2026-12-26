@@ -1496,3 +1496,10 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Limits: a bare link is lost, not its text, when no Markdown form can keep it. Bold on part of a word next to punctuation can be saved as literal asterisks. An edited list item or table is printed again as a whole. Editing was tested in Chromium only, and not with an input method.
 - Upstream: bugs 52 to 54 (nf-docs) in `docs/research/upstream-bugs.md`.
 - Blockers: none new.
+
+## 2026-12-26 · Auto-layout with fewer crossing lines · Claude (maintainer-directed)
+- Did: maintainer report. Automatic layout put the nodes feeding a node's inputs in reverse order, so their lines crossed. ELK numbers ports clockwise, and the graph numbered the left side from top to bottom. It now gets each port's real position.
+- Decisions: [ADR 0141](../adr/0141-elk-port-positions.md) (amends ADR 0052), with measurements on 138 real workflows.
+- Tests: the read-only test in `e2e/operator-chains.spec.ts` clicks the edge out of the chain, as the one into it is now short and lies under another edge's hit area at that zoom. Same assertions.
+- Review: nothing blocking. The limit for chains with several inputs is in the ADR.
+- Follow-up: a line can still pass behind a node, because ELK's edge routes aren't used. Layouts already stored change only when the user runs Auto-layout.
