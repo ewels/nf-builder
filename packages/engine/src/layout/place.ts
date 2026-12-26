@@ -57,7 +57,6 @@ export const ELK_LAYOUT_OPTIONS: Readonly<Record<string, string>> = {
 
 const LAYER = "org.eclipse.elk.layered.layering.layerConstraint";
 const SIDE = "org.eclipse.elk.port.side";
-const INDEX = "org.eclipse.elk.port.index";
 
 const portId = (node: string, side: "in" | "out", port: string) =>
   `${node}\u0000${side}\u0000${port}`;
@@ -71,10 +70,7 @@ function elkNode(node: CanvasNodeView): ElkNodeIn {
       y: portY(node, i),
       width: 0,
       height: 0,
-      layoutOptions: {
-        [SIDE]: side === "in" ? "WEST" : "EAST",
-        [INDEX]: String(i),
-      },
+      layoutOptions: { [SIDE]: side === "in" ? "WEST" : "EAST" },
     });
   const ports = [
     ...node.inputs.map(port("in")),
@@ -88,7 +84,8 @@ function elkNode(node: CanvasNodeView): ElkNodeIn {
     height: node.height,
     ports,
     layoutOptions: {
-      "org.eclipse.elk.portConstraints": "FIXED_ORDER",
+      // not FIXED_ORDER: ELK's port indices run clockwise, so bottom to top on the west side
+      "org.eclipse.elk.portConstraints": "FIXED_POS",
       ...(first ? { [LAYER]: "FIRST" } : last ? { [LAYER]: "LAST" } : {}),
     },
   };

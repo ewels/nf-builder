@@ -1,4 +1,7 @@
 import {
+  CANVAS_METRICS,
+  type CanvasNodeView,
+  type CanvasView,
   canvasView,
   type ElkGraphIn,
   type ElkGraphOut,
@@ -59,6 +62,81 @@ class FakeElkWorker {
   terminate() {
     this.terminated = true;
   }
+}
+
+const INPUTS = ["a", "b", "c", "d", "e", "f"];
+
+/** One take pill per name in `takes`, each feeding the input of the same name on a code card. */
+function takesIntoCard(takes: readonly string[]): CanvasView {
+  const port = (id: string) => ({
+    id,
+    label: id,
+    type: null,
+    dataflow: "unknown" as const,
+  });
+  const base = {
+    subtitle: null,
+    note: null,
+    badge: null,
+    opens: false,
+    x: 0,
+    y: 0,
+    width: 208,
+    rowHeight: 20,
+  };
+  const pills = takes.map(
+    (name): CanvasNodeView => ({
+      ...base,
+      id: `take-${name}`,
+      kind: "take",
+      appearance: "take",
+      shape: "pill",
+      title: name,
+      kindWord: "take",
+      inputs: [],
+      outputs: [port("out")],
+      ariaLabel: name,
+      height: 40,
+    }),
+  );
+  const card: CanvasNodeView = {
+    ...base,
+    id: "code",
+    kind: "code",
+    appearance: "code",
+    shape: "card",
+    title: "code",
+    kindWord: "code",
+    inputs: INPUTS.map(port),
+    outputs: [],
+    ariaLabel: "code",
+    height: CANVAS_METRICS.headerHeight + INPUTS.length * 20,
+  };
+  return {
+    nodes: [...pills, card],
+    edges: takes.map((name) => ({
+      id: `edge-${name}`,
+      source: `take-${name}`,
+      sourcePort: "out",
+      target: "code",
+      targetPort: name,
+      dataflow: "channel" as const,
+      tooltip: "",
+    })),
+  };
+}
+
+/** The names of the takes, top to bottom, as ELK places them. */
+async function takeOrder(view: CanvasView): Promise<string[]> {
+  const out = (await new ELK().layout(
+    // biome-ignore lint/suspicious/noExplicitAny: the bundled ELK's types want its own node type
+    elkGraph(view) as any,
+  )) as ElkGraphOut;
+  const at = elkPositions(out);
+  return view.nodes
+    .filter((n) => n.kind === "take")
+    .sort((a, b) => (at[a.id]?.y ?? 0) - (at[b.id]?.y ?? 0))
+    .map((n) => n.title);
 }
 
 afterEach(() => {
@@ -151,6 +229,15 @@ describe("F-207 ELK client", () => {
         tp.x,
       );
     }
+  });
+
+  it("F-207 UX-26 ADR-0141: takes feeding a card's inputs are stacked in input order, so no edges cross", async () => {
+    expect(await takeOrder(takesIntoCard(INPUTS))).toEqual(INPUTS);
+  });
+
+  it("F-207 UX-26 ADR-0141: takes listed in another order than the inputs they feed are still stacked in input order", async () => {
+    const shuffled = ["d", "a", "f", "c", "b", "e"];
+    expect(await takeOrder(takesIntoCard(shuffled))).toEqual(INPUTS);
   });
 
   it("F-207 QA-01 ADR-0003: no worker starts until ELK is first asked for, and one worker serves every later call", async () => {
