@@ -1502,4 +1502,5 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Decisions: [ADR 0141](../adr/0141-elk-port-positions.md) (amends ADR 0052), with measurements on 138 real workflows.
 - Tests: the read-only test in `e2e/operator-chains.spec.ts` clicks the edge out of the chain, as the one into it is now short and lies under another edge's hit area at that zoom. Same assertions.
 - Review: nothing blocking. The limit for chains with several inputs is in the ADR.
+- Baselines: the changed `@visual` baselines come from PR #150's CI artifacts, viewed and committed (ADR 0021); only node positions and edges changed in them.
 - Follow-up: a line can still pass behind a node, because ELK's edge routes aren't used. Layouts already stored change only when the user runs Auto-layout.
