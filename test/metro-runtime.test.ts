@@ -33,7 +33,7 @@ const tmp = (): string => {
 
 const pins = (assets: RuntimeAsset[]): RuntimePins => ({
   pyodide: "1.0.0",
-  nfMetro: "2.1.0",
+  nfMetro: "3.3.0",
   assets,
 });
 const asset = (body: string, path = "wheels/a.whl"): RuntimeAsset => ({
@@ -44,24 +44,35 @@ const asset = (body: string, path = "wheels/a.whl"): RuntimeAsset => ({
 });
 
 describe("F-607 metro runtime pins", () => {
-  it("F-607 ADR-0017: pins are https on BUILD_HOSTS, paths under pyodide/ or wheels/, sha256 is 64 hex", () => {
+  it("F-607 F-727 ADR-0017: pins are https on BUILD_HOSTS or a file under vendor/, paths under pyodide/ or wheels/, sha256 is 64 hex", () => {
     const real = readRuntimePins();
     expect(real.pyodide).toBe("314.0.8");
-    expect(real.nfMetro).toBe("2.1.0");
-    expect(real.assets).toHaveLength(10);
+    expect(real.nfMetro).toBe("3.3.0");
+    expect(real.assets).toHaveLength(11);
+    expect(real.assets.flatMap((a) => a.file ?? [])).toEqual([
+      "vendor/nf-metro-playground/nf_metro-3.3.0-py3-none-any.whl",
+    ]);
     for (const a of real.assets) {
-      expect(BUILD_HOSTS).toContain(new URL(a.url).hostname);
-      expect(a.url.startsWith("https://")).toBe(true);
+      if (a.url !== undefined) {
+        expect(BUILD_HOSTS).toContain(new URL(a.url).hostname);
+        expect(a.url.startsWith("https://")).toBe(true);
+      }
       expect(/^(pyodide|wheels)\//.test(a.path)).toBe(true);
       expect(a.sha256).toMatch(/^[0-9a-f]{64}$/);
     }
     const file = join(tmp(), "pins.json");
+    const { url: _, ...local } = asset("x");
     for (const bad of [
       { ...asset("x"), url: "http://cdn.jsdelivr.net/x" },
       { ...asset("x"), url: "https://example.com/x" },
       { ...asset("x"), path: "../x" },
       { ...asset("x"), path: "other/x" },
       { ...asset("x"), sha256: "abc" },
+      local,
+      { ...asset("x"), file: "vendor/x" },
+      { ...local, file: "vendor/../x" },
+      { ...local, file: "/etc/passwd" },
+      { ...local, file: "scripts/x" },
     ]) {
       writeFileSync(file, JSON.stringify(pins([bad])));
       expect(() => readRuntimePins(file)).toThrow();
@@ -89,8 +100,15 @@ describe("F-607 metro runtime pins", () => {
     const wheels = readRuntimePins().assets.filter((a) =>
       a.path.startsWith("wheels/"),
     );
-    expect(wheels).toHaveLength(5);
+    expect(wheels).toHaveLength(6);
     for (const w of wheels) {
+      // the vendored wheel is installed by its path, with the hash of that one file
+      if (w.file !== undefined) {
+        expect(requirements).toContain(
+          `./${w.file} \\\n    --hash=sha256:${w.sha256}`,
+        );
+        continue;
+      }
       const [name, version] = runtimeFileName(w)
         .replace(/\.whl$/, "")
         .split("-") as [string, string];
@@ -102,6 +120,23 @@ describe("F-607 metro runtime pins", () => {
 });
 
 describe("F-607 fetchRuntime and the plugin", () => {
+  it("F-727: a file asset is read from the repository, and its sha256 and size are checked", async () => {
+    const root = tmp();
+    mkdirSync(join(root, "vendor"));
+    writeFileSync(join(root, "vendor/a.whl"), "hello");
+    const { url: _, ...rest } = asset("hello");
+    const local = { ...rest, file: "vendor/a.whl" };
+    const offline = (() => {
+      throw new Error("no fetch for a file");
+    }) as unknown as typeof fetch;
+    const dir = await fetchRuntime(tmp(), offline, pins([local]), root);
+    expect(readFileSync(join(dir, "a.whl"), "utf8")).toBe("hello");
+    writeFileSync(join(root, "vendor/a.whl"), "tampered");
+    await expect(
+      fetchRuntime(tmp(), offline, pins([local]), root),
+    ).rejects.toThrow(/sha256/);
+  });
+
   it("F-607: fetchRuntime verifies sha256 (stub fetch) and is a no-op the second time", async () => {
     const cache = tmp();
     const list = pins([asset("hello"), asset("core", "pyodide/pyodide.mjs")]);

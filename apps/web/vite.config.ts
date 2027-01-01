@@ -1,6 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { basePath } from "../../scripts/base-path.ts";
+import { metroPlayground } from "../../scripts/metro-playground-site.ts";
 import { metroRuntime } from "../../scripts/metro-runtime-site.ts";
 import { registrySnapshot } from "../../scripts/registry-snapshot-site.ts";
 import { runtimeJson } from "../../scripts/runtime-json.ts";
@@ -26,6 +27,7 @@ export default defineConfig({
     siteUrl(),
     registrySnapshot(process.env),
     metroRuntime(process.env),
+    metroPlayground(),
     workerChunks.emit,
   ],
   // ES workers are needed for the worker's dynamic imports (the parser and catalogue chunks).

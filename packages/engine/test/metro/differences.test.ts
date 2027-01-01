@@ -142,9 +142,27 @@ describe("F-727 differences between the map and the workflow", () => {
       '    x["An old step"]',
     ]);
     expect(d.removed).toEqual([
-      { station: "a", label: "A", pattern: "^GONE$", only: false },
-      { station: "x", label: "An old step", pattern: "OLD", only: true },
-      { station: "x", label: "An old step", pattern: "OLDER", only: true },
+      {
+        station: "a",
+        label: "A",
+        pattern: "^GONE$",
+        only: false,
+        written: true,
+      },
+      {
+        station: "x",
+        label: "An old step",
+        pattern: "OLD",
+        only: true,
+        written: true,
+      },
+      {
+        station: "x",
+        label: "An old step",
+        pattern: "OLDER",
+        only: true,
+        written: true,
+      },
     ]);
     expect(d.added).toEqual([]);
   });
@@ -219,6 +237,7 @@ describe("F-727 differences between the map and the workflow", () => {
         label: "Z",
         pattern: "(?:^|:)z[^:]*$",
         only: true,
+        written: false,
       },
     ]);
     expect(d.stations.map((s) => s.id)).not.toContain("_a");

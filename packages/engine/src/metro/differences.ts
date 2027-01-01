@@ -38,6 +38,8 @@ export interface MetroDeadLink {
   readonly pattern: string;
   /** No other link of the station matches. */
   readonly only: boolean;
+  /** False for a link `auto_process` implies: the map has no line for it. */
+  readonly written: boolean;
 }
 export interface MetroNameLink {
   readonly station: string;
@@ -89,6 +91,7 @@ interface Link {
   /** As written; for `auto_process`, the regex it stands for. */
   readonly pattern: string;
   readonly regex: RegExp | null;
+  readonly written: boolean;
 }
 
 const normalised = (name: string): string =>
@@ -138,6 +141,7 @@ function readMap(text: string) {
     list.push({
       pattern,
       regex: pattern.length > LONGEST_PATTERN ? null : compile(effective),
+      written: true,
     });
   }
   // ids starting with "_" are hidden
@@ -146,7 +150,7 @@ function readMap(text: string) {
     for (const { id } of shown) {
       if (links.has(id)) continue;
       const pattern = `(?:^|:)${escapeRegex(id)}[^:]*$`;
-      links.set(id, [{ pattern, regex: compile(pattern) }]);
+      links.set(id, [{ pattern, regex: compile(pattern), written: false }]);
     }
   return { stations: shown, links, ignore, files, scope };
 }
@@ -166,25 +170,27 @@ export function metroDifferences(
   const stationsOf = new Map<string, string[]>(targets.map((t) => [t, []]));
   const removed: MetroDeadLink[] = [];
   for (const [station, links] of map.links) {
-    const dead: string[] = [];
+    const dead: Link[] = [];
     let alive = false;
-    for (const { pattern, regex } of links) {
+    for (const link of links) {
+      const { regex } = link;
       // one that can't be compiled matches nothing and isn't reported
       if (regex === null) continue;
       const matched = targets.filter((t) => regex.test(t));
-      if (matched.length === 0) dead.push(pattern);
+      if (matched.length === 0) dead.push(link);
       else alive = true;
       for (const target of matched) {
         const list = stationsOf.get(target) as string[];
         if (!list.includes(station)) list.push(station);
       }
     }
-    for (const pattern of dead)
+    for (const { pattern, written } of dead)
       removed.push({
         station,
         label: labelOf.get(station) ?? station,
         pattern,
         only: !alive,
+        written,
       });
   }
 

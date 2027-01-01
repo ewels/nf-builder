@@ -482,5 +482,5 @@
 <text x="70.0" y="636.0" font-size="14.0" fill="#e0e0e0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" dy="0.3em" class="nf-metro-legend-text" data-line-id="pseudo_salmon">Pseudo-aligner: Salmon, Quantification: Salmon</text>
 <path d="M34.0,660.0 L58.0,660.0" stroke="#BF4F63" stroke-width="3.0" stroke-linecap="round" class="nf-metro-line-paint-pseudo_kallisto-stroke" />
 <text x="70.0" y="660.0" font-size="14.0" fill="#e0e0e0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" dy="0.3em" class="nf-metro-legend-text" data-line-id="pseudo_kallisto">Pseudo-aligner: Kallisto, Quantification: Kallisto</text>
-<text x="2001.0" y="700.0" font-size="8" fill="rgba(150, 150, 150, 0.6)" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" text-anchor="end">created with nf-metro v3.3.0+dev</text>
+<text x="2001.0" y="700.0" font-size="8" fill="rgba(150, 150, 150, 0.6)" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" text-anchor="end">created with nf-metro v3.3.0</text>
 </svg>

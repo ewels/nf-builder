@@ -95,6 +95,16 @@ describe("IO-41 host scan", () => {
     expect(kind("https://github.com/seqeralabs/nf-metro")).toBe("ignored");
   });
 
+  it("F-727 IO-41: the metro map editor's docs links and its unused CDN runtime are listed as never fetched", () => {
+    for (const url of [
+      "https://seqeralabs.github.io/nf-metro/latest/guide/",
+      "https://seqeralabs.github.io/nf-metro/latest/nextflow/",
+      "https://cdn.jsdelivr.net/pyodide/$",
+    ])
+      expect(kind(url)).toBe("ignored");
+    expect(kind("https://seqeralabs.github.io/nf-metro/")).toBe("forbidden");
+  });
+
   it("IO-41: skips URLs with no literal host", () => {
     expect(kind("https://")).toBe("no-host");
     expect(kind(`https://\${h}/x`)).toBe("no-host");

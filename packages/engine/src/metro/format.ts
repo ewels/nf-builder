@@ -27,10 +27,14 @@ export function isBuiltMap(text: string): boolean {
   return text.startsWith(METRO_HEADER) || text.startsWith(OLD_HEADER);
 }
 
-/** The map: the marker, then nf-metro's input. `settings` is the old map whose style, legend and lines are kept (F-723). */
+/**
+ * The map: the marker, then nf-metro's input. `settings` is the old map whose style, legend and lines are kept (F-723);
+ * `ignored` is the values of its `process_ignore:` lines, which are the user's decisions (ADR 0142).
+ */
 export function formatMetroMap(
   graph: MetroGraph,
   settings?: MetroFile | null,
+  ignored: readonly string[] = [],
 ): string {
   const assigned = assignLines(graph);
   const { edgeLines } = assigned;
@@ -49,6 +53,7 @@ export function formatMetroMap(
     out.push(`%%metro line: ${l.id} | ${l.name} | ${l.colour}`);
   for (const s of graph.stations)
     out.push(`%%metro process: ${s.id} | ${metroPattern(s.process, s.whole)}`);
+  for (const pattern of ignored) out.push(`%%metro process_ignore: ${pattern}`);
   // a comment to nf-metro
   for (const w of waiting)
     out.push(`${WAITING_PREFIX} ${w.station} | ${w.name} | ${w.colour ?? ""}`);

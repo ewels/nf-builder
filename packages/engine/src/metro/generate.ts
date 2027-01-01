@@ -6,7 +6,7 @@ import { createProjector, type Projector } from "../projection/project";
 import { formatMetroMap } from "./format";
 import { metroGraph } from "./graph";
 import { METRO_MMD_PATH } from "./paths";
-import { type MetroFile, readMetroFile } from "./read";
+import { type MetroFile, readMetroFile, readMetroText } from "./read";
 import { manifestName } from "./title";
 
 /** What the map needs of a project: its model and the pack's script catalogue. */
@@ -32,7 +32,7 @@ export function metroMap(
     options.title ?? manifestName(state),
   );
   return {
-    text: formatMetroMap(graph, ownSettings(state)),
+    text: formatMetroMap(graph, ownSettings(state), ownIgnored(state)),
     stations: graph.stations.length,
   };
 }
@@ -50,6 +50,14 @@ export function metroMapText(
 function ownSettings(state: MetroSource): MetroFile | null {
   const text = state.model.file(METRO_MMD_PATH)?.source.text;
   return text === undefined ? null : readMetroFile(text);
+}
+
+/** The processes the project's map ignores, which building again keeps whoever made the map. */
+function ownIgnored(state: MetroSource): string[] {
+  const text = state.model.file(METRO_MMD_PATH)?.source.text ?? "";
+  return readMetroText(text).directives.flatMap(([key, value]) =>
+    key === "process_ignore" ? [value] : [],
+  );
 }
 
 /** A projector as the service builds it: with the legacy operators of the pack the state came from. */

@@ -188,6 +188,25 @@ describe("F-723 F-727 building again over the map's settings", () => {
   });
 });
 
+describe("F-727 building again over ignored processes", () => {
+  it("F-727 FI-52: every %%metro process_ignore: line is kept, in a built map and in one nf-builder didn't make", async () => {
+    const lines =
+      "%%metro process_ignore: ^B$\n%%metro process_ignore: MULTIQC\n";
+    for (const map of [
+      `%% Built by nf-builder from the entry workflow.\n${lines}graph LR\n    a[A]\n`,
+      `${lines}graph LR\n    z[Z]\n`,
+    ]) {
+      const state = await stateFor({ ...files, [METRO_MMD_PATH]: map });
+      commit(state, accepted(state, regenerate));
+      const built = texts(state)[METRO_MMD_PATH] as string;
+      expect(built).toContain(`${lines}graph LR\n`);
+      expect(refused(state, regenerate).message).toContain(
+        "already up to date",
+      );
+    }
+  });
+});
+
 describe("F-724 replacing an imported map", () => {
   const SVG = "docs/images/metro_map.svg";
   const mine = {
