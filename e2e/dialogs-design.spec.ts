@@ -18,7 +18,6 @@ import { openPathInUi } from "./markdown.ts";
 import { MMD } from "./metro.ts";
 import { addStatus, paletteItem } from "./palette-add.ts";
 import { openPopupByDoubleClick } from "./popup.ts";
-import { problemRow, statusCount } from "./problems.ts";
 import {
   appStarted,
   confirmDelete,
@@ -28,7 +27,7 @@ import {
   readFile,
   switcher,
 } from "./projects.ts";
-import { railItem } from "./rail.ts";
+import { openPage, railItem } from "./rail.ts";
 import { createFromTemplate, openNewProjectDialog } from "./templates.ts";
 import { tokenColour } from "./tokens.ts";
 import { chooseZip, closeImportReport, writeZip } from "./zips.ts";
@@ -335,8 +334,8 @@ test("F-712 step 3 UX-61 IO-10 IO-11: Import has a GitHub / Zip file control wit
   await expect(switcher(page)).toContainText("skips");
 });
 
-/** A project with a hand-edited metro map and a new process, then the Regenerate metro map dialog from the problems panel. */
-async function openRegenerate(page: Page): Promise<Locator> {
+/** A project with a hand-edited metro map and a new process, then the Build from workflow dialog of the Metro map page. */
+async function openBuild(page: Page): Promise<Locator> {
   await page.goto("./");
   await appStarted(page);
   await createFromTemplate(page, "Samplesheet to MultiQC", "rnaseq-lite", {
@@ -361,11 +360,9 @@ async function openRegenerate(page: Page): Promise<Locator> {
   await expect(node(page, "main.nf#/NEW_PROCESS@1")).toBeVisible();
   await expect(addStatus(page)).toBeVisible();
   await layoutSettled(page);
-  await statusCount(page, "problems").click();
-  await problemRow(page, "metro-out-of-date")
-    .getByRole("button", { name: "Regenerate…" })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Regenerate metro map" });
+  await openPage(page, /^Metro map/);
+  await page.getByRole("button", { name: "Build from workflow…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Build from workflow" });
   await expect(dialog.locator(".unified-diff")).toBeVisible();
   return dialog;
 }
@@ -394,12 +391,12 @@ async function openUpdateMeta(page: Page): Promise<Locator> {
   return dialog;
 }
 
-test("F-716 ADR-0107 FI-21 FI-52: Update meta.yml and Regenerate metro map open their unified diff scrolled to the first changed row, whole file kept", async ({
+test("F-716 ADR-0107 FI-21 FI-52: Update meta.yml and Build from workflow open their unified diff scrolled to the first changed row, whole file kept", async ({
   browser,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   test.setTimeout(120_000);
-  for (const open of [openUpdateMeta, openRegenerate]) {
+  for (const open of [openUpdateMeta, openBuild]) {
     const page = await freshPage(browser, testInfo, "light", WIDE);
     const dialog = await open(page);
     const diff = dialog.locator(".unified-diff");
@@ -427,12 +424,12 @@ test("F-716 ADR-0107 FI-21 FI-52: Update meta.yml and Regenerate metro map open 
 });
 
 for (const scheme of SCHEMES) {
-  test(`F-712 step 4 FI-21 FI-52 QA-10 in ${scheme}: Regenerate metro map and Update meta.yml show a numbered unified diff, added rows on --success-subtle and removed rows on --danger-subtle, and have no axe violations`, async ({
+  test(`F-712 step 4 FI-21 FI-52 QA-10 in ${scheme}: Build from workflow and Update meta.yml show a numbered unified diff, added rows on --success-subtle and removed rows on --danger-subtle, and have no axe violations`, async ({
     browser,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
     test.setTimeout(120_000);
-    for (const open of [openRegenerate, openUpdateMeta]) {
+    for (const open of [openBuild, openUpdateMeta]) {
       const page = await freshPage(browser, testInfo, scheme, WIDE);
       const dialog = await open(page);
       const diff = dialog.locator(".unified-diff");
@@ -558,7 +555,7 @@ test(
       await page.context().close();
 
       page = await freshPage(browser, testInfo, scheme, WIDE);
-      const regenerate = await openRegenerate(page);
+      const regenerate = await openBuild(page);
       await baseline(page, `dialog-regenerate-metro-${scheme}.png`, regenerate);
       await page.context().close();
     }

@@ -55,6 +55,8 @@ export interface MetroDifferences {
   readonly processes: readonly string[];
   /** Every station of the map, for "link to a station". */
   readonly stations: readonly { readonly id: string; readonly label: string }[];
+  /** How many processes the map leaves out because a `process_ignore:` says so. */
+  readonly ignored: number;
   /** The map's `process_scope`, under which a link names a process instead of matching it (`metroLinkValue`). */
   readonly scope: string | null;
 }
@@ -64,10 +66,40 @@ const LONGEST_PATTERN = 1000;
 /** `%%metro file:` and its kin draw the station as a file. */
 const FILE_DIRECTIVES = new Set(["file", "files", "dir"]);
 
+/** What the `process_ignore:` values ignore; one that can't be compiled ignores nothing. */
+export function ignoredBy(
+  patterns: readonly string[],
+): (target: string) => boolean {
+  const regexes = patterns.flatMap((p) => (p === "" ? [] : (compile(p) ?? [])));
+  return (target) => regexes.some((r) => r.test(target));
+}
+
+/** The Python-only forms a map's pattern may use, as JavaScript writes them. */
+function translate(pattern: string): { source: string; flags: string } {
+  // leading flags; verbose (`x`) has no counterpart, so such a pattern stays one that can't be compiled
+  const leading = /^\(\?([aiLmsu]+)\)/.exec(pattern);
+  const flags = `i${leading?.[1]?.includes("m") ? "m" : ""}${leading?.[1]?.includes("s") ? "s" : ""}`;
+  const multiline = flags.includes("m");
+  // an escaped character is taken whole, so that `\\A` stays a backslash and an A
+  const source = pattern
+    .slice(leading?.[0].length ?? 0)
+    .replace(
+      /\\(.)|\(\?P<|\(\?P=(\w+)\)/gs,
+      (found: string, escaped?: string, name?: string) => {
+        if (name !== undefined) return `\\k<${name}>`;
+        if (escaped === "A") return multiline ? "(?<![\\s\\S])" : "^";
+        if (escaped === "Z") return multiline ? "(?![\\s\\S])" : "$";
+        return escaped === undefined ? "(?<" : found;
+      },
+    );
+  return { source, flags };
+}
+
 function compile(pattern: string): RegExp | null {
   if (pattern.length > LONGEST_PATTERN) return null;
   try {
-    return new RegExp(pattern, "i");
+    const { source, flags } = translate(pattern);
+    return new RegExp(source, flags);
   } catch {
     return null;
   }
@@ -313,6 +345,7 @@ export function metroDifferences(
       .map(({ station, pattern }) => ({ station, pattern })),
     processes: processNames(trees),
     stations: map.stations.map((s) => ({ id: s.id, label: s.label || s.id })),
+    ignored: targets.filter((t) => !onMap(t) && covered(t)).length,
     scope,
   };
 }

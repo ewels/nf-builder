@@ -242,7 +242,6 @@ export interface RegenerateMetroMap {
   readonly replaceSvg?: boolean;
 }
 
-export type MetroStyle = "nfcore" | "seqera";
 export type MetroLegend =
   | "bottom"
   | "bl"

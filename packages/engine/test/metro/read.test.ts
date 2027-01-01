@@ -28,7 +28,7 @@ describe("F-723 readMetroFile", () => {
     ].join("\n");
     expect(readMetroFile(marked(body))).toEqual({
       title: "My pipe",
-      style: "seqera",
+      style: { directive: "style", value: "seqera" },
       legend: "right",
       stations: [
         { id: "a", label: "A", section: null },
@@ -62,13 +62,44 @@ describe("F-723 readMetroFile", () => {
     const own = readMetroFile(formatMetroMap(graphFrom("a b c", "a>b a>c")));
     expect(own).toMatchObject({
       title: null,
-      style: "nfcore",
+      style: null,
       legend: "bottom",
     });
     expect(own?.lines.map((l) => [l.name, l.automatic])).toEqual([
       ["Main", true],
       ["To C", true],
     ]);
+  });
+
+  it.each(["seqera", "tokyo-metro"])(
+    "F-727 FI-52: `theme: %s` is kept as written through building again",
+    (name) => {
+      const graph = graphFrom("a b", "a>b");
+      const mine = marked(`%%metro theme: ${name}\ngraph LR\n`);
+      expect(readMetroFile(mine)?.style).toEqual({
+        directive: "theme",
+        value: name,
+      });
+      const built = formatMetroMap(graph, readMetroFile(mine));
+      expect(built).toContain(`\n%%metro theme: ${name}\n`);
+      expect(built).not.toContain("%%metro style:");
+    },
+  );
+
+  it("F-727 FI-52: of `style:` and `theme:` the last line wins, and an empty one counts as absent", () => {
+    const read = (body: string) => readMetroFile(marked(body))?.style;
+    expect(read("%%metro style: seqera\n%%metro theme: paris-metro\n")).toEqual(
+      { directive: "theme", value: "paris-metro" },
+    );
+    expect(
+      read("%%metro theme: a, b.yaml\n%%metro style: Seqera\n%%metro theme:\n"),
+    ).toEqual({ directive: "style", value: "Seqera" });
+  });
+
+  it("F-727 FI-52: a directive the editor puts above the marker leaves the map the builder's", () => {
+    expect(
+      readMetroFile(`%%metro theme: seqera\n${marked("graph LR\n")}`)?.style,
+    ).toEqual({ directive: "theme", value: "seqera" });
   });
 
   it("F-723 step 5 FI-52: unreadable directives count as absent and never throw", () => {
@@ -89,7 +120,7 @@ describe("F-723 readMetroFile", () => {
         ].join("\n"),
       ),
     ).toMatchObject({
-      style: "nfcore",
+      style: { directive: "style", value: "neon" },
       legend: "bottom",
       lines: [
         { id: "l5", name: "Named", colour: null },
@@ -98,9 +129,9 @@ describe("F-723 readMetroFile", () => {
     });
     expect(
       read("%%metro style: dark\n%%metro legend: br | canvas\n"),
-    ).toMatchObject({ style: "nfcore", legend: "br" });
-    expect(read("%%metro style: seqera-light\n")).toMatchObject({
-      style: "seqera",
+    ).toMatchObject({
+      style: { directive: "style", value: "dark" },
+      legend: "br",
     });
     fc.assert(
       fc.property(

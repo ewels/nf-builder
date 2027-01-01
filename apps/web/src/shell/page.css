@@ -54,7 +54,7 @@
   padding: 0;
 }
 
-/* the Metro map page: the map over its settings (F-723) */
+/* the Metro map page: the map over the whole page */
 .metro-body {
   flex: 1;
   min-width: 0;

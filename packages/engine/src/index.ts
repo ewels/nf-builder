@@ -63,7 +63,6 @@ export type {
   LintContext,
   LintRule,
   MetroLegend,
-  MetroStyle,
   NodeKey,
   NodeKeyLocal,
   OutputFormRow,

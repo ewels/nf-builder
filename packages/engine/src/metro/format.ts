@@ -22,9 +22,18 @@ export function metroPattern(name: string, whole: boolean): string {
   return `^${escapeRegex(name)}${whole ? ":" : "$"}`;
 }
 
-/** True for a map nf-builder built, by this version's marker or the one before it. */
+/**
+ * True for a map nf-builder built, by this version's marker or the one before it. The marker may follow other comments,
+ * directives and blank lines: the editor puts a directive at line 0 when the map has no title.
+ */
 export function isBuiltMap(text: string): boolean {
-  return text.startsWith(METRO_HEADER) || text.startsWith(OLD_HEADER);
+  for (const [line] of text.matchAll(/[^\r\n]+/g)) {
+    if (line.startsWith(METRO_HEADER) || line.startsWith(OLD_HEADER))
+      return true;
+    const rest = line.trim();
+    if (rest !== "" && !rest.startsWith("%%")) return false;
+  }
+  return false;
 }
 
 /**
@@ -45,8 +54,8 @@ export function formatMetroMap(
   if (graph.title !== null)
     out.push(`%%metro title: ${graph.title.replace(/[\r\n]+/g, " ").trim()}`);
   // the defaults write no directive
-  if (settings && settings.style !== "nfcore")
-    out.push(`%%metro style: ${settings.style}`);
+  if (settings?.style)
+    out.push(`%%metro ${settings.style.directive}: ${settings.style.value}`);
   if (settings && settings.legend !== "bottom")
     out.push(`%%metro legend: ${settings.legend}`);
   for (const l of lines)

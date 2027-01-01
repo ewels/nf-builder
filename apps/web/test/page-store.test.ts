@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readOnlyStore } from "../src/read-only/read-only-store";
 import {
   currentPage,
@@ -193,5 +193,131 @@ describe("F-724 the Metro map page's file", () => {
     pageStore.getState().follow([], new Set(["docs/b.mmd"]));
     expect(shownPath()).toBe("assets/metro_map.mmd");
     pageStore.getState().reset();
+  });
+});
+
+describe("F-727 page store holds", () => {
+  const state = () => pageStore.getState();
+  const MAP = "assets/metro_map.mmd";
+  let release: () => void = () => {};
+  let busy = false;
+  let off: () => void = () => {};
+  const leave = () =>
+    busy
+      ? new Promise<void>((resolve) => {
+          release = resolve;
+        })
+      : null;
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  beforeEach(() => {
+    state().open("metro");
+    busy = false;
+    off = state().hold(leave);
+  });
+  afterEach(() => off());
+
+  it("F-727: with nothing to wait for, every switch is at once", () => {
+    state().setMode(MAP, "code");
+    expect(state().modes[MAP]).toBe("code");
+    state().chooseFile("metro", "docs/flow.mmd");
+    expect(state().files.metro).toBe("docs/flow.mmd");
+    state().openFile("params", "nextflow_schema.json");
+    expect(state().page).toBe("params");
+    state().open("config");
+    expect(state().page).toBe("config");
+    expect(state().settled()).toBeNull();
+  });
+
+  it("F-727: another page, another file and Code of the shown file wait for the hold", async () => {
+    busy = true;
+    state().open("config");
+    expect(state().page).toBe("metro");
+    let done = false;
+    void state()
+      .settled()
+      ?.then(() => {
+        done = true;
+      });
+    release();
+    await settle();
+    expect(state().page).toBe("config");
+    expect(state().focusPending).toBe(true);
+    expect(done).toBe(true);
+
+    busy = false;
+    state().open("metro");
+    busy = true;
+    state().chooseFile("metro", "docs/flow.mmd");
+    expect(state().files.metro).toBeNull();
+    release();
+    await settle();
+    expect(state().files.metro).toBe("docs/flow.mmd");
+
+    state().setMode("docs/flow.mmd", "code");
+    expect(state().modes["docs/flow.mmd"]).toBeUndefined();
+    release();
+    await settle();
+    expect(state().modes["docs/flow.mmd"]).toBe("code");
+
+    const opens = state().opens;
+    state().openFile("params", "nextflow_schema.json");
+    expect([state().page, state().opens]).toEqual(["metro", opens]);
+    release();
+    await settle();
+    expect([state().page, state().opens]).toEqual(["params", opens + 1]);
+  });
+
+  it("F-727: what leaves the shown file in place doesn't wait", () => {
+    busy = true;
+    state().setMode(MAP, "split");
+    expect(state().modes[MAP]).toBe("split");
+    state().setMode("main.nf", "code");
+    expect(state().modes["main.nf"]).toBe("code");
+    state().chooseFile("config", "conf/base.config");
+    expect(state().files.config).toBe("conf/base.config");
+    expect(state().settled()).toBeNull();
+  });
+
+  it("F-727: a later switch replaces a waiting one, and staying drops it", async () => {
+    busy = true;
+    state().open("config");
+    const first = release;
+    state().open("settings");
+    first();
+    await settle();
+    expect(state().page).toBe("metro");
+    release();
+    await settle();
+    expect(state().page).toBe("settings");
+
+    busy = false;
+    state().open("metro");
+    busy = true;
+    state().open("config");
+    state().open("metro");
+    expect(state().settled()).toBeNull();
+    release();
+    await settle();
+    expect(state().page).toBe("metro");
+  });
+
+  it("F-727: a project change drops a waiting switch, and a rejected wait still switches", async () => {
+    busy = true;
+    state().open("config");
+    state().reset();
+    expect(state().settled()).toBeNull();
+    release();
+    await settle();
+    expect(state().page).toBe("workflow");
+
+    off();
+    off = state().hold(() => Promise.reject(new Error("gone")));
+    state().open("config");
+    await settle();
+    expect(state().page).toBe("config");
+    off();
+    state().open("metro");
+    expect(state().page).toBe("metro");
   });
 });

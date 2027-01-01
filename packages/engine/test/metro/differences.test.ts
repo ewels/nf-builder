@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { metroDifferences, metroLinkValue } from "../../src/metro/differences";
 import { formatMetroMap } from "../../src/metro/format";
+import { metroMap } from "../../src/metro/generate";
 import { createProjector } from "../../src/projection/project";
 import { stateFor } from "../edit/helpers";
 import { graphOf, proc } from "./project";
@@ -55,6 +56,26 @@ const added = (d: Awaited<ReturnType<typeof differences>>) =>
   d.added.map((a) => a.process);
 
 describe("F-727 differences between the map and the workflow", () => {
+  it("F-727 FI-52: building again leaves ignored processes out, draws through them, and differs in nothing", async () => {
+    // B alone, and every process of SUB
+    const state = await stateFor({
+      "main.nf": MAIN,
+      "assets/metro_map.mmd": [
+        "%%metro process_ignore: ^B$",
+        "%%metro process_ignore: ^sub:",
+        "%%metro process_ignore: (",
+        "graph LR",
+        "",
+      ].join("\n"),
+    });
+    const built = metroMap(state)?.text ?? "";
+    expect(built).not.toMatch(/\b[bef]\b\[|subgraph/);
+    expect(built).toMatch(/\ba -->\|\w+\| c\b/);
+    expect(built).toContain("%%metro process_ignore: ^B$\n");
+    const d = await differences(built.split("\n"));
+    expect([d.added, d.removed, d.byName]).toEqual([[], [], []]);
+  });
+
   it("F-727 FI-52: a map just built has none", async () => {
     const state = await stateFor({ "main.nf": MAIN });
     const d = await differences(formatMetroMap(graphOf(state)).split("\n"));
@@ -169,13 +190,52 @@ describe("F-727 differences between the map and the workflow", () => {
 
   it("F-727 FI-52: a pattern that can't be compiled, or is very long, matches nothing and isn't reported", async () => {
     const d = await differences([
-      link("a", "(?P<x>A)"),
+      link("a", "(?x) A"),
       link("b", `B${"|B".repeat(600)}`),
       "%%metro process_ignore: (",
       ...ALL,
     ]);
     expect(d.removed).toEqual([]);
     expect(added(d)).toEqual(["A", "B", "C", "D", "SUB"]);
+  });
+
+  it.each([
+    "(?i)^a$",
+    "(?is)^a$",
+    "^(?P<name>A)$",
+    "(?P<x>a)|(?P=x)b",
+    "\\AA\\Z",
+    "(?i)\\Aa\\Z",
+  ])(
+    "F-727 FI-52: the Python form %s a map may use is read",
+    async (pattern) => {
+      const d = await differences([link("a", pattern), ...ALL]);
+      expect(d.removed).toEqual([]);
+      expect(added(d)).not.toContain("A");
+      const ignoring = await differences([
+        `%%metro process_ignore: ${pattern}`,
+        ...ALL,
+      ]);
+      expect(added(ignoring)).not.toContain("A");
+    },
+  );
+
+  it("F-727 FI-52: an escaped backslash before A or Z stays a literal", async () => {
+    const d = await differences([link("a", "\\\\A"), ...ALL]);
+    expect(d.removed.map((r) => r.station)).toEqual(["a"]);
+  });
+
+  it("F-727 FI-52: the processes the map leaves out on purpose are counted", async () => {
+    expect((await differences([...LINKS, ...ALL])).ignored).toBe(0);
+    const d = await differences([
+      link("a", "^A$"),
+      "%%metro process_ignore: ^(A|B|C|D)$",
+      "%%metro process_ignore: ^SUB:",
+      ...ALL,
+    ]);
+    // A is on the map, so it isn't one of them
+    expect(d.ignored).toBe(5);
+    expect(d.added).toEqual([]);
   });
 
   it("F-727 FI-52: under process_scope a link is the literal end of a name, and workflows inside it are listed by process", async () => {

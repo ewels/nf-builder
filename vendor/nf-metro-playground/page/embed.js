@@ -22,13 +22,20 @@
 //
 // To the host:
 //   ready                               messages can be sent
+//   busy    {busy}                      true from a change being made here until
+//            its `change` is sent; removing the iframe before then loses it
 //   change  {source}                    the map as a file, hand edits included
 //   drawing {source, svg, error, missingLogos}
 //            what that source draws, or why it can't be drawn; a logo with no
 //            image is drawn as a placeholder and named in missingLogos
-//   undo, redo                          the keys were pressed in here
+//   undo, redo                          the keys were pressed in here; sent
+//            after any change made before them
+//   failed  {error}                     the renderer couldn't start
 (() => {
-  const PUBLISH_DELAY = 100;
+  // A change is sent with its drawing, so that what the drawing adds to it (a
+  // turned section's hand edit) is part of the same change; without one by
+  // then, it is sent alone.
+  const PUBLISH_DELAY = 3000;
   const send = (message) => parent.postMessage(message, location.origin);
 
   // The file's text as the host last sent or was sent it.
@@ -39,10 +46,22 @@
   // Which load the state belongs to; async work of an earlier one is dropped.
   let generation = 0;
   let edited = false;
+  let busy = false;
   let timer = null;
   let publishing = Promise.resolve();
 
+  function setBusy(next) {
+    if (busy === next) return;
+    busy = next;
+    send({ type: "busy", busy });
+  }
+
   async function publishChange() {
+    await sendChange();
+    if (!edited && !pendingGestures.length) setBusy(false);
+  }
+
+  async function sendChange() {
     clearTimeout(timer);
     if (!edited) return;
     const mine = generation;
@@ -66,6 +85,7 @@
   host.edited = () => {
     if (loading || readOnly || hostText === null) return;
     edited = true;
+    setBusy(true);
     clearTimeout(timer);
     timer = setTimeout(() => publish(publishChange), PUBLISH_DELAY);
   };
@@ -94,12 +114,27 @@
     });
   };
 
-  host.undo = () => send({ type: "undo" });
-  host.redo = () => send({ type: "redo" });
+  // A move made by hand is a change only once the renderer has drawn it.
+  const publishNow = () =>
+    publish(async () => {
+      await gesturesDrawn();
+      await publishChange();
+    });
+  host.gesture = () => {
+    setBusy(true);
+    publishNow();
+  };
+  host.undo = () => publishNow().then(() => send({ type: "undo" }));
+  host.redo = () => publishNow().then(() => send({ type: "redo" }));
+  host.failed = (error) => send({ type: "failed", error });
+
+  // The user is going to the page around the iframe, which may take it away.
+  window.addEventListener("blur", publishNow);
 
   async function load({ source, files, readOnly: locked = false }) {
     const mine = ++generation;
     edited = false;
+    setBusy(false);
     clearTimeout(timer);
     const first = !hasDocument;
     const text = source.replace(/\r\n?/g, "\n");
@@ -123,6 +158,8 @@
       discardFreeEdits();
       freeEdits = edits;
       editsAnchor = edits;
+      // Another file is not a change to the map shown, whatever differs.
+      settledLayout = null;
       if (files) setLogoFiles(acceptedLogoFiles(files));
       editor.setValue(body);
       editor.clearHistory();
@@ -218,6 +255,7 @@
     editor.operation(() => {
       for (const edit of edits) added = OPS[edit.op]?.(edit) ?? added;
     });
+    publishNow();
     doRender();
     if (added) setSelection({ kind: "station", id: added });
   }

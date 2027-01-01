@@ -1,8 +1,8 @@
-// The Regenerate metro map dialog (F-607, FI-52): what regenerating does to the map as it is now (drawn by nf-builder
-// or not made by it), a diff against the map the builder would generate, Regenerate and Cancel. A map
-// nf-builder didn't make is replaced, and the user's own SVG only when the box is ticked (F-724). Nothing changes until
-// the confirm button, which is one undo step. The diff is a unified HTML diff (F-712). Presentational: the preview
-// and the change come from outside (AR-31).
+// The Build from workflow dialog (F-607, F-727, FI-52): what building does to the map as it is now (built by nf-builder or
+// not made by it), a diff against the map nf-builder would build, Replace map and Cancel. The user's own SVG beside a
+// map nf-builder didn't make is replaced only when the box is ticked (F-724). Nothing changes until the confirm button,
+// which is one undo step. The diff is a unified HTML diff (F-712). Presentational: the preview and the change come from
+// outside (AR-31).
 import type { MetroPreview } from "@nf-builder/engine";
 import { type JSX, useEffect, useId, useRef, useState } from "react";
 import { UnifiedDiff } from "../code/unified-diff";
@@ -24,12 +24,12 @@ export interface RegenerateDialogProps {
   readonly onClose: () => void;
 }
 
-/** What regenerating does, by what the file is now (FI-52, ADR 0132). */
+/** What building does, by what the file is now (FI-52, ADR 0142). */
 const LEAD: Record<MetroFileState, string> = {
-  drawn:
-    "Draws assets/metro_map.mmd again from the entry workflow, replacing it, hand edits included. Undo brings it back. Nothing changes until you confirm.",
+  built:
+    "Builds assets/metro_map.mmd again from the entry workflow. It replaces your map, positions and hand edits included. The title, style, legend, line names and colours and the ignored processes are kept. Undo brings your map back. Nothing changes until you confirm.",
   imported:
-    "nf-builder didn't make assets/metro_map.mmd. This replaces it with a map drawn from the entry workflow. One undo brings your map back. Nothing changes until you confirm.",
+    "nf-builder didn't make assets/metro_map.mmd. This replaces it with a map built from the entry workflow. One undo brings your map back. Nothing changes until you confirm.",
 };
 
 const failed = (failure: unknown) =>
@@ -68,12 +68,7 @@ export function RegenerateDialog({
       aria-labelledby={titleId}
       onClose={onClose}
     >
-      <DialogHead
-        titleId={titleId}
-        title={
-          replacing ? "Replace with a generated map" : "Regenerate metro map"
-        }
-      />
+      <DialogHead titleId={titleId} title="Build from workflow" />
       <div className="dialog-body">
         {plan === null ? null : <p>{LEAD[metroFileState(plan.current)]}</p>}
         <div data-testid="metro-diff">
@@ -86,7 +81,7 @@ export function RegenerateDialog({
               path="assets/metro_map.mmd"
               before={plan.current}
               after={plan.generated}
-              label="assets/metro_map.mmd before and after regenerating"
+              label="assets/metro_map.mmd before and after building"
             />
           ) : null}
         </div>
@@ -119,7 +114,7 @@ export function RegenerateDialog({
         ) : noEntry ? (
           <p role="status">The project has no entry workflow to draw.</p>
         ) : same ? (
-          <p role="status">The metro map is already up to date.</p>
+          <p role="status">The map is already what the workflow gives.</p>
         ) : null}
       </div>
       <DialogFooter>
@@ -138,13 +133,7 @@ export function RegenerateDialog({
             void modal.run(() => onRegenerate({ replaceSvg, replacing }))
           }
         >
-          {replacing
-            ? modal.busy
-              ? "Replacing…"
-              : "Replace map"
-            : modal.busy
-              ? "Regenerating…"
-              : "Regenerate"}
+          {modal.busy ? "Replacing…" : "Replace map"}
         </button>
       </DialogFooter>
     </dialog>

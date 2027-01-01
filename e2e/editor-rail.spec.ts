@@ -168,7 +168,7 @@ test("F-719 step 1 UX-01: adding a metro map clears its + and undo brings it bac
   const marked = railItem(page, "Metro map, not created yet");
   await expect(marked.locator(".rail-missing")).toBeVisible();
   await marked.click();
-  await page.getByRole("button", { name: "Add metro map" }).click();
+  await page.getByRole("button", { name: "Build from workflow" }).click();
   const item = railItem(page, "Metro map");
   await expect(item).toHaveAttribute("aria-current", "page");
   await expect(item.locator(".rail-missing")).toHaveCount(0);
@@ -177,7 +177,7 @@ test("F-719 step 1 UX-01: adding a metro map clears its + and undo brings it bac
   await page.keyboard.press("ControlOrMeta+z");
   await expect(marked.locator(".rail-missing")).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Add metro map" }),
+    page.getByRole("button", { name: "Build from workflow" }),
   ).toBeVisible();
 });
 
@@ -810,7 +810,7 @@ test("F-719 step 1 ADR-0131: every rail page holds its editor, or offers to crea
 
   // adding leaves the page open, now with the file, and the focus at its title
   await openPage(page, /^Metro map/);
-  await page.getByRole("button", { name: "Add metro map" }).click();
+  await page.getByRole("button", { name: "Build from workflow" }).click();
   await expect(pageTitle(page)).toBeFocused();
   await editorPage(/^Metro map/, "assets/metro_map.mmd");
 

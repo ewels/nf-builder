@@ -6,7 +6,14 @@ const REPO = "seqeralabs/nf-metro";
 // history, over the messages embed.js handles. Nothing is stored here then.
 const EMBED = document.documentElement.hasAttribute("data-nfm-embed");
 // What the page around an embedded playground is told; embed.js fills it in.
-const host = { edited() {}, drawn() {}, undo() {}, redo() {} };
+const host = {
+  edited() {},
+  gesture() {},
+  drawn() {},
+  undo() {},
+  redo() {},
+  failed() {},
+};
 const storage = EMBED
   ? { getItem: () => null, setItem: () => {} }
   : {
@@ -665,6 +672,7 @@ function setBootMsg(msg) {
 }
 
 function showBootFailure(message) {
+  host.failed(message);
   clearTimeout(bootTimeout);
   setBootMsg(message);
   setRenderStatus("Renderer unavailable", "error");
@@ -3410,7 +3418,14 @@ function sendGesture(gesture) {
   dropMapHash();
   if (engineView) setEngineView(false);
   pendingGestures.push(...gestures);
+  host.gesture();
   doRender();
+  return gesturesDrawn();
+}
+
+// Resolves once no gesture is waiting on its render, drawn or dropped.
+function gesturesDrawn() {
+  if (!pendingGestures.length) return Promise.resolve(freeEdits);
   return new Promise((resolve) => gestureWaiters.push(resolve));
 }
 

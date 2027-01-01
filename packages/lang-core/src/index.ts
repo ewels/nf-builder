@@ -178,7 +178,6 @@ export {
   type MakeLocalCopy,
   type MemoryUnitName,
   type MetroLegend,
-  type MetroStyle,
   type MigrateProcess,
   type MoveFile,
   type OutputDeclRow,

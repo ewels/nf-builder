@@ -47,6 +47,8 @@ const CHAIN_TOGGLE = [".canvas-chain-toggle"];
 export interface AxeOptions {
   /** Limits the check to this selector (the whole page by default). */
   readonly include?: string;
+  /** Selectors left out of every rule, such as a frame whose page isn't ours. */
+  readonly exclude?: readonly string[];
   /** Selectors left out of the colour-contrast rule only; every other rule still checks them. */
   readonly noContrast?: readonly string[];
   /** Selectors left out of the target-size rule only. */
@@ -101,6 +103,8 @@ export async function axeViolations(
     contrast.include(options.include);
     sizes.include(options.include);
   }
+  for (const selector of options.exclude ?? [])
+    for (const builder of [rules, contrast, sizes]) builder.exclude(selector);
   for (const selector of options.noContrast ?? []) contrast.exclude(selector);
   for (const selector of options.noTargetSize ?? []) sizes.exclude(selector);
   // axe runs once at a time in a page
@@ -311,7 +315,7 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       await createProjectInUi(page, "a11y-metro-page");
       await openPage(page, /^Metro map/);
       await expect(
-        page.getByRole("button", { name: "Add metro map" }),
+        page.getByRole("button", { name: "Build from workflow" }),
       ).toBeVisible();
     },
   },

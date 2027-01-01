@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // The Metro map page (F-720, ADR 0132): its badge, the bar's actions and view modes, and where the map comes from.
+import { metroHash } from "@nf-builder/engine";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,26 +17,24 @@ const metro = vi.hoisted(() => ({
   state: {
     files: null as { mmd: string | null; svg: string | null } | null,
     foreignSvg: false,
-    stations: 1,
-    status: "idle",
-    message: null,
-    settingsOpen: true,
-    setSettingsOpen: () => {},
     maps: ["assets/metro_map.mmd"] as readonly string[] | null,
-    drawing: null as {
-      path: string;
-      text: string;
-      svg: string | null;
-      status: string;
-      message: string | null;
-      logoLeftOut: boolean;
-    } | null,
-    show: () => () => {},
+    drawing: null as { path: string; svg: string | null } | null,
   },
 }));
 vi.mock("../src/metro/metro-store", () => ({
   useMetro: <T,>(selector: (s: typeof metro.state) => T): T =>
     selector(metro.state),
+}));
+// the editor itself is tested in metro-editor.test.tsx
+vi.mock("../src/metro/metro-editor", () => ({
+  default: (p: { path: string; imported: boolean; foreign: boolean }) => (
+    <section
+      className="metro-editor"
+      data-path={p.path}
+      data-imported={p.imported}
+      data-foreign={p.foreign}
+    />
+  ),
 }));
 vi.mock("../src/code/code-pane", () => ({
   CodePane: ({ path }: { path: string }) => (
@@ -71,13 +70,7 @@ afterEach(() => {
   canvasStore.setState(initial, true);
   projectStore().setState({ showDialog });
   pageStore.getState().reset();
-  metro.state = {
-    ...metro.state,
-    files: null,
-    status: "idle",
-    maps: [PATH],
-    drawing: null,
-  };
+  metro.state = { files: null, foreignSvg: false, maps: [PATH], drawing: null };
 });
 
 async function show(
@@ -96,12 +89,16 @@ async function show(
 const badge = () => host.querySelector(".page-bar .badge");
 const button = (name: string) =>
   [...host.querySelectorAll("button")].find((b) => b.textContent === name);
-const pane = () =>
+const editor = () =>
   vi.waitFor(() => {
-    const found = host.querySelector(".metro-pane");
-    if (found === null) throw new Error("no pane yet");
+    const found = host.querySelector<HTMLElement>(".metro-editor");
+    if (found === null) throw new Error("no editor yet");
     return found;
   });
+const built = { mmd: marked("graph LR\n"), svg: "<svg/>" };
+const drawing = (path: string) => ({ path, svg: "<svg>drawn</svg>" });
+const text = () =>
+  new TextDecoder().decode(downloads.mock.calls.at(-1)?.[0] as Uint8Array);
 
 describe("metro map page", () => {
   it("F-720 step 3 UX-20: the title, the path, and Not created yet with no view modes", async () => {
@@ -110,18 +107,18 @@ describe("metro map page", () => {
     expect(host.querySelector(".page-path")?.textContent).toBe(PATH);
     expect(badge()?.textContent).toBe("Not created yet");
     expect(host.querySelector('[role="radiogroup"]')).toBeNull();
-    expect(button("Regenerate…")).toBeUndefined();
+    expect(button("Build from workflow…")).toBeUndefined();
   });
 
   it("F-720 step 3 FI-52 FI-55 F-727: only a map nf-builder didn't make has a badge", async () => {
-    await show({ mmd: marked("graph LR\n"), svg: "<svg/>" });
+    await show(built);
     expect(badge()).toBeNull();
     await show({ mmd: "graph LR\n", svg: null });
     expect(badge()?.textContent).toBe("Imported");
     expect(badge()?.className).toContain("badge-neutral");
   });
 
-  it("F-720 step 5 FI-55: Regenerate…, Download SVG (disabled with no drawing) and Map, Split, Code are in the page bar", async () => {
+  it("F-727 FI-55: Build from workflow…, Download SVG (disabled with no drawing) and Map, Split, Code are in the page bar", async () => {
     const show_ = vi.fn();
     projectStore().setState({ showDialog: show_ });
     await show({ mmd: marked("graph LR\n"), svg: null });
@@ -130,89 +127,71 @@ describe("metro map page", () => {
       [...bar.querySelectorAll('[role="radio"]')].map((r) => r.textContent),
     ).toEqual(["Map", "Split", "Code"]);
     expect((button("Download SVG") as HTMLButtonElement).disabled).toBe(true);
-    act(() => button("Regenerate…")?.click());
+    act(() => button("Build from workflow…")?.click());
     expect(show_).toHaveBeenCalledWith({ kind: "regenerate-metro" });
-    await show({ mmd: marked("graph LR\n"), svg: "<svg/>" });
+    metro.state = { ...metro.state, drawing: drawing(PATH) };
+    await show({ mmd: marked("graph LR\n"), svg: null });
     act(() => button("Download SVG")?.click());
     expect(downloads.mock.calls[0]?.[1]).toBe("metro_map.svg");
-    expect(new TextDecoder().decode(downloads.mock.calls[0]?.[0])).toBe(
-      "<svg/>",
-    );
+    expect(text()).toBe("<svg>drawn</svg>");
   });
 
-  it("F-720 step 5 UX-27: Map shows the pane alone with no details column, Split the pane then the code, Code the code alone", async () => {
-    await show({ mmd: marked("graph LR\n"), svg: "<svg/>" });
-    await pane();
+  it("F-727 FI-55: with no drawing from the editor, Download SVG saves the project's SVG only while it is the map's", async () => {
+    const mmd = marked("graph LR\n");
+    await show({
+      mmd,
+      svg: `<!-- nf-builder: rendered from ${PATH} sha256:${metroHash(mmd)} -->\n<svg/>`,
+    });
+    expect((button("Download SVG") as HTMLButtonElement).disabled).toBe(false);
+    await show({ mmd: `${mmd}%% more\n`, svg: "<svg>old</svg>" });
+    expect((button("Download SVG") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("F-727 UX-27: Map shows the editor alone, Split the editor then the code, Code the code alone", async () => {
+    await show(built);
+    const found = await editor();
+    expect(found.dataset).toMatchObject({
+      path: PATH,
+      imported: "false",
+      foreign: "false",
+    });
     expect(host.querySelector(".code-pane")).toBeNull();
-    expect(host.querySelector('[aria-label="Details"]')).toBeNull();
     act(() => button("Split")?.click());
-    const panes = [...host.querySelectorAll(".metro-pane, .code-pane")];
-    expect(panes.map((p) => p.className)).toEqual(["metro-pane", "code-pane"]);
-    expect(host.querySelector<HTMLElement>(".code-pane")?.dataset.path).toBe(
-      PATH,
-    );
+    const panes = [...host.querySelectorAll(".metro-editor, .code-pane")];
+    expect(panes.map((p) => p.className)).toEqual([
+      "metro-editor",
+      "code-pane",
+    ]);
+    // the editor stays as it was, so its frame isn't loaded again
+    expect(panes[0]).toBe(found);
     act(() => button("Code")?.click());
-    expect(host.querySelector(".metro-pane")).toBeNull();
-  });
-
-  it("F-716 step 4 FI-55: the map says where it comes from, and links to nf-metro", async () => {
-    await show({ mmd: marked("graph LR\n"), svg: "<svg/>" });
-    const found = await pane();
-    expect(found.querySelector(".metro-note p")?.textContent).toBe(
-      "Drawn from the entry workflow by nf-metro. Each line runs to a final step.",
-    );
-    const about = found.querySelector(".metro-note a") as HTMLAnchorElement;
-    expect(about.textContent).toBe("About nf-metro");
-    expect(about.getAttribute("href")).toBe(
-      "https://github.com/seqeralabs/nf-metro",
-    );
-    expect(about.getAttribute("target")).toBe("_blank");
+    expect(host.querySelector(".metro-editor")).toBeNull();
   });
 });
 
 describe("F-724 imported metro map page", () => {
-  const NOTE = "nf-builder draws this map but doesn't change it.";
-  const note = () => host.querySelector('[role="note"]')?.textContent;
-  const drawing = (path: string, logoLeftOut = false) => ({
-    path,
-    text: "%%metro title: x\ngraph LR\n",
-    svg: "<svg>drawn</svg>",
-    status: "idle",
-    message: null,
-    logoLeftOut,
-  });
-
-  it("F-724 FI-55: the note says it isn't changed, with Replace, and Download saves the drawing", async () => {
+  it("F-724 FI-55: an imported main map is editable, can be built over, and downloads the editor's drawing", async () => {
     const dialog = vi.fn();
     projectStore().setState({ showDialog: dialog });
-    metro.state = { ...metro.state, drawing: drawing(PATH, true) };
+    metro.state = { ...metro.state, foreignSvg: true, drawing: drawing(PATH) };
     await show({ mmd: "graph LR\n", svg: "<svg>theirs</svg>" });
-    expect(note()).toBe(
-      `${NOTE} Edit it in Code, or replace it with one that follows the workflow. Its logo isn't drawn here.`,
-    );
-    act(() => button("Replace with a generated map…")?.click());
+    const found = await editor();
+    expect(found.dataset).toMatchObject({
+      imported: "true",
+      foreign: "false",
+    });
+    act(() => button("Build from workflow…")?.click());
     expect(dialog).toHaveBeenCalledWith({ kind: "regenerate-metro" });
-    expect(button("Regenerate…")).toBeUndefined();
     act(() => button("Download SVG")?.click());
-    expect(downloads.mock.calls[0]?.[1]).toBe("metro_map.svg");
-    expect(new TextDecoder().decode(downloads.mock.calls[0]?.[0])).toBe(
-      "<svg>drawn</svg>",
-    );
-    act(() => button("Code")?.click());
-    expect(note()).toBeUndefined();
+    expect(text()).toBe("<svg>drawn</svg>");
   });
 
-  it("F-724 UX-16: another map has no Replace, its own file name, and a picker that lists the main map as not created", async () => {
+  it("F-724 UX-16: another map has no Build from workflow, its own file name, and a picker that lists the main map as not created", async () => {
     const other = "docs/flow.mmd";
-    metro.state = {
-      ...metro.state,
-      maps: [other],
-      drawing: drawing(other),
-    };
+    metro.state = { ...metro.state, maps: [other], drawing: drawing(other) };
     await show({ mmd: null, svg: null }, [other]);
     expect(badge()?.textContent).toBe("Imported");
-    expect(note()).toBe(`${NOTE} Edit it in Code.`);
-    expect(button("Replace with a generated map…")).toBeUndefined();
+    expect(button("Build from workflow…")).toBeUndefined();
     act(() => button("Download SVG")?.click());
     expect(downloads.mock.calls[0]?.[1]).toBe("flow.svg");
     const found = () =>

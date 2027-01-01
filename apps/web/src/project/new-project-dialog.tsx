@@ -729,8 +729,8 @@ export function NewProjectDialog(props: NewProjectDialogProps): JSX.Element {
                         Generate metro map
                       </label>
                       <span className="muted" id={`${ids}-metro-description`}>
-                        Adds assets/metro_map.mmd, drawn from the entry
-                        workflow, and keeps it in step.{" "}
+                        Adds assets/metro_map.mmd, built from the entry workflow
+                        for you to edit.{" "}
                         <a
                           href="https://github.com/seqeralabs/nf-metro"
                           target="_blank"

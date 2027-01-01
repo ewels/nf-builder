@@ -668,8 +668,9 @@ export function moduleSpecTabFor(path: string): WorkflowTab {
 }
 
 /** What opening, moving or showing something does to the pages (F-719, ADR 0131 and 0132). */
-export interface CanvasPages
-  extends Pick<PageState, "reset" | "openFile" | "follow"> {
+export interface CanvasPages extends Pick<PageState, "reset" | "follow"> {
+  /** Opens a file on its page; a promise when the page shown has to finish first (F-727). */
+  openFile(...args: Parameters<PageState["openFile"]>): Promise<void> | void;
   /** Shows the Workflow page. */
   show(): void;
   /** Whether the current page shows the file, which then makes room for its code. */
@@ -1685,7 +1686,9 @@ export function createCanvasStore(
 
     /** Opens a file on its page: the tabs stay as they are, but one that still holds the file goes (ADR 0132). */
     async function openOnPage(page: FilePage, path: string): Promise<void> {
-      pages.openFile(page, path);
+      const shown = pages.openFile(page, path);
+      // what the caller does next, such as revealing code, is for that page
+      if (shown) await shown;
       await get().closeTab(fileTabFor(path).id);
     }
 
@@ -3017,6 +3020,7 @@ export const canvasStore = createCanvasStore(
           tone: "info",
           key: "page-read-only",
         });
+      return pageStore.getState().settled() ?? undefined;
     },
     reveal: revealOnPage,
     follow: (moves, deleted) => pageStore.getState().follow(moves, deleted),

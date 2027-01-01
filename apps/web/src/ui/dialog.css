@@ -369,7 +369,7 @@
   margin: 0 0 var(--space-3);
 }
 
-.new-project-version {
+.select-trigger.new-project-version {
   width: 140px;
 }
 

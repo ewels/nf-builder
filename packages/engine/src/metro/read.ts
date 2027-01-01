@@ -1,7 +1,7 @@
 // Reading a metro map back: the graph and directives of any map (the differences list, ADR 0142), and, for a map the
 // builder made, the settings building it again carries over and enough of the graph to match the old lines to the new
 // ones (F-723, FI-52). It follows nf-metro's parsing; anything it can't use counts as absent. It never throws.
-import type { MetroLegend, MetroStyle } from "@nf-builder/lang-core";
+import type { MetroLegend } from "@nf-builder/lang-core";
 import { isBuiltMap } from "./format";
 import { automaticName } from "./lines";
 
@@ -29,25 +29,21 @@ export interface MetroWaitingLine {
   readonly name: string;
   readonly colour: string | null;
 }
+/** The theme a map names, as written: nf-metro knows more names than nf-builder does. */
+export interface MetroTheme {
+  readonly directive: "style" | "theme";
+  readonly value: string;
+}
 export interface MetroFile {
   readonly title: string | null;
-  readonly style: MetroStyle;
+  /** Of the `style:` and `theme:` lines the last, as in nf-metro; null with none. */
+  readonly style: MetroTheme | null;
   readonly legend: MetroLegend;
   readonly stations: readonly MetroFileStation[];
   readonly lines: readonly MetroFileLine[];
   readonly waiting: readonly MetroWaitingLine[];
 }
 
-const STYLES: ReadonlyMap<string, MetroStyle> = new Map([
-  ["nfcore", "nfcore"],
-  ["nfcore-light", "nfcore"],
-  ["nfcore-dark", "nfcore"],
-  ["dark", "nfcore"],
-  ["light", "nfcore"],
-  ["seqera", "seqera"],
-  ["seqera-light", "seqera"],
-  ["seqera-dark", "seqera"],
-]);
 export const METRO_LEGENDS: readonly MetroLegend[] = [
   "bottom",
   "bl",
@@ -214,7 +210,7 @@ export function readMetroText(text: string): MetroText {
 export function readMetroFile(text: string): MetroFile | null {
   if (!isBuiltMap(text)) return null;
   let title: string | null = null;
-  let style: MetroStyle = "nfcore";
+  let style: MetroTheme | null = null;
   let legend: MetroLegend = "bottom";
   const declared = new Map<string, { name: string; colour: string | null }>();
   const read = readMetroText(text);
@@ -232,7 +228,8 @@ export function readMetroFile(text: string): MetroFile | null {
         title = value === "" ? null : value;
         break;
       case "style":
-        style = STYLES.get(value.toLowerCase()) ?? style;
+      case "theme":
+        if (value !== "") style = { directive: key, value };
         break;
       case "legend": {
         const keyword = (value.split("|")[0] as string).trim().toLowerCase();

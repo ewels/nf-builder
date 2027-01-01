@@ -117,7 +117,7 @@ interface ProjectActions {
     readonly readme?: boolean;
   }): Promise<void>;
   /**
-   * The same for replacing a map with the generated one, labelled "Regenerate metro map" (F-607, FI-52), or "Replace
+   * The same for replacing a map with the generated one, labelled "Build metro map" (F-607, FI-52), or "Replace
    * metro map" for one nf-builder didn't make; `replaceSvg` removes the user's own SVG in the same step (F-724).
    */
   regenerateMetroMap(options?: RegenerateOptions): Promise<void>;
@@ -496,10 +496,12 @@ export function createProjectStore(
             ...(options?.replaceSvg ? { replaceSvg: true } : {}),
           },
           {
-            text: `${replacing ? "Replaced" : "Regenerated"} the metro map.`,
+            text: replacing
+              ? "Replaced the metro map."
+              : "Built the metro map from the workflow.",
             key: "regenerate-metro",
           },
-          replacing ? { label: "Replace metro map" } : undefined,
+          { label: replacing ? "Replace metro map" : "Build metro map" },
         );
       },
 

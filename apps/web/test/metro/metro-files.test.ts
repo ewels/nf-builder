@@ -1,10 +1,6 @@
-// Which `.mmd` files are metro maps, and what is left out of an imported one before it is drawn (F-724).
+// Which `.mmd` files are metro maps (F-724).
 import { describe, expect, it } from "vitest";
-import {
-  candidateMmds,
-  hasMetroLine,
-  withoutLogo,
-} from "../../src/metro/metro-files";
+import { candidateMmds, hasMetroLine } from "../../src/metro/metro-files";
 
 const files = (...paths: string[]) => paths.map((path) => ({ path }));
 
@@ -39,24 +35,10 @@ describe("F-724 metro files", () => {
     expect(hasMetroLine("%% metro\n%%metrology\n")).toBe(false);
   });
 
-  it("F-724 FI-54: only logo lines are left out, and the rest keeps its bytes", () => {
-    const text =
-      "%%metro title: x\r\n  %%metro logo: docs/logo.png\r\n%%metro style: seqera\n%% a %%metro logo: kept\n%%metro logo: a | b";
-    expect(withoutLogo(text)).toEqual({
-      text: "%%metro title: x\r\n%%metro style: seqera\n%% a %%metro logo: kept\n",
-      removed: true,
-    });
-    expect(withoutLogo("graph LR\n")).toEqual({
-      text: "graph LR\n",
-      removed: false,
-    });
-  });
-
-  it("F-724: both are linear on one very long line", () => {
+  it("F-724: the directive test is linear on one very long line", () => {
     const long = `${" ".repeat(100_000)}%%metr\n`.repeat(3);
     const started = performance.now();
     expect(hasMetroLine(long)).toBe(false);
-    expect(withoutLogo(long).removed).toBe(false);
     expect(performance.now() - started).toBeLessThan(500);
   });
 });

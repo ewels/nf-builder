@@ -3,7 +3,13 @@
 // edges. A call to a modelled named subworkflow becomes a section of its own calls, and a workflow that only wraps
 // others is looked through (ADR 0142). Pure and deterministic; it never throws.
 import type { Projection, TakeNode } from "@nf-builder/lang-core";
-import { type CallTree, callTrees, type ProjectRef, targetOf } from "./calls";
+import {
+  type CallTree,
+  callTrees,
+  type ProjectRef,
+  targetOf,
+  targetsOf,
+} from "./calls";
 
 export interface MetroStation {
   /** Unique, matches `[a-zA-Z_][a-zA-Z0-9_]*`. */
@@ -130,7 +136,8 @@ interface Drawing {
   readonly keeps?: (section: string | undefined) => boolean;
   /** Makes the section a workflow gets, and gives its id. */
   readonly section: (tree: CallTree) => string;
-  readonly station: (tree: CallTree, section: string | null) => void;
+  /** False when the call gets no station. */
+  readonly station: (tree: CallTree, section: string | null) => unknown;
 }
 
 /** The vertex graph of the entry workflow's calls: which vertices are stations, by the order `to.station` got them, and each vertex's successors. */
@@ -172,8 +179,8 @@ function drawCalls(
         tree.body === null ||
         (!through && !unwrap && to.keeps?.(section) === true)
       ) {
-        stationOf.set(key(tree.node.id), stationOf.size);
-        to.station(tree, section ?? null);
+        if (to.station(tree, section ?? null) !== false)
+          stationOf.set(key(tree.node.id), stationOf.size);
         continue;
       }
       inside.set(tree.node.id, tree.body);
@@ -256,10 +263,12 @@ export function processEdges(
   return edges;
 }
 
+/** `ignored` says a process the map ignores; a station of nothing but those is left out (ADR 0142). */
 export function metroGraph(
   entry: Projection,
   project: ProjectRef,
   title: string | null,
+  ignored: (target: string) => boolean = () => false,
 ): MetroGraph {
   const alloc = allocator();
   const stations: MetroStation[] = [];
@@ -275,6 +284,9 @@ export function metroGraph(
         return id;
       },
       station: (tree, section) => {
+        const targets = targetsOf(tree);
+        // edges run through it as through anything else that is no station
+        if (targets.length > 0 && targets.every(ignored)) return false;
         const { name } = tree.node.callee;
         stations.push({
           id: alloc(name),
@@ -328,7 +340,9 @@ export function metroGraph(
     stations: stations.map((s) =>
       s.section !== null && looped.has(s.section) ? { ...s, section: null } : s,
     ),
-    sections: sections.filter((s) => !looped.has(s.id)),
+    sections: sections.filter(
+      (s) => !looped.has(s.id) && stations.some((x) => x.section === s.id),
+    ),
     edges: direct.map(([from, to]) => ({
       from: (stations[from] as MetroStation).id,
       to: (stations[to] as MetroStation).id,

@@ -3,6 +3,7 @@ import type { Projection } from "@nf-builder/lang-core";
 import type { EditState } from "../edit/apply";
 import { installedPacks } from "../packs";
 import { createProjector, type Projector } from "../projection/project";
+import { ignoredBy } from "./differences";
 import { formatMetroMap } from "./format";
 import { metroGraph } from "./graph";
 import { METRO_MMD_PATH } from "./paths";
@@ -26,13 +27,15 @@ export function metroMap(
 ): { readonly text: string; readonly stations: number } | null {
   const entry = entryProjection(projector);
   if (entry === null) return null;
+  const ignored = ownIgnored(state);
   const graph = metroGraph(
     entry,
     (r) => projector.project(r.path, r.workflow),
     options.title ?? manifestName(state),
+    ignoredBy(ignored),
   );
   return {
-    text: formatMetroMap(graph, ownSettings(state), ownIgnored(state)),
+    text: formatMetroMap(graph, ownSettings(state), ignored),
     stations: graph.stations.length,
   };
 }
