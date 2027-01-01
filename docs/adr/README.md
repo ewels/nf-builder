@@ -138,10 +138,11 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0132](0132-editor-pages.md) | Route each page file to its page, with its own view mode and a page for a missing file | Accepted (agent) |
 | [0133](0133-samplesheets-page.md) | Manage any number of samplesheet schemas from one page | Accepted (agent) |
 | [0134](0134-github-page.md) | Make GitHub a page, and keep its draft and push outside it | Accepted (agent) |
-| [0135](0135-metro-map-settings.md) | Keep metro map settings in the map file and carry them over by last station | Accepted (agent) |
+| [0135](0135-metro-map-settings.md) | Keep metro map settings in the map file and carry them over by last station | Superseded by 0142 |
 | [0136](0136-imported-metro-maps.md) | Draw imported metro maps in memory and never write them | Accepted (agent) |
 | [0137](0137-repository-for-an-open-project.md) | Create a GitHub repository for an open project from the GitHub page | Accepted (agent) |
 | [0138](0138-narrow-canvas-controls.md) | Drop the minimap where the canvas is too narrow for it | Accepted (agent) |
 | [0139](0139-tooltip-placement.md) | Keep tooltips inside the window and close them when the pointer leaves | Accepted (agent) |
 | [0140](0140-documentation-preview-editor.md) | Edit the documentation in a preview of the site | Accepted (agent) |
 | [0141](0141-elk-port-positions.md) | Give ELK the real position of every port | Accepted (agent) |
+| [0142](0142-metro-map-editor.md) | Edit the metro map in nf-metro's own editor and list what differs from the workflow | Accepted (agent) |

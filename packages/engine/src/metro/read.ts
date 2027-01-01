@@ -1,8 +1,8 @@
-// Reading the builder's own metro map back (F-723, FI-52): the settings the next generation carries over, and enough of
-// the graph to match the old lines to the new ones. It follows nf-metro 2.1.0's parsing; anything it can't use counts
-// as absent. It never throws.
-import type { MetroLegend, MetroStyle } from "@nf-builder/lang-core";
-import { readMetroHeader } from "./format";
+// Reading a metro map back: the graph and directives of any map (the differences list, ADR 0142), and, for a map the
+// builder made, the settings building it again carries over and enough of the graph to match the old lines to the new
+// ones (F-723, FI-52). It follows nf-metro's parsing; anything it can't use counts as absent. It never throws.
+import type { MetroLegend } from "@nf-builder/lang-core";
+import { isBuiltMap } from "./format";
 import { automaticName } from "./lines";
 
 export interface MetroFileStation {
@@ -29,25 +29,21 @@ export interface MetroWaitingLine {
   readonly name: string;
   readonly colour: string | null;
 }
+/** The theme a map names, as written: nf-metro knows more names than nf-builder does. */
+export interface MetroTheme {
+  readonly directive: "style" | "theme";
+  readonly value: string;
+}
 export interface MetroFile {
   readonly title: string | null;
-  readonly style: MetroStyle;
+  /** Of the `style:` and `theme:` lines the last, as in nf-metro; null with none. */
+  readonly style: MetroTheme | null;
   readonly legend: MetroLegend;
   readonly stations: readonly MetroFileStation[];
   readonly lines: readonly MetroFileLine[];
   readonly waiting: readonly MetroWaitingLine[];
 }
 
-const STYLES: ReadonlyMap<string, MetroStyle> = new Map([
-  ["nfcore", "nfcore"],
-  ["nfcore-light", "nfcore"],
-  ["nfcore-dark", "nfcore"],
-  ["dark", "nfcore"],
-  ["light", "nfcore"],
-  ["seqera", "seqera"],
-  ["seqera-light", "seqera"],
-  ["seqera-dark", "seqera"],
-]);
 export const METRO_LEGENDS: readonly MetroLegend[] = [
   "bottom",
   "bl",
@@ -107,13 +103,14 @@ function readEdge(line: string): {
   return null;
 }
 
+/** The delimiters two characters wide, as nf-metro reads them. */
+const TWO_CHAR_OPENS = ["([", "[[", "(("];
+
 function labelOfShape(shape: string): string {
-  let start = 0;
-  let end = shape.length;
-  while (start < end && "[({".includes(shape.charAt(start))) start++;
-  while (end > start && "])}".includes(shape.charAt(end - 1))) end--;
+  const width = TWO_CHAR_OPENS.includes(shape.slice(0, 2)) ? 2 : 1;
   return shape
-    .slice(start, end)
+    .trimEnd()
+    .slice(width, -width)
     .trim()
     .replace(/^"(.*)"$/, "$1");
 }
@@ -124,77 +121,74 @@ interface Edge {
   readonly lines: readonly string[];
 }
 
-/** The settings and graph of a map the builder made; null without the marker. */
-export function readMetroFile(text: string): MetroFile | null {
-  if (readMetroHeader(text) === null) return null;
-  let title: string | null = null;
-  let style: MetroStyle = "nfcore";
-  let legend: MetroLegend = "bottom";
-  const declared = new Map<string, { name: string; colour: string | null }>();
-  const stations: { id: string; label: string; section: string | null }[] = [];
+export interface MetroTextStation extends MetroFileStation {
+  readonly sectionId: string | null;
+}
+export interface MetroText {
+  /** The `%%metro key: value` lines, in order. */
+  readonly directives: readonly (readonly [string, string])[];
+  /** The declared nodes and edge ends, in the order they first appear. */
+  readonly stations: readonly MetroTextStation[];
+  readonly edges: readonly Edge[];
+  /** The values of the `%% line settings:` comments. */
+  readonly settings: readonly string[];
+}
+
+/** The parts of any metro map's text. */
+export function readMetroText(text: string): MetroText {
+  const directives: [string, string][] = [];
+  const stations: {
+    id: string;
+    label: string;
+    section: string | null;
+    sectionId: string | null;
+  }[] = [];
   const index = new Map<string, number>();
   const edges: Edge[] = [];
   const settings: string[] = [];
   let section: string | null = null;
+  let sectionId: string | null = null;
 
   const station = (id: string, shape: string | undefined): number => {
     let at = index.get(id);
     if (at === undefined) {
       at = stations.length;
       index.set(id, at);
-      stations.push({ id, label: id, section });
+      stations.push({ id, label: id, section, sectionId });
     }
     const found = stations[at] as (typeof stations)[number];
-    if (shape !== undefined) found.label = labelOfShape(shape);
+    if (shape !== undefined) {
+      found.label = labelOfShape(shape);
+      if (found.section === null) Object.assign(found, { section, sectionId });
+    }
     return at;
   };
 
-  const directive = (content: string): void => {
-    const colon = content.indexOf(":");
-    if (colon < 0) return;
-    const value = content.slice(colon + 1).trim();
-    switch (content.slice(0, colon)) {
-      case "title":
-        title = value === "" ? null : value;
-        break;
-      case "style":
-        style = STYLES.get(value.toLowerCase()) ?? style;
-        break;
-      case "legend": {
-        const keyword = (value.split("|")[0] as string).trim().toLowerCase();
-        legend = METRO_LEGENDS.find((l) => l === keyword) ?? legend;
-        break;
-      }
-      case "line": {
-        const [id = "", name = "", colour = ""] = value
-          .split("|")
-          .map((part) => part.trim());
-        if (!LINE_ID.test(id) || name === "" || colour === "") return;
-        if (declared.has(id)) return;
-        declared.set(id, {
-          name,
-          colour: COLOUR.test(colour) ? colour : null,
-        });
-        break;
-      }
-    }
-  };
-
-  for (const raw of text.split(/\r\n|\r|\n/).slice(1)) {
+  for (const raw of text.split(/\r\n|\r|\n/)) {
     const line = raw.trim();
     if (line.startsWith("%%")) {
-      if (line.startsWith("%%metro")) directive(line.slice(7).trim());
-      else if (line.startsWith(WAITING_PREFIX))
+      if (line.startsWith("%%metro")) {
+        const content = line.slice(7).trim();
+        const colon = content.indexOf(":");
+        if (colon >= 0)
+          directives.push([
+            content.slice(0, colon),
+            content.slice(colon + 1).trim(),
+          ]);
+      } else if (line.startsWith(WAITING_PREFIX))
         settings.push(line.slice(WAITING_PREFIX.length));
       continue;
     }
     const sub = SUBGRAPH.exec(line);
     if (sub) {
-      section = labelOfShape(sub[2] ?? sub[1] ?? "");
+      section = labelOfShape(sub[2] === undefined ? "" : `[${sub[2]}]`);
+      section ||= sub[1] ?? "";
+      sectionId = sub[1] ?? null;
       continue;
     }
     if (line === "end") {
       section = null;
+      sectionId = null;
       continue;
     }
     const edge = readEdge(line);
@@ -209,6 +203,52 @@ export function readMetroFile(text: string): MetroFile | null {
     const node = NODE.exec(line);
     if (node) station(node[1] as string, node[2]);
   }
+  return { directives, stations, edges, settings };
+}
+
+/** The settings and graph of a map the builder made; null without the marker. */
+export function readMetroFile(text: string): MetroFile | null {
+  if (!isBuiltMap(text)) return null;
+  let title: string | null = null;
+  let style: MetroTheme | null = null;
+  let legend: MetroLegend = "bottom";
+  const declared = new Map<string, { name: string; colour: string | null }>();
+  const read = readMetroText(text);
+  const { edges, settings } = read;
+  const stations = read.stations.map(({ id, label, section }) => ({
+    id,
+    label,
+    section,
+  }));
+  const index = new Map(stations.map((s, at) => [s.id, at]));
+
+  for (const [key, value] of read.directives)
+    switch (key) {
+      case "title":
+        title = value === "" ? null : value;
+        break;
+      case "style":
+      case "theme":
+        if (value !== "") style = { directive: key, value };
+        break;
+      case "legend": {
+        const keyword = (value.split("|")[0] as string).trim().toLowerCase();
+        legend = METRO_LEGENDS.find((l) => l === keyword) ?? legend;
+        break;
+      }
+      case "line": {
+        const [id = "", name = "", colour = ""] = value
+          .split("|")
+          .map((part) => part.trim());
+        if (!LINE_ID.test(id) || name === "" || colour === "") break;
+        if (declared.has(id)) break;
+        declared.set(id, {
+          name,
+          colour: COLOUR.test(colour) ? colour : null,
+        });
+        break;
+      }
+    }
 
   const sources = new Set(edges.map((e) => e.from));
   const lines = [...declared].map(([id, { name, colour }]): MetroFileLine => {

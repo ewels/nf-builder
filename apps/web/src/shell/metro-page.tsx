@@ -1,15 +1,13 @@
-// The Metro map page (F-720, ADR 0132): the map over the whole page, or how to add one. It works on
-// assets/metro_map.mmd or another metro map of the project; a map nf-builder didn't make is drawn and never written
-// (F-724).
-import { METRO_MMD_PATH } from "@nf-builder/engine";
+// The Metro map page (F-720, ADR 0132): the map in nf-metro's editor over the whole page, or how to add one (F-727, ADR
+// 0142). It works on assets/metro_map.mmd or another metro map of the project; the drawing of a map nf-builder didn't
+// make is never written (F-724).
+import { METRO_MMD_PATH, metroHash, svgSourceHash } from "@nf-builder/engine";
 import { type JSX, lazy, useEffect } from "react";
 import { useStore } from "zustand";
 import { useWorkspace } from "../canvas/canvas-store";
 import { candidateMmds } from "../metro/metro-files";
-import { metroBadge } from "../metro/metro-state";
+import { metroBadge, metroFileState } from "../metro/metro-state";
 import { useMetro } from "../metro/metro-store";
-import { useMetroOutOfDate } from "../metro/out-of-date";
-import { useShownMap } from "../metro/shown-map";
 import { downloadBytes } from "../project/download";
 import { useProjects } from "../project/project-store";
 import { ActionIcon } from "../ui/action-icons";
@@ -17,22 +15,14 @@ import { LoadingState } from "../ui/state";
 import { usePageMode } from "../views/page-modes";
 import { PageModes, PagePanel } from "../views/page-panel";
 import { METRO_MODES } from "../views/view-mode";
-import { GlyphIcon } from "./icons";
 import { LazyBody, PageFrame, useKeepPageFocus } from "./page-frame";
 import { pageStore } from "./page-store";
 
 const MetroMissing = lazy(() => import("../metro/metro-missing"));
-const MetroPane = lazy(async () => ({
-  default: (await import("../metro/metro-pane")).MetroPane,
-}));
-
-const MetroSettings = lazy(async () => ({
-  default: (await import("../metro/metro-settings")).MetroSettings,
-}));
+const MetroEditor = lazy(() => import("../metro/metro-editor"));
 const MapPicker = lazy(() => import("../metro/map-picker"));
 
 const TITLE = "Metro map";
-const NOTE = "nf-builder draws this map but doesn't change it. Edit it in Code";
 
 /** The file the page works on: the one chosen while it is there (or is the main one), else the first map. */
 function useMetroPath(): {
@@ -75,15 +65,11 @@ function useMetroPath(): {
 
 export function MetroPage(): JSX.Element {
   const { path, present, pending, mainPresent, others } = useMetroPath();
-  const session = useWorkspace((s) => s.session);
-  const show = useMetro((s) => s.show);
-  const map = useShownMap(path);
-  const outOfDate = useMetroOutOfDate();
+  const files = useMetro((s) => s.files);
+  const foreignSvg = useMetro((s) => s.foreignSvg);
+  const drawn = useMetro((s) => (s.drawing?.path === path ? s.drawing : null));
   const showDialog = useProjects((s) => s.showDialog);
   useKeepPageFocus(present ? "file" : "missing");
-  useEffect(() => {
-    if (present && session !== undefined) return show(path);
-  }, [show, path, present, session]);
   const main = path === METRO_MMD_PATH;
   const picker =
     others.length === 0 ? undefined : (
@@ -110,29 +96,34 @@ export function MetroPage(): JSX.Element {
         </LazyBody>
       </PageFrame>
     );
+  const mmd = files?.mmd ?? null;
+  // any map but the main one is imported; until the file is read, nothing can be said about the main one
+  const state = !main ? "imported" : mmd === null ? null : metroFileState(mmd);
+  const imported = state === "imported";
+  const foreign = !imported && foreignSvg;
+  // the editor's drawing; in Code, where there is no editor, the saved one while it is the text's
+  const saved =
+    main && mmd !== null && svgSourceHash(files?.svg ?? "") === metroHash(mmd)
+      ? (files?.svg ?? null)
+      : null;
+  const svg = drawn === null ? saved : drawn.svg;
   const download = (): void => {
-    if (map.svg === null) return;
+    if (svg === null) return;
     const name = `${path.slice(path.lastIndexOf("/") + 1, -".mmd".length)}.svg`;
     downloadBytes(
-      new TextEncoder().encode(map.svg),
+      new TextEncoder().encode(svg),
       name,
       undefined,
       undefined,
       "image/svg+xml",
     );
   };
-  const imported = map.state === "imported";
   return (
     <PageFrame
       title={TITLE}
       path={path}
       picker={picker}
-      // until the file is read, nothing can be said about it
-      badge={
-        map.state === null
-          ? undefined
-          : metroBadge(map.state, main && outOfDate)
-      }
+      badge={state === null ? undefined : metroBadge(state)}
       actions={
         <>
           {main ? (
@@ -142,13 +133,13 @@ export function MetroPage(): JSX.Element {
               onClick={() => showDialog({ kind: "regenerate-metro" })}
             >
               <ActionIcon name="sync" />
-              {imported ? "Replace with a generated map…" : "Regenerate…"}
+              Build from workflow…
             </button>
           ) : null}
           <button
             type="button"
             className="btn btn-secondary"
-            disabled={map.svg === null}
+            disabled={svg === null}
             onClick={download}
           >
             <ActionIcon name="download" />
@@ -159,52 +150,17 @@ export function MetroPage(): JSX.Element {
       }
       layout="fill"
     >
-      <MetroBody
-        path={path}
-        note={
-          imported
-            ? `${NOTE}${main ? ", or replace it with one that follows the workflow" : ""}.${map.logoLeftOut ? " Its logo isn't drawn here." : ""}`
-            : null
-        }
-      />
+      <div className="metro-body">
+        <PagePanel
+          path={path}
+          modes={METRO_MODES}
+          visual={
+            <LazyBody message="The metro map couldn't load.">
+              <MetroEditor path={path} imported={imported} foreign={foreign} />
+            </LazyBody>
+          }
+        />
+      </div>
     </PageFrame>
-  );
-}
-
-/**
- * The map and its code, with a bar under them in Map and Split: a generated map's settings (F-723, FI-55), or the note
- * that an imported one isn't changed (F-724).
- */
-function MetroBody({
-  path,
-  note,
-}: {
-  readonly path: string;
-  readonly note: string | null;
-}): JSX.Element {
-  const mode = usePageMode(path);
-  const session = useWorkspace((s) => s.session);
-  return (
-    <div className="metro-body">
-      <PagePanel
-        path={path}
-        modes={METRO_MODES}
-        visual={
-          <LazyBody message="The metro map couldn't load.">
-            <MetroPane path={path} />
-          </LazyBody>
-        }
-      />
-      {mode === "code" ? null : note !== null ? (
-        <p className="metro-imported-note" role="note">
-          <GlyphIcon name="info" />
-          {note}
-        </p>
-      ) : (
-        <LazyBody message="The map settings couldn't load.">
-          <MetroSettings key={session} />
-        </LazyBody>
-      )}
-    </div>
   );
 }

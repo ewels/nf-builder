@@ -16,9 +16,15 @@ import { readProject } from "./engine.ts";
 import { expandPath, filesPanel, showFiles, treeRow } from "./files.ts";
 import { openStoredFixture } from "./history.ts";
 import { openPathInUi } from "./markdown.ts";
-import { MMD, openMetroFixture, SVG } from "./metro.ts";
+import {
+  drawn,
+  editorFrame,
+  MMD,
+  openMetroFixture,
+  RENDER_MS,
+  station,
+} from "./metro.ts";
 import { problemsReady } from "./problems.ts";
-import { readFile } from "./projects.ts";
 import { openPage } from "./rail.ts";
 import { WIDE } from "./read-only.ts";
 import { tokenColour } from "./tokens.ts";
@@ -308,60 +314,26 @@ for (const scheme of SCHEMES)
   });
 
 for (const scheme of SCHEMES)
-  test(`F-716 step 4 FI-52 FI-55 UX-27 in ${scheme}: metro map view`, async ({
+  test(`F-716 step 4 FI-52 FI-55 UX-27 F-727 in ${scheme}: metro map view`, async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+    test.setTimeout(2 * RENDER_MS);
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize(WIDE);
-    await openMetroFixture(page, { outOfDate: true });
+    await openMetroFixture(page);
     await showFiles(page);
     await expandPath(page, MMD);
     await treeRow(page, MMD).click();
-    const pane = page.locator(".metro-pane");
-    await expect(pane).toBeVisible();
-    await expect(pane).toHaveAttribute("data-metro-status", "idle");
+    const editor = page.locator(".metro-editor");
+    await drawn(page, "fastqc", "multiqc");
     await expect(page.getByRole("radio", { name: "Map" })).toBeChecked();
     await expect(page.getByRole("radio", { name: "Split" })).toBeVisible();
     await expect(page.getByRole("radio", { name: "Code" })).toBeVisible();
-    // the badge in the page bar and the banner in the pane
-    const badge = page.locator(".page-bar .badge");
-    await expect(badge).toHaveText("Out of date");
-    await expect(badge).toHaveCSS(
-      "background-color",
-      await tokenColour(page, "--warning-subtle"),
-    );
-    const banner = pane.locator(".notice");
-    await expect(banner).toContainText(
-      "The entry workflow changed since this map was drawn.",
-    );
-    // the image is the stored SVG through a blob: URL
-    const image = pane.locator("img.metro-map-image");
-    await expect(image).toBeVisible();
-    expect(await image.getAttribute("src")).toMatch(/^blob:/);
-    await expect
-      .poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth))
-      .toBeGreaterThan(0);
-    // zoom
-    const width = async () => (await image.boundingBox())?.width ?? 0;
-    const w1 = await width();
-    await pane.getByRole("button", { name: "Zoom in" }).click();
-    await expect.poll(width).toBeCloseTo(w1 * 1.5, -1);
-    await pane.getByRole("button", { name: "Zoom out" }).click();
-    await expect.poll(width).toBeCloseTo(w1, -1);
-    // the toolbar sits at the bottom left
-    const stage = (await pane.boundingBox()) as {
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-    };
-    const bar = (await pane
-      .locator(".metro-toolbar")
-      .boundingBox()) as typeof stage;
-    expect(Math.round(bar.x - stage.x)).toBe(16);
-    expect(Math.round(stage.y + stage.height - (bar.y + bar.height))).toBe(16);
-    // download: the stored SVG, named metro_map.svg
+    await expect(page.locator("#page-title")).toHaveText("Metro map");
+    await expect(page.locator(".page-path")).toHaveText(MMD);
+    await expect(page.locator(".page-bar .badge")).toHaveCount(0);
+    // download: the editor's drawing, named metro_map.svg
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download SVG" }).click();
     const saved = await download;
@@ -369,96 +341,67 @@ for (const scheme of SCHEMES)
     const stream = await saved.createReadStream();
     const chunks: Buffer[] = [];
     for await (const chunk of stream) chunks.push(chunk as Buffer);
-    expect(Buffer.concat(chunks).toString("utf8")).toBe(
-      await readFile(page, SVG),
+    expect(Buffer.concat(chunks).toString("utf8")).toContain(
+      'data-station-id="fastqc"',
     );
-    // the page: which file, where the map comes from, Regenerate… and the link
-    await expect(page.locator("#page-title")).toHaveText("Metro map");
-    await expect(page.locator(".page-path")).toHaveText(MMD);
-    await expect(pane.locator(".metro-note")).toContainText(
-      "Edited by hand, so it no longer follows the canvas.",
-    );
-    await expect(
-      page.getByRole("button", { name: "Regenerate…" }),
-    ).toBeVisible();
-    const about = pane.getByRole("link", { name: "About nf-metro" });
-    await expect(about).toHaveAttribute(
-      "href",
-      "https://github.com/seqeralabs/nf-metro",
-    );
-    await expect(about).toHaveAttribute("target", "_blank");
-    await expectNoAxeViolations(page, `the metro map view, ${scheme}`);
+    // the editor in the frame is nf-metro's
+    await expectNoAxeViolations(page, `the metro map view, ${scheme}`, {
+      exclude: ["iframe"],
+    });
     // modes
     await page.getByRole("radio", { name: "Split" }).click();
-    await expect(pane).toBeVisible();
+    await expect(editor).toBeVisible();
     await expect(page.locator(".monaco-editor").first()).toBeVisible();
     await page.getByRole("radio", { name: "Code" }).click();
     await expect(page.locator(".monaco-editor").first()).toBeVisible();
-    await expect(page.locator(".metro-pane")).toHaveCount(0);
+    await expect(editor).toHaveCount(0);
     await page.getByRole("radio", { name: "Map" }).click();
-    // Regenerate… opens the dialog
-    await page.getByRole("button", { name: "Regenerate…" }).click();
+    // Build from workflow… opens the dialog
+    await page.getByRole("button", { name: "Build from workflow…" }).click();
     await expect(
-      page.getByRole("dialog", { name: "Regenerate metro map" }),
+      page.getByRole("dialog", { name: "Build from workflow" }),
     ).toBeVisible();
   });
 
-test("F-716 step 4 FI-54: while the metro map is drawn the view shows the spinner and 'Drawing the metro map…', not the .mmd text", async ({
+test("F-716 step 4 FI-54: while the renderer loads the editor says so, not the .mmd text", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await page.setViewportSize(WIDE);
-  // the renderer's files never arrive, so the drawing stays in its first-run state
-  await page.route("**/metro/**", () => undefined);
-  await openMetroFixture(page, { svg: false });
-  await showFiles(page);
-  await expandPath(page, MMD);
-  await treeRow(page, MMD).click();
-  const pane = page.locator(".metro-pane");
-  await expect(pane).toHaveAttribute("data-metro-status", "loading", {
-    timeout: 20_000,
-  });
-  await expect(pane.getByRole("status")).toContainText(
-    "Drawing the metro map…",
-  );
-  await expect(pane).toContainText("First run loads nf-metro (about");
-  await expect(pane.locator(".spinner")).toBeVisible();
+  // the renderer's files never arrive, so the editor stays in its first-run state
+  await page.route("**/metro/314.0.8/**", () => undefined);
+  await openMetroFixture(page);
+  await openPage(page, "Metro map");
+  await expect(editorFrame(page).locator("#boot")).toBeVisible();
+  await expect(editorFrame(page).locator("#boot-msg")).toContainText("Loading");
   // nor the .mmd text anywhere on the page
   await expect(page.locator("body")).not.toContainText("%%metro");
 });
 
-test("F-716 step 4 FI-55: the map on the Metro map page is not cut off", async ({
+test("F-716 step 4 FI-55: the editor on the Metro map page is not cut off", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
+  test.setTimeout(2 * RENDER_MS);
   await page.setViewportSize(WIDE);
   await openMetroFixture(page);
   await openPage(page, "Metro map");
-  const image = page.locator(".metro-pane img.metro-map-image");
-  await expect(image).toBeVisible();
-  await expect
-    .poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth))
-    .toBeGreaterThan(0);
-  const m = await image.evaluate((el: HTMLImageElement) => {
-    const stage = el.closest(".metro-stage") as HTMLElement;
-    const box = el.getBoundingClientRect();
-    const view = stage.getBoundingClientRect();
-    return {
-      // contained, so its shape is kept whatever the box is
-      fit: getComputedStyle(el).objectFit,
-      inside:
-        box.width > 0 &&
-        box.height > 0 &&
-        box.left >= view.left - 1 &&
-        box.right <= view.right + 1 &&
-        box.top >= view.top - 1 &&
-        box.bottom <= view.bottom + 1,
-      scrolls:
-        stage.scrollWidth > stage.clientWidth ||
-        stage.scrollHeight > stage.clientHeight,
-    };
+  await drawn(page, "fastqc", "multiqc");
+  for (const id of ["fastqc", "multiqc"])
+    await expect(station(page, id)).toBeInViewport();
+  const inside = await page.locator(".metro-frame").evaluate((frame) => {
+    const box = frame.getBoundingClientRect();
+    const pane = (
+      frame.closest(".page-panel") as HTMLElement
+    ).getBoundingClientRect();
+    return (
+      box.width > 0 &&
+      box.height > 0 &&
+      box.right <= pane.right + 1 &&
+      box.bottom <= pane.bottom + 1
+    );
   });
-  expect(m).toEqual({ fit: "contain", inside: true, scrolls: false });
+  expect(inside).toBe(true);
 });
 
 test(
@@ -512,40 +455,27 @@ test(
       await baseline(page, `design-meta-yml-page-${scheme}.png`);
       await page.context().close();
 
-      // the metro map, out of date
+      // the metro map in the editor
       page = await freshPage(browser, testInfo, scheme, WIDE);
       await grantPersistence(page);
-      await openMetroFixture(page, { outOfDate: true });
+      await openMetroFixture(page);
       await showFiles(page);
       await expandPath(page, MMD);
       await treeRow(page, MMD).click();
-      const pane = page.locator(".metro-pane");
-      await expect(pane).toHaveAttribute("data-metro-status", "idle");
-      const image = pane.locator("img.metro-map-image");
-      await expect(image).toBeVisible();
-      await expect
-        .poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth))
-        .toBeGreaterThan(0);
-      await expect(page.locator(".page-bar .badge")).toBeVisible();
+      await drawn(page, "fastqc", "multiqc");
       await problemsReady(page).waitFor();
       await baseline(page, `design-files-metro-page-${scheme}.png`);
       await page.context().close();
 
-      // the metro map being drawn: the renderer's files never arrive
+      // the editor while the renderer loads: its files never arrive
       page = await freshPage(browser, testInfo, scheme, WIDE);
       await grantPersistence(page);
-      await page.route("**/metro/**", () => undefined);
-      await openMetroFixture(page, { svg: false });
-      await showFiles(page);
-      await expandPath(page, MMD);
-      await treeRow(page, MMD).click();
-      const drawing = page.locator(".metro-pane");
-      await expect(drawing).toHaveAttribute("data-metro-status", "loading", {
-        timeout: 20_000,
-      });
-      await expect(drawing.locator(".spinner")).toBeVisible();
+      await page.route("**/metro/314.0.8/**", () => undefined);
+      await openMetroFixture(page);
+      await openPage(page, "Metro map");
+      await expect(editorFrame(page).locator("#boot")).toBeVisible();
       await baseline(page, `design-metro-drawing-${scheme}.png`, {
-        target: drawing,
+        target: page.locator(".metro-editor"),
       });
       await page.context().close();
 

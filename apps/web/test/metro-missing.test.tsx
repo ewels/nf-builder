@@ -47,7 +47,6 @@ async function show(over: Partial<MetroPreview> = {}) {
     generated: "map\n",
     stations: 3,
     title: "rnaseq",
-    handEdited: false,
     ...over,
   };
   const add = vi.fn(async () => undefined);
@@ -78,13 +77,13 @@ const type = (value: string) =>
   });
 
 describe("metro map page with no map", () => {
-  it('F-720 step 3 FI-50: what a map is, a Title prefilled from manifest.name, "Show it in the README" on, "Add metro map"; the add gets title and readme', async () => {
+  it('F-720 step 3 FI-50: what a map is, a Title prefilled from manifest.name, "Show it in the README" on, "Build from workflow"; the add gets title and readme', async () => {
     const add = await show();
     expect(host.querySelector("h3")?.textContent).toBe(
       "Draw this pipeline as a metro map",
     );
     expect(host.textContent).toContain(
-      "Stations are the calls in the entry workflow. The map is redrawn when the workflow changes.",
+      "Stations are the calls in the entry workflow. The map doesn't change by itself: you edit it, and it lists what differs from the workflow.",
     );
     expect(
       host.querySelector('a[href="https://github.com/seqeralabs/nf-metro"]')
@@ -96,7 +95,7 @@ describe("metro map page with no map", () => {
     expect(host.textContent).toContain(
       "Adds assets/metro_map.mmd and an SVG drawing.",
     );
-    expect(button().textContent).toBe("Add metro map");
+    expect(button().textContent).toBe("Build from workflow");
     pageStore.getState().setMode("assets/metro_map.mmd", "code");
     await act(async () => button().click());
     expect(add).toHaveBeenCalledWith({ title: "rnaseq", readme: true });

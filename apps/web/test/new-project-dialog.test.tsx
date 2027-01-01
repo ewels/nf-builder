@@ -158,7 +158,7 @@ describe("F-607 Generate metro map", () => {
       /<input[^>]*type="checkbox"[^>]*checked=""[^>]*>[\s\S]*?Generate metro map/,
     );
     expect(html).toContain(
-      "Adds assets/metro_map.mmd, drawn from the entry workflow, and keeps it in step.",
+      "Adds assets/metro_map.mmd, built from the entry workflow for you to edit.",
     );
     expect(html).toContain('href="https://github.com/seqeralabs/nf-metro"');
     expect(dialog({ initialRoute: "import" })).not.toContain(

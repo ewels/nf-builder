@@ -63,7 +63,6 @@ export type {
   LintContext,
   LintRule,
   MetroLegend,
-  MetroStyle,
   NodeKey,
   NodeKeyLocal,
   OutputFormRow,
@@ -131,7 +130,6 @@ export type {
   UnlinkSamplesheet,
   UpdateDeclaration,
   UpdateInclude,
-  UpdateMetroMap,
   UpdateModuleSpec,
   UpdateSamplesheetSchema,
   UpdateSchema,
@@ -275,17 +273,22 @@ export {
 export { commandLabel } from "./history/labels";
 export type { HoverEntry, HoverKind, HoverResult } from "./hover/hover";
 export * from "./layout";
-export { hashText as metroHash, readMetroHeader } from "./metro/format";
-export { LINE_COLOURS } from "./metro/lines";
+export {
+  type MetroDeadLink,
+  type MetroDifferences,
+  type MetroNameLink,
+  type MetroNewProcess,
+  metroLinkValue,
+} from "./metro/differences";
+export {
+  hashText as metroHash,
+  isBuiltMap,
+  metroPattern,
+} from "./metro/format";
 export {
   METRO_MMD_PATH,
   METRO_SVG_PATH,
 } from "./metro/paths";
-export {
-  type MetroFile,
-  type MetroFileLine,
-  readMetroFile,
-} from "./metro/read";
 export { svgSourceHash } from "./metro/svg";
 export type {
   Binding,

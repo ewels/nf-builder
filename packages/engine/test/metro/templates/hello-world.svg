@@ -3,7 +3,7 @@
      width="220" height="194" viewBox="0 0 220 194" style="color-scheme: light dark">
 <defs>
 </defs>
-<metadata id="diagram-manifest" data-schema-version="1.0"><![CDATA[{"groups":[],"height":194,"match":{"flags":"i","target":"fqProcessName","type":"regex"},"nodes":[{"groups":[],"h":10.0,"id":"say_hello","label":"SAY_HELLO","patterns":[],"r":5.0,"rx":5.0,"w":10.0,"x":110.0,"y":120.0}],"regions":[],"title":"","version":"1.0","width":220}]]></metadata>
+<metadata id="diagram-manifest" data-schema-version="1.0"><![CDATA[{"groups":[],"height":194,"match":{"flags":"i","target":"fqProcessName","type":"regex"},"nodes":[{"groups":[],"h":10.0,"id":"say_hello","label":"SAY_HELLO","patterns":["^SAY_HELLO$"],"r":5.0,"rx":5.0,"w":10.0,"x":110.0,"y":120.0}],"regions":[],"title":"","version":"1.0","width":220}]]></metadata>
 <style>.nf-metro-bg { fill: var(--nfm-map-bg, light-dark(#f5f5f5, #2b2b2b)); }
 .nf-metro-title { fill: var(--nfm-map-title-color, light-dark(#111111, #ffffff)); }
 .nf-metro-station-label { fill: var(--nfm-map-label-color, light-dark(#333333, #e0e0e0)); }
@@ -21,5 +21,5 @@
 </g>
 <text x="110.0" y="131.0" font-size="13.0" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="3.0" stroke-linejoin="round" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" aria-hidden="true" class="nf-metro-label-halo" text-anchor="middle" dominant-baseline="hanging">SAY_HELLO</text>
 <text x="110.0" y="131.0" font-size="13.0" fill="#e0e0e0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" text-anchor="middle" dominant-baseline="hanging" data-station-id="say_hello" class="nf-metro-station-label">SAY_HELLO</text>
-<text x="190.0" y="186.0" font-size="8" fill="rgba(150, 150, 150, 0.6)" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" text-anchor="end">created with nf-metro v2.1.0</text>
+<text x="190.0" y="186.0" font-size="8" fill="rgba(150, 150, 150, 0.6)" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" text-anchor="end">created with nf-metro v3.3.0</text>
 </svg>

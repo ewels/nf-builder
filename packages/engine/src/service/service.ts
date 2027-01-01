@@ -104,8 +104,9 @@ import {
   writePositions,
 } from "../layout";
 import { inRange } from "../layout/sidecar";
-import { isHandEdited, readMetroHeader } from "../metro/format";
-import { metroMap, metroMapText } from "../metro/generate";
+import { metroDifferences } from "../metro/differences";
+import { isBuiltMap } from "../metro/format";
+import { entryProjection, metroMap } from "../metro/generate";
 import { METRO_MMD_PATH, METRO_SVG_PATH } from "../metro/paths";
 import {
   overDrawnSvg,
@@ -608,72 +609,21 @@ export function createEngineService(
     path: LAYOUT_PATH,
   });
 
-  /**
-   * Keeps assets/metro_map.mmd in step with the entry workflow after a change that didn't touch it (F-607, FI-52): when
-   * the file carries the marker and wasn't edited by hand, a changed map is written as one more patch of the same step.
-   * Never throws; the model already holds the change.
-   */
-  const metroFollowUp = (
-    open: Open,
-    paths: readonly string[],
-  ): {
-    readonly patches: readonly TextPatch[];
-    readonly inverse: readonly TextPatch[];
-    readonly files: readonly FileText[];
-    readonly remodelled: readonly string[];
-  } | null => {
-    if (paths.includes(METRO_MMD_PATH)) return null;
-    // the map reads the entry workflow and manifest.name only
-    if (!paths.some((p) => p.endsWith(".nf") || p === "nextflow.config"))
-      return null;
-    const model = open.state.model;
-    const text = model.file(METRO_MMD_PATH)?.source.text;
-    if (text === undefined || readMetroHeader(text) === null) return null;
-    if (isHandEdited(text)) return null;
-    try {
-      // the model changed: the projector and what hangs off it are rebuilt
-      open.projector = undefined;
-      open.memo = new Map();
-      const next = metroMapText(open.state, projectorOf(open));
-      const edit = next === null ? null : diffText(text, next);
-      if (edit === null) return null;
-      const result = patchResult(model, [
-        { kind: "edit", path: METRO_MMD_PATH, edits: [edit] },
-      ]);
-      return {
-        patches: result.patches,
-        inverse: result.inverse,
-        files: result.files,
-        remodelled: commit(open.state, result),
-      };
-    } catch {
-      return null;
-    }
-  };
-
-  /** Writes an accepted result into the model, then the metro map's follow-up; returns what the history records. */
+  /** Writes an accepted result into the model; returns what the history records. */
   const commitResult = (
     open: Open,
     result: Extract<CommandResult, { ok: true }>,
-  ) => {
-    const remodelled = commit(open.state, result);
-    const follow = metroFollowUp(
-      open,
-      result.files.map((f) => f.path),
-    );
-    return {
-      files: follow ? [...result.files, ...follow.files] : result.files,
-      remodelled: follow
-        ? [...new Set([...remodelled, ...follow.remodelled])].sort()
-        : remodelled,
-      patches: follow ? [...result.patches, ...follow.patches] : result.patches,
-      inverse: follow ? [...result.inverse, ...follow.inverse] : result.inverse,
-    };
-  };
+  ) => ({
+    files: result.files,
+    remodelled: commit(open.state, result),
+    patches: result.patches,
+    inverse: result.inverse,
+  });
+  type Committed = ReturnType<typeof commitResult>;
 
   const accept = (
     open: Open,
-    committed: ReturnType<typeof commitResult>,
+    committed: Committed,
     before: BeforeCarry | null,
     hints: CarryHints,
   ): ApplyOutcome => ({
@@ -1114,18 +1064,7 @@ export function createEngineService(
           Object.assign(open, readLayout(imported.text));
           open.removed = new RemovedPositions();
         }
-        const follow = metroFollowUp(
-          open,
-          files.map((f) => f.path),
-        );
-        if (follow) for (const p of follow.remodelled) touched.add(p);
-        return changed(
-          open,
-          follow ? [...files, ...follow.files] : files,
-          [...touched].sort(),
-          before,
-          {},
-        );
+        return changed(open, files, [...touched].sort(), before, {});
       }),
 
     apply: async (command, given, applyOptions) => {
@@ -1241,8 +1180,21 @@ export function createEngineService(
           generated: generated?.text ?? null,
           stations: generated?.stations ?? 0,
           title: manifestName(open.state),
-          handEdited: current !== undefined && isHandEdited(current),
           svg: svgKind(open.state.model),
+        };
+      }),
+
+    metroDifferences: (path) =>
+      guarded((open) => {
+        const text = open.state.model.file(path)?.source.text;
+        const projector = projectorOf(open);
+        const entry = text === undefined ? null : entryProjection(projector);
+        if (text === undefined || entry === null) return null;
+        return {
+          revision,
+          ...metroDifferences(text, entry, (r) =>
+            projector.project(r.path, r.workflow),
+          ),
         };
       }),
 
@@ -1255,7 +1207,7 @@ export function createEngineService(
             `${METRO_MMD_PATH} changed after the map was drawn. Nothing was saved.`,
           );
         // an imported map is drawn in the page only, never beside the files (F-724)
-        if (readMetroHeader(write.mmd) === null)
+        if (!isBuiltMap(write.mmd))
           return refusal(
             "invalid",
             `${METRO_MMD_PATH} wasn't made by nf-builder, so its drawing isn't saved. Nothing was saved.`,

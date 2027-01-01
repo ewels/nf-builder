@@ -87,6 +87,24 @@ export const NON_FETCHED_URLS: readonly NonFetchedUrl[] = [
   },
   {
     match: "exact",
+    url: "https://cdn.jsdelivr.net/pyodide/$",
+    reason:
+      "nf-metro's editor loads Pyodide from there only outside an iframe host (metro/playground/worker.js, F-727); here it reads runtime.json, which names our own origin",
+  },
+  {
+    match: "exact",
+    url: "https://seqeralabs.github.io/nf-metro/latest/guide/",
+    reason:
+      "The syntax guide link in metro/playground/index.html (F-727), in the source pane the embedded editor hides; never fetched",
+  },
+  {
+    match: "exact",
+    url: "https://seqeralabs.github.io/nf-metro/latest/nextflow/",
+    reason:
+      "A docs link in the DAG import dialog of metro/playground/index.html (F-727), which the embedded editor doesn't offer; never fetched",
+  },
+  {
+    match: "exact",
     url: "https://github.com/seqeralabs/nf-metro",
     reason:
       "The About nf-metro link in the New project and Add metro map dialogs (F-607); opened by the user in a new tab, never fetched",

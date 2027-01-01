@@ -1,9 +1,10 @@
-// F-607 (FI-50 to FI-55, QA-01): the metro map of a new project, kept current from the canvas, rendered in the browser.
+// F-607 (FI-50 to FI-55, QA-01): the metro map of a new project and its SVG, rendered in the browser.
 import { expect, type Page, test } from "@playwright/test";
-import { canvasReady, layoutSettled, node, openProject } from "./canvas.ts";
+import { canvasReady, layoutSettled, openProject } from "./canvas.ts";
 import { watchForCspViolations } from "./csp.ts";
 import { openPathInUi, preview } from "./markdown.ts";
 import {
+  drawn,
   goldenFile,
   MMD,
   SVG,
@@ -12,8 +13,6 @@ import {
   withMarker,
   withoutMarker,
 } from "./metro.ts";
-import { addStatus, paletteItem } from "./palette-add.ts";
-import { problemRow, statusCount } from "./problems.ts";
 import { appStarted, createProjectInUi, readFile } from "./projects.ts";
 import { openPage } from "./rail.ts";
 import {
@@ -40,13 +39,6 @@ const rendered = (page: Page) =>
   expect
     .poll(() => svgIsCurrent(page), { timeout: RENDER_MS, intervals: [500] })
     .toBe(true);
-
-async function addProcess(page: Page): Promise<void> {
-  await paletteItem(page, "Process").focus();
-  await page.keyboard.press("Enter");
-  await expect(node(page, "main.nf#/NEW_PROCESS@1")).toBeVisible();
-  await expect(addStatus(page)).toBeVisible();
-}
 
 test("F-607 F-010 step 1 FI-50 FI-53 FI-54 FI-55 QA-30: a template with Generate metro map on gets the golden .mmd, manifest.diagram and a README embed; the app's worker renders the CLI's SVG under the policy, and the Metro map page shows it", async ({
   page,
@@ -87,12 +79,9 @@ test("F-607 F-010 step 1 FI-50 FI-53 FI-54 FI-55 QA-30: a template with Generate
   );
 
   await openPage(page, "Metro map");
-  const image = page.locator(".metro-pane img.metro-map-image");
-  await expect(image).toBeVisible();
-  expect(await image.getAttribute("src")).toMatch(/^blob:/);
-  await expect
-    .poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth))
-    .toBeGreaterThan(0);
+  await drawn(page, "fastqc", "multiqc");
+  // opening the page writes nothing
+  expect(await readFile(page, SVG)).toBe(svg);
 
   // the README preview shows the project's SVG through a blob: URL and still requests nothing outside (FI-30)
   expect(await openPathInUi(page, "README.md")).toBe("file");
@@ -120,63 +109,6 @@ test("F-607 F-010 step 1 FI-50 FI-53 FI-54 FI-55 QA-30: a template with Generate
     body: JSON.stringify({ downloadedBytes: downloaded, firstRenderMs }),
     contentType: "application/json",
   });
-});
-
-test("F-607 step 2 FI-52 FI-54: adding a process adds a station and the SVG is rendered again from the new .mmd", async ({
-  page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
-  test.setTimeout(2 * RENDER_MS);
-  await openMapped(page, "Metro two");
-  await rendered(page);
-  const before = await readFile(page, MMD);
-  await addProcess(page);
-  await expect.poll(() => readFile(page, MMD)).toContain("NEW_PROCESS");
-  expect(await readFile(page, MMD)).not.toBe(before);
-  await rendered(page);
-  expect(await readFile(page, SVG)).toContain("NEW_PROCESS");
-});
-
-test("F-607 step 3 FI-52: a hand-edited .mmd is left alone, the problems panel says it is out of date, and Regenerate… shows a diff and regenerates it", async ({
-  page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
-  test.setTimeout(2 * RENDER_MS);
-  await openMapped(page, "Metro three");
-  const generated = (await readFile(page, MMD)) ?? "";
-  const edited = `${generated}%% my own note\n`;
-  await page.evaluate(
-    (text) =>
-      (
-        window as unknown as {
-          nfBuilderEngine: {
-            writeFiles(f: { path: string; text: string }[]): Promise<unknown>;
-          };
-        }
-      ).nfBuilderEngine.writeFiles([{ path: "assets/metro_map.mmd", text }]),
-    edited,
-  );
-  await addProcess(page);
-  await layoutSettled(page);
-  expect(await readFile(page, MMD)).toBe(edited);
-
-  await statusCount(page, "problems").click();
-  const row = problemRow(page, "metro-out-of-date");
-  await expect(row).toContainText("Metro map out of date");
-  await row.getByRole("button", { name: "Regenerate…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Regenerate metro map" });
-  await expect(dialog).toBeVisible();
-  // the diff shows the hand edit on one side and the new station on the other
-  const diff = dialog.getByTestId("metro-diff");
-  await expect(diff).toBeVisible();
-  await expect(diff).toContainText("my own note");
-  await expect(diff).toContainText("NEW_PROCESS");
-  await dialog.getByRole("button", { name: "Regenerate", exact: true }).click();
-  await dialog.waitFor({ state: "hidden" });
-  const after = (await readFile(page, MMD)) ?? "";
-  expect(after).toContain("NEW_PROCESS");
-  expect(after).not.toContain("my own note");
-  await expect(row).toHaveCount(0);
 });
 
 test("F-607 FI-54 QA-01: a project without a metro map requests nothing under metro/", async ({
@@ -217,7 +149,7 @@ for (const example of ["rnaseq_metro", "sarek_metro"]) {
   });
 }
 
-test("F-607 QA-30 FI-54: with the metro map on, the worker renders it in a cross-origin iframe with no CSP violation", async ({
+test("F-607 QA-30 FI-54: with the metro map on, the editor draws it with the app in a cross-origin iframe with no CSP violation", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -236,11 +168,10 @@ test("F-607 QA-30 FI-54: with the metro map on, the worker renders it in a cross
   await dialog.getByRole("button", { name: "Create" }).click();
   await dialog.waitFor({ state: "hidden" });
   await openPage(frame, "Metro map");
-  const image = frame.locator("img.metro-map-image");
-  await expect(image).toBeVisible({ timeout: RENDER_MS });
-  expect(
-    await image.evaluate((el: HTMLImageElement) => el.naturalWidth),
-  ).toBeGreaterThan(0);
+  const editor = frame.frameLocator('iframe[title="Metro map editor"]');
+  await expect(editor.locator("#preview svg")).toBeVisible({
+    timeout: RENDER_MS,
+  });
   expect(framedWatch.consoleErrors).toEqual([]);
   const appFrame = framed.frames().find((f) => f.url() === PREVIEW_URL);
   expect(

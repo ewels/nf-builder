@@ -10,6 +10,8 @@ const graph = (stations: string, edges: string): MetroGraph => ({
     label: id.toUpperCase(),
     section: null,
     order,
+    process: id,
+    whole: false,
   })),
   sections: [],
   edges: edges

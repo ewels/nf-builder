@@ -407,6 +407,29 @@ describe("F-719 pages", () => {
     history: EMPTY_HISTORY,
   });
 
+  it("F-727: opening a file that has a page resolves once its page is shown, so what follows acts on it", async () => {
+    const { engine } = fake([ref("main.nf", null)]);
+    const pages = spies();
+    let shown: () => void = () => {};
+    pages.openFile.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (shown = resolve)),
+    );
+    const store = withPages(engine, pages);
+    await store.getState().open(request);
+    let opened = false;
+    const opening = store
+      .getState()
+      .openFile("nextflow_schema.json")
+      .then(() => {
+        opened = true;
+      });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(opened).toBe(false);
+    shown();
+    await opening;
+    expect(opened).toBe(true);
+  });
+
   it("F-719 step 4 ADR-0131: opening a tab, a callee, a reveal and a focus request each show Workflow", async () => {
     const wf = [ref("main.nf", null), ref("lib.nf", "LIB")];
     const { engine } = fake(wf);

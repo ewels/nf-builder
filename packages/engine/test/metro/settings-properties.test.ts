@@ -26,7 +26,11 @@ const graphArb: fc.Arbitrary<MetroGraph> = fc
   );
 
 const settingsArb = fc.record({
-  style: fc.constantFrom("nfcore" as const, "seqera" as const),
+  style: fc.constantFrom(
+    null,
+    { directive: "style" as const, value: "seqera" },
+    { directive: "theme" as const, value: "tokyo-metro" },
+  ),
   legend: fc.constantFrom("bottom" as const, "right" as const, "none" as const),
   lines: fc.array(
     fc.record({
@@ -104,6 +108,8 @@ describe("F-723 settings properties", () => {
               label: "LEAF",
               section: null,
               order: graph.stations.length,
+              process: "LEAF",
+              whole: false,
             },
           ],
           edges: [...graph.edges, { from, to: "leaf" }],

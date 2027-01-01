@@ -85,8 +85,6 @@ interface PanelProps {
   onFix(d: Diagnostic): void;
   /** Opens the place to describe a documentation suggestion (F-312). */
   onDescribe(d: Diagnostic): void;
-  /** Runs a row's own action: Regenerate… for an out-of-date metro map (F-607, FI-52). */
-  onAction?(d: Diagnostic): void;
   /** Where each action goes, by problem key; it words the action's button. */
   readonly documentation?: Readonly<Record<string, DocumentationTarget>>;
   /** Below 1024 px (F-703, UX-04): rows have no quick-fix button. */
@@ -110,7 +108,6 @@ export function ProblemsPanelView({
   onGo,
   onFix,
   onDescribe,
-  onAction,
   documentation = {},
   readOnly = false,
 }: PanelProps): JSX.Element {
@@ -207,10 +204,7 @@ export function ProblemsPanelView({
             return {
               key: problemKey(d),
               fixable:
-                (d.fix !== undefined ||
-                  d.open !== undefined ||
-                  (d.action !== undefined && onAction !== undefined)) &&
-                !readOnly,
+                (d.fix !== undefined || d.open !== undefined) && !readOnly,
             };
           })),
     ]);
@@ -415,14 +409,6 @@ export function ProblemsPanelView({
                         fixed.current = null;
                         onDescribe(d);
                       }}
-                      onAction={
-                        onAction === undefined
-                          ? undefined
-                          : () => {
-                              fixed.current = null;
-                              onAction(d);
-                            }
-                      }
                       onFocusPart={(part) => setActive({ key, part })}
                     />
                   );
@@ -486,10 +472,6 @@ export function ProblemsPanel(): JSX.Element | null {
       onGo={(d) => void goTo(d)}
       onFix={(d) => void applyFix(d)}
       onDescribe={(d) => void describe(d)}
-      onAction={(d) => {
-        if (d.action?.kind === "regenerateMetroMap")
-          showDialog({ kind: "regenerate-metro" });
-      }}
       documentation={documentation}
       readOnly={readOnly}
     />

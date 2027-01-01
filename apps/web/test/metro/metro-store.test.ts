@@ -160,12 +160,11 @@ describe("F-607 metro store", () => {
   });
 });
 
-const THEIRS =
-  "%%metro title: theirs\n%%metro logo: logo.png\ngraph LR\n    a[A]\n";
-const DRAWN = "%%metro title: theirs\ngraph LR\n    a[A]\n";
+const THEIRS = "%%metro title: theirs\ngraph LR\n    a[A]\n";
 const settle = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
 };
+const drawing = { source: MAP, svg: "<svg/>", error: null, missingLogos: [] };
 
 describe("F-724 metro store", () => {
   it("F-724 UX-16: the scan lists metro maps by their content and never starts the renderer", async () => {
@@ -185,125 +184,65 @@ describe("F-724 metro store", () => {
     expect(s.renderers).not.toHaveBeenCalled();
   });
 
-  it("F-724 step 1 FI-54: no renderer before show, then one drawing and no write", async () => {
-    const s = setup({ [MMD]: THEIRS });
+  it("F-727 FI-54: while the editor is open for the map the store draws nothing, and draws again once it closes", async () => {
+    const s = setup({ [MMD]: MAP });
+    await s.store.getState().check();
+    expect(s.timers).toHaveLength(1);
+    const release = s.store.getState().edit(MMD);
+    await settle();
+    // a render scheduled before the editor opened is dropped
+    await s.fire();
     await s.store.getState().check();
     await s.fire();
-    expect(s.renderers).not.toHaveBeenCalled();
-    s.store.getState().show(MMD);
-    await settle();
-    expect(s.renderers).toHaveBeenCalledTimes(1);
-    expect(s.render.mock.calls).toEqual([[DRAWN]]);
-    expect(s.store.getState().drawing).toEqual({
-      path: MMD,
-      text: THEIRS,
-      svg: `<svg>${DRAWN.length}</svg>`,
-      status: "idle",
-      message: null,
-      logoLeftOut: true,
-    });
-    expect(s.written).toEqual([]);
-    expect(s.files[SVG]).toBeUndefined();
-  });
-
-  it("F-724: the same text is drawn once; release and a newer text discard late results", async () => {
-    const s = setup({ [MMD]: THEIRS });
-    let finish: (svg: string) => void = () => {};
-    s.render.mockImplementationOnce(
-      () =>
-        new Promise<string>((r) => {
-          finish = r;
-        }),
-    );
-    const release = s.store.getState().show(MMD);
-    await settle();
-    expect(s.store.getState().drawing).toMatchObject({
-      status: "loading",
-      svg: null,
-    });
+    expect(s.render).not.toHaveBeenCalled();
+    expect(s.store.getState().files?.mmd).toBe(MAP);
     release();
-    expect(s.store.getState().drawing).toBeNull();
-    finish("<svg>late</svg>");
-    await settle();
-    expect(s.store.getState().drawing).toBeNull();
-    // the finished drawing is kept for this text
-    const again = s.store.getState().show(MMD);
-    await settle();
-    expect(s.render).toHaveBeenCalledTimes(1);
-    expect(s.store.getState().drawing?.svg).toBe("<svg>late</svg>");
-    // an edit waits, keeps the earlier drawing, and only the newest text is drawn
-    s.files[MMD] = `${THEIRS}    b[B]\n`;
-    s.store.getState().changed([MMD]);
-    await settle();
-    s.files[MMD] = `${THEIRS}    c[C]\n`;
-    s.store.getState().changed([MMD]);
-    await settle();
-    expect(s.render).toHaveBeenCalledTimes(1);
-    expect(s.store.getState().drawing?.svg).toBe("<svg>late</svg>");
-    await s.fire();
-    s.timers.length = 0;
-    await settle();
-    expect(s.render.mock.calls.at(-1)).toEqual([`${DRAWN}    c[C]\n`]);
-    // a change elsewhere draws nothing again
-    s.store.getState().changed(["main.nf"]);
     await settle();
     await s.fire();
-    expect(s.render).toHaveBeenCalledTimes(2);
-    again();
-  });
-
-  it("F-724 step 4: an error isn't kept: showing the map again tries again", async () => {
-    const s = setup({ [MMD]: THEIRS });
-    s.render.mockRejectedValueOnce(new Error("broken"));
-    const release = s.store.getState().show(MMD);
-    await settle();
-    expect(s.store.getState().drawing).toMatchObject({
-      status: "error",
-      message: "broken",
-      svg: null,
-    });
-    release();
-    s.store.getState().show(MMD);
-    await settle();
-    expect(s.store.getState().drawing).toMatchObject({ status: "idle" });
-  });
-
-  it("F-724: a marked map with a foreign SVG is drawn in memory", async () => {
-    const s = setup({ [MMD]: MAP, [SVG]: "<svg>mine</svg>" });
-    s.store.getState().show(MMD);
-    await settle();
     expect(s.render).toHaveBeenCalledWith(MAP);
-    expect(s.written).toEqual([]);
-    expect(s.files[SVG]).toBe("<svg>mine</svg>");
-    // the picture goes: the map is drawn and saved as usual
-    s.files[SVG] = null;
-    s.store.getState().changed([SVG]);
+  });
+
+  it("F-727 FI-54: the editor of another map leaves the main one drawn here; a late release of an earlier editor does nothing", async () => {
+    const s = setup({ [MMD]: MAP });
+    const earlier = s.store.getState().edit("docs/flow.mmd");
+    await s.store.getState().check();
+    await s.fire();
+    expect(s.render).toHaveBeenCalledTimes(1);
+    s.store.getState().edit(MMD);
+    earlier();
+    expect(s.store.getState().editing).toBe(MMD);
+  });
+
+  it("F-727 FI-55: the editor's drawing counts only while it is of the text the file has", async () => {
+    const s = setup({ [MMD]: MAP });
+    const release = s.store.getState().edit(MMD);
     await settle();
+    s.store.getState().setDrawing(MMD, drawing);
+    expect(s.store.getState().drawing).toEqual({ ...drawing, path: MMD });
+    s.store.getState().changed([{ path: "main.nf", text: "" }]);
+    expect(s.store.getState().drawing).not.toBeNull();
+    // the map is built again: the old drawing, and a late one of the old text, are no longer the map's
+    const built = `${MAP}%% again\n`;
+    s.store.getState().changed([{ path: MMD, text: built }]);
+    expect(s.store.getState().drawing).toBeNull();
+    s.store.getState().setDrawing(MMD, drawing);
+    expect(s.store.getState().drawing).toBeNull();
+    s.store.getState().setDrawing(MMD, { ...drawing, source: built });
+    expect(s.store.getState().drawing).toMatchObject({ source: built });
+    // with the editor closed too
+    release();
+    s.store.getState().changed([{ path: MMD, text: null }]);
     expect(s.store.getState().drawing).toBeNull();
   });
 
-  it("F-724: a marked map with its own SVG, or none, and a map with no station beside a foreign SVG aren't drawn in memory", async () => {
-    for (const s of [
-      setup({ [MMD]: MAP, [SVG]: marked(MAP) }),
-      setup({ [MMD]: MAP }),
-      setup({ [MMD]: MAP, [SVG]: "<svg>mine</svg>" }, { stations: 0 }),
-    ]) {
-      s.store.getState().show(MMD);
-      await settle();
-      expect(s.store.getState().drawing).toBeNull();
-      expect(s.renderers).not.toHaveBeenCalled();
-    }
-  });
-
-  it("F-724: a new project forgets the maps and the drawings", async () => {
+  it("F-724: a new project forgets the maps and the drawing", async () => {
     const s = setup({ [MMD]: THEIRS });
     await s.store.getState().scan();
-    s.store.getState().show(MMD);
+    s.store.getState().edit(MMD);
     await settle();
+    s.store.getState().setDrawing(MMD, { ...drawing, source: THEIRS });
+    expect(s.store.getState().drawing).not.toBeNull();
     s.store.getState().reset();
     expect(s.store.getState()).toMatchObject({ maps: null, drawing: null });
-    s.store.getState().show(MMD);
-    await settle();
-    expect(s.render).toHaveBeenCalledTimes(2);
   });
 });

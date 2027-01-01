@@ -1,23 +1,14 @@
-// AddMetroMap, RegenerateMetroMap (F-607, FI-50 to FI-53, ADR 0097) and UpdateMetroMap (F-723). The map text comes from the entry workflow's
-// projection; `addMetroMap` also points `manifest.diagram` at the rendered SVG and embeds it in README.md.
+// AddMetroMap and RegenerateMetroMap (F-607, FI-50 to FI-53, ADRs 0097 and 0142). The map text comes from the entry
+// workflow's projection; `addMetroMap` also points `manifest.diagram` at the rendered SVG and embeds it in README.md.
 import {
   type AddMetroMap,
   README_PATH,
   type RegenerateMetroMap,
   type TextPatch,
-  type UpdateMetroMap,
 } from "@nf-builder/lang-core";
 import { cleanLineName } from "../../metro/carry";
-import { isHandEdited } from "../../metro/format";
 import { metroMapText } from "../../metro/generate";
-import { automaticName, LINE_COLOURS } from "../../metro/lines";
 import { METRO_MMD_PATH, METRO_SVG_PATH } from "../../metro/paths";
-import {
-  METRO_LEGENDS,
-  type MetroFile,
-  type MetroFileLine,
-  readMetroFile,
-} from "../../metro/read";
 import { svgKind } from "../../metro/svg";
 import { manifestName } from "../../metro/title";
 import type { EditState } from "../apply";
@@ -39,12 +30,12 @@ const invalid = (message: string): EditRefusal =>
   new EditRefusal("invalid", `${message} Nothing was changed.`, METRO_MMD_PATH);
 
 /** The map's text, refused when there is none. */
-function currentMap(state: EditState, to: "regenerate" | "change"): string {
+function currentMap(state: EditState): string {
   const text = state.model.file(METRO_MMD_PATH)?.source.text;
   if (text === undefined)
     throw new EditRefusal(
       "not-found",
-      `There is no ${METRO_MMD_PATH} to ${to}.`,
+      `There is no ${METRO_MMD_PATH} to regenerate.`,
       METRO_MMD_PATH,
     );
   return text;
@@ -150,7 +141,7 @@ export function regenerateMetroMap(
   state: EditState,
   c: RegenerateMetroMap,
 ): TextPatch[] {
-  const current = currentMap(state, "regenerate");
+  const current = currentMap(state);
   const text = metroMapText(state);
   if (text === null) throw noEntry();
   if (text === current) throw invalid("The metro map is already up to date.");
@@ -159,74 +150,5 @@ export function regenerateMetroMap(
     ...(c.replaceSvg && svgKind(state.model) === "foreign"
       ? [{ kind: "delete" as const, path: METRO_SVG_PATH }]
       : []),
-  ];
-}
-
-/** The map's lines with one of them renamed or recoloured. */
-function changeLine(
-  file: MetroFile,
-  change: NonNullable<UpdateMetroMap["line"]>,
-): readonly MetroFileLine[] {
-  const line = file.lines.find((l) => l.id === change.id);
-  if (line === undefined)
-    throw new EditRefusal(
-      "not-found",
-      `The metro map has no line "${change.id}". Nothing was changed.`,
-      METRO_MMD_PATH,
-    );
-  const { colour } = change;
-  if (colour !== undefined && !LINE_COLOURS.includes(colour))
-    throw invalid(`${colour} isn't one of the metro map's eight line colours.`);
-  if (change.name?.includes("|"))
-    throw invalid(`A line name can't contain "|".`);
-  let { name, automatic } = line;
-  if (change.name !== undefined) {
-    const typed = cleanLineName(change.name ?? "");
-    const own = automaticName(
-      line.id,
-      file.stations[line.path[0] ?? -1]?.label ?? "",
-    );
-    name = typed || own;
-    automatic = name === own;
-  }
-  const next = { ...line, name, automatic, colour: colour ?? line.colour };
-  return file.lines.map((l) => (l === line ? next : l));
-}
-
-export function updateMetroMap(
-  state: EditState,
-  c: UpdateMetroMap,
-): TextPatch[] {
-  const current = currentMap(state, "change");
-  const file = readMetroFile(current);
-  if (file === null)
-    throw invalid(
-      `${METRO_MMD_PATH} wasn't made by nf-builder, so its settings can't be changed.`,
-    );
-  if (isHandEdited(current))
-    throw invalid(
-      `${METRO_MMD_PATH} was edited by hand. Regenerate it before changing its settings.`,
-    );
-  const title = c.title === undefined ? undefined : cleanLineName(c.title);
-  if (title === "") throw invalid("Enter a title.");
-  if (c.style !== undefined && c.style !== "nfcore" && c.style !== "seqera")
-    throw invalid(`Unknown metro map style "${c.style}".`);
-  if (c.legend !== undefined && !METRO_LEGENDS.includes(c.legend))
-    throw invalid(`Unknown metro map legend "${c.legend}".`);
-  const settings: MetroFile = {
-    ...file,
-    style: c.style ?? file.style,
-    legend: c.legend ?? file.legend,
-    lines: c.line ? changeLine(file, c.line) : file.lines,
-  };
-  const named =
-    title !== undefined && title !== manifestName(state) ? title : undefined;
-  const text = metroMapText(state, undefined, { title: named, settings });
-  if (text === null) throw noEntry();
-  if (text === current && named === undefined)
-    throw invalid("The metro map already has these settings.");
-  return [
-    ...(text === current ? [] : [replaceAll(METRO_MMD_PATH, current, text)]),
-    ...(named === undefined ? [] : manifestPatch(state, "name", named)),
   ];
 }

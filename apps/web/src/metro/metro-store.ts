@@ -1,12 +1,13 @@
-// The metro map's UI state (F-607, FI-54, AR-30): whether the SVG is being drawn and why it failed. It holds no project
-// data. When the SVG is missing or was rendered from another `.mmd` (the marker hash differs), it renders the map in
-// the metro worker after a pause and has the engine write the SVG beside the project's files. A map nf-builder didn't
-// make, or whose SVG is the user's own, is drawn for the open page only and never written (F-724).
+// The metro map's UI state (F-607, F-727, FI-54, AR-30): the project's maps, the editor's newest drawing, and the
+// background redraw. It holds no project data. While the editor isn't open for the main map and its SVG is missing or
+// was rendered from another `.mmd` (the marker hash differs), it renders the map in the metro worker after a pause and
+// has the engine write the SVG beside the project's files. A map nf-builder didn't make, or whose SVG is the user's
+// own, is never written.
 import {
+  isBuiltMap,
   METRO_MMD_PATH,
   METRO_SVG_PATH,
   metroHash,
-  readMetroHeader,
   svgSourceHash,
 } from "@nf-builder/engine";
 import { useStore } from "zustand";
@@ -14,27 +15,17 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { canvasStore } from "../canvas/canvas-store";
 import { getEngine, onEngineChange } from "../engine/engine-client";
 import { isReadOnly } from "../read-only/read-only-store";
+import type { Drawing } from "./editor-controller";
 import type { MetroRenderer } from "./metro-client";
-import { candidateMmds, hasMetroLine, withoutLogo } from "./metro-files";
+import { candidateMmds, hasMetroLine } from "./metro-files";
 
 export type MetroStatus = "idle" | "loading" | "rendering" | "error";
 
-/** Drawings kept in memory, by the hash of the text they were drawn from. */
-const KEPT = 8;
 /** A larger `.mmd` isn't looked into for metro directives (the main map is listed by name). */
 const LARGEST_SCANNED = 1_000_000;
 
-/** A drawing held for the open page only. */
-export interface MemoryDrawing {
-  readonly path: string;
-  /** The file's text the drawing is, or is to be, of. */
-  readonly text: string;
-  /** The newest drawing there is; while a newer text is drawn, the earlier one. */
-  readonly svg: string | null;
-  readonly status: MetroStatus;
-  readonly message: string | null;
-  readonly logoLeftOut: boolean;
-}
+/** What the editor last drew, of which file. */
+export type EditorDrawing = Drawing & { readonly path: string };
 
 export interface MetroFiles {
   readonly mmd: string | null;
@@ -51,24 +42,27 @@ interface MetroState {
   readonly status: MetroStatus;
   /** Progress text while loading, the reason when `error`. */
   readonly message: string | null;
-  /** The Map settings strip is shown; for this session only (F-723). */
-  readonly settingsOpen: boolean;
   /** The project's metro maps, the main one first; null until read. */
   readonly maps: readonly string[] | null;
-  /** The drawing of the shown map when it is drawn in memory; null otherwise. */
-  readonly drawing: MemoryDrawing | null;
+  /** The editor's newest drawing, while it is of the text its file has; else null. */
+  readonly drawing: EditorDrawing | null;
+  /** The map the editor is open for, which draws it instead of this store. */
+  readonly editing: string | null;
 }
 
 interface MetroActions {
   /** Reads which `.mmd` files are metro maps; only reads text. */
   scan(): Promise<void>;
-  /** The open page asks for this file; the returned function releases it. */
-  show(path: string): () => void;
-  /** Files changed: the shown map is looked at again. */
-  changed(paths: readonly string[]): void;
-  /** Another project: forgets the maps and the drawings. */
+  /** The editor is open for this file; the returned function says it no longer is. */
+  edit(path: string): () => void;
+  /** The editor drew `path`. */
+  setDrawing(path: string, drawing: Drawing): void;
+  /** Files changed: a drawing of an earlier text no longer counts. */
+  changed(
+    files: readonly { readonly path: string; readonly text: string | null }[],
+  ): void;
+  /** Another project: forgets the maps and the drawing. */
   reset(): void;
-  setSettingsOpen(open: boolean): void;
   /** Looks at the `.mmd` and the SVG as of `revision` and starts drawing when the SVG is stale. */
   check(): Promise<void>;
 }
@@ -121,9 +115,7 @@ export function createMetroStore(
     };
     /** Only a map the builder generated is drawn: an unmarked file is the user's own. */
     const drawable = async (mmd: string | null): Promise<boolean> =>
-      mmd !== null &&
-      readMetroHeader(mmd) !== null &&
-      (await deps.stations()) > 0;
+      mmd !== null && isBuiltMap(mmd) && (await deps.stations()) > 0;
     const foreign = (f: MetroFiles): boolean =>
       f.svg !== null && svgSourceHash(f.svg) === null;
     const current = (f: MetroFiles): boolean =>
@@ -202,11 +194,12 @@ export function createMetroStore(
       if (mine !== seq) return;
       set({ files, stations, foreignSvg: foreign(files) });
       if (
+        get().editing === METRO_MMD_PATH ||
         readOnly() ||
         foreign(files) ||
         hidden() ||
         files.mmd === null ||
-        readMetroHeader(files.mmd) === null ||
+        !isBuiltMap(files.mmd) ||
         stations === 0 ||
         current(files)
       ) {
@@ -219,106 +212,13 @@ export function createMetroStore(
       }, delay);
     };
 
-    // the drawing held in memory for the open page
-    const cache = new Map<string, string>();
-    let shown: { readonly path: string } | null = null;
-    /** The text being drawn or drawn; null when the next one starts at once. */
-    let wanted: string | null = null;
-    let reads = 0;
-    let turn = 0;
-    let wait: unknown;
     let scans = 0;
-
-    /** Drops what is scheduled or running for the shown map; a late result is discarded. */
-    const forget = (): void => {
-      turn++;
-      wanted = null;
-      if (wait !== undefined) clearTimer(wait);
-      wait = undefined;
-    };
-
-    const drawInMemory = async (
-      mine: number,
-      source: string,
-      next: Pick<MemoryDrawing, "path" | "text" | "logoLeftOut" | "message">,
-    ): Promise<void> => {
-      // overtaken while it waited
-      if (mine !== turn) return;
-      const before = get().drawing;
-      const svg = before?.path === next.path ? before.svg : null;
-      set({ drawing: { ...next, svg, status: busy() } });
-      try {
-        const made = await (await boot()).render(source);
-        cache.set(metroHash(source), made);
-        if (cache.size > KEPT)
-          cache.delete(cache.keys().next().value as string);
-        if (mine === turn)
-          set({ drawing: { ...next, svg: made, status: "idle" } });
-      } catch (error) {
-        // not kept: showing the map again tries again
-        if (mine === turn)
-          set({
-            drawing: {
-              ...next,
-              svg: null,
-              status: "error",
-              message: reasonOf(error),
-            },
-          });
-      }
-    };
-
-    /** True when `path` is drawn for the page only: a map that isn't the builder's, or whose SVG isn't. */
-    const inMemory = async (path: string, text: string): Promise<boolean> => {
-      if (path !== METRO_MMD_PATH || readMetroHeader(text) === null)
-        return true;
-      const svg = await deps.read(METRO_SVG_PATH);
-      return (
-        svg !== null &&
-        svgSourceHash(svg) === null &&
-        (await deps.stations()) > 0
-      );
-    };
-
-    const look = async (): Promise<void> => {
-      const target = shown;
-      if (target === null) return;
-      const mine = ++reads;
-      const text = await deps.read(target.path);
-      const memory = text !== null && (await inMemory(target.path, text));
-      if (mine !== reads || shown !== target) return;
-      if (text === null || !memory) {
-        forget();
-        set({ drawing: null });
-        return;
-      }
-      if (text === wanted) return;
-      // the first drawing starts at once; an edit waits, as a redraw does
-      const edit = wanted !== null;
-      forget();
-      wanted = text;
-      const run = turn;
-      const { text: source, removed } = withoutLogo(text);
-      const next = {
-        path: target.path,
-        text,
-        logoLeftOut: removed,
-        message: null,
-      };
-      const kept = cache.get(metroHash(source));
-      if (kept !== undefined) {
-        set({ drawing: { ...next, svg: kept, status: "idle" } });
-        return;
-      }
-      if (!edit) {
-        void drawInMemory(run, source, next);
-        return;
-      }
-      wait = setTimer(() => {
-        wait = undefined;
-        void drawInMemory(run, source, next);
-      }, delay);
-    };
+    let editors = 0;
+    let drawn: EditorDrawing | null = null;
+    /** The text of each file the editor was open for, as it is now. */
+    const texts = new Map<string, string | null>();
+    const ofNow = (): EditorDrawing | null =>
+      drawn !== null && texts.get(drawn.path) === drawn.source ? drawn : null;
 
     return {
       maps: null,
@@ -345,41 +245,46 @@ export function createMetroStore(
         }
         if (mine === scans) set({ maps });
       },
-      show: (path) => {
-        const target = { path };
-        shown = target;
-        forget();
-        if (get().drawing?.path !== path) set({ drawing: null });
-        void look();
+      edit: (path) => {
+        const mine = ++editors;
+        set({ editing: path });
+        const known = texts.get(path);
+        void deps.read(path).then((text) => {
+          // a change announced while it was read is newer
+          if (texts.get(path) !== known) return;
+          texts.set(path, text);
+          set({ drawing: ofNow() });
+        });
+        // what is scheduled or being drawn here is dropped
+        if (path === METRO_MMD_PATH) void check();
         return () => {
-          if (shown !== target) return;
-          shown = null;
-          forget();
-          set({ drawing: null });
+          if (mine !== editors || get().editing === null) return;
+          set({ editing: null });
+          void check();
         };
       },
-      changed: (paths) => {
-        if (
-          shown !== null &&
-          (paths.includes(shown.path) || paths.includes(METRO_SVG_PATH))
-        )
-          void look();
+      setDrawing: (path, drawing) => {
+        drawn = { ...drawing, path };
+        set({ drawing: ofNow() });
+      },
+      changed: (files) => {
+        for (const file of files)
+          if (texts.has(file.path)) texts.set(file.path, file.text);
+        set({ drawing: ofNow() });
       },
       reset: () => {
         scans++;
-        shown = null;
-        forget();
-        cache.clear();
+        drawn = null;
+        texts.clear();
         set({ maps: null, drawing: null });
       },
+      editing: null,
       files: null,
       foreignSvg: false,
       stations: 0,
       status: "idle",
       message: null,
       check,
-      settingsOpen: true,
-      setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
     };
   });
 }
@@ -409,6 +314,11 @@ function metroStore(): StoreApi<MetroState & MetroActions> {
   return store;
 }
 
+export const editMetro = (path: string): (() => void) =>
+  metroStore().getState().edit(path);
+export const setMetroDrawing = (path: string, drawing: Drawing): void =>
+  metroStore().getState().setDrawing(path, drawing);
+
 export function useMetro<T>(
   selector: (state: MetroState & MetroActions) => T,
 ): T {
@@ -436,7 +346,7 @@ export function startMetro(): void {
     // a nextflow.config makes its folder a pipeline of its own
     if (paths.some((p) => p.endsWith(".mmd") || p.endsWith("nextflow.config")))
       void state.scan();
-    state.changed(paths);
+    state.changed(change.files);
   });
   let session = canvasStore.getState().session;
   canvasStore.subscribe((state) => {

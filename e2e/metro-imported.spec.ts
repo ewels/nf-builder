@@ -1,5 +1,5 @@
-// F-724 (FI-52, FI-54, FI-55, UX-16): a metro map nf-builder didn't make is drawn in the page and never written; replacing
-// it is one undo step.
+// F-724 (FI-52, FI-54, FI-55, UX-16): a metro map nf-builder didn't make is drawn in the page, its drawing never saved, and
+// opening it writes nothing; building over it is one undo step.
 import { expect, type Page, test } from "@playwright/test";
 import { expectNoAxeViolations } from "./a11y.ts";
 import { VISUAL_TAG } from "./browsers.ts";
@@ -18,9 +18,7 @@ import { mockGithub } from "./github-mock.ts";
 import { githubControl, PUSH_REPO, pushRepo } from "./github-push.ts";
 import { historyStatus } from "./history.ts";
 import {
-  drawn,
   goldenFile,
-  image,
   MMD,
   openStored,
   RENDER_MS,
@@ -70,8 +68,8 @@ const allFiles = (page: Page): Promise<Record<string, string | null>> =>
     return out;
   });
 
-const pane = (page: Page) => page.locator(".metro-pane");
 const note = (page: Page) => page.getByRole("note");
+const editor = (page: Page) => page.locator(".metro-editor");
 const badge = (page: Page) => page.locator(".page-bar .badge");
 const undo = (page: Page) => page.getByRole("button", { name: /^Undo/ });
 const bar = (page: Page, name: string) =>
@@ -79,7 +77,7 @@ const bar = (page: Page, name: string) =>
 const picker = (page: Page) =>
   page.getByRole("combobox", { name: "Metro map file" });
 const replaceDialog = (page: Page) =>
-  page.getByRole("dialog", { name: "Replace with a generated map" });
+  page.getByRole("dialog", { name: "Build from workflow" });
 
 /** What Download SVG saves. */
 async function download(page: Page): Promise<{ name: string; text: string }> {
@@ -121,11 +119,11 @@ async function openMap(
 ): Promise<void> {
   await importedProject(page, files);
   await openPage(page, /^Metro map/);
-  await drawn(page);
+  await shows(page, "<svg");
 }
 
 async function openReplace(page: Page): Promise<void> {
-  await bar(page, "Replace with a generated map…").click();
+  await bar(page, "Build from workflow…").click();
   await expect(
     replaceDialog(page).getByTestId("metro-diff").locator("*").first(),
   ).toBeVisible();
@@ -150,7 +148,7 @@ test.beforeEach(({ browserName }) => {
   test.skip(browserName !== "chromium", "one browser is enough");
 });
 
-test("F-724 step 1 FI-54 FI-55 QA-01: an nf-core style map is drawn once the page opens, and no file changes", async ({
+test("F-724 step 1 FI-54 FI-55 QA-01: an nf-core style map is drawn in the editor once the page opens, and no file changes", async ({
   page,
 }) => {
   test.setTimeout(2 * RENDER_MS);
@@ -160,14 +158,11 @@ test("F-724 step 1 FI-54 FI-55 QA-01: an nf-core style map is drawn once the pag
   await page.waitForTimeout(2000);
   expect(requests).toEqual([]);
   await openPage(page, /^Metro map/);
-  await drawn(page);
+  await shows(page, "<svg");
   expect(requests.length).toBeGreaterThan(0);
   await expect(badge(page)).toHaveText("Imported");
   await expect(note(page)).toHaveText(
-    "nf-builder draws this map but doesn't change it. Edit it in Code, or replace it with one that follows the workflow. Its logo isn't drawn here.",
-  );
-  await expect(page.getByRole("region", { name: "Map settings" })).toHaveCount(
-    0,
+    "nf-builder doesn't save a picture of this map. Use Download SVG to keep one.",
   );
   // past the delay of a generated map's redraw
   await page.waitForTimeout(3000);
@@ -203,7 +198,6 @@ test("F-724 step 1 IO-04: opening an imported map of a GitHub-linked project lea
   await expect(githubControl(page)).toHaveAccessibleName("GitHub, up to date");
 
   await openPage(page, /^Metro map/);
-  await drawn(page);
   await shows(page, "Linked");
   // past the delay of a generated map's redraw
   await page.waitForTimeout(3000);
@@ -222,9 +216,7 @@ test("F-724 step 2 FI-55: Download SVG saves the drawing", async ({ page }) => {
   const { name, text } = await download(page);
   expect(name).toBe("metro_map.svg");
   expect(withoutMarker(text)).toBe(text);
-  expect(text.trimEnd()).toBe(
-    goldenFile("rnaseq_metro", "svg", "upstream").trimEnd(),
-  );
+  expect(text).toContain("data-station-id=");
 });
 
 test("F-724 step 3 FI-52: Cancel changes nothing; unticked leaves the SVG alone; one undo restores the map", async ({
@@ -237,14 +229,14 @@ test("F-724 step 3 FI-52: Cancel changes nothing; unticked leaves the SVG alone;
   await expect(alsoReplace(page)).not.toBeChecked();
   await replaceDialog(page).getByRole("button", { name: "Cancel" }).click();
   await expect(replaceDialog(page)).toHaveCount(0);
-  await expect(bar(page, "Replace with a generated map…")).toBeFocused();
+  await expect(bar(page, "Build from workflow…")).toBeFocused();
   expect(await allFiles(page)).toEqual(before);
 
   await openReplace(page);
   await confirmReplace(page);
   await expect(page.getByText("Replaced the metro map.")).toBeVisible();
-  await expect(bar(page, "Regenerate…")).toBeFocused();
-  await expect(badge(page)).toHaveText("Follows the workflow");
+  await expect(bar(page, "Build from workflow…")).toBeFocused();
+  await expect(badge(page)).toHaveCount(0);
   expect(await readFile(page, SVG)).toBe(THEIRS);
   expect((await historyStatus(page)).undo).toBe("Replace metro map");
   await undo(page).click();
@@ -264,20 +256,19 @@ test("F-724 step 3 FI-54: ticked replaces the SVG, and one undo restores both", 
   await expect
     .poll(() => svgIsCurrent(page), { timeout: RENDER_MS })
     .toBe(true);
-  await drawn(page);
   await undo(page).click();
   await expect.poll(() => readFile(page, SVG)).toBe(THEIRS);
   expect(await allFiles(page)).toEqual(before);
   await expect(badge(page)).toHaveText("Imported");
 });
 
-test("F-724 FI-54: a generated map beside the user's own SVG is drawn on the page, and saved again once that picture goes", async ({
+test("F-724 FI-54: a built map beside the user's own SVG is drawn on the page, and saved again once that picture goes", async ({
   page,
 }) => {
   test.setTimeout(2 * RENDER_MS);
   await importedProject(page, {});
   await openPage(page, /^Metro map/);
-  await page.getByRole("button", { name: "Add metro map" }).click();
+  await page.getByRole("button", { name: "Build from workflow" }).click();
   await expect
     .poll(() => svgIsCurrent(page), { timeout: RENDER_MS })
     .toBe(true);
@@ -285,8 +276,8 @@ test("F-724 FI-54: a generated map beside the user's own SVG is drawn on the pag
     [SVG]: THEIRS,
     [MMD]: (await readFile(page, MMD)) ?? "",
   });
-  await drawn(page);
-  await expect(pane(page)).toContainText("so it isn't replaced");
+  await expect(editor(page)).toContainText("so it isn't replaced");
+  await shows(page, "<svg");
   expect((await download(page)).text).not.toContain("theirs");
   expect(await readFile(page, SVG)).toBe(THEIRS);
   // the picture is deleted: the map is drawn and saved as usual
@@ -294,17 +285,16 @@ test("F-724 FI-54: a generated map beside the user's own SVG is drawn on the pag
   await expect
     .poll(() => svgIsCurrent(page), { timeout: RENDER_MS })
     .toBe(true);
-  await drawn(page);
-  await expect(pane(page)).not.toContainText("so it isn't replaced");
+  await expect(editor(page)).not.toContainText("so it isn't replaced");
 });
 
-test("F-724 step 4: a broken map shows nf-metro's reason without a traceback, and Open Code", async ({
+test("F-724 step 4: a map nf-metro can't draw shows its reason without a traceback, and Open Code", async ({
   page,
 }) => {
   test.setTimeout(2 * RENDER_MS);
   await importedProject(page, { [MMD]: "%%metro title: empty\ngraph LR\n" });
   await openPage(page, /^Metro map/);
-  const alert = pane(page).getByRole("alert");
+  const alert = editor(page).getByRole("alert");
   await expect(alert).toContainText("The metro map couldn't be drawn.", {
     timeout: RENDER_MS,
   });
@@ -316,7 +306,7 @@ test("F-724 step 4: a broken map shows nf-metro's reason without a traceback, an
   await expect(bar(page, "Download SVG")).toBeDisabled();
   await alert.getByRole("button", { name: "Open Code" }).click();
   await expect(page.locator(".monaco-editor")).toBeVisible();
-  await expect(pane(page)).toHaveCount(0);
+  await expect(editor(page)).toHaveCount(0);
   expect(
     await page.evaluate(() => document.activeElement === document.body),
   ).toBe(false);
@@ -335,17 +325,14 @@ test("F-724 UX-16: with two maps the picker switches; a plain Mermaid .mmd opens
   ).toHaveCount(0);
   await openPage(page, /^Metro map/);
   // the only map isn't the main one: it shows, and the picker offers to create the main one
-  await drawn(page);
+  await shows(page, "Docs flow");
   await expect(picker(page)).toContainText("docs/flow.mmd");
-  await expect(bar(page, "Replace with a generated map…")).toHaveCount(0);
-  await expect(note(page)).toHaveText(
-    "nf-builder draws this map but doesn't change it. Edit it in Code.",
-  );
+  await expect(bar(page, "Build from workflow…")).toHaveCount(0);
   await picker(page).click();
   await page.getByRole("option", { name: /Not created yet/ }).click();
   await expect(badge(page)).toHaveText("Not created yet");
   await expect(
-    page.getByRole("button", { name: "Add metro map" }),
+    page.getByRole("button", { name: "Build from workflow" }),
   ).toBeVisible();
 
   await write(page, { [MMD]: SMALL("Main map") });
@@ -381,9 +368,14 @@ for (const scheme of SCHEMES) {
       [SVG]: THEIRS,
       "docs/flow.mmd": SMALL("Docs flow"),
     });
-    await expectNoAxeViolations(page, `the imported metro map, ${scheme}`);
+    // the editor in the frame is nf-metro's
+    await expectNoAxeViolations(page, `the imported metro map, ${scheme}`, {
+      exclude: ["iframe"],
+    });
     await openReplace(page);
-    await expectNoAxeViolations(page, `the replace dialog, ${scheme}`);
+    await expectNoAxeViolations(page, `the replace dialog, ${scheme}`, {
+      include: "dialog[open]",
+    });
   });
 }
 

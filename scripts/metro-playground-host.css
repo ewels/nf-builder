@@ -1,0 +1,40 @@
+/*
+ * nf-builder's look for nf-metro's editor (F-727, ADR 0142), loaded after its own styles. The build appends the tokens
+ * of apps/web/src/tokens.css as --nfb-* (scripts/metro-playground-site.ts). The editor styles light mode with the longer
+ * selector, so every rule here names both.
+ */
+@font-face {
+  font-family: "Inter";
+  src: url("InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+.nfm-playground,
+:root[data-theme="light"] .nfm-playground {
+  --pg-bg: var(--nfb-bg);
+  --pg-panel: var(--nfb-surface);
+  --pg-panel-2: var(--nfb-surface-2);
+  --pg-border: var(--nfb-border);
+  --pg-control-border: var(--nfb-border-strong);
+  --pg-text: var(--nfb-text);
+  --pg-muted: var(--nfb-text-muted);
+  --pg-accent: var(--nfb-accent);
+  --pg-accent-text: var(--nfb-accent);
+  --pg-accent-press: var(--nfb-accent-active);
+  --pg-danger: var(--nfb-danger);
+  --pg-danger-bg: var(--nfb-danger-subtle);
+  font-family: var(--nfb-font-ui);
+}
+
+/* the editor writes near-black on its accent, which is too dark on our light one (QA-10) */
+.nfm-playground button:active,
+.nfm-playground button.primary,
+.nfm-playground .mode-btn[aria-pressed="true"] {
+  color: var(--nfb-text-on-accent) !important;
+}
+
+.nfm-playground button.primary {
+  border-color: var(--nfb-accent);
+  background: var(--nfb-accent);
+}

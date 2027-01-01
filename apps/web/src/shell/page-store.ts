@@ -48,7 +48,16 @@ export interface PageState {
   ): void;
   reset(): void;
   clearFocus(): void;
+  /**
+   * The page shown has something to finish before it goes (F-727): `leave` says null when it hasn't, and the switch is
+   * then at once. Returns the removal of the hold.
+   */
+  hold(leave: Leave): () => void;
+  /** Resolves once no switch waits on a hold; null when none does. */
+  settled(): Promise<void> | null;
 }
+
+export type Leave = () => Promise<void> | null;
 
 const NO_FILES: ChosenFiles = {
   config: null,
@@ -72,6 +81,35 @@ function fileOf(page: Page, files: ChosenFiles): string | null {
   }
 }
 
+const holds = new Set<Leave>();
+/** Counts the switches, so that a waiting one that was replaced or dropped does nothing. */
+let switches = 0;
+/** Who waits for the switch that waits on a hold; null when none does. */
+let waiting: (() => void)[] | null = null;
+
+const done = (): void => {
+  const settled = waiting;
+  waiting = null;
+  for (const resolve of settled ?? []) resolve();
+};
+
+/** Applies a switch of what is shown, after the holds when it `leaves` something. It replaces a waiting one. */
+function switchShown(leaves: boolean, apply: () => void): void {
+  const mine = ++switches;
+  const waits = (leaves ? [...holds] : []).flatMap((leave) => leave() ?? []);
+  if (waits.length === 0) {
+    apply();
+    done();
+    return;
+  }
+  waiting ??= [];
+  void Promise.allSettled(waits).then(() => {
+    if (mine !== switches) return;
+    apply();
+    done();
+  });
+}
+
 export const pageStore = createStore<PageState>()((set, get) => ({
   page: "workflow",
   focusPending: false,
@@ -79,20 +117,45 @@ export const pageStore = createStore<PageState>()((set, get) => ({
   files: NO_FILES,
   modes: {},
   open: (page) => {
-    if (get().page !== page) set({ page, focusPending: true });
-  },
-  openFile: (page, path) => {
-    const now = get();
-    const changed = now.page !== page || fileOf(page, now.files) !== path;
-    set({
-      opens: now.opens + 1,
-      page,
-      files: page === "params" ? now.files : { ...now.files, [page]: path },
-      focusPending: !isReadOnly() && (changed || now.focusPending),
+    switchShown(get().page !== page, () => {
+      if (get().page !== page) set({ page, focusPending: true });
     });
   },
-  chooseFile: (page, path) => set({ files: { ...get().files, [page]: path } }),
-  setMode: (path, mode) => set({ modes: { ...get().modes, [path]: mode } }),
+  openFile: (page, path) => {
+    const leaves = (): boolean =>
+      get().page !== page || fileOf(page, get().files) !== path;
+    switchShown(leaves(), () => {
+      const now = get();
+      const changed = leaves();
+      set({
+        opens: now.opens + 1,
+        page,
+        files: page === "params" ? now.files : { ...now.files, [page]: path },
+        focusPending: !isReadOnly() && (changed || now.focusPending),
+      });
+    });
+  },
+  chooseFile: (page, path) => {
+    const apply = () => set({ files: { ...get().files, [page]: path } });
+    if (get().page !== page) {
+      apply();
+      return;
+    }
+    const { files } = get();
+    switchShown(
+      fileOf(page, { ...files, [page]: path }) !== fileOf(page, files),
+      apply,
+    );
+  },
+  setMode: (path, mode) => {
+    const apply = () => set({ modes: { ...get().modes, [path]: mode } });
+    if (fileOf(get().page, get().files) !== path) {
+      apply();
+      return;
+    }
+    // only Code takes the map or form away
+    switchShown(mode === "code" && get().modes[path] !== "code", apply);
+  },
   follow: (moves, deleted) => {
     // a move deletes the old path: it is the new one that must still be there
     const to = (path: string): string | null => {
@@ -118,9 +181,22 @@ export const pageStore = createStore<PageState>()((set, get) => ({
       ),
     });
   },
-  reset: () =>
-    set({ page: "workflow", focusPending: false, files: NO_FILES, modes: {} }),
+  reset: () => {
+    switches++;
+    set({ page: "workflow", focusPending: false, files: NO_FILES, modes: {} });
+    done();
+  },
   clearFocus: () => set({ focusPending: false }),
+  hold: (leave) => {
+    holds.add(leave);
+    return () => void holds.delete(leave);
+  },
+  settled: () => {
+    const queue = waiting;
+    return queue === null
+      ? null
+      : new Promise<void>((resolve) => queue.push(resolve));
+  },
 }));
 
 export const showWorkflow = (): void => pageStore.getState().open("workflow");

@@ -48,6 +48,7 @@ import type {
   Point,
   Positions,
 } from "../layout";
+import type { MetroDifferences } from "../metro/differences";
 import type { ProjectFile } from "../model/project";
 import type {
   ModuleSpecUpdatePreview,
@@ -261,7 +262,7 @@ export interface DocsPublishingPreview {
   readonly kept: readonly string[];
 }
 
-/** What Regenerate metro map would change, and what the map is now (F-607, FI-52). */
+/** What Build from workflow would write, and what the map is now (F-607, FI-52). */
 export interface MetroPreview {
   readonly revision: number;
   /** The text of assets/metro_map.mmd; null when the project has none. */
@@ -272,8 +273,6 @@ export interface MetroPreview {
   readonly stations: number;
   /** `manifest.name`, the title Add metro map starts from; null when there is none (F-712, FI-50). */
   readonly title: string | null;
-  /** The file has the marker and its text no longer matches it. */
-  readonly handEdited: boolean;
   /** Whose the SVG at docs/images/metro_map.svg is: there is none, nf-builder's drawing, or the user's own (F-724). */
   readonly svg: "none" | "own" | "foreign";
 }
@@ -511,6 +510,12 @@ export interface EngineApi {
   docsPublishingPreview(): Promise<DocsPublishingPreview | EngineRefusal>;
   /** The metro map as it is and as it would be generated, for the Regenerate dialog and the map view (F-607, FI-52; amends ADR 0043's API list). Read-only. */
   metroPreview(): Promise<MetroPreview | EngineRefusal>;
+  /** What the metro map at `path` and the entry workflow disagree about (F-727, FI-52; amends ADR 0043's API list); null when there is no such file or no entry workflow. Read-only. */
+  metroDifferences(
+    path: string,
+  ): Promise<
+    (MetroDifferences & { readonly revision: number }) | null | EngineRefusal
+  >;
   /**
    * Writes the SVG the app rendered from `mmd` to docs/images/metro_map.svg with a marker naming the `.mmd`'s hash
    * (F-607, FI-54; amends ADR 0043's API list). Like `setLayout` it keeps the revision and the history; the workspace

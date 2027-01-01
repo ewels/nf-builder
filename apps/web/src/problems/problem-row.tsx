@@ -19,7 +19,6 @@ export function ProblemRow({
   onGo,
   onFix,
   onDescribe,
-  onAction,
   target,
   onFocusPart,
   readOnly = false,
@@ -32,8 +31,6 @@ export function ProblemRow({
   readonly onGo: () => void;
   readonly onFix: () => void;
   readonly onDescribe: () => void;
-  /** Runs the row's own action (Regenerate… for an out-of-date metro map, F-607, FI-52); the row offers one only with `diagnostic.action`. */
-  readonly onAction?: () => void;
   /** Where the row's Describe action goes, when it has one (F-312); it words the button. */
   readonly target?: DocumentationTarget;
   readonly onFocusPart: (part: "go" | "fix") => void;
@@ -48,15 +45,13 @@ export function ProblemRow({
   } | null =
     d.fix !== undefined
       ? { label: <QuotedText text={d.fix.title} />, run: onFix, popup: false }
-      : d.action !== undefined && onAction !== undefined
-        ? { label: "Regenerate…", run: onAction, popup: true }
-        : d.open !== undefined && target !== undefined
-          ? {
-              label: target.kind === "popup" ? "Describe…" : "Show in code",
-              run: onDescribe,
-              popup: target.kind === "popup",
-            }
-          : null;
+      : d.open !== undefined && target !== undefined
+        ? {
+            label: target.kind === "popup" ? "Describe…" : "Show in code",
+            run: onDescribe,
+            popup: target.kind === "popup",
+          }
+        : null;
   return (
     <li className={`problem-row is-${d.severity}`}>
       <Tooltip

@@ -1,5 +1,5 @@
 // The Metro map page with no assets/metro_map.mmd (F-720, ADR 0132, FI-50, FI-53): what a map is, its title, whether the
-// README shows it, and Add metro map.
+// README shows it, and Build from workflow.
 import { type JSX, useState } from "react";
 import { getEngine } from "../engine/engine-client";
 import { useEnginePreview } from "../engine/use-engine-preview";
@@ -41,8 +41,8 @@ export default function MetroMissing(): JSX.Element {
     <div className="page-missing">
       <h3>Draw this pipeline as a metro map</h3>
       <p>
-        Stations are the calls in the entry workflow. The map is redrawn when
-        the workflow changes.{" "}
+        Stations are the calls in the entry workflow. The map doesn't change by
+        itself: you edit it, and it lists what differs from the workflow.{" "}
         <a
           href="https://github.com/seqeralabs/nf-metro"
           target="_blank"
@@ -91,7 +91,7 @@ export default function MetroMissing(): JSX.Element {
           disabled={busy || plan === null || noEntry}
           onClick={() => void add()}
         >
-          {busy ? "Adding…" : "Add metro map"}
+          {busy ? "Building…" : "Build from workflow"}
         </button>
       </MissingActions>
     </div>

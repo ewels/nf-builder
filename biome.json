@@ -11,6 +11,7 @@
       "!**/*.md",
       "!**/*.astro",
       "!.claude/skills",
+      "!vendor",
       "!packages/lang-*/src/generated",
       "!packages/engine/src/generated",
       "!packages/lang-*/catalogue",

@@ -1504,3 +1504,14 @@ Append-only. Newest entry at the bottom. One entry per agent session or human wo
 - Review: nothing blocking. The limit for chains with several inputs is in the ADR.
 - Baselines: the changed `@visual` baselines come from PR #150's CI artifacts, viewed and committed (ADR 0021); only node positions and edges changed in them.
 - Follow-up: a line can still pass behind a node, because ELK's edge routes aren't used. Layouts already stored change only when the user runs Auto-layout.
+
+## 2027-01-01 · F-727 The metro map in nf-metro's own editor (prototype) · Claude (maintainer-directed)
+- Did: maintainer request. The Metro map page shows nf-metro's playground as its editor, from our own origin. Build from workflow makes a map linked to its processes. After that nothing changes the map but the user: what is new in the workflow or gone from it is listed beside the map, to be settled one by one. Large pipelines get an overview with a station for each subworkflow.
+- Decisions: [ADR 0142](../adr/0142-metro-map-editor.md) (supersedes ADR 0135, amends 0097, 0110 and 0136). `features.json` scope change: F-727 added (needs the label `scope-change`). FI-50 to FI-55 amended.
+- nf-metro: the embeddable page and the `process_ignore` directive are on its branch `claude/eager-volta-kf99dx`, not in a release. The vendored commit is in `vendor/nf-metro-playground/README.md`.
+- Tried on: nf-core/rnaseq, sarek and fetchngs in a production build. Maps of 31, 21 and 9 stations, drawn and saved within 10 s. rnaseq's own map shows 76 differences, as it maps its processes only in part.
+- Review: three blocking findings, fixed. Undoing a section's direction made the editor change the map by itself; a setting written above the marker made a built map look imported; a theme chosen in the editor was lost on a rebuild. Found in the trial and fixed: a drag was lost when the page was left within about 0.4 s.
+- Oracle: `sarek-metro` now runs `validate` without `--strict`, as `rnaseq-metro` does (agreed with the maintainer): this nf-metro warns twice that it widened a section gap.
+- Limits: logos aren't sent to the editor. A change not yet sent is lost when the window narrows to read-only or the tab closes at that moment. Hand edits the editor can't read are dropped by the next change, after a notice.
+- Follow-up: `@visual` baselines of the metro page and its dialogs must come from CI. The screens in `docs/design/screens/` and the documentation site show the old page. Release nf-metro and move the vendored copy to it.
+- Blockers: none new.

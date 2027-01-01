@@ -3,10 +3,11 @@ import type { Projection } from "@nf-builder/lang-core";
 import type { EditState } from "../edit/apply";
 import { installedPacks } from "../packs";
 import { createProjector, type Projector } from "../projection/project";
+import { ignoredBy } from "./differences";
 import { formatMetroMap } from "./format";
 import { metroGraph } from "./graph";
 import { METRO_MMD_PATH } from "./paths";
-import { type MetroFile, readMetroFile } from "./read";
+import { type MetroFile, readMetroFile, readMetroText } from "./read";
 import { manifestName } from "./title";
 
 /** What the map needs of a project: its model and the pack's script catalogue. */
@@ -16,8 +17,6 @@ export type MetroSource = Pick<EditState, "model" | "catalogue"> &
 export interface MetroMapOptions {
   /** Draws this title instead of `manifest.name` (Add metro map with a title typed in, F-712). */
   readonly title?: string;
-  /** The map whose settings are kept; not given means the project's own, null means none (F-723). */
-  readonly settings?: MetroFile | null;
 }
 
 /** The map text for the entry workflow and its station count, or null when the project has none. A given projector must be the service's (it knows the pack's legacy operators). */
@@ -28,15 +27,15 @@ export function metroMap(
 ): { readonly text: string; readonly stations: number } | null {
   const entry = entryProjection(projector);
   if (entry === null) return null;
+  const ignored = ownIgnored(state);
   const graph = metroGraph(
     entry,
     (r) => projector.project(r.path, r.workflow),
     options.title ?? manifestName(state),
+    ignoredBy(ignored),
   );
-  const settings =
-    options.settings === undefined ? ownSettings(state) : options.settings;
   return {
-    text: formatMetroMap(graph, settings),
+    text: formatMetroMap(graph, ownSettings(state), ignored),
     stations: graph.stations.length,
   };
 }
@@ -50,10 +49,18 @@ export function metroMapText(
   return metroMap(state, projector, options)?.text ?? null;
 }
 
-/** The settings of the project's map; a file without the marker gives none. */
+/** The settings of the project's map, which building again keeps; a file without the marker gives none. */
 function ownSettings(state: MetroSource): MetroFile | null {
   const text = state.model.file(METRO_MMD_PATH)?.source.text;
   return text === undefined ? null : readMetroFile(text);
+}
+
+/** The processes the project's map ignores, which building again keeps whoever made the map. */
+function ownIgnored(state: MetroSource): string[] {
+  const text = state.model.file(METRO_MMD_PATH)?.source.text ?? "";
+  return readMetroText(text).directives.flatMap(([key, value]) =>
+    key === "process_ignore" ? [value] : [],
+  );
 }
 
 /** A projector as the service builds it: with the legacy operators of the pack the state came from. */
@@ -64,7 +71,7 @@ function defaultProjector(state: MetroSource): Projector {
   });
 }
 
-function entryProjection(projector: Projector): Projection | null {
+export function entryProjection(projector: Projector): Projection | null {
   const ref = projector.workflows().find((w) => w.name === null && w.modelled);
   return ref ? projector.project(ref.path, null) : null;
 }

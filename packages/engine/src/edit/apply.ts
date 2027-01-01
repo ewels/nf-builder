@@ -48,11 +48,7 @@ import { importFolder } from "./commands/import-folder";
 import { insertOperator } from "./commands/insert-operator";
 import { insertRegistryModule } from "./commands/insert-registry-module";
 import { makeLocalCopy } from "./commands/make-local-copy";
-import {
-  addMetroMap,
-  regenerateMetroMap,
-  updateMetroMap,
-} from "./commands/metro-map";
+import { addMetroMap, regenerateMetroMap } from "./commands/metro-map";
 import { planMigration } from "./commands/migrate-process";
 import { updateModuleSpec } from "./commands/module-spec";
 import { setModuleSpecField } from "./commands/module-spec-field";
@@ -206,8 +202,6 @@ const build = (state: EditState, command: EditCommand): TextPatch[] => {
       return addMetroMap(state, command);
     case "regenerateMetroMap":
       return regenerateMetroMap(state, command);
-    case "updateMetroMap":
-      return updateMetroMap(state, command);
     case "importFolder":
       return importFolder(state, command);
     case "addIncludeConfig":

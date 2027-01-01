@@ -1,7 +1,7 @@
 # Upstream example maps
 
 `rnaseq_metro.mmd` and `sarek_metro.mmd` are the nf-core/rnaseq and nf-core/sarek example maps of
-[seqeralabs/nf-metro](https://github.com/seqeralabs/nf-metro) at commit `2a92f3141eb428249f675a212f982fd5bf4f3e0c`
+[seqeralabs/nf-metro](https://github.com/seqeralabs/nf-metro) at commit `d95ee0b1392bfc61d84892e8f5460f8f2df4bf2c`
 (`examples/`, MIT licence, see `docs/licences.md`). They are the two real-world maps spike S5 (F-010) rendered. The
 `%%metro logo`, `%%metro logo_scale` and `%%metro legend_logo_gap` lines are removed because the browser renders a map
 from text alone and nf-metro refuses a logo it can't find; nothing else is changed. The `.svg` files are the pinned

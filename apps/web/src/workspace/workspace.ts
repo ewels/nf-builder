@@ -404,6 +404,7 @@ export function createWorkspace(options: WorkspaceOptions): WorkspaceApi {
     moduleSpecUpdatePreview: (path) => engine.moduleSpecUpdatePreview(path),
     docsPublishingPreview: () => engine.docsPublishingPreview(),
     metroPreview: () => engine.metroPreview(),
+    metroDifferences: (path) => engine.metroDifferences(path),
     configSchema: (version) => engine.configSchema(version),
     plugins: () => engine.plugins(),
     setPluginScopes: (scopes) => engine.setPluginScopes(scopes),

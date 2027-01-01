@@ -17,7 +17,7 @@ import { readProject } from "./engine.ts";
 import { createInFiles, expandPath, showFiles, treeRow } from "./files.ts";
 import { engineFiles, historyStatus } from "./history.ts";
 import { openPathInUi } from "./markdown.ts";
-import { goldenFile, MMD, markedSvg, openMetroFixture, SVG } from "./metro.ts";
+import { drawn, goldenFile, MMD, markedSvg, SVG } from "./metro.ts";
 import {
   editorSelection,
   engineDiagnostics,
@@ -265,8 +265,6 @@ const tabNames = (page: Page) =>
   page.locator(".tab-strip [role=tab]").allTextContents();
 const radio = (page: Page, name: string) =>
   page.getByRole("radio", { name, exact: true });
-const metroImage = (page: Page) =>
-  page.locator(".metro-pane img.metro-map-image");
 
 test("F-720 step 1 UX-16 UX-20 ADR-0131: each page file opens on its page from the rail, from Files and from file search, never as a tab", async ({
   page,
@@ -306,23 +304,6 @@ test("F-720 step 1 UX-16 UX-20 ADR-0131: each page file opens on its page from t
     await treeRow(page, path).click();
     await onPage(path, heading, name);
   }
-});
-
-test("F-720 step 1 UX-03 FI-52: a metro map problem in the problems panel opens the Metro map page and no tab", async ({
-  page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== "chromium", "one browser is enough");
-  await openMetroFixture(page, { outOfDate: true });
-  const tabs = await tabNames(page);
-  await expect(problemsReady(page)).toBeVisible();
-  await statusCount(page, "problems").click();
-  await problemRow(page, "metro-out-of-date").locator(".problem-go").click();
-  await expect(title(page)).toHaveText("Metro map");
-  await expect(current(page)).toHaveAccessibleName("Metro map");
-  await expect(radio(page, "Split")).toBeChecked();
-  await openPage(page, "Workflow");
-  await expect(page.locator(".tab-strip")).toBeVisible();
-  expect(await tabNames(page)).toEqual(tabs);
 });
 
 test("F-720 QA-11: undoing the creation of the config file shown leaves the focus on the page title", async ({
@@ -491,7 +472,7 @@ test("F-720 UX-27 ADR-0127: G, S and C work on a page; each file keeps its mode;
   await expect(radio(page, "Split")).toBeChecked();
   await page.keyboard.press("c");
   await expect(radio(page, "Code")).toBeChecked();
-  await expect(page.locator(".metro-pane")).toHaveCount(0);
+  await expect(page.locator(".metro-editor")).toHaveCount(0);
   await openPage(page, "Config");
   await expect(radio(page, "Split")).toBeChecked();
   await openPage(page, "Params");
@@ -500,10 +481,10 @@ test("F-720 UX-27 ADR-0127: G, S and C work on a page; each file keeps its mode;
   await expect(radio(page, "Code")).toBeChecked();
   await page.keyboard.press("g");
   await expect(radio(page, "Map")).toBeChecked();
-  await expect(metroImage(page)).toBeVisible();
+  await drawn(page, "fastqc");
 });
 
-test("F-720 step 3 FI-50 FI-53 FI-54: Add metro map uses the typed title, leaves README.md alone when unticked, and shows the drawn map", async ({
+test("F-720 step 3 FI-50 FI-53 FI-54 F-727: Build from workflow uses the typed title, leaves README.md alone when unticked, and shows the drawn map", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
@@ -524,29 +505,24 @@ test("F-720 step 3 FI-50 FI-53 FI-54: Add metro map uses the typed title, leaves
   await name.fill("Greetings");
   await option.uncheck();
   const before = await historyStatus(page);
-  await page.getByRole("button", { name: "Add metro map" }).click();
+  await page.getByRole("button", { name: "Build from workflow" }).click();
   await expect(radio(page, "Map")).toBeChecked();
   await expect(title(page)).toBeFocused();
-  await expect(badge(page)).toHaveText("Follows the workflow");
+  await expect(badge(page)).toHaveCount(0);
   expect((await historyStatus(page)).undoCount).toBe(before.undoCount + 1);
   expect(await readFile(page, "README.md")).toBe(readme);
   expect(await readFile(page, MMD)).toContain("%%metro title: Greetings");
   expect(await readFile(page, "nextflow.config")).toContain(
     "name = 'Greetings'",
   );
-  await expect(metroImage(page)).toBeVisible({ timeout: 150_000 });
-  await expect
-    .poll(() =>
-      metroImage(page).evaluate((el: HTMLImageElement) => el.naturalWidth),
-    )
-    .toBeGreaterThan(0);
+  await drawn(page);
   await expect(railItem(page, "Metro map")).toHaveAttribute(
     "aria-current",
     "page",
   );
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Add metro map" }),
+    page.getByRole("button", { name: "Build from workflow" }),
   ).toBeVisible();
   expect(await readFile(page, MMD)).toBeNull();
   expect(await watch.violations()).toEqual([]);
@@ -631,7 +607,7 @@ test("F-720 step 5 FI-55 QA-10 at 1440, 1200 and 1024 px: the metro map fills th
   test.skip(testInfo.project.name !== "chromium", "one browser is enough");
   await start(page, allPageFiles());
   await openPage(page, "Metro map");
-  await expect(metroImage(page)).toBeVisible();
+  await drawn(page, "fastqc");
   for (const width of [1440, 1200, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     const box = async (selector: string) => {
@@ -640,7 +616,7 @@ test("F-720 step 5 FI-55 QA-10 at 1440, 1200 and 1024 px: the metro map fills th
       return found;
     };
     const main = await box("main.page");
-    const pane = await box(".metro-pane");
+    const pane = await box(".metro-editor");
     expect(pane.width, `${width} px`).toBe(main.width);
     await expect(
       page.getByRole("complementary", { name: "Details" }),
@@ -760,7 +736,7 @@ const STATES: readonly {
     name: "metro",
     files: allPageFiles,
     item: /^Metro map/,
-    ready: ".metro-pane img.metro-map-image",
+    ready: 'iframe[title="Metro map editor"]',
     shot: true,
   },
   {
@@ -806,6 +782,7 @@ async function showState(
   await openProject(page, state.files());
   await openPage(page, state.item);
   await expect(page.locator(state.ready).first()).toBeVisible();
+  if (state.name === "metro") await drawn(page, "fastqc");
 }
 
 for (const scheme of SCHEMES)
@@ -817,7 +794,10 @@ for (const scheme of SCHEMES)
     await page.emulateMedia({ colorScheme: scheme });
     for (const state of STATES) {
       await showState(page, state);
-      await expectNoAxeViolations(page, `the ${state.name} page, ${scheme}`);
+      // the editor in the frame is nf-metro's
+      await expectNoAxeViolations(page, `the ${state.name} page, ${scheme}`, {
+        exclude: ["iframe"],
+      });
     }
   });
 

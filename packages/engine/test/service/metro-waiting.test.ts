@@ -32,14 +32,34 @@ async function opened() {
   const apply = async (command: Parameters<typeof service.apply>[0]) =>
     must(await service.apply(command, await rev()));
   const mmd = async () => (await service.readFile(MMD)) as string;
-  const code = async (text: string) =>
-    apply({ kind: "replaceFileText", path: "main.nf", text });
+  const write = async (path: string, text: string) =>
+    apply({ kind: "replaceFileText", path, text });
+  /** A change of the code, then Build from workflow when it changes the map. */
+  const code = async (text: string) => {
+    await write("main.nf", text);
+    const preview = must(await service.metroPreview());
+    if (preview.generated !== preview.current)
+      await apply({ kind: "regenerateMetroMap" });
+  };
   await apply({ kind: "addMetroMap" });
   return {
     service,
     apply,
     mmd,
     code,
+    /** A line renamed or recoloured by hand. */
+    line: async (id: string, change: { name?: string; colour?: string }) => {
+      const text = await mmd();
+      const row = new RegExp(`^%%metro line: ${id} \\| (.*) \\| (.*)$`, "m");
+      await write(
+        MMD,
+        text.replace(
+          row,
+          (_, name: string, colour: string) =>
+            `%%metro line: ${id} | ${change.name ?? name} | ${change.colour ?? colour}`,
+        ),
+      );
+    },
     rows: async () => lineRows(await mmd()),
     undo: async () => must(await service.undo(await rev())),
     redo: async () => must(await service.redo(await rev())),
@@ -72,27 +92,21 @@ describe("F-723 settings of a disconnected line", () => {
     "F-723 FI-51: disconnecting and connecting a %s line gives back its settings, one undo step each",
     async (_what, change, row, comment) => {
       const s = await opened();
-      await s.apply({ kind: "updateMetroMap", line: { id: "l2", ...change } });
+      await s.line("l2", change);
       const custom = await s.mmd();
       expect(await s.rows()).toContain(row);
       const { from, to } = await ports("C");
       await s.apply({ kind: "disconnect", target, port: to });
+      // the map stays as it is until it is built again
+      expect(await s.mmd()).toBe(custom);
+      await s.apply({ kind: "regenerateMetroMap" });
       const cut = await s.mmd();
       expect(cut).not.toContain("a -->|l2| c");
       expect(waiting(cut)).toEqual([comment]);
-      expect(must(await s.service.metroPreview()).handEdited).toBe(false);
-      expect(
-        must(await s.service.diagnostics()).diagnostics.filter(
-          (d) => d.code === "metro-out-of-date",
-        ),
-      ).toEqual([]);
       await s.apply({ kind: "connect", target, from, to });
+      await s.apply({ kind: "regenerateMetroMap" });
       expect(await s.mmd()).toBe(custom);
       await s.undo();
-      expect(await s.mmd()).toBe(cut);
-      await s.undo();
-      expect(await s.mmd()).toBe(custom);
-      await s.redo();
       expect(await s.mmd()).toBe(cut);
       await s.redo();
       expect(await s.mmd()).toBe(custom);
@@ -101,16 +115,20 @@ describe("F-723 settings of a disconnected line", () => {
 
   it("F-723 FI-52: C() in the code and back, with other settings and Regenerate keeping the waiting line", async () => {
     const s = await opened();
-    await s.apply({
-      kind: "updateMetroMap",
-      line: { id: "l2", name: "QC", colour: PINK },
-    });
+    await s.line("l2", { name: "QC", colour: PINK });
     await s.code(main("C()"));
     const cut = await s.mmd();
     expect(waiting(cut)).toEqual([`c | QC | ${PINK}`]);
     // a new line doesn't take the waiting colour
     expect(cut).not.toContain(`| To D | ${PINK}`);
-    await s.apply({ kind: "updateMetroMap", style: "seqera" });
+    await s.apply({
+      kind: "replaceFileText",
+      path: MMD,
+      text: cut.replace(
+        "%%metro line:",
+        "%%metro style: seqera\n%%metro line:",
+      ),
+    });
     expect(waiting(await s.mmd())).toEqual([`c | QC | ${PINK}`]);
     await s.code(main("C()", "D(b)"));
     expect(waiting(await s.mmd())).toEqual([`c | QC | ${PINK}`]);
@@ -122,14 +140,8 @@ describe("F-723 settings of a disconnected line", () => {
 
   it("F-723 FI-51: two lines wait at once and come back one at a time", async () => {
     const s = await opened();
-    await s.apply({
-      kind: "updateMetroMap",
-      line: { id: "l2", name: "QC", colour: PINK },
-    });
-    await s.apply({
-      kind: "updateMetroMap",
-      line: { id: "l3", name: "Reports", colour: BROWN },
-    });
+    await s.line("l2", { name: "QC", colour: PINK });
+    await s.line("l3", { name: "Reports", colour: BROWN });
     await s.code(main("C()", "D()"));
     expect(waiting(await s.mmd())).toEqual([
       `c | QC | ${PINK}`,
@@ -145,16 +157,15 @@ describe("F-723 settings of a disconnected line", () => {
     ]);
     await s.undo();
     expect(waiting(await s.mmd())).toEqual([`c | QC | ${PINK}`]);
+    // the change of the code, then the building before it
+    await s.undo();
     await s.undo();
     expect(waiting(await s.mmd())).toHaveLength(2);
   });
 
   it("F-723 FI-51: a waiting line goes when its station does", async () => {
     const s = await opened();
-    await s.apply({
-      kind: "updateMetroMap",
-      line: { id: "l2", name: "QC", colour: PINK },
-    });
+    await s.line("l2", { name: "QC", colour: PINK });
     await s.code(main("C()"));
     await s.code(main(""));
     expect(await s.mmd()).not.toContain("QC");
@@ -167,25 +178,11 @@ describe("F-723 settings of a disconnected line", () => {
 
   it("F-723 FI-51: main cut off waits too, rather than moving to another branch", async () => {
     const s = await opened();
-    await s.apply({
-      kind: "updateMetroMap",
-      line: { id: "main", name: "Reads" },
-    });
+    await s.line("main", { name: "Reads" });
     await s.code(main().replace("E(b)", "E()"));
     expect(waiting(await s.mmd())).toEqual(["e | Reads | #4f7cff"]);
     expect((await s.rows()).join()).not.toContain("Reads");
     await s.code(main());
     expect(await s.rows()).toContain("main | Reads | #4f7cff");
-  });
-
-  it("F-723 FI-52: redo gives a setting back", async () => {
-    const s = await opened();
-    const plain = await s.mmd();
-    await s.apply({ kind: "updateMetroMap", legend: "right" });
-    const set = await s.mmd();
-    await s.undo();
-    expect(await s.mmd()).toBe(plain);
-    await s.redo();
-    expect(await s.mmd()).toBe(set);
   });
 });

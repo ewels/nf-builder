@@ -109,3 +109,103 @@ describe("F-607 metro graph", () => {
     expect(metroGraph(cyclic, () => null, null)).toEqual(once);
   });
 });
+
+describe("F-727 metro graph", () => {
+  const sub = (name: string, body: string[]): string[] => [
+    `workflow ${name} {`,
+    "    main:",
+    ...body.map((l) => `    ${l}`),
+    "}",
+  ];
+
+  it("F-727 FI-50: workflows that only wrap others are looked through, and stations carry their qualified names", async () => {
+    const main = [
+      proc("A"),
+      proc("B"),
+      ...sub("PREP", ["A(channel.of(1))"]),
+      ...sub("RNASEQ", ["PREP()", "B(channel.of(1))"]),
+      ...sub("NFCORE", ["RNASEQ()"]),
+      "workflow {",
+      "    NFCORE()",
+      "}",
+      "",
+    ].join("\n");
+    const g = graphOf(await stateFor({ "main.nf": main }));
+    expect(g.sections).toEqual([{ id: "prep", label: "PREP" }]);
+    expect(
+      g.stations.map((s) => [s.id, s.section, s.process, s.whole]),
+    ).toEqual([
+      ["a", "prep", "NFCORE:RNASEQ:PREP:A", false],
+      ["b", null, "NFCORE:RNASEQ:B", false],
+    ]);
+  });
+
+  it("F-727 FI-50: above 40 stations each subworkflow is one station", async () => {
+    const names = Array.from({ length: 41 }, (_, i) => `P${i}`);
+    const main = [
+      ...names.map(proc),
+      proc("Z"),
+      ...sub(
+        "BIG",
+        names.slice(0, 20).map((n) => `${n}(channel.of(1))`),
+      ),
+      ...sub(
+        "OTHER",
+        names.slice(20).map((n) => `${n}(channel.of(1))`),
+      ),
+      "workflow {",
+      "    BIG()",
+      "    OTHER()",
+      "    Z(channel.of(1))",
+      "}",
+      "",
+    ].join("\n");
+    const g = graphOf(await stateFor({ "main.nf": main }));
+    expect(g.sections).toEqual([]);
+    expect(g.stations.map((s) => [s.id, s.whole])).toEqual([
+      ["big", true],
+      ["other", true],
+      ["z", false],
+    ]);
+  });
+
+  it("F-727 FI-50: a section between stations outside every section, which nf-metro can't place, is dropped and its stations stay", async () => {
+    const main = [
+      proc("A"),
+      proc("B"),
+      proc("C"),
+      "workflow SUB {",
+      "    take:",
+      "    x",
+      "    main:",
+      "    b = B(x)",
+      "    emit:",
+      "    b = b",
+      "}",
+      "workflow {",
+      "    C(SUB(A(channel.of(1))).b)",
+      "}",
+      "",
+    ].join("\n");
+    const g = graphOf(await stateFor({ "main.nf": main }));
+    expect(edges(g)).toEqual(["a>b", "b>c"]);
+    expect(g.sections).toEqual([]);
+    expect(g.stations.every((s) => s.section === null)).toBe(true);
+  });
+
+  it("F-727 FI-50: an edge that a longer way round already implies is left out", async () => {
+    const main = [
+      proc("A"),
+      proc("B"),
+      proc("C"),
+      "workflow {",
+      "    a = A(channel.of(1))",
+      "    b = B(a)",
+      "    C(b.mix(a))",
+      "}",
+      "",
+    ].join("\n");
+    const g = graphOf(await stateFor({ "main.nf": main }));
+    expect(edges(g)).toEqual(["a>b", "b>c"]);
+  });
+});
