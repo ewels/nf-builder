@@ -157,7 +157,7 @@ States use these names throughout: rest, hover, active (pressed), focus (keyboar
 
 ### Banner and inline note
 
-- Full-width tinted notes for persistent states: info (meta.yml out of step, read-only), warning (metro map out of date, storage), danger (import errors). Icon, sentence, optional action button on the right.
+- Full-width tinted notes for persistent states: info (meta.yml out of step, read-only), warning (a metro map that couldn't be drawn, storage), danger (import errors). Icon, sentence, optional action button on the right.
 
 ### Problems panel
 
@@ -181,7 +181,7 @@ States use these names throughout: rest, hover, active (pressed), focus (keyboar
 
 ### Metro map view
 
-- Preview of the map with legend, out-of-date banner with Regenerate, canvas toolbar (zoom, download SVG). Details pane explains where the map comes from.
+- nf-metro's own editor in a frame, with its tools and zoom, coloured by our tokens (ADR 0142). Beside it, a collapsible list of what differs from the workflow: each row names the process or station and has its actions on one line, with the select below. Page bar: Build from workflow, Download SVG, and Map, Split and Code.
 
 ### Empty, loading and error states
 

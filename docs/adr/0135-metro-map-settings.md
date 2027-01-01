@@ -1,6 +1,6 @@
 # 0135. Keep metro map settings in the map file and carry them over by last station
 
-- Status: Accepted (agent)
+- Status: Superseded by 0142
 - Date: 2026-12-23
 
 ## Context
