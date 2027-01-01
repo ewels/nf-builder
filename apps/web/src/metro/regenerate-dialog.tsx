@@ -1,5 +1,5 @@
-// The Regenerate metro map dialog (F-607, FI-52): what regenerating does to the map as it is now (edited by hand, drawn
-// by nf-builder or not made by it), a diff against the map the builder would generate, Regenerate and Cancel. A map
+// The Regenerate metro map dialog (F-607, FI-52): what regenerating does to the map as it is now (drawn by nf-builder
+// or not made by it), a diff against the map the builder would generate, Regenerate and Cancel. A map
 // nf-builder didn't make is replaced, and the user's own SVG only when the box is ticked (F-724). Nothing changes until
 // the confirm button, which is one undo step. The diff is a unified HTML diff (F-712). Presentational: the preview
 // and the change come from outside (AR-31).
@@ -26,12 +26,10 @@ export interface RegenerateDialogProps {
 
 /** What regenerating does, by what the file is now (FI-52, ADR 0132). */
 const LEAD: Record<MetroFileState, string> = {
-  edited:
-    "assets/metro_map.mmd was edited by hand, so it no longer follows the canvas. Regenerating replaces it with the map drawn from the entry workflow. The style, legend, and line names and colours are kept; your other edits are lost (undo brings them back). Nothing changes until you confirm.",
   drawn:
-    "Draws assets/metro_map.mmd again from the entry workflow. Nothing changes until you confirm.",
+    "Draws assets/metro_map.mmd again from the entry workflow, replacing it, hand edits included. Undo brings it back. Nothing changes until you confirm.",
   imported:
-    "nf-builder didn't make assets/metro_map.mmd. This replaces it with a map drawn from the entry workflow, which then follows the workflow. One undo brings your map back. Nothing changes until you confirm.",
+    "nf-builder didn't make assets/metro_map.mmd. This replaces it with a map drawn from the entry workflow. One undo brings your map back. Nothing changes until you confirm.",
 };
 
 const failed = (failure: unknown) =>

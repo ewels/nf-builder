@@ -202,7 +202,6 @@ export {
   type UnlinkSamplesheet,
   type UpdateDeclaration,
   type UpdateInclude,
-  type UpdateMetroMap,
   type UpdateModuleSpec,
   type UpdateOutputs,
   type UpdateParams,

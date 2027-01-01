@@ -104,6 +104,8 @@ describe("F-723 settings properties", () => {
               label: "LEAF",
               section: null,
               order: graph.stations.length,
+              process: "LEAF",
+              whole: false,
             },
           ],
           edges: [...graph.edges, { from, to: "leaf" }],

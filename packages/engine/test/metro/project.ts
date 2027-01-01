@@ -36,7 +36,15 @@ export const graphFrom = (stations: string, edges: string): MetroGraph => ({
   title: null,
   stations: stations.split(" ").map((entry, order) => {
     const [id, label] = entry.split(":") as [string, string | undefined];
-    return { id, label: label ?? id.toUpperCase(), section: null, order };
+    const name = label ?? id.toUpperCase();
+    return {
+      id,
+      label: name,
+      section: null,
+      order,
+      process: name,
+      whole: false,
+    };
   }),
   sections: [],
   edges: edges

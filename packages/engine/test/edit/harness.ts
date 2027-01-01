@@ -355,14 +355,6 @@ export function buildCommand(state: EditState, c: Choice): EditCommand | null {
             path: METRO_SVG_PATH,
             text: '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
           };
-    case "updateMetroMap":
-      // F-723: refused without a current map of the builder's own, or when nothing differs
-      return {
-        kind,
-        ...(c.a % 2 === 0
-          ? { style: "seqera" as const }
-          : { legend: "none" as const }),
-      };
     case "addDocsPublishing":
       // F-606: refused once set up, so only the first draw per tree is accepted
       return { kind };
@@ -1786,8 +1778,6 @@ const PRELUDE: Partial<Record<string, readonly string[]>> = {
   addMetroMap: ["addMetroMap"],
   // F-607: a map to regenerate, and a new process called by the entry workflow so the generated map differs from it
   regenerateMetroMap: ["addMetroMap", "createProcess", "addCall"],
-  // F-723: a map whose settings can be changed
-  updateMetroMap: ["addMetroMap"],
   // F-305: a workflow with a factory gives it a chain or a factory to edit
   updateStatement: ["addFactory"],
   // F-414: a second config file to include
@@ -1813,19 +1803,13 @@ function runFixedExamples(state: EditState, stats: Stats) {
     ]),
     ["updateDeclaration", ["createFile", "createRecord"]],
     ["updateDeclaration", ["createFile", "createFunction"]],
-    // F-723: a pipeline that brings its own map loses it on the first draw and gets the builder's on the second
-    ["updateMetroMap", ["addMetroMap", "addMetroMap"]],
-    // F-724: the prelude's last draw writes the user's drawing, which the regeneration then removes; a pipeline that
-    // brings its own map needs a draw to delete it before one that adds the builder's
+    // F-724: the prelude's last draw writes the user's drawing, which the regeneration then removes. A pipeline that
+    // brings its own map has one that differs from the built one; elsewhere a new call makes the built one differ
     [
       "regenerateMetroMap",
-      [
-        ...(state.model.file(METRO_MMD_PATH) ? ["addMetroMap"] : []),
-        "addMetroMap",
-        "createProcess",
-        "addCall",
-        "regenerateMetroMap",
-      ],
+      state.model.file(METRO_MMD_PATH)
+        ? ["regenerateMetroMap"]
+        : ["addMetroMap", "createProcess", "addCall", "regenerateMetroMap"],
       REPLACED_SVG,
     ],
   ];

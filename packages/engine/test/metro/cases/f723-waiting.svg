@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-     width="321" height="392" viewBox="0 0 321 392" style="color-scheme: light dark">
+     width="430" height="312" viewBox="0 0 430 312" style="color-scheme: light dark">
 <defs>
 </defs>
-<metadata id="diagram-manifest" data-schema-version="1.0"><![CDATA[{"groups":[{"color":"#4f7cff","id":"main","label":"Main"}],"height":392,"match":{"flags":"i","target":"fqProcessName","type":"regex"},"nodes":[{"groups":["main"],"h":10.0,"id":"greet","label":"GREET","patterns":[],"r":5.0,"rx":5.0,"w":10.0,"x":88.0,"y":120.0},{"groups":[],"h":10.0,"id":"legacy_count","label":"LEGACY_COUNT","patterns":[],"r":5.0,"rx":5.0,"w":10.0,"x":88.0,"y":160.0},{"groups":[],"h":10.0,"id":"wordcount","label":"WORDCOUNT","patterns":[],"r":5.0,"rx":5.0,"w":10.0,"x":88.0,"y":200.0},{"groups":["main"],"h":10.0,"id":"shout","label":"SHOUT","patterns":[],"r":5.0,"rx":5.0,"w":10.0,"x":148.0,"y":120.0},{"groups":["main"],"h":10.0,"id":"legacy_tail","label":"LEGACY_TAIL","patterns":[],"r":5.0,"rx":5.0,"w":10.0,"x":208.0,"y":120.0},{"groups":[],"h":10.0,"id":"upper","label":"UPPER","patterns":[],"r":5.0,"rx":5.0,"w":10.0,"x":88.0,"y":240.0}],"regions":[],"title":"","version":"1.0","width":321}]]></metadata>
+<metadata id="diagram-manifest" data-schema-version="1.0"><![CDATA[{"groups":[{"color":"#4f7cff","id":"main","label":"Main"}],"height":312,"match":{"flags":"i","target":"fqProcessName","type":"regex"},"nodes":[{"groups":["main"],"h":10.0,"id":"greet","label":"GREET","patterns":["^GREETING:GREET$"],"r":5.0,"region":"greeting","rx":5.0,"w":10.0,"x":110.0,"y":120.0},{"groups":["main"],"h":10.0,"id":"shout","label":"SHOUT","patterns":["^SHOUT$"],"r":5.0,"rx":5.0,"w":10.0,"x":260.0,"y":120.0},{"groups":["main"],"h":10.0,"id":"twice_a","label":"TWICE_A","patterns":["^TWICE_A$"],"r":5.0,"rx":5.0,"w":10.0,"x":320.0,"y":120.0},{"groups":[],"h":10.0,"id":"twice_b","label":"TWICE_B","patterns":["^TWICE_B$"],"r":5.0,"rx":5.0,"w":10.0,"x":260.0,"y":160.0}],"regions":[{"id":"greeting","label":"GREETING"}],"title":"","version":"1.0","width":430}]]></metadata>
 <style>.nf-metro-bg { fill: var(--nfm-map-bg, light-dark(#f5f5f5, #2b2b2b)); }
 .nf-metro-title { fill: var(--nfm-map-title-color, light-dark(#111111, #ffffff)); }
 .nf-metro-station-label { fill: var(--nfm-map-label-color, light-dark(#333333, #e0e0e0)); }
@@ -15,41 +15,37 @@
 .nf-metro-legend-text { fill: var(--nfm-map-legend-text-color, light-dark(#333333, #e0e0e0)); }
 .nf-metro-marker-stroke { stroke: var(--nfm-map-marker-stroke, light-dark(#333333, #f0f0f0)); }
 .nf-metro-label-halo { fill: var(--nfm-map-bg, light-dark(#f5f5f5, #2b2b2b)); stroke: var(--nfm-map-bg, light-dark(#f5f5f5, #2b2b2b)); }</style>
-<rect x="0" y="0" width="321" height="392" fill="#2b2b2b" class="nf-metro-bg" />
-<path d="M88.0,120.0 L148.0,120.0" stroke="#4f7cff" stroke-width="3.0" stroke-linecap="round" class="metro-line-main" data-line-id="main" />
-<path d="M148.0,120.0 L208.0,120.0" stroke="#4f7cff" stroke-width="3.0" stroke-linecap="round" class="metro-line-main" data-line-id="main" />
-<g class="nf-metro-station-group" data-node-id="greet" data-node-cx="88.0" data-node-cy="120.0" data-node-r="5.0" data-node-groups="main" data-node-w="10.0" data-node-h="10.0" data-node-rx="5.0">
-<rect x="83.0" y="115.0" width="10.0" height="10.0" rx="5.0" ry="5.0" fill="#ffffff" stroke="#333333" stroke-width="1.5" class="nf-metro-station" data-station-id="greet" data-station-lines="main" data-station-label="GREET" data-section-id="__implicit__" data-section-name="" />
+<rect x="0" y="0" width="430" height="312" fill="#2b2b2b" class="nf-metro-bg" />
+<rect x="60.0" y="70.0" width="100.0" height="100.0" rx="8" ry="8" fill="#373737" stroke="#595959" stroke-width="1.0" class="nf-metro-section-box" data-section-id="greeting" data-section-lines="main" />
+<circle cx="71.0" cy="55.0" r="11" fill="#333333" class="nf-metro-section-num-circle" data-section-id="greeting" />
+<text x="71.0" y="55.0" font-size="12" fill="#ffffff" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" text-anchor="middle" dy="0.3em" data-section-id="greeting">1</text>
+<text x="87.0" y="55.0" font-size="16.0" fill="#c8c8c8" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" dy="0.3em" class="nf-metro-section-label" data-section-id="greeting">GREETING</text>
+<path d="M260.0,120.0 L320.0,120.0" stroke="#4f7cff" stroke-width="3.0" stroke-linecap="round" class="metro-line-main" data-line-id="main" data-route-id="shout->twice_a:main" />
+<path d="M110.0,120.0 L160.0,120.0" stroke="#4f7cff" stroke-width="3.0" stroke-linecap="round" class="metro-line-main" data-line-id="main" data-route-id="greet->greeting__exit_right:main" />
+<path d="M210.0,120.0 L260.0,120.0" stroke="#4f7cff" stroke-width="3.0" stroke-linecap="round" class="metro-line-main" data-line-id="main" data-route-id="__implicit____entry_left->shout:main" />
+<path d="M160.0,120.0 L210.0,120.0" stroke="#4f7cff" stroke-width="3.0" stroke-linecap="round" class="metro-line-main" data-line-id="main" data-route-id="greeting__exit_right->__implicit____entry_left:main" />
+<g class="nf-metro-station-group" data-node-id="greet" data-node-cx="110.0" data-node-cy="120.0" data-node-r="5.0" data-node-groups="main" data-node-region="greeting" data-node-w="10.0" data-node-h="10.0" data-node-rx="5.0">
+<rect x="105.0" y="115.0" width="10.0" height="10.0" rx="5.0" ry="5.0" fill="#ffffff" stroke="#333333" stroke-width="1.5" class="nf-metro-station" data-station-id="greet" data-station-lines="main" data-station-label="GREET" data-section-id="greeting" data-section-name="GREETING" />
 </g>
-<g class="nf-metro-station-group" data-node-id="legacy_count" data-node-cx="88.0" data-node-cy="160.0" data-node-r="5.0" data-node-groups="" data-node-w="10.0" data-node-h="10.0" data-node-rx="5.0">
-<rect x="83.0" y="155.0" width="10.0" height="10.0" rx="5.0" ry="5.0" fill="#ffffff" stroke="#333333" stroke-width="1.5" class="nf-metro-station" data-station-id="legacy_count" data-station-lines="" data-station-label="LEGACY_COUNT" data-section-id="__implicit__" data-section-name="" />
+<g class="nf-metro-station-group" data-node-id="shout" data-node-cx="260.0" data-node-cy="120.0" data-node-r="5.0" data-node-groups="main" data-node-w="10.0" data-node-h="10.0" data-node-rx="5.0">
+<rect x="255.0" y="115.0" width="10.0" height="10.0" rx="5.0" ry="5.0" fill="#ffffff" stroke="#333333" stroke-width="1.5" class="nf-metro-station" data-station-id="shout" data-station-lines="main" data-station-label="SHOUT" data-section-id="__implicit__" data-section-name="" />
 </g>
-<g class="nf-metro-station-group" data-node-id="wordcount" data-node-cx="88.0" data-node-cy="200.0" data-node-r="5.0" data-node-groups="" data-node-w="10.0" data-node-h="10.0" data-node-rx="5.0">
-<rect x="83.0" y="195.0" width="10.0" height="10.0" rx="5.0" ry="5.0" fill="#ffffff" stroke="#333333" stroke-width="1.5" class="nf-metro-station" data-station-id="wordcount" data-station-lines="" data-station-label="WORDCOUNT" data-section-id="__implicit__" data-section-name="" />
+<g class="nf-metro-station-group" data-node-id="twice_a" data-node-cx="320.0" data-node-cy="120.0" data-node-r="5.0" data-node-groups="main" data-node-w="10.0" data-node-h="10.0" data-node-rx="5.0">
+<rect x="315.0" y="115.0" width="10.0" height="10.0" rx="5.0" ry="5.0" fill="#ffffff" stroke="#333333" stroke-width="1.5" class="nf-metro-station" data-station-id="twice_a" data-station-lines="main" data-station-label="TWICE_A" data-section-id="__implicit__" data-section-name="" />
 </g>
-<g class="nf-metro-station-group" data-node-id="shout" data-node-cx="148.0" data-node-cy="120.0" data-node-r="5.0" data-node-groups="main" data-node-w="10.0" data-node-h="10.0" data-node-rx="5.0">
-<rect x="143.0" y="115.0" width="10.0" height="10.0" rx="5.0" ry="5.0" fill="#ffffff" stroke="#333333" stroke-width="1.5" class="nf-metro-station" data-station-id="shout" data-station-lines="main" data-station-label="SHOUT" data-section-id="__implicit__" data-section-name="" />
+<g class="nf-metro-station-group" data-node-id="twice_b" data-node-cx="260.0" data-node-cy="160.0" data-node-r="5.0" data-node-groups="" data-node-w="10.0" data-node-h="10.0" data-node-rx="5.0">
+<rect x="255.0" y="155.0" width="10.0" height="10.0" rx="5.0" ry="5.0" fill="#ffffff" stroke="#333333" stroke-width="1.5" class="nf-metro-station" data-station-id="twice_b" data-station-lines="" data-station-label="TWICE_B" data-section-id="__implicit__" data-section-name="" />
 </g>
-<g class="nf-metro-station-group" data-node-id="legacy_tail" data-node-cx="208.0" data-node-cy="120.0" data-node-r="5.0" data-node-groups="main" data-node-w="10.0" data-node-h="10.0" data-node-rx="5.0">
-<rect x="203.0" y="115.0" width="10.0" height="10.0" rx="5.0" ry="5.0" fill="#ffffff" stroke="#333333" stroke-width="1.5" class="nf-metro-station" data-station-id="legacy_tail" data-station-lines="main" data-station-label="LEGACY_TAIL" data-section-id="__implicit__" data-section-name="" />
-</g>
-<g class="nf-metro-station-group" data-node-id="upper" data-node-cx="88.0" data-node-cy="240.0" data-node-r="5.0" data-node-groups="" data-node-w="10.0" data-node-h="10.0" data-node-rx="5.0">
-<rect x="83.0" y="235.0" width="10.0" height="10.0" rx="5.0" ry="5.0" fill="#ffffff" stroke="#333333" stroke-width="1.5" class="nf-metro-station" data-station-id="upper" data-station-lines="" data-station-label="UPPER" data-section-id="__implicit__" data-section-name="" />
-</g>
-<text x="88.0" y="106.0" font-size="13.0" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="3.0" stroke-linejoin="round" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" aria-hidden="true" class="nf-metro-label-halo" text-anchor="middle" dominant-baseline="auto">GREET</text>
-<text x="88.0" y="106.0" font-size="13.0" fill="#e0e0e0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" text-anchor="middle" dominant-baseline="auto" data-station-id="greet" class="nf-metro-station-label">GREET</text>
-<text x="88.0" y="146.6" font-size="13.0" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="3.0" stroke-linejoin="round" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" aria-hidden="true" class="nf-metro-label-halo" text-anchor="middle" dominant-baseline="auto">LEGACY_COUNT</text>
-<text x="88.0" y="146.6" font-size="13.0" fill="#e0e0e0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" text-anchor="middle" dominant-baseline="auto" data-station-id="legacy_count" class="nf-metro-station-label">LEGACY_COUNT</text>
-<text x="88.0" y="186.6" font-size="13.0" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="3.0" stroke-linejoin="round" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" aria-hidden="true" class="nf-metro-label-halo" text-anchor="middle" dominant-baseline="auto">WORDCOUNT</text>
-<text x="88.0" y="186.6" font-size="13.0" fill="#e0e0e0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" text-anchor="middle" dominant-baseline="auto" data-station-id="wordcount" class="nf-metro-station-label">WORDCOUNT</text>
-<text x="88.0" y="251.0" font-size="13.0" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="3.0" stroke-linejoin="round" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" aria-hidden="true" class="nf-metro-label-halo" text-anchor="middle" dominant-baseline="hanging">UPPER</text>
-<text x="88.0" y="251.0" font-size="13.0" fill="#e0e0e0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" text-anchor="middle" dominant-baseline="hanging" data-station-id="upper" class="nf-metro-station-label">UPPER</text>
-<text x="166.6" y="131.0" font-size="13.0" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="3.0" stroke-linejoin="round" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" aria-hidden="true" class="nf-metro-label-halo" text-anchor="middle" dominant-baseline="hanging">SHOUT</text>
-<text x="166.6" y="131.0" font-size="13.0" fill="#e0e0e0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" text-anchor="middle" dominant-baseline="hanging" data-station-id="shout" class="nf-metro-station-label">SHOUT</text>
-<text x="208.0" y="106.0" font-size="13.0" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="3.0" stroke-linejoin="round" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" aria-hidden="true" class="nf-metro-label-halo" text-anchor="middle" dominant-baseline="auto">LEGACY_TAIL</text>
-<text x="208.0" y="106.0" font-size="13.0" fill="#e0e0e0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" text-anchor="middle" dominant-baseline="auto" data-station-id="legacy_tail" class="nf-metro-station-label">LEGACY_TAIL</text>
-<rect x="30.0" y="320.0" width="90.80000000000001" height="48.0" rx="6" ry="6" fill="rgba(0, 0, 0, 0.3)" class="nf-metro-legend-bg" />
-<path d="M42.0,344.0 L66.0,344.0" stroke="#4f7cff" stroke-width="3.0" stroke-linecap="round" />
-<text x="78.0" y="344.0" font-size="14.0" fill="#e0e0e0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" dy="0.3em" class="nf-metro-legend-text">Main</text>
-<text x="291.0" y="384.0" font-size="8" fill="rgba(150, 150, 150, 0.6)" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" text-anchor="end">created with nf-metro v2.1.0</text>
+<text x="260.0" y="130.4" font-size="13.0" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="3.0" stroke-linejoin="round" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" aria-hidden="true" class="nf-metro-label-halo" text-anchor="middle" dominant-baseline="hanging">SHOUT</text>
+<text x="260.0" y="130.4" font-size="13.0" fill="#e0e0e0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" text-anchor="middle" dominant-baseline="hanging" data-station-id="shout" class="nf-metro-station-label">SHOUT</text>
+<text x="110.0" y="131.0" font-size="13.0" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="3.0" stroke-linejoin="round" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" aria-hidden="true" class="nf-metro-label-halo" text-anchor="middle" dominant-baseline="hanging">GREET</text>
+<text x="110.0" y="131.0" font-size="13.0" fill="#e0e0e0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" text-anchor="middle" dominant-baseline="hanging" data-station-id="greet" class="nf-metro-station-label">GREET</text>
+<text x="260.0" y="171.0" font-size="13.0" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="3.0" stroke-linejoin="round" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" aria-hidden="true" class="nf-metro-label-halo" text-anchor="middle" dominant-baseline="hanging">TWICE_B</text>
+<text x="260.0" y="171.0" font-size="13.0" fill="#e0e0e0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" text-anchor="middle" dominant-baseline="hanging" data-station-id="twice_b" class="nf-metro-station-label">TWICE_B</text>
+<text x="320.0" y="106.0" font-size="13.0" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="3.0" stroke-linejoin="round" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" aria-hidden="true" class="nf-metro-label-halo" text-anchor="middle" dominant-baseline="auto">TWICE_A</text>
+<text x="320.0" y="106.0" font-size="13.0" fill="#e0e0e0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" text-anchor="middle" dominant-baseline="auto" data-station-id="twice_a" class="nf-metro-station-label">TWICE_A</text>
+<rect x="60.0" y="240.0" width="90.80000000000001" height="48.0" rx="6" ry="6" fill="rgba(0, 0, 0, 0.3)" class="nf-metro-legend-bg" />
+<path d="M72.0,264.0 L96.0,264.0" stroke="#4f7cff" stroke-width="3.0" stroke-linecap="round" />
+<text x="108.0" y="264.0" font-size="14.0" fill="#e0e0e0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" dy="0.3em" class="nf-metro-legend-text" data-line-id="main">Main</text>
+<text x="400.0" y="304.0" font-size="8" fill="rgba(150, 150, 150, 0.6)" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" text-anchor="end">created with nf-metro v3.3.0+dev</text>
 </svg>

@@ -31,7 +31,6 @@ const show = (over: Partial<Parameters<typeof MetroPaneView>[0]> = {}) =>
         stations={1}
         onOpenCode={() => {}}
         foreign={false}
-        outOfDate={false}
         note={null}
         {...over}
       />,
@@ -143,15 +142,9 @@ const button = (name: string) =>
   ) as HTMLButtonElement | null;
 
 describe("F-716 metro pane chrome", () => {
-  it("F-716 step 4 FI-52 FI-55: the out-of-date banner has no button of its own; the zoom card has Zoom out, the percentage, Zoom in and Fit map; zoom disables at the ends; busy has no card and never the .mmd text", () => {
+  it("F-716 step 4 FI-55: a builder's SVG has no banner; the zoom card has Zoom out, the percentage, Zoom in and Fit map; zoom disables at the ends; busy has no card and never the .mmd text", () => {
     show({ svgUrl: "blob:t" });
     expect(host.querySelector(".notice")).toBeNull();
-    show({ svgUrl: "blob:t", outOfDate: true });
-    expect(host.querySelector(".notice")?.textContent).toContain(
-      "The entry workflow changed since this map was drawn.",
-    );
-    expect(host.querySelector(".notice button")).toBeNull();
-
     const zoom = () => host.querySelector(".metro-zoom") as HTMLElement;
     const level = () => host.querySelector(".metro-zoom-level")?.textContent;
     expect(zoom().style.width).toBe("100%");

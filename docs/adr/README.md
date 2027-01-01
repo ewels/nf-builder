@@ -145,3 +145,4 @@ Process: [0001](0001-record-decisions-as-adrs.md). Template: [template.md](templ
 | [0139](0139-tooltip-placement.md) | Keep tooltips inside the window and close them when the pointer leaves | Accepted (agent) |
 | [0140](0140-documentation-preview-editor.md) | Edit the documentation in a preview of the site | Accepted (agent) |
 | [0141](0141-elk-port-positions.md) | Give ELK the real position of every port | Accepted (agent) |
+| [0142](0142-metro-map-editor.md) | Edit the metro map in nf-metro's own editor and list what differs from the workflow | Accepted (agent) |

@@ -1674,11 +1674,9 @@ describe("F-407 blocked upgrade", () => {
       current: string;
       generated: string;
       stations: number;
-      handEdited: boolean;
     };
     expect(preview.current).toBe(preview.generated);
     expect(preview.stations).toBe(2);
-    expect(preview.handEdited).toBe(false);
     await s.workspace.flush();
     s.saves.length = 0;
     const written = ok(

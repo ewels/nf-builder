@@ -1,11 +1,10 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { formatMetroMap, METRO_HEADER_PREFIX } from "../../src/metro/format";
+import { formatMetroMap, METRO_HEADER } from "../../src/metro/format";
 import { readMetroFile } from "../../src/metro/read";
 import { graphFrom } from "./project";
 
-const marked = (body: string): string =>
-  `${METRO_HEADER_PREFIX}${"0".repeat(64)}\n${body}`;
+const marked = (body: string): string => `${METRO_HEADER}\n${body}`;
 
 describe("F-723 readMetroFile", () => {
   it("F-723 FI-52: readMetroFile reads title, style, legend, lines and last stations, and null without the marker", () => {

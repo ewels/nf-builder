@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanLineName } from "../../src/metro/carry";
-import { formatMetroMap, METRO_HEADER_PREFIX } from "../../src/metro/format";
+import { formatMetroMap, METRO_HEADER } from "../../src/metro/format";
 import type { MetroGraph } from "../../src/metro/graph";
 import { LINE_COLOURS } from "../../src/metro/lines";
 import { type MetroFile, readMetroFile } from "../../src/metro/read";
@@ -79,7 +79,7 @@ describe("F-723 carrying line settings", () => {
   it("F-723 FI-51: two lines ending at one station, and stations with equal labels, match in file order", () => {
     const hand = readMetroFile(
       [
-        `${METRO_HEADER_PREFIX}${"0".repeat(64)}`,
+        METRO_HEADER,
         `%%metro line: main | One | ${PINK}`,
         `%%metro line: l2 | Two | ${BROWN}`,
         "graph LR",

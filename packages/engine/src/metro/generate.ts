@@ -16,8 +16,6 @@ export type MetroSource = Pick<EditState, "model" | "catalogue"> &
 export interface MetroMapOptions {
   /** Draws this title instead of `manifest.name` (Add metro map with a title typed in, F-712). */
   readonly title?: string;
-  /** The map whose settings are kept; not given means the project's own, null means none (F-723). */
-  readonly settings?: MetroFile | null;
 }
 
 /** The map text for the entry workflow and its station count, or null when the project has none. A given projector must be the service's (it knows the pack's legacy operators). */
@@ -33,10 +31,8 @@ export function metroMap(
     (r) => projector.project(r.path, r.workflow),
     options.title ?? manifestName(state),
   );
-  const settings =
-    options.settings === undefined ? ownSettings(state) : options.settings;
   return {
-    text: formatMetroMap(graph, settings),
+    text: formatMetroMap(graph, ownSettings(state)),
     stations: graph.stations.length,
   };
 }
@@ -50,7 +46,7 @@ export function metroMapText(
   return metroMap(state, projector, options)?.text ?? null;
 }
 
-/** The settings of the project's map; a file without the marker gives none. */
+/** The settings of the project's map, which building again keeps; a file without the marker gives none. */
 function ownSettings(state: MetroSource): MetroFile | null {
   const text = state.model.file(METRO_MMD_PATH)?.source.text;
   return text === undefined ? null : readMetroFile(text);
@@ -64,7 +60,7 @@ function defaultProjector(state: MetroSource): Projector {
   });
 }
 
-function entryProjection(projector: Projector): Projection | null {
+export function entryProjection(projector: Projector): Projection | null {
   const ref = projector.workflows().find((w) => w.name === null && w.modelled);
   return ref ? projector.project(ref.path, null) : null;
 }

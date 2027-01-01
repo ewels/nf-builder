@@ -1,7 +1,6 @@
 // The metro map's drawing (F-716, F-720, FI-55, UX-27): the stored SVG as an image, or why there is none, with its zoom
 // card and where the map comes from. Presentational apart from reading the metro store (AR-31); the SVG text becomes a
 // `blob:` URL (ADR 0059).
-import { METRO_MMD_PATH } from "@nf-builder/engine";
 import { type JSX, useState } from "react";
 import { ActionIcon } from "../ui/action-icons";
 import { IconButton } from "../ui/icon-button";
@@ -12,7 +11,6 @@ import { metroErrorText } from "./error-text";
 import { MetroDrawing } from "./metro-drawing";
 import { METRO_COPY } from "./metro-state";
 import { type MetroStatus, useMetro } from "./metro-store";
-import { useMetroOutOfDate } from "./out-of-date";
 import { useShownMap } from "./shown-map";
 import { useSvgUrl } from "./use-svg-url";
 import { zoomStep } from "./zoom";
@@ -25,8 +23,6 @@ export interface MetroPaneViewProps {
   readonly stations: number;
   /** The SVG at the metro path isn't the builder's own. */
   readonly foreign: boolean;
-  /** Edited by hand and the entry workflow changed since: the banner shows. */
-  readonly outOfDate: boolean;
   /** Where the map comes from; null until the file is read. */
   readonly note: string | null;
   /** Shows the file's code, from the error state. */
@@ -46,24 +42,17 @@ export function MetroPaneView(p: MetroPaneViewProps): JSX.Element {
       aria-label="Metro map"
       data-metro-status={p.status}
     >
-      {p.outOfDate || p.foreign ? (
+      {p.foreign ? (
         <div className="metro-banner">
-          {p.outOfDate ? (
-            <Notice tone="warning" icon={false}>
-              The entry workflow changed since this map was drawn.
-            </Notice>
-          ) : null}
-          {p.foreign ? (
-            <Notice tone="warning" icon={false}>
-              docs/images/metro_map.svg wasn't made by nf-builder, so it isn't
-              replaced.
-            </Notice>
-          ) : null}
+          <Notice tone="warning" icon={false}>
+            docs/images/metro_map.svg wasn't made by nf-builder, so it isn't
+            replaced.
+          </Notice>
         </div>
       ) : null}
       <div
         className="metro-stage"
-        data-banner={p.outOfDate || p.foreign ? "true" : undefined}
+        data-banner={p.foreign ? "true" : undefined}
         aria-busy={redraws ? true : undefined}
       >
         {busy ? (
@@ -154,10 +143,8 @@ export function MetroPaneView(p: MetroPaneViewProps): JSX.Element {
 
 export function MetroPane({ path }: { readonly path: string }): JSX.Element {
   const stations = useMetro((s) => s.stations);
-  const outOfDate = useMetroOutOfDate();
   const map = useShownMap(path);
   const svgUrl = useSvgUrl(map.svg);
-  const main = path === METRO_MMD_PATH;
   return (
     <MetroPaneView
       svgUrl={svgUrl}
@@ -165,7 +152,6 @@ export function MetroPane({ path }: { readonly path: string }): JSX.Element {
       message={map.message}
       stations={map.inMemory ? 1 : stations}
       foreign={map.foreign}
-      outOfDate={main && outOfDate}
       // an imported map's note is in the bar under it (F-724)
       note={
         map.state === null || map.state === "imported"

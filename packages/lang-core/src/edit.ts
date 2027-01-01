@@ -235,7 +235,7 @@ export interface AddMetroMap {
   readonly readme?: boolean;
 }
 
-/** Replaces assets/metro_map.mmd with the map generated from the entry workflow, discarding a hand edit (F-607, FI-52). */
+/** Builds assets/metro_map.mmd again from the entry workflow, replacing it, hand edits included (F-607, F-727, FI-52). */
 export interface RegenerateMetroMap {
   readonly kind: "regenerateMetroMap";
   /** Also removes a docs/images/metro_map.svg that nf-builder didn't draw, so that it can draw there (F-724, FI-52). */
@@ -251,21 +251,6 @@ export type MetroLegend =
   | "tr"
   | "right"
   | "none";
-
-/** Change the settings of the metro map the builder made (F-723, FI-50); they survive regeneration. */
-export interface UpdateMetroMap {
-  readonly kind: "updateMetroMap";
-  /** Written to `manifest.name`. */
-  readonly title?: string;
-  readonly style?: MetroStyle;
-  readonly legend?: MetroLegend;
-  /** A null or empty name restores the automatic one. */
-  readonly line?: {
-    readonly id: string;
-    readonly name?: string | null;
-    readonly colour?: string;
-  };
-}
 
 /** A process selector as the form addresses it (F-601, FI-06): `withLabel: big_mem`. */
 export interface ConfigSelectorRef {
@@ -698,7 +683,6 @@ export type EditCommand =
   | AddDocsPublishing
   | AddMetroMap
   | RegenerateMetroMap
-  | UpdateMetroMap
   | ImportFolder
   | AddIncludeConfig
   | EditDocs;
@@ -752,7 +736,6 @@ export const EDIT_COMMAND_KINDS = [
   "addDocsPublishing",
   "addMetroMap",
   "regenerateMetroMap",
-  "updateMetroMap",
   "importFolder",
   "addIncludeConfig",
   "editDocs",

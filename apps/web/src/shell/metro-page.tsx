@@ -8,7 +8,6 @@ import { useWorkspace } from "../canvas/canvas-store";
 import { candidateMmds } from "../metro/metro-files";
 import { metroBadge } from "../metro/metro-state";
 import { useMetro } from "../metro/metro-store";
-import { useMetroOutOfDate } from "../metro/out-of-date";
 import { useShownMap } from "../metro/shown-map";
 import { downloadBytes } from "../project/download";
 import { useProjects } from "../project/project-store";
@@ -24,10 +23,6 @@ import { pageStore } from "./page-store";
 const MetroMissing = lazy(() => import("../metro/metro-missing"));
 const MetroPane = lazy(async () => ({
   default: (await import("../metro/metro-pane")).MetroPane,
-}));
-
-const MetroSettings = lazy(async () => ({
-  default: (await import("../metro/metro-settings")).MetroSettings,
 }));
 const MapPicker = lazy(() => import("../metro/map-picker"));
 
@@ -78,7 +73,6 @@ export function MetroPage(): JSX.Element {
   const session = useWorkspace((s) => s.session);
   const show = useMetro((s) => s.show);
   const map = useShownMap(path);
-  const outOfDate = useMetroOutOfDate();
   const showDialog = useProjects((s) => s.showDialog);
   useKeepPageFocus(present ? "file" : "missing");
   useEffect(() => {
@@ -128,11 +122,7 @@ export function MetroPage(): JSX.Element {
       path={path}
       picker={picker}
       // until the file is read, nothing can be said about it
-      badge={
-        map.state === null
-          ? undefined
-          : metroBadge(map.state, main && outOfDate)
-      }
+      badge={map.state === null ? undefined : metroBadge(map.state)}
       actions={
         <>
           {main ? (
@@ -171,10 +161,7 @@ export function MetroPage(): JSX.Element {
   );
 }
 
-/**
- * The map and its code, with a bar under them in Map and Split: a generated map's settings (F-723, FI-55), or the note
- * that an imported one isn't changed (F-724).
- */
+/** The map and its code, with the note under them in Map and Split that an imported map isn't changed (F-724). */
 function MetroBody({
   path,
   note,
@@ -183,7 +170,6 @@ function MetroBody({
   readonly note: string | null;
 }): JSX.Element {
   const mode = usePageMode(path);
-  const session = useWorkspace((s) => s.session);
   return (
     <div className="metro-body">
       <PagePanel
@@ -195,15 +181,11 @@ function MetroBody({
           </LazyBody>
         }
       />
-      {mode === "code" ? null : note !== null ? (
+      {mode === "code" || note === null ? null : (
         <p className="metro-imported-note" role="note">
           <GlyphIcon name="info" />
           {note}
         </p>
-      ) : (
-        <LazyBody message="The map settings couldn't load.">
-          <MetroSettings key={session} />
-        </LazyBody>
       )}
     </div>
   );

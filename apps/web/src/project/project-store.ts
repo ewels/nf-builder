@@ -1,11 +1,7 @@
 // The main-thread project store (F-202): it mirrors the workspace status pushed from the worker and runs the storage checks
 // of IO-03. Nothing starts at import. Storage trouble (no API, a refusal, an unreachable worker) shows up as state, never
 // as an exception, so the app also works in a cross-origin frame (ADR 0044).
-import {
-  installedPackVersions,
-  type ProjectSummary,
-  type UpdateMetroMap,
-} from "@nf-builder/engine";
+import { installedPackVersions, type ProjectSummary } from "@nf-builder/engine";
 import { baselineFromTree, type ImportPlan } from "@nf-builder/sources";
 import { type GithubClient, repoSlug } from "@nf-builder/sources/github";
 import { useStore } from "zustand";
@@ -15,7 +11,6 @@ import { getEngine } from "../engine/engine-client";
 import { linkFor } from "../github/create-repo-flow";
 import { download, githubClient, type Review } from "../import/github-import";
 import type { ImportReport } from "../import/import-report-dialog";
-import type { MetroSettingsChange } from "../metro/metro-settings";
 import type { RegenerateOptions } from "../metro/regenerate-dialog";
 import { requestPaletteView } from "../palette/use-palette-view";
 import { isReadOnly, READ_ONLY_REFUSAL } from "../read-only/read-only-store";
@@ -126,8 +121,6 @@ interface ProjectActions {
    * metro map" for one nf-builder didn't make; `replaceSvg` removes the user's own SVG in the same step (F-724).
    */
   regenerateMetroMap(options?: RegenerateOptions): Promise<void>;
-  /** Changes settings of the builder's metro map as one undo step, with no toast; throws the refusal's message (F-723, FI-55). */
-  updateMetroMap(change: MetroSettingsChange): Promise<void>;
   /** Flushes pending code edits, zips every stored project into one backup and downloads it; throws the refusal's message (F-406, IO-04). */
   exportAll(): Promise<void>;
 }
@@ -203,8 +196,7 @@ export function createProjectStore(
     const applyMetro = async (
       command:
         | { kind: "addMetroMap"; title?: string; readme?: boolean }
-        | { kind: "regenerateMetroMap"; replaceSvg?: boolean }
-        | UpdateMetroMap,
+        | { kind: "regenerateMetroMap"; replaceSvg?: boolean },
       done?: { readonly text: string; readonly key: string },
       options?: { readonly label: string },
     ) => {
@@ -509,10 +501,6 @@ export function createProjectStore(
           },
           replacing ? { label: "Replace metro map" } : undefined,
         );
-      },
-
-      async updateMetroMap(change) {
-        await applyMetro({ kind: "updateMetroMap", ...change });
       },
 
       async exportAll() {

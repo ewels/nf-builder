@@ -3,10 +3,10 @@
 // the metro worker after a pause and has the engine write the SVG beside the project's files. A map nf-builder didn't
 // make, or whose SVG is the user's own, is drawn for the open page only and never written (F-724).
 import {
+  isBuiltMap,
   METRO_MMD_PATH,
   METRO_SVG_PATH,
   metroHash,
-  readMetroHeader,
   svgSourceHash,
 } from "@nf-builder/engine";
 import { useStore } from "zustand";
@@ -121,9 +121,7 @@ export function createMetroStore(
     };
     /** Only a map the builder generated is drawn: an unmarked file is the user's own. */
     const drawable = async (mmd: string | null): Promise<boolean> =>
-      mmd !== null &&
-      readMetroHeader(mmd) !== null &&
-      (await deps.stations()) > 0;
+      mmd !== null && isBuiltMap(mmd) && (await deps.stations()) > 0;
     const foreign = (f: MetroFiles): boolean =>
       f.svg !== null && svgSourceHash(f.svg) === null;
     const current = (f: MetroFiles): boolean =>
@@ -206,7 +204,7 @@ export function createMetroStore(
         foreign(files) ||
         hidden() ||
         files.mmd === null ||
-        readMetroHeader(files.mmd) === null ||
+        !isBuiltMap(files.mmd) ||
         stations === 0 ||
         current(files)
       ) {
@@ -270,8 +268,7 @@ export function createMetroStore(
 
     /** True when `path` is drawn for the page only: a map that isn't the builder's, or whose SVG isn't. */
     const inMemory = async (path: string, text: string): Promise<boolean> => {
-      if (path !== METRO_MMD_PATH || readMetroHeader(text) === null)
-        return true;
+      if (path !== METRO_MMD_PATH || !isBuiltMap(text)) return true;
       const svg = await deps.read(METRO_SVG_PATH);
       return (
         svg !== null &&

@@ -2490,6 +2490,35 @@
       ],
       "passes": true,
       "notes": "Scope change 2026-12-23 (maintainer request: the Docs site page becomes a preview and rich-text editor; ADR 0140)."
+    },
+    {
+      "id": "F-727",
+      "milestone": "M7",
+      "description": "Edit the metro map in nf-metro's own editor, and settle what differs from the workflow.",
+      "spec": [
+        "FI-50",
+        "FI-51",
+        "FI-52",
+        "FI-54",
+        "FI-55",
+        "AR-30",
+        "QA-01",
+        "QA-30",
+        "IO-41",
+        "ADR-0142"
+      ],
+      "depends_on": [
+        "F-724"
+      ],
+      "steps": [
+        "The Metro map page shows the map in nf-metro's editor, served from our own origin; a change there is one undo step on the .mmd and redraws the SVG, and undo brings the map back",
+        "Build from workflow writes a map whose stations are linked to their processes; building again asks first",
+        "A process added to or removed from the workflow changes no map text, and shows as a difference",
+        "Each difference can be settled: add a station, link, ignore, delete the station or remove the link",
+        "An imported map can be edited and its stations linked by name, and its SVG isn't written"
+      ],
+      "passes": false,
+      "notes": "Scope change 2027-01-01 (maintainer request; ADR 0142). Prototype."
     }
   ]
 }

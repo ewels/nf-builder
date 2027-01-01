@@ -1,6 +1,6 @@
 ---
 title: Draw a metro map
-description: Generate a metro map of your pipeline from its workflow, keep it up to date, and show it in the README.
+description: Build a metro map of your pipeline from its workflow, edit it, keep it up to date, and show it in the README.
 ---
 
 import Screenshot from "../../../components/Screenshot.astro";
@@ -15,7 +15,7 @@ A metro map is a simple picture of a pipeline: each step is a station, and each 
 ## Turn it on
 
 - **In a new project:** leave **Generate metro map** ticked.
-- **In an existing project:** choose **Metro map** in the bar on the left, set a title, then choose **Add metro map**.
+- **In an existing project:** choose **Metro map** in the bar on the left, set a title, then choose **Build from workflow**.
 
 The first drawing downloads about 17 MB to your browser. After that it is cached.
 
@@ -27,16 +27,23 @@ The first drawing downloads about 17 MB to your browser. After that it is cached
 | `docs/images/metro_map.svg` | The picture, which the README shows |
 | `nextflow.config` | `manifest.diagram`, set to the picture |
 
-## Change how it looks
+## Edit the map
 
-**Map settings**, below the map, change its title, its style, where the legend goes, and the name and colour of each line. They stay when nf-builder redraws the map: a line keeps its name and colour as long as the step at its end is still there and still ends a line. If you connect that step into another branch, the line is gone; undo brings it back.
-
-## Use a map you already have
-
-If the pipeline you import has its own nf-metro map, **Metro map** draws it when you open the page. nf-builder doesn't change the map or save the drawing. Edit the map in **Code**, or choose **Download SVG** to keep a picture. Logos aren't drawn.
-
-**Replace with a generated map** swaps `assets/metro_map.mmd` for one that follows the workflow. You see the difference first. Your picture in `docs/images/metro_map.svg` stays unless you tick the box, and one undo brings everything back.
+The page shows the map in [nf-metro's editor](https://seqeralabs.github.io/nf-metro/). Drag stations and sections, connect them, add text, or choose **Map settings** for the title, style, legend and lines. Each change is saved in `metro_map.mmd`, and nf-builder's undo takes it back. **Code** shows the same file as text.
 
 ## Keep it up to date
 
-nf-builder redraws the map when the workflow changes. If you edit `metro_map.mmd` by hand, it stops, so that your changes are safe. The page and the problems panel then tell you when the map is out of date. **Regenerate** shows you the difference before it replaces your version, and keeps the style, legend, line names and colours that it can read. The title is the pipeline's name in `nextflow.config`.
+nf-builder never changes your map by itself. When the workflow and the map differ, **Differences from the workflow** lists:
+
+- **New processes**, which no station shows. Add a station, link the process to one that is there, or ignore it.
+- **Stations whose process is gone.** Delete the station, link it to another process, or keep it.
+
+The list is about processes only. If you connect two processes differently, change the lines on the map yourself.
+
+**Build from workflow** draws the map again from scratch. It replaces your positions and edits, so it shows you the difference first. One undo brings your map back.
+
+A pipeline with many steps gets an overview, with one station for each subworkflow.
+
+## Use a map you already have
+
+If the pipeline you import has its own nf-metro map, you can edit it in the same way. If its stations aren't linked to processes yet, choose **Link stations by name** first, so that the differences mean something. nf-builder doesn't save a picture of an imported map: choose **Download SVG** to keep one.
